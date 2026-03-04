@@ -112,7 +112,13 @@ cleanza/
 
 ---
 
+
 <p align="center">
   Made with ❤️ for a cleaner, better service experience.
 </p>
+
+<p align="center">
+  <strong>Bir Takım Yazılım</strong> tarafından yapılmıştır.
+</p>
+
 
