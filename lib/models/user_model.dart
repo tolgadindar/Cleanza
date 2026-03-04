@@ -1,0 +1,234 @@
+import 'address_model.dart';
+
+class UserModel {
+  final String uid;
+  final String email;
+  final String? phoneNumber;
+  final String? displayName;
+  final String? photoUrl;
+  final String userType; // 'customer' veya 'provider'
+  final DateTime createdAt;
+  final DateTime? updatedAt;
+
+  // Provider-specific fields (sadece provider ise dolu olur)
+  final String? profession;
+  final String? bio;
+  final double? rating;
+  final int? totalJobs;
+  final List<String>? serviceCategories;
+  final List<String>? subSkills; // alt uzmanlıklar
+  final List<String>? serviceAreas; // il/ilçe listesi
+  final String? tier; // kademe: kademeUsta, rozetliUsta, kesifAcilEkip
+  final double? minJobPrice;
+  final int? performanceScore; // 0-100
+  final int? avgResponseMinutes; // ortalama dönüş süresi
+  final String? workHours; // çalışma saatleri
+  final String? address;
+  final Map<String, double>? location; // {lat: 38.4192, lng: 27.1287}
+  final String? iban; // IBAN bilgisi (para çekme için)
+  final bool? isTaxPayer; // Vergi mükellefi mi?
+  final String? taxNumber; // Vergi numarası
+  final String? taxOffice; // Vergi dairesi
+  final String? companyName; // Şirket ünvanı (vergi mükellefi ise)
+  final String? identityNumber; // TCKN (vergi mükellefi değilse)
+
+  // Customer-specific fields (sadece customer ise dolu olur)
+  final String? city;
+  final String? district;
+  final List<String>? favoriteProviders; // Favori ustaların UID listesi
+  final List<AddressModel>? savedAddresses; // Kayıtlı adresler
+
+  UserModel({
+    required this.uid,
+    required this.email,
+    this.phoneNumber,
+    this.displayName,
+    this.photoUrl,
+    required this.userType,
+    required this.createdAt,
+    this.updatedAt,
+    this.profession,
+    this.bio,
+    this.rating,
+    this.totalJobs,
+    this.serviceCategories,
+    this.subSkills,
+    this.serviceAreas,
+    this.tier,
+    this.minJobPrice,
+    this.performanceScore,
+    this.avgResponseMinutes,
+    this.workHours,
+    this.address,
+    this.location,
+    this.iban,
+    this.isTaxPayer,
+    this.taxNumber,
+    this.taxOffice,
+    this.companyName,
+    this.identityNumber,
+    this.city,
+    this.district,
+    this.favoriteProviders,
+    this.savedAddresses,
+  });
+
+  // Firestore'dan veri okurken kullanılır (fromMap)
+  factory UserModel.fromMap(Map<String, dynamic> map) {
+    return UserModel(
+      uid: map['uid'] ?? '',
+      email: map['email'] ?? '',
+      phoneNumber: map['phoneNumber'],
+      displayName: map['displayName'],
+      photoUrl: map['photoUrl'],
+      userType: map['userType'] ?? 'customer',
+      createdAt: map['createdAt']?.toDate() ?? DateTime.now(),
+      updatedAt: map['updatedAt']?.toDate(),
+      profession: map['profession'],
+      bio: map['bio'],
+      rating: map['rating']?.toDouble(),
+      totalJobs: map['totalJobs']?.toInt(),
+      serviceCategories: map['serviceCategories'] != null
+          ? List<String>.from(map['serviceCategories'])
+          : null,
+      subSkills: map['subSkills'] != null ? List<String>.from(map['subSkills']) : null,
+      serviceAreas: map['serviceAreas'] != null ? List<String>.from(map['serviceAreas']) : null,
+      tier: map['tier'],
+      minJobPrice: map['minJobPrice']?.toDouble(),
+      performanceScore: map['performanceScore']?.toInt(),
+      avgResponseMinutes: map['avgResponseMinutes']?.toInt(),
+      workHours: map['workHours'],
+      address: map['address'],
+      location: map['location'] != null
+          ? {
+              'lat': (map['location'] as Map)['lat']?.toDouble(),
+              'lng': (map['location'] as Map)['lng']?.toDouble(),
+            }
+          : null,
+      iban: map['iban'],
+      isTaxPayer: map['isTaxPayer'],
+      taxNumber: map['taxNumber'],
+      taxOffice: map['taxOffice'],
+      companyName: map['companyName'],
+      identityNumber: map['identityNumber'],
+      city: map['city'],
+      district: map['district'],
+      favoriteProviders: map['favoriteProviders'] != null
+          ? List<String>.from(map['favoriteProviders'])
+          : null,
+      savedAddresses: map['savedAddresses'] != null
+          ? (map['savedAddresses'] as List).map((x) => AddressModel.fromMap(x)).toList()
+          : null,
+    );
+  }
+
+  // Firestore'a veri yazarken kullanılır (toMap)
+  Map<String, dynamic> toMap() {
+    return {
+      'uid': uid,
+      'email': email,
+      'phoneNumber': phoneNumber,
+      'displayName': displayName,
+      'photoUrl': photoUrl,
+      'userType': userType,
+      'createdAt': createdAt,
+      'updatedAt': updatedAt ?? DateTime.now(),
+      'profession': profession,
+      'bio': bio,
+      'rating': rating,
+      'totalJobs': totalJobs,
+      'serviceCategories': serviceCategories,
+      'subSkills': subSkills,
+      'serviceAreas': serviceAreas,
+      'tier': tier,
+      'minJobPrice': minJobPrice,
+      'performanceScore': performanceScore,
+      'avgResponseMinutes': avgResponseMinutes,
+      'workHours': workHours,
+      'address': address,
+      'location': location,
+      'iban': iban,
+      'isTaxPayer': isTaxPayer,
+      'taxNumber': taxNumber,
+      'taxOffice': taxOffice,
+      'companyName': companyName,
+      'identityNumber': identityNumber,
+      'city': city,
+      'district': district,
+      'favoriteProviders': favoriteProviders,
+      'savedAddresses': savedAddresses?.map((x) => x.toMap()).toList(),
+    };
+  }
+
+  // CopyWith metodu (güncellemeler için)
+  UserModel copyWith({
+    String? uid,
+    String? email,
+    String? phoneNumber,
+    String? displayName,
+    String? photoUrl,
+    String? userType,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    String? profession,
+    String? bio,
+    double? rating,
+    int? totalJobs,
+    List<String>? serviceCategories,
+    List<String>? subSkills,
+    List<String>? serviceAreas,
+    String? tier,
+    double? minJobPrice,
+    int? performanceScore,
+    int? avgResponseMinutes,
+    String? workHours,
+    String? address,
+    Map<String, double>? location,
+    String? iban,
+    bool? isTaxPayer,
+    String? taxNumber,
+    String? taxOffice,
+    String? companyName,
+    String? identityNumber,
+    String? city,
+    String? district,
+    List<String>? favoriteProviders,
+    List<AddressModel>? savedAddresses,
+  }) {
+    return UserModel(
+      uid: uid ?? this.uid,
+      email: email ?? this.email,
+      phoneNumber: phoneNumber ?? this.phoneNumber,
+      displayName: displayName ?? this.displayName,
+      photoUrl: photoUrl ?? this.photoUrl,
+      userType: userType ?? this.userType,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      profession: profession ?? this.profession,
+      bio: bio ?? this.bio,
+      rating: rating ?? this.rating,
+      totalJobs: totalJobs ?? this.totalJobs,
+      serviceCategories: serviceCategories ?? this.serviceCategories,
+      subSkills: subSkills ?? this.subSkills,
+      serviceAreas: serviceAreas ?? this.serviceAreas,
+      tier: tier ?? this.tier,
+      minJobPrice: minJobPrice ?? this.minJobPrice,
+      performanceScore: performanceScore ?? this.performanceScore,
+      avgResponseMinutes: avgResponseMinutes ?? this.avgResponseMinutes,
+      workHours: workHours ?? this.workHours,
+      address: address ?? this.address,
+      location: location ?? this.location,
+      iban: iban ?? this.iban,
+      isTaxPayer: isTaxPayer ?? this.isTaxPayer,
+      taxNumber: taxNumber ?? this.taxNumber,
+      taxOffice: taxOffice ?? this.taxOffice,
+      companyName: companyName ?? this.companyName,
+      identityNumber: identityNumber ?? this.identityNumber,
+      city: city ?? this.city,
+      district: district ?? this.district,
+      favoriteProviders: favoriteProviders ?? this.favoriteProviders,
+      savedAddresses: savedAddresses ?? this.savedAddresses,
+    );
+  }
+}
+

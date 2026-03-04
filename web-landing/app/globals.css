@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+:root {
+  --background: #2f3520; /* Dark Olive */
+  --foreground: #f3f1e6; /* Off-white text */
+  --card: #3b4130; /* Surface olive */
+  --muted: #6b727c; /* Secondary grey */
+  --accent: #a17a2f; /* Mustard */
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #2f3520;
+    --foreground: #f3f1e6;
+  }
+}
+
+body {
+  background: radial-gradient(circle at 10% 20%, rgba(161, 122, 47, 0.12), transparent 25%),
+    radial-gradient(circle at 85% 30%, rgba(75, 82, 58, 0.18), transparent 22%),
+    linear-gradient(135deg, #2f3520 0%, #4c523a 50%, #2f3520 100%);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.backdrop-card {
+  background: rgba(59, 65, 48, 0.75);
+  border: 1px solid rgba(161, 122, 47, 0.25);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(12px);
+}

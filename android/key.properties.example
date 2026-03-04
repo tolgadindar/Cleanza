@@ -1,0 +1,19 @@
+# Android Release Keystore Properties
+# Bu dosyayı kopyalayıp "key.properties" olarak kaydedin
+# key.properties dosyasını .gitignore'a eklediğinizden emin olun!
+
+# Keystore dosyasının yolu (proje root'una göre)
+storeFile=../upload-keystore.jks
+
+# Keystore password
+storePassword=your-keystore-password
+
+# Key alias
+keyAlias=upload
+
+# Key password
+keyPassword=your-key-password
+
+# NOT: Bu dosyayı asla Git'e commit etmeyin!
+# Keystore dosyasını güvenli bir yerde saklayın ve yedekleyin!
+

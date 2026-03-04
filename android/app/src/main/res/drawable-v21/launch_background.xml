@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modify this file to customize your launch splash screen -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Sage green background for launch -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/sage_green_launch" />
+        </shape>
+    </item>
+
+    <!-- Centered logo on launch -->
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/splash_logo_inset"
+            android:antialias="true" />
+    </item>
+</layer-list>

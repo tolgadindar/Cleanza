@@ -1,0 +1,24 @@
+
+> cleanza-web-admin@1.0.0 build
+> next build
+
+  ▲ Next.js 14.2.3
+  - Environments: .env.local
+  - Experiments (use with caution):
+    · typedRoutes
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully
+   Linting and checking validity of types ...
+Failed to compile.
+
+./app/pipeline/page.tsx:9:10
+Type error: 'Badge' is declared but its value is never read.
+
+[0m [90m  7 |[39m [36mimport[39m [33mAuthGuard[39m [36mfrom[39m [32m'../../components/AuthGuard'[39m[33m;[39m[0m
+[0m [90m  8 |[39m [36mimport[39m [33mLayoutShell[39m [36mfrom[39m [32m'../../components/LayoutShell'[39m[33m;[39m[0m
+[0m[31m[1m>[22m[39m[90m  9 |[39m [36mimport[39m { [33mBadge[39m[33m,[39m [33mCard[39m[33m,[39m [33mCol[39m[33m,[39m [33mRow[39m[33m,[39m [33mSelect[39m[33m,[39m [33mSpace[39m[33m,[39m [33mStatistic[39m[33m,[39m [33mTable[39m[33m,[39m [33mTag[39m[33m,[39m [33mTypography[39m } [36mfrom[39m [32m'antd'[39m[33m;[39m[0m
+[0m [90m    |[39m          [31m[1m^[22m[39m[0m
+[0m [90m 10 |[39m[0m
+[0m [90m 11 |[39m [36mconst[39m statusCompleted [33m=[39m [[32m'completed'[39m[33m,[39m [32m'isTamamlandi'[39m][33m;[39m[0m
+[0m [90m 12 |[39m [36mconst[39m statusAccepted [33m=[39m [[32m'accepted'[39m[33m,[39m [32m'assigned'[39m[33m,[39m [32m'inProgress'[39m][33m;[39m[0m

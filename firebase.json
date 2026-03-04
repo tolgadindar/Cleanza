@@ -1,0 +1,67 @@
+{
+    "functions": {
+        "source": "functions",
+        "runtime": "nodejs22"
+    },
+    "firestore": {
+        "rules": "firestore.rules"
+    },
+    "hosting": [
+        {
+            "target": "admin",
+            "source": "web-admin",
+            "ignore": [
+                "firebase.json",
+                "**/.*",
+                "**/node_modules/**"
+            ],
+            "frameworksBackend": {
+                "region": "us-central1"
+            }
+        },
+        {
+            "target": "app",
+            "source": "web-app",
+            "ignore": [
+                "firebase.json",
+                "**/.*",
+                "**/node_modules/**"
+            ],
+            "frameworksBackend": {
+                "region": "us-central1"
+            }
+        },
+        {
+            "target": "landing",
+            "source": "web-landing",
+            "ignore": [
+                "firebase.json",
+                "**/.*",
+                "**/node_modules/**"
+            ],
+            "frameworksBackend": {
+                "region": "us-central1"
+            }
+        }
+    ],
+    "flutter": {
+        "platforms": {
+            "ios": {
+                "default": {
+                    "projectId": "cleanza-d4662",
+                    "appId": "1:257449390490:ios:93a414237acf442e6f4a23",
+                    "uploadDebugSymbols": true,
+                    "fileOutput": "ios/Runner/GoogleService-Info.plist"
+                }
+            },
+            "dart": {
+                "lib/firebase_options.dart": {
+                    "projectId": "cleanza-d4662",
+                    "configurations": {
+                        "ios": "1:257449390490:ios:93a414237acf442e6f4a23"
+                    }
+                }
+            }
+        }
+    }
+}

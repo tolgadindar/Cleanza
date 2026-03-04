@@ -1,0 +1,24 @@
+
+> cleanza-web-admin@1.0.0 build
+> next build
+
+  ▲ Next.js 14.2.3
+  - Environments: .env.local
+  - Experiments (use with caution):
+    · typedRoutes
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully
+   Linting and checking validity of types ...
+Failed to compile.
+
+./app/dashboard/page.tsx:7:1
+Type error: 'StatCard' is declared but its value is never read.
+
+[0m [90m  5 |[39m [36mimport[39m [33mAuthGuard[39m [36mfrom[39m [32m'../../components/AuthGuard'[39m[33m;[39m[0m
+[0m [90m  6 |[39m [36mimport[39m [33mLayoutShell[39m [36mfrom[39m [32m'../../components/LayoutShell'[39m[33m;[39m[0m
+[0m[31m[1m>[22m[39m[90m  7 |[39m [36mimport[39m [33mStatCard[39m [36mfrom[39m [32m'../../components/StatCard'[39m[33m;[39m[0m
+[0m [90m    |[39m [31m[1m^[22m[39m[0m
+[0m [90m  8 |[39m [36mimport[39m { fetchJobs[33m,[39m fetchPayments[33m,[39m fetchPayoutRequests[33m,[39m fetchUsers } [36mfrom[39m [32m'../../lib/firestore'[39m[33m;[39m[0m
+[0m [90m  9 |[39m [36mimport[39m { [33mArea[39m[33m,[39m [33mColumn[39m[33m,[39m [33mPie[39m[33m,[39m [33mScatter[39m } [36mfrom[39m [32m'@ant-design/plots'[39m[33m;[39m[0m
+[0m [90m 10 |[39m [36mimport[39m dayjs [36mfrom[39m [32m'dayjs'[39m[33m;[39m[0m

@@ -1,0 +1,21 @@
+{
+  "projects": {
+    "default": "cleanza-d4662"
+  },
+  "targets": {
+    "cleanza-d4662": {
+      "hosting": {
+        "admin": [
+          "cleanza-d4662"
+        ],
+        "app": [
+          "cleanza-app-35ca2"
+        ],
+        "landing": [
+          "cleanza-landing"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}

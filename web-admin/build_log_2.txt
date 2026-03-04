@@ -1,0 +1,24 @@
+
+> cleanza-web-admin@1.0.0 build
+> next build
+
+  ▲ Next.js 14.2.3
+  - Environments: .env.local
+  - Experiments (use with caution):
+    · typedRoutes
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully
+   Linting and checking validity of types ...
+Failed to compile.
+
+./app/payments/page.tsx:23:32
+Type error: Property 'isBetween' does not exist on type 'Dayjs'.
+
+[0m [90m 21 |[39m       [36mconst[39m dateOk [33m=[39m[0m
+[0m [90m 22 |[39m         range [33m&&[39m range[[35m0[39m] [33m&&[39m range[[35m1[39m] [33m&&[39m p[33m.[39mcreatedAt[0m
+[0m[31m[1m>[22m[39m[90m 23 |[39m           [33m?[39m dayjs(p[33m.[39mcreatedAt)[33m.[39misBetween(range[[35m0[39m][33m,[39m range[[35m1[39m][33m,[39m [32m'day'[39m[33m,[39m [32m'[]'[39m)[0m
+[0m [90m    |[39m                                [31m[1m^[22m[39m[0m
+[0m [90m 24 |[39m           [33m:[39m [36mtrue[39m[33m;[39m[0m
+[0m [90m 25 |[39m       [36mreturn[39m statusOk [33m&&[39m dateOk[33m;[39m[0m
+[0m [90m 26 |[39m     })[33m;[39m[0m

@@ -1,0 +1,70 @@
+{
+  "project_info": {
+    "project_number": "257449390490",
+    "project_id": "cleanza-d4662",
+    "storage_bucket": "cleanza-d4662.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:257449390490:android:2ee5a6ddf5101fe06f4a23",
+        "android_client_info": {
+          "package_name": "com.birtakimyazilim.cleanza"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "257449390490-5cg9c7nhl95eapi2f3aard70dkupk0o0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.birtakimyazilim.cleanza",
+            "certificate_hash": "3646fbc381628f8d80eb6d7595c97a416396028f"
+          }
+        },
+        {
+          "client_id": "257449390490-mspiml9fmbs9o468ntl4c06auliln5dg.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.birtakimyazilim.cleanza",
+            "certificate_hash": "cd86c36a6e5b8caf03963d65a1c64151ef161fec"
+          }
+        },
+        {
+          "client_id": "257449390490-u8p5mrqe2ns7p7k6oi3go4r8o7eujgb2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.birtakimyazilim.cleanza",
+            "certificate_hash": "823b0a95f7a89f5f22659ce7d464a612411cb680"
+          }
+        },
+        {
+          "client_id": "257449390490-3357cnu0e17iksodnmfkeoee7p401iv1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCMGcHjzdTuURS6-SsRaHc5pXh5ZzGSPNk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "257449390490-3357cnu0e17iksodnmfkeoee7p401iv1.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "257449390490-n2drq2k188auhdtp6p50v6l71hi6tfsh.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.birtakimyazilim.cleanza"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
