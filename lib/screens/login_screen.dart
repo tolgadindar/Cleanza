@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'register_screen.dart'; // Kayıt ekranına gitmek için
 import 'home_screen.dart'; // Müşteri Ana Sayfası
 import 'provider_home_screen.dart'; // Usta Ana Sayfası
+import 'provider_interview_screen.dart'; // Usta onboarding
 import '../features/auth/controller/auth_provider.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/validation_utils.dart';
@@ -268,24 +269,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final userModel = await authController.signIn(
         email: _emailController.text.trim(),
         password: _passwordController.text,
+        activeUserType: widget.userType,
       );
 
       if (userModel != null && mounted) {
-        // Kullanıcı tipini kontrol et
-        if (userModel.userType != widget.userType) {
-          showThemedSnackBar(
-            context,
-            widget.userType == 'customer'
-                ? 'Bu hesap müşteri hesabı değil'
-                : 'Bu hesap usta hesabı değil',
-            type: FeedbackType.error,
-          );
-          setState(() => _isLoading = false);
-          return;
-        }
-
-        // Giriş başarılı - Ana sayfaya yönlendir
-        if (userModel.userType == 'customer') {
+        // Giriş başarılı - seçilen role göre ana sayfaya yönlendir
+        if (widget.userType == 'customer') {
           Navigator.pushAndRemoveUntil(
             context,
             MaterialPageRoute(builder: (context) => const HomeScreen()),
@@ -353,17 +342,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final userModel = await authController.signInWithGoogle(userType: widget.userType);
 
       if (userModel != null && mounted) {
-        // Giriş başarılı - Ana sayfaya yönlendir
-        if (userModel.userType == 'customer') {
+        if (widget.userType == 'customer') {
           Navigator.pushAndRemoveUntil(
             context,
             MaterialPageRoute(builder: (context) => const HomeScreen()),
             (route) => false,
           );
-        } else {
+        } else if (!userModel.needsProviderInterview) {
           Navigator.pushAndRemoveUntil(
             context,
             MaterialPageRoute(builder: (context) => const ProviderHomeScreen()),
+            (route) => false,
+          );
+        } else {
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(
+              builder: (context) => ProviderInterviewScreen(user: userModel),
+            ),
             (route) => false,
           );
         }

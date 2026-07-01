@@ -63,11 +63,13 @@ class AuthController {
   Future<UserModel?> signIn({
     required String email,
     required String password,
+    String? activeUserType,
   }) async {
     try {
       return await _authService.signInWithEmail(
         email: email,
         password: password,
+        activeUserType: activeUserType,
       );
     } catch (e) {
       rethrow;

@@ -24,13 +24,10 @@ class FirestoreService {
     return Timestamp.fromDate(cutoff);
   }
 
-  // ==================== JOB (İŞ) İŞLEMLERİ ====================
 
-  // Yeni iş oluştur
   Future<String> createJob(JobCard job) async {
     try {
       final docRef = await _firestore.collection('jobs').add(job.toMap());
-      // ID'yi güncelle
       await docRef.update({'id': docRef.id});
       return docRef.id;
     } catch (e) {
@@ -38,7 +35,6 @@ class FirestoreService {
     }
   }
 
-  /// Admin/Call-Center override ile iş oluştur (admin adına)
   Future<String> createJobAsAdmin({
     required JobCard job,
     required String adminId,
@@ -58,7 +54,6 @@ class FirestoreService {
     }
   }
 
-  // İş detayını getir
   Future<JobCard?> getJobById(String jobId) async {
     try {
       final doc = await _firestore.collection('jobs').doc(jobId).get();
@@ -71,7 +66,6 @@ class FirestoreService {
     }
   }
 
-  // Tüm işleri getir (müşteri için - kendi işleri)
   Stream<List<JobCard>> getCustomerJobs(String customerId) {
     return _firestore
         .collection('jobs')
@@ -85,7 +79,6 @@ class FirestoreService {
         });
   }
 
-  // Bekleyen işleri getir (usta için - henüz teklif verilmemiş)
   Stream<List<JobCard>> getPendingJobs() {
     final cutoff = _listingCutoffTimestamp();
     return _firestore
@@ -101,7 +94,6 @@ class FirestoreService {
         });
   }
 
-  // Kategoriye göre işleri getir
   Stream<List<JobCard>> getJobsByCategory(String category) {
     final cutoff = _listingCutoffTimestamp();
     return _firestore
@@ -118,7 +110,6 @@ class FirestoreService {
         });
   }
 
-  // Acil işleri getir
   Stream<List<JobCard>> getUrgentJobs() {
     final cutoff = _listingCutoffTimestamp();
     return _firestore
@@ -135,7 +126,6 @@ class FirestoreService {
         });
   }
 
-  // Usta'nın aldığı işleri getir
   Stream<List<JobCard>> getProviderJobs(String providerId) {
     return _firestore
         .collection('jobs')
@@ -149,7 +139,6 @@ class FirestoreService {
         });
   }
 
-  // İş güncelle
   Future<void> updateJob(JobCard job) async {
     try {
       await _firestore
@@ -161,7 +150,6 @@ class FirestoreService {
     }
   }
 
-  // İş sil
   Future<void> deleteJob(String jobId) async {
     try {
       await _firestore.collection('jobs').doc(jobId).delete();
@@ -170,7 +158,6 @@ class FirestoreService {
     }
   }
 
-  // Usta işe teklif verdiğinde (providerId ekle, status güncelle)
   Future<void> assignProviderToJob(String jobId, String providerId) async {
     try {
       await _firestore.collection('jobs').doc(jobId).update({
@@ -183,7 +170,6 @@ class FirestoreService {
     }
   }
 
-  // İş durumunu güncelle
   Future<void> updateJobStatus(String jobId, JobStatus status) async {
     try {
       await _firestore.collection('jobs').doc(jobId).update({
@@ -196,7 +182,6 @@ class FirestoreService {
     }
   }
 
-  // Ödeme alındığında durum ve ödeme statüsünü güncelle
   Future<void> markPaymentReceived(String jobId) async {
     try {
       await _firestore.collection('jobs').doc(jobId).update({
@@ -210,7 +195,6 @@ class FirestoreService {
     }
   }
 
-  // Ödeme aşamasını güncelle (örn: inProgress, releaseable, released, dispute)
   Future<void> updatePaymentStage({
     required String jobId,
     required PaymentStage stage,
@@ -231,7 +215,6 @@ class FirestoreService {
     }
   }
 
-  // Usta işi tamamladığında müşterinin onayına aç
   Future<void> markWorkFinished(String jobId) async {
     await updatePaymentStage(
       jobId: jobId,
@@ -241,7 +224,6 @@ class FirestoreService {
     );
   }
 
-  // Fiziki keşif talebi (usta tarafından)
   Future<void> requestPhysicalDiscovery({
     required String jobId,
     required String customerId,
@@ -272,20 +254,16 @@ class FirestoreService {
     await batch.commit();
   }
 
-  // Müşteri ödemeyi serbest bıraktığında
   Future<void> releasePayment(String jobId) async {
     try {
       await FirebaseFunctions.instance.httpsCallable('approvePayment').call({
         'jobId': jobId,
       });
-      // Not: Durum güncellemelerini Cloud Function yapar, ama local cache için invalidate gerekebilir.
-      // Ekranda stream dinlediği için otomatik güncellenir.
     } catch (e) {
       throw Exception('Ödeme serbest bırakılamadı: $e');
     }
   }
 
-  // Müşteri itiraz ettiğinde / fiziki keşif talebi
   Future<void> openDispute(String jobId) async {
     await updatePaymentStage(
       jobId: jobId,
@@ -295,9 +273,7 @@ class FirestoreService {
     );
   }
 
-  // ==================== USER (KULLANICI) İŞLEMLERİ ====================
 
-  // Kullanıcı bilgilerini güncelle
   Future<void> updateUser(UserModel user) async {
     try {
       await _firestore
@@ -309,7 +285,6 @@ class FirestoreService {
     }
   }
 
-  // Kullanıcı bilgilerini getir
   Future<UserModel?> getUser(String uid) async {
     try {
       final doc = await _firestore.collection('users').doc(uid).get();
@@ -322,7 +297,6 @@ class FirestoreService {
     }
   }
 
-  // Kullanıcı bilgilerini dinle (real-time)
   Stream<UserModel?> getUserStream(String uid) {
     return _firestore.collection('users').doc(uid).snapshots().map((doc) {
       if (doc.exists) {
@@ -332,7 +306,6 @@ class FirestoreService {
     });
   }
 
-  // Tüm ustaları getir
   Stream<List<UserModel>> getAllProviders() {
     return _firestore
         .collection('users')
@@ -341,11 +314,11 @@ class FirestoreService {
         .map((snapshot) {
           return snapshot.docs
               .map((doc) => UserModel.fromMap(doc.data()))
+              .where((provider) => provider.isApprovedProvider)
               .toList();
         });
   }
 
-  // Kategoriye göre ustaları getir
   Stream<List<UserModel>> getProvidersByCategory(String category) {
     return _firestore
         .collection('users')
@@ -355,11 +328,11 @@ class FirestoreService {
         .map((snapshot) {
           return snapshot.docs
               .map((doc) => UserModel.fromMap(doc.data()))
+              .where((provider) => provider.isApprovedProvider)
               .toList();
         });
   }
 
-  // Yakındaki ustaları getir (basit implementasyon - il/ilçe bazlı)
   Future<List<UserModel>> getNearbyProviders(
     String? city,
     String? district,
@@ -379,12 +352,11 @@ class FirestoreService {
             return null;
           })
           .whereType<UserModel>()
+          .where((provider) => provider.isApprovedProvider)
           .toList();
 
-      // Şehir/ilçe bazlı filtreleme
       if (city != null && city.isNotEmpty) {
         return providers.where((provider) {
-          // serviceAreas içinde city var mı kontrol et
           if (provider.serviceAreas != null &&
               provider.serviceAreas!.isNotEmpty) {
             return provider.serviceAreas!.any(
@@ -394,7 +366,7 @@ class FirestoreService {
                       area.toLowerCase().contains(district.toLowerCase())),
             );
           }
-          return true; // serviceAreas yoksa tüm ustaları göster
+          return true;
         }).toList();
       }
 
@@ -404,7 +376,6 @@ class FirestoreService {
     }
   }
 
-  // Usta puanını güncelle
   Future<void> updateProviderRating(String providerId, double newRating) async {
     try {
       final userDoc = await _firestore
@@ -415,7 +386,6 @@ class FirestoreService {
         final currentRating = (userDoc.data()?['rating'] ?? 0.0) as double;
         final totalJobs = (userDoc.data()?['totalJobs'] ?? 0) as int;
 
-        // Ortalama puanı hesapla
         final newAverageRating =
             ((currentRating * totalJobs) + newRating) / (totalJobs + 1);
 
@@ -430,9 +400,7 @@ class FirestoreService {
     }
   }
 
-  // ==================== CATEGORIES (KATEGORİLER) İŞLEMLERİ ====================
 
-  // Tüm kategorileri getir (Admin paneli ile ortak 'serviceTypes' koleksiyonundan)
   Stream<List<Map<String, dynamic>>> getAllCategories() {
     return _firestore
         .collection('serviceTypes')
@@ -443,25 +411,21 @@ class FirestoreService {
             final data = doc.data();
             return <String, dynamic>{'id': doc.id, ...data};
           }).toList();
-          
-          // İsme göre sırala
+
           categories.sort((a, b) => (a['name'] as String? ?? '').compareTo(b['name'] as String? ?? ''));
-          
-          // Firestore boşsa fallback hardcoded kategoriler döndür
+
           if (categories.isEmpty) {
             return _getDefaultCategories();
           }
-          
+
           return categories;
         })
         .handleError((error) {
-          // Hata durumunda da fallback kategoriler döndür
           debugPrint('Kategori yükleme hatası, fallback kullanılıyor: $error');
           return _getDefaultCategories();
         });
   }
 
-  // Fallback kategoriler (Firestore boş olduğunda kullanılır)
   List<Map<String, dynamic>> _getDefaultCategories() {
     return [
       {'id': 'temizlik', 'name': 'Temizlik', 'active': true, 'icon': 'cleaning_services_outlined'},
@@ -478,16 +442,13 @@ class FirestoreService {
   }
 
 
-  // Hizmet türleri (kategori > iş türü > detay) - admin panelinden yönetilir
-  // getAllCategories ile aynı işi yapıyor artık, ama admin tarafındaki isimlendirmeyle uyumlu kalsın diye bırakabiliriz
   Stream<List<Map<String, dynamic>>> getServiceTypes() {
     return getAllCategories();
   }
 
-  // Veritabanını mevcut hardcoded verilerle besle (Eğer boşsa)
   Future<void> seedServiceTypes() async {
     final snapshot = await _firestore.collection('serviceTypes').limit(1).get();
-    if (snapshot.docs.isNotEmpty) return; // Zaten veri var
+    if (snapshot.docs.isNotEmpty) return;
 
     final categories = [
       "Temizlik", "Su Tesisatı", "Elektrik", "Boya/Badana", "Montaj",
@@ -512,22 +473,21 @@ class FirestoreService {
     for (var cat in categories) {
       final docRef = _firestore.collection('serviceTypes').doc();
       final skills = subSkills[cat] ?? [];
-      
-      // Admin panel formatına uygun structure
+
       final data = {
         'name': cat,
         'active': true,
-        'unitPrice': 0, // Varsayılan
-        'extraPerRoom': 0, // Varsayılan
+        'unitPrice': 0,
+        'extraPerRoom': 0,
         'layers': [
           {
-            'name': 'Genel', 
+            'name': 'Genel',
             'details': skills
           }
         ],
         'updatedAt': FieldValue.serverTimestamp(),
       };
-      
+
       batch.set(docRef, data);
     }
 
@@ -535,7 +495,6 @@ class FirestoreService {
     debugPrint("DEBUG: ServiceTypes seeded successfully.");
   }
 
-  // Keşif Formunu Getir (Dynamic Discovery Form)
   Future<Map<String, dynamic>?> getDiscoveryForm(String categoryId) async {
     try {
       final doc = await _firestore.collection('discovery_forms').doc(categoryId).get();
@@ -544,12 +503,10 @@ class FirestoreService {
       }
       return null;
     } catch (e) {
-      // Hata durumunda null dönülebilir veya loglanabilir
       return null;
     }
   }
 
-  // ==================== LEGAL DOCS (SÖZLEŞME/FAQ) ====================
 
   Stream<List<Map<String, dynamic>>> getLegalDocs({String? category}) {
     Query<Map<String, dynamic>> query = _firestore.collection('legal_docs');
@@ -564,10 +521,7 @@ class FirestoreService {
     });
   }
 
-  // ==================== OFFER (TEKLİF) İŞLEMLERİ ====================
-  // (İsteğe bağlı - daha sonra ayrı bir model/service olarak da eklenebilir)
 
-  // Usta işe teklif verir
   Future<void> submitOffer({
     required String jobId,
     required String providerId,
@@ -580,7 +534,7 @@ class FirestoreService {
         'providerId': providerId,
         'price': price,
         'note': note,
-        'status': 'pending', // pending, accepted, rejected
+        'status': 'pending',
         'createdAt': DateTime.now(),
       });
     } catch (e) {
@@ -588,7 +542,6 @@ class FirestoreService {
     }
   }
 
-  // Bir iş için teklifleri getir
   Stream<List<Map<String, dynamic>>> getJobOffers(String jobId) {
     return _firestore
         .collection('offers')
@@ -602,7 +555,6 @@ class FirestoreService {
         });
   }
 
-  // Usta'nın verdiği teklifleri getir
   Stream<List<Map<String, dynamic>>> getProviderOffers(String providerId) {
     return _firestore
         .collection('offers')
@@ -616,7 +568,6 @@ class FirestoreService {
         });
   }
 
-  // Teklif kabul et: seçilen teklif accepted, iş aktif ve providerId atanır, diğer teklifler rejected
   Future<void> acceptOffer({
     required String offerId,
     required String jobId,
@@ -643,7 +594,6 @@ class FirestoreService {
         }
       }
 
-      // İşi güncelle: provider ataması ve status aktif
       batch.update(_firestore.collection('jobs').doc(jobId), {
         'providerId': providerId,
         'status': 'active',
@@ -658,9 +608,7 @@ class FirestoreService {
     }
   }
 
-  // ==================== MESSAGES (MESAJLAŞMA) İŞLEMLERİ ====================
 
-  // Mesaj gönder
   Future<void> sendMessage({
     required String senderId,
     required String receiverId,
@@ -682,8 +630,6 @@ class FirestoreService {
         'jobId': jobId,
       });
 
-      // Chat metadata güncelle (son mesaj bilgisi için)
-      // participantNames map'i ile her kullanıcının ismini sakla
       final Map<String, dynamic> chatUpdate = {
         'participants': [senderId, receiverId],
         'lastMessage': text,
@@ -693,7 +639,6 @@ class FirestoreService {
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
-      // Kullanıcı isimlerini kaydet (varsa)
       if (senderName != null || receiverName != null) {
         chatUpdate['participantNames'] = {
           if (senderName != null) senderId: senderName,
@@ -710,7 +655,6 @@ class FirestoreService {
     }
   }
 
-  // ==================== JOB LOCATION (USTA KONUMU) ====================
 
   Future<void> updateJobProviderLocation({
     required String jobId,
@@ -741,7 +685,6 @@ class FirestoreService {
     });
   }
 
-  // Bir sohbetin mesajlarını getir
   Stream<List<MessageModel>> getChatMessages(String chatId) {
     return _firestore
         .collection('messages')
@@ -755,7 +698,6 @@ class FirestoreService {
         });
   }
 
-  // Kullanıcının tüm sohbetlerini getir (chat listesi için)
   Stream<List<Map<String, dynamic>>> getUserChats(String userId) {
     return _firestore
         .collection('chats')
@@ -771,13 +713,12 @@ class FirestoreService {
               (p) => p != userId,
               orElse: () => '',
             );
-            
-            // participantNames map'inden diğer kullanıcının ismini al
+
             final participantNames = data['participantNames'] as Map<String, dynamic>? ?? {};
             final otherUserName = participantNames[otherUserId] as String? ?? '';
-            
+
             return {
-              'id': doc.id, 
+              'id': doc.id,
               'otherUserId': otherUserId,
               'otherUserName': otherUserName,
               ...data,
@@ -786,11 +727,10 @@ class FirestoreService {
         });
   }
 
-  // Mesajları okundu olarak işaretle
   Future<void> markMessagesAsRead(String userId1, String userId2) async {
     try {
       final chatId = MessageModel.generateChatId(userId1, userId2);
-      final currentUserId = userId1; // Şu anki kullanıcı
+      final currentUserId = userId1;
 
       final messages = await _firestore
           .collection('messages')
@@ -809,7 +749,6 @@ class FirestoreService {
     }
   }
 
-  // Okunmamış mesaj sayısını getir
   Stream<int> getUnreadMessageCount(String userId) {
     return _firestore
         .collection('messages')
@@ -819,9 +758,7 @@ class FirestoreService {
         .map((snapshot) => snapshot.docs.length);
   }
 
-  // ==================== REVIEWS (YORUMLAR) İŞLEMLERİ ====================
 
-  // Yorum oluştur
   Future<void> createReview(ReviewModel review) async {
     try {
       await _firestore.collection('reviews').add(review.toMap());
@@ -830,7 +767,6 @@ class FirestoreService {
     }
   }
 
-  // Usta için yorumları getir
   Stream<List<ReviewModel>> getProviderReviews(String providerId) {
     return _firestore
         .collection('reviews')
@@ -844,7 +780,6 @@ class FirestoreService {
         });
   }
 
-  // İş için yorumları getir
   Stream<List<ReviewModel>> getJobReviews(String jobId) {
     return _firestore
         .collection('reviews')
@@ -858,7 +793,6 @@ class FirestoreService {
         });
   }
 
-  // Usta için ortalama puan hesapla
   Future<double> getProviderAverageRating(String providerId) async {
     try {
       final reviews = await _firestore
@@ -881,9 +815,7 @@ class FirestoreService {
     }
   }
 
-  // ==================== PORTFOLIO ====================
-  
-  /// Usta portfolyosunu getir
+
   Stream<List<Map<String, dynamic>>> getProviderPortfolio(String providerId) {
     return _firestore
         .collection('portfolios')
@@ -899,7 +831,6 @@ class FirestoreService {
             }).toList());
   }
 
-  /// Portfolyo öğesi ekle
   Future<String> addPortfolioItem({
     required String providerId,
     required String imageUrl,
@@ -922,7 +853,6 @@ class FirestoreService {
     }
   }
 
-  /// Portfolyo öğesi sil
   Future<void> deletePortfolioItem(String itemId) async {
     try {
       await _firestore.collection('portfolios').doc(itemId).delete();
@@ -931,9 +861,7 @@ class FirestoreService {
     }
   }
 
-  // ==================== WITHDRAWAL REQUESTS ====================
 
-  /// Para çekim talebi oluştur
   Future<String> createWithdrawalRequest({
     required String providerId,
     required double amount,
@@ -955,7 +883,6 @@ class FirestoreService {
     }
   }
 
-  /// Ustanın çekim taleplerini getir
   Stream<List<Map<String, dynamic>>> getProviderWithdrawalRequests(String providerId) {
     return _firestore
         .collection('withdrawal_requests')
@@ -971,10 +898,8 @@ class FirestoreService {
             }).toList());
   }
 
-  /// Ustanın toplam çekilebilir bakiyesini hesapla (tamamlanmış işlerden)
   Future<double> getProviderWithdrawableBalance(String providerId) async {
     try {
-      // Tamamlanmış işlerden toplam kazanç
       final completedJobs = await _firestore
           .collection('jobs')
           .where('providerId', isEqualTo: providerId)
@@ -987,7 +912,6 @@ class FirestoreService {
         totalEarnings += agreedPrice;
       }
 
-      // Onaylanan çekim taleplerinin toplamını düş
       final approvedWithdrawals = await _firestore
           .collection('withdrawal_requests')
           .where('providerId', isEqualTo: providerId)
@@ -1006,7 +930,6 @@ class FirestoreService {
     }
   }
 
-  /// Ustanın tamamlanan iş sayısını getir
   Future<int> getProviderCompletedJobsCount(String providerId) async {
     try {
       final snapshot = await _firestore
@@ -1021,9 +944,7 @@ class FirestoreService {
     }
   }
 
-  // ==================== STORAGE (DOSYA/RESİM) İŞLEMLERİ ====================
 
-  /// Tek bir resim yükle
   Future<String> uploadImage({
     required File file,
     required String path,
@@ -1047,7 +968,6 @@ class FirestoreService {
     }
   }
 
-  /// Bir iş için birden fazla resim yükle
   Future<List<String>> uploadJobImages({
     required List<File> files,
     required String jobId,

@@ -59,6 +59,9 @@ class AuthService {
           displayName: safeDisplayName,
           photoUrl: credential.user!.photoURL,
           userType: userType,
+          roles: [userType],
+          isCustomer: userType == 'customer',
+          isProvider: userType == 'provider',
           createdAt: DateTime.now(),
         );
 
@@ -82,6 +85,7 @@ class AuthService {
   Future<UserModel?> signInWithEmail({
     required String email,
     required String password,
+    String? activeUserType,
   }) async {
     try {
       UserCredential credential = await _auth.signInWithEmailAndPassword(
@@ -94,8 +98,13 @@ class AuthService {
           await credential.user!.sendEmailVerification();
           throw Exception('E-postanızı doğrulayın. Gelen kutusunu kontrol edin.');
         }
-        // Firestore'dan kullanıcı bilgilerini çek
-        return await getUserById(credential.user!.uid);
+        final userModel = await getUserById(credential.user!.uid);
+        if (userModel == null) return null;
+        if (activeUserType == null) return userModel;
+        return _resolveSignInWithRole(
+          existingUser: userModel,
+          requestedUserType: activeUserType,
+        );
       }
       return null;
     } on FirebaseAuthException catch (e) {
@@ -111,7 +120,7 @@ class AuthService {
       // Google Sign In oturumunu da kapat
       final GoogleSignIn googleSignIn = GoogleSignIn();
       await googleSignIn.signOut();
-      
+
       // Firebase oturumunu kapat
       await _auth.signOut();
     } catch (e) {
@@ -201,15 +210,15 @@ class AuthService {
     try {
       debugPrint('DEBUG: signInWithGoogle started');
       final GoogleSignIn googleSignIn = GoogleSignIn(scopes: ['email']);
-      
+
       // Önce mevcut Google oturumunu kapat - böylece her seferinde hesap seçimi yapılır
       await googleSignIn.signOut();
-      
+
       debugPrint('DEBUG: Calling googleSignIn.signIn()...');
       // Google hesabı seç
       final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
       debugPrint('DEBUG: googleSignIn.signIn() returned: $googleUser');
-      
+
       if (googleUser == null) {
         // Kullanıcı iptal etti
         debugPrint('DEBUG: googleUser is null - returning null');
@@ -220,7 +229,7 @@ class AuthService {
       // Google auth credential al
       final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
       debugPrint('DEBUG: Got authentication, accessToken: ${googleAuth.accessToken != null}, idToken: ${googleAuth.idToken != null}');
-      
+
       final credential = GoogleAuthProvider.credential(
         accessToken: googleAuth.accessToken,
         idToken: googleAuth.idToken,
@@ -236,18 +245,12 @@ class AuthService {
 
       // Firestore'da kullanıcı var mı kontrol et
       final existingUser = await getUserById(firebaseUser.uid);
-      
+
       if (existingUser != null) {
-        // Kullanıcı zaten var - tip kontrolü yap
-        if (existingUser.userType != userType) {
-          await _auth.signOut();
-          throw Exception(
-            userType == 'customer' 
-              ? 'Bu Google hesabı usta olarak kayıtlı. Müşteri girişi yapılamaz.' 
-              : 'Bu Google hesabı müşteri olarak kayıtlı. Usta girişi yapılamaz.'
-          );
-        }
-        return existingUser;
+        return _resolveSignInWithRole(
+          existingUser: existingUser,
+          requestedUserType: userType,
+        );
       }
 
       // Yeni kullanıcı - Firestore'a kaydet
@@ -258,6 +261,9 @@ class AuthService {
         displayName: firebaseUser.displayName ?? firebaseUser.email?.split('@').first ?? 'Kullanıcı',
         photoUrl: firebaseUser.photoURL,
         userType: userType,
+        roles: [userType],
+        isCustomer: userType == 'customer',
+        isProvider: userType == 'provider',
         createdAt: DateTime.now(),
       );
 
@@ -306,14 +312,14 @@ class AuthService {
 
       // Firestore'da kullanıcı var mı kontrol et
       final existingUser = await getUserById(firebaseUser.uid);
-      
+
       if (existingUser != null) {
         // Kullanıcı zaten var - tip kontrolü yap
         if (existingUser.userType != userType) {
           await _auth.signOut();
           throw Exception(
-            userType == 'customer' 
-              ? 'Bu Apple hesabı usta olarak kayıtlı. Müşteri girişi yapılamaz.' 
+            userType == 'customer'
+              ? 'Bu Apple hesabı usta olarak kayıtlı. Müşteri girişi yapılamaz.'
               : 'Bu Apple hesabı müşteri olarak kayıtlı. Usta girişi yapılamaz.'
           );
         }
@@ -354,6 +360,48 @@ class AuthService {
     } catch (e) {
       throw Exception('Apple ile giriş başarısız: $e');
     }
+  }
+
+  List<String> _rolesFromUser(UserModel user) {
+    if (user.roles != null && user.roles!.isNotEmpty) {
+      return List<String>.from(user.roles!);
+    }
+    return [user.userType];
+  }
+
+  Future<UserModel> _resolveSignInWithRole({
+    required UserModel existingUser,
+    required String requestedUserType,
+  }) async {
+    final currentRoles = _rolesFromUser(existingUser);
+
+    if (currentRoles.contains(requestedUserType)) {
+      final updatedUser = existingUser.copyWith(userType: requestedUserType);
+      await _firestore.collection('users').doc(existingUser.uid).update({
+        'userType': requestedUserType,
+        'updatedAt': DateTime.now(),
+      });
+      return updatedUser;
+    }
+
+    final updatedRoles = [...currentRoles, requestedUserType];
+    final roleUpdate = {
+      'roles': updatedRoles,
+      'isCustomer': updatedRoles.contains('customer'),
+      'isProvider': updatedRoles.contains('provider'),
+      'userType': requestedUserType,
+      'updatedAt': DateTime.now(),
+    };
+
+    await _firestore.collection('users').doc(existingUser.uid).update(roleUpdate);
+
+    return existingUser.copyWith(
+      userType: requestedUserType,
+      roles: updatedRoles,
+      isCustomer: updatedRoles.contains('customer'),
+      isProvider: updatedRoles.contains('provider'),
+      updatedAt: DateTime.now(),
+    );
   }
 
   // Nonce oluşturma

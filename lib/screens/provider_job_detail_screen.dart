@@ -14,7 +14,7 @@ import 'contract_screen.dart';
 
 class ProviderJobDetailScreen extends ConsumerStatefulWidget {
   final String jobId;
-  
+
   const ProviderJobDetailScreen({super.key, required this.jobId});
 
   @override
@@ -154,7 +154,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
   @override
   Widget build(BuildContext context) {
     final jobAsync = ref.watch(jobByIdProvider(widget.jobId));
-    
+
     return jobAsync.when(
       data: (job) {
         if (job == null) {
@@ -258,12 +258,11 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
               ),
             ),
             SizedBox(height: 24.h),
-            
+
             // İş Başlığı
             Text(job.title, style: textTheme.displaySmall?.copyWith(color: colorScheme.onBackground, fontWeight: FontWeight.bold)),
             SizedBox(height: 16.h),
 
-            // --- YENİ EKLENEN KISIM: GİZLİ KONUM UYARISI ---
             Container(
               padding: EdgeInsets.all(12.w),
               decoration: BoxDecoration(
@@ -280,12 +279,12 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          "Konum: Karşıyaka, Bostanlı (Yaklaşık)", 
+                          "Konum: Karşıyaka, Bostanlı (Yaklaşık)",
                           style: TextStyle(fontWeight: FontWeight.bold, color: colorScheme.onSurface),
                         ),
                         SizedBox(height: 4.h),
                         Text(
-                          "Güvenlik gereği açık adres, teklifiniz müşteri tarafından kabul edildiğinde paylaşılacaktır.", 
+                          "Güvenlik gereği açık adres, teklifiniz müşteri tarafından kabul edildiğinde paylaşılacaktır.",
                           style: TextStyle(fontSize: 11, color: colorScheme.onSurface.withOpacity(0.8), height: 1.3),
                         ),
                       ],
@@ -294,10 +293,9 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                 ],
               ),
             ),
-            // --------------------------------------------------
-            
+
             SizedBox(height: 24.h),
-            
+
             // Detaylar (Chips)
             Wrap(
               spacing: 8,
@@ -309,7 +307,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                 if (job.budgetText.isNotEmpty) _detailChip(Icons.attach_money, job.budgetText),
               ],
             ),
-            
+
             // Açıklama
             Text("Açıklama", style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: colorScheme.onBackground)),
             SizedBox(height: 8.h),
@@ -360,7 +358,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                 Container(height: 80, width: 80, decoration: BoxDecoration(color: AppTheme.surfaceOlive, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3))), child: const Icon(Icons.image, color: AppTheme.secondaryGrey)),
               ],
             ),
-            
+
             SizedBox(height: 40.h),
 
             // TEKLİF VERME ALANI
@@ -709,7 +707,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
   }
   Future<void> _showDiscoveryFeeDialog(String jobId, String customerId, String providerId) async {
     final priceController = TextEditingController();
-    
+
     await showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -751,7 +749,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                  return;
               }
               Navigator.pop(context);
-              
+
               setState(() => _isRequestingDiscovery = true);
               try {
                 await ref.read(firestoreServiceProvider).requestPhysicalDiscovery(

@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../core/theme/app_theme.dart';
 import '../utils/feedback_utils.dart';
 import '../models/user_model.dart';
 import '../features/auth/controller/firestore_provider.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'provider_home_screen.dart';
 
 class ProviderInterviewScreen extends ConsumerStatefulWidget {
@@ -18,72 +19,119 @@ class ProviderInterviewScreen extends ConsumerStatefulWidget {
 }
 
 class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScreen> {
-  final List<Map<String, String>> _questions = []; // [{id, question}]
-  final Set<String> _answeredIds = {};
+  static const int _maxCategories = 3;
+  static const int _minBioLength = 30;
 
-  final List<String> _categories = const [
-    "Temizlik",
-    "Su Tesisatı",
-    "Elektrik",
-    "Boya/Badana",
-    "Montaj",
-    "Tadilat",
-    "Beyaz Eşya",
-    "Kombi ve Klima",
-    "Peyzaj",
-    "Kapı / Pencere",
+  static const List<String> _stepTitles = [
+    'Uzmanlık Seçimi',
+    'Deneyim ve Tanıtım',
+    'Belge ve Referans',
+    'Yetkili İnceleme',
   ];
 
-  final Map<String, List<String>> _subSkillsByCategory = const {
-    "Temizlik": ["Ev temizliği", "Ofis temizliği", "İnşaat sonrası", "Halı/Koltuk yıkama"],
-    "Su Tesisatı": ["Su kaçağı", "Tıkanıklık", "Kombi/Petek", "Doğalgaz tesisat"],
-    "Elektrik": ["Kısa devre", "Sigorta/kaçak", "Aydınlatma", "Topraklama"],
-    "Boya/Badana": ["Düz boya", "Alçı/Sıva", "Duvar kağıdı", "Saten"],
-    "Montaj": ["Dolap/Kapı", "TV ünitesi", "Avize/Lamba", "Beyaz eşya"],
-    "Tadilat": ["Banyo/WC", "Mutfak", "Zemin/Döşeme", "Çatı"],
-    "Beyaz Eşya": ["Çamaşır", "Bulaşık", "Buzdolabı", "Fırın/Setüstü"],
-    "Kombi ve Klima": ["Montaj", "Sökme/Takma", "Gaz dolumu", "Bakım/Temizlik"],
-    "Peyzaj": ["Çim biçme", "Budama", "Sulama sistemi", "Bahçe düzenleme"],
-    "Kapı / Pencere": ["Onarım", "Değişim", "Montaj", "Aksesuar"],
-  };
+  final List<String> _categories = const [
+    'Temizlik',
+    'Su Tesisatı',
+    'Elektrik',
+    'Boya/Badana',
+    'Montaj',
+    'Tadilat',
+    'Beyaz Eşya',
+    'Kombi ve Klima',
+    'Peyzaj',
+    'Kapı / Pencere',
+  ];
 
-  final List<String> _selected = [];
-  String? _primaryCategory;
-  final List<String> _selectedSubSkills = [];
-  final TextEditingController _bioController = TextEditingController();
-  final TextEditingController _experienceController = TextEditingController();
+  final PageController _pageController = PageController();
+  int _currentStep = 0;
   bool _isSaving = false;
+  String? _categoryLimitWarning;
+
+  String? _primaryCategory;
+  final List<String> _additionalCategories = [];
+  final TextEditingController _experienceController = TextEditingController();
+  final TextEditingController _bioController = TextEditingController();
+  final TextEditingController _referenceNameController = TextEditingController();
+  final TextEditingController _referencePhoneController = TextEditingController();
+
+  bool _hasQualificationDoc = false;
+  bool _hasIdentityDoc = false;
+  bool _hasPortfolioPhotos = false;
+  bool _hasTaxPlate = false;
+  bool _hasChamberRegistration = false;
+
+  bool _ackOfficialInterview = false;
+  bool _ackDocumentCheck = false;
+  bool _ackReferenceCheck = false;
+
+  int get _selectedCount {
+    var count = _primaryCategory != null ? 1 : 0;
+    count += _additionalCategories.length;
+    return count;
+  }
+
+  List<String> get _allSelectedCategories {
+    final list = <String>[];
+    if (_primaryCategory != null) list.add(_primaryCategory!);
+    list.addAll(_additionalCategories);
+    return list;
+  }
 
   @override
   void initState() {
     super.initState();
-    _loadQuestions();
+    final user = widget.user;
+    _primaryCategory = user.primaryCategory ?? user.profession;
+    final existing = user.serviceCategories ?? [];
+    if (_primaryCategory != null) {
+      _additionalCategories.addAll(
+        existing.where((c) => c != _primaryCategory).take(_maxCategories - 1),
+      );
+    } else if (existing.isNotEmpty) {
+      _primaryCategory = existing.first;
+      _additionalCategories.addAll(existing.skip(1).take(_maxCategories - 1));
+    }
+    if (user.experienceYears != null) {
+      _experienceController.text = user.experienceYears.toString();
+    }
+    if (user.bio != null && user.bio!.trim().isNotEmpty) {
+      _bioController.text = user.bio!.trim();
+    }
+    final docs = user.providerDocuments ?? {};
+    _hasQualificationDoc = docs['qualificationCertificateConfirmed'] == true;
+    _hasIdentityDoc = docs['identityDocumentConfirmed'] == true;
+    _hasPortfolioPhotos = docs['portfolioPhotosConfirmed'] == true;
+    _hasTaxPlate = docs['taxPlateProvided'] == true;
+    _hasChamberRegistration = docs['chamberRegistrationProvided'] == true;
+    _referenceNameController.text = docs['referenceName']?.toString() ?? '';
+    _referencePhoneController.text = docs['referencePhone']?.toString() ?? '';
+    final verification = user.providerVerification ?? {};
+    _ackOfficialInterview = verification['officialInterviewRequired'] == true;
+    _ackDocumentCheck = verification['documentCheckRequired'] == true;
+    _ackReferenceCheck = verification['referenceCheckRequired'] == true;
   }
 
-  Future<void> _loadQuestions() async {
-    try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('provider_questions')
-          .where('active', isEqualTo: true)
-          .orderBy('order', descending: false)
-          .get();
-      final fetched = snapshot.docs
-          .map((d) => {
-                'id': d.id,
-                'question': (d.data()['question'] as String?)?.trim() ?? '',
-              })
-          .where((m) => m['question']!.isNotEmpty)
-          .toList();
-      if (mounted) {
-        setState(() {
-          _questions
-            ..clear()
-            ..addAll(fetched);
-        });
-      }
-    } catch (_) {
-      // Sessiz geç: Koleksiyon yoksa default statik akış devam eder
-    }
+  @override
+  void dispose() {
+    _pageController.dispose();
+    _experienceController.dispose();
+    _bioController.dispose();
+    _referenceNameController.dispose();
+    _referencePhoneController.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> _effectiveServiceTypes(List<Map<String, dynamic>> serviceTypes) {
+    if (serviceTypes.isNotEmpty) return serviceTypes;
+    return _categories.map((name) => {'name': name}).toList();
+  }
+
+  List<String> _categoryNames(List<Map<String, dynamic>> serviceTypes) {
+    if (serviceTypes.isEmpty) return List<String>.from(_categories);
+    return serviceTypes
+        .map((e) => e['name'] as String? ?? '')
+        .where((name) => name.isNotEmpty)
+        .toList();
   }
 
   @override
@@ -94,279 +142,778 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
     return Scaffold(
       backgroundColor: colorScheme.background,
       appBar: AppBar(
-        title: const Text("Kısa Mülakat"),
+        title: const Text('Kısa Mülakat'),
         backgroundColor: colorScheme.background,
         foregroundColor: colorScheme.onBackground,
         elevation: 0,
       ),
       body: serviceTypesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, stack) => Center(child: Text('Kategoriler yüklenemedi: $err')),
-        data: (serviceTypes) {
-          // Kategorileri listele
-          final categories = serviceTypes.map((e) => e['name'] as String).toList();
-          
-          return Padding(
-            padding: EdgeInsets.all(20.w),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (_questions.isNotEmpty) ...[
-                    Text(
-                      "Kısa sorular",
-                      style: TextStyle(
-                        color: colorScheme.onBackground,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                      ),
-                    ),
-                    SizedBox(height: 12.h),
-                    ..._questions.map(
-                      (q) => CheckboxListTile(
-                        value: _answeredIds.contains(q['id']),
-                        onChanged: (val) {
-                          setState(() {
-                            if (val == true) {
-                              _answeredIds.add(q['id']!);
-                            } else {
-                              _answeredIds.remove(q['id']);
-                            }
-                          });
-                        },
-                        title: Text(q['question']!, style: TextStyle(color: colorScheme.onSurface)),
-                        controlAffinity: ListTileControlAffinity.leading,
-                        activeColor: AppTheme.accentMustard,
-                        checkColor: AppTheme.backgroundOlive,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    SizedBox(height: 16.h),
-                  ],
-                  Text(
-                    "Hangi işlerden anlıyorsunuz?",
-                    style: TextStyle(
-                      color: colorScheme.onBackground,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
-                  SizedBox(height: 12.h),
-                  DropdownButtonFormField<String>(
-                    value: _categories.contains(_primaryCategory) ? _primaryCategory : null,
-                    decoration: InputDecoration(
-                      labelText: "Ana kategori (zorunlu)",
-                      labelStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.8)),
-                      filled: true,
-                      fillColor: colorScheme.surface,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: colorScheme.onSurface.withOpacity(0.25)),
-                      ),
-                    ),
-                    items: categories
-                        .map((c) => DropdownMenuItem<String>(
-                              value: c,
-                              child: Text(c),
-                            ))
-                        .toList(),
-                    onChanged: (val) {
-                      setState(() {
-                        _primaryCategory = val;
-                        _selectedSubSkills.clear();
-                        if (val != null && !_selected.contains(val)) {
-                          _selected.add(val);
-                        }
-                      });
-                    },
-                  ),
-                  SizedBox(height: 12.h),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: categories.map((cat) {
-                      final selected = _selected.contains(cat);
-                      return ChoiceChip(
-                        label: Text(cat),
-                        selected: selected,
-                        onSelected: (val) {
-                          setState(() {
-                            if (val) {
-                              _selected.add(cat);
-                            } else {
-                              _selected.remove(cat);
-                              if (_primaryCategory == cat) _primaryCategory = null;
-                              
-                              // Bu kategoriye ait subskill'leri temizle
-                              final type = serviceTypes.firstWhere((e) => e['name'] == cat, orElse: () => {});
-                              if (type.isNotEmpty) {
-                                final layers = type['layers'] as List<dynamic>? ?? [];
-                                final skills = layers.expand((l) => (l['details'] as List? ?? []).map((x)=>x.toString())).toList();
-                                _selectedSubSkills.removeWhere((s) => skills.contains(s));
-                              }
-                            }
-                          });
-                        },
-                        selectedColor: AppTheme.accentMustard,
-                        labelStyle: TextStyle(
-                          color: selected ? AppTheme.backgroundOlive : AppTheme.textCream,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        backgroundColor: AppTheme.surfaceOlive,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          side: BorderSide(
-                            color: selected ? AppTheme.accentMustard : AppTheme.secondaryGrey.withOpacity(0.4),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  SizedBox(height: 12.h),
-                  if (_primaryCategory != null)
-                    Builder(
-                      builder: (context) {
-                         final type = serviceTypes.firstWhere((e) => e['name'] == _primaryCategory, orElse: () => {});
-                         List<String> currentSkills = [];
-                         if (type.isNotEmpty) {
-                             final layers = type['layers'] as List<dynamic>? ?? [];
-                             currentSkills = layers.expand((l) => (l['details'] as List? ?? []).map((x)=>x.toString())).toList().cast<String>();
-                         }
-
-                         return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "Bu kategorideki uzmanlıklar",
-                              style: TextStyle(color: colorScheme.onBackground, fontWeight: FontWeight.w600),
-                            ),
-                            SizedBox(height: 8.h),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: currentSkills
-                                  .map((s) => FilterChip(
-                                        label: Text(s),
-                                        selected: _selectedSubSkills.contains(s),
-                                        onSelected: (val) {
-                                          setState(() {
-                                            if (val) {
-                                              _selectedSubSkills.add(s);
-                                            } else {
-                                              _selectedSubSkills.remove(s);
-                                            }
-                                          });
-                                        },
-                                        selectedColor: AppTheme.accentMustard,
-                                        labelStyle: TextStyle(
-                                          color: _selectedSubSkills.contains(s) ? AppTheme.backgroundOlive : AppTheme.textCream,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                        backgroundColor: AppTheme.surfaceOlive,
-                                        side: BorderSide(
-                                          color: _selectedSubSkills.contains(s)
-                                              ? AppTheme.accentMustard
-                                              : AppTheme.secondaryGrey.withOpacity(0.4),
-                                        ),
-                                      ))
-                                  .toList(),
-                            ),
-                          ],
-                        );
-                      }
-                    ),
-                     SizedBox(height: 16.h),
-
-            SizedBox(height: 16.h),
-            TextField(
-              controller: _experienceController,
-              keyboardType: TextInputType.number,
-              style: TextStyle(color: colorScheme.onSurface),
-              decoration: InputDecoration(
-                labelText: "Deneyim yılı (isteğe bağlı)",
-                labelStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.7)),
-                filled: true,
-                fillColor: colorScheme.surface,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-            SizedBox(height: 12.h),
-            TextField(
-              controller: _bioController,
-              maxLines: 3,
-              style: TextStyle(color: colorScheme.onSurface),
-              decoration: InputDecoration(
-                labelText: "Kısa tanım (isteğe bağlı)",
-                hintText: "Örn: 8 yıllık tesisat ustasıyım, acil işler önceliğim.",
-                labelStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.7)),
-                filled: true,
-                fillColor: colorScheme.surface,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _isSaving ? null : _saveSurvey,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.accentMustard,
-                  foregroundColor: AppTheme.backgroundOlive,
-                  padding: EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: _isSaving
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(AppTheme.textCream),
-                        ),
-                      )
-                    : const Text("Kaydet ve Devam Et", style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
+        error: (err, stack) => _buildShell(
+          colorScheme: colorScheme,
+          categories: _categoryNames(_effectiveServiceTypes(const [])),
+          loadError: err.toString(),
         ),
-      ),
-    );
-    },
+        data: (serviceTypes) => _buildShell(
+          colorScheme: colorScheme,
+          categories: _categoryNames(_effectiveServiceTypes(serviceTypes)),
+        ),
       ),
     );
   }
 
+  Widget _buildShell({
+    required ColorScheme colorScheme,
+    required List<String> categories,
+    String? loadError,
+  }) {
+    return Column(
+      children: [
+        _buildStepHeader(colorScheme),
+        Expanded(
+          child: PageView(
+            controller: _pageController,
+            physics: const NeverScrollableScrollPhysics(),
+            onPageChanged: (index) => setState(() => _currentStep = index),
+            children: [
+              _buildStep1Categories(colorScheme, categories, loadError),
+              _buildStep2Experience(colorScheme),
+              _buildStep3Documents(colorScheme),
+              _buildStep4Review(colorScheme),
+            ],
+          ),
+        ),
+        _buildBottomActions(colorScheme),
+      ],
+    );
+  }
+
+  Widget _buildStepHeader(ColorScheme colorScheme) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 16.h),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        border: Border(
+          bottom: BorderSide(color: AppTheme.accentMustard.withOpacity(0.35)),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Adım ${_currentStep + 1}/4',
+            style: TextStyle(
+              color: AppTheme.accentMustard,
+              fontWeight: FontWeight.w700,
+              fontSize: 13.sp,
+              letterSpacing: 0.5,
+            ),
+          ),
+          SizedBox(height: 4.h),
+          Text(
+            _stepTitles[_currentStep],
+            style: TextStyle(
+              color: colorScheme.onBackground,
+              fontWeight: FontWeight.bold,
+              fontSize: 20.sp,
+            ),
+          ),
+          SizedBox(height: 12.h),
+          Row(
+            children: List.generate(4, (index) {
+              final active = index <= _currentStep;
+              return Expanded(
+                child: Container(
+                  height: 4.h,
+                  margin: EdgeInsets.only(right: index < 3 ? 6.w : 0),
+                  decoration: BoxDecoration(
+                    color: active ? AppTheme.accentMustard : AppTheme.secondaryGrey.withOpacity(0.35),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoPanel(ColorScheme colorScheme, String text) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(14.w),
+      decoration: BoxDecoration(
+        color: AppTheme.accentMustard.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.accentMustard.withOpacity(0.45)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.verified_user_outlined, color: AppTheme.accentMustard, size: 22.sp),
+          SizedBox(width: 10.w),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: colorScheme.onBackground.withOpacity(0.92),
+                fontSize: 13.sp,
+                height: 1.45,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStep1Categories(ColorScheme colorScheme, List<String> categories, String? loadError) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(20.w),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (loadError != null)
+            Padding(
+              padding: EdgeInsets.only(bottom: 12.h),
+              child: Text(
+                'Kategoriler yüklenemedi, varsayılan liste kullanılıyor.',
+                style: TextStyle(color: colorScheme.error, fontSize: 13),
+              ),
+            ),
+          _buildInfoPanel(
+            colorScheme,
+            'Cleanza kalite odaklıdır. En fazla 3 uzmanlık alanı seçebilir ve birini ana uzmanlık olarak belirleyebilirsin.',
+          ),
+          SizedBox(height: 16.h),
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceOlive,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppTheme.accentMustard.withOpacity(0.5)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.category_outlined, color: AppTheme.accentMustard, size: 20.sp),
+                SizedBox(width: 8.w),
+                Text(
+                  '$_selectedCount/$_maxCategories uzmanlık seçildi',
+                  style: TextStyle(
+                    color: colorScheme.onBackground,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.sp,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_categoryLimitWarning != null) ...[
+            SizedBox(height: 12.h),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(12.w),
+              decoration: BoxDecoration(
+                color: Colors.red.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.red.withOpacity(0.45)),
+              ),
+              child: Text(
+                _categoryLimitWarning!,
+                style: TextStyle(color: Colors.red.shade200, fontSize: 13.sp, height: 1.4),
+              ),
+            ),
+          ],
+          SizedBox(height: 20.h),
+          Text(
+            'Ana Uzmanlık',
+            style: TextStyle(
+              color: colorScheme.onBackground,
+              fontWeight: FontWeight.bold,
+              fontSize: 16.sp,
+            ),
+          ),
+          SizedBox(height: 8.h),
+          DropdownButtonFormField<String>(
+            value: categories.contains(_primaryCategory) ? _primaryCategory : null,
+            decoration: _inputDecoration(colorScheme, label: 'Ana uzmanlık alanını seç *'),
+            items: categories
+                .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                .toList(),
+            onChanged: (val) {
+              setState(() {
+                _categoryLimitWarning = null;
+                if (val != null && _additionalCategories.contains(val)) {
+                  _additionalCategories.remove(val);
+                }
+                _primaryCategory = val;
+              });
+            },
+          ),
+          SizedBox(height: 20.h),
+          Text(
+            'Ek Uzmanlıklar',
+            style: TextStyle(
+              color: colorScheme.onBackground,
+              fontWeight: FontWeight.bold,
+              fontSize: 16.sp,
+            ),
+          ),
+          SizedBox(height: 4.h),
+          Text(
+            'Ana uzmanlığa ek en fazla 2 alan seçebilirsin.',
+            style: TextStyle(color: colorScheme.onSurface.withOpacity(0.7), fontSize: 13.sp),
+          ),
+          SizedBox(height: 12.h),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: categories.map((cat) {
+              if (cat == _primaryCategory) return const SizedBox.shrink();
+              final selected = _additionalCategories.contains(cat);
+              final atLimit = _selectedCount >= _maxCategories && !selected;
+              return ChoiceChip(
+                label: Text(cat),
+                selected: selected,
+                onSelected: atLimit ? null : (val) => _toggleAdditionalCategory(cat, val),
+                selectedColor: AppTheme.accentMustard,
+                disabledColor: AppTheme.surfaceOlive.withOpacity(0.6),
+                labelStyle: TextStyle(
+                  color: atLimit
+                      ? AppTheme.secondaryGrey
+                      : (selected ? AppTheme.backgroundOlive : AppTheme.textCream),
+                  fontWeight: FontWeight.w600,
+                ),
+                backgroundColor: AppTheme.surfaceOlive,
+                side: BorderSide(
+                  color: selected
+                      ? AppTheme.accentMustard
+                      : AppTheme.secondaryGrey.withOpacity(atLimit ? 0.2 : 0.4),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _toggleAdditionalCategory(String cat, bool select) {
+    setState(() {
+      _categoryLimitWarning = null;
+      if (select) {
+        if (_selectedCount >= _maxCategories) {
+          _categoryLimitWarning =
+              'En fazla 3 uzmanlık seçebilirsin. Cleanza kalite için her işi yapan usta kabul etmez.';
+          return;
+        }
+        if (!_additionalCategories.contains(cat)) {
+          _additionalCategories.add(cat);
+        }
+      } else {
+        _additionalCategories.remove(cat);
+      }
+    });
+  }
+
+  Widget _buildStep2Experience(ColorScheme colorScheme) {
+    final bioLength = _bioController.text.trim().length;
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(20.w),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Deneyim ve Tanıtım',
+            style: TextStyle(
+              color: colorScheme.onBackground,
+              fontWeight: FontWeight.bold,
+              fontSize: 18.sp,
+            ),
+          ),
+          SizedBox(height: 8.h),
+          Text(
+            'Profesyonel geçmişini net ve güven verici şekilde paylaş.',
+            style: TextStyle(color: colorScheme.onSurface.withOpacity(0.75), fontSize: 13.sp),
+          ),
+          SizedBox(height: 20.h),
+          TextField(
+            controller: _experienceController,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            style: TextStyle(color: colorScheme.onSurface),
+            decoration: _inputDecoration(colorScheme, label: 'Deneyim yılı *', hint: 'Örn: 8'),
+          ),
+          SizedBox(height: 16.h),
+          TextField(
+            controller: _bioController,
+            maxLines: 5,
+            onChanged: (_) => setState(() {}),
+            style: TextStyle(color: colorScheme.onSurface),
+            decoration: _inputDecoration(
+              colorScheme,
+              label: 'Kısa profesyonel tanıtım *',
+              hint: 'Uzmanlık alanın, çalışma tarzın ve deneyiminden bahset (en az 30 karakter).',
+            ),
+          ),
+          SizedBox(height: 6.h),
+          Text(
+            '$bioLength / $_minBioLength karakter (minimum)',
+            style: TextStyle(
+              color: bioLength >= _minBioLength
+                  ? AppTheme.accentMustard
+                  : colorScheme.onSurface.withOpacity(0.6),
+              fontSize: 12.sp,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStep3Documents(ColorScheme colorScheme) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(20.w),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Zorunlu Belgeler',
+            style: TextStyle(
+              color: colorScheme.onBackground,
+              fontWeight: FontWeight.bold,
+              fontSize: 16.sp,
+            ),
+          ),
+          SizedBox(height: 8.h),
+          Text(
+            'Belge yükleme altyapısı hazırlanıyor. Şimdilik belgelerin elinde olduğunu onaylaman yeterli.',
+            style: TextStyle(color: colorScheme.onSurface.withOpacity(0.75), fontSize: 13.sp),
+          ),
+          SizedBox(height: 12.h),
+          _buildDocCheckbox(
+            colorScheme,
+            title: 'Mesleki yeterlilik / ustalık belgesi / sertifika',
+            subtitle: 'Zorunlu — başvuru için gerekli',
+            value: _hasQualificationDoc,
+            onChanged: (v) => setState(() => _hasQualificationDoc = v ?? false),
+          ),
+          _buildDocCheckbox(
+            colorScheme,
+            title: 'Kimlik doğrulama belgesi',
+            subtitle: 'Zorunlu — başvuru için gerekli',
+            value: _hasIdentityDoc,
+            onChanged: (v) => setState(() => _hasIdentityDoc = v ?? false),
+          ),
+          _buildDocCheckbox(
+            colorScheme,
+            title: 'Önceki iş fotoğrafları veya portföy',
+            subtitle: 'Zorunlu — başvuru için gerekli',
+            value: _hasPortfolioPhotos,
+            onChanged: (v) => setState(() => _hasPortfolioPhotos = v ?? false),
+          ),
+          SizedBox(height: 24.h),
+          Text(
+            'Referans Bilgileri',
+            style: TextStyle(
+              color: colorScheme.onBackground,
+              fontWeight: FontWeight.bold,
+              fontSize: 16.sp,
+            ),
+          ),
+          SizedBox(height: 8.h),
+          Text(
+            'Opsiyonel — ek güven için referans bilgisi paylaşabilirsin.',
+            style: TextStyle(color: colorScheme.onSurface.withOpacity(0.75), fontSize: 13.sp),
+          ),
+          SizedBox(height: 12.h),
+          _buildDocCheckbox(
+            colorScheme,
+            title: 'Vergi levhası',
+            subtitle: 'Opsiyonel',
+            value: _hasTaxPlate,
+            onChanged: (v) => setState(() => _hasTaxPlate = v ?? false),
+          ),
+          _buildDocCheckbox(
+            colorScheme,
+            title: 'Oda kaydı',
+            subtitle: 'Opsiyonel',
+            value: _hasChamberRegistration,
+            onChanged: (v) => setState(() => _hasChamberRegistration = v ?? false),
+          ),
+          SizedBox(height: 12.h),
+          TextField(
+            controller: _referenceNameController,
+            style: TextStyle(color: colorScheme.onSurface),
+            decoration: _inputDecoration(colorScheme, label: 'Referans kişi adı (opsiyonel)'),
+          ),
+          SizedBox(height: 12.h),
+          TextField(
+            controller: _referencePhoneController,
+            keyboardType: TextInputType.phone,
+            style: TextStyle(color: colorScheme.onSurface),
+            decoration: _inputDecoration(colorScheme, label: 'Referans kişi telefon numarası (opsiyonel)'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStep4Review(ColorScheme colorScheme) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(20.w),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Yetkili İncelemesi',
+            style: TextStyle(
+              color: colorScheme.onBackground,
+              fontWeight: FontWeight.bold,
+              fontSize: 16.sp,
+            ),
+          ),
+          SizedBox(height: 8.h),
+          Text(
+            'Başvurun Cleanza yetkilisi tarafından incelenecektir. Aşağıdaki kontroller zorunludur.',
+            style: TextStyle(color: colorScheme.onSurface.withOpacity(0.75), fontSize: 13.sp),
+          ),
+          SizedBox(height: 16.h),
+          _buildDocCheckbox(
+            colorScheme,
+            title: 'Yetkili görüşmesi zorunlu',
+            subtitle: 'Onay sürecinde Cleanza yetkilisi seninle görüşecek',
+            value: _ackOfficialInterview,
+            onChanged: (v) => setState(() => _ackOfficialInterview = v ?? false),
+          ),
+          _buildDocCheckbox(
+            colorScheme,
+            title: 'Belge kontrolü zorunlu',
+            subtitle: 'Yüklediğin / onayladığın belgeler doğrulanacak',
+            value: _ackDocumentCheck,
+            onChanged: (v) => setState(() => _ackDocumentCheck = v ?? false),
+          ),
+          _buildDocCheckbox(
+            colorScheme,
+            title: 'Referans kontrolü zorunlu',
+            subtitle: 'Referans bilgilerin doğrulanabilir',
+            value: _ackReferenceCheck,
+            onChanged: (v) => setState(() => _ackReferenceCheck = v ?? false),
+          ),
+          SizedBox(height: 20.h),
+          _buildInfoPanel(
+            colorScheme,
+            'Başvurun ön incelemeye alınır. Cleanza yetkilisi belge, referans ve hizmet kalitesi kontrolünden sonra hesabını onaylar.',
+          ),
+          SizedBox(height: 20.h),
+          _buildSummaryCard(colorScheme),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSummaryCard(ColorScheme colorScheme) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Başvuru özeti', style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.bold)),
+          SizedBox(height: 10.h),
+          _summaryRow('Ana uzmanlık', _primaryCategory ?? '—'),
+          _summaryRow('Ek uzmanlıklar', _additionalCategories.isEmpty ? '—' : _additionalCategories.join(', ')),
+          _summaryRow('Deneyim', _experienceController.text.trim().isEmpty ? '—' : '${_experienceController.text.trim()} yıl'),
+          _summaryRow('Zorunlu belgeler', _requiredDocsComplete ? 'Tamamlandı' : 'Eksik'),
+        ],
+      ),
+    );
+  }
+
+  Widget _summaryRow(String label, String value) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 6.h),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 120.w,
+            child: Text(label, style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 13.sp)),
+          ),
+          Expanded(
+            child: Text(value, style: TextStyle(color: AppTheme.textCream, fontSize: 13.sp, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool get _requiredDocsComplete =>
+      _hasQualificationDoc && _hasIdentityDoc && _hasPortfolioPhotos;
+
+  Widget _buildDocCheckbox(
+    ColorScheme colorScheme, {
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool?> onChanged,
+  }) {
+    return Container(
+      margin: EdgeInsets.only(bottom: 8.h),
+      decoration: BoxDecoration(
+        color: value ? AppTheme.accentMustard.withOpacity(0.08) : AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: value ? AppTheme.accentMustard.withOpacity(0.55) : AppTheme.secondaryGrey.withOpacity(0.3),
+        ),
+      ),
+      child: CheckboxListTile(
+        value: value,
+        onChanged: onChanged,
+        activeColor: AppTheme.accentMustard,
+        checkColor: AppTheme.backgroundOlive,
+        title: Text(title, style: TextStyle(color: colorScheme.onSurface, fontWeight: FontWeight.w600, fontSize: 14.sp)),
+        subtitle: Text(subtitle, style: TextStyle(color: colorScheme.onSurface.withOpacity(0.65), fontSize: 12.sp)),
+        controlAffinity: ListTileControlAffinity.leading,
+        contentPadding: EdgeInsets.symmetric(horizontal: 8.w),
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration(ColorScheme colorScheme, {required String label, String? hint}) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      labelStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.8)),
+      hintStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.45)),
+      filled: true,
+      fillColor: colorScheme.surface,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: colorScheme.onSurface.withOpacity(0.25)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppTheme.accentMustard, width: 1.5),
+      ),
+    );
+  }
+
+  Widget _buildBottomActions(ColorScheme colorScheme) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 20.h),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        border: Border(top: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.25))),
+      ),
+      child: Row(
+        children: [
+          if (_currentStep > 0)
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _isSaving ? null : _goBack,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.textCream,
+                  side: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.5)),
+                  padding: EdgeInsets.symmetric(vertical: 14.h),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: const Text('Geri'),
+              ),
+            ),
+          if (_currentStep > 0) SizedBox(width: 12.w),
+          Expanded(
+            flex: _currentStep == 0 ? 1 : 2,
+            child: ElevatedButton(
+              onPressed: _isSaving ? null : (_currentStep == 3 ? _saveSurvey : _goNext),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.accentMustard,
+                foregroundColor: AppTheme.backgroundOlive,
+                padding: EdgeInsets.symmetric(vertical: 14.h),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              child: _isSaving
+                  ? SizedBox(
+                      height: 20.h,
+                      width: 20.w,
+                      child: const CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(AppTheme.textCream),
+                      ),
+                    )
+                  : Text(
+                      _currentStep == 3 ? 'Başvuruyu Ön İncelemeye Gönder' : 'Devam Et',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _goBack() {
+    if (_currentStep <= 0) return;
+    _pageController.previousPage(duration: const Duration(milliseconds: 280), curve: Curves.easeInOut);
+  }
+
+  void _goNext() {
+    final error = _validateStep(_currentStep);
+    if (error != null) {
+      showThemedSnackBar(context, error, type: FeedbackType.error);
+      return;
+    }
+    _pageController.nextPage(duration: const Duration(milliseconds: 280), curve: Curves.easeInOut);
+  }
+
+  String? _validateStep(int step) {
+    switch (step) {
+      case 0:
+        if (_primaryCategory == null) {
+          return 'Ana Uzmanlık seçimi zorunludur.';
+        }
+        if (_selectedCount < 1) {
+          return 'En az 1 uzmanlık alanı seçmelisin.';
+        }
+        if (_selectedCount > _maxCategories) {
+          return 'En fazla 3 uzmanlık seçebilirsin. Cleanza kalite için her işi yapan usta kabul etmez.';
+        }
+        return null;
+      case 1:
+        final expText = _experienceController.text.trim();
+        if (expText.isEmpty) {
+          return 'Deneyim yılı zorunludur.';
+        }
+        final exp = int.tryParse(expText);
+        if (exp == null) {
+          return 'Deneyim yılı sayısal olmalıdır.';
+        }
+        if (exp < 0 || exp > 50) {
+          return 'Deneyim yılı 0 ile 50 arasında olmalıdır.';
+        }
+        final bio = _bioController.text.trim();
+        if (bio.isEmpty) {
+          return 'Kısa profesyonel tanıtım zorunludur.';
+        }
+        if (bio.length < _minBioLength) {
+          return 'Tanıtım en az $_minBioLength karakter olmalıdır.';
+        }
+        return null;
+      case 2:
+        if (!_hasQualificationDoc) {
+          return 'Mesleki yeterlilik / ustalık belgesi onayı zorunludur.';
+        }
+        if (!_hasIdentityDoc) {
+          return 'Kimlik doğrulama belgesi onayı zorunludur.';
+        }
+        if (!_hasPortfolioPhotos) {
+          return 'Önceki iş fotoğrafları veya portföy onayı zorunludur.';
+        }
+        return null;
+      case 3:
+        if (!_ackOfficialInterview) {
+          return 'Yetkili görüşmesi onayı zorunludur.';
+        }
+        if (!_ackDocumentCheck) {
+          return 'Belge kontrolü onayı zorunludur.';
+        }
+        if (!_ackReferenceCheck) {
+          return 'Referans kontrolü onayı zorunludur.';
+        }
+        return null;
+      default:
+        return null;
+    }
+  }
+
   Future<void> _saveSurvey() async {
-    if (_primaryCategory == null) {
-      showThemedSnackBar(context, "Lütfen ana kategori seçin.", type: FeedbackType.error);
-      return;
+    for (var step = 0; step <= 3; step++) {
+      final error = _validateStep(step);
+      if (error != null) {
+        showThemedSnackBar(context, error, type: FeedbackType.error);
+        if (step != _currentStep) {
+          _pageController.animateToPage(
+            step,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeInOut,
+          );
+        }
+        return;
+      }
     }
-    if (_selected.isEmpty) {
-      showThemedSnackBar(context, "En az bir kategori seçin.", type: FeedbackType.error);
-      return;
-    }
+
     setState(() => _isSaving = true);
     try {
       final firestore = ref.read(firestoreServiceProvider);
+      final selectedCategories = _allSelectedCategories;
+      final experienceYears = int.parse(_experienceController.text.trim());
+      final bio = _bioController.text.trim();
+
+      final providerDocuments = <String, dynamic>{
+        'qualificationCertificateConfirmed': _hasQualificationDoc,
+        'identityDocumentConfirmed': _hasIdentityDoc,
+        'portfolioPhotosConfirmed': _hasPortfolioPhotos,
+        'taxPlateProvided': _hasTaxPlate,
+        'chamberRegistrationProvided': _hasChamberRegistration,
+        if (_referenceNameController.text.trim().isNotEmpty)
+          'referenceName': _referenceNameController.text.trim(),
+        if (_referencePhoneController.text.trim().isNotEmpty)
+          'referencePhone': _referencePhoneController.text.trim(),
+      };
+
+      final providerVerification = <String, dynamic>{
+        'officialInterviewRequired': _ackOfficialInterview,
+        'documentCheckRequired': _ackDocumentCheck,
+        'referenceCheckRequired': _ackReferenceCheck,
+        'submittedAt': FieldValue.serverTimestamp(),
+      };
+
       final updated = widget.user.copyWith(
-        serviceCategories: _selected,
-        subSkills: _selectedSubSkills.isNotEmpty ? _selectedSubSkills : widget.user.subSkills,
-        profession: _primaryCategory ?? widget.user.profession,
-        bio: _bioController.text.trim().isNotEmpty ? _bioController.text.trim() : widget.user.bio,
+        serviceCategories: selectedCategories,
+        profession: _primaryCategory,
+        primaryCategory: _primaryCategory,
+        bio: bio,
+        experienceYears: experienceYears,
+        isProvider: true,
+        isProviderApproved: false,
+        providerStatus: 'pending_review',
+        documentsRequired: true,
+        interviewCompleted: true,
+        providerDocuments: providerDocuments,
+        providerVerification: providerVerification,
         updatedAt: DateTime.now(),
       );
+
       await firestore.updateUser(updated);
-      // Usta sorusu yanıtlarını sakla
-      if (_answeredIds.isNotEmpty) {
-        await FirebaseFirestore.instance.collection('users').doc(widget.user.uid).set(
-          {
-            'providerQuestionAnswers': _answeredIds.toList(),
-          },
-          SetOptions(merge: true),
-        );
-      }
+
+      await FirebaseFirestore.instance.collection('users').doc(widget.user.uid).set(
+        {
+          'selectedCategories': selectedCategories,
+          'roles': FieldValue.arrayUnion(['provider']),
+          'isProvider': true,
+          'isProviderApproved': false,
+          'providerStatus': 'pending_review',
+          'documentsRequired': true,
+          'interviewCompleted': true,
+        },
+        SetOptions(merge: true),
+      );
+
       if (mounted) {
+        showThemedSnackBar(
+          context,
+          'Başvurun ön incelemeye alındı. Onay sonrası iş alabileceksin.',
+          type: FeedbackType.success,
+        );
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (_) => const ProviderHomeScreen()),
@@ -375,7 +922,7 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
       }
     } catch (e) {
       if (mounted) {
-        showThemedSnackBar(context, "Kaydedilemedi: $e", type: FeedbackType.error);
+        showThemedSnackBar(context, 'Başvuru kaydedilemedi: $e', type: FeedbackType.error);
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);

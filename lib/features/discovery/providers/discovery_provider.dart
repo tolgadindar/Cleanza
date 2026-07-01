@@ -1,15 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/discovery_form_model.dart';
-import '../models/mock_discovery_data.dart';
+import '../models/discovery_form_presets.dart';
 import '../../../services/firestore_service.dart';
 import '../../auth/controller/firestore_provider.dart';
 
-// State Sınıfı
 class DiscoveryState {
   final DiscoveryForm? form;
   final int currentStepIndex;
-  final Map<String, dynamic> answers; // { "question_id": "answer_value" }
+  final Map<String, dynamic> answers;
   final bool isLoading;
 
   DiscoveryState({
@@ -34,61 +33,50 @@ class DiscoveryState {
   }
 }
 
-// Notifier
 class DiscoveryNotifier extends StateNotifier<DiscoveryState> {
   final FirestoreService _firestoreService;
 
   DiscoveryNotifier(this._firestoreService) : super(DiscoveryState());
 
-  // Formu Yükle
   Future<void> loadForm(String categoryId) async {
-    debugPrint('🔄 Discovery Form yükleniyor: $categoryId');
     state = state.copyWith(isLoading: true);
 
     try {
-      // 1. Önce Firestore'dan çekmeyi dene
-      // 1. Önce Firestore'dan çekmeyi dene
-      // final formData = await _firestoreService.getDiscoveryForm(categoryId);
       final Map<String, dynamic>? formData =
-          null; // Firestore verisi yerine Mock kullan (Label hatası için)
+          null;
 
       DiscoveryForm? form;
       if (formData != null) {
         form = DiscoveryForm.fromJson(formData);
       } else {
-        // 2. Bulunamazsa Mock Data kullan (Fallback)
-        // DİKKAT: ServiceDetailScreen'den gelen spesifik ID'leri kontrol et
         if (categoryId == 'plumbing') {
-          form = MockDiscoveryData.getPlumbingForm();
-          debugPrint(
-            '✅ Su Tesisatı formu yüklendi (${form.steps.length} adım)',
-          );
+          form = DiscoveryFormPresets.getPlumbingForm();
         } else if (categoryId == 'cleaning') {
-          form = MockDiscoveryData.getCleaningForm();
+          form = DiscoveryFormPresets.getCleaningForm();
         } else if (categoryId == 'painting') {
-          form = MockDiscoveryData.getPaintingForm();
+          form = DiscoveryFormPresets.getPaintingForm();
         } else if (categoryId == 'electric') {
-          form = MockDiscoveryData.getElectricForm();
+          form = DiscoveryFormPresets.getElectricForm();
         } else if (categoryId == 'renovation') {
-          form = MockDiscoveryData.getRenovationForm();
+          form = DiscoveryFormPresets.getRenovationForm();
         } else if (categoryId == 'moving') {
-          form = MockDiscoveryData.getMovingForm();
+          form = DiscoveryFormPresets.getMovingForm();
         } else if (categoryId == 'pest_control') {
-          form = MockDiscoveryData.getPestControlForm();
+          form = DiscoveryFormPresets.getPestControlForm();
         } else if (categoryId == 'combi_heating') {
-          form = MockDiscoveryData.getCombiHeatingForm();
+          form = DiscoveryFormPresets.getCombiHeatingForm();
         } else if (categoryId == 'drain_opening') {
-          form = MockDiscoveryData.getDrainOpeningForm();
+          form = DiscoveryFormPresets.getDrainOpeningForm();
         } else if (categoryId == 'door_window') {
-          form = MockDiscoveryData.getDoorWindowForm();
+          form = DiscoveryFormPresets.getDoorWindowForm();
         } else if (categoryId == 'installation') {
-          form = MockDiscoveryData.getInstallationForm();
+          form = DiscoveryFormPresets.getInstallationForm();
         } else if (categoryId == 'beyaz_esya') {
-          form = MockDiscoveryData.getWhiteGoodsForm();
+          form = DiscoveryFormPresets.getWhiteGoodsForm();
         } else if (categoryId == 'peyzaj') {
-          form = MockDiscoveryData.getLandscapeForm();
+          form = DiscoveryFormPresets.getLandscapeForm();
         } else {
-          form = MockDiscoveryData.getGenericForm();
+          form = DiscoveryFormPresets.getGenericForm();
         }
       }
 
@@ -99,105 +87,101 @@ class DiscoveryNotifier extends StateNotifier<DiscoveryState> {
         answers: {},
       );
     } catch (e) {
-      // Hata durumunda mock data ile devam et veya hata göster
-      debugPrint("Discovery form error: $e");
 
-      // Fallback
       if (categoryId == 'plumbing') {
         state = state.copyWith(
-          form: MockDiscoveryData.getPlumbingForm(),
+          form: DiscoveryFormPresets.getPlumbingForm(),
           isLoading: false,
           currentStepIndex: 0,
           answers: {},
         );
       } else if (categoryId == 'cleaning') {
         state = state.copyWith(
-          form: MockDiscoveryData.getCleaningForm(),
+          form: DiscoveryFormPresets.getCleaningForm(),
           isLoading: false,
           currentStepIndex: 0,
           answers: {},
         );
       } else if (categoryId == 'painting') {
         state = state.copyWith(
-          form: MockDiscoveryData.getPaintingForm(),
+          form: DiscoveryFormPresets.getPaintingForm(),
           isLoading: false,
           currentStepIndex: 0,
           answers: {},
         );
       } else if (categoryId == 'electric') {
         state = state.copyWith(
-          form: MockDiscoveryData.getElectricForm(),
+          form: DiscoveryFormPresets.getElectricForm(),
           isLoading: false,
           currentStepIndex: 0,
           answers: {},
         );
       } else if (categoryId == 'renovation') {
         state = state.copyWith(
-          form: MockDiscoveryData.getRenovationForm(),
+          form: DiscoveryFormPresets.getRenovationForm(),
           isLoading: false,
           currentStepIndex: 0,
           answers: {},
         );
       } else if (categoryId == 'moving') {
         state = state.copyWith(
-          form: MockDiscoveryData.getMovingForm(),
+          form: DiscoveryFormPresets.getMovingForm(),
           isLoading: false,
           currentStepIndex: 0,
           answers: {},
         );
       } else if (categoryId == 'pest_control') {
         state = state.copyWith(
-          form: MockDiscoveryData.getPestControlForm(),
+          form: DiscoveryFormPresets.getPestControlForm(),
           isLoading: false,
           currentStepIndex: 0,
           answers: {},
         );
       } else if (categoryId == 'combi_heating') {
         state = state.copyWith(
-          form: MockDiscoveryData.getCombiHeatingForm(),
+          form: DiscoveryFormPresets.getCombiHeatingForm(),
           isLoading: false,
           currentStepIndex: 0,
           answers: {},
         );
       } else if (categoryId == 'drain_opening') {
         state = state.copyWith(
-          form: MockDiscoveryData.getDrainOpeningForm(),
+          form: DiscoveryFormPresets.getDrainOpeningForm(),
           isLoading: false,
           currentStepIndex: 0,
           answers: {},
         );
       } else if (categoryId == 'door_window') {
         state = state.copyWith(
-          form: MockDiscoveryData.getDoorWindowForm(),
+          form: DiscoveryFormPresets.getDoorWindowForm(),
           isLoading: false,
           currentStepIndex: 0,
           answers: {},
         );
       } else if (categoryId == 'installation') {
         state = state.copyWith(
-          form: MockDiscoveryData.getInstallationForm(),
+          form: DiscoveryFormPresets.getInstallationForm(),
           isLoading: false,
           currentStepIndex: 0,
           answers: {},
         );
       } else if (categoryId == 'beyaz_esya') {
         state = state.copyWith(
-          form: MockDiscoveryData.getWhiteGoodsForm(),
+          form: DiscoveryFormPresets.getWhiteGoodsForm(),
           isLoading: false,
           currentStepIndex: 0,
           answers: {},
         );
       } else if (categoryId == 'peyzaj') {
         state = state.copyWith(
-          form: MockDiscoveryData.getLandscapeForm(),
+          form: DiscoveryFormPresets.getLandscapeForm(),
           isLoading: false,
           currentStepIndex: 0,
           answers: {},
         );
       } else {
-        // Hiçbir kategoriye uymuyorsa GENEL formu getir
         state = state.copyWith(
-          form: MockDiscoveryData.getGenericForm(),
+          form: DiscoveryFormPresets.getGenericForm(),
           isLoading: false,
           currentStepIndex: 0,
           answers: {},
@@ -206,42 +190,35 @@ class DiscoveryNotifier extends StateNotifier<DiscoveryState> {
     }
   }
 
-  // Cevabı Kaydet
   void setAnswer(String questionId, dynamic value) {
     final newAnswers = Map<String, dynamic>.from(state.answers);
     newAnswers[questionId] = value;
     state = state.copyWith(answers: newAnswers);
   }
 
-  // Belirli bir adıma git (görünürlük kontrolü dışarıda yapılmalı)
   void goToStep(int index) {
     if (state.form == null) return;
     if (index < 0 || index >= state.form!.steps.length) return;
     state = state.copyWith(currentStepIndex: index);
   }
 
-  // İleri git (Koşullu mantığı kontrol eder)
   void nextStep() {
     if (state.form == null) return;
 
     int nextIndex = state.currentStepIndex + 1;
 
-    // Sıradaki adıma geçilebilir mi? (depends_on kontrolü)
     while (nextIndex < state.form!.steps.length) {
       final step = state.form!.steps[nextIndex];
 
       if (_isStepVisible(step)) {
-        // Görüntülenebilir bir adım bulduk
         state = state.copyWith(currentStepIndex: nextIndex);
         return;
       }
 
-      // Bu adım atlanmalı, bir sonrakine bak
       nextIndex++;
     }
   }
 
-  // Geri git
   void previousStep() {
     if (state.form == null || state.currentStepIndex <= 0) return;
 
@@ -257,32 +234,26 @@ class DiscoveryNotifier extends StateNotifier<DiscoveryState> {
     }
   }
 
-  // Bir adımın gösterilip gösterilmeyeceğini belirleyen mantık
   bool _isStepVisible(DiscoveryStep step) {
-    if (step.dependsOn == null) return true; // Koşul yoksa göster
+    if (step.dependsOn == null) return true;
     final dep = step.dependsOn!;
     final questionId = dep.questionId;
     final givenAnswer = state.answers[questionId];
     if (givenAnswer == null) return false;
-    
-    // Direkt eşleşme
+
     if (givenAnswer == dep.value) return true;
-    
-    // "both" seçildiğinde hem "combi" hem "climate" adımlarını göster
-    // (Kombi & Klima formundaki özel durum)
+
     if (givenAnswer == 'both' && (dep.value == 'combi' || dep.value == 'climate')) {
       return true;
     }
-    
-    // Çoklu seçim cevaplarını kontrol et (List içinde değer var mı?)
+
     if (givenAnswer is List) {
       if (givenAnswer.contains(dep.value)) return true;
     }
-    
+
     return false;
   }
 
-  // Mevcut adımdaki zorunlu sorular cevaplandı mı?
   bool get canProceed {
     if (state.form == null) return false;
     final currentStep = state.form!.steps[state.currentStepIndex];
@@ -291,7 +262,6 @@ class DiscoveryNotifier extends StateNotifier<DiscoveryState> {
       if (question.isRequired) {
         final answer = state.answers[question.id];
 
-        // Çoklu seçim için özel kontrol
         if (question.type == QuestionType.multipleChoice) {
           if (answer == null ||
               (answer is List && answer.isEmpty) ||
@@ -299,7 +269,6 @@ class DiscoveryNotifier extends StateNotifier<DiscoveryState> {
             return false;
           }
         } else {
-          // Tek seçim veya diğer tipler için genel kontrol
           if (answer == null || answer.toString().isEmpty) {
             return false;
           }

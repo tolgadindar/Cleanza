@@ -31,7 +31,6 @@ type PricingStat = {
 const WINDOWS = [30, 90, 180, 365];
 const MIN_SAMPLE = 10;
 
-// Yardımcı: persentil
 const percentile = (arr: number[], p: number) => {
   if (!arr.length) return 0;
   const sorted = [...arr].sort((a, b) => a - b);
@@ -49,15 +48,12 @@ async function computeForWindow(windowDays: number) {
     new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000),
   );
 
-  // jobs.price > 0, status completed
   const snap = await db
     .collection('jobs')
     .where('status', '==', 'completed')
-    // .where('paymentStatus', 'in', ['odemeAlindi', 'isTamamlandi']) // istersen aç
     .where('createdAt', '>=', cutoff)
     .get();
 
-  // category + city bucket
   const buckets = new Map<string, { category: string; city?: string; prices: number[] }>();
 
   snap.docs.forEach((d) => {
@@ -80,7 +76,6 @@ async function computeForWindow(windowDays: number) {
     const { category, city, prices } = bucket;
     if (prices.length < MIN_SAMPLE) continue;
 
-    // outlier trim (IQR)
     const p25 = percentile(prices, 25);
     const p75 = percentile(prices, 75);
     const trimmed = prices.filter((v) => v >= p25 && v <= p75);
@@ -108,7 +103,7 @@ async function computeForWindow(windowDays: number) {
 }
 
 export const pricingStatsCron = onSchedule(
-  { schedule: '0 2 * * *', timeZone: 'Europe/Istanbul' }, // her gün 02:00
+  { schedule: '0 2 * * *', timeZone: 'Europe/Istanbul' },
   async () => {
     for (const w of WINDOWS) {
       await computeForWindow(w);
@@ -125,9 +120,7 @@ export const pricingStatsManual = onRequest(async (req, res) => {
   res.json({ ok: true, windows });
 });
 
-// Admin claims: set custom claims based on admin_whitelist (email -> roles)
 export const syncAdminClaims = onRequest(async (req, res) => {
-  // Optional: simple shared secret via header
   const secret = process.env.ADMIN_SYNC_SECRET;
   if (secret && req.headers['x-admin-sync-secret'] !== secret) {
     res.status(403).json({ error: 'forbidden' });
@@ -143,7 +136,6 @@ export const syncAdminClaims = onRequest(async (req, res) => {
     const roles = (data.roles as string[]) || [];
     if (!email || !roles.length) continue;
 
-    // find user by email
     const userRecord = await admin.auth().getUserByEmail(email).catch(() => null);
     if (!userRecord) {
       results.push({ email, status: 'user_not_found' });
@@ -165,18 +157,13 @@ export const syncAdminClaims = onRequest(async (req, res) => {
   res.json({ ok: true, results });
 });
 
-// =====================================================
-// PUSH NOTIFICATION FUNCTIONS
-// =====================================================
 
-// Helper: Get user's FCM token
 async function getUserFcmToken(userId: string): Promise<string | null> {
   const userDoc = await db.collection('users').doc(userId).get();
   if (!userDoc.exists) return null;
   return userDoc.data()?.fcmToken || null;
 }
 
-// Helper: Send push notification
 async function sendPushNotification(
   token: string,
   title: string,
@@ -204,7 +191,6 @@ async function sendPushNotification(
     return true;
   } catch (error: any) {
     console.error('FCM send error:', error);
-    // Token geçersizse Firestore'dan sil
     if (error.code === 'messaging/invalid-registration-token' ||
       error.code === 'messaging/registration-token-not-registered') {
       console.log('Invalid token, will be cleaned up');
@@ -213,7 +199,6 @@ async function sendPushNotification(
   }
 }
 
-// Callable: Send notification to specific user (admin panel'den kullanılabilir)
 export const sendNotificationToUser = onCall(async (request) => {
   const { userId, title, body, data } = request.data;
 
@@ -228,7 +213,6 @@ export const sendNotificationToUser = onCall(async (request) => {
 
   const success = await sendPushNotification(token, title, body, data);
 
-  // Log notification
   await db.collection('notification_logs').add({
     userId,
     title,
@@ -241,16 +225,13 @@ export const sendNotificationToUser = onCall(async (request) => {
   return { success };
 });
 
-// Callable: Send notification to a segment (Admin Panel)
 export const sendNotificationToSegment = onCall(async (request) => {
   const { title, body, segment, deeplink } = request.data;
-  // segment: { role: 'all' | 'customer' | 'provider', city?: string }
 
   if (!title || !body) {
     throw new Error('Missing required fields: title, body');
   }
 
-  // 1. Build Query
   let query: FirebaseFirestore.Query = db.collection('users').where('status', '==', 'active');
   const role = segment?.role || 'all';
   if (role !== 'all') {
@@ -260,8 +241,6 @@ export const sendNotificationToSegment = onCall(async (request) => {
     query = query.where('city', '==', segment.city);
   }
 
-  // 2. Fetch Users
-  // Limit to 500 for safety in this version (can be improved with batches)
   const snap = await query.limit(500).get();
 
   if (snap.empty) {
@@ -278,8 +257,6 @@ export const sendNotificationToSegment = onCall(async (request) => {
     return { success: true, count: 0, message: 'Users found but no tokens available' };
   }
 
-  // 3. Send Multicast (or loop if standard plan)
-  // Basic loop for now to reuse helper
   const promises = tokens.map(token =>
     sendPushNotification(token, title, body, { type: 'marketing', deeplink: deeplink || '' })
   );
@@ -287,7 +264,6 @@ export const sendNotificationToSegment = onCall(async (request) => {
   const results = await Promise.all(promises);
   const successCount = results.filter(r => r === true).length;
 
-  // 4. Log Action
   await db.collection('admin_action_logs').add({
     action: 'send_notification_segment',
     segment,
@@ -302,7 +278,6 @@ export const sendNotificationToSegment = onCall(async (request) => {
 });
 
 
-// Trigger: New job created -> Notify matching providers
 export const onJobCreated = onDocumentCreated('jobs/{jobId}', async (event) => {
   const job = event.data?.data();
   if (!job) return;
@@ -310,7 +285,6 @@ export const onJobCreated = onDocumentCreated('jobs/{jobId}', async (event) => {
   const category = job.category;
   const city = job.city;
 
-  // Find providers matching category and city
   let query: FirebaseFirestore.Query = db
     .collection('users')
     .where('userType', '==', 'provider')
@@ -329,7 +303,6 @@ export const onJobCreated = onDocumentCreated('jobs/{jobId}', async (event) => {
     const token = provider.fcmToken;
     if (!token) continue;
 
-    // City filter (if provider has city preference)
     if (provider.city && city && provider.city !== city) continue;
 
     notifications.push(
@@ -346,7 +319,6 @@ export const onJobCreated = onDocumentCreated('jobs/{jobId}', async (event) => {
   console.log(`Sent ${notifications.length} notifications for new job ${event.params.jobId}`);
 });
 
-// Trigger: New offer created -> Notify job owner
 export const onOfferCreated = onDocumentCreated('offers/{offerId}', async (event) => {
   const offer = event.data?.data();
   if (!offer) return;
@@ -365,20 +337,17 @@ export const onOfferCreated = onDocumentCreated('offers/{offerId}', async (event
   );
 });
 
-// Trigger: Job status updated -> Notify relevant party
 export const onJobStatusUpdated = onDocumentUpdated('jobs/{jobId}', async (event) => {
   const before = event.data?.before.data();
   const after = event.data?.after.data();
   if (!before || !after) return;
 
-  // Status değişmediyse çık
   if (before.status === after.status) return;
 
   const newStatus = after.status;
   const customerId = after.customerId;
   const providerId = after.providerId;
 
-  // Müşteriye bildirim
   if (customerId && ['inProgress', 'completed'].includes(newStatus)) {
     const token = await getUserFcmToken(customerId);
     if (token) {
@@ -397,7 +366,6 @@ export const onJobStatusUpdated = onDocumentUpdated('jobs/{jobId}', async (event
     }
   }
 
-  // Ustaya bildirim
   if (providerId && ['accepted', 'cancelled'].includes(newStatus)) {
     const token = await getUserFcmToken(providerId);
     if (token) {
@@ -417,7 +385,6 @@ export const onJobStatusUpdated = onDocumentUpdated('jobs/{jobId}', async (event
   }
 });
 
-// Trigger: New message -> Notify recipient
 export const onMessageCreated = onDocumentCreated('messages/{messageId}', async (event) => {
   const message = event.data?.data();
   if (!message) return;

@@ -2,14 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  // --- DARK OLIVE PALETTE (Yeni kurumsal kimlik) ---
-  static const Color primaryOlive = Color(0xFF2F3520); // Dark green
-  static const Color backgroundOlive = Color(0xFF4C523A); // Olive background
-  static const Color textCream = Color(0xFFF3F1E6); // Off-white / cream
-  static const Color accentMustard = Color(0xFFA17A2F); // Mustard gold
-  static const Color secondaryGrey = Color(0xFF6B727C); // Grey/blue-grey
-  static const Color surfaceOlive = Color(0xFF3B4130); // Slightly darker for cards
-  // Legacy aliases (eski isimler) için geriye uyumluluk
+  static const Color primaryOlive = Color(0xFF2F3520);
+  static const Color backgroundOlive = Color(0xFF4C523A);
+  static const Color textCream = Color(0xFFF3F1E6);
+  static const Color accentMustard = Color(0xFFA17A2F);
+  static const Color secondaryGrey = Color(0xFF6B727C);
+  static const Color surfaceOlive = Color(0xFF3B4130);
   static const Color navyBlue = primaryOlive;
   static const Color champagneGold = accentMustard;
   static const Color creamPaper = backgroundOlive;

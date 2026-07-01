@@ -673,8 +673,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           );
         } else {
           // Provider: Onboarding tamamlanmış mı?
-          if (userModel.serviceCategories != null &&
-              userModel.serviceCategories!.isNotEmpty) {
+          if (!userModel.needsProviderInterview) {
             Navigator.pushAndRemoveUntil(
               context,
               MaterialPageRoute(
@@ -735,8 +734,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             (route) => false,
           );
         } else {
-          if (userModel.serviceCategories != null &&
-              userModel.serviceCategories!.isNotEmpty) {
+          if (!userModel.needsProviderInterview) {
             Navigator.pushAndRemoveUntil(
               context,
               MaterialPageRoute(

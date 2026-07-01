@@ -18,16 +18,15 @@ import 'contract_screen.dart';
 
 class JobDetailScreen extends ConsumerWidget {
   final String? jobId;
-  final String? serviceName; // Geriye uyumluluk için
-  
+  final String? serviceName;
+
   const JobDetailScreen({super.key, this.jobId, this.serviceName});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Eğer jobId varsa Firestore'dan çek
     if (jobId != null) {
       final jobAsync = ref.watch(jobByIdProvider(jobId!));
-      
+
       return jobAsync.when(
         data: (job) {
           if (job == null) {
@@ -47,8 +46,7 @@ class JobDetailScreen extends ConsumerWidget {
         ),
       );
     }
-    
-    // Geriye uyumluluk için serviceName ile göster
+
     return _buildJobDetailWithServiceName(context, serviceName ?? 'İş Detayı');
   }
 
@@ -95,7 +93,7 @@ class JobDetailScreen extends ConsumerWidget {
       ),
     );
   }
-  
+
   Widget _buildJobDetail(BuildContext context, WidgetRef ref, JobCard job) {
     final colorScheme = Theme.of(context).colorScheme;
     final isPaid = job.paymentStatus == PaymentStatus.odemeAlindi;
@@ -114,7 +112,6 @@ class JobDetailScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // İş Başlığı
             Text(job.title,
                 style: TextStyle(
                   fontSize: 22,
@@ -122,8 +119,7 @@ class JobDetailScreen extends ConsumerWidget {
                   color: AppTheme.textCream,
                 )),
             SizedBox(height: 16.h),
-            
-            // Konum (ödeme kilidi kontrolü)
+
             Container(
               padding: EdgeInsets.all(12.w),
               decoration: BoxDecoration(
@@ -152,10 +148,9 @@ class JobDetailScreen extends ConsumerWidget {
               "Cleanza doğrudan hizmet sunmaz; platformumuz bağımsız hizmet sağlayıcıları organize eder ve yönlendirir.",
               style: TextStyle(color: AppTheme.textCream.withOpacity(0.9), fontSize: 12.5),
             ),
-            
+
             SizedBox(height: 24.h),
-            
-            // Detaylar
+
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -166,12 +161,11 @@ class JobDetailScreen extends ConsumerWidget {
               ],
             ),
             SizedBox(height: 24.h),
-            
-            // Açıklama
+
             const Text("Açıklama", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.textCream)),
             SizedBox(height: 8.h),
             Text(job.description, style: TextStyle(color: AppTheme.textCream.withOpacity(0.9), height: 1.5)),
-            
+
             SizedBox(height: 24.h),
 
             if (job.isProject)
@@ -214,8 +208,7 @@ class JobDetailScreen extends ConsumerWidget {
               ),
 
             if (job.isProject) SizedBox(height: 16.h),
-            
-            // Durum
+
             Container(
               padding: EdgeInsets.all(16.w),
               decoration: BoxDecoration(
@@ -289,20 +282,18 @@ class JobDetailScreen extends ConsumerWidget {
 
             SizedBox(height: 24.h),
 
-            // Atanan Usta Bilgisi (varsa)
             if (job.providerId != null && job.providerId!.isNotEmpty)
               _buildProviderInfo(context, ref, job.providerId!, isPaid),
 
             SizedBox(height: 24.h),
 
-            // Teklifler (müşteri için)
             _buildOffersSection(context, ref, job, isPaid),
           ],
         ),
       ),
     );
   }
-  
+
   String _getStatusText(JobStatus status) {
     switch (status) {
       case JobStatus.pending:
@@ -317,7 +308,7 @@ class JobDetailScreen extends ConsumerWidget {
         return "İptal edildi";
     }
   }
-  
+
   Widget _buildJobDetailWithServiceName(BuildContext context, String serviceName) {
     const Color kNavyBlue = AppTheme.textCream;
 
@@ -333,7 +324,6 @@ class JobDetailScreen extends ConsumerWidget {
         padding: EdgeInsets.all(20.w),
         child: Column(
           children: [
-            // BEYAZ FİŞ KARTI
             Container(
               padding: EdgeInsets.all(20.w),
               decoration: BoxDecoration(
@@ -344,7 +334,6 @@ class JobDetailScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Başlık
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -357,25 +346,22 @@ class JobDetailScreen extends ConsumerWidget {
                     ],
                   ),
                   SizedBox(height: 20.h),
-                  
-                  // Hizmet
+
                   Text(serviceName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: kNavyBlue)),
                   SizedBox(height: 20.h),
                   Divider(color: AppTheme.secondaryGrey.withOpacity(0.5)),
                   SizedBox(height: 20.h),
-                  
-                  // Bilgiler
+
                   _infoRow(Icons.calendar_today, "Tarih", "Bugün, 14:30"),
                   SizedBox(height: 16.h),
                   _infoRow(Icons.location_on_outlined, "Adres", "Karşıyaka, Bostanlı Mah. 123. Sok"),
                   SizedBox(height: 16.h),
                   _infoRow(Icons.notes, "Not", "Musluk altından su sızdırıyor, acil."),
-                  
+
                   SizedBox(height: 20.h),
                   Divider(color: AppTheme.secondaryGrey.withOpacity(0.5)),
                   SizedBox(height: 20.h),
-                  
-                  // Fiyat
+
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -584,14 +570,12 @@ class JobDetailScreen extends ConsumerWidget {
     );
   }
 
-  // --- TEKLİFLER BÖLÜMÜ ---
   Widget _buildOffersSection(BuildContext context, WidgetRef ref, JobCard job, bool isPaid) {
     final currentUser = ref.watch(currentUserModelProvider).value;
     final isOwner = currentUser?.uid == job.customerId;
     final offersAsync = ref.watch(jobOffersProvider(job.id));
     const Color kNavyBlue = AppTheme.textCream;
 
-    // Müşteri değilse teklifleri gösterme
     if (!isOwner) {
       return const SizedBox.shrink();
     }
@@ -636,30 +620,25 @@ class JobDetailScreen extends ConsumerWidget {
                   isPaymentReceived: isPaid,
                   onAccept: () async {
                     try {
-                      // Sadece müşteri onaylayabilir
                       if (currentUser == null || currentUser.uid != job.customerId) {
                         showThemedSnackBar(context, "Bu teklifi sadece iş sahibi onaylayabilir.", type: FeedbackType.error);
                         return;
                       }
 
-                      // 1. Ödeme Token'ı Al (PayTR Client-side)
                       showDialog(
                         context: context,
                         barrierDismissible: false,
                         builder: (c) => Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
                       );
 
-                      // Benzersiz sipariş no oluştur
                       final String merchantOid = "${job.id}_${DateTime.now().millisecondsSinceEpoch}";
                       final String userAddress = job.location.isNotEmpty ? job.location : "Teslimat Adresi";
-                      
-                      // Kullanıcı bilgilerini güvenli al
-                      final safeUser = currentUser!; // Kontrol edildi
+
+                      final safeUser = currentUser!;
                       final email = safeUser.email.isNotEmpty ? safeUser.email : "user@cleanza.com";
                       final phone = safeUser.phoneNumber ?? "905555555555";
                       final name = safeUser.displayName ?? "Cleanza User";
 
-                      // PayTR Servisinden Token İste
                       final paytrService = PaytrService();
                       final token = await paytrService.getPaymentToken(
                         amount: price,
@@ -669,10 +648,9 @@ class JobDetailScreen extends ConsumerWidget {
                         userPhone: phone,
                         merchantOid: merchantOid,
                       );
-                      
-                      Navigator.pop(context); // Loading kapat
 
-                      // 2. Ödeme Ekranını Aç (PayTR Iframe)
+                      Navigator.pop(context);
+
                       if (!context.mounted) return;
                       final bool? success = await Navigator.push(
                         context,
@@ -681,16 +659,14 @@ class JobDetailScreen extends ConsumerWidget {
                         ),
                       );
 
-                      // 3. Başarılı ise Doğrulama Yap ve Teklifi Onayla
                       if (success == true) {
                         try {
-                           // Teklifi Firestore'da Onayla
                            await ref.read(firestoreServiceProvider).acceptOffer(
                                  offerId: offer['id'] as String,
                                  jobId: job.id,
                                  providerId: providerId,
                                );
-                           
+
                            ref.invalidate(jobByIdProvider(job.id));
                            ref.invalidate(jobOffersProvider(job.id));
 
@@ -710,7 +686,7 @@ class JobDetailScreen extends ConsumerWidget {
                       }
 
                     } catch (e) {
-                      Navigator.pop(context); // Loading kapat (hata durumunda açıksa)
+                      Navigator.pop(context);
                       if (context.mounted) {
                         showThemedSnackBar(context, "Ödeme başlatılamadı: $e", type: FeedbackType.error);
                       }
@@ -828,7 +804,7 @@ class JobDetailScreen extends ConsumerWidget {
          ),
        );
     }
-    
+
     if (isPaid) return const SizedBox.shrink();
 
     return Container(
@@ -881,13 +857,13 @@ class JobDetailScreen extends ConsumerWidget {
 
   Future<void> _handleDiscoveryPayment(BuildContext context, WidgetRef ref, JobCard job, dynamic currentUser) async {
        final price = job.physicalDiscoveryPrice!;
-       
+
        try {
            showDialog(context: context, barrierDismissible: false, builder: (c) => const Center(child: CircularProgressIndicator()));
-           
+
            final merchantOid = "${job.id}_discovery_${DateTime.now().millisecondsSinceEpoch}";
            final paytr = PaytrService();
-           
+
            final userEmail = currentUser.email != null && currentUser.email.isNotEmpty ? currentUser.email : "user@cleanza.com";
            final userPhone = currentUser.phoneNumber ?? "905555555555";
            final userName = currentUser.displayName ?? "User";
@@ -900,16 +876,16 @@ class JobDetailScreen extends ConsumerWidget {
              userPhone: userPhone,
              merchantOid: merchantOid,
            );
-           
-           Navigator.pop(context); // close loading
-           
+
+           Navigator.pop(context);
+
            if (!context.mounted) return;
-           
+
            final bool? success = await Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => PaymentWebviewScreen(token: token)),
            );
-           
+
            if (success == true) {
                await ref.read(firestoreServiceProvider).updatePaymentStage(
                  jobId: job.id,
@@ -917,7 +893,7 @@ class JobDetailScreen extends ConsumerWidget {
                  paymentStatus: PaymentStatus.odemeAlindi,
                  status: JobStatus.active
                );
-               
+
                if (context.mounted) {
                  showThemedSnackBar(context, "Keşif ücreti ödendi, usta bilgilendirildi.", type: FeedbackType.success);
                  ref.invalidate(jobByIdProvider(job.id));
@@ -927,7 +903,6 @@ class JobDetailScreen extends ConsumerWidget {
            }
        } catch (e) {
            if (context.mounted) {
-              // Navigator.pop(context); 
               showThemedSnackBar(context, "Hata: $e", type: FeedbackType.error);
            }
        }
@@ -984,7 +959,7 @@ class ProviderOfferTile extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      providerName, 
+                      providerName,
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1102,7 +1077,6 @@ class ProviderOfferTile extends ConsumerWidget {
   }
 }
 
-// Basit ödeme ekranı (ödeme entegrasyonu eklendiğinde banka sayfasına yönlenecek)
 class PaymentCheckoutScreen extends ConsumerWidget {
   final String jobId;
   final String providerId;
@@ -1183,7 +1157,6 @@ class PaymentCheckoutScreen extends ConsumerWidget {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () async {
-                  // PayTR ile Ödeme Akışı
                   try {
                     showDialog(
                       context: context,
@@ -1191,7 +1164,6 @@ class PaymentCheckoutScreen extends ConsumerWidget {
                       builder: (c) => Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
                     );
 
-                    // Kullanıcı bilgilerini al
                     final user = ref.read(currentUserModelProvider).value;
                     if (user == null) {
                       Navigator.pop(context);
@@ -1200,8 +1172,7 @@ class PaymentCheckoutScreen extends ConsumerWidget {
                     }
 
                     final merchantOid = "${jobId}_checkout_${DateTime.now().millisecondsSinceEpoch}";
-                    
-                    // Token al
+
                     final paytrService = PaytrService();
                     final token = await paytrService.getPaymentToken(
                       amount: price,
@@ -1211,10 +1182,9 @@ class PaymentCheckoutScreen extends ConsumerWidget {
                       userPhone: user.phoneNumber ?? "905555555555",
                       merchantOid: merchantOid,
                     );
-                    
-                    Navigator.pop(context); // Loading kapat
 
-                    // WebView aç
+                    Navigator.pop(context);
+
                     if (!context.mounted) return;
                     final bool? success = await Navigator.push(
                       context,
@@ -1228,8 +1198,7 @@ class PaymentCheckoutScreen extends ConsumerWidget {
                       if (context.mounted) {
                         showThemedSnackBar(context, "Ödeme başarıyla alındı. Usta ile sohbet başlatıldı.", type: FeedbackType.success);
                         _showPaymentSuccessAnimation(context);
-                      
-                        // Sohbet ekranına yönlendir
+
                         Navigator.pushAndRemoveUntil(
                           context,
                           MaterialPageRoute(
@@ -1248,7 +1217,7 @@ class PaymentCheckoutScreen extends ConsumerWidget {
                        }
                     }
                   } catch (e) {
-                    Navigator.pop(context); // Loading kapat (eğer açıksa diye tekrar, zarar gelmez)
+                    Navigator.pop(context);
                     if (context.mounted) showThemedSnackBar(context, "Hata: $e", type: FeedbackType.error);
                   }
                 },

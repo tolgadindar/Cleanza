@@ -14,15 +14,14 @@ import 'chat_detail_screen.dart';
 import 'role_selection_screen.dart';
 import 'login_screen.dart';
 import 'contract_screen.dart';
-import 'address_screen.dart'; // Yeni eklenen import
+import 'address_screen.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
-import '../utils/turkish_cities.dart'; // Türkiye'nin 81 ili
+import '../utils/turkish_cities.dart';
 import '../core/theme/app_theme.dart';
 import '../utils/feedback_utils.dart';
 import '../config/support_config.dart';
 
-// --- ANA PROFİL EKRANI ---
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -30,7 +29,7 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     const Color kNavyBlue = Color(0xFF0F172A);
     const Color kRed = Color(0xFFEF4444);
-    
+
     Future<void> _pickAndUploadPhoto() async {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) {
@@ -58,7 +57,6 @@ class ProfileScreen extends ConsumerWidget {
         if (current != null) {
           final updated = current.copyWith(photoUrl: url, updatedAt: DateTime.now());
           await ref.read(firestoreServiceProvider).updateUser(updated);
-          // ref.invalidate(currentUserModelProvider); // Stream otomatik günceller
         }
 
         if (context.mounted) {
@@ -84,7 +82,7 @@ class ProfileScreen extends ConsumerWidget {
         foregroundColor: AppTheme.textCream,
         elevation: 0,
         centerTitle: false,
-        automaticallyImplyLeading: false, 
+        automaticallyImplyLeading: false,
         title: const Text(
           "Profilim",
           style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold, fontSize: 24),
@@ -93,7 +91,7 @@ class ProfileScreen extends ConsumerWidget {
           IconButton(
             onPressed: () {
               Navigator.push(context, MaterialPageRoute(builder: (context) => const NotificationSettingsScreen()));
-            }, 
+            },
             icon: const Icon(Icons.settings_outlined, color: kNavyBlue),
           ),
         ],
@@ -103,7 +101,6 @@ class ProfileScreen extends ConsumerWidget {
         padding: EdgeInsets.all(24.w),
         child: Column(
           children: [
-            // 1. PROFİL KARTI
             Container(
               padding: EdgeInsets.all(20.w),
               decoration: BoxDecoration(
@@ -215,7 +212,6 @@ class ProfileScreen extends ConsumerWidget {
 
             SizedBox(height: 20.h),
 
-            // Hakkımda (Müşteri)
             Container(
               width: double.infinity,
               padding: EdgeInsets.all(16.w),
@@ -241,9 +237,8 @@ class ProfileScreen extends ConsumerWidget {
 
             SizedBox(height: 32.h),
 
-            // 2. MENÜLER
             _buildSectionHeader("Hesap Ayarları"),
-            
+
             _buildMenuItem(
               context,
               icon: Icons.location_on_outlined,
@@ -253,13 +248,12 @@ class ProfileScreen extends ConsumerWidget {
               destination: const AddressScreen(),
             ),
 
-            
-            // TAKİP EDİLEN USTALAR (Artık import edilen dosyadan çalışıyor)
+
             _buildMenuItem(
               context,
               icon: Icons.favorite_border_rounded,
               title: "Takip Ettiğim Ustalar",
-              subtitle: "", // Firestore'dan çekilecek
+              subtitle: "",
               color: kNavyBlue,
               destination: const FavoriteProvidersScreen(),
             ),
@@ -292,7 +286,7 @@ class ProfileScreen extends ConsumerWidget {
             SizedBox(height: 24.h),
 
             _buildSectionHeader("Destek"),
-            
+
             _buildMenuItem(
               context,
               icon: Icons.headset_mic_outlined,
@@ -301,10 +295,9 @@ class ProfileScreen extends ConsumerWidget {
               color: kNavyBlue,
               destination: const SupportScreen(),
             ),
-            
+
             SizedBox(height: 24.h),
 
-            // Çıkış Yap
             ListTile(
               onTap: () => _showLogoutDialog(context, ref),
               contentPadding: EdgeInsets.zero,
@@ -315,7 +308,7 @@ class ProfileScreen extends ConsumerWidget {
               ),
               title: Text("Çıkış Yap", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: kRed)),
             ),
-            
+
             SizedBox(height: 16.h),
             Center(
               child: Column(
@@ -388,7 +381,7 @@ class ProfileScreen extends ConsumerWidget {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) => Padding(
         padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom + 20, 
+          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
           left: 20, right: 20, top: 20
         ),
         child: Column(
@@ -505,19 +498,14 @@ class ProfileScreen extends ConsumerWidget {
                       updatedAt: DateTime.now(),
                     );
                     await firestoreService.updateUser(updatedUser);
-                    
-                    // FirebaseAuth profilini de güncelle (Fallback için ve tutarlılık için)
+
                     final authUser = FirebaseAuth.instance.currentUser;
                     if (authUser != null) {
                       await authUser.updateDisplayName(displayNameController.text.trim());
-                      // E-posta güncelleme işlemi hassastır (re-auth gerekir), o yüzden burada sadece DisplayName
-                      await authUser.reload(); 
+                      await authUser.reload();
                     }
 
-                    // Provider'ı yenilemeye gerek yok (Stream otomatik dinliyor), 
-                    // invalidate edince loading'e düşüp eski auth verisini gösterebiliyor.
-                    // ref.invalidate(currentUserModelProvider);
-                    
+
                     if (context.mounted) {
                       Navigator.pop(context);
                       showThemedSnackBar(context, "Profil güncellendi!", type: FeedbackType.success);
@@ -627,7 +615,7 @@ class ProfileScreen extends ConsumerWidget {
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () async {
-                      Navigator.pop(context); // dialog kapat
+                      Navigator.pop(context);
                       try {
                         await ref.read(authControllerProvider).signOut();
                         if (context.mounted) {
@@ -660,17 +648,9 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-// --- ALT EKRANLAR ---
 
-// 1. ADRESLERİM
-// 1. ADRESLERİM (Harici dosya kullanılıyor: address_screen.dart)
-// class AddressScreen silindi.
 
-// 2. ÖDEME YÖNTEMLERİ
-// 2. ÖDEME YÖNTEMLERİ (Kaldırıldı)
-// class PaymentMethodsScreen silindi.
 
-// 3. BİLDİRİM AYARLARI
 class NotificationSettingsScreen extends StatefulWidget {
   const NotificationSettingsScreen({super.key});
   @override
@@ -696,7 +676,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
       if (mounted) setState(() => _isLoading = false);
       return;
     }
-    
+
     try {
       final doc = await FirebaseFirestore.instance
           .collection('users')
@@ -704,7 +684,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
           .collection('settings')
           .doc('notifications')
           .get();
-          
+
       if (doc.exists && doc.data() != null) {
         final data = doc.data()!;
         if (mounted) {
@@ -725,7 +705,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   Future<void> _saveSetting(String key, bool value) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
-    
+
     setState(() {
       if (key == 'push') _pushEnabled = value;
       if (key == 'sms') _smsEnabled = value;
@@ -838,14 +818,13 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   }
 }
 
-// 4. GİZLİLİK POLİTİKASI
 class PrivacyPolicyScreen extends StatelessWidget {
   const PrivacyPolicyScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    
+
     Widget sectionTitle(String text) {
       return Padding(
         padding: const EdgeInsets.only(top: 24, bottom: 8),
@@ -855,7 +834,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
         ),
       );
     }
-    
+
     Widget paragraph(String text) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -865,7 +844,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
         ),
       );
     }
-    
+
     Widget bulletPoint(String text) {
       return Padding(
         padding: const EdgeInsets.only(left: 16, bottom: 6),
@@ -878,7 +857,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
         ),
       );
     }
-    
+
     return Scaffold(
       backgroundColor: colorScheme.background,
       appBar: AppBar(
@@ -892,7 +871,6 @@ class PrivacyPolicyScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Başlık ve Son Güncelleme
             Container(
               padding: EdgeInsets.all(16.w),
               decoration: BoxDecoration(
@@ -914,11 +892,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
                 ],
               ),
             ),
-            
+
             sectionTitle("1. VERİ SORUMLUSU"),
             paragraph("Bir Takım Yazılım Ltd. Şti. ('Şirket') olarak, 6698 sayılı Kişisel Verilerin Korunması Kanunu ('KVKK') kapsamında veri sorumlusu sıfatıyla kişisel verilerinizi işlemekteyiz."),
             paragraph("İletişim: cleanza.app@gmail.com"),
-            
+
             sectionTitle("2. TOPLANAN KİŞİSEL VERİLER"),
             paragraph("Platform üzerinden aşağıdaki kişisel veriler toplanabilir:"),
             bulletPoint("Kimlik Bilgileri: Ad, soyad, T.C. kimlik numarası (hizmet sağlayıcılar için)"),
@@ -928,7 +906,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             bulletPoint("Cihaz Bilgileri: IP adresi, cihaz modeli, işletim sistemi, uygulama sürümü"),
             bulletPoint("Kullanım Verileri: Uygulama içi etkileşimler, arama geçmişi, tercihler"),
             bulletPoint("Görsel Veriler: Profil fotoğrafı, portfolyo görselleri, iş fotoğrafları"),
-            
+
             sectionTitle("3. VERİLERİN İŞLENME AMAÇLARI"),
             paragraph("Kişisel verileriniz aşağıdaki amaçlarla işlenmektedir:"),
             bulletPoint("Hesap oluşturma ve kimlik doğrulama işlemleri"),
@@ -939,7 +917,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             bulletPoint("Hizmet kalitesinin iyileştirilmesi ve analiz"),
             bulletPoint("İletişim ve bildirim gönderimi"),
             bulletPoint("Uyuşmazlık çözümü ve müşteri destek hizmetleri"),
-            
+
             sectionTitle("4. KONUM VERİLERİ VE GÜVENLİK"),
             paragraph("Konum verileriniz, size en yakın hizmet sağlayıcıları önermek ve hizmet teslimatını kolaylaştırmak amacıyla kullanılır."),
             paragraph("Güvenlik Önlemleri:"),
@@ -947,14 +925,14 @@ class PrivacyPolicyScreen extends StatelessWidget {
             bulletPoint("Teklif aşamasında yalnızca yaklaşık konum (ilçe/mahalle düzeyinde) gösterilir."),
             bulletPoint("Ödeme onaylandıktan sonra detaylı adres bilgisi açılır."),
             bulletPoint("Konum verileri şifreli olarak saklanır ve yalnızca gerekli süre boyunca tutulur."),
-            
+
             sectionTitle("5. ÖDEME VE FİNANSAL VERİLER"),
             paragraph("Ödeme işlemleri, PCI-DSS uyumlu ödeme altyapı sağlayıcısı iyzico aracılığıyla gerçekleştirilir."),
             bulletPoint("Kredi kartı bilgileriniz Cleanza sunucularında saklanmaz."),
             bulletPoint("Ödeme verileri SSL/TLS şifrelemesi ile korunur."),
             bulletPoint("Hizmet sağlayıcıların komisyon düşülmüş ödemeleri escrow (emanet) sisteminde saklanır ve iş tamamlandığında aktarılır."),
             bulletPoint("IBAN ve vergi bilgileri yasal yükümlülükler için saklanır."),
-            
+
             sectionTitle("6. VERİ PAYLAŞIMI"),
             paragraph("Kişisel verileriniz aşağıdaki durumlar dışında üçüncü taraflarla paylaşılmaz:"),
             bulletPoint("Hizmet Sağlayıcılar: İşin gerçekleştirilmesi için gerekli bilgiler (ödeme sonrası)"),
@@ -962,7 +940,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             bulletPoint("Yasal Zorunluluklar: Mahkeme kararı, resmi kurum talepleri"),
             bulletPoint("Alt Yükleniciler: Hosting, analitik, bildirim servisleri (veri işleme sözleşmeleri kapsamında)"),
             paragraph("Verileriniz Türkiye dışına aktarılmaz. Tüm sunucular Türkiye'de konuşlandırılmıştır."),
-            
+
             sectionTitle("7. VERİ SAKLAMA SÜRESİ"),
             paragraph("Kişisel verileriniz, işleme amacının gerektirdiği süre boyunca veya yasal zorunluluklar çerçevesinde saklanır:"),
             bulletPoint("Hesap bilgileri: Hesap aktif olduğu sürece ve silinme talebinden 30 gün sonra"),
@@ -970,7 +948,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             bulletPoint("Ödeme verileri: 10 yıl (Türk Ticaret Kanunu)"),
             bulletPoint("İletişim kayıtları: 3 yıl"),
             bulletPoint("Konum verileri: İş tamamlandıktan 90 gün sonra anonim hale getirilir"),
-            
+
             sectionTitle("8. HAKLARINIZ (KVKK Madde 11)"),
             paragraph("6698 sayılı KVKK kapsamında aşağıdaki haklara sahipsiniz:"),
             bulletPoint("Kişisel verilerinizin işlenip işlenmediğini öğrenme"),
@@ -982,14 +960,14 @@ class PrivacyPolicyScreen extends StatelessWidget {
             bulletPoint("Düzeltme/silme işlemlerinin üçüncü kişilere bildirilmesini isteme"),
             bulletPoint("Otomatik analiz ile aleyhinize bir sonucun çıkmasına itiraz etme"),
             bulletPoint("Kanuna aykırı işleme sebebiyle zarara uğramanız halinde zararın giderilmesini talep etme"),
-            
+
             sectionTitle("9. ÇEREZLER VE İZLEME"),
             paragraph("Web sitemiz ve uygulamamız, kullanıcı deneyimini iyileştirmek amacıyla çerez ve benzer teknolojiler kullanabilir:"),
             bulletPoint("Zorunlu Çerezler: Oturum yönetimi, güvenlik"),
             bulletPoint("Analitik Çerezler: Kullanım istatistikleri (Firebase Analytics)"),
             bulletPoint("Tercih Çerezleri: Dil ve görünüm tercihleri"),
             paragraph("Çerez tercihlerinizi tarayıcı ayarlarından yönetebilirsiniz."),
-            
+
             sectionTitle("10. GÜVENLİK ÖNLEMLERİ"),
             paragraph("Verilerinizi korumak için aşağıdaki önlemler alınmaktadır:"),
             bulletPoint("SSL/TLS şifrelemeli veri iletimi"),
@@ -998,22 +976,21 @@ class PrivacyPolicyScreen extends StatelessWidget {
             bulletPoint("Düzenli güvenlik denetimleri"),
             bulletPoint("Çalışan erişim yetkilendirmesi ve gizlilik eğitimleri"),
             bulletPoint("Veri yedekleme ve felaket kurtarma prosedürleri"),
-            
+
             sectionTitle("11. ÇOCUKLARIN GİZLİLİĞİ"),
             paragraph("Platform, 18 yaşından küçük bireylerin kullanımına yönelik değildir. Bilerek 18 yaş altı bireylerin verilerini toplamıyoruz. Bu tür bir durumun tespiti halinde veriler derhal silinir."),
-            
+
             sectionTitle("12. POLİTİKA DEĞİŞİKLİKLERİ"),
             paragraph("Bu Gizlilik Politikası zaman zaman güncellenebilir. Önemli değişiklikler için uygulama içi bildirim ve/veya e-posta yoluyla bilgilendirileceksiniz. Güncel politika her zaman uygulama içinden erişilebilir olacaktır."),
-            
+
             sectionTitle("13. İLETİŞİM"),
             paragraph("Gizlilik politikamız veya kişisel verilerinizle ilgili sorularınız için:"),
             bulletPoint("E-posta: cleanza.app@gmail.com"),
             bulletPoint("Uygulama içi destek: Profil > Canlı Destek"),
             paragraph("KVKK kapsamındaki talepleriniz için yazılı başvurularınızı yukarıdaki e-posta adresine iletebilirsiniz. Başvurularınız en geç 30 gün içinde yanıtlanacaktır."),
-            
+
             SizedBox(height: 40.h),
-            
-            // Alt Bilgi
+
             Container(
               padding: EdgeInsets.all(16.w),
               decoration: BoxDecoration(
@@ -1041,7 +1018,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                 ],
               ),
             ),
-            
+
             SizedBox(height: 32.h),
           ],
         ),
@@ -1050,7 +1027,6 @@ class PrivacyPolicyScreen extends StatelessWidget {
   }
 }
 
-// 5. CANLI DESTEK
 class SupportScreen extends ConsumerStatefulWidget {
   const SupportScreen({super.key});
 
@@ -1059,7 +1035,6 @@ class SupportScreen extends ConsumerStatefulWidget {
 }
 
 class _SupportScreenState extends ConsumerState<SupportScreen> {
-  // Hazır cevaplar
   final List<Map<String, String>> _quickReplies = [
     {
       'question': 'Hesap bilgilerimi nasıl değiştirebilirim?',
@@ -1080,7 +1055,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
   ];
 
   String? _selectedQuestion;
-  bool _showWhatsApp = false; // Soru seçilince WhatsApp butonu gösterilecek
+  bool _showWhatsApp = false;
 
   @override
   Widget build(BuildContext context) {
@@ -1102,7 +1077,6 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Başlık
             Text(
               "Size nasıl yardımcı olabiliriz?",
               style: TextStyle(
@@ -1113,7 +1087,6 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
             ),
             SizedBox(height: 24.h),
 
-            // Hazır Cevaplar
             ..._quickReplies.map((reply) {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -1158,7 +1131,6 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
               );
             }).toList(),
 
-            // Seçilen soru ve cevabı
             if (_selectedQuestion != null) ...[
               SizedBox(height: 24.h),
               Container(
@@ -1192,7 +1164,6 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
               ),
             ],
 
-            // WhatsApp'a yönlendirme (soru seçilince)
             if (_showWhatsApp) ...[
               SizedBox(height: 24.h),
               Container(
@@ -1217,7 +1188,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                       onPressed: () async {
                         const message = 'Merhaba, Cleanza destek ekibine ulaşmak istiyorum.';
                         final whatsappUrl = 'https://wa.me/${supportWhatsappPhone}?text=${Uri.encodeComponent(message)}';
-                        
+
                         try {
                           final url = Uri.parse(whatsappUrl);
                           if (await canLaunchUrl(url)) {
@@ -1245,7 +1216,6 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
               ),
             ],
 
-            // Doğrudan sohbet başlat
             SizedBox(height: 24.h),
             SizedBox(
               width: double.infinity,
@@ -1253,11 +1223,10 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                 onPressed: () async {
                   const message = 'Merhaba, Cleanza canlı destek ekibine bağlanmak istiyorum.';
                   final whatsappUrl = 'https://wa.me/$supportWhatsappPhone?text=${Uri.encodeComponent(message)}';
-                  
+
                   try {
                     final url = Uri.parse(whatsappUrl);
-                    // mode: LaunchMode.externalApplication is critical for WhatsApp
-                    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) { 
+                    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
                         if (context.mounted) {
                            showThemedSnackBar(context, 'WhatsApp uygulaması bulunamadı.', type: FeedbackType.error);
                         }
@@ -1269,7 +1238,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                   }
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF25D366), // WhatsApp Brand Color
+                  backgroundColor: const Color(0xFF25D366),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -1292,4 +1261,3 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
 }
 
 
-// NOT: Favori Ustalar Sınıfı Buradan Kaldırıldı, Çünkü Ayrı Dosyada Var.

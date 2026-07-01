@@ -17,17 +17,11 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      throw UnsupportedError(
-        'DefaultFirebaseOptions have not been configured for web - '
-        'you can reconfigure this by running the FlutterFire CLI again.',
-      );
+      return web;
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for android - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return android;
       case TargetPlatform.iOS:
         return ios;
       case TargetPlatform.macOS:
@@ -61,5 +55,22 @@ class DefaultFirebaseOptions {
     androidClientId: '257449390490-5cg9c7nhl95eapi2f3aard70dkupk0o0.apps.googleusercontent.com',
     iosClientId: '257449390490-n2drq2k188auhdtp6p50v6l71hi6tfsh.apps.googleusercontent.com',
     iosBundleId: 'com.birtakimyazilim.cleanza',
+  );
+
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyAvLbPJbceYMizNe9X0NKKZCsFpMhd04WI',
+    appId: '1:257449390490:web:7d6bb2082820a0336f4a23',
+    messagingSenderId: '257449390490',
+    projectId: 'cleanza-d4662',
+    authDomain: 'cleanza-d4662.firebaseapp.com',
+    storageBucket: 'cleanza-d4662.firebasestorage.app',
+  );
+
+  static const FirebaseOptions android = FirebaseOptions(
+    apiKey: 'AIzaSyCMGcHjzdTuURS6-SsRaHc5pXh5ZzGSPNk',
+    appId: '1:257449390490:android:2ee5a6ddf5101fe06f4a23',
+    messagingSenderId: '257449390490',
+    projectId: 'cleanza-d4662',
+    storageBucket: 'cleanza-d4662.firebasestorage.app',
   );
 }

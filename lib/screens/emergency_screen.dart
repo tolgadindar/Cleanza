@@ -26,25 +26,23 @@ class EmergencyScreen extends ConsumerStatefulWidget {
 }
 
 class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerProviderStateMixin {
-  // --- TEMA RENKLERİ ---
   final Color kNavyBlue = AppTheme.backgroundOlive;
   final Color kGold = AppTheme.accentMustard;
-  
-  // Aşama kontrolü: 0 = Form, 1 = Arama
+
   int _currentPhase = 0;
-  
+
   // Form kontrolleri
   final _formKey = GlobalKey<FormState>();
   final _budgetController = TextEditingController();
   final _descriptionController = TextEditingController();
   String? _selectedCategory;
-  
+
   // Konum
   Position? _currentPosition;
   bool _isLoadingLocation = true;
   GoogleMapController? _mapController;
   String? _locationError;
-  
+
   // Arama aşaması değişkenleri
   int _searchStep = 0;
   late AnimationController _pulseController;
@@ -53,7 +51,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
   String? _acceptedProviderId;
   bool _isSearching = false;
   String? _lastLocationText;
-  
+
   // Durum mesajları
   final List<String> _statusMessages = [
     "Konumunuz doğrulanıyor...",
@@ -65,7 +63,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
   @override
   void initState() {
     super.initState();
-    
+
     // Radar animasyonu
     _pulseController = AnimationController(
       vsync: this,
@@ -78,7 +76,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
 
   Future<void> _getCurrentLocation() async {
     setState(() => _isLoadingLocation = true);
-    
+
     try {
       final position = await _getPositionWithPermission();
       if (mounted) {
@@ -110,7 +108,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
-    if (permission == LocationPermission.deniedForever || 
+    if (permission == LocationPermission.deniedForever ||
         permission == LocationPermission.denied) {
       _locationError = permission == LocationPermission.deniedForever
           ? "Konum izni kalıcı olarak reddedildi"
@@ -118,7 +116,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
       await Geolocator.openAppSettings();
       return null;
     }
-    
+
     try {
       return await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
@@ -161,7 +159,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
     try {
       // 1. Konum kontrolü
       _updateStep(0);
-      
+
       // 2. Kullanıcı bilgilerini al
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser == null) {
@@ -204,7 +202,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
         id: '',
         customerId: currentUser.uid,
         title: "Acil: $_selectedCategory",
-        description: _descriptionController.text.trim().isEmpty 
+        description: _descriptionController.text.trim().isEmpty
             ? "Acil durum, hemen müdahale gerekiyor."
             : _descriptionController.text.trim(),
         category: _selectedCategory!,
@@ -219,8 +217,8 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
         location: locationText,
         city: userModel.city,
         district: userModel.district,
-        coordinates: _currentPosition != null 
-            ? {'lat': _currentPosition!.latitude, 'lng': _currentPosition!.longitude} 
+        coordinates: _currentPosition != null
+            ? {'lat': _currentPosition!.latitude, 'lng': _currentPosition!.longitude}
             : null,
         budgetMin: budget > 0 ? budget * 0.8 : null,
         budgetMax: budget > 0 ? budget * 1.2 : null,
@@ -252,7 +250,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
     for (var provider in providers.take(10)) {
       try {
         debugPrint('Bildirim gönderiliyor: ${provider.uid}');
-        
+
         await FirebaseFirestore.instance.collection('emergency_notifications').add({
           'jobId': jobId,
           'providerId': provider.uid,
@@ -270,7 +268,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
 
   void _waitForProviderAcceptance(String jobId, List<UserModel> providers) {
     StreamSubscription<DocumentSnapshot>? subscription;
-    
+
     final jobStream = FirebaseFirestore.instance
         .collection('jobs')
         .doc(jobId)
@@ -369,7 +367,6 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
     );
   }
 
-  // ==================== FORM AŞAMASI ====================
   Widget _buildFormPhase() {
     final categoriesAsync = ref.watch(categoriesProvider);
 
@@ -676,7 +673,6 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
     );
   }
 
-  // ==================== ARAMA AŞAMASI ====================
   Widget _buildSearchPhase() {
     return Stack(
       alignment: Alignment.center,
@@ -711,7 +707,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
               ),
             ),
             SizedBox(height: 24.h),
-            
+
             // Kategori ve bütçe bilgisi
             Container(
               padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
@@ -724,9 +720,9 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                 style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w500),
               ),
             ),
-            
+
             SizedBox(height: 16.h),
-            
+
             // Durum mesajı
             Padding(
               padding: EdgeInsets.symmetric(horizontal: 40),
@@ -829,8 +825,8 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
             CircleAvatar(
               radius: 40,
               backgroundColor: kGold,
-              backgroundImage: provider?.photoUrl != null 
-                  ? NetworkImage(provider!.photoUrl!) 
+              backgroundImage: provider?.photoUrl != null
+                  ? NetworkImage(provider!.photoUrl!)
                   : null,
               child: provider?.photoUrl == null
                   ? const Icon(Icons.person, color: Colors.white, size: 40)

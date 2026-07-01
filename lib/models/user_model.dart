@@ -6,7 +6,10 @@ class UserModel {
   final String? phoneNumber;
   final String? displayName;
   final String? photoUrl;
-  final String userType; // 'customer' veya 'provider'
+  final String userType; // Aktif oturum rolü; geriye dönük uyumluluk için korunur
+  final List<String>? roles; // Örn: ['customer', 'provider']
+  final bool? isCustomer;
+  final bool? isProvider;
   final DateTime createdAt;
   final DateTime? updatedAt;
 
@@ -38,6 +41,16 @@ class UserModel {
   final List<String>? favoriteProviders; // Favori ustaların UID listesi
   final List<AddressModel>? savedAddresses; // Kayıtlı adresler
 
+  // Provider onboarding / approval
+  final String? providerStatus; // pending_review, approved, rejected
+  final bool? isProviderApproved;
+  final String? primaryCategory;
+  final int? experienceYears;
+  final bool? documentsRequired;
+  final bool? interviewCompleted;
+  final Map<String, dynamic>? providerDocuments;
+  final Map<String, dynamic>? providerVerification;
+
   UserModel({
     required this.uid,
     required this.email,
@@ -45,6 +58,9 @@ class UserModel {
     this.displayName,
     this.photoUrl,
     required this.userType,
+    this.roles,
+    this.isCustomer,
+    this.isProvider,
     required this.createdAt,
     this.updatedAt,
     this.profession,
@@ -71,17 +87,57 @@ class UserModel {
     this.district,
     this.favoriteProviders,
     this.savedAddresses,
+    this.providerStatus,
+    this.isProviderApproved,
+    this.primaryCategory,
+    this.experienceYears,
+    this.documentsRequired,
+    this.interviewCompleted,
+    this.providerDocuments,
+    this.providerVerification,
   });
+
+  bool hasRole(String role) {
+    if (roles != null && roles!.contains(role)) return true;
+    if (role == 'customer' && isCustomer == true) return true;
+    if (role == 'provider' && isProvider == true) return true;
+    return userType == role;
+  }
+
+  bool get isApprovedProvider {
+    if (isProviderApproved == true || providerStatus == 'approved') return true;
+    if (providerStatus == 'pending_review') return false;
+    if (isProviderApproved == false) return false;
+    // Legacy providers without explicit approval fields
+    return (serviceCategories?.isNotEmpty ?? false) && interviewCompleted != false;
+  }
+
+  bool get needsProviderInterview {
+    if (interviewCompleted == true) return false;
+    return serviceCategories == null || serviceCategories!.isEmpty;
+  }
 
   // Firestore'dan veri okurken kullanılır (fromMap)
   factory UserModel.fromMap(Map<String, dynamic> map) {
+    final userType = map['userType'] ?? 'customer';
+    final roles = map['roles'] != null
+        ? List<String>.from(map['roles'])
+        : null;
+
     return UserModel(
       uid: map['uid'] ?? '',
       email: map['email'] ?? '',
       phoneNumber: map['phoneNumber'],
       displayName: map['displayName'],
       photoUrl: map['photoUrl'],
-      userType: map['userType'] ?? 'customer',
+      userType: userType,
+      roles: roles,
+      isCustomer: map['isCustomer'] as bool? ??
+          roles?.contains('customer') ??
+          userType == 'customer',
+      isProvider: map['isProvider'] as bool? ??
+          roles?.contains('provider') ??
+          userType == 'provider',
       createdAt: map['createdAt']?.toDate() ?? DateTime.now(),
       updatedAt: map['updatedAt']?.toDate(),
       profession: map['profession'],
@@ -119,6 +175,18 @@ class UserModel {
       savedAddresses: map['savedAddresses'] != null
           ? (map['savedAddresses'] as List).map((x) => AddressModel.fromMap(x)).toList()
           : null,
+      providerStatus: map['providerStatus'] as String?,
+      isProviderApproved: map['isProviderApproved'] as bool?,
+      primaryCategory: map['primaryCategory'] as String? ?? map['profession'] as String?,
+      experienceYears: map['experienceYears']?.toInt(),
+      documentsRequired: map['documentsRequired'] as bool?,
+      interviewCompleted: map['interviewCompleted'] as bool?,
+      providerDocuments: map['providerDocuments'] != null
+          ? Map<String, dynamic>.from(map['providerDocuments'] as Map)
+          : null,
+      providerVerification: map['providerVerification'] != null
+          ? Map<String, dynamic>.from(map['providerVerification'] as Map)
+          : null,
     );
   }
 
@@ -131,6 +199,9 @@ class UserModel {
       'displayName': displayName,
       'photoUrl': photoUrl,
       'userType': userType,
+      if (roles != null) 'roles': roles,
+      if (isCustomer != null) 'isCustomer': isCustomer,
+      if (isProvider != null) 'isProvider': isProvider,
       'createdAt': createdAt,
       'updatedAt': updatedAt ?? DateTime.now(),
       'profession': profession,
@@ -157,6 +228,14 @@ class UserModel {
       'district': district,
       'favoriteProviders': favoriteProviders,
       'savedAddresses': savedAddresses?.map((x) => x.toMap()).toList(),
+      if (providerStatus != null) 'providerStatus': providerStatus,
+      if (isProviderApproved != null) 'isProviderApproved': isProviderApproved,
+      if (primaryCategory != null) 'primaryCategory': primaryCategory,
+      if (experienceYears != null) 'experienceYears': experienceYears,
+      if (documentsRequired != null) 'documentsRequired': documentsRequired,
+      if (interviewCompleted != null) 'interviewCompleted': interviewCompleted,
+      if (providerDocuments != null) 'providerDocuments': providerDocuments,
+      if (providerVerification != null) 'providerVerification': providerVerification,
     };
   }
 
@@ -168,6 +247,9 @@ class UserModel {
     String? displayName,
     String? photoUrl,
     String? userType,
+    List<String>? roles,
+    bool? isCustomer,
+    bool? isProvider,
     DateTime? createdAt,
     DateTime? updatedAt,
     String? profession,
@@ -194,6 +276,14 @@ class UserModel {
     String? district,
     List<String>? favoriteProviders,
     List<AddressModel>? savedAddresses,
+    String? providerStatus,
+    bool? isProviderApproved,
+    String? primaryCategory,
+    int? experienceYears,
+    bool? documentsRequired,
+    bool? interviewCompleted,
+    Map<String, dynamic>? providerDocuments,
+    Map<String, dynamic>? providerVerification,
   }) {
     return UserModel(
       uid: uid ?? this.uid,
@@ -202,6 +292,9 @@ class UserModel {
       displayName: displayName ?? this.displayName,
       photoUrl: photoUrl ?? this.photoUrl,
       userType: userType ?? this.userType,
+      roles: roles ?? this.roles,
+      isCustomer: isCustomer ?? this.isCustomer,
+      isProvider: isProvider ?? this.isProvider,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       profession: profession ?? this.profession,
@@ -228,6 +321,14 @@ class UserModel {
       district: district ?? this.district,
       favoriteProviders: favoriteProviders ?? this.favoriteProviders,
       savedAddresses: savedAddresses ?? this.savedAddresses,
+      providerStatus: providerStatus ?? this.providerStatus,
+      isProviderApproved: isProviderApproved ?? this.isProviderApproved,
+      primaryCategory: primaryCategory ?? this.primaryCategory,
+      experienceYears: experienceYears ?? this.experienceYears,
+      documentsRequired: documentsRequired ?? this.documentsRequired,
+      interviewCompleted: interviewCompleted ?? this.interviewCompleted,
+      providerDocuments: providerDocuments ?? this.providerDocuments,
+      providerVerification: providerVerification ?? this.providerVerification,
     );
   }
 }

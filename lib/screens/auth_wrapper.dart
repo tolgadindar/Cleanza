@@ -6,6 +6,7 @@ import '../features/auth/controller/auth_provider.dart';
 import 'onboarding_screen.dart';
 import 'home_screen.dart';
 import 'provider_home_screen.dart';
+import 'provider_interview_screen.dart';
 
 /// Auth durumuna göre kullanıcıyı yönlendiren widget
 class AuthWrapper extends ConsumerWidget {
@@ -25,9 +26,13 @@ class AuthWrapper extends ConsumerWidget {
         // Kullanıcı giriş yapmış - Tipine göre ana sayfaya yönlendir
         if (userModel.userType == 'customer') {
           return const HomeScreen();
-        } else {
-          return const ProviderHomeScreen();
         }
+
+        if (userModel.needsProviderInterview) {
+          return ProviderInterviewScreen(user: userModel);
+        }
+
+        return const ProviderHomeScreen();
       },
       loading: () => const Scaffold(
         body: Center(

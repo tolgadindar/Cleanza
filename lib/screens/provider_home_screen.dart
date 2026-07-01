@@ -107,9 +107,17 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final currentUser = FirebaseAuth.instance.currentUser;
+    final userModelAsync = ref.watch(currentUserModelProvider);
     final unreadCount = currentUser == null
         ? 0
         : ref.watch(unreadMessageCountProvider(currentUser.uid)).value ?? 0;
+
+    final userModel = userModelAsync.value;
+    if (userModel != null &&
+        (userModel.userType == 'provider' || userModel.isProvider == true) &&
+        !userModel.isApprovedProvider) {
+      return _buildPendingReviewScreen(context, userModel);
+    }
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -691,6 +699,125 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
       child: Text(
         job.requiredCrew != null ? "Proje / ${job.requiredCrew}+ usta" : "Proje işi",
         style: TextStyle(color: Colors.deepPurple.shade200, fontSize: 11, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+
+  Widget _buildPendingReviewScreen(BuildContext context, UserModel userModel) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final statusLabel = userModel.providerStatus == 'pending_review'
+        ? 'Ön incelemede'
+        : 'Onay bekleniyor';
+
+    return Scaffold(
+      backgroundColor: colorScheme.background,
+      appBar: AppBar(
+        title: const Text('Usta Paneli'),
+        backgroundColor: colorScheme.background,
+        foregroundColor: colorScheme.onBackground,
+        elevation: 0,
+      ),
+      body: SingleChildScrollView(
+        padding: EdgeInsets.all(24.w),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(20.w),
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceOlive,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppTheme.accentMustard.withOpacity(0.45)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.hourglass_top_rounded, color: AppTheme.accentMustard, size: 28.sp),
+                      SizedBox(width: 10.w),
+                      Text(
+                        statusLabel,
+                        style: TextStyle(
+                          color: AppTheme.accentMustard,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18.sp,
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 14.h),
+                  Text(
+                    'Başvurun ön incelemeye alındı. Cleanza yetkilisi belge, referans ve hizmet kalitesi kontrolünden sonra hesabını onaylar.',
+                    style: TextStyle(
+                      color: colorScheme.onBackground.withOpacity(0.9),
+                      fontSize: 14.sp,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(height: 24.h),
+            Text(
+              'Onay sürecinde',
+              style: TextStyle(
+                color: colorScheme.onBackground,
+                fontWeight: FontWeight.bold,
+                fontSize: 16.sp,
+              ),
+            ),
+            SizedBox(height: 12.h),
+            _pendingInfoRow(Icons.work_off_outlined, 'İş ilanlarını görüntüleyemez ve teklif veremezsin.'),
+            _pendingInfoRow(Icons.verified_user_outlined, 'Yetkili görüşmesi, belge ve referans kontrolü tamamlanacak.'),
+            _pendingInfoRow(Icons.notifications_active_outlined, 'Onaylandığında bildirim alacaksın.'),
+            if (userModel.primaryCategory != null || userModel.profession != null) ...[
+              SizedBox(height: 24.h),
+              Text(
+                'Başvuru özeti',
+                style: TextStyle(
+                  color: colorScheme.onBackground,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16.sp,
+                ),
+              ),
+              SizedBox(height: 8.h),
+              Text(
+                'Ana uzmanlık: ${userModel.primaryCategory ?? userModel.profession}',
+                style: TextStyle(color: colorScheme.onSurface.withOpacity(0.85), fontSize: 14.sp),
+              ),
+              if (userModel.serviceCategories != null && userModel.serviceCategories!.length > 1)
+                Text(
+                  'Ek uzmanlıklar: ${userModel.serviceCategories!.where((c) => c != (userModel.primaryCategory ?? userModel.profession)).join(', ')}',
+                  style: TextStyle(color: colorScheme.onSurface.withOpacity(0.85), fontSize: 14.sp),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _pendingInfoRow(IconData icon, String text) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 10.h),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: AppTheme.secondaryGrey, size: 20.sp),
+          SizedBox(width: 10.w),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.85),
+                fontSize: 14.sp,
+                height: 1.45,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

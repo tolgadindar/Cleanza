@@ -3,10 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-// EKLENEN IMPORTLAR
 import 'job_tracking_screen.dart';
 import 'job_detail_screen.dart';
-import 'pro_profile_screen.dart'; // Usta Profili Importu
+import 'pro_profile_screen.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
@@ -83,7 +82,7 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
   Widget _buildActiveJobsList(WidgetRef ref) {
     final currentUserAsync = ref.watch(currentUserModelProvider);
     final authUser = ref.watch(currentUserProvider).value;
-    
+
     return currentUserAsync.when(
       data: (user) {
         if (user == null) {
@@ -102,19 +101,18 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
             ),
           );
         }
-        
+
         final jobsAsync = ref.watch(customerJobsProvider(user.uid));
-        
+
         return jobsAsync.when(
           data: (jobs) {
-            // Aktif işler (pending, active, inProgress)
             final activeJobs = jobs.where((job) {
               final isActiveStatus = job.status == JobStatus.pending ||
                   job.status == JobStatus.active ||
                   job.status == JobStatus.inProgress;
               return isActiveStatus && _isListingVisible(job);
             }).toList();
-            
+
             if (activeJobs.isEmpty) {
               return Center(
                 child: Padding(
@@ -133,7 +131,7 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
                 ),
               );
             }
-            
+
             return ListView(
               padding: EdgeInsets.all(20.w),
               children: activeJobs.map((job) {
@@ -180,7 +178,7 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
   Widget _buildPendingPaymentJobsList(WidgetRef ref) {
     final currentUserAsync = ref.watch(currentUserModelProvider);
     final authUser = ref.watch(currentUserProvider).value;
-    
+
     return currentUserAsync.when(
       data: (user) {
         if (user == null) {
@@ -199,20 +197,17 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
             ),
           );
         }
-        
+
         final jobsAsync = ref.watch(customerJobsProvider(user.uid));
-        
+
         return jobsAsync.when(
           data: (jobs) {
-            // Ödeme bekleyen işler (Active ve PaymentStatus.odemeAlinmadi)
-            // Ya da PaymentStage == cleanzaEscrow ve paymentStatus == odemeAlinmadi
-            final pendingPaymentJobs = jobs.where((job) => 
-               // Provider atanmış ama ödeme yapılmamış
-               job.providerId != null && 
+            final pendingPaymentJobs = jobs.where((job) =>
+               job.providerId != null &&
                job.status == JobStatus.active &&
                job.paymentStatus == PaymentStatus.odemeAlinmadi
             ).toList();
-            
+
             if (pendingPaymentJobs.isEmpty) {
               return Center(
                 child: Padding(
@@ -237,7 +232,7 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
                 ),
               );
             }
-            
+
             return ListView(
               padding: EdgeInsets.all(20.w),
               children: pendingPaymentJobs.map((job) {
@@ -284,7 +279,7 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
   Widget _buildPastJobsList(WidgetRef ref) {
     final currentUserAsync = ref.watch(currentUserModelProvider);
     final authUser = ref.watch(currentUserProvider).value;
-    
+
     return currentUserAsync.when(
       data: (user) {
         if (user == null) {
@@ -303,17 +298,16 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
             ),
           );
         }
-        
+
         final jobsAsync = ref.watch(customerJobsProvider(user.uid));
-        
+
         return jobsAsync.when(
           data: (jobs) {
-            // Geçmiş işler (completed, cancelled)
-            final pastJobs = jobs.where((job) => 
+            final pastJobs = jobs.where((job) =>
               job.status == JobStatus.completed ||
               job.status == JobStatus.cancelled
             ).toList();
-            
+
             if (pastJobs.isEmpty) {
               return Center(
                 child: Padding(
@@ -332,7 +326,7 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
                 ),
               );
             }
-            
+
             return ListView(
               padding: EdgeInsets.all(20.w),
               children: pastJobs.map((job) {
@@ -375,17 +369,15 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
       error: (err, stack) => Center(child: Text('Hata: $err')),
     );
   }
-  
-  // JobCard modelinden kart oluştur
+
   Widget _buildJobCardFromModel({
     required BuildContext context,
     required JobCard job,
     required bool isActive,
   }) {
-    // Durum bilgisi
     String statusText;
     Color statusColor;
-    
+
     switch (job.status) {
       case JobStatus.pending:
         statusText = "Teklif Bekleniyor";
@@ -408,18 +400,16 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
         statusColor = Colors.red;
         break;
     }
-    
-    // Provider bilgisi (eğer varsa)
+
     final providerName = job.providerId != null ? "Usta Atandı" : "Atanıyor...";
-    
-    // Tarih formatı
+
     final dateFormat = DateFormat('dd MMMM yyyy, HH:mm', 'tr_TR');
-    final dateText = isActive 
+    final dateText = isActive
         ? dateFormat.format(job.scheduledDate ?? job.createdAt)
         : job.completedDate != null
             ? dateFormat.format(job.completedDate!)
             : dateFormat.format(job.createdAt);
-    
+
     final canTrack = job.paymentStatus == PaymentStatus.odemeAlindi &&
         (job.status == JobStatus.active || job.status == JobStatus.inProgress);
 
@@ -473,7 +463,6 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
       ),
       child: Column(
         children: [
-          // Üst Kısım: İkon, Hizmet Adı, Tarih ve Fiyat
           Row(
             children: [
               Container(
@@ -505,17 +494,14 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
               ),
             ],
           ),
-          
+
           Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Divider(color: AppTheme.secondaryGrey),
           ),
 
-          // Orta Kısım: Usta Profili Linki ve Durum
           InkWell(
             onTap: () {
-               // GÜNCELLEME: Usta Profil Sayfasına Yönlendirme
-               // Eğer usta atanmadıysa gitmemeli
                if(providerId != null && ustaName != "Atanıyor..." && ustaName != "Henüz Atanmadı") {
                  Navigator.push(
                    context,
@@ -544,8 +530,7 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      // Usta adı tıklanabilir olduğunu belli etmek için küçük bir ikon ekleyebiliriz (Opsiyonel)
-                      if(ustaName != "Atanıyor...") 
+                      if(ustaName != "Atanıyor...")
                         Icon(Icons.chevron_right, size: 16, color: AppTheme.textCream.withOpacity(0.6))
                     ],
                   ),
@@ -584,12 +569,10 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
             ),
           ),
 
-          // Alt Kısım: Butonlar (Sadece aktif işlerde)
           if (isActive) ...[
             SizedBox(height: 16.h),
             Row(
               children: [
-                    // DETAYLAR BUTONU
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () {
@@ -610,8 +593,7 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
                   ),
                 ),
                 SizedBox(width: 12.w),
-                
-                // TAKİP ET BUTONU
+
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () {

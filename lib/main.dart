@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -11,7 +12,6 @@ import 'core/theme/app_theme.dart';
 import 'screens/auth_wrapper.dart'; // Auth durumuna göre yönlendirme
 import 'screens/job_detail_screen.dart'; // Job Detail
 import 'screens/chat_detail_screen.dart'; // Chat Detail
-import 'utils/firestore_init.dart'; // Firestore başlangıç verileri
 import 'services/notification_service.dart'; // Push notifications
 import 'l10n/app_localizations.dart'; // Localization
 import 'core/error/error_handler.dart'; // Error Handler
@@ -23,38 +23,34 @@ import 'dart:ui';
 // Background message handler (top-level function)
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
   await NotificationService.backgroundMessageHandler(message);
 }
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-    // Environment variables
-    if (kReleaseMode) {
-      await dotenv.load(fileName: ".env.prod");
-    } else {
-      await dotenv.load(fileName: ".env.dev");
-    }
-    
-    // Firebase initialization
-  try {
-    await Firebase.initializeApp();
-    
-    // Firestore offline persistence aktif et
-    FirebaseFirestore.instance.settings = const Settings(
-      persistenceEnabled: true,
-      cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
-    );
-    
-    // FCM background message handler
-    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-    
-  } catch (e, stack) {
-    debugPrint('Firebase initialization error: $e');
-    GlobalErrorHandler.handleError(e, stack);
-    // Not: Firebase projesi henüz kurulmadıysa burada hata alabilirsiniz
-    // Firebase Console'dan projenizi oluşturup google-services.json ve GoogleService-Info.plist dosyalarını eklemelisiniz
+
+  // Environment variables
+  if (kReleaseMode) {
+    await dotenv.load(fileName: ".env.prod");
+  } else {
+    await dotenv.load(fileName: ".env.dev");
   }
+
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  // Firestore offline persistence aktif et
+  FirebaseFirestore.instance.settings = const Settings(
+    persistenceEnabled: true,
+    cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+  );
+
+  // FCM background message handler
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
   // Flutter global error handler
   FlutterError.onError = (FlutterErrorDetails details) {
@@ -81,13 +77,6 @@ void main() async {
       await notificationService.initialize();
     } catch (e) {
       debugPrint('Notification init error: $e');
-    }
-
-    try {
-      final initializer = FirestoreInitializer();
-      await initializer.initializeCategories();
-    } catch (e) {
-      debugPrint('Kategori oluşturma hatası (normal olabilir): $e');
     }
   });
 }
@@ -138,14 +127,17 @@ class CleanzaApp extends StatelessWidget {
             return Stack(
               children: [
                 if (child != null) child,
-                // Offline Banner
-                StreamBuilder<List<ConnectivityResult>>(
-                  stream: Connectivity().onConnectivityChanged,
-                  builder: (context, snapshot) {
-                    final results = snapshot.data ?? [];
-                    final isOffline = results.isEmpty || results.contains(ConnectivityResult.none);
-                    
-                    if (!isOffline) return const SizedBox.shrink();
+                // Offline Banner (mobile only; connectivity_plus is unreliable on web)
+                if (!kIsWeb)
+                  StreamBuilder<List<ConnectivityResult>>(
+                    stream: Connectivity().onConnectivityChanged,
+                    builder: (context, snapshot) {
+                      if (!snapshot.hasData) return const SizedBox.shrink();
+
+                      final results = snapshot.data!;
+                      final isOffline = results.contains(ConnectivityResult.none);
+
+                      if (!isOffline) return const SizedBox.shrink();
 
                     return Positioned(
                       top: MediaQuery.of(context).padding.top,
