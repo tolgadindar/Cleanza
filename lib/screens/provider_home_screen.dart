@@ -14,6 +14,7 @@ import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
 import '../models/user_model.dart';
 import '../core/theme/app_theme.dart';
+import '../services/matching_service.dart';
 import '../utils/string_utils.dart';
 
 class ProviderHomeScreen extends ConsumerStatefulWidget {
@@ -26,6 +27,7 @@ class ProviderHomeScreen extends ConsumerStatefulWidget {
 class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
   int _selectedIndex = 0; // Alt menü kontrolü
   String _selectedFilter = "Tüm İlanlar"; // Seçili Filtre
+  static const MatchingService _matchingService = MatchingService();
 
   final Color kNavyBlue = const Color(0xFF0F172A);
   
@@ -107,6 +109,15 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
         .where(
           (job) => currentUser.servesJobLocation(city: job.city, district: job.district),
         )
+        .toList();
+  }
+
+  List<JobCard> _filterByPermissions(List<JobCard> jobs, UserModel? currentUser) {
+    if (currentUser == null || !currentUser.isApprovedProvider) {
+      return const [];
+    }
+    return jobs
+        .where((job) => _matchingService.canProviderMatchJob(currentUser, job))
         .toList();
   }
 
@@ -266,6 +277,17 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                 ),
                 SizedBox(height: 4.h),
                 Text("İş Fırsatları", style: TextStyle(color: colorScheme.onBackground, fontWeight: FontWeight.bold)),
+                currentUserAsync.when(
+                  data: (user) {
+                    if (user == null || !user.isApprovedProvider) return const SizedBox.shrink();
+                    return Padding(
+                      padding: EdgeInsets.only(top: 6.h),
+                      child: _buildTierBadge(user),
+                    );
+                  },
+                  loading: () => const SizedBox.shrink(),
+                  error: (_, __) => const SizedBox.shrink(),
+                ),
               ],
             ),
           ],
@@ -274,6 +296,17 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          currentUserAsync.when(
+            data: (user) {
+              if (user == null || !user.isApprovedProvider) return const SizedBox.shrink();
+              return Padding(
+                padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 0),
+                child: _buildPermissionsPanel(user),
+              );
+            },
+            loading: () => const SizedBox.shrink(),
+            error: (_, __) => const SizedBox.shrink(),
+          ),
           // FİLTRELER
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -296,8 +329,11 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
             child: pendingJobsAsync.when(
             data: (jobs) {
                 final currentUser = currentUserAsync.value;
-                final filteredJobs = _filterByServiceArea(
-                  _filterJobs(jobs, currentUser),
+                final filteredJobs = _filterByPermissions(
+                  _filterByServiceArea(
+                    _filterJobs(jobs, currentUser),
+                    currentUser,
+                  ),
                   currentUser,
                 );
                 
@@ -754,12 +790,21 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                     children: [
                       Icon(Icons.hourglass_top_rounded, color: AppTheme.accentMustard, size: 28.sp),
                       SizedBox(width: 10.w),
-                      Text(
-                        statusLabel,
-                        style: TextStyle(
-                          color: AppTheme.accentMustard,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18.sp,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              statusLabel,
+                              style: TextStyle(
+                                color: AppTheme.accentMustard,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18.sp,
+                              ),
+                            ),
+                            SizedBox(height: 6.h),
+                            _buildTierBadge(userModel, compact: true),
+                          ],
                         ),
                       ),
                     ],
@@ -773,9 +818,39 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                       height: 1.5,
                     ),
                   ),
+                  SizedBox(height: 12.h),
+                  Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.all(12.w),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.red.withOpacity(0.35)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.block, color: Colors.red.shade300, size: 20.sp),
+                        SizedBox(width: 8.w),
+                        Expanded(
+                          child: Text(
+                            'Yetkili onayı olmadan teklif veremezsin.',
+                            style: TextStyle(
+                              color: Colors.red.shade200,
+                              fontSize: 13.sp,
+                              fontWeight: FontWeight.w600,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
+            SizedBox(height: 20.h),
+            _buildPermissionsPanel(userModel, pending: true),
             SizedBox(height: 24.h),
             Text(
               'Onay sürecinde',
@@ -848,4 +923,145 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
       ),
     );
   }
+
+  Widget _buildTierBadge(UserModel user, {bool compact = false}) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: compact ? 10.w : 12.w, vertical: compact ? 4.h : 6.h),
+      decoration: BoxDecoration(
+        color: AppTheme.accentMustard.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.accentMustard.withOpacity(0.5)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.military_tech_outlined, color: AppTheme.accentMustard, size: compact ? 14.sp : 16.sp),
+          SizedBox(width: 6.w),
+          Text(
+            user.providerTierLabel,
+            style: TextStyle(
+              color: AppTheme.accentMustard,
+              fontWeight: FontWeight.w700,
+              fontSize: compact ? 11.sp : 12.sp,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPermissionsPanel(UserModel user, {bool pending = false}) {
+    final permissions = [
+      _PermissionItem(
+        label: 'Teklif verme',
+        enabled: pending ? false : user.resolvedCanBid,
+        icon: Icons.gavel_outlined,
+      ),
+      _PermissionItem(
+        label: 'Planlı işler',
+        enabled: pending ? false : user.resolvedCanReceiveScheduledJobs,
+        icon: Icons.event_available_outlined,
+      ),
+      _PermissionItem(
+        label: 'Keşif işleri',
+        enabled: pending ? false : user.resolvedCanDoDiscovery,
+        icon: Icons.search_outlined,
+      ),
+      _PermissionItem(
+        label: 'Acil işler',
+        enabled: pending ? false : user.resolvedCanReceiveEmergencyJobs,
+        icon: Icons.flash_on_outlined,
+      ),
+    ];
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            pending ? 'Mevcut İzinler' : 'Usta İzinleri',
+            style: TextStyle(
+              color: AppTheme.accentMustard,
+              fontWeight: FontWeight.bold,
+              fontSize: 14.sp,
+            ),
+          ),
+          if (!pending) ...[
+            SizedBox(height: 8.h),
+            Text(
+              'Kademene göre hangi iş türlerine erişebildiğini aşağıda görebilirsin.',
+              style: TextStyle(
+                color: AppTheme.textCream.withOpacity(0.75),
+                fontSize: 12.sp,
+                height: 1.4,
+              ),
+            ),
+          ],
+          SizedBox(height: 12.h),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: permissions.map((item) => _buildPermissionChip(item)).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPermissionChip(_PermissionItem item) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
+      decoration: BoxDecoration(
+        color: item.enabled
+            ? AppTheme.accentMustard.withOpacity(0.12)
+            : AppTheme.backgroundOlive.withOpacity(0.35),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: item.enabled
+              ? AppTheme.accentMustard.withOpacity(0.45)
+              : AppTheme.secondaryGrey.withOpacity(0.25),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            item.enabled ? Icons.check_circle_outline : Icons.lock_outline,
+            size: 16.sp,
+            color: item.enabled ? AppTheme.accentMustard : AppTheme.secondaryGrey,
+          ),
+          SizedBox(width: 6.w),
+          Icon(item.icon, size: 14.sp, color: item.enabled ? AppTheme.textCream : AppTheme.secondaryGrey),
+          SizedBox(width: 4.w),
+          Text(
+            item.label,
+            style: TextStyle(
+              color: item.enabled ? AppTheme.textCream : AppTheme.secondaryGrey,
+              fontSize: 12.sp,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PermissionItem {
+  final String label;
+  final bool enabled;
+  final IconData icon;
+
+  const _PermissionItem({
+    required this.label,
+    required this.enabled,
+    required this.icon,
+  });
 }

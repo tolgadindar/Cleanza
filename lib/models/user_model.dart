@@ -1,5 +1,27 @@
 import 'address_model.dart';
 
+/// Provider onay kademeleri ve Türkçe etiketler.
+class ProviderTier {
+  static const String applicant = 'applicant';
+  static const String approved = 'approved';
+  static const String verified = 'verified';
+  static const String discovery = 'discovery';
+  static const String emergency = 'emergency';
+
+  static const Map<String, String> labels = {
+    applicant: 'Yeni Başvuru',
+    approved: 'Onaylı Usta',
+    verified: 'Rozetli Usta',
+    discovery: 'Keşif Ustası',
+    emergency: 'Acil Müdahale Ustası',
+  };
+
+  static String labelFor(String? tier) {
+    if (tier == null) return labels[applicant]!;
+    return labels[tier] ?? labels[applicant]!;
+  }
+}
+
 class UserModel {
   final String uid;
   final String email;
@@ -50,6 +72,11 @@ class UserModel {
   // Provider onboarding / approval
   final String? providerStatus; // pending_review, approved, rejected
   final bool? isProviderApproved;
+  final String? providerTier;
+  final bool? canBid;
+  final bool? canDoDiscovery;
+  final bool? canReceiveEmergencyJobs;
+  final bool? canReceiveScheduledJobs;
   final String? primaryCategory;
   final int? experienceYears;
   final bool? documentsRequired;
@@ -101,6 +128,11 @@ class UserModel {
     this.savedAddresses,
     this.providerStatus,
     this.isProviderApproved,
+    this.providerTier,
+    this.canBid,
+    this.canDoDiscovery,
+    this.canReceiveEmergencyJobs,
+    this.canReceiveScheduledJobs,
     this.primaryCategory,
     this.experienceYears,
     this.documentsRequired,
@@ -122,6 +154,62 @@ class UserModel {
     if (isProviderApproved == false) return false;
     // Legacy providers without explicit approval fields
     return (serviceCategories?.isNotEmpty ?? false) && interviewCompleted != false;
+  }
+
+  String get resolvedProviderTier {
+    if (providerTier != null && providerTier!.isNotEmpty) return providerTier!;
+    if (providerStatus == 'pending_review' || isProviderApproved == false) {
+      return ProviderTier.applicant;
+    }
+    if (isApprovedProvider) return ProviderTier.approved;
+    return ProviderTier.applicant;
+  }
+
+  String get providerTierLabel => ProviderTier.labelFor(resolvedProviderTier);
+
+  bool get resolvedCanBid {
+    if (canBid != null) return canBid!;
+    switch (resolvedProviderTier) {
+      case ProviderTier.approved:
+      case ProviderTier.verified:
+        return isApprovedProvider;
+      default:
+        return false;
+    }
+  }
+
+  bool get resolvedCanReceiveScheduledJobs {
+    if (canReceiveScheduledJobs != null) return canReceiveScheduledJobs!;
+    switch (resolvedProviderTier) {
+      case ProviderTier.approved:
+      case ProviderTier.verified:
+        return isApprovedProvider;
+      default:
+        return false;
+    }
+  }
+
+  bool get resolvedCanDoDiscovery {
+    if (canDoDiscovery != null) return canDoDiscovery!;
+    return resolvedProviderTier == ProviderTier.discovery && isApprovedProvider;
+  }
+
+  bool get resolvedCanReceiveEmergencyJobs {
+    if (canReceiveEmergencyJobs != null) return canReceiveEmergencyJobs!;
+    return resolvedProviderTier == ProviderTier.emergency && isApprovedProvider;
+  }
+
+  /// Yeni başvuru / ön inceleme varsayılan izinleri.
+  static Map<String, dynamic> applicantPermissionDefaults() {
+    return {
+      'providerStatus': 'pending_review',
+      'providerTier': ProviderTier.applicant,
+      'isProviderApproved': false,
+      'canBid': false,
+      'canDoDiscovery': false,
+      'canReceiveEmergencyJobs': false,
+      'canReceiveScheduledJobs': false,
+    };
   }
 
   bool get needsProviderInterview {
@@ -223,6 +311,11 @@ class UserModel {
           : null,
       providerStatus: map['providerStatus'] as String?,
       isProviderApproved: map['isProviderApproved'] as bool?,
+      providerTier: map['providerTier'] as String?,
+      canBid: map['canBid'] as bool?,
+      canDoDiscovery: map['canDoDiscovery'] as bool?,
+      canReceiveEmergencyJobs: map['canReceiveEmergencyJobs'] as bool?,
+      canReceiveScheduledJobs: map['canReceiveScheduledJobs'] as bool?,
       primaryCategory: map['primaryCategory'] as String? ?? map['profession'] as String?,
       experienceYears: map['experienceYears']?.toInt(),
       documentsRequired: map['documentsRequired'] as bool?,
@@ -282,6 +375,11 @@ class UserModel {
       'savedAddresses': savedAddresses?.map((x) => x.toMap()).toList(),
       if (providerStatus != null) 'providerStatus': providerStatus,
       if (isProviderApproved != null) 'isProviderApproved': isProviderApproved,
+      if (providerTier != null) 'providerTier': providerTier,
+      if (canBid != null) 'canBid': canBid,
+      if (canDoDiscovery != null) 'canDoDiscovery': canDoDiscovery,
+      if (canReceiveEmergencyJobs != null) 'canReceiveEmergencyJobs': canReceiveEmergencyJobs,
+      if (canReceiveScheduledJobs != null) 'canReceiveScheduledJobs': canReceiveScheduledJobs,
       if (primaryCategory != null) 'primaryCategory': primaryCategory,
       if (experienceYears != null) 'experienceYears': experienceYears,
       if (documentsRequired != null) 'documentsRequired': documentsRequired,
@@ -336,6 +434,11 @@ class UserModel {
     List<AddressModel>? savedAddresses,
     String? providerStatus,
     bool? isProviderApproved,
+    String? providerTier,
+    bool? canBid,
+    bool? canDoDiscovery,
+    bool? canReceiveEmergencyJobs,
+    bool? canReceiveScheduledJobs,
     String? primaryCategory,
     int? experienceYears,
     bool? documentsRequired,
@@ -387,6 +490,11 @@ class UserModel {
       savedAddresses: savedAddresses ?? this.savedAddresses,
       providerStatus: providerStatus ?? this.providerStatus,
       isProviderApproved: isProviderApproved ?? this.isProviderApproved,
+      providerTier: providerTier ?? this.providerTier,
+      canBid: canBid ?? this.canBid,
+      canDoDiscovery: canDoDiscovery ?? this.canDoDiscovery,
+      canReceiveEmergencyJobs: canReceiveEmergencyJobs ?? this.canReceiveEmergencyJobs,
+      canReceiveScheduledJobs: canReceiveScheduledJobs ?? this.canReceiveScheduledJobs,
       primaryCategory: primaryCategory ?? this.primaryCategory,
       experienceYears: experienceYears ?? this.experienceYears,
       documentsRequired: documentsRequired ?? this.documentsRequired,

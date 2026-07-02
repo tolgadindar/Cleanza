@@ -11,10 +11,49 @@ import '../models/user_model.dart';
 class MatchingService {
   const MatchingService();
 
+  bool isEmergencyJob(JobCard job) {
+    return job.isUrgent ||
+        job.jobType == JobType.ariza ||
+        job.urgency == JobUrgency.hemen;
+  }
+
+  bool isDiscoveryJob(JobCard job) {
+    return job.jobType == JobType.kesif || job.physicalDiscoveryRequested;
+  }
+
+  bool isScheduledJob(JobCard job) {
+    return !isEmergencyJob(job) && !isDiscoveryJob(job);
+  }
+
+  /// Onaylı usta + kategori + bölge + iş türü izinleri.
+  bool canProviderMatchJob(UserModel provider, JobCard job) {
+    if (!provider.isApprovedProvider) return false;
+
+    if (provider.serviceCategories == null ||
+        provider.serviceCategories!.isEmpty ||
+        !provider.serviceCategories!.contains(job.category)) {
+      return false;
+    }
+
+    if (!provider.servesJobLocation(city: job.city, district: job.district)) {
+      return false;
+    }
+
+    if (isEmergencyJob(job)) {
+      return provider.resolvedCanReceiveEmergencyJobs;
+    }
+    if (isDiscoveryJob(job)) {
+      return provider.resolvedCanDoDiscovery;
+    }
+    return provider.resolvedCanBid && provider.resolvedCanReceiveScheduledJobs;
+  }
+
   double scoreProvider({
     required UserModel provider,
     required JobCard job,
   }) {
+    if (!canProviderMatchJob(provider, job)) return 0;
+
     double score = 0;
 
     // 1) Branş & iş türü uyumu (%30)
@@ -41,7 +80,8 @@ class MatchingService {
   }
 
   List<UserModel> sortProviders(List<UserModel> providers, JobCard job) {
-    final scored = providers
+    final eligible = providers.where((p) => canProviderMatchJob(p, job)).toList();
+    final scored = eligible
         .map((p) => MapEntry(p, scoreProvider(provider: p, job: job)))
         .toList();
     scored.sort((a, b) => b.value.compareTo(a.value));
@@ -90,4 +130,3 @@ class MatchingService {
     return (rating / 5).clamp(0.0, 1.0);
   }
 }
-
