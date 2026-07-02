@@ -357,16 +357,7 @@ class FirestoreService {
 
       if (city != null && city.isNotEmpty) {
         return providers.where((provider) {
-          if (provider.serviceAreas != null &&
-              provider.serviceAreas!.isNotEmpty) {
-            return provider.serviceAreas!.any(
-              (area) =>
-                  area.toLowerCase().contains(city.toLowerCase()) ||
-                  (district != null &&
-                      area.toLowerCase().contains(district.toLowerCase())),
-            );
-          }
-          return true;
+          return provider.servesJobLocation(city: city, district: district);
         }).toList();
       }
 

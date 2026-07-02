@@ -20,7 +20,13 @@ class UserModel {
   final int? totalJobs;
   final List<String>? serviceCategories;
   final List<String>? subSkills; // alt uzmanlıklar
-  final List<String>? serviceAreas; // il/ilçe listesi
+  final List<String>? serviceAreas; // il/ilçe listesi (legacy)
+  final String? serviceCity;
+  final List<String>? serviceDistricts;
+  final List<String>? serviceNeighborhoods;
+  final bool? acceptsEmergencyJobs;
+  final bool? acceptsDiscoveryJobs;
+  final bool? acceptsScheduledJobs;
   final String? tier; // kademe: kademeUsta, rozetliUsta, kesifAcilEkip
   final double? minJobPrice;
   final int? performanceScore; // 0-100
@@ -70,6 +76,12 @@ class UserModel {
     this.serviceCategories,
     this.subSkills,
     this.serviceAreas,
+    this.serviceCity,
+    this.serviceDistricts,
+    this.serviceNeighborhoods,
+    this.acceptsEmergencyJobs,
+    this.acceptsDiscoveryJobs,
+    this.acceptsScheduledJobs,
     this.tier,
     this.minJobPrice,
     this.performanceScore,
@@ -117,6 +129,30 @@ class UserModel {
     return serviceCategories == null || serviceCategories!.isEmpty;
   }
 
+  bool servesJobLocation({String? city, String? district}) {
+    if (serviceCity != null && city != null && city.isNotEmpty) {
+      if (serviceCity!.toLowerCase().trim() != city.toLowerCase().trim()) {
+        return false;
+      }
+    }
+    if (serviceDistricts != null && serviceDistricts!.isNotEmpty) {
+      if (district == null || district.isEmpty) return false;
+      return serviceDistricts!.any(
+        (d) => d.toLowerCase().trim() == district.toLowerCase().trim(),
+      );
+    }
+    if (serviceAreas != null && serviceAreas!.isNotEmpty) {
+      final cityOk = city == null ||
+          city.isEmpty ||
+          serviceAreas!.any((area) => area.toLowerCase().contains(city.toLowerCase()));
+      final districtOk = district == null ||
+          district.isEmpty ||
+          serviceAreas!.any((area) => area.toLowerCase().contains(district.toLowerCase()));
+      return cityOk && districtOk;
+    }
+    return true;
+  }
+
   // Firestore'dan veri okurken kullanılır (fromMap)
   factory UserModel.fromMap(Map<String, dynamic> map) {
     final userType = map['userType'] ?? 'customer';
@@ -149,6 +185,16 @@ class UserModel {
           : null,
       subSkills: map['subSkills'] != null ? List<String>.from(map['subSkills']) : null,
       serviceAreas: map['serviceAreas'] != null ? List<String>.from(map['serviceAreas']) : null,
+      serviceCity: map['serviceCity'] as String?,
+      serviceDistricts: map['serviceDistricts'] != null
+          ? List<String>.from(map['serviceDistricts'])
+          : null,
+      serviceNeighborhoods: map['serviceNeighborhoods'] != null
+          ? List<String>.from(map['serviceNeighborhoods'])
+          : null,
+      acceptsEmergencyJobs: map['acceptsEmergencyJobs'] as bool?,
+      acceptsDiscoveryJobs: map['acceptsDiscoveryJobs'] as bool?,
+      acceptsScheduledJobs: map['acceptsScheduledJobs'] as bool?,
       tier: map['tier'],
       minJobPrice: map['minJobPrice']?.toDouble(),
       performanceScore: map['performanceScore']?.toInt(),
@@ -211,6 +257,12 @@ class UserModel {
       'serviceCategories': serviceCategories,
       'subSkills': subSkills,
       'serviceAreas': serviceAreas,
+      if (serviceCity != null) 'serviceCity': serviceCity,
+      if (serviceDistricts != null) 'serviceDistricts': serviceDistricts,
+      if (serviceNeighborhoods != null) 'serviceNeighborhoods': serviceNeighborhoods,
+      if (acceptsEmergencyJobs != null) 'acceptsEmergencyJobs': acceptsEmergencyJobs,
+      if (acceptsDiscoveryJobs != null) 'acceptsDiscoveryJobs': acceptsDiscoveryJobs,
+      if (acceptsScheduledJobs != null) 'acceptsScheduledJobs': acceptsScheduledJobs,
       'tier': tier,
       'minJobPrice': minJobPrice,
       'performanceScore': performanceScore,
@@ -259,6 +311,12 @@ class UserModel {
     List<String>? serviceCategories,
     List<String>? subSkills,
     List<String>? serviceAreas,
+    String? serviceCity,
+    List<String>? serviceDistricts,
+    List<String>? serviceNeighborhoods,
+    bool? acceptsEmergencyJobs,
+    bool? acceptsDiscoveryJobs,
+    bool? acceptsScheduledJobs,
     String? tier,
     double? minJobPrice,
     int? performanceScore,
@@ -304,6 +362,12 @@ class UserModel {
       serviceCategories: serviceCategories ?? this.serviceCategories,
       subSkills: subSkills ?? this.subSkills,
       serviceAreas: serviceAreas ?? this.serviceAreas,
+      serviceCity: serviceCity ?? this.serviceCity,
+      serviceDistricts: serviceDistricts ?? this.serviceDistricts,
+      serviceNeighborhoods: serviceNeighborhoods ?? this.serviceNeighborhoods,
+      acceptsEmergencyJobs: acceptsEmergencyJobs ?? this.acceptsEmergencyJobs,
+      acceptsDiscoveryJobs: acceptsDiscoveryJobs ?? this.acceptsDiscoveryJobs,
+      acceptsScheduledJobs: acceptsScheduledJobs ?? this.acceptsScheduledJobs,
       tier: tier ?? this.tier,
       minJobPrice: minJobPrice ?? this.minJobPrice,
       performanceScore: performanceScore ?? this.performanceScore,

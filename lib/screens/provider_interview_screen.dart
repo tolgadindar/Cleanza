@@ -21,11 +21,27 @@ class ProviderInterviewScreen extends ConsumerStatefulWidget {
 class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScreen> {
   static const int _maxCategories = 3;
   static const int _minBioLength = 30;
+  static const int _maxDistricts = 5;
+  static const String _defaultCity = 'İzmir';
+  static const List<String> _izmirDistricts = [
+    'Konak',
+    'Bornova',
+    'Karşıyaka',
+    'Buca',
+    'Bayraklı',
+    'Karabağlar',
+    'Balçova',
+    'Narlıdere',
+    'Güzelbahçe',
+    'Çiğli',
+    'Gaziemir',
+  ];
 
   static const List<String> _stepTitles = [
     'Uzmanlık Seçimi',
     'Deneyim ve Tanıtım',
     'Belge ve Referans',
+    'Hizmet Bölgesi',
     'Yetkili İnceleme',
   ];
 
@@ -63,6 +79,14 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
   bool _ackOfficialInterview = false;
   bool _ackDocumentCheck = false;
   bool _ackReferenceCheck = false;
+
+  String _serviceCity = _defaultCity;
+  final List<String> _selectedDistricts = [];
+  final TextEditingController _neighborhoodController = TextEditingController();
+  bool _acceptsEmergencyJobs = false;
+  bool _acceptsDiscoveryJobs = false;
+  bool _acceptsScheduledJobs = true;
+  String? _districtLimitWarning;
 
   int get _selectedCount {
     var count = _primaryCategory != null ? 1 : 0;
@@ -109,6 +133,17 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
     _ackOfficialInterview = verification['officialInterviewRequired'] == true;
     _ackDocumentCheck = verification['documentCheckRequired'] == true;
     _ackReferenceCheck = verification['referenceCheckRequired'] == true;
+
+    _serviceCity = user.serviceCity ?? _defaultCity;
+    if (user.serviceDistricts != null && user.serviceDistricts!.isNotEmpty) {
+      _selectedDistricts.addAll(user.serviceDistricts!.take(_maxDistricts));
+    }
+    if (user.serviceNeighborhoods != null && user.serviceNeighborhoods!.isNotEmpty) {
+      _neighborhoodController.text = user.serviceNeighborhoods!.join(', ');
+    }
+    _acceptsEmergencyJobs = user.acceptsEmergencyJobs ?? false;
+    _acceptsDiscoveryJobs = user.acceptsDiscoveryJobs ?? false;
+    _acceptsScheduledJobs = user.acceptsScheduledJobs ?? true;
   }
 
   @override
@@ -118,6 +153,7 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
     _bioController.dispose();
     _referenceNameController.dispose();
     _referencePhoneController.dispose();
+    _neighborhoodController.dispose();
     super.dispose();
   }
 
@@ -179,7 +215,8 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
               _buildStep1Categories(colorScheme, categories, loadError),
               _buildStep2Experience(colorScheme),
               _buildStep3Documents(colorScheme),
-              _buildStep4Review(colorScheme),
+              _buildStep4ServiceArea(colorScheme),
+              _buildStep5Review(colorScheme),
             ],
           ),
         ),
@@ -202,7 +239,7 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Adım ${_currentStep + 1}/4',
+            'Adım ${_currentStep + 1}/5',
             style: TextStyle(
               color: AppTheme.accentMustard,
               fontWeight: FontWeight.w700,
@@ -221,12 +258,12 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
           ),
           SizedBox(height: 12.h),
           Row(
-            children: List.generate(4, (index) {
+            children: List.generate(5, (index) {
               final active = index <= _currentStep;
               return Expanded(
                 child: Container(
                   height: 4.h,
-                  margin: EdgeInsets.only(right: index < 3 ? 6.w : 0),
+                  margin: EdgeInsets.only(right: index < 4 ? 6.w : 0),
                   decoration: BoxDecoration(
                     color: active ? AppTheme.accentMustard : AppTheme.secondaryGrey.withOpacity(0.35),
                     borderRadius: BorderRadius.circular(2),
@@ -582,7 +619,243 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
     );
   }
 
-  Widget _buildStep4Review(ColorScheme colorScheme) {
+  Widget _buildStep4ServiceArea(ColorScheme colorScheme) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(20.w),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildInfoPanel(
+            colorScheme,
+            'Ustalar yalnızca seçtikleri hizmet bölgelerinde ve onaylı uzmanlıklarında iş alabilir.',
+          ),
+          SizedBox(height: 16.h),
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceOlive,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppTheme.accentMustard.withOpacity(0.5)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.map_outlined, color: AppTheme.accentMustard, size: 20.sp),
+                SizedBox(width: 8.w),
+                Text(
+                  '${_selectedDistricts.length}/$_maxDistricts ilçe seçildi',
+                  style: TextStyle(
+                    color: colorScheme.onBackground,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.sp,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_districtLimitWarning != null) ...[
+            SizedBox(height: 12.h),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(12.w),
+              decoration: BoxDecoration(
+                color: Colors.red.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.red.withOpacity(0.45)),
+              ),
+              child: Text(
+                _districtLimitWarning!,
+                style: TextStyle(color: Colors.red.shade200, fontSize: 13.sp, height: 1.4),
+              ),
+            ),
+          ],
+          SizedBox(height: 20.h),
+          Text(
+            'İl',
+            style: TextStyle(
+              color: colorScheme.onBackground,
+              fontWeight: FontWeight.bold,
+              fontSize: 16.sp,
+            ),
+          ),
+          SizedBox(height: 8.h),
+          DropdownButtonFormField<String>(
+            value: _serviceCity,
+            decoration: _inputDecoration(colorScheme, label: 'Hizmet ili *'),
+            items: const [
+              DropdownMenuItem(value: 'İzmir', child: Text('İzmir')),
+            ],
+            onChanged: (val) {
+              if (val != null) setState(() => _serviceCity = val);
+            },
+          ),
+          SizedBox(height: 20.h),
+          Text(
+            'İlçe',
+            style: TextStyle(
+              color: colorScheme.onBackground,
+              fontWeight: FontWeight.bold,
+              fontSize: 16.sp,
+            ),
+          ),
+          SizedBox(height: 4.h),
+          Text(
+            'Hizmet verebileceğin en fazla 5 ilçeyi seç. En az 1 ilçe zorunludur.',
+            style: TextStyle(color: colorScheme.onSurface.withOpacity(0.75), fontSize: 13.sp),
+          ),
+          SizedBox(height: 12.h),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: _izmirDistricts.map((district) {
+              final selected = _selectedDistricts.contains(district);
+              final atLimit = _selectedDistricts.length >= _maxDistricts && !selected;
+              return ChoiceChip(
+                label: Text(district),
+                selected: selected,
+                onSelected: atLimit ? null : (val) => _toggleDistrict(district, val),
+                selectedColor: AppTheme.accentMustard,
+                disabledColor: AppTheme.surfaceOlive.withOpacity(0.6),
+                labelStyle: TextStyle(
+                  color: atLimit
+                      ? AppTheme.secondaryGrey
+                      : (selected ? AppTheme.backgroundOlive : AppTheme.textCream),
+                  fontWeight: FontWeight.w600,
+                ),
+                backgroundColor: AppTheme.surfaceOlive,
+                side: BorderSide(
+                  color: selected
+                      ? AppTheme.accentMustard
+                      : AppTheme.secondaryGrey.withOpacity(atLimit ? 0.2 : 0.4),
+                ),
+              );
+            }).toList(),
+          ),
+          SizedBox(height: 20.h),
+          Text(
+            'Mahalle / Hizmet Bölgesi',
+            style: TextStyle(
+              color: colorScheme.onBackground,
+              fontWeight: FontWeight.bold,
+              fontSize: 16.sp,
+            ),
+          ),
+          SizedBox(height: 8.h),
+          TextField(
+            controller: _neighborhoodController,
+            maxLines: 3,
+            style: TextStyle(color: colorScheme.onSurface),
+            decoration: _inputDecoration(
+              colorScheme,
+              label: 'Mahalle veya hizmet bölgeleri *',
+              hint: 'Örn: Alsancak, Göztepe, Evka-3 (virgülle ayırabilirsin)',
+            ),
+          ),
+          _buildFieldHelper(
+            colorScheme,
+            'Gerçekten hizmet verebildiğin mahalle veya bölgeleri yaz. Cleanza eşleştirmeyi bu bilgiye göre yapar.',
+            isRequired: true,
+          ),
+          SizedBox(height: 20.h),
+          Text(
+            'Kabul Ettiğin İş Türleri',
+            style: TextStyle(
+              color: colorScheme.onBackground,
+              fontWeight: FontWeight.bold,
+              fontSize: 16.sp,
+            ),
+          ),
+          SizedBox(height: 8.h),
+          _buildJobTypeSwitch(
+            colorScheme,
+            title: 'Acil işler',
+            subtitle: 'Aynı gün veya acil müdahale gerektiren işler',
+            value: _acceptsEmergencyJobs,
+            onChanged: (v) => setState(() => _acceptsEmergencyJobs = v),
+          ),
+          _buildJobTypeSwitch(
+            colorScheme,
+            title: 'Keşif işleri',
+            subtitle: 'Yerinde keşif ve fiyatlandırma gerektiren işler',
+            value: _acceptsDiscoveryJobs,
+            onChanged: (v) => setState(() => _acceptsDiscoveryJobs = v),
+          ),
+          _buildJobTypeSwitch(
+            colorScheme,
+            title: 'Sadece planlı işler',
+            subtitle: 'Randevulu, önceden planlanmış işler',
+            value: _acceptsScheduledJobs,
+            onChanged: (v) => setState(() => _acceptsScheduledJobs = v),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _toggleDistrict(String district, bool select) {
+    setState(() {
+      _districtLimitWarning = null;
+      if (select) {
+        if (_selectedDistricts.length >= _maxDistricts) {
+          _districtLimitWarning =
+              'En fazla 5 hizmet bölgesi seçebilirsin. Cleanza kalite ve erişilebilirlik için bölge sınırı uygular.';
+          return;
+        }
+        if (!_selectedDistricts.contains(district)) {
+          _selectedDistricts.add(district);
+        }
+      } else {
+        _selectedDistricts.remove(district);
+      }
+    });
+  }
+
+  List<String> _parsedNeighborhoods() {
+    return _neighborhoodController.text
+        .split(',')
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toList();
+  }
+
+  Widget _buildJobTypeSwitch(
+    ColorScheme colorScheme, {
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return Container(
+      margin: EdgeInsets.only(bottom: 8.h),
+      decoration: BoxDecoration(
+        color: value ? AppTheme.accentMustard.withOpacity(0.08) : AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: value ? AppTheme.accentMustard.withOpacity(0.45) : AppTheme.secondaryGrey.withOpacity(0.3),
+        ),
+      ),
+      child: SwitchListTile(
+        value: value,
+        onChanged: onChanged,
+        activeThumbColor: AppTheme.backgroundOlive,
+        activeTrackColor: AppTheme.accentMustard,
+        title: Text(
+          title,
+          style: TextStyle(
+            color: colorScheme.onSurface,
+            fontWeight: FontWeight.w600,
+            fontSize: 14.sp,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: TextStyle(color: colorScheme.onSurface.withOpacity(0.65), fontSize: 12.sp),
+        ),
+        contentPadding: EdgeInsets.symmetric(horizontal: 12.w),
+      ),
+    );
+  }
+
+  Widget _buildStep5Review(ColorScheme colorScheme) {
     return SingleChildScrollView(
       padding: EdgeInsets.all(20.w),
       child: Column(
@@ -652,6 +925,12 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
           _summaryRow('Ana uzmanlık', _primaryCategory ?? '—'),
           _summaryRow('Ek uzmanlıklar', _additionalCategories.isEmpty ? '—' : _additionalCategories.join(', ')),
           _summaryRow('Deneyim', _experienceController.text.trim().isEmpty ? '—' : '${_experienceController.text.trim()} yıl'),
+          _summaryRow('Hizmet ili', _serviceCity),
+          _summaryRow('Hizmet ilçeleri', _selectedDistricts.isEmpty ? '—' : _selectedDistricts.join(', ')),
+          _summaryRow(
+            'Mahalle / bölge',
+            _parsedNeighborhoods().isEmpty ? '—' : _parsedNeighborhoods().join(', '),
+          ),
           _summaryRow('Zorunlu belgeler', _requiredDocsComplete ? 'Tamamlandı' : 'Eksik'),
         ],
       ),
@@ -805,7 +1084,7 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
           Expanded(
             flex: _currentStep == 0 ? 1 : 2,
             child: ElevatedButton(
-              onPressed: _isSaving ? null : (_currentStep == 3 ? _saveSurvey : _goNext),
+              onPressed: _isSaving ? null : (_currentStep == 4 ? _saveSurvey : _goNext),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.accentMustard,
                 foregroundColor: AppTheme.backgroundOlive,
@@ -822,7 +1101,7 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
                       ),
                     )
                   : Text(
-                      _currentStep == 3 ? 'Başvuruyu Ön İncelemeye Gönder' : 'Devam Et',
+                      _currentStep == 4 ? 'Başvuruyu Ön İncelemeye Gönder' : 'Devam Et',
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
@@ -892,6 +1171,17 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
         }
         return null;
       case 3:
+        if (_selectedDistricts.isEmpty) {
+          return 'En az 1 hizmet ilçesi seçmelisin.';
+        }
+        if (_selectedDistricts.length > _maxDistricts) {
+          return 'En fazla 5 hizmet bölgesi seçebilirsin. Cleanza kalite ve erişilebilirlik için bölge sınırı uygular.';
+        }
+        if (_parsedNeighborhoods().isEmpty) {
+          return 'En az 1 mahalle veya hizmet bölgesi girmelisin.';
+        }
+        return null;
+      case 4:
         if (!_ackOfficialInterview) {
           return 'Yetkili görüşmesi onayı zorunludur.';
         }
@@ -908,7 +1198,7 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
   }
 
   Future<void> _saveSurvey() async {
-    for (var step = 0; step <= 3; step++) {
+    for (var step = 0; step <= 4; step++) {
       final error = _validateStep(step);
       if (error != null) {
         showThemedSnackBar(context, error, type: FeedbackType.error);
@@ -949,12 +1239,23 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
         'submittedAt': FieldValue.serverTimestamp(),
       };
 
+      final neighborhoods = _parsedNeighborhoods();
+      final serviceAreas = _selectedDistricts.map((d) => '$_serviceCity/$d').toList();
+
       final updated = widget.user.copyWith(
         serviceCategories: selectedCategories,
         profession: _primaryCategory,
         primaryCategory: _primaryCategory,
         bio: bio,
         experienceYears: experienceYears,
+        serviceCity: _serviceCity,
+        serviceDistricts: List<String>.from(_selectedDistricts),
+        serviceNeighborhoods: neighborhoods,
+        serviceAreas: serviceAreas,
+        city: _serviceCity,
+        acceptsEmergencyJobs: _acceptsEmergencyJobs,
+        acceptsDiscoveryJobs: _acceptsDiscoveryJobs,
+        acceptsScheduledJobs: _acceptsScheduledJobs,
         isProvider: true,
         isProviderApproved: false,
         providerStatus: 'pending_review',
@@ -970,6 +1271,13 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
       await FirebaseFirestore.instance.collection('users').doc(widget.user.uid).set(
         {
           'selectedCategories': selectedCategories,
+          'serviceCity': _serviceCity,
+          'serviceDistricts': _selectedDistricts,
+          'serviceNeighborhoods': neighborhoods,
+          'serviceAreas': serviceAreas,
+          'acceptsEmergencyJobs': _acceptsEmergencyJobs,
+          'acceptsDiscoveryJobs': _acceptsDiscoveryJobs,
+          'acceptsScheduledJobs': _acceptsScheduledJobs,
           'roles': FieldValue.arrayUnion(['provider']),
           'isProvider': true,
           'isProviderApproved': false,

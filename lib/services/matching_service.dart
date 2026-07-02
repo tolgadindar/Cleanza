@@ -58,6 +58,13 @@ class MatchingService {
   }
 
   double _locationScore(UserModel provider, JobCard job) {
+    if (provider.serviceDistricts != null && provider.serviceDistricts!.isNotEmpty) {
+      if (!provider.servesJobLocation(city: job.city, district: job.district)) {
+        return 0.0;
+      }
+      return 1.0;
+    }
+
     if (provider.serviceAreas != null && provider.serviceAreas!.isNotEmpty) {
       final cityMatch = job.city != null &&
           provider.serviceAreas!.any((area) => area.toLowerCase().contains(job.city!.toLowerCase()));

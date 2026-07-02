@@ -96,6 +96,20 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     return jobs;
   }
 
+  List<JobCard> _filterByServiceArea(List<JobCard> jobs, UserModel? currentUser) {
+    if (currentUser == null || !currentUser.isApprovedProvider) {
+      return jobs;
+    }
+    if (currentUser.serviceDistricts == null || currentUser.serviceDistricts!.isEmpty) {
+      return jobs;
+    }
+    return jobs
+        .where(
+          (job) => currentUser.servesJobLocation(city: job.city, district: job.district),
+        )
+        .toList();
+  }
+
 
   // --- NAVBAR TIKLAMA FONKSİYONU ---
   void _onItemTapped(int index) {
@@ -282,7 +296,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
             child: pendingJobsAsync.when(
             data: (jobs) {
                 final currentUser = currentUserAsync.value;
-                final filteredJobs = _filterJobs(jobs, currentUser);
+                final filteredJobs = _filterByServiceArea(
+                  _filterJobs(jobs, currentUser),
+                  currentUser,
+                );
                 
                 if (filteredJobs.isEmpty) {
                   return Center(
@@ -790,6 +807,16 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
               if (userModel.serviceCategories != null && userModel.serviceCategories!.length > 1)
                 Text(
                   'Ek uzmanlıklar: ${userModel.serviceCategories!.where((c) => c != (userModel.primaryCategory ?? userModel.profession)).join(', ')}',
+                  style: TextStyle(color: colorScheme.onSurface.withOpacity(0.85), fontSize: 14.sp),
+                ),
+              if (userModel.serviceCity != null)
+                Text(
+                  'Hizmet ili: ${userModel.serviceCity}',
+                  style: TextStyle(color: colorScheme.onSurface.withOpacity(0.85), fontSize: 14.sp),
+                ),
+              if (userModel.serviceDistricts != null && userModel.serviceDistricts!.isNotEmpty)
+                Text(
+                  'Hizmet ilçeleri: ${userModel.serviceDistricts!.join(', ')}',
                   style: TextStyle(color: colorScheme.onSurface.withOpacity(0.85), fontSize: 14.sp),
                 ),
             ],
