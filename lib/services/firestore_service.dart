@@ -306,6 +306,62 @@ class FirestoreService {
     });
   }
 
+  Stream<List<UserModel>> getPendingProviderApplications() {
+    return _firestore
+        .collection('users')
+        .where('providerStatus', isEqualTo: 'pending_review')
+        .snapshots()
+        .map((snapshot) {
+          return snapshot.docs
+              .map((doc) => UserModel.fromMap(doc.data()))
+              .where((provider) => provider.isPendingProviderApplication)
+              .toList()
+            ..sort((a, b) {
+              final aTime = a.updatedAt ?? a.createdAt;
+              final bTime = b.updatedAt ?? b.createdAt;
+              return bTime.compareTo(aTime);
+            });
+        });
+  }
+
+  Future<void> updateProviderReviewDecision({
+    required String uid,
+    required Map<String, dynamic> fields,
+  }) async {
+    try {
+      await _firestore.collection('users').doc(uid).set(
+        {
+          ...fields,
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+    } catch (e) {
+      throw Exception('Usta inceleme kararı kaydedilemedi: $e');
+    }
+  }
+
+  Future<void> approveProviderApplication(String uid) async {
+    await updateProviderReviewDecision(
+      uid: uid,
+      fields: UserModel.approvedProviderReviewFields(),
+    );
+  }
+
+  Future<void> rejectProviderApplication(String uid) async {
+    await updateProviderReviewDecision(
+      uid: uid,
+      fields: UserModel.rejectedProviderReviewFields(),
+    );
+  }
+
+  Future<void> suspendProviderApplication(String uid) async {
+    await updateProviderReviewDecision(
+      uid: uid,
+      fields: UserModel.suspendedProviderReviewFields(),
+    );
+  }
+
   Stream<List<UserModel>> getAllProviders() {
     return _firestore
         .collection('users')

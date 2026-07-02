@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'register_screen.dart'; // Kayıt ekranına gitmek için
@@ -247,6 +248,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ],
               ),
+              if (kDebugMode) ...[
+                SizedBox(height: 12.h),
+                Center(
+                  child: TextButton(
+                    onPressed: () => Navigator.pushNamed(context, '/dev/admin/provider-review'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.secondaryGrey,
+                      textStyle: TextStyle(fontSize: 11.sp),
+                    ),
+                    child: const Text('Dev: Usta Başvuru İnceleme'),
+                  ),
+                ),
+              ],
               SizedBox(height: 20.h),
             ],
           ),

@@ -12,6 +12,7 @@ import 'core/theme/app_theme.dart';
 import 'screens/auth_wrapper.dart'; // Auth durumuna göre yönlendirme
 import 'screens/job_detail_screen.dart'; // Job Detail
 import 'screens/chat_detail_screen.dart'; // Chat Detail
+import 'screens/admin_provider_review_screen.dart'; // Dev admin review
 import 'services/notification_service.dart'; // Push notifications
 import 'l10n/app_localizations.dart'; // Localization
 import 'core/error/error_handler.dart'; // Error Handler
@@ -121,6 +122,8 @@ class CleanzaApp extends StatelessWidget {
               final receiverId = ModalRoute.of(context)!.settings.arguments as String;
               return ChatDetailScreen(receiverId: receiverId);
             },
+            if (!kReleaseMode)
+              '/dev/admin/provider-review': (context) => const AdminProviderReviewScreen(),
           },
 
           builder: (context, child) {

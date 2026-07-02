@@ -68,6 +68,12 @@ final allProvidersProvider = StreamProvider<List<UserModel>>((ref) {
   return firestoreService.getAllProviders();
 });
 
+// Pending provider applications (admin review)
+final pendingProviderApplicationsProvider = StreamProvider<List<UserModel>>((ref) {
+  final firestoreService = ref.watch(firestoreServiceProvider);
+  return firestoreService.getPendingProviderApplications();
+});
+
 // Providers by Category
 final providersByCategoryProvider =
     StreamProvider.family<List<UserModel>, String>((ref, category) {

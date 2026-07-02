@@ -148,56 +148,92 @@ class UserModel {
     return userType == role;
   }
 
+  bool get isProviderRole =>
+      userType == 'provider' || hasRole('provider') || isProvider == true;
+
+  static bool? parseBool(dynamic value) {
+    if (value == null) return null;
+    if (value is bool) return value;
+    if (value is num) {
+      if (value == 1) return true;
+      if (value == 0) return false;
+    }
+    if (value is String) {
+      final normalized = value.trim().toLowerCase();
+      if (normalized == 'true') return true;
+      if (normalized == 'false') return false;
+    }
+    return null;
+  }
+
   bool get isApprovedProvider {
-    if (isProviderApproved == true || providerStatus == 'approved') return true;
-    if (providerStatus == 'pending_review') return false;
-    if (isProviderApproved == false) return false;
-    // Legacy providers without explicit approval fields
-    return (serviceCategories?.isNotEmpty ?? false) && interviewCompleted != false;
+    if (!isProviderRole) return false;
+
+    final status = providerStatus?.trim();
+    if (status == 'rejected' || status == 'suspended') return false;
+
+    if (parseBool(isProviderApproved) == true) return true;
+    if (status == 'approved') return true;
+    if (providerTier == ProviderTier.approved) return true;
+
+    return false;
+  }
+
+  bool get shouldShowProviderPendingScreen =>
+      isProviderRole && providerStatus == 'pending_review' && !isApprovedProvider;
+
+  bool get isPendingProviderApplication {
+    if (!shouldShowProviderPendingScreen) return false;
+    final tier = providerTier ?? ProviderTier.applicant;
+    return tier == ProviderTier.applicant;
   }
 
   String get resolvedProviderTier {
     if (providerTier != null && providerTier!.isNotEmpty) return providerTier!;
-    if (providerStatus == 'pending_review' || isProviderApproved == false) {
+    if (isApprovedProvider) return ProviderTier.approved;
+    if (providerStatus == 'pending_review' || parseBool(isProviderApproved) == false) {
       return ProviderTier.applicant;
     }
-    if (isApprovedProvider) return ProviderTier.approved;
     return ProviderTier.applicant;
   }
 
   String get providerTierLabel => ProviderTier.labelFor(resolvedProviderTier);
 
-  bool get resolvedCanBid {
-    if (canBid != null) return canBid!;
-    switch (resolvedProviderTier) {
-      case ProviderTier.approved:
-      case ProviderTier.verified:
-        return isApprovedProvider;
-      default:
-        return false;
-    }
+  bool get canBidResolved {
+    final parsed = parseBool(canBid);
+    if (parsed != null) return parsed;
+    if (isApprovedProvider) return true;
+    return false;
   }
 
-  bool get resolvedCanReceiveScheduledJobs {
-    if (canReceiveScheduledJobs != null) return canReceiveScheduledJobs!;
-    switch (resolvedProviderTier) {
-      case ProviderTier.approved:
-      case ProviderTier.verified:
-        return isApprovedProvider;
-      default:
-        return false;
-    }
+  bool get canReceiveScheduledJobsResolved {
+    final parsed = parseBool(canReceiveScheduledJobs);
+    if (parsed != null) return parsed;
+    if (isApprovedProvider) return true;
+    return false;
   }
 
-  bool get resolvedCanDoDiscovery {
-    if (canDoDiscovery != null) return canDoDiscovery!;
-    return resolvedProviderTier == ProviderTier.discovery && isApprovedProvider;
+  bool get canDoDiscoveryResolved {
+    final parsed = parseBool(canDoDiscovery);
+    if (parsed != null) return parsed;
+    if (isApprovedProvider && resolvedProviderTier == ProviderTier.discovery) return true;
+    return false;
   }
 
-  bool get resolvedCanReceiveEmergencyJobs {
-    if (canReceiveEmergencyJobs != null) return canReceiveEmergencyJobs!;
-    return resolvedProviderTier == ProviderTier.emergency && isApprovedProvider;
+  bool get canReceiveEmergencyJobsResolved {
+    final parsed = parseBool(canReceiveEmergencyJobs);
+    if (parsed != null) return parsed;
+    if (isApprovedProvider && resolvedProviderTier == ProviderTier.emergency) return true;
+    return false;
   }
+
+  bool get resolvedCanBid => canBidResolved;
+
+  bool get resolvedCanReceiveScheduledJobs => canReceiveScheduledJobsResolved;
+
+  bool get resolvedCanDoDiscovery => canDoDiscoveryResolved;
+
+  bool get resolvedCanReceiveEmergencyJobs => canReceiveEmergencyJobsResolved;
 
   /// Yeni başvuru / ön inceleme varsayılan izinleri.
   static Map<String, dynamic> applicantPermissionDefaults() {
@@ -210,6 +246,48 @@ class UserModel {
       'canReceiveEmergencyJobs': false,
       'canReceiveScheduledJobs': false,
     };
+  }
+
+  /// Admin onayı sonrası yazılacak alanlar.
+  static Map<String, dynamic> approvedProviderReviewFields() {
+    return {
+      'providerStatus': 'approved',
+      'providerTier': ProviderTier.approved,
+      'isProviderApproved': true,
+      'canBid': true,
+      'canReceiveScheduledJobs': true,
+      'canDoDiscovery': false,
+      'canReceiveEmergencyJobs': false,
+    };
+  }
+
+  static Map<String, dynamic> rejectedProviderReviewFields() {
+    return {
+      'providerStatus': 'rejected',
+      'isProviderApproved': false,
+      'canBid': false,
+      'canReceiveScheduledJobs': false,
+      'canDoDiscovery': false,
+      'canReceiveEmergencyJobs': false,
+    };
+  }
+
+  static Map<String, dynamic> suspendedProviderReviewFields() {
+    return {
+      'providerStatus': 'suspended',
+      'isProviderApproved': false,
+      'canBid': false,
+      'canReceiveScheduledJobs': false,
+      'canDoDiscovery': false,
+      'canReceiveEmergencyJobs': false,
+    };
+  }
+
+  List<String> get extraServiceCategories {
+    final primary = primaryCategory ?? profession;
+    final categories = serviceCategories ?? [];
+    if (primary == null) return categories;
+    return categories.where((c) => c != primary).toList();
   }
 
   bool get needsProviderInterview {
@@ -256,10 +334,10 @@ class UserModel {
       photoUrl: map['photoUrl'],
       userType: userType,
       roles: roles,
-      isCustomer: map['isCustomer'] as bool? ??
+      isCustomer: parseBool(map['isCustomer']) ??
           roles?.contains('customer') ??
           userType == 'customer',
-      isProvider: map['isProvider'] as bool? ??
+      isProvider: parseBool(map['isProvider']) ??
           roles?.contains('provider') ??
           userType == 'provider',
       createdAt: map['createdAt']?.toDate() ?? DateTime.now(),
@@ -280,9 +358,9 @@ class UserModel {
       serviceNeighborhoods: map['serviceNeighborhoods'] != null
           ? List<String>.from(map['serviceNeighborhoods'])
           : null,
-      acceptsEmergencyJobs: map['acceptsEmergencyJobs'] as bool?,
-      acceptsDiscoveryJobs: map['acceptsDiscoveryJobs'] as bool?,
-      acceptsScheduledJobs: map['acceptsScheduledJobs'] as bool?,
+      acceptsEmergencyJobs: parseBool(map['acceptsEmergencyJobs']),
+      acceptsDiscoveryJobs: parseBool(map['acceptsDiscoveryJobs']),
+      acceptsScheduledJobs: parseBool(map['acceptsScheduledJobs']),
       tier: map['tier'],
       minJobPrice: map['minJobPrice']?.toDouble(),
       performanceScore: map['performanceScore']?.toInt(),
@@ -310,16 +388,16 @@ class UserModel {
           ? (map['savedAddresses'] as List).map((x) => AddressModel.fromMap(x)).toList()
           : null,
       providerStatus: map['providerStatus'] as String?,
-      isProviderApproved: map['isProviderApproved'] as bool?,
+      isProviderApproved: parseBool(map['isProviderApproved']),
       providerTier: map['providerTier'] as String?,
-      canBid: map['canBid'] as bool?,
-      canDoDiscovery: map['canDoDiscovery'] as bool?,
-      canReceiveEmergencyJobs: map['canReceiveEmergencyJobs'] as bool?,
-      canReceiveScheduledJobs: map['canReceiveScheduledJobs'] as bool?,
+      canBid: parseBool(map['canBid']),
+      canDoDiscovery: parseBool(map['canDoDiscovery']),
+      canReceiveEmergencyJobs: parseBool(map['canReceiveEmergencyJobs']),
+      canReceiveScheduledJobs: parseBool(map['canReceiveScheduledJobs']),
       primaryCategory: map['primaryCategory'] as String? ?? map['profession'] as String?,
       experienceYears: map['experienceYears']?.toInt(),
-      documentsRequired: map['documentsRequired'] as bool?,
-      interviewCompleted: map['interviewCompleted'] as bool?,
+      documentsRequired: parseBool(map['documentsRequired']),
+      interviewCompleted: parseBool(map['interviewCompleted']),
       providerDocuments: map['providerDocuments'] != null
           ? Map<String, dynamic>.from(map['providerDocuments'] as Map)
           : null,

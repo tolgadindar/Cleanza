@@ -138,9 +138,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
         : ref.watch(unreadMessageCountProvider(currentUser.uid)).value ?? 0;
 
     final userModel = userModelAsync.value;
-    if (userModel != null &&
-        (userModel.userType == 'provider' || userModel.isProvider == true) &&
-        !userModel.isApprovedProvider) {
+    if (userModel != null && userModel.shouldShowProviderPendingScreen) {
       return _buildPendingReviewScreen(context, userModel);
     }
 
@@ -954,22 +952,22 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     final permissions = [
       _PermissionItem(
         label: 'Teklif verme',
-        enabled: pending ? false : user.resolvedCanBid,
+        enabled: pending ? false : user.canBidResolved,
         icon: Icons.gavel_outlined,
       ),
       _PermissionItem(
         label: 'Planlı işler',
-        enabled: pending ? false : user.resolvedCanReceiveScheduledJobs,
+        enabled: pending ? false : user.canReceiveScheduledJobsResolved,
         icon: Icons.event_available_outlined,
       ),
       _PermissionItem(
         label: 'Keşif işleri',
-        enabled: pending ? false : user.resolvedCanDoDiscovery,
+        enabled: pending ? false : user.canDoDiscoveryResolved,
         icon: Icons.search_outlined,
       ),
       _PermissionItem(
         label: 'Acil işler',
-        enabled: pending ? false : user.resolvedCanReceiveEmergencyJobs,
+        enabled: pending ? false : user.canReceiveEmergencyJobsResolved,
         icon: Icons.flash_on_outlined,
       ),
     ];
