@@ -497,6 +497,9 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             colorScheme,
             title: 'Mesleki yeterlilik / ustalık belgesi / sertifika',
             subtitle: 'Zorunlu — başvuru için gerekli',
+            helperText:
+                'MYK belgesi, ustalık/kalfalık belgesi, halk eğitim/mesleki eğitim sertifikası veya bağlı olduğun meslek odasından alınan belge kabul edilir.',
+            isRequired: true,
             value: _hasQualificationDoc,
             onChanged: (v) => setState(() => _hasQualificationDoc = v ?? false),
           ),
@@ -504,6 +507,9 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             colorScheme,
             title: 'Kimlik doğrulama belgesi',
             subtitle: 'Zorunlu — başvuru için gerekli',
+            helperText:
+                'T.C. kimlik kartı, ehliyet veya e-Devlet üzerinden alınmış barkodlu kimlik/doğrulama belgesi kullanılabilir. Belgeler yalnızca yetkili incelemesi için istenir.',
+            isRequired: true,
             value: _hasIdentityDoc,
             onChanged: (v) => setState(() => _hasIdentityDoc = v ?? false),
           ),
@@ -511,6 +517,9 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             colorScheme,
             title: 'Önceki iş fotoğrafları veya portföy',
             subtitle: 'Zorunlu — başvuru için gerekli',
+            helperText:
+                'Daha önce tamamladığın işlerin önce/sonra fotoğraflarını, portföy görsellerini veya müşteriye teslim edilmiş iş örneklerini ekle.',
+            isRequired: true,
             value: _hasPortfolioPhotos,
             onChanged: (v) => setState(() => _hasPortfolioPhotos = v ?? false),
           ),
@@ -533,6 +542,8 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             colorScheme,
             title: 'Vergi levhası',
             subtitle: 'Opsiyonel',
+            helperText:
+                'Şirketin veya şahıs işletmen varsa vergi levhanı Gelir İdaresi/e-Devlet üzerinden temin edebilirsin.',
             value: _hasTaxPlate,
             onChanged: (v) => setState(() => _hasTaxPlate = v ?? false),
           ),
@@ -540,6 +551,8 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             colorScheme,
             title: 'Oda kaydı',
             subtitle: 'Opsiyonel',
+            helperText:
+                'Esnaf odası, sanatkârlar odası veya bağlı olduğun meslek odasından alınan kayıt belgesi kullanılabilir.',
             value: _hasChamberRegistration,
             onChanged: (v) => setState(() => _hasChamberRegistration = v ?? false),
           ),
@@ -549,12 +562,20 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             style: TextStyle(color: colorScheme.onSurface),
             decoration: _inputDecoration(colorScheme, label: 'Referans kişi adı (opsiyonel)'),
           ),
+          _buildFieldHelper(
+            colorScheme,
+            'Daha önce iş yaptığın müşteri, müteahhit, site yöneticisi, işletme sahibi veya birlikte çalıştığın usta referans olabilir.',
+          ),
           SizedBox(height: 12.h),
           TextField(
             controller: _referencePhoneController,
             keyboardType: TextInputType.phone,
             style: TextStyle(color: colorScheme.onSurface),
             decoration: _inputDecoration(colorScheme, label: 'Referans kişi telefon numarası (opsiyonel)'),
+          ),
+          _buildFieldHelper(
+            colorScheme,
+            'Referans kişinin aranabilir aktif telefon numarasını yaz. Cleanza yetkilisi gerekli görürse doğrulama yapar.',
           ),
         ],
       ),
@@ -658,31 +679,82 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
   bool get _requiredDocsComplete =>
       _hasQualificationDoc && _hasIdentityDoc && _hasPortfolioPhotos;
 
+  Widget _buildFieldHelper(ColorScheme colorScheme, String text, {bool isRequired = false}) {
+    return Padding(
+      padding: EdgeInsets.only(left: 4.w, top: 6.h, bottom: 2.h),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: isRequired
+              ? colorScheme.onSurface.withOpacity(0.72)
+              : colorScheme.onSurface.withOpacity(0.58),
+          fontSize: 11.5.sp,
+          height: 1.45,
+        ),
+      ),
+    );
+  }
+
   Widget _buildDocCheckbox(
     ColorScheme colorScheme, {
     required String title,
     required String subtitle,
     required bool value,
     required ValueChanged<bool?> onChanged,
+    String? helperText,
+    bool isRequired = false,
   }) {
+    final borderColor = isRequired
+        ? (value ? AppTheme.accentMustard.withOpacity(0.55) : AppTheme.accentMustard.withOpacity(0.28))
+        : (value ? AppTheme.accentMustard.withOpacity(0.55) : AppTheme.secondaryGrey.withOpacity(0.3));
+
     return Container(
-      margin: EdgeInsets.only(bottom: 8.h),
+      margin: EdgeInsets.only(bottom: isRequired ? 12.h : 10.h),
       decoration: BoxDecoration(
-        color: value ? AppTheme.accentMustard.withOpacity(0.08) : AppTheme.surfaceOlive,
+        color: value
+            ? AppTheme.accentMustard.withOpacity(isRequired ? 0.1 : 0.08)
+            : AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: value ? AppTheme.accentMustard.withOpacity(0.55) : AppTheme.secondaryGrey.withOpacity(0.3),
+          color: borderColor,
+          width: isRequired ? 1.2 : 1,
         ),
       ),
-      child: CheckboxListTile(
-        value: value,
-        onChanged: onChanged,
-        activeColor: AppTheme.accentMustard,
-        checkColor: AppTheme.backgroundOlive,
-        title: Text(title, style: TextStyle(color: colorScheme.onSurface, fontWeight: FontWeight.w600, fontSize: 14.sp)),
-        subtitle: Text(subtitle, style: TextStyle(color: colorScheme.onSurface.withOpacity(0.65), fontSize: 12.sp)),
-        controlAffinity: ListTileControlAffinity.leading,
-        contentPadding: EdgeInsets.symmetric(horizontal: 8.w),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CheckboxListTile(
+            value: value,
+            onChanged: onChanged,
+            activeColor: AppTheme.accentMustard,
+            checkColor: AppTheme.backgroundOlive,
+            title: Text(
+              title,
+              style: TextStyle(
+                color: colorScheme.onSurface,
+                fontWeight: isRequired ? FontWeight.w700 : FontWeight.w600,
+                fontSize: 14.sp,
+              ),
+            ),
+            subtitle: Text(
+              subtitle,
+              style: TextStyle(
+                color: isRequired
+                    ? AppTheme.accentMustard.withOpacity(0.85)
+                    : colorScheme.onSurface.withOpacity(0.65),
+                fontSize: 12.sp,
+                fontWeight: isRequired ? FontWeight.w600 : FontWeight.normal,
+              ),
+            ),
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.symmetric(horizontal: 8.w),
+          ),
+          if (helperText != null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(52.w, 0, 14.w, 12.h),
+              child: _buildFieldHelper(colorScheme, helperText, isRequired: isRequired),
+            ),
+        ],
       ),
     );
   }
