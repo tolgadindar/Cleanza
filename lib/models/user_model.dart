@@ -1,4 +1,5 @@
 import 'address_model.dart';
+import '../utils/turkish_cities.dart';
 
 /// Provider onay kademeleri ve Türkçe etiketler.
 class ProviderTier {
@@ -345,6 +346,11 @@ class UserModel {
     final roles = map['roles'] != null
         ? List<String>.from(map['roles'])
         : null;
+    final location = TurkishCities.normalizeLocationPair(
+      city: map['city'] as String?,
+      district: map['district'] as String?,
+    );
+    final normalizedServiceCity = TurkishCities.normalizeCity(map['serviceCity'] as String?);
 
     return UserModel(
       uid: map['uid'] ?? '',
@@ -374,9 +380,12 @@ class UserModel {
           : null,
       subSkills: map['subSkills'] != null ? List<String>.from(map['subSkills']) : null,
       serviceAreas: map['serviceAreas'] != null ? List<String>.from(map['serviceAreas']) : null,
-      serviceCity: map['serviceCity'] as String?,
+      serviceCity: normalizedServiceCity,
       serviceDistricts: map['serviceDistricts'] != null
           ? List<String>.from(map['serviceDistricts'])
+              .map((d) => TurkishCities.normalizeDistrict(normalizedServiceCity, d))
+              .whereType<String>()
+              .toList()
           : null,
       serviceNeighborhoods: map['serviceNeighborhoods'] != null
           ? List<String>.from(map['serviceNeighborhoods'])
@@ -402,8 +411,8 @@ class UserModel {
       taxOffice: map['taxOffice'],
       companyName: map['companyName'],
       identityNumber: map['identityNumber'],
-      city: map['city'],
-      district: map['district'],
+      city: location.city,
+      district: location.district,
       favoriteProviders: map['favoriteProviders'] != null
           ? List<String>.from(map['favoriteProviders'])
           : null,

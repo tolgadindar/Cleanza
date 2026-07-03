@@ -2,6 +2,7 @@ import '../../models/job_card.dart';
 import 'job_intake_flow.dart';
 import 'models/job_intake_models.dart';
 import 'models/job_media_models.dart';
+import 'services/job_media_limits.dart';
 
 class JobIntakeState {
   JobIntakeState({
@@ -106,6 +107,9 @@ class JobIntakeState {
       case WizardStepKind.media:
         if (pendingMedia.isEmpty) {
           return 'Ustanın doğru teklif verebilmesi için en az 1 fotoğraf veya video eklemelisin.';
+        }
+        if (pendingMedia.length > JobMediaLimits.maxFiles) {
+          return 'En fazla ${JobMediaLimits.maxFiles} fotoğraf veya video yükleyebilirsin.';
         }
         return null;
       case WizardStepKind.locationAddress:

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'dart:io';
 import '../features/job_create/job_intake_state.dart';
 import '../features/job_create/models/job_media_models.dart';
+import '../features/job_create/services/job_media_limits.dart';
 import '../features/job_create/services/job_media_upload_service.dart';
 import '../core/firebase/firestore_bootstrap.dart';
 import '../core/marketplace/job_marketplace_diagnostics.dart';
@@ -244,6 +245,11 @@ class FirestoreService {
         );
       }
 
+      final mediaValidation = await JobMediaLimits.validateFiles(intakeState.pendingMedia);
+      if (!mediaValidation.isValid) {
+        throw Exception(mediaValidation.message);
+      }
+
       final fullAddress = (intakeState.fullAddress ?? '').trim();
       final payloadError = TrustValidation.validateDetailedJobCreatePayload(
         customerId: uid,
@@ -305,10 +311,14 @@ class FirestoreService {
         debugPrint(
           '[createJobWithMedia] upload failed code=${e.code} detail=${e.debugDetail}\n$st',
         );
-        throw Exception(e.toString());
+        rethrow;
       } catch (e, st) {
         debugPrint('[createJobWithMedia] upload unexpected: ${e.runtimeType}: $e\n$st');
-        throw Exception('Fotoğraf/video yüklenemedi. Lütfen tekrar dene.');
+        throw JobMediaUploadException(
+          userMessage: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
+          debugDetail: '${e.runtimeType}: $e',
+          code: 'unknown',
+        );
       }
 
       if (uploadedMedia.isEmpty) {

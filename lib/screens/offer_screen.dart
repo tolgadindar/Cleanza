@@ -11,6 +11,7 @@ import '../widgets/phone_verification_gate.dart';
 import '../core/trust/trust_validation.dart';
 import '../core/layout/customer_flow_layout.dart';
 import '../models/job_card.dart';
+import '../core/utils/safe_dropdown.dart';
 import '../utils/turkish_cities.dart';
 import 'job_detail_screen.dart';
 
@@ -47,8 +48,12 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
       final user = ref.read(currentUserModelProvider).value;
       if (user == null || !mounted) return;
       setState(() {
-        _selectedCity = user.city;
-        _selectedDistrict = user.district;
+        final location = TurkishCities.normalizeLocationPair(
+          city: user.city,
+          district: user.district,
+        );
+        _selectedCity = location.city;
+        _selectedDistrict = location.district;
         _addressController.text = user.address ?? '';
       });
     });
@@ -201,8 +206,10 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
               ),
             ),
             SizedBox(height: 12.h),
-            DropdownButtonFormField<String>(
+            SafeDropdownButtonFormField(
+              name: 'offer-city',
               value: _selectedCity,
+              normalizeAsCity: true,
               decoration: InputDecoration(
                 labelText: 'İl',
                 labelStyle: TextStyle(color: text.withOpacity(0.7)),
@@ -215,20 +222,20 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
               ),
               dropdownColor: surface,
               style: TextStyle(color: text),
-              items: TurkishCities.citiesWithDistricts.keys
-                  .map((city) => DropdownMenuItem(value: city, child: Text(city)))
-                  .toList(),
+              items: TurkishCities.allCities,
               onChanged: (city) {
                 setState(() {
                   _selectedCity = city;
-                  final districts = TurkishCities.citiesWithDistricts[city] ?? [];
+                  final districts = TurkishCities.districtsForCity(city);
                   _selectedDistrict = districts.isNotEmpty ? districts.first : null;
                 });
               },
             ),
             SizedBox(height: 12.h),
-            DropdownButtonFormField<String>(
+            SafeDropdownButtonFormField(
+              name: 'offer-district',
               value: _selectedDistrict,
+              cityForDistrict: _selectedCity,
               decoration: InputDecoration(
                 labelText: 'İlçe',
                 labelStyle: TextStyle(color: text.withOpacity(0.7)),
@@ -241,12 +248,7 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
               ),
               dropdownColor: surface,
               style: TextStyle(color: text),
-              items: (_selectedCity != null
-                      ? TurkishCities.citiesWithDistricts[_selectedCity] ?? []
-                      : <String>[])
-                  .map((district) =>
-                      DropdownMenuItem(value: district, child: Text(district)))
-                  .toList(),
+              items: TurkishCities.districtsForCity(_selectedCity),
               onChanged: _selectedCity == null
                   ? null
                   : (district) => setState(() => _selectedDistrict = district),

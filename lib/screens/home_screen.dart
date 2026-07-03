@@ -1332,16 +1332,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           future: currentUserAsync,
           builder: (context, snapshot) {
             final user = snapshot.data;
-            final currentCity = user?.city ?? "İstanbul";
-            final currentDistrict = user?.district ?? "";
+            final location = TurkishCities.normalizeLocationPair(
+              city: user?.city,
+              district: user?.district,
+            );
+            final currentCity = location.city ?? 'İstanbul';
+            final currentDistrict = location.district ?? '';
 
             final cities = TurkishCities.allCities;
-            final districtsByCity = TurkishCities.citiesWithDistricts;
+            final districtsForSelectedCity = TurkishCities.districtsForCity(currentCity);
 
             String selectedCity = currentCity;
-            String selectedDistrict = currentDistrict.isNotEmpty 
-                ? currentDistrict 
-                : (districtsByCity[currentCity]?.first ?? "");
+            String selectedDistrict = currentDistrict.isNotEmpty
+                ? currentDistrict
+                : (districtsForSelectedCity.isNotEmpty ? districtsForSelectedCity.first : '');
 
             return StatefulBuilder(
               builder: (context, setModalState) {
@@ -1381,7 +1385,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             onTap: () {
                               setModalState(() {
                                 selectedCity = city;
-                                selectedDistrict = districtsByCity[city]?.first ?? "";
+                                final districts = TurkishCities.districtsForCity(city);
+                                selectedDistrict = districts.isNotEmpty ? districts.first : '';
                               });
                             },
                             child: Container(
@@ -1418,9 +1423,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     SizedBox(
                       height: 150,
                       child: ListView.builder(
-                        itemCount: (districtsByCity[selectedCity] ?? []).length,
+                        itemCount: TurkishCities.districtsForCity(selectedCity).length,
                         itemBuilder: (context, index) {
-                          final district = (districtsByCity[selectedCity] ?? [])[index];
+                          final district = TurkishCities.districtsForCity(selectedCity)[index];
                           final isSelected = district == selectedDistrict;
                           return InkWell(
                             onTap: () {

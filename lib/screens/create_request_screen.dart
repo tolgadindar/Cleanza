@@ -13,6 +13,7 @@ import '../features/auth/controller/firestore_provider.dart';
 import '../core/error/error_handler.dart';
 import '../core/constants/app_constants.dart';
 import '../core/layout/customer_flow_layout.dart';
+import '../core/utils/safe_dropdown.dart';
 import '../utils/turkish_cities.dart';
 import '../widgets/phone_verification_gate.dart';
 import '../core/trust/trust_validation.dart';
@@ -130,8 +131,12 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     final userModel = ref.read(currentUserModelProvider).value;
     if (userModel != null) {
       _addressController.text = userModel.address ?? '';
-      _selectedCity = userModel.city;
-      _selectedDistrict = userModel.district;
+      final location = TurkishCities.normalizeLocationPair(
+        city: userModel.city,
+        district: userModel.district,
+      );
+      _selectedCity = location.city;
+      _selectedDistrict = location.district;
     }
   }
   
@@ -270,8 +275,10 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                   ),
 
                   SizedBox(height: 16.h),
-                  DropdownButtonFormField<String>(
+                  SafeDropdownButtonFormField(
+                    name: 'create-request-city',
                     value: _selectedCity,
+                    normalizeAsCity: true,
                     decoration: InputDecoration(
                       labelText: 'İl',
                       labelStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.7)),
@@ -282,21 +289,21 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                         borderSide: BorderSide(color: colorScheme.onSurface.withOpacity(0.25)),
                       ),
                     ),
-                    items: TurkishCities.citiesWithDistricts.keys
-                        .map((city) => DropdownMenuItem(value: city, child: Text(city)))
-                        .toList(),
+                    items: TurkishCities.allCities,
                     onChanged: (city) {
                       setState(() {
                         _selectedCity = city;
-                        final districts = TurkishCities.citiesWithDistricts[city] ?? [];
+                        final districts = TurkishCities.districtsForCity(city);
                         _selectedDistrict =
                             districts.isNotEmpty ? districts.first : null;
                       });
                     },
                   ),
                   SizedBox(height: 12.h),
-                  DropdownButtonFormField<String>(
+                  SafeDropdownButtonFormField(
+                    name: 'create-request-district',
                     value: _selectedDistrict,
+                    cityForDistrict: _selectedCity,
                     decoration: InputDecoration(
                       labelText: 'İlçe',
                       labelStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.7)),
@@ -307,12 +314,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                         borderSide: BorderSide(color: colorScheme.onSurface.withOpacity(0.25)),
                       ),
                     ),
-                    items: (_selectedCity != null
-                            ? TurkishCities.citiesWithDistricts[_selectedCity] ?? []
-                            : <String>[])
-                        .map((district) =>
-                            DropdownMenuItem(value: district, child: Text(district)))
-                        .toList(),
+                    items: TurkishCities.districtsForCity(_selectedCity),
                     onChanged: _selectedCity == null
                         ? null
                         : (district) => setState(() => _selectedDistrict = district),

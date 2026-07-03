@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,11 +10,14 @@ import '../../features/auth/controller/auth_provider.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 import '../../screens/home_screen.dart';
 import '../../utils/feedback_utils.dart';
+import '../../core/utils/safe_dropdown.dart';
 import '../../utils/turkish_cities.dart';
 import '../../widgets/phone_verification_gate.dart';
 import 'job_intake_config.dart';
 import 'job_intake_state.dart';
 import 'models/job_intake_models.dart';
+import 'models/job_media_models.dart';
+import 'services/job_media_storage_errors.dart';
 import 'widgets/intake_media_step.dart';
 import 'widgets/intake_question_field.dart';
 
@@ -29,6 +33,7 @@ class JobIntakeWizardScreen extends ConsumerStatefulWidget {
 class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   late JobIntakeState _state;
   bool _isSubmitting = false;
+  bool _mediaValid = false;
   double? _uploadProgress;
   final _descriptionController = TextEditingController();
   final _addressController = TextEditingController();
@@ -72,8 +77,12 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     final user = ref.read(currentUserModelProvider).value;
     if (user != null) {
       _addressController.text = user.address ?? '';
-      _state.city = user.city;
-      _state.district = user.district;
+      final location = TurkishCities.normalizeLocationPair(
+        city: user.city,
+        district: user.district,
+      );
+      _state.city = location.city;
+      _state.district = location.district;
       _state.fullAddress = user.address;
     }
     _logDebug();
@@ -134,7 +143,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
                   ? SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: _isSubmitting ? null : _submitJob,
+                        onPressed: (_isSubmitting || !_mediaValid) ? null : _submitJob,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.accentMustard,
                           foregroundColor: Colors.black,
@@ -236,6 +245,11 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
           media: _state.pendingMedia,
           uploadProgress: _uploadProgress,
           onChanged: (items) => setState(() => _state.pendingMedia = items),
+          onValidationChanged: (isValid) {
+            if (_mediaValid != isValid) {
+              setState(() => _mediaValid = isValid);
+            }
+          },
         );
       case WizardStepKind.locationAddress:
         return Column(
@@ -391,31 +405,32 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   }
 
   Widget _dropdownCity() {
-    return DropdownButtonFormField<String>(
+    return SafeDropdownButtonFormField(
+      name: 'job-intake-city',
       value: _state.city,
+      normalizeAsCity: true,
       decoration: const InputDecoration(labelText: 'İl', filled: true),
       dropdownColor: AppTheme.surfaceOlive,
       style: const TextStyle(color: AppTheme.textCream),
-      items: TurkishCities.citiesWithDistricts.keys
-          .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-          .toList(),
+      items: TurkishCities.allCities,
       onChanged: (city) => setState(() {
         _state.city = city;
-        final districts = TurkishCities.citiesWithDistricts[city] ?? [];
+        final districts = TurkishCities.districtsForCity(city);
         _state.district = districts.isNotEmpty ? districts.first : null;
       }),
     );
   }
 
   Widget _dropdownDistrict() {
-    return DropdownButtonFormField<String>(
+    final districts = TurkishCities.districtsForCity(_state.city);
+    return SafeDropdownButtonFormField(
+      name: 'job-intake-district',
       value: _state.district,
+      cityForDistrict: _state.city,
       decoration: const InputDecoration(labelText: 'İlçe', filled: true),
       dropdownColor: AppTheme.surfaceOlive,
       style: const TextStyle(color: AppTheme.textCream),
-      items: (_state.city != null ? TurkishCities.citiesWithDistricts[_state.city] ?? [] : <String>[])
-          .map((d) => DropdownMenuItem(value: d, child: Text(d)))
-          .toList(),
+      items: districts,
       onChanged: _state.city == null ? null : (d) => setState(() => _state.district = d),
     );
   }
@@ -522,9 +537,20 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         (_) => false,
       );
       debugPrint('[JobCreateUI] created jobId=$jobId');
+    } on JobMediaUploadException catch (e) {
+      if (mounted) {
+        var message = e.displayMessage;
+        if (kDebugMode && e.isQuotaExceeded) {
+          final bucket = Firebase.app().options.storageBucket ?? 'unknown';
+          message = '$message\n${JobMediaStorageErrors.quotaDebugMessage(bucket)}';
+        }
+        showThemedSnackBar(context, message, type: FeedbackType.error);
+      }
     } catch (e) {
       if (mounted) {
-        final message = e.toString().replaceFirst('Exception: ', '');
+        final message = e is Exception
+            ? e.toString().replaceFirst('Exception: ', '')
+            : 'İş talebi oluşturulamadı. Lütfen tekrar dene.';
         showThemedSnackBar(context, message, type: FeedbackType.error);
       }
     } finally {

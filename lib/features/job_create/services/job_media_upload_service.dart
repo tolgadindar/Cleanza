@@ -5,6 +5,8 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/job_media_models.dart';
+import 'job_media_limits.dart';
+import 'job_media_storage_errors.dart';
 
 class JobMediaUploadService {
   JobMediaUploadService({FirebaseStorage? storage})
@@ -36,66 +38,74 @@ class JobMediaUploadService {
     final authUser = FirebaseAuth.instance.currentUser;
     if (authUser == null) {
       throw JobMediaUploadException(
-        userMessage: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
+        userMessage: JobMediaStorageErrors.userMessageForCode('unauthenticated'),
         debugDetail: 'FirebaseAuth.currentUser is null',
         code: 'unauthenticated',
       );
     }
     if (authUser.uid != customerId) {
       throw JobMediaUploadException(
-        userMessage: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
+        userMessage: JobMediaStorageErrors.userMessageForCode('unauthorized'),
         debugDetail: 'Auth uid=${authUser.uid} does not match customerId=$customerId',
-        code: 'uid-mismatch',
+        code: 'unauthorized',
       );
     }
 
-    // Ensure a fresh ID token is attached to Storage requests (web-safe).
     try {
       await authUser.getIdToken(true);
     } catch (e, st) {
       _uploadLog('getIdToken failed: $e\n$st');
       throw JobMediaUploadException(
-        userMessage: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
+        userMessage: JobMediaStorageErrors.userMessageForCode('unauthenticated'),
         debugDetail: 'getIdToken failed: $e',
-        code: 'auth-token',
+        code: 'unauthenticated',
+      );
+    }
+
+    final validation = await JobMediaLimits.validateFiles(files);
+    if (!validation.isValid) {
+      throw JobMediaUploadException(
+        userMessage: validation.message,
+        debugDetail: validation.message,
+        code: 'validation-failed',
       );
     }
 
     final options = Firebase.app().options;
+    final bucket = options.storageBucket ?? _storage.bucket;
+    final totalBytes = JobMediaLimits.totalKnownBytes(files);
+
     _uploadLog(
-      'start projectId=${options.projectId} storageBucket=${options.storageBucket} '
+      'start projectId=${options.projectId} storageBucket=$bucket '
       'resolvedBucket=${_storage.bucket} authUid=${authUser.uid} jobId=$jobId '
-      'mediaCount=${files.length}',
+      'mediaCount=${files.length} totalBytes=$totalBytes',
     );
 
     for (var i = 0; i < files.length; i++) {
       final file = files[i];
       _uploadLog(
         'selected[$i] name=${file.name} isVideo=${file.isVideo} '
-        'hasBytes=${file.bytes != null} rawContentType=${file.contentType}',
+        'size=${file.knownByteSize} rawContentType=${file.contentType}',
       );
     }
 
     final results = <JobMedia>[];
+    final uploadedPaths = <String>[];
 
-    for (var i = 0; i < files.length; i++) {
-      final file = files[i];
-      try {
+    try {
+      for (var i = 0; i < files.length; i++) {
+        final file = files[i];
         final bytes = await file.readBytes();
-        if (bytes.isEmpty) {
-          throw JobMediaUploadException(
-            userMessage: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
-            debugDetail: 'Empty bytes for ${file.name}',
-          );
-        }
+        file.knownByteSize = bytes.length;
 
-        final timestamp = DateTime.now().millisecondsSinceEpoch;
         final originalName = _originalFileName(file);
         final safeName = _safeFileName(originalName);
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
         final storagePath = 'job_media/$customerId/$jobId/${timestamp}_$safeName';
         final contentType = _resolveContentType(file, safeName, bytes);
-        final ref = _storage.ref().child(storagePath);
+        _assertAcceptedContentType(contentType, file.isVideo);
 
+        final ref = _storage.ref().child(storagePath);
         _uploadLog(
           'upload[$i] path=$storagePath size=${bytes.length} contentType=$contentType',
         );
@@ -123,19 +133,22 @@ class JobMediaUploadService {
         final snapshot = await uploadTask;
         if (snapshot.state != TaskState.success) {
           throw JobMediaUploadException(
-            userMessage: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
+            userMessage: JobMediaStorageErrors.userMessageForCode('unknown'),
             debugDetail: 'Upload task ended with state=${snapshot.state}',
+            code: 'unknown',
           );
         }
 
         final url = await ref.getDownloadURL();
         if (!_isFirebaseStorageUrl(url)) {
           throw JobMediaUploadException(
-            userMessage: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
+            userMessage: JobMediaStorageErrors.userMessageForCode('unknown'),
             debugDetail: 'Invalid download URL: $url',
+            code: 'unknown',
           );
         }
 
+        uploadedPaths.add(storagePath);
         results.add(
           JobMedia(
             type: file.isVideo ? 'video' : 'image',
@@ -147,24 +160,28 @@ class JobMediaUploadService {
         );
 
         _uploadLog('upload[$i] success url=$url');
-      } on JobMediaUploadException {
-        rethrow;
-      } on FirebaseException catch (e, st) {
-        _uploadLog(
-          'FirebaseException code=${e.code} message=${e.message} plugin=${e.plugin}\n$st',
-        );
-        throw JobMediaUploadException(
-          userMessage: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
-          debugDetail: '${e.code}: ${e.message ?? 'unknown'}',
-          code: e.code,
-        );
-      } catch (e, st) {
-        _uploadLog('unexpected ${e.runtimeType}: $e\n$st');
-        throw JobMediaUploadException(
-          userMessage: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
-          debugDetail: '${e.runtimeType}: $e',
-        );
       }
+    } on JobMediaUploadException catch (error) {
+      await _cleanupPartialUploads(uploadedPaths);
+      rethrow;
+    } on FirebaseException catch (error, st) {
+      await _cleanupPartialUploads(uploadedPaths);
+      _uploadLog(
+        'FirebaseException code=${error.code} message=${error.message} plugin=${error.plugin}\n$st',
+      );
+      throw JobMediaStorageErrors.fromFirebaseException(
+        error,
+        bucket: bucket,
+        customerId: customerId,
+        jobId: jobId,
+        mediaCount: files.length,
+        totalBytes: totalBytes,
+        storagePath: uploadedPaths.isEmpty ? null : uploadedPaths.last,
+      );
+    } catch (error, st) {
+      await _cleanupPartialUploads(uploadedPaths);
+      _uploadLog('unexpected ${error.runtimeType}: $error\n$st');
+      throw JobMediaStorageErrors.fromGeneric(error);
     }
 
     _uploadLog('completed count=${results.length}');
@@ -197,8 +214,35 @@ class JobMediaUploadService {
         .toList();
   }
 
+  Future<void> _cleanupPartialUploads(List<String> storagePaths) async {
+    if (storagePaths.isEmpty) return;
+    _uploadLog('cleanup partial uploads count=${storagePaths.length}');
+    for (final path in storagePaths) {
+      try {
+        await _storage.ref().child(path).delete();
+        _uploadLog('cleanup deleted path=$path');
+      } catch (e) {
+        _uploadLog('cleanup failed path=$path error=$e');
+      }
+    }
+  }
+
+  void _assertAcceptedContentType(String contentType, bool isVideo) {
+    final accepted = isVideo
+        ? JobMediaLimits.acceptedVideoContentTypes
+        : JobMediaLimits.acceptedImageContentTypes;
+    if (!accepted.contains(contentType)) {
+      throw JobMediaUploadException(
+        userMessage: isVideo
+            ? 'Desteklenmeyen video formatı. MP4, MOV veya WEBM kullan.'
+            : 'Desteklenmeyen fotoğraf formatı. JPEG, PNG veya WEBP kullan.',
+        debugDetail: 'Rejected contentType=$contentType',
+        code: 'validation-failed',
+      );
+    }
+  }
+
   void _uploadLog(String message) {
-    // Always visible in browser devtools, including --release web builds.
     debugPrint('[JobMediaUpload] $message');
     if (kDebugMode || kIsWeb) {
       print('[JobMediaUpload] $message');
@@ -220,7 +264,6 @@ class JobMediaUploadService {
     return value.replaceAll(RegExp(r'[^\x20-\x7E]'), '_');
   }
 
-  /// Web pickers often return application/octet-stream — never send that to Storage rules.
   String _resolveContentType(PendingJobMedia file, String safeName, Uint8List bytes) {
     final fromBytes = _detectContentTypeFromBytes(bytes);
     if (fromBytes != null) return fromBytes;
@@ -246,12 +289,16 @@ class JobMediaUploadService {
         bytes[3] == 0x47) {
       return 'image/png';
     }
-    if (bytes.length >= 6 &&
-        bytes[0] == 0x47 &&
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
         bytes[1] == 0x49 &&
         bytes[2] == 0x46 &&
-        bytes[3] == 0x38) {
-      return 'image/gif';
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'image/webp';
     }
     if (bytes.length >= 12 &&
         bytes[0] == 0x00 &&
@@ -277,8 +324,6 @@ class JobMediaUploadService {
     final lower = name.toLowerCase();
     if (lower.endsWith('.png')) return 'image/png';
     if (lower.endsWith('.webp')) return 'image/webp';
-    if (lower.endsWith('.gif')) return 'image/gif';
-    if (lower.endsWith('.heic')) return 'image/heic';
     return 'image/jpeg';
   }
 
@@ -286,7 +331,6 @@ class JobMediaUploadService {
     final lower = name.toLowerCase();
     if (lower.endsWith('.webm')) return 'video/webm';
     if (lower.endsWith('.mov')) return 'video/quicktime';
-    if (lower.endsWith('.avi')) return 'video/x-msvideo';
     return 'video/mp4';
   }
 

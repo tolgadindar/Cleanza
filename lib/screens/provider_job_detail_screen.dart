@@ -617,21 +617,31 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
   Widget _buildMediaGallery(BuildContext context, JobCard job) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
-    final items = job.mediaItems;
-    final count = job.resolvedMediaCount;
+    final items = job.mediaItems
+        .where((item) => (item['url'] as String? ?? '').trim().isNotEmpty)
+        .toList();
+    final count = items.length;
+    final mediaMissing = job.hasMedia && count == 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          items.isEmpty ? 'Fotoğraf / Video' : 'Fotoğraf / Video ($count)',
+          mediaMissing
+              ? 'Fotoğraf / Video'
+              : (items.isEmpty ? 'Fotoğraf / Video' : 'Fotoğraf / Video ($count)'),
           style: textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
             color: colorScheme.onBackground,
           ),
         ),
         SizedBox(height: 12.h),
-        if (items.isEmpty)
+        if (mediaMissing)
+          Text(
+            'Medya yüklenemedi veya erişilemiyor.',
+            style: TextStyle(color: colorScheme.onBackground.withOpacity(0.7), fontSize: 13),
+          )
+        else if (items.isEmpty)
           Text(
             'Fotoğraf/video yok',
             style: TextStyle(color: colorScheme.onBackground.withOpacity(0.7), fontSize: 13),
@@ -645,7 +655,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
               final type = item['type'] as String? ?? 'image';
               final isVideo = type == 'video';
               return InkWell(
-                onTap: () => _openMedia(context, url: url, isVideo: isVideo),
+                onTap: url.isEmpty ? null : () => _openMedia(context, url: url, isVideo: isVideo),
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
                   width: 92,
@@ -671,7 +681,10 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               ),
                             ),
-                            errorWidget: (_, __, ___) => const Icon(Icons.broken_image_outlined),
+                            errorWidget: (_, __, ___) => const Tooltip(
+                              message: 'Medya yüklenemedi veya erişilemiyor.',
+                              child: Icon(Icons.broken_image_outlined),
+                            ),
                           ),
                   ),
                 ),

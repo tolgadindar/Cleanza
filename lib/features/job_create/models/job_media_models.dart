@@ -12,6 +12,7 @@ class PendingJobMedia {
     this.xFile,
     this.bytes,
     this.contentType,
+    this.knownByteSize = 0,
   }) : assert(xFile != null || bytes != null);
 
   final String id;
@@ -20,6 +21,7 @@ class PendingJobMedia {
   final XFile? xFile;
   final Uint8List? bytes;
   final String? contentType;
+  int knownByteSize;
 
   Future<Uint8List> readBytes() async {
     if (bytes != null) return bytes!;
@@ -73,10 +75,14 @@ class JobMediaUploadException implements Exception {
   final String debugDetail;
   final String? code;
 
+  bool get isQuotaExceeded => code == 'quota-exceeded';
+
+  /// User-facing message only (no Firebase technical details).
+  String get displayMessage => userMessage;
+
   @override
   String toString() {
-    // Web release builds still need visible upload diagnostics during QA.
-    if (kDebugMode || kProfileMode || kIsWeb) {
+    if (kDebugMode || kProfileMode) {
       final codePart = code != null ? ' ($code)' : '';
       return '$userMessage\nStorage error$codePart: $debugDetail';
     }

@@ -1,6 +1,20 @@
+import 'package:flutter/foundation.dart';
+
 /// Türkiye'nin 81 ili ve ilçeleri
 /// Verimli adres seçimi için kullanılır
 class TurkishCities {
+  static const String defaultCity = 'İzmir';
+
+  static const Map<String, String> cityAliases = {
+    'izmir': 'İzmir',
+    'istanbul': 'İstanbul',
+    'sanliurfa': 'Şanlıurfa',
+    'sirnak': 'Şırnak',
+    'igdir': 'Iğdır',
+    'afyon': 'Afyonkarahisar',
+    'afyonkarahisar': 'Afyonkarahisar',
+  };
+
   static const Map<String, List<String>> citiesWithDistricts = {
     "Adana": ["Seyhan", "Çukurova", "Yüreğir", "Sarıçam", "Kozan", "Ceyhan", "İmamoğlu", "Karataş", "Karaisalı", "Pozantı", "Feke", "Tufanbeyli", "Saimbeyli", "Aladağ"],
     "Adıyaman": ["Merkez", "Kahta", "Besni", "Gölbaşı", "Gerger", "Sincik", "Çelikhan", "Tut", "Samsat"],
@@ -80,12 +94,119 @@ class TurkishCities {
     "Zonguldak": ["Merkez", "Çaycuma", "Devrek", "Kozlu", "Ereğli", "Alaplı", "Gökçebey"],
   };
 
-  /// Tüm illeri alfabetik sırayla getir
-  static List<String> get allCities => citiesWithDistricts.keys.toList()..sort();
+  /// Tüm illeri alfabetik sırayla getir (deduplicated keys)
+  static List<String> get allCities {
+    final cities = deduplicateValues(citiesWithDistricts.keys.toList())..sort();
+    return cities;
+  }
 
-  /// Belirli bir ilin ilçelerini getir
+  static List<String> deduplicateValues(List<String> values) {
+    final seen = <String>{};
+    final result = <String>[];
+    for (final value in values) {
+      final trimmed = value.trim();
+      if (trimmed.isEmpty || seen.contains(trimmed)) continue;
+      seen.add(trimmed);
+      result.add(trimmed);
+    }
+    return result;
+  }
+
+  static String foldForCompare(String input) {
+    return input
+        .trim()
+        .replaceAll('İ', 'i')
+        .replaceAll('I', 'i')
+        .replaceAll('ı', 'i')
+        .replaceAll('Ş', 's')
+        .replaceAll('ş', 's')
+        .replaceAll('Ğ', 'g')
+        .replaceAll('ğ', 'g')
+        .replaceAll('Ü', 'u')
+        .replaceAll('ü', 'u')
+        .replaceAll('Ö', 'o')
+        .replaceAll('ö', 'o')
+        .replaceAll('Ç', 'c')
+        .replaceAll('ç', 'c')
+        .toLowerCase();
+  }
+
+  /// Maps saved aliases like "Izmir" to canonical "İzmir".
+  static String? normalizeCity(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final trimmed = raw.trim();
+    if (citiesWithDistricts.containsKey(trimmed)) return trimmed;
+
+    final folded = foldForCompare(trimmed);
+    final alias = cityAliases[folded];
+    if (alias != null && citiesWithDistricts.containsKey(alias)) {
+      _logNormalization('city', raw, alias);
+      return alias;
+    }
+
+    for (final city in citiesWithDistricts.keys) {
+      if (foldForCompare(city) == folded) {
+        if (city != trimmed) {
+          _logNormalization('city', raw, city);
+        }
+        return city;
+      }
+    }
+    return null;
+  }
+
+  static String? normalizeDistrict(String? city, String? raw) {
+    final canonicalCity = normalizeCity(city);
+    if (canonicalCity == null || raw == null || raw.trim().isEmpty) return null;
+
+    final districts = districtsForCity(canonicalCity);
+    final trimmed = raw.trim();
+    if (districts.contains(trimmed)) return trimmed;
+
+    final folded = foldForCompare(trimmed);
+    for (final district in districts) {
+      if (foldForCompare(district) == folded) {
+        if (district != trimmed) {
+          _logNormalization('district', raw, district, city: canonicalCity);
+        }
+        return district;
+      }
+    }
+    return null;
+  }
+
+  static ({String? city, String? district}) normalizeLocationPair({
+    String? city,
+    String? district,
+  }) {
+    final normalizedCity = normalizeCity(city);
+    final normalizedDistrict = normalizeDistrict(normalizedCity, district);
+    return (city: normalizedCity, district: normalizedDistrict);
+  }
+
+  static List<String> districtsForCity(String? city) {
+    final canonicalCity = normalizeCity(city);
+    if (canonicalCity == null) return const [];
+    return deduplicateValues(citiesWithDistricts[canonicalCity] ?? const []);
+  }
+
+  /// Belirli bir ilin ilçelerini getir (deduplicated)
   static List<String>? getDistricts(String city) {
-    return citiesWithDistricts[city];
+    final districts = districtsForCity(city);
+    return districts.isEmpty ? null : districts;
+  }
+
+  static void _logNormalization(
+    String kind,
+    String raw,
+    String canonical, {
+    String? city,
+  }) {
+    if (!kDebugMode) return;
+    debugPrint(
+      '[TurkishCities] normalize-$kind raw="$raw" canonical="$canonical"'
+      '${city != null ? ' city="$city"' : ''}',
+    );
   }
 
   /// Şehir arama (filtreleme için)

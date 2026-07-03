@@ -4,6 +4,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../core/utils/safe_dropdown.dart';
+import '../utils/turkish_cities.dart';
 import '../core/theme/app_theme.dart';
 import '../utils/feedback_utils.dart';
 import '../core/trust/trust_validation.dart';
@@ -150,9 +152,15 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
     _ackDocumentCheck = verification['documentCheckRequired'] == true;
     _ackReferenceCheck = verification['referenceCheckRequired'] == true;
 
-    _serviceCity = user.serviceCity ?? _defaultCity;
+    _serviceCity = TurkishCities.normalizeCity(user.serviceCity) ?? _defaultCity;
     if (user.serviceDistricts != null && user.serviceDistricts!.isNotEmpty) {
-      _selectedDistricts.addAll(user.serviceDistricts!.take(_maxDistricts));
+      final validDistricts = TurkishCities.districtsForCity(_serviceCity);
+      for (final district in user.serviceDistricts!.take(_maxDistricts)) {
+        final normalized = TurkishCities.normalizeDistrict(_serviceCity, district);
+        if (normalized != null && validDistricts.contains(normalized)) {
+          _selectedDistricts.add(normalized);
+        }
+      }
     }
     if (user.serviceNeighborhoods != null && user.serviceNeighborhoods!.isNotEmpty) {
       _neighborhoodController.text = user.serviceNeighborhoods!.join(', ');
@@ -728,14 +736,20 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             ),
           ),
           SizedBox(height: 8.h),
-          DropdownButtonFormField<String>(
+          SafeDropdownButtonFormField(
+            name: 'provider-interview-service-city',
             value: _serviceCity,
+            normalizeAsCity: true,
+            fallbackToFirstItem: true,
             decoration: _inputDecoration(colorScheme, label: 'Hizmet ili *'),
-            items: const [
-              DropdownMenuItem(value: 'İzmir', child: Text('İzmir')),
-            ],
+            items: const [TurkishCities.defaultCity],
             onChanged: (val) {
-              if (val != null) setState(() => _serviceCity = val);
+              if (val == null) return;
+              setState(() {
+                _serviceCity = val;
+                final validDistricts = TurkishCities.districtsForCity(val).toSet();
+                _selectedDistricts.removeWhere((d) => !validDistricts.contains(d));
+              });
             },
           ),
           SizedBox(height: 20.h),
