@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
-import 'auth_wrapper.dart';
+import '../core/routing/app_routes.dart';
+import '../core/routing/auth_route_guard.dart';
 
-/// App entry: authenticated routing is handled inside AuthWrapper.
+/// App entry: auth guard handles public vs protected routes.
 class AppStartupRouter extends StatelessWidget {
-  const AppStartupRouter({super.key});
+  const AppStartupRouter({super.key, this.requestedRoute = '/'});
+
+  final String requestedRoute;
 
   @override
   Widget build(BuildContext context) {
-    return const AuthWrapper();
+    return AuthGateScreen(requestedRoute: requestedRoute);
   }
 }

@@ -336,15 +336,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         forceAccountPicker: true,
       );
 
-      if (userModel != null && mounted) {
-        await _navigateAfterAuth(userModel);
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      if (!mounted) return;
+      if (userModel == null) {
+        showThemedSnackBar(
+          context,
+          'Google girişi iptal edildi.',
+          type: FeedbackType.warning,
         );
+        return;
       }
+
+      await _navigateAfterAuth(userModel);
+    } catch (e) {
+      if (!mounted) return;
+      final message = e.toString().replaceFirst('Exception: ', '');
+      final isCancelled = message.toLowerCase().contains('iptal');
+      showThemedSnackBar(
+        context,
+        isCancelled ? 'Google girişi iptal edildi.' : message,
+        type: isCancelled ? FeedbackType.warning : FeedbackType.error,
+      );
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);

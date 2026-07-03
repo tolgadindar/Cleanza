@@ -17,3 +17,9 @@ String? readBrowserRouteImpl() {
 
   return null;
 }
+
+void writeBrowserRouteImpl(String route) {
+  final normalized = route.startsWith('/') ? route : '/$route';
+  html.window.history.replaceState(null, '', '${html.window.location.pathname}$normalized');
+  html.window.location.hash = normalized;
+}

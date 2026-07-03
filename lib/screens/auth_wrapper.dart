@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../core/firebase/auth_session_cleanup.dart';
 import '../core/auth/app_mode.dart';
+import '../core/routing/app_routes.dart';
 import '../core/routing/post_login_route_resolver.dart';
 import '../core/routing/staff_routing.dart';
 import '../models/user_model.dart';
@@ -12,7 +13,9 @@ import 'onboarding_screen.dart';
 
 /// Routes authenticated users with staff-first priority.
 class AuthWrapper extends ConsumerWidget {
-  const AuthWrapper({super.key});
+  const AuthWrapper({super.key, this.requestedRoute = '/'});
+
+  final String requestedRoute;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,6 +32,10 @@ class AuthWrapper extends ConsumerWidget {
 
         return staffResolutionAsync.when(
           data: (resolution) {
+            if (authUser.uid.isEmpty) {
+              return const OnboardingScreen();
+            }
+
             resolution.logDebug(source: 'AuthWrapper');
 
             if (resolution.canAccessCrm) {
@@ -44,16 +51,21 @@ class AuthWrapper extends ConsumerWidget {
 
             final userAsync = ref.watch(currentUserModelProvider);
             return userAsync.when(
-              data: (userModel) => _buildUserHome(userModel, resolution, selectedMode),
-              loading: () => const _LoadingScaffold(),
+              data: (userModel) => _buildUserHome(
+                userModel,
+                resolution,
+                selectedMode,
+                requestedRoute,
+              ),
+              loading: () => const AuthLoadingScaffold(),
               error: (error, _) => _ErrorScaffold(error: error),
             );
           },
-          loading: () => const _LoadingScaffold(),
+          loading: () => const AuthLoadingScaffold(),
           error: (error, _) => _ErrorScaffold(error: error),
         );
       },
-      loading: () => const _LoadingScaffold(),
+      loading: () => const AuthLoadingScaffold(),
       error: (error, _) => _ErrorScaffold(error: error),
     );
   }
@@ -62,19 +74,25 @@ class AuthWrapper extends ConsumerWidget {
     UserModel? userModel,
     StaffRouteResolution staffResolution,
     AppUserMode? selectedMode,
+    String route,
   ) {
     final decision = PostLoginRouteResolver.resolveNonStaffRoute(
       userModel,
       staffResolution: staffResolution,
       selectedMode: selectedMode,
     );
-    decision.logDebug(source: 'AuthWrapper');
-    return PostLoginRouteResolver.buildHomeWidget(decision);
+
+    final routedDecision = PostLoginRouteResolver.applyRequestedRoute(
+      decision,
+      requestedRoute: route,
+    );
+    routedDecision.logDebug(source: 'AuthWrapper');
+    return PostLoginRouteResolver.buildHomeWidget(routedDecision);
   }
 }
 
-class _LoadingScaffold extends StatelessWidget {
-  const _LoadingScaffold();
+class AuthLoadingScaffold extends StatelessWidget {
+  const AuthLoadingScaffold({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -103,6 +121,7 @@ class _ErrorScaffold extends ConsumerWidget {
             ElevatedButton(
               onPressed: () {
                 AuthSessionCleanup.afterSignOut(ref);
+                AppRoutes.replaceBrowserRoute(AppRoutes.loginRoute);
                 Navigator.of(context).pushReplacement(
                   MaterialPageRoute(builder: (_) => const OnboardingScreen()),
                 );

@@ -131,14 +131,16 @@ class StaffRouteResolver {
     String? email,
     bool refreshAuthToken = true,
   }) async {
-    final authUser = uid == null
-        ? await waitForAuthenticatedUser()
-        : FirebaseAuth.instance.currentUser;
+    final authUser = FirebaseAuth.instance.currentUser;
 
-    if (authUser == null || (uid != null && authUser.uid != uid)) {
-      if (authUser == null) {
-        return StaffRouteResolution.notAuthenticated();
-      }
+    if (authUser == null) {
+      debugPrint('[StaffRouting] resolveFromServer skipped — no authenticated user');
+      return StaffRouteResolution.notAuthenticated();
+    }
+
+    if (uid != null && authUser.uid != uid) {
+      debugPrint('[StaffRouting] resolveFromServer uid mismatch request=$uid auth=${authUser.uid}');
+      return StaffRouteResolution.notAuthenticated();
     }
 
     if (refreshAuthToken) {
@@ -162,7 +164,13 @@ class StaffRouteGuard {
     WidgetRef ref, {
     required String source,
   }) async {
-    final resolution = await StaffRouteResolver.resolveFromServer();
+    final authUser = FirebaseAuth.instance.currentUser;
+    if (authUser == null) {
+      debugPrint('[StaffRouteGuard][$source] skip — no authenticated user');
+      return;
+    }
+
+    final resolution = await StaffRouteResolver.resolveFromServer(uid: authUser.uid);
     resolution.logDebug(source: source);
     if (!context.mounted || !resolution.canAccessCrm) return;
 

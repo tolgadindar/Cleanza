@@ -10,13 +10,12 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'core/firebase/firestore_bootstrap.dart';
 import 'core/theme/app_theme.dart';
 import 'core/routing/app_routes.dart';
+import 'core/routing/auth_route_guard.dart';
 import 'core/routing/web_admin_route_listener.dart';
 
 import 'screens/app_startup_router.dart';
 import 'screens/job_detail_screen.dart';
 import 'screens/chat_detail_screen.dart';
-import 'screens/admin_provider_review_screen.dart';
-import 'screens/crm/crm_dashboard_screen.dart';
 import 'services/notification_service.dart';
 import 'l10n/app_localizations.dart';
 import 'core/error/error_handler.dart';
@@ -117,31 +116,44 @@ class _CleanzaAppState extends State<CleanzaApp> {
     if (mounted) setState(() {});
   }
 
-  Route<dynamic> _defaultStartupRoute(RouteSettings settings) {
+  Route<dynamic> _authGuardRoute(String routeName) {
     return MaterialPageRoute<void>(
-      settings: const RouteSettings(name: '/'),
-      builder: (context) => const AppStartupRouter(),
+      settings: RouteSettings(name: routeName),
+      builder: (context) => AuthGateScreen(requestedRoute: routeName),
+    );
+  }
+
+  Route<dynamic> _defaultStartupRoute(RouteSettings settings) {
+    final normalized = AppRoutes.normalizePath(settings.name);
+    return MaterialPageRoute<void>(
+      settings: RouteSettings(name: normalized),
+      builder: (context) => AppStartupRouter(requestedRoute: normalized),
     );
   }
 
   Route<dynamic>? _onGenerateRoute(RouteSettings settings) {
     final normalized = AppRoutes.normalizeRouteName(settings.name);
-    debugPrint('Generate route: name=${settings.name} normalized=$normalized');
+    debugPrint('[AppRoutes] generate route requested=$normalized authUid=${FirebaseAuth.instance.currentUser?.uid ?? 'null'}');
 
     switch (normalized.split('?').first) {
       case '/':
-        return _defaultStartupRoute(settings);
+      case AppRoutes.loginRoute:
+      case AppRoutes.roleSelectionRoute:
+      case AppRoutes.onboardingRoute:
+        return _authGuardRoute(normalized);
+      case AppRoutes.customerHomeRoute:
+      case AppRoutes.providerHomeRoute:
+      case AppRoutes.providerInterviewRoute:
+      case AppRoutes.messagesRoute:
+      case AppRoutes.offersRoute:
+      case AppRoutes.accountSettingsRoute:
+      case AppRoutes.jobCreateRoute:
+        return _authGuardRoute(normalized);
       case AppRoutes.crmDashboardRoute:
-        return MaterialPageRoute<void>(
-          settings: const RouteSettings(name: AppRoutes.crmDashboardRoute),
-          builder: (context) => const CrmDashboardScreen(),
-        );
+        return _authGuardRoute(AppRoutes.crmDashboardRoute);
       case AppRoutes.crmProviderReviewRoute:
       case AppRoutes.adminProviderReviewRoute:
-        return MaterialPageRoute<void>(
-          settings: const RouteSettings(name: AppRoutes.crmProviderReviewRoute),
-          builder: (context) => const AdminProviderReviewScreen(),
-        );
+        return _authGuardRoute(normalized);
       case '/job_detail':
         final jobId = settings.arguments as String;
         return MaterialPageRoute<void>(
@@ -155,6 +167,9 @@ class _CleanzaAppState extends State<CleanzaApp> {
           builder: (context) => ChatDetailScreen(receiverId: receiverId),
         );
       default:
+        if (AppRoutes.isProtectedRoute(normalized)) {
+          return _authGuardRoute(normalized);
+        }
         return _defaultStartupRoute(settings);
     }
   }

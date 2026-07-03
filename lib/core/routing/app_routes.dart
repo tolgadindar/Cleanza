@@ -16,16 +16,66 @@ class AppRouteController extends ChangeNotifier {
 class AppRoutes {
   AppRoutes._();
 
+  static const String loginRoute = '/login';
+  static const String roleSelectionRoute = '/role-selection';
+  static const String onboardingRoute = '/onboarding';
+
+  static const String customerHomeRoute = '/customer-home';
+  static const String providerHomeRoute = '/provider-home';
+  static const String providerInterviewRoute = '/provider-interview';
+  static const String messagesRoute = '/messages';
+  static const String offersRoute = '/offers';
+  static const String accountSettingsRoute = '/account/settings';
+  static const String jobCreateRoute = '/job-create';
+
   static const String crmDashboardRoute = '/crm/dashboard';
   static const String crmProviderReviewRoute = '/crm/provider-review';
 
   /// Legacy dev route — redirects staff users to CRM provider review.
   static const String adminProviderReviewRoute = '/dev/admin/provider-review';
 
+  static const Set<String> publicRoutes = {
+    '/',
+    loginRoute,
+    roleSelectionRoute,
+    onboardingRoute,
+  };
+
+  static const Set<String> protectedRoutes = {
+    customerHomeRoute,
+    providerHomeRoute,
+    providerInterviewRoute,
+    messagesRoute,
+    offersRoute,
+    accountSettingsRoute,
+    jobCreateRoute,
+    crmDashboardRoute,
+    crmProviderReviewRoute,
+    adminProviderReviewRoute,
+  };
+
+  static String normalizePath(String? routeName) {
+    if (routeName == null || routeName.isEmpty || routeName == '/') {
+      return readWebRouteFromBrowser() ?? '/';
+    }
+    final base = routeName.split('?').first.trim();
+    return base.startsWith('/') ? base : '/$base';
+  }
+
+  static bool isPublicRoute(String? routeName) {
+    final path = normalizePath(routeName);
+    return publicRoutes.contains(path);
+  }
+
+  static bool isProtectedRoute(String? routeName) {
+    final path = normalizePath(routeName);
+    if (protectedRoutes.contains(path)) return true;
+    return path.startsWith('/crm/');
+  }
+
   static bool isCrmRoute(String? route) {
     if (route == null || route.isEmpty) return false;
-    final normalized = route.startsWith('/') ? route : '/$route';
-    final path = normalized.split('?').first;
+    final path = normalizePath(route);
     return path == crmDashboardRoute ||
         path == crmProviderReviewRoute ||
         path.startsWith('/crm/');
@@ -47,15 +97,41 @@ class AppRoutes {
   }
 
   static String normalizeRouteName(String? routeName) {
-    if (routeName == null || routeName.isEmpty || routeName == '/') {
-      return readWebRouteFromBrowser() ?? '/';
-    }
-
-    return routeName.startsWith('/') ? routeName : '/$routeName';
+    return normalizePath(routeName);
   }
 
   static String? readWebRouteFromBrowser() {
     if (!kIsWeb) return null;
     return browser.readBrowserRouteImpl();
+  }
+
+  static void replaceBrowserRoute(String route) {
+    if (!kIsWeb) return;
+    final normalized = route.startsWith('/') ? route : '/$route';
+    browser.writeBrowserRouteImpl(normalized);
+    debugPrint('[AppRoutes] replaceBrowserRoute -> $normalized');
+  }
+
+  static String? decisionRouteToPath(String decisionRoute) {
+    switch (decisionRoute) {
+      case '/crm/dashboard':
+      case 'crm/dashboard':
+        return crmDashboardRoute;
+      case 'customer-home':
+        return customerHomeRoute;
+      case 'provider-home':
+        return providerHomeRoute;
+      case 'provider-interview':
+        return providerInterviewRoute;
+      case 'mode-selection':
+        return roleSelectionRoute;
+      case 'onboarding':
+        return onboardingRoute;
+      case 'login':
+        return loginRoute;
+      default:
+        if (decisionRoute.startsWith('/')) return decisionRoute;
+        return null;
+    }
   }
 }

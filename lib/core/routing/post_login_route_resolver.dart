@@ -160,6 +160,44 @@ class PostLoginRouteResolver {
     );
   }
 
+  static PostLoginRouteDecision applyRequestedRoute(
+    PostLoginRouteDecision fallback, {
+    required String requestedRoute,
+  }) {
+    final path = AppRoutes.normalizePath(requestedRoute);
+    if (!AppRoutes.isProtectedRoute(path)) {
+      return fallback;
+    }
+
+    final user = fallback.userModel;
+    if (user == null) return fallback;
+
+    switch (path) {
+      case AppRoutes.customerHomeRoute:
+        return resolveForMode(
+          user,
+          mode: AppUserMode.customer,
+          staffResolution: fallback.staffResolution,
+        );
+      case AppRoutes.providerHomeRoute:
+        return resolveForMode(
+          user,
+          mode: AppUserMode.provider,
+          staffResolution: fallback.staffResolution,
+        );
+      case AppRoutes.providerInterviewRoute:
+        return PostLoginRouteDecision(
+          route: PostLoginRoutes.providerInterview,
+          reason: 'deep-link provider interview',
+          staffResolution: fallback.staffResolution,
+          userModel: user,
+          selectedMode: AppUserMode.provider,
+        );
+      default:
+        return fallback;
+    }
+  }
+
   static Widget buildHomeWidget(PostLoginRouteDecision decision) {
     switch (decision.route) {
       case AppRoutes.crmDashboardRoute:
@@ -187,6 +225,11 @@ class PostLoginRouteResolver {
 
     final navigator = Navigator.of(context, rootNavigator: true);
     debugPrint('[PostLoginRoute] navigateToDecision route=${decision.route}');
+
+    final browserPath = AppRoutes.decisionRouteToPath(decision.route);
+    if (browserPath != null) {
+      AppRoutes.replaceBrowserRoute(browserPath);
+    }
 
     switch (decision.route) {
       case AppRoutes.crmDashboardRoute:

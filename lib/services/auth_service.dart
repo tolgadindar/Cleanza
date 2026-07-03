@@ -303,8 +303,23 @@ class AuthService {
     } on FirebaseAuthException catch (e) {
       throw _handleAuthException(e);
     } catch (e) {
+      if (_isGoogleSignInCancelled(e)) {
+        debugPrint('DEBUG: Google sign-in cancelled: $e');
+        return null;
+      }
       throw Exception('Google ile giriş başarısız: $e');
     }
+  }
+
+  bool _isGoogleSignInCancelled(Object error) {
+    final text = error.toString().toLowerCase();
+    return text.contains('popup_closed') ||
+        text.contains('popup closed') ||
+        text.contains('sign_in_canceled') ||
+        text.contains('sign_in_cancelled') ||
+        text.contains('cancelled') ||
+        text.contains('canceled') ||
+        text.contains('iptal');
   }
 
   // Apple ile giriş
