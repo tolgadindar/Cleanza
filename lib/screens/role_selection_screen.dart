@@ -1,12 +1,30 @@
 import 'package:flutter/material.dart';
-
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter/services.dart';
+import '../core/routing/staff_routing.dart';
 import '../core/theme/app_theme.dart';
 import 'register_screen.dart';
 
-class RoleSelectionScreen extends StatelessWidget {
+class RoleSelectionScreen extends ConsumerStatefulWidget {
   const RoleSelectionScreen({super.key});
+
+  @override
+  ConsumerState<RoleSelectionScreen> createState() => _RoleSelectionScreenState();
+}
+
+class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      StaffRouteGuard.redirectIfActiveStaff(
+        context,
+        ref,
+        source: 'RoleSelectionScreen',
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

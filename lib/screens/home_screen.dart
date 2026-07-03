@@ -30,6 +30,7 @@ import '../utils/turkish_cities.dart'; // Türkiye'nin 81 ili
 import '../core/theme/app_theme.dart';
 import '../utils/feedback_utils.dart';
 import '../features/discovery/presentation/discovery_wizard_screen.dart'; // YENİ MODÜL IMPORTU
+import '../core/routing/staff_routing.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -40,6 +41,18 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _selectedIndex = 0; // Alt menü kontrolü
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      StaffRouteGuard.redirectIfActiveStaff(
+        context,
+        ref,
+        source: 'HomeScreen',
+      );
+    });
+  }
 
   // --- BİLDİRİM STATE DEĞİŞKENİ ---
   // Okunmamış mesaj sayısı artık Firestore'dan çekilecek

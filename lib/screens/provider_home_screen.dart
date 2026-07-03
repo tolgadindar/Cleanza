@@ -16,6 +16,7 @@ import '../models/user_model.dart';
 import '../core/theme/app_theme.dart';
 import '../services/matching_service.dart';
 import '../utils/string_utils.dart';
+import '../core/routing/staff_routing.dart';
 
 class ProviderHomeScreen extends ConsumerStatefulWidget {
   const ProviderHomeScreen({super.key});
@@ -30,6 +31,18 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
   static const MatchingService _matchingService = MatchingService();
 
   final Color kNavyBlue = const Color(0xFF0F172A);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      StaffRouteGuard.redirectIfActiveStaff(
+        context,
+        ref,
+        source: 'ProviderHomeScreen',
+      );
+    });
+  }
   
   // Zaman formatı helper
   String _getTimeAgo(DateTime dateTime) {

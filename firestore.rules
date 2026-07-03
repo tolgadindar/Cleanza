@@ -1,30 +1,85 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Yardımcı fonskiyonlar
+
     function isSignedIn() {
       return request.auth != null;
     }
-    
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function staffDoc() {
+      return get(/databases/$(database)/documents/staff/$(request.auth.uid));
+    }
+
+    function isActiveStaff() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/staff/$(request.auth.uid))
+        && staffDoc().data.isActive == true;
+    }
+
+    function staffHasPermission(permission) {
+      return isActiveStaff()
+        && staffDoc().data.permissions[permission] == true;
+    }
+
+    function isStaffReviewer() {
+      return staffHasPermission('canReviewProviders');
+    }
+
+    // --- STAFF ---
+    match /staff/{staffId} {
+      allow get: if request.auth != null && request.auth.uid == staffId;
+      allow list: if request.auth != null
+        && resource.data.email == request.auth.token.email;
+      allow create, update: if request.auth != null && request.auth.uid == staffId;
+      allow delete: if false;
+    }
+
+    // --- LEGACY ADMINS (read-only self access during migration) ---
+    match /admins/{adminId} {
+      allow get: if isOwner(adminId);
+      allow list: if false;
+      allow create, update, delete: if false;
     }
 
     // --- USERS ---
     match /users/{userId} {
-      allow read: if isSignedIn();
+      allow get: if isOwner(userId)
+        || (isActiveStaff() && staffHasPermission('canViewProviders'));
+      allow list: if isStaffReviewer();
+
       allow create: if isOwner(userId);
-      allow update: if isOwner(userId);
-      allow delete: if false; // Kullanıcı silme işlemi kontrollü olmalı
+
+      allow update: if isOwner(userId) || (
+        isStaffReviewer()
+        && request.resource.data.diff(resource.data).changedKeys().hasOnly([
+          'providerStatus',
+          'providerTier',
+          'isProviderApproved',
+          'canBid',
+          'canReceiveScheduledJobs',
+          'canDoDiscovery',
+          'canReceiveEmergencyJobs',
+          'reviewedAt',
+          'reviewedBy',
+          'rejectionReason',
+          'suspensionReason',
+          'updatedAt'
+        ])
+      );
+
+      allow delete: if false;
     }
 
     // --- JOBS ---
     match /jobs/{jobId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn(); // Herhangi bir kullanıcı iş oluşturabilir (müşteri)
+      allow create: if isSignedIn();
       allow update: if isSignedIn() && (
-        resource.data.customerId == request.auth.uid || 
+        resource.data.customerId == request.auth.uid ||
         resource.data.providerId == request.auth.uid ||
         (resource.data.status == 'pending' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['providerId', 'status', 'updatedAt']))
       );
@@ -34,9 +89,9 @@ service cloud.firestore {
     // --- OFFERS ---
     match /offers/{offerId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn(); // Ustalar teklif verebilir
+      allow create: if isSignedIn();
       allow update: if isSignedIn() && (
-        resource.data.providerId == request.auth.uid || 
+        resource.data.providerId == request.auth.uid ||
         get(/databases/$(database)/documents/jobs/$(resource.data.jobId)).data.customerId == request.auth.uid
       );
     }
@@ -44,7 +99,7 @@ service cloud.firestore {
     // --- MESSAGES & CHATS ---
     match /messages/{messageId} {
       allow read: if isSignedIn() && (
-        resource.data.senderId == request.auth.uid || 
+        resource.data.senderId == request.auth.uid ||
         resource.data.receiverId == request.auth.uid
       );
       allow create: if isSignedIn() && request.resource.data.senderId == request.auth.uid;
@@ -58,18 +113,18 @@ service cloud.firestore {
     // --- CATEGORIES & SERVICE TYPES ---
     match /serviceTypes/{typeId} {
       allow read: if isSignedIn();
-      allow write: if false; // Sadece Admin SDK / Cloud Functions ile yönetilir
+      allow write: if false;
     }
 
     match /discovery_forms/{formId} {
       allow read: if isSignedIn();
-      allow write: if false; // Sadece Admin SDK
+      allow write: if false;
     }
 
     // --- NOTIFICATIONS ---
     match /notifications/{notifId} {
       allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
-      allow write: if false; // Sadece sistem/Cloud Functions yazar
+      allow write: if false;
       allow update: if isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
     }
 

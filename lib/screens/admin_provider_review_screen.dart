@@ -1,9 +1,13 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/firestore_provider.dart';
+import '../services/firestore_service.dart';
 import '../models/user_model.dart';
 import '../utils/feedback_utils.dart';
 
@@ -16,6 +20,183 @@ class AdminProviderReviewScreen extends ConsumerStatefulWidget {
 
 class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewScreen> {
   final Set<String> _processingUids = {};
+  bool _loadingAccess = true;
+  AdminAccessCheckResult? _accessResult;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshAdminAccess();
+  }
+
+  String _staffUid() {
+    return FirebaseAuth.instance.currentUser?.uid ?? '';
+  }
+
+  String _errorMessage(Object error) {
+    if (error is FirebaseException) {
+      return '${error.code}: ${error.message ?? 'unknown error'}';
+    }
+    return error.toString();
+  }
+
+  Widget _buildStatusPanel(
+    ColorScheme colorScheme,
+    String message, {
+    bool showSpinner = false,
+    bool isError = false,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(14.w),
+      decoration: BoxDecoration(
+        color: isError
+            ? Colors.red.shade900.withOpacity(0.22)
+            : AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isError
+              ? Colors.red.shade400
+              : AppTheme.secondaryGrey.withOpacity(0.45),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (showSpinner) ...[
+            SizedBox(
+              width: 18.w,
+              height: 18.w,
+              child: const CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 12.w),
+          ],
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: isError ? Colors.red.shade100 : colorScheme.onBackground,
+                fontSize: 14.sp,
+                fontWeight: FontWeight.w600,
+                height: 1.45,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPendingApplicationsSection(
+    ColorScheme colorScheme,
+    AsyncValue<List<UserModel>> pendingAsync,
+    String adminUid,
+  ) {
+    return pendingAsync.when(
+      loading: () => _buildStatusPanel(
+        colorScheme,
+        'Loading pending provider applications...',
+        showSpinner: true,
+      ),
+      error: (err, stack) {
+        if (_isPermissionDenied(err)) {
+          return _buildStatusPanel(
+            colorScheme,
+            'Permission denied: ${_errorMessage(err)}',
+            isError: true,
+          );
+        }
+        return _buildStatusPanel(
+          colorScheme,
+          'Error loading applications: ${_errorMessage(err)}',
+          isError: true,
+        );
+      },
+      data: (providers) {
+        if (providers.isEmpty) {
+          return _buildStatusPanel(
+            colorScheme,
+            'No pending provider applications found.',
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < providers.length; i++) ...[
+              _buildApplicationCard(colorScheme, providers[i], adminUid),
+              if (i < providers.length - 1) SizedBox(height: 14.h),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  AdminAccessCheckResult _firebaseDebugFields({
+    required String adminDocPath,
+    String? uid,
+    String? email,
+    bool docExists = false,
+    Map<String, dynamic>? docData,
+    dynamic rawIsActive,
+    bool isAdmin = false,
+    String? firestoreErrorCode,
+    String? firestoreErrorMessage,
+  }) {
+    final options = Firebase.app().options;
+    return AdminAccessCheckResult(
+      uid: uid,
+      email: email,
+      adminDocPath: adminDocPath,
+      docExists: docExists,
+      docData: docData,
+      rawIsActive: rawIsActive,
+      isAdmin: isAdmin,
+      firebaseProjectId: options.projectId,
+      firebaseAppId: options.appId,
+      firebaseAuthDomain: options.authDomain,
+      firestoreErrorCode: firestoreErrorCode,
+      firestoreErrorMessage: firestoreErrorMessage,
+      firestoreError: firestoreErrorCode != null
+          ? '$firestoreErrorCode: ${firestoreErrorMessage ?? ''}'
+          : firestoreErrorMessage,
+    );
+  }
+
+  Future<void> _refreshAdminAccess() async {
+    setState(() => _loadingAccess = true);
+
+    try {
+      final result = await ref.read(firestoreServiceProvider).checkAdminAccess();
+      if (!mounted) return;
+      setState(() {
+        _accessResult = result;
+        _loadingAccess = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _accessResult = const AdminAccessCheckResult(
+          adminDocPath: 'staff/<error>',
+          docExists: false,
+          isAdmin: false,
+          firestoreErrorMessage: 'Staff erişim sonucu alınamadı.',
+        );
+        _loadingAccess = false;
+      });
+    }
+  }
+
+  bool _isPermissionDenied(Object error) {
+    if (error is FirebaseException) return error.code == 'permission-denied';
+    return error.toString().contains('permission-denied');
+  }
+
+  String _permissionErrorMessage() {
+    final uid = _accessResult?.uid ?? FirebaseAuth.instance.currentUser?.uid;
+    return 'Firestore erişimi reddedildi. staff/$uid kaydının isActive: true ve canReviewProviders izninin açık olduğundan emin olun.';
+  }
 
   Future<void> _runAction({
     required UserModel provider,
@@ -68,8 +249,44 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final pendingAsync = ref.watch(pendingProviderApplicationsProvider);
 
+    if (_loadingAccess) {
+      return _buildAccessScaffold(
+        colorScheme: colorScheme,
+        child: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    final access = _accessResult;
+    if (access == null) {
+      return _buildAccessScaffold(
+        colorScheme: colorScheme,
+        child: _buildLockedAccessBody(
+          colorScheme,
+          access: const AdminAccessCheckResult(
+            adminDocPath: 'staff/<unknown>',
+            docExists: false,
+            isAdmin: false,
+            firestoreError: 'Admin erişim sonucu alınamadı.',
+          ),
+        ),
+      );
+    }
+
+    if (access.isAdmin && access.uid != null) {
+      return _buildReviewScaffold(colorScheme, access.uid!);
+    }
+
+    return _buildAccessScaffold(
+      colorScheme: colorScheme,
+      child: _buildLockedAccessBody(colorScheme, access: access),
+    );
+  }
+
+  Widget _buildAccessScaffold({
+    required ColorScheme colorScheme,
+    required Widget child,
+  }) {
     return Scaffold(
       backgroundColor: colorScheme.background,
       appBar: AppBar(
@@ -80,62 +297,237 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
       ),
       body: Column(
         children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 12.h),
-            child: _buildInfoPanel(
-              colorScheme,
-              'Onaylanan usta yalnızca seçili hizmet bölgeleri ve uzmanlıklarında iş alabilir.',
+          _buildStaffRouteBanner(),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStaffRouteBanner() {
+    return Container(
+      width: double.infinity,
+      color: AppTheme.accentMustard,
+      padding: EdgeInsets.symmetric(vertical: 8.h, horizontal: 16.w),
+      child: Text(
+        'CRM STAFF PANEL',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: AppTheme.backgroundOlive,
+          fontWeight: FontWeight.bold,
+          fontSize: 12.sp,
+          letterSpacing: 1.1,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLockedAccessBody(
+    ColorScheme colorScheme, {
+    required AdminAccessCheckResult access,
+  }) {
+    final title = access.isPermissionDenied
+        ? 'Firestore erişimi reddedildi'
+        : access.uid == null
+            ? 'Oturum gerekli'
+            : 'Erişim kilitli';
+    final message = access.isPermissionDenied
+        ? 'staff/${access.uid ?? '<uid>'} belgesi okunamadı veya canReviewProviders izni yok.'
+        : access.uid == null
+            ? 'Bu ekran yalnızca Cleanza yetkilileri içindir. Devam etmek için giriş yapın.'
+            : 'Bu ekran yalnızca Cleanza yetkilileri içindir.';
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(28.w),
+      child: Column(
+        children: [
+          if (access.isPermissionDenied)
+            Container(
+              width: double.infinity,
+              margin: EdgeInsets.only(bottom: 16.h),
+              padding: EdgeInsets.all(16.w),
+              decoration: BoxDecoration(
+                color: Colors.red.shade900.withOpacity(0.35),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.red.shade400),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'permission-denied',
+                    style: TextStyle(
+                      color: Colors.red.shade200,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14.sp,
+                    ),
+                  ),
+                  SizedBox(height: 8.h),
+                  Text(
+                    access.firestoreErrorMessage ?? access.firestoreError ?? 'Firestore read denied',
+                    style: TextStyle(color: Colors.red.shade100, fontSize: 12.sp, height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.all(24.w),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceOlive,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppTheme.accentMustard.withOpacity(0.35)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.lock_outline, size: 48.sp, color: AppTheme.accentMustard),
+                SizedBox(height: 16.h),
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: colorScheme.onBackground,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18.sp,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: 12.h),
+                Text(
+                  message,
+                  style: TextStyle(
+                    color: colorScheme.onBackground.withOpacity(0.85),
+                    fontSize: 14.sp,
+                    height: 1.5,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
           ),
-          Expanded(
-            child: pendingAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, stack) => Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24.w),
-                  child: Text(
-                    'Başvurular yüklenemedi: $err',
-                    style: TextStyle(color: colorScheme.error),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ),
-              data: (providers) {
-                if (providers.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(32.w),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.inbox_outlined, size: 56.sp, color: AppTheme.secondaryGrey),
-                          SizedBox(height: 12.h),
-                          Text(
-                            'Ön incelemede başvuru yok',
-                            style: TextStyle(
-                              color: colorScheme.onBackground,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 16.sp,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-
-                return ListView.separated(
-                  padding: EdgeInsets.fromLTRB(20.w, 0, 20.w, 24.h),
-                  itemCount: providers.length,
-                  separatorBuilder: (_, __) => SizedBox(height: 14.h),
-                  itemBuilder: (context, index) {
-                    return _buildApplicationCard(colorScheme, providers[index]);
-                  },
-                );
-              },
+          SizedBox(height: 16.h),
+          _buildAdminDebugBox(colorScheme, access),
+          SizedBox(height: 16.h),
+          OutlinedButton(
+            onPressed: _refreshAdminAccess,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppTheme.textCream,
+              side: BorderSide(color: AppTheme.accentMustard.withOpacity(0.5)),
             ),
+            child: const Text('Yetkiyi Yeniden Kontrol Et'),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildAdminDebugBox(ColorScheme colorScheme, AdminAccessCheckResult access) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: AppTheme.backgroundOlive.withOpacity(0.55),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Admin Debug (geçici)',
+            style: TextStyle(
+              color: AppTheme.accentMustard,
+              fontWeight: FontWeight.bold,
+              fontSize: 13.sp,
+            ),
+          ),
+          SizedBox(height: 10.h),
+          _debugLine('Firebase.app().options.projectId', access.firebaseProjectId ?? 'null'),
+          _debugLine('Firebase.app().options.appId', access.firebaseAppId ?? 'null'),
+          _debugLine(
+            'Firebase.app().options.authDomain',
+            access.firebaseAuthDomain ?? 'null',
+          ),
+          _debugLine('exact admin doc path used', access.adminDocPath),
+          _debugLine('uid', access.uid ?? 'null'),
+          _debugLine('email', access.email ?? 'null'),
+          _debugLine('admin doc exists', access.docExists.toString()),
+          _debugLine('admin doc data', access.docData?.toString() ?? 'null'),
+          _debugLine('Firestore error code', access.firestoreErrorCode ?? 'none'),
+          _debugLine('Firestore error message', access.firestoreErrorMessage ?? 'none'),
+          _debugLine('resolved isAdmin', access.isAdmin.toString()),
+        ],
+      ),
+    );
+  }
+
+  Widget _debugLine(String label, String value) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 6.h),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11.sp, fontWeight: FontWeight.w600),
+          ),
+          Text(
+            value,
+            style: TextStyle(color: AppTheme.textCream, fontSize: 12.sp, height: 1.35),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReviewScaffold(
+    ColorScheme colorScheme,
+    String staffUid,
+  ) {
+    final pendingAsync = ref.watch(pendingProviderApplicationsProvider);
+
+    return Scaffold(
+      backgroundColor: colorScheme.background,
+      appBar: AppBar(
+        title: const Text('Usta Başvuru İnceleme'),
+        backgroundColor: colorScheme.background,
+        foregroundColor: colorScheme.onBackground,
+        elevation: 0,
+      ),
+      body: SingleChildScrollView(
+        padding: EdgeInsets.only(bottom: 24.h),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildStaffRouteBanner(),
+            Padding(
+              padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 0),
+              child: _buildInfoPanel(
+                colorScheme,
+                'Onaylanan usta yalnızca seçili hizmet bölgeleri ve uzmanlıklarında iş alabilir.',
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 10.h),
+              child: Text(
+                'Pending Provider Applications',
+                style: TextStyle(
+                  color: colorScheme.onBackground,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18.sp,
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20.w),
+              child: _buildPendingApplicationsSection(
+                colorScheme,
+                pendingAsync,
+                staffUid,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -169,7 +561,7 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
     );
   }
 
-  Widget _buildApplicationCard(ColorScheme colorScheme, UserModel provider) {
+  Widget _buildApplicationCard(ColorScheme colorScheme, UserModel provider, String adminUid) {
     final isProcessing = _processingUids.contains(provider.uid);
     final docs = provider.providerDocuments ?? {};
     final referenceName = docs['referenceName']?.toString();
@@ -286,7 +678,10 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
                     onPressed: () => _runAction(
                       provider: provider,
                       actionLabel: 'Reddet',
-                      action: () => ref.read(firestoreServiceProvider).rejectProviderApplication(provider.uid),
+                      action: () => ref.read(firestoreServiceProvider).rejectProviderApplication(
+                            uid: provider.uid,
+                            adminUid: adminUid,
+                          ),
                     ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.red.shade300,
@@ -302,7 +697,10 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
                     onPressed: () => _runAction(
                       provider: provider,
                       actionLabel: 'Askıya Al',
-                      action: () => ref.read(firestoreServiceProvider).suspendProviderApplication(provider.uid),
+                      action: () => ref.read(firestoreServiceProvider).suspendProviderApplication(
+                            uid: provider.uid,
+                            adminUid: adminUid,
+                          ),
                     ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppTheme.textCream,
@@ -318,7 +716,10 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
                     onPressed: () => _runAction(
                       provider: provider,
                       actionLabel: 'Onayla',
-                      action: () => ref.read(firestoreServiceProvider).approveProviderApplication(provider.uid),
+                      action: () => ref.read(firestoreServiceProvider).approveProviderApplication(
+                            uid: provider.uid,
+                            adminUid: adminUid,
+                          ),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.accentMustard,

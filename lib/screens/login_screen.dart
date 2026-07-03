@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'register_screen.dart'; // Kayıt ekranına gitmek için
-import 'home_screen.dart'; // Müşteri Ana Sayfası
-import 'provider_home_screen.dart'; // Usta Ana Sayfası
-import 'provider_interview_screen.dart'; // Usta onboarding
+import 'register_screen.dart';
 import '../features/auth/controller/auth_provider.dart';
+import '../core/routing/post_auth_navigation.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/validation_utils.dart';
 import '../core/error/error_handler.dart';
+import '../models/user_model.dart';
 import '../utils/feedback_utils.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -27,6 +25,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _isPasswordVisible = false;
   bool _isLoading = false; 
+
+  Future<void> _navigateAfterAuth(UserModel userModel) async {
+    await PostAuthNavigation.navigateAfterAuth(context, ref, userModel);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -248,19 +250,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ],
               ),
-              if (kDebugMode) ...[
-                SizedBox(height: 12.h),
-                Center(
-                  child: TextButton(
-                    onPressed: () => Navigator.pushNamed(context, '/dev/admin/provider-review'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.secondaryGrey,
-                      textStyle: TextStyle(fontSize: 11.sp),
-                    ),
-                    child: const Text('Dev: Usta Başvuru İnceleme'),
-                  ),
-                ),
-              ],
+
               SizedBox(height: 20.h),
             ],
           ),
@@ -287,20 +277,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       );
 
       if (userModel != null && mounted) {
-        // Giriş başarılı - seçilen role göre ana sayfaya yönlendir
-        if (widget.userType == 'customer') {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(builder: (context) => const HomeScreen()),
-            (route) => false,
-          );
-        } else {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(builder: (context) => const ProviderHomeScreen()),
-            (route) => false,
-          );
-        }
+        await _navigateAfterAuth(userModel);
       } else if (mounted) {
         showThemedSnackBar(
           context,
@@ -356,27 +333,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final userModel = await authController.signInWithGoogle(userType: widget.userType);
 
       if (userModel != null && mounted) {
-        if (widget.userType == 'customer') {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(builder: (context) => const HomeScreen()),
-            (route) => false,
-          );
-        } else if (!userModel.needsProviderInterview) {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(builder: (context) => const ProviderHomeScreen()),
-            (route) => false,
-          );
-        } else {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(
-              builder: (context) => ProviderInterviewScreen(user: userModel),
-            ),
-            (route) => false,
-          );
-        }
+        await _navigateAfterAuth(userModel);
       }
     } catch (e) {
       if (mounted) {
@@ -399,20 +356,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final userModel = await authController.signInWithApple(userType: widget.userType);
 
       if (userModel != null && mounted) {
-        // Giriş başarılı - Ana sayfaya yönlendir
-        if (userModel.userType == 'customer') {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(builder: (context) => const HomeScreen()),
-            (route) => false,
-          );
-        } else {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(builder: (context) => const ProviderHomeScreen()),
-            (route) => false,
-          );
-        }
+        await _navigateAfterAuth(userModel);
       }
     } catch (e) {
       if (mounted) {

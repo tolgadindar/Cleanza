@@ -3,25 +3,26 @@ import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'core/firebase/firestore_bootstrap.dart';
 import 'core/theme/app_theme.dart';
+import 'core/routing/app_routes.dart';
+import 'core/routing/web_admin_route_listener.dart';
 
-// AKIŞ İÇİN GEREKLİ IMPORTLAR
-import 'screens/auth_wrapper.dart'; // Auth durumuna göre yönlendirme
-import 'screens/job_detail_screen.dart'; // Job Detail
-import 'screens/chat_detail_screen.dart'; // Chat Detail
-import 'screens/admin_provider_review_screen.dart'; // Dev admin review
-import 'services/notification_service.dart'; // Push notifications
-import 'l10n/app_localizations.dart'; // Localization
-import 'core/error/error_handler.dart'; // Error Handler
-import 'package:flutter_dotenv/flutter_dotenv.dart'; // Dotenv
-import 'package:connectivity_plus/connectivity_plus.dart'; // Connectivity
-import 'package:flutter/foundation.dart'; // kReleaseMode
+import 'screens/app_startup_router.dart';
+import 'screens/job_detail_screen.dart';
+import 'screens/chat_detail_screen.dart';
+import 'screens/admin_provider_review_screen.dart';
+import 'screens/crm/crm_dashboard_screen.dart';
+import 'services/notification_service.dart';
+import 'l10n/app_localizations.dart';
+import 'core/error/error_handler.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'dart:ui';
 
-// Background message handler (top-level function)
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(
@@ -32,8 +33,8 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  AppRoutes.captureStartupRoute();
 
-  // Environment variables
   if (kReleaseMode) {
     await dotenv.load(fileName: ".env.prod");
   } else {
@@ -44,34 +45,26 @@ void main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  // Firestore offline persistence aktif et
-  FirebaseFirestore.instance.settings = const Settings(
-    persistenceEnabled: true,
-    cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
-  );
+  await FirestoreBootstrap.initialize();
 
-  // FCM background message handler
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
-  // Flutter global error handler
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);
     GlobalErrorHandler.handleError(details.exception, details.stack);
   };
 
-  // Asynchronous error handler
   PlatformDispatcher.instance.onError = (error, stack) {
     GlobalErrorHandler.handleError(error, stack);
     return true;
   };
-  
+
   runApp(
     const ProviderScope(
       child: CleanzaApp(),
     ),
   );
 
-  // Ağır başlangıç işlemlerini UI sonrası çalıştır (açılışı hızlandırır)
   Future.microtask(() async {
     try {
       final notificationService = NotificationService.instance;
@@ -82,98 +75,157 @@ void main() async {
   });
 }
 
-class CleanzaApp extends StatelessWidget {
+class CleanzaApp extends StatefulWidget {
   const CleanzaApp({super.key});
+
+  @override
+  State<CleanzaApp> createState() => _CleanzaAppState();
+}
+
+class _CleanzaAppState extends State<CleanzaApp> {
+  @override
+  void initState() {
+    super.initState();
+    bindWebAdminRouteListener(() {
+      AppRouteController.instance.refreshFromBrowser();
+    });
+    AppRouteController.instance.addListener(_handleRouteRefresh);
+  }
+
+  @override
+  void dispose() {
+    AppRouteController.instance.removeListener(_handleRouteRefresh);
+    super.dispose();
+  }
+
+  void _handleRouteRefresh() {
+    if (mounted) setState(() {});
+  }
+
+  Route<dynamic> _defaultStartupRoute(RouteSettings settings) {
+    return MaterialPageRoute<void>(
+      settings: const RouteSettings(name: '/'),
+      builder: (context) => const AppStartupRouter(),
+    );
+  }
+
+  Route<dynamic>? _onGenerateRoute(RouteSettings settings) {
+    final normalized = AppRoutes.normalizeRouteName(settings.name);
+    debugPrint('Generate route: name=${settings.name} normalized=$normalized');
+
+    switch (normalized.split('?').first) {
+      case '/':
+        return _defaultStartupRoute(settings);
+      case AppRoutes.crmDashboardRoute:
+        return MaterialPageRoute<void>(
+          settings: const RouteSettings(name: AppRoutes.crmDashboardRoute),
+          builder: (context) => const CrmDashboardScreen(),
+        );
+      case AppRoutes.crmProviderReviewRoute:
+      case AppRoutes.adminProviderReviewRoute:
+        return MaterialPageRoute<void>(
+          settings: const RouteSettings(name: AppRoutes.crmProviderReviewRoute),
+          builder: (context) => const AdminProviderReviewScreen(),
+        );
+      case '/job_detail':
+        final jobId = settings.arguments as String;
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => JobDetailScreen(jobId: jobId),
+        );
+      case '/chat_detail':
+        final receiverId = settings.arguments as String;
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => ChatDetailScreen(receiverId: receiverId),
+        );
+      default:
+        return _defaultStartupRoute(settings);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return ScreenUtilInit(
-      designSize: const Size(375, 812), // iPhone X design size
+      designSize: const Size(375, 812),
       minTextAdapt: true,
       splitScreenMode: true,
       builder: (context, child) {
-        return MaterialApp(
-          title: 'Cleanza',
-          debugShowCheckedModeBanner: false,
-          
-          // Localization
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: const [
-            Locale('tr', ''),
-            Locale('en', ''),
-          ],
-          locale: const Locale('tr'), // Varsayılan dil Türkçe
-          
-          // Dark Olive kurumsal tema
-          theme: AppTheme.lightTheme,
-          
-          navigatorKey: NotificationService.instance.navigatorKey,
-          routes: {
-            '/job_detail': (context) {
-              final jobId = ModalRoute.of(context)!.settings.arguments as String;
-              return JobDetailScreen(jobId: jobId);
-            },
-            '/chat_detail': (context) {
-              final receiverId = ModalRoute.of(context)!.settings.arguments as String;
-              return ChatDetailScreen(receiverId: receiverId);
-            },
-            if (!kReleaseMode)
-              '/dev/admin/provider-review': (context) => const AdminProviderReviewScreen(),
-          },
-
-          builder: (context, child) {
-            return Stack(
-              children: [
-                if (child != null) child,
-                // Offline Banner (mobile only; connectivity_plus is unreliable on web)
-                if (!kIsWeb)
-                  StreamBuilder<List<ConnectivityResult>>(
-                    stream: Connectivity().onConnectivityChanged,
-                    builder: (context, snapshot) {
-                      if (!snapshot.hasData) return const SizedBox.shrink();
-
-                      final results = snapshot.data!;
-                      final isOffline = results.contains(ConnectivityResult.none);
-
-                      if (!isOffline) return const SizedBox.shrink();
-
-                    return Positioned(
-                      top: MediaQuery.of(context).padding.top,
-                      left: 0,
-                      right: 0,
-                      child: Material(
-                        child: Container(
-                          color: Colors.red.shade700,
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          alignment: Alignment.center,
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.wifi_off, color: Colors.white, size: 16),
-                              SizedBox(width: 8),
-                              Text(
-                                "İnternet bağlantısı yok",
-                                style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
+        return ListenableBuilder(
+          listenable: AppRouteController.instance,
+          builder: (context, _) {
+            return MaterialApp(
+              title: 'Cleanza',
+              debugShowCheckedModeBanner: false,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
               ],
+              supportedLocales: const [
+                Locale('tr', ''),
+                Locale('en', ''),
+              ],
+              locale: const Locale('tr'),
+              theme: AppTheme.lightTheme,
+              navigatorKey: NotificationService.instance.navigatorKey,
+              onGenerateInitialRoutes: (initialRouteName) {
+                final normalized = AppRoutes.normalizeRouteName(initialRouteName);
+                final route = _onGenerateRoute(RouteSettings(name: normalized));
+                return [route ?? _defaultStartupRoute(const RouteSettings(name: '/'))];
+              },
+              onGenerateRoute: _onGenerateRoute,
+              builder: (context, child) {
+                return Stack(
+                  children: [
+                    if (child != null) child,
+                    if (!kIsWeb)
+                      StreamBuilder<List<ConnectivityResult>>(
+                        stream: Connectivity().onConnectivityChanged,
+                        builder: (context, snapshot) {
+                          if (!snapshot.hasData) return const SizedBox.shrink();
+
+                          final results = snapshot.data!;
+                          final isOffline = results.contains(ConnectivityResult.none);
+
+                          if (!isOffline) return const SizedBox.shrink();
+
+                          return Positioned(
+                            top: MediaQuery.of(context).padding.top,
+                            left: 0,
+                            right: 0,
+                            child: Material(
+                              child: Container(
+                                color: Colors.red.shade700,
+                                padding: const EdgeInsets.symmetric(vertical: 4),
+                                alignment: Alignment.center,
+                                child: const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.wifi_off, color: Colors.white, size: 16),
+                                    SizedBox(width: 8),
+                                    Text(
+                                      "İnternet bağlantısı yok",
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                );
+              },
+              onUnknownRoute: (settings) => _defaultStartupRoute(settings),
             );
           },
-
-          // Auth durumuna göre kullanıcıyı yönlendir
-          // Eğer giriş yapmışsa ana sayfaya, yapmamışsa onboarding'e gider
-          home: const AuthWrapper(),
         );
       },
     );

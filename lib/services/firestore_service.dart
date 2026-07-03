@@ -1,12 +1,50 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:io';
+import '../core/firebase/firestore_bootstrap.dart';
 import '../models/job_card.dart';
 import '../models/user_model.dart';
 import '../models/message_model.dart';
 import '../models/review_model.dart';
+import '../models/staff_model.dart';
+
+class AdminAccessCheckResult {
+  const AdminAccessCheckResult({
+    this.uid,
+    this.email,
+    required this.adminDocPath,
+    required this.docExists,
+    this.docData,
+    this.rawIsActive,
+    required this.isAdmin,
+    this.firebaseProjectId,
+    this.firebaseAppId,
+    this.firebaseAuthDomain,
+    this.firestoreErrorCode,
+    this.firestoreErrorMessage,
+    this.firestoreError,
+  });
+
+  final String? uid;
+  final String? email;
+  final String adminDocPath;
+  final bool docExists;
+  final Map<String, dynamic>? docData;
+  final dynamic rawIsActive;
+  final bool isAdmin;
+  final String? firebaseProjectId;
+  final String? firebaseAppId;
+  final String? firebaseAuthDomain;
+  final String? firestoreErrorCode;
+  final String? firestoreErrorMessage;
+  final String? firestoreError;
+
+  bool get isPermissionDenied => firestoreErrorCode == 'permission-denied';
+}
 
 class FirestoreService {
   final FirebaseFirestore _firestore;
@@ -15,7 +53,7 @@ class FirestoreService {
   FirestoreService({
     FirebaseFirestore? firestore,
     FirebaseStorage? storage,
-  })  : _firestore = firestore ?? FirebaseFirestore.instance,
+  })  : _firestore = firestore ?? FirestoreBootstrap.productionFirestore,
         _storage = storage ?? FirebaseStorage.instance;
   static const int _listingLifetimeDays = 15;
 
@@ -324,48 +362,274 @@ class FirestoreService {
         });
   }
 
+  Future<StaffModel?> getStaff(String uid) async {
+    final staffDocPath = 'staff/$uid';
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> doc = await _firestore
+          .collection('staff')
+          .doc(uid)
+          .get(const GetOptions(source: Source.server));
+
+      print(
+        '[StaffRouting][getStaff] $staffDocPath isFromCache=${doc.metadata.isFromCache} exists=${doc.exists}',
+      );
+
+      if (!doc.exists || doc.data() == null) {
+        print('[StaffRouting][getStaff] staff doc not found on server: $staffDocPath');
+        return null;
+      }
+
+      final staff = StaffModel.fromMap(uid, doc.data()!);
+      print(
+        '[StaffRouting][getStaff] staff doc loaded: $staffDocPath isActive=${staff.isActive}',
+      );
+      return staff;
+    } on FirebaseException catch (e) {
+      print(
+        '[StaffRouting][getStaff] Firestore error on $staffDocPath: ${e.code} ${e.message}',
+      );
+      return null;
+    }
+  }
+
+  Stream<StaffModel?> watchStaff(String uid) {
+    return _firestore.collection('staff').doc(uid).snapshots().map((doc) {
+      if (!doc.exists || doc.data() == null) return null;
+      return StaffModel.fromMap(uid, doc.data()!);
+    });
+  }
+
+  Future<bool> isActiveStaff(String uid) async {
+    final staff = await getStaff(uid);
+    return staff?.canAccessCrm == true;
+  }
+
+  Future<bool> canStaffReviewProviders(String staffUid) async {
+    final authUser = FirebaseAuth.instance.currentUser;
+    if (authUser == null || authUser.uid != staffUid) return false;
+
+    final staff = await getStaff(staffUid);
+    if (staff == null || !staff.isActive) return false;
+
+    final role = staff.role.trim().toLowerCase();
+    if (role != 'admin' && role != 'owner' && role != 'agent') return false;
+
+    return staff.permissions.canReviewProviders;
+  }
+
+  Future<AdminAccessCheckResult> checkAdminAccess() async {
+    final authUser = await _waitForAuthenticatedUser();
+    final uid = authUser?.uid;
+    final email = authUser?.email;
+    final staffDocPath = uid == null ? 'staff/<no-auth-uid>' : 'staff/$uid';
+
+    debugPrint('AdminAuthCheck current auth uid: $uid');
+    debugPrint('AdminAuthCheck current auth email: $email');
+    debugPrint('StaffAuthCheck staff doc path: $staffDocPath');
+
+    if (authUser == null || uid == null) {
+      debugPrint('StaffAuthCheck resolved isStaff: false (auth not ready or signed out)');
+      return AdminAccessCheckResult(
+        adminDocPath: staffDocPath,
+        docExists: false,
+        isAdmin: false,
+      );
+    }
+
+    try {
+      await authUser.getIdToken(true);
+
+      DocumentSnapshot<Map<String, dynamic>> doc = await _firestore
+          .collection('staff')
+          .doc(uid)
+          .get(const GetOptions(source: Source.server));
+
+      final staffDocExists = doc.exists;
+      final staffDocData = doc.data();
+      StaffModel? staff;
+
+      if (staffDocData != null) {
+        staff = StaffModel.fromMap(uid, staffDocData);
+      }
+
+      debugPrint('StaffAuthCheck snapshot.metadata.isFromCache: ${doc.metadata.isFromCache}');
+
+      final isStaff = staff?.canAccessCrm == true;
+      final options = Firebase.app().options;
+
+      debugPrint('StaffAuthCheck staff doc exists: $staffDocExists');
+      debugPrint('StaffAuthCheck resolved canAccessCrm: $isStaff');
+
+      return AdminAccessCheckResult(
+        uid: uid,
+        email: email,
+        adminDocPath: staffDocPath,
+        docExists: staffDocExists,
+        docData: staffDocData,
+        rawIsActive: staffDocData?['isActive'],
+        isAdmin: isStaff,
+        firebaseProjectId: options.projectId,
+        firebaseAppId: options.appId,
+        firebaseAuthDomain: options.authDomain,
+      );
+    } on FirebaseException catch (e) {
+      final message = '${e.code}: ${e.message}';
+      final options = Firebase.app().options;
+      debugPrint('StaffAuthCheck Firestore error: $message');
+      return AdminAccessCheckResult(
+        uid: uid,
+        email: email,
+        adminDocPath: staffDocPath,
+        docExists: false,
+        isAdmin: false,
+        firebaseProjectId: options.projectId,
+        firebaseAppId: options.appId,
+        firebaseAuthDomain: options.authDomain,
+        firestoreErrorCode: e.code,
+        firestoreErrorMessage: e.message,
+        firestoreError: message,
+      );
+    } catch (e) {
+      final message = e.toString();
+      final options = Firebase.app().options;
+      debugPrint('StaffAuthCheck error: $message');
+      return AdminAccessCheckResult(
+        uid: uid,
+        email: email,
+        adminDocPath: staffDocPath,
+        docExists: false,
+        isAdmin: false,
+        firebaseProjectId: options.projectId,
+        firebaseAppId: options.appId,
+        firebaseAuthDomain: options.authDomain,
+        firestoreErrorMessage: message,
+        firestoreError: message,
+      );
+    }
+  }
+
+  Future<bool> resolveAdminAccess(String uid) async {
+    return isActiveStaff(uid);
+  }
+
+  Future<bool> isActiveAdmin(String staffUid) async {
+    return canStaffReviewProviders(staffUid);
+  }
+
+  Stream<bool> watchActiveAdmin(String uid) {
+    return watchStaff(uid).map((staff) => staff?.canAccessCrm == true);
+  }
+
+  Future<User?> _waitForAuthenticatedUser({
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    final immediate = FirebaseAuth.instance.currentUser;
+    if (immediate != null) return immediate;
+
+    try {
+      return await FirebaseAuth.instance
+          .authStateChanges()
+          .firstWhere((user) => user != null)
+          .timeout(timeout);
+    } catch (_) {
+      return FirebaseAuth.instance.currentUser;
+    }
+  }
+
+  String _resolveProviderReviewStaffUid(String staffUid) {
+    final trimmed = staffUid.trim();
+    if (trimmed.isNotEmpty) return trimmed;
+    return FirebaseAuth.instance.currentUser?.uid ?? '';
+  }
+
   Future<void> updateProviderReviewDecision({
     required String uid,
+    required String adminUid,
     required Map<String, dynamic> fields,
   }) async {
+    const unauthorizedMessage =
+        'Bu işlem yalnızca aktif Cleanza yetkilileri tarafından yapılabilir.';
+
+    final effectiveStaffUid = _resolveProviderReviewStaffUid(adminUid);
+
+    final authorized = await canStaffReviewProviders(effectiveStaffUid);
+    if (!authorized) {
+      throw Exception(unauthorizedMessage);
+    }
+
     try {
       await _firestore.collection('users').doc(uid).set(
         {
           ...fields,
+          'reviewedAt': FieldValue.serverTimestamp(),
+          'reviewedBy': effectiveStaffUid,
           'updatedAt': FieldValue.serverTimestamp(),
         },
         SetOptions(merge: true),
       );
-    } catch (e) {
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') {
+        throw Exception(
+          'Firestore erişimi reddedildi. staff/$effectiveStaffUid kaydınızın aktif olduğundan ve canReviewProviders izninin açık olduğundan emin olun.',
+        );
+      }
+      throw Exception('Usta inceleme kararı kaydedilemedi: ${e.message}');
+    } on Exception catch (e) {
+      if (e.toString().contains(unauthorizedMessage)) {
+        rethrow;
+      }
       throw Exception('Usta inceleme kararı kaydedilemedi: $e');
     }
   }
 
-  Future<void> approveProviderApplication(String uid) async {
+  Future<void> approveProviderApplication({
+    required String uid,
+    required String adminUid,
+  }) async {
     await updateProviderReviewDecision(
       uid: uid,
+      adminUid: _resolveProviderReviewStaffUid(adminUid),
       fields: UserModel.approvedProviderReviewFields(),
     );
   }
 
-  Future<void> rejectProviderApplication(String uid) async {
+  Future<void> rejectProviderApplication({
+    required String uid,
+    required String adminUid,
+    String? rejectionReason,
+  }) async {
     await updateProviderReviewDecision(
       uid: uid,
-      fields: UserModel.rejectedProviderReviewFields(),
+      adminUid: _resolveProviderReviewStaffUid(adminUid),
+      fields: {
+        ...UserModel.rejectedProviderReviewFields(),
+        if (rejectionReason != null && rejectionReason.trim().isNotEmpty)
+          'rejectionReason': rejectionReason.trim(),
+      },
     );
   }
 
-  Future<void> suspendProviderApplication(String uid) async {
+  Future<void> suspendProviderApplication({
+    required String uid,
+    required String adminUid,
+    String? suspensionReason,
+  }) async {
     await updateProviderReviewDecision(
       uid: uid,
-      fields: UserModel.suspendedProviderReviewFields(),
+      adminUid: _resolveProviderReviewStaffUid(adminUid),
+      fields: {
+        ...UserModel.suspendedProviderReviewFields(),
+        if (suspensionReason != null && suspensionReason.trim().isNotEmpty)
+          'suspensionReason': suspensionReason.trim(),
+      },
     );
   }
 
   Stream<List<UserModel>> getAllProviders() {
     return _firestore
         .collection('users')
-        .where('userType', isEqualTo: 'provider')
+        .where('providerStatus', isEqualTo: 'approved')
+        .where('isProviderApproved', isEqualTo: true)
         .snapshots()
         .map((snapshot) {
           return snapshot.docs
@@ -378,7 +642,8 @@ class FirestoreService {
   Stream<List<UserModel>> getProvidersByCategory(String category) {
     return _firestore
         .collection('users')
-        .where('userType', isEqualTo: 'provider')
+        .where('providerStatus', isEqualTo: 'approved')
+        .where('isProviderApproved', isEqualTo: true)
         .where('serviceCategories', arrayContains: category)
         .snapshots()
         .map((snapshot) {
@@ -396,7 +661,8 @@ class FirestoreService {
     try {
       Query query = _firestore
           .collection('users')
-          .where('userType', isEqualTo: 'provider');
+          .where('providerStatus', isEqualTo: 'approved')
+          .where('isProviderApproved', isEqualTo: true);
 
       final snapshot = await query.get();
       final providers = snapshot.docs

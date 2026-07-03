@@ -1,0 +1,401 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'dart:convert';
+import 'dart:math';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
+import 'package:crypto/crypto.dart';
+import '../models/user_model.dart';
+
+class AuthService {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  // Mevcut kullanıcıyı döndürür
+  User? get currentUser => _auth.currentUser;
+
+  // Auth state değişikliklerini dinler
+  Stream<User?> get authStateChanges => _auth.authStateChanges();
+
+  // Email/Password ile kayıt
+  Future<UserModel?> signUpWithEmail({
+    required String email,
+    required String password,
+    required String userType, // 'customer' veya 'provider'
+    required String phoneNumber,
+    String? displayName,
+    PhoneAuthCredential? phoneCredential,
+  }) async {
+    try {
+      // Firebase Auth ile kullanıcı oluştur
+      UserCredential credential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      if (credential.user != null) {
+        final safeDisplayName = (displayName != null && displayName.trim().isNotEmpty)
+            ? displayName.trim()
+            : email.split('@').first; // isim boşsa email'den üret
+
+        // Display name güncelle
+        await credential.user!.updateDisplayName(safeDisplayName);
+        // Telefon zorunlu: OTP credential yoksa hata fırlat
+        if (phoneCredential == null) {
+          throw Exception('Telefon doğrulaması zorunlu. Lütfen SMS kodunu doğrulayın.');
+        }
+        await credential.user!.linkWithCredential(phoneCredential);
+        // E-posta doğrulama gönder
+        await credential.user!.sendEmailVerification();
+        await credential.user!.reload();
+
+        // Firestore'da user dokümanı oluştur
+        final userModel = UserModel(
+          uid: credential.user!.uid,
+          email: email,
+          phoneNumber: credential.user!.phoneNumber ?? phoneNumber,
+          displayName: safeDisplayName,
+          photoUrl: credential.user!.photoURL,
+          userType: userType,
+          createdAt: DateTime.now(),
+        );
+
+        // Firestore'a kaydet
+        await _firestore
+            .collection('users')
+            .doc(credential.user!.uid)
+            .set(userModel.toMap());
+
+        return userModel;
+      }
+      return null;
+    } on FirebaseAuthException catch (e) {
+      throw _handleAuthException(e);
+    } catch (e) {
+      throw Exception('Kayıt işlemi başarısız: $e');
+    }
+  }
+
+  // Email/Password ile giriş
+  Future<UserModel?> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      UserCredential credential = await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      if (credential.user != null) {
+        if (!credential.user!.emailVerified) {
+          await credential.user!.sendEmailVerification();
+          throw Exception('E-postanızı doğrulayın. Gelen kutusunu kontrol edin.');
+        }
+        // Firestore'dan kullanıcı bilgilerini çek
+        return await getUserById(credential.user!.uid);
+      }
+      return null;
+    } on FirebaseAuthException catch (e) {
+      throw _handleAuthException(e);
+    } catch (e) {
+      throw Exception('Giriş işlemi başarısız: $e');
+    }
+  }
+
+  // Çıkış yap
+  Future<void> signOut() async {
+    try {
+      // Google Sign In oturumunu da kapat
+      final GoogleSignIn googleSignIn = GoogleSignIn();
+      await googleSignIn.signOut();
+
+      // Firebase oturumunu kapat
+      await _auth.signOut();
+    } catch (e) {
+      throw Exception('Çıkış işlemi başarısız: $e');
+    }
+  }
+
+  // Şifre sıfırlama
+  Future<void> resetPassword(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+    } on FirebaseAuthException catch (e) {
+      throw _handleAuthException(e);
+    } catch (e) {
+      throw Exception('Şifre sıfırlama başarısız: $e');
+    }
+  }
+
+  // Telefon doğrulama başlatır ve verificationId döner
+  Future<String> startPhoneVerification({
+    required String phoneNumber,
+    required void Function(PhoneAuthCredential credential) onAutoVerified,
+    required void Function(FirebaseAuthException error) onError,
+  }) async {
+    final completer = Completer<String>();
+    await _auth.verifyPhoneNumber(
+      phoneNumber: phoneNumber,
+      verificationCompleted: (cred) {
+        onAutoVerified(cred);
+        if (!completer.isCompleted) completer.complete('');
+      },
+      verificationFailed: (e) {
+        onError(e);
+        if (!completer.isCompleted) completer.completeError(e);
+      },
+      codeSent: (verificationId, _) {
+        if (!completer.isCompleted) completer.complete(verificationId);
+      },
+      codeAutoRetrievalTimeout: (verificationId) {
+        if (!completer.isCompleted) completer.complete(verificationId);
+      },
+      timeout: const Duration(seconds: 60),
+    );
+    return completer.future;
+  }
+
+  // SMS kodu ile credential üretir
+  PhoneAuthCredential buildSmsCredential({
+    required String verificationId,
+    required String smsCode,
+  }) {
+    return PhoneAuthProvider.credential(
+      verificationId: verificationId,
+      smsCode: smsCode,
+    );
+  }
+
+  // Kullanıcı bilgilerini Firestore'dan çek
+  Future<UserModel?> getUserById(String uid) async {
+    try {
+      DocumentSnapshot doc =
+          await _firestore.collection('users').doc(uid).get();
+
+      if (doc.exists) {
+        return UserModel.fromMap(doc.data() as Map<String, dynamic>);
+      }
+      return null;
+    } catch (e) {
+      throw Exception('Kullanıcı bilgileri alınamadı: $e');
+    }
+  }
+
+  // Kullanıcı bilgilerini güncelle
+  Future<void> updateUserProfile(UserModel userModel) async {
+    try {
+      await _firestore
+          .collection('users')
+          .doc(userModel.uid)
+          .update(userModel.copyWith(updatedAt: DateTime.now()).toMap());
+    } catch (e) {
+      throw Exception('Profil güncelleme başarısız: $e');
+    }
+  }
+
+  // Google ile giriş
+  Future<UserModel?> signInWithGoogle({required String userType}) async {
+    try {
+      debugPrint('DEBUG: signInWithGoogle started');
+      final GoogleSignIn googleSignIn = GoogleSignIn(scopes: ['email']);
+
+      // Önce mevcut Google oturumunu kapat - böylece her seferinde hesap seçimi yapılır
+      await googleSignIn.signOut();
+
+      debugPrint('DEBUG: Calling googleSignIn.signIn()...');
+      // Google hesabı seç
+      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
+      debugPrint('DEBUG: googleSignIn.signIn() returned: $googleUser');
+
+      if (googleUser == null) {
+        // Kullanıcı iptal etti
+        debugPrint('DEBUG: googleUser is null - returning null');
+        return null;
+      }
+
+      debugPrint('DEBUG: Getting authentication...');
+      // Google auth credential al
+      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      debugPrint('DEBUG: Got authentication, accessToken: ${googleAuth.accessToken != null}, idToken: ${googleAuth.idToken != null}');
+
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+
+      // Firebase'e giriş yap
+      final UserCredential userCredential = await _auth.signInWithCredential(credential);
+      final User? firebaseUser = userCredential.user;
+
+      if (firebaseUser == null) {
+        throw Exception('Google ile giriş başarısız');
+      }
+
+      // Firestore'da kullanıcı var mı kontrol et
+      final existingUser = await getUserById(firebaseUser.uid);
+
+      if (existingUser != null) {
+        // Kullanıcı zaten var - tip kontrolü yap
+        if (existingUser.userType != userType) {
+          await _auth.signOut();
+          throw Exception(
+            userType == 'customer'
+              ? 'Bu Google hesabı usta olarak kayıtlı. Müşteri girişi yapılamaz.'
+              : 'Bu Google hesabı müşteri olarak kayıtlı. Usta girişi yapılamaz.'
+          );
+        }
+        return existingUser;
+      }
+
+      // Yeni kullanıcı - Firestore'a kaydet
+      final newUser = UserModel(
+        uid: firebaseUser.uid,
+        email: firebaseUser.email ?? '',
+        phoneNumber: firebaseUser.phoneNumber,
+        displayName: firebaseUser.displayName ?? firebaseUser.email?.split('@').first ?? 'Kullanıcı',
+        photoUrl: firebaseUser.photoURL,
+        userType: userType,
+        createdAt: DateTime.now(),
+      );
+
+      await _firestore
+          .collection('users')
+          .doc(firebaseUser.uid)
+          .set(newUser.toMap());
+
+      return newUser;
+    } on FirebaseAuthException catch (e) {
+      throw _handleAuthException(e);
+    } catch (e) {
+      throw Exception('Google ile giriş başarısız: $e');
+    }
+  }
+
+  // Apple ile giriş
+  Future<UserModel?> signInWithApple({required String userType}) async {
+    try {
+      // Nonce oluştur (güvenlik için)
+      final rawNonce = _generateNonce();
+      final nonce = _sha256ofString(rawNonce);
+
+      // Apple kimlik doğrulaması
+      final appleCredential = await SignInWithApple.getAppleIDCredential(
+        scopes: [
+          AppleIDAuthorizationScopes.email,
+          AppleIDAuthorizationScopes.fullName,
+        ],
+        nonce: nonce,
+      );
+
+      // Firebase credential oluştur
+      final oauthCredential = OAuthProvider('apple.com').credential(
+        idToken: appleCredential.identityToken,
+        rawNonce: rawNonce,
+      );
+
+      // Firebase'e giriş yap
+      final UserCredential userCredential = await _auth.signInWithCredential(oauthCredential);
+      final User? firebaseUser = userCredential.user;
+
+      if (firebaseUser == null) {
+        throw Exception('Apple ile giriş başarısız');
+      }
+
+      // Firestore'da kullanıcı var mı kontrol et
+      final existingUser = await getUserById(firebaseUser.uid);
+
+      if (existingUser != null) {
+        // Kullanıcı zaten var - tip kontrolü yap
+        if (existingUser.userType != userType) {
+          await _auth.signOut();
+          throw Exception(
+            userType == 'customer'
+              ? 'Bu Apple hesabı usta olarak kayıtlı. Müşteri girişi yapılamaz.'
+              : 'Bu Apple hesabı müşteri olarak kayıtlı. Usta girişi yapılamaz.'
+          );
+        }
+        return existingUser;
+      }
+
+      // İsim bilgisi Apple'dan gelebilir (sadece ilk girişte)
+      String? displayName;
+      if (appleCredential.givenName != null || appleCredential.familyName != null) {
+        displayName = '${appleCredential.givenName ?? ''} ${appleCredential.familyName ?? ''}'.trim();
+      }
+      displayName = displayName?.isNotEmpty == true ? displayName : (firebaseUser.email?.split('@').first ?? 'Kullanıcı');
+
+      // Yeni kullanıcı - Firestore'a kaydet
+      final newUser = UserModel(
+        uid: firebaseUser.uid,
+        email: firebaseUser.email ?? appleCredential.email ?? '',
+        phoneNumber: firebaseUser.phoneNumber,
+        displayName: displayName,
+        photoUrl: firebaseUser.photoURL,
+        userType: userType,
+        createdAt: DateTime.now(),
+      );
+
+      await _firestore
+          .collection('users')
+          .doc(firebaseUser.uid)
+          .set(newUser.toMap());
+
+      return newUser;
+    } on SignInWithAppleAuthorizationException catch (e) {
+      if (e.code == AuthorizationErrorCode.canceled) {
+        return null; // Kullanıcı iptal etti
+      }
+      throw Exception('Apple ile giriş başarısız: ${e.message}');
+    } on FirebaseAuthException catch (e) {
+      throw _handleAuthException(e);
+    } catch (e) {
+      throw Exception('Apple ile giriş başarısız: $e');
+    }
+  }
+
+  // Nonce oluşturma
+  String _generateNonce([int length = 32]) {
+    const charset = '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
+    final random = Random.secure();
+    return List.generate(length, (_) => charset[random.nextInt(charset.length)]).join();
+  }
+
+  // SHA256 hash
+  String _sha256ofString(String input) {
+    final bytes = utf8.encode(input);
+    final digest = sha256.convert(bytes);
+    return digest.toString();
+  }
+
+  // Auth hatalarını Türkçe'ye çevirir
+  String _handleAuthException(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'weak-password':
+        return 'Şifre çok zayıf. Lütfen daha güçlü bir şifre seçin.';
+      case 'email-already-in-use':
+        return 'Bu e-posta adresi zaten kullanılıyor.';
+      case 'user-not-found':
+        return 'Bu e-posta adresine kayıtlı kullanıcı bulunamadı.';
+      case 'wrong-password':
+        return 'Yanlış şifre. Lütfen tekrar deneyin.';
+      case 'invalid-email':
+        return 'Geçersiz e-posta adresi.';
+      case 'user-disabled':
+        return 'Bu kullanıcı hesabı devre dışı bırakılmış.';
+      case 'too-many-requests':
+        return 'Çok fazla deneme yapıldı. Lütfen daha sonra tekrar deneyin.';
+      case 'operation-not-allowed':
+        return 'Bu işlem şu anda izin verilmiyor.';
+      case 'credential-already-in-use':
+        return 'Bu numara veya hesap başka bir kullanıcıda kayıtlı.';
+      case 'account-exists-with-different-credential':
+        return 'Bu e-posta adresi ile daha önce farklı bir yöntemle (Google/Apple/Email) giriş yapılmış.';
+      default:
+        return 'Bir hata oluştu: ${e.message}';
+    }
+  }
+}
+

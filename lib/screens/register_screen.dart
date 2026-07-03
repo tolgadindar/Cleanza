@@ -5,9 +5,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
-import 'home_screen.dart';
-import 'provider_interview_screen.dart';
-import 'provider_home_screen.dart';
+import '../core/routing/post_auth_navigation.dart';
+import '../models/user_model.dart';
 import 'login_screen.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../core/theme/app_theme.dart';
@@ -645,6 +644,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
   }
 
+  Future<void> _navigateAfterAuth(UserModel userModel) async {
+    await PostAuthNavigation.navigateAfterAuth(context, ref, userModel);
+  }
+
   Future<void> _handleGoogleSignIn() async {
     if (_selectedUserType == null) {
       showThemedSnackBar(
@@ -664,33 +667,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       );
 
       if (userModel != null && mounted) {
-        // Giriş başarılı - Ana sayfaya yönlendir
-        if (userModel.userType == 'customer') {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(builder: (context) => const HomeScreen()),
-            (route) => false,
-          );
-        } else {
-          // Provider: Onboarding tamamlanmış mı?
-          if (!userModel.needsProviderInterview) {
-            Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const ProviderHomeScreen(),
-              ),
-              (route) => false,
-            );
-          } else {
-            Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ProviderInterviewScreen(user: userModel),
-              ),
-              (route) => false,
-            );
-          }
-        }
+        await _navigateAfterAuth(userModel);
       }
     } catch (e) {
       if (mounted) {
@@ -726,32 +703,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       );
 
       if (userModel != null && mounted) {
-        // Giriş başarılı - Ana sayfaya yönlendir
-        if (userModel.userType == 'customer') {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(builder: (context) => const HomeScreen()),
-            (route) => false,
-          );
-        } else {
-          if (!userModel.needsProviderInterview) {
-            Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const ProviderHomeScreen(),
-              ),
-              (route) => false,
-            );
-          } else {
-            Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ProviderInterviewScreen(user: userModel),
-              ),
-              (route) => false,
-            );
-          }
-        }
+        await _navigateAfterAuth(userModel);
       }
     } catch (e) {
       if (mounted) {

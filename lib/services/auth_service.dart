@@ -8,6 +8,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:crypto/crypto.dart';
 import '../models/user_model.dart';
+import '../models/staff_model.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -369,10 +370,26 @@ class AuthService {
     return [user.userType];
   }
 
+  Future<bool> _isActiveStaffAccount(String uid) async {
+    final doc = await _firestore
+        .collection('staff')
+        .doc(uid)
+        .get(const GetOptions(source: Source.server));
+    if (!doc.exists || doc.data() == null) return false;
+    return StaffModel.fromMap(uid, doc.data()!).canAccessCrm;
+  }
+
   Future<UserModel> _resolveSignInWithRole({
     required UserModel existingUser,
     required String requestedUserType,
   }) async {
+    if (await _isActiveStaffAccount(existingUser.uid)) {
+      print(
+        '[StaffRouting][AuthService] active staff sign-in — '
+        'skipping role switch to $requestedUserType; post-login routes to CRM',
+      );
+      return existingUser;
+    }
     final currentRoles = _rolesFromUser(existingUser);
 
     if (currentRoles.contains(requestedUserType)) {

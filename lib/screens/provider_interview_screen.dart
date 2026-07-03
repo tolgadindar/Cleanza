@@ -9,6 +9,7 @@ import '../utils/feedback_utils.dart';
 import '../models/user_model.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import 'provider_home_screen.dart';
+import '../core/routing/staff_routing.dart';
 
 class ProviderInterviewScreen extends ConsumerStatefulWidget {
   final UserModel user;
@@ -104,6 +105,13 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      StaffRouteGuard.redirectIfActiveStaff(
+        context,
+        ref,
+        source: 'ProviderInterviewScreen',
+      );
+    });
     final user = widget.user;
     _primaryCategory = user.primaryCategory ?? user.profession;
     final existing = user.serviceCategories ?? [];

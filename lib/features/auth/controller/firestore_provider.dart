@@ -1,4 +1,7 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'auth_provider.dart';
+import '../../../models/staff_model.dart';
 import '../../../services/firestore_service.dart';
 import '../../../models/job_card.dart';
 import '../../../models/user_model.dart';
@@ -68,10 +71,28 @@ final allProvidersProvider = StreamProvider<List<UserModel>>((ref) {
   return firestoreService.getAllProviders();
 });
 
-// Pending provider applications (admin review)
+// Current staff profile (Cleanza CRM personnel)
+final currentStaffProvider = StreamProvider<StaffModel?>((ref) {
+  final authState = ref.watch(currentUserProvider);
+  return authState.when(
+    data: (authUser) {
+      if (authUser == null) return Stream.value(null);
+      return ref.watch(firestoreServiceProvider).watchStaff(authUser.uid);
+    },
+    loading: () => const Stream.empty(),
+    error: (_, __) => Stream.value(null),
+  );
+});
+
+// Pending provider applications (staff review)
 final pendingProviderApplicationsProvider = StreamProvider<List<UserModel>>((ref) {
   final firestoreService = ref.watch(firestoreServiceProvider);
-  return firestoreService.getPendingProviderApplications();
+  return FirebaseAuth.instance.authStateChanges().asyncExpand((user) {
+    if (user == null) {
+      return Stream<List<UserModel>>.empty();
+    }
+    return firestoreService.getPendingProviderApplications();
+  });
 });
 
 // Providers by Category
