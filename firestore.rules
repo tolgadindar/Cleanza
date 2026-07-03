@@ -25,8 +25,44 @@ service cloud.firestore {
         && staffDoc().data.permissions[permission] == true;
     }
 
+    function isApprovedProviderUser() {
+      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return user.isProvider == true
+        && user.providerStatus != 'rejected'
+        && user.providerStatus != 'suspended'
+        && (user.isProviderApproved == true || user.providerStatus == 'approved');
+    }
+
     function isStaffReviewer() {
       return staffHasPermission('canReviewProviders');
+    }
+
+    function hasValidUserPhoneOnCreate() {
+      return request.resource.data.phoneNumber is string
+        && request.resource.data.phoneNumber.matches('^\\+90[5][0-9]{9}$');
+    }
+
+    function hasValidJobCreateFields() {
+      let data = request.resource.data;
+      return data.customerId == request.auth.uid
+        && (data.status == 'pending' || data.status == 'open')
+        && data.category is string
+        && data.category.size() > 0
+        && data.city is string
+        && data.city.size() >= 2
+        && data.district is string
+        && data.district.size() >= 2
+        && data.fullAddress is string
+        && data.fullAddress.size() >= 10
+        && data.keys().hasAll([
+          'customerId',
+          'category',
+          'city',
+          'district',
+          'fullAddress',
+          'status',
+          'createdAt'
+        ]);
     }
 
     // --- STAFF ---
@@ -34,7 +70,9 @@ service cloud.firestore {
       allow get: if request.auth != null && request.auth.uid == staffId;
       allow list: if request.auth != null
         && resource.data.email == request.auth.token.email;
-      allow create, update: if request.auth != null && request.auth.uid == staffId;
+      allow create: if false;
+      allow update: if isOwner(staffId)
+        && exists(/databases/$(database)/documents/staff/$(staffId));
       allow delete: if false;
     }
 
@@ -77,11 +115,19 @@ service cloud.firestore {
     // --- JOBS ---
     match /jobs/{jobId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn();
+      allow create: if isSignedIn()
+        && !isActiveStaff()
+        && hasValidJobCreateFields();
       allow update: if isSignedIn() && (
         resource.data.customerId == request.auth.uid ||
         resource.data.providerId == request.auth.uid ||
-        (resource.data.status == 'pending' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['providerId', 'status', 'updatedAt']))
+        (
+          isApprovedProviderUser()
+          && resource.data.status in ['pending', 'open']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offerStatus', 'updatedAt'])
+          && request.resource.data.offerStatus == 'offers_received'
+        ) ||
+        (resource.data.status in ['pending', 'open'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['providerId', 'status', 'updatedAt']))
       );
       allow delete: if isSignedIn() && resource.data.customerId == request.auth.uid;
     }
@@ -89,7 +135,15 @@ service cloud.firestore {
     // --- OFFERS ---
     match /offers/{offerId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.providerId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.price is number
+        && request.resource.data.price > 0
+        && request.resource.data.createdAt != null
+        && request.resource.data.keys().hasAll(['jobId', 'providerId', 'price', 'status', 'createdAt'])
+        && isApprovedProviderUser()
+        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.status in ['pending', 'open'];
       allow update: if isSignedIn() && (
         resource.data.providerId == request.auth.uid ||
         get(/databases/$(database)/documents/jobs/$(resource.data.jobId)).data.customerId == request.auth.uid
