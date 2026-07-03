@@ -21,6 +21,12 @@
   <meta name="description" content="A new Flutter project.">
   <meta name="google-signin-client_id" content="257449390490-3357cnu0e17iksodnmfkeoee7p401iv1.apps.googleusercontent.com">
 
+  <!-- Local dev: Flutter web debug (DDC) requires eval. Strict CSP disabled for development. -->
+  <!--
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://www.googleapis.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https: wss:;">
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-eval' 'unsafe-inline' 'wasm-unsafe-eval' https: blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https: blob:; font-src 'self' data: https:; connect-src 'self' https: wss: blob:; worker-src 'self' blob:; frame-src https:;">
+
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
