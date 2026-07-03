@@ -72,12 +72,18 @@ void main() {
 
     group('validatePhone', () {
       test('should return error if phone is null or empty', () {
-        expect(ValidationUtils.validatePhone(null), 'Telefon numarası gerekli.');
-        expect(ValidationUtils.validatePhone(''), 'Telefon numarası gerekli.');
+        expect(ValidationUtils.validatePhone(null), 'Telefon numarası zorunludur.');
+        expect(ValidationUtils.validatePhone(''), 'Telefon numarası zorunludur.');
       });
 
-      test('should return null if phone is not empty', () {
-        expect(ValidationUtils.validatePhone('5551234567'), null);
+      test('should return error for invalid phone', () {
+        expect(ValidationUtils.validatePhone('123'), 'Geçerli bir telefon numarası gir.');
+        expect(ValidationUtils.validatePhone('05555555555'), 'Geçerli bir telefon numarası gir.');
+      });
+
+      test('should return null if phone is valid', () {
+        expect(ValidationUtils.validatePhone('05441995035'), null);
+        expect(ValidationUtils.validatePhone('+905441995035'), null);
       });
     });
   });

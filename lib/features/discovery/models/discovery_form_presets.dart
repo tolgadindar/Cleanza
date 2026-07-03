@@ -778,7 +778,7 @@ class DiscoveryFormPresets {
           {
             "id": "q_main_type",
             "label": "Ne tür bir hizmete ihtiyacınız var?",
-            "type": "multiChoice",
+            "type": "singleChoice",
             "is_required": true,
             "options": [
               {"id": "ariza", "label": "Arıza"},
@@ -786,7 +786,10 @@ class DiscoveryFormPresets {
               {"id": "montaj", "label": "Montaj"},
               {"id": "pano", "label": "Pano Yenileme / Güç Artışı"},
               {"id": "komple", "label": "Komple Tesisat Yenileme"},
-              {"id": "unsure", "label": "Emin değilim (usta yönlendirsin)"},
+              {"id": "aydinlatma", "label": "Aydınlatma"},
+              {"id": "priz_anahtar", "label": "Priz / Anahtar"},
+              {"id": "sigorta_kacak", "label": "Sigorta / Kaçak Akım"},
+              {"id": "diger", "label": "Diğer"},
             ],
           },
         ],

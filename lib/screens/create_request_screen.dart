@@ -12,6 +12,10 @@ import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../core/error/error_handler.dart';
 import '../core/constants/app_constants.dart';
+import '../core/layout/customer_flow_layout.dart';
+import '../utils/turkish_cities.dart';
+import '../widgets/phone_verification_gate.dart';
+import '../core/trust/trust_validation.dart';
 import '../models/job_card.dart';
 import '../services/discovery_service.dart';
 import 'home_screen.dart';
@@ -35,6 +39,8 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
   String? _selectedCategory;
   String? _selectedJobLayer; // Arıza / Onarım / Montaj
   String? _selectedDetail;
+  String? _selectedCity;
+  String? _selectedDistrict;
   JobUrgency _selectedUrgency = JobUrgency.planli;
   MaterialStatus _selectedMaterial = MaterialStatus.malzemesiz;
   EquipmentNeed _selectedEquipment = EquipmentNeed.gereksiz;
@@ -124,6 +130,8 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     final userModel = ref.read(currentUserModelProvider).value;
     if (userModel != null) {
       _addressController.text = userModel.address ?? '';
+      _selectedCity = userModel.city;
+      _selectedDistrict = userModel.district;
     }
   }
   
@@ -171,8 +179,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
         body: Column(
         children: [
           Expanded(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.all(24.w),
+            child: CustomerFlowContent(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -246,7 +253,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                     style: TextStyle(color: colorScheme.onSurface),
                     decoration: InputDecoration(
                       labelText: "Adres / Konum",
-                      hintText: "Mahalle, ilçe, il",
+                      hintText: "Mahalle, sokak, bina no",
                       labelStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.7)),
                       filled: true,
                       fillColor: colorScheme.surface,
@@ -260,6 +267,55 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                         borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
                       ),
                     ),
+                  ),
+
+                  SizedBox(height: 16.h),
+                  DropdownButtonFormField<String>(
+                    value: _selectedCity,
+                    decoration: InputDecoration(
+                      labelText: 'İl',
+                      labelStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.7)),
+                      filled: true,
+                      fillColor: colorScheme.surface,
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: colorScheme.onSurface.withOpacity(0.25)),
+                      ),
+                    ),
+                    items: TurkishCities.citiesWithDistricts.keys
+                        .map((city) => DropdownMenuItem(value: city, child: Text(city)))
+                        .toList(),
+                    onChanged: (city) {
+                      setState(() {
+                        _selectedCity = city;
+                        final districts = TurkishCities.citiesWithDistricts[city] ?? [];
+                        _selectedDistrict =
+                            districts.isNotEmpty ? districts.first : null;
+                      });
+                    },
+                  ),
+                  SizedBox(height: 12.h),
+                  DropdownButtonFormField<String>(
+                    value: _selectedDistrict,
+                    decoration: InputDecoration(
+                      labelText: 'İlçe',
+                      labelStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.7)),
+                      filled: true,
+                      fillColor: colorScheme.surface,
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: colorScheme.onSurface.withOpacity(0.25)),
+                      ),
+                    ),
+                    items: (_selectedCity != null
+                            ? TurkishCities.citiesWithDistricts[_selectedCity] ?? []
+                            : <String>[])
+                        .map((district) =>
+                            DropdownMenuItem(value: district, child: Text(district)))
+                        .toList(),
+                    onChanged: _selectedCity == null
+                        ? null
+                        : (district) => setState(() => _selectedDistrict = district),
                   ),
 
                   SizedBox(height: 24.h),
@@ -932,82 +988,73 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                     ),
                   ),
 
-                  SizedBox(height: 40.h), // Alt boşluk
                 ],
               ),
             ),
           ),
 
           // --- 5. Alt Bar (Fiyat ve Onay) ---
-          Container(
-            padding: EdgeInsets.all(24.w),
-            decoration: BoxDecoration(
-              color: colorScheme.surface,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.12),
-                  blurRadius: 12,
-                  offset: const Offset(0, -6),
-                ),
-              ],
-            ),
-            child: SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+          CustomerFlowBottomBar(
+            backgroundColor: colorScheme.surface,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              "Tahmini Tutar",
-                              style: TextStyle(color: colorScheme.onBackground.withOpacity(0.7), fontSize: 12),
-                            ),
-                            Text(
-                              _estimatedPrice != null
-                                  ? "₺${_estimatedPrice!.toStringAsFixed(0)}"
-                                  : "Hesaplanıyor...",
-                              style: textTheme.titleMedium?.copyWith(
-                                color: colorScheme.onBackground,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Text(
-                              "Hizmet, metrekare ve oda bilgisine göre dinamik hesaplanır.",
-                              style: TextStyle(color: colorScheme.onBackground.withOpacity(0.6), fontSize: 11),
-                            ),
-                          ],
+                      Text(
+                        "Tahmini Tutar",
+                        style: TextStyle(
+                          color: colorScheme.onSurface.withValues(alpha: 0.7),
+                          fontSize: CustomerFlowLayout.subtitleFontSize(context),
                         ),
                       ),
-                      ElevatedButton(
-                        onPressed: _isLoading ? null : _handleCreateJob,
-                        style: ElevatedButton.styleFrom(
-                          padding: EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      Text(
+                        _estimatedPrice != null
+                            ? "₺${_estimatedPrice!.toStringAsFixed(0)}"
+                            : "Hesaplanıyor...",
+                        style: textTheme.titleMedium?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.bold,
+                          fontSize: CustomerFlowLayout.isWide(context) ? 18 : null,
                         ),
-                        child: _isLoading
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(AppTheme.textCream),
-                                ),
-                              )
-                            : const Text("İŞ İLANI OLUŞTUR"),
                       ),
                     ],
                   ),
-                  SizedBox(height: 12.h),
-                  Text(
-                    "Cleanza bir aracı platformdur; hizmet bağımsız sağlayıcılar tarafından sunulur.",
-                    style: TextStyle(color: colorScheme.onBackground.withOpacity(0.7), fontSize: 12),
+                ),
+                SizedBox(width: CustomerFlowLayout.isWide(context) ? 16 : 12.w),
+                ElevatedButton(
+                  onPressed: _isLoading ? null : _handleCreateJob,
+                  style: ElevatedButton.styleFrom(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: CustomerFlowLayout.isWide(context) ? 24 : 24,
+                      vertical: CustomerFlowLayout.buttonVerticalPadding(context),
+                    ),
+                    minimumSize: Size(
+                      CustomerFlowLayout.isWide(context) ? 140 : 120,
+                      44,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: CustomerFlowLayout.buttonRadius(context),
+                    ),
                   ),
-                ],
-              ),
+                  child: _isLoading
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(
+                          "Talep Oluştur",
+                          style: TextStyle(
+                            fontSize: CustomerFlowLayout.buttonFontSize(context),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                ),
+              ],
             ),
           ),
         ],
@@ -1054,13 +1101,43 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     final currentUserAsync = ref.read(currentUserModelProvider);
     final userModel = currentUserAsync.value;
     
-    if (userModel == null || userModel.userType != 'customer') {
-      showThemedSnackBar(context, 'Sadece müşteriler iş ilanı oluşturabilir', type: FeedbackType.error);
+    if (userModel == null) {
+      showThemedSnackBar(context, 'Bu işlem için müşteri hesabı gerekir.', type: FeedbackType.error);
       return;
     }
 
-    if (_addressController.text.trim().isEmpty) {
-      showThemedSnackBar(context, 'Konum/Adres zorunludur', type: FeedbackType.error);
+    final refreshedUser = ref.read(currentUserModelProvider).valueOrNull ?? userModel;
+    final fullAddress = _addressController.text.trim();
+    final selectedCategory = _selectedCategory ?? widget.serviceName;
+
+    final payloadError = TrustValidation.validateJobCreatePayload(
+      customerId: refreshedUser.uid,
+      category: selectedCategory,
+      city: _selectedCity,
+      district: _selectedDistrict,
+      fullAddress: fullAddress,
+      description: _descriptionController.text.trim(),
+    );
+    if (payloadError != null) {
+      showThemedSnackBar(context, payloadError, type: FeedbackType.error);
+      return;
+    }
+
+    final phoneOk = await requireVerifiedPhoneBefore(context: context, ref: ref, user: userModel);
+    if (!phoneOk || !context.mounted) return;
+
+    final trustError = TrustValidation.validateCustomerCanCreateJob(
+      email: refreshedUser.email,
+      phoneNumber: refreshedUser.phoneNumber,
+      phoneVerified: refreshedUser.isPhoneVerified,
+      city: _selectedCity,
+      district: _selectedDistrict,
+      fullAddress: fullAddress,
+      category: selectedCategory,
+      description: _descriptionController.text.trim(),
+    );
+    if (trustError != null) {
+      showThemedSnackBar(context, trustError, type: FeedbackType.error);
       return;
     }
 
@@ -1136,13 +1213,16 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       final newJob = JobCard(
         id: const Uuid().v4(),
         customerId: userModel.uid,
+        customerName: refreshedUser.displayName ?? refreshedUser.email,
         title: "$selectedCategory - ${selectedDetail ?? selectedJobLayer ?? ''}",
         description: fullDescription,
         category: selectedCategory,
         subCategory: selectedDetail ?? selectedJobLayer,
-        location: _addressController.text.trim(),
-        city: userModel.city,
-        district: userModel.district,
+        location: fullAddress,
+        fullAddress: fullAddress,
+        customerPhone: TrustValidation.normalizeTurkishPhone(refreshedUser.phoneNumber),
+        city: _selectedCity,
+        district: _selectedDistrict,
         neighborhood: null,
         budgetMin: _budgetMinController.text.isNotEmpty 
             ? double.tryParse(_budgetMinController.text) 
@@ -1174,7 +1254,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       await firestoreService.createJob(newJob);
       
       if (mounted) {
-        showThemedSnackBar(context, 'İş ilanı başarıyla oluşturuldu!', type: FeedbackType.success);
+        showThemedSnackBar(context, 'İş talebi oluşturuldu.', type: FeedbackType.success);
         // Ana sayfaya dön (stack temizlenir)
         Navigator.pushAndRemoveUntil(
           context,

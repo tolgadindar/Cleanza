@@ -5,6 +5,7 @@ import 'register_screen.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../core/routing/post_auth_navigation.dart';
 import '../core/theme/app_theme.dart';
+import '../core/trust/trust_validation.dart';
 import '../core/utils/validation_utils.dart';
 import '../core/error/error_handler.dart';
 import '../models/user_model.dart';
@@ -330,7 +331,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       debugPrint('>>> Calling authController.signInWithGoogle...');
       final authController = ref.read(authControllerProvider);
-      final userModel = await authController.signInWithGoogle(userType: widget.userType);
+      final userModel = await authController.signInWithGoogle(
+        userType: widget.userType,
+        forceAccountPicker: true,
+      );
 
       if (userModel != null && mounted) {
         await _navigateAfterAuth(userModel);

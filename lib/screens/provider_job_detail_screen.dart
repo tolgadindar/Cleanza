@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
 
@@ -5,11 +6,16 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/theme/app_theme.dart';
 import '../utils/feedback_utils.dart';
+import '../widgets/phone_verification_gate.dart';
 import '../utils/string_utils.dart';
+import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
+import '../models/user_model.dart';
+import '../services/matching_service.dart';
 import 'contract_screen.dart';
 
 class ProviderJobDetailScreen extends ConsumerStatefulWidget {
@@ -109,6 +115,20 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       return;
     }
 
+    final provider = ref.read(currentUserModelProvider).value;
+    final job = ref.read(jobByIdProvider(widget.jobId)).value;
+    if (provider == null || job == null) {
+      showThemedSnackBar(context, 'Profil veya iş bilgisi yüklenemedi', type: FeedbackType.error);
+      return;
+    }
+
+    const matchingService = MatchingService();
+    final mismatch = matchingService.explainProviderJobMismatch(provider, job);
+    if (mismatch != null) {
+      showThemedSnackBar(context, 'Bu iş için teklif veremezsiniz: $mismatch', type: FeedbackType.error);
+      return;
+    }
+
     final priceText = _priceController.text.trim();
     if (priceText.isEmpty) {
       showThemedSnackBar(context, 'Lütfen fiyat giriniz', type: FeedbackType.error);
@@ -120,6 +140,13 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       showThemedSnackBar(context, 'Geçerli bir fiyat giriniz', type: FeedbackType.error);
       return;
     }
+
+    final phoneOk = await requireVerifiedPhoneBefore(
+      context: context,
+      ref: ref,
+      user: provider,
+    );
+    if (!phoneOk || !mounted) return;
 
     setState(() {
       _isSubmitting = true;
@@ -183,6 +210,12 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final badgeColor = _paymentColor(job.paymentStage);
+    final provider = ref.watch(currentUserModelProvider).value;
+    const matchingService = MatchingService();
+    final canSubmitOffer = provider != null &&
+        job.status == JobStatus.pending &&
+        (job.providerId == null || job.providerId!.isEmpty) &&
+        matchingService.canProviderMatchJob(provider, job);
 
     return Scaffold(
       backgroundColor: colorScheme.background,
@@ -279,7 +312,10 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          "Konum: Karşıyaka, Bostanlı (Yaklaşık)",
+                          job.providerVisibleLocation(
+                            revealFullAddress:
+                                job.paymentStatus == PaymentStatus.odemeAlindi,
+                          ),
                           style: TextStyle(fontWeight: FontWeight.bold, color: colorScheme.onSurface),
                         ),
                         SizedBox(height: 4.h),
@@ -302,11 +338,29 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
               runSpacing: 8,
               children: [
                 _detailChip(Icons.category, job.category),
+                _detailChip(Icons.build_outlined, job.displayServiceType),
                 if (job.isUrgent) _detailChip(Icons.timer, "Acil"),
-                _detailChip(Icons.location_on, job.location),
+                if (job.preferredDateType != null)
+                  _detailChip(Icons.event, job.preferredDateType!),
+                if (job.preferredTimeRange != null)
+                  _detailChip(Icons.schedule, job.preferredTimeRange!),
+                _detailChip(
+                  Icons.location_on,
+                  job.providerVisibleLocation(
+                    revealFullAddress: job.paymentStatus == PaymentStatus.odemeAlindi,
+                  ),
+                ),
                 if (job.budgetText.isNotEmpty) _detailChip(Icons.attach_money, job.budgetText),
               ],
             ),
+
+            SizedBox(height: 16.h),
+            _buildIntakeDetails(context, job),
+
+            SizedBox(height: 16.h),
+            _buildMediaGallery(context, job),
+
+            SizedBox(height: 24.h),
 
             // Açıklama
             Text("Açıklama", style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: colorScheme.onBackground)),
@@ -348,20 +402,10 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
 
             // Müşteri Bilgileri
             _buildCustomerInfo(ref, job.customerId),
-            SizedBox(height: 24.h),
-
-            // Fotoğraflar (Varsa)
-            Text("Fotoğraflar", style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: colorScheme.onBackground)),
-            SizedBox(height: 12.h),
-            Row(
-              children: [
-                Container(height: 80, width: 80, decoration: BoxDecoration(color: AppTheme.surfaceOlive, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3))), child: const Icon(Icons.image, color: AppTheme.secondaryGrey)),
-              ],
-            ),
-
             SizedBox(height: 40.h),
 
             // TEKLİF VERME ALANI
+            if (canSubmitOffer)
             Container(
               padding: EdgeInsets.all(20.w),
               decoration: BoxDecoration(
@@ -451,12 +495,29 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
             ),
                 ],
               ),
-            ),
+            )
+            else
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.all(16.w),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceOlive,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
+                ),
+                child: Text(
+                  provider == null
+                      ? 'Teklif vermek için usta profiliniz yüklenmelidir.'
+                      : 'Bu iş için teklif veremezsiniz (kategori, bölge veya usta izinleri uyuşmuyor).',
+                  style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+                ),
+              ),
              SizedBox(height: 40.h),
           ],
         ),
       ),
-      bottomNavigationBar: Container(
+      bottomNavigationBar: canSubmitOffer
+          ? Container(
         padding: EdgeInsets.all(24.w),
         decoration: BoxDecoration(color: colorScheme.surface, boxShadow: [BoxShadow(color: colorScheme.shadow, blurRadius: 10, offset: const Offset(0, -5))]),
         child: ElevatedButton(
@@ -477,6 +538,178 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                   ),
                 )
               : Text("Teklifi Gönder", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: colorScheme.onPrimary)),
+        ),
+      )
+          : null,
+    );
+  }
+
+  Widget _buildIntakeDetails(BuildContext context, JobCard job) {
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final lines = <String>[];
+
+    if (job.floor != null && job.floor!.trim().isNotEmpty) {
+      lines.add('Kat: ${job.floor}');
+    }
+    if (job.elevatorAvailable != null) {
+      lines.add('Asansör: ${job.elevatorAvailable}');
+    }
+    if (job.parkingAvailable != null) {
+      lines.add('Park: ${job.parkingAvailable}');
+    }
+    if (job.materialProvidedBy != null) {
+      lines.add('Malzeme: ${job.materialProvidedBy}');
+    }
+
+    final site = job.siteConditions;
+    if (site != null) {
+      for (final entry in site.entries) {
+        if (entry.value == null || entry.value.toString().trim().isEmpty) continue;
+        if (['floor', 'elevatorAvailable', 'parkingAvailable', 'propertyType']
+            .contains(entry.key)) {
+          continue;
+        }
+        lines.add('${entry.key}: ${entry.value}');
+      }
+    }
+
+    final answers = job.answers;
+    if (answers != null) {
+      for (final entry in answers.entries) {
+        if (entry.key == 'serviceType' ||
+            entry.key == 'urgency' ||
+            entry.key == 'preferredDateType' ||
+            entry.key == 'preferredTimeRange') {
+          continue;
+        }
+        if (entry.value == null || entry.value.toString().trim().isEmpty) continue;
+        lines.add('${entry.key}: ${entry.value}');
+      }
+    }
+
+    if (lines.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'İş detayları',
+          style: textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: colorScheme.onBackground,
+          ),
+        ),
+        SizedBox(height: 8.h),
+        ...lines.map(
+          (line) => Padding(
+            padding: EdgeInsets.only(bottom: 6.h),
+            child: Text(
+              line,
+              style: TextStyle(color: colorScheme.onBackground.withOpacity(0.9), height: 1.35),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMediaGallery(BuildContext context, JobCard job) {
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final items = job.mediaItems;
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Fotoğraf / Video (${items.length})',
+          style: textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: colorScheme.onBackground,
+          ),
+        ),
+        SizedBox(height: 12.h),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: items.map((item) {
+            final url = item['url'] as String? ?? '';
+            final type = item['type'] as String? ?? 'image';
+            final isVideo = type == 'video';
+            return InkWell(
+              onTap: () => _openMedia(context, url: url, isVideo: isVideo),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 92,
+                height: 92,
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceOlive,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.35)),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(11),
+                  child: isVideo
+                      ? const Center(
+                          child: Icon(Icons.play_circle_outline, color: AppTheme.accentMustard, size: 36),
+                        )
+                      : CachedNetworkImage(
+                          imageUrl: url,
+                          fit: BoxFit.cover,
+                          placeholder: (_, __) => const Center(
+                            child: SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
+                          errorWidget: (_, __, ___) => const Icon(Icons.broken_image_outlined),
+                        ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openMedia(
+    BuildContext context, {
+    required String url,
+    required bool isVideo,
+  }) async {
+    if (url.isEmpty) return;
+    if (isVideo) {
+      final uri = Uri.parse(url);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+      return;
+    }
+
+    if (!context.mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: const EdgeInsets.all(16),
+        child: Stack(
+          children: [
+            InteractiveViewer(
+              child: CachedNetworkImage(imageUrl: url, fit: BoxFit.contain),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: IconButton(
+                onPressed: () => Navigator.pop(ctx),
+                icon: const Icon(Icons.close, color: Colors.white),
+              ),
+            ),
+          ],
         ),
       ),
     );

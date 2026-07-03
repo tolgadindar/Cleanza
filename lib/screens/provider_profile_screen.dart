@@ -8,7 +8,6 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../utils/feedback_utils.dart';
-import 'role_selection_screen.dart'; // Çıkış sonrası seçim
 import 'profile_screen.dart'; // Ortak sayfalar (Address, Notification vs.)
 import 'provider_reviews_screen.dart'; // Yorum Sayfası
 import 'tax_settings_screen.dart'; // YENİ: Vergi Ayarları Ekranı
@@ -18,6 +17,7 @@ import 'provider_portfolio_screen.dart'; // Portfolyo Yönetimi
 import 'contract_screen.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
+import '../core/auth/auth_session_service.dart';
 import '../core/theme/app_theme.dart';
 
 class ProviderProfileScreen extends ConsumerWidget {
@@ -294,13 +294,10 @@ class ProviderProfileScreen extends ConsumerWidget {
 
             // Çıkış Yap
             ListTile(
-              onTap: () {
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(builder: (context) => const RoleSelectionScreen()),
-                  (route) => false,
-                );
-              },
+              onTap: () => AuthSessionService.confirmSignOut(
+                context: context,
+                ref: ref,
+              ),
               contentPadding: EdgeInsets.zero,
               leading: Container(
                 padding: EdgeInsets.all(10.w),

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../features/auth/controller/auth_provider.dart';
+import '../core/firebase/auth_session_cleanup.dart';
+import '../core/auth/app_mode.dart';
 import '../core/routing/post_login_route_resolver.dart';
 import '../core/routing/staff_routing.dart';
-import '../features/auth/controller/auth_provider.dart';
 import '../models/user_model.dart';
 import 'onboarding_screen.dart';
 
@@ -15,6 +17,7 @@ class AuthWrapper extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authAsync = ref.watch(currentUserProvider);
+    final selectedMode = ref.watch(selectedAppModeProvider);
 
     return authAsync.when(
       data: (authUser) {
@@ -41,7 +44,7 @@ class AuthWrapper extends ConsumerWidget {
 
             final userAsync = ref.watch(currentUserModelProvider);
             return userAsync.when(
-              data: (userModel) => _buildUserHome(userModel, resolution),
+              data: (userModel) => _buildUserHome(userModel, resolution, selectedMode),
               loading: () => const _LoadingScaffold(),
               error: (error, _) => _ErrorScaffold(error: error),
             );
@@ -55,10 +58,15 @@ class AuthWrapper extends ConsumerWidget {
     );
   }
 
-  Widget _buildUserHome(UserModel? userModel, StaffRouteResolution staffResolution) {
+  Widget _buildUserHome(
+    UserModel? userModel,
+    StaffRouteResolution staffResolution,
+    AppUserMode? selectedMode,
+  ) {
     final decision = PostLoginRouteResolver.resolveNonStaffRoute(
       userModel,
       staffResolution: staffResolution,
+      selectedMode: selectedMode,
     );
     decision.logDebug(source: 'AuthWrapper');
     return PostLoginRouteResolver.buildHomeWidget(decision);
@@ -76,13 +84,13 @@ class _LoadingScaffold extends StatelessWidget {
   }
 }
 
-class _ErrorScaffold extends StatelessWidget {
+class _ErrorScaffold extends ConsumerWidget {
   const _ErrorScaffold({required this.error});
 
   final Object error;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       body: Center(
         child: Column(
@@ -94,6 +102,7 @@ class _ErrorScaffold extends StatelessWidget {
             SizedBox(height: 16.h),
             ElevatedButton(
               onPressed: () {
+                AuthSessionCleanup.afterSignOut(ref);
                 Navigator.of(context).pushReplacement(
                   MaterialPageRoute(builder: (_) => const OnboardingScreen()),
                 );

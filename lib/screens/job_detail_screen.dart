@@ -665,6 +665,7 @@ class JobDetailScreen extends ConsumerWidget {
                                  offerId: offer['id'] as String,
                                  jobId: job.id,
                                  providerId: providerId,
+                                 paymentReceived: true,
                                );
 
                            ref.invalidate(jobByIdProvider(job.id));

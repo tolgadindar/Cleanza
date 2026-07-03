@@ -1,0 +1,522 @@
+import 'models/job_intake_models.dart';
+
+/// Static job intake configuration — always available without Firestore.
+class JobIntakeConfig {
+  JobIntakeConfig._();
+
+  static const List<String> mainCategoryLabels = [
+    'Temizlik',
+    'Su Tesisatı',
+    'Elektrik',
+    'Boya/Badana',
+    'Montaj',
+    'Tadilat',
+    'Beyaz Eşya',
+    'Kombi ve Klima',
+    'Peyzaj',
+    'Kapı/Pencere',
+  ];
+
+  static JobIntakeCategoryConfig resolveCategory(String rawName) {
+    final normalized = _normalize(rawName);
+    for (final config in _all) {
+      if (_normalize(config.label) == normalized) return config;
+      if (config.id == normalized.replaceAll(' ', '_')) return config;
+    }
+    return _genericFallback(rawName);
+  }
+
+  static String _normalize(String value) =>
+      value.toLowerCase().replaceAll(' ', '').replaceAll('/', '').replaceAll('ı', 'i').replaceAll('ş', 's').replaceAll('ğ', 'g').replaceAll('ü', 'u').replaceAll('ö', 'o').replaceAll('ç', 'c');
+
+  static JobIntakeCategoryConfig _genericFallback(String label) {
+    return JobIntakeCategoryConfig(
+      id: 'generic',
+      label: label,
+      icon: 'handyman_outlined',
+      serviceTypes: const ['Arıza', 'Onarım', 'Montaj', 'Diğer'],
+      questions: const [
+        IntakeQuestion(
+          id: 'issue_scope',
+          label: 'İşin kapsamını kısaca belirtin',
+          type: IntakeQuestionType.text,
+          placeholder: 'Ne yapılması gerekiyor?',
+        ),
+      ],
+      photosRecommended: true,
+    );
+  }
+
+  static List<JobIntakeCategoryConfig> get all => List.unmodifiable(_all);
+
+  static const _yesNo = [
+    IntakeOption(id: 'yes', label: 'Evet'),
+    IntakeOption(id: 'no', label: 'Hayır'),
+  ];
+
+  static const _materialBy = [
+    IntakeOption(id: 'provider', label: 'Usta getirsin'),
+    IntakeOption(id: 'customer', label: 'Müşteri temin edecek'),
+    IntakeOption(id: 'unsure', label: 'Emin değilim'),
+  ];
+
+  static final List<JobIntakeCategoryConfig> _all = [
+    JobIntakeCategoryConfig(
+      id: 'temizlik',
+      label: 'Temizlik',
+      icon: 'cleaning_services_outlined',
+      serviceTypes: const [
+        'Ev Temizliği',
+        'Ofis Temizliği',
+        'Boş Ev Temizliği',
+        'Taşınma Öncesi / Sonrası Temizlik',
+        'İnşaat Sonrası Temizlik',
+        'Koltuk / Yatak Temizliği',
+        'Cam Temizliği',
+        'Merdiven / Apartman Temizliği',
+        'Halı / Kilim Temizliği',
+        'Diğer',
+      ],
+      questions: const [
+        IntakeQuestion(id: 'area_sqm', label: 'Alan büyüklüğü kaç m²?', type: IntakeQuestionType.number, placeholder: 'Örn: 90'),
+        IntakeQuestion(id: 'room_count', label: 'Kaç oda?', type: IntakeQuestionType.number, placeholder: 'Örn: 3'),
+        IntakeQuestion(id: 'bathroom_count', label: 'Kaç banyo / WC?', type: IntakeQuestionType.number, placeholder: 'Örn: 1'),
+        IntakeQuestion(
+          id: 'furnished_state',
+          label: 'Ev/alan eşyalı mı boş mu?',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'furnished', label: 'Eşyalı'),
+            IntakeOption(id: 'empty', label: 'Boş'),
+            IntakeOption(id: 'partial', label: 'Kısmen eşyalı'),
+          ],
+        ),
+        IntakeQuestion(
+          id: 'dirt_level',
+          label: 'Kir durumu nasıl?',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'light', label: 'Hafif'),
+            IntakeOption(id: 'medium', label: 'Orta'),
+            IntakeOption(id: 'heavy', label: 'Ağır'),
+            IntakeOption(id: 'post_construction', label: 'İnşaat sonrası'),
+          ],
+        ),
+        IntakeQuestion(id: 'has_pets', label: 'Evcil hayvan var mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'cleaning_material', label: 'Temizlik malzemesi kimden?', type: IntakeQuestionType.singleChoice, options: _materialBy),
+        IntakeQuestion(id: 'include_windows', label: 'Cam temizliği dahil mi?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'include_balcony', label: 'Balkon dahil mi?', type: IntakeQuestionType.yesNo, options: _yesNo),
+      ],
+      photosRecommended: true,
+    ),
+    JobIntakeCategoryConfig(
+      id: 'plumbing',
+      label: 'Su Tesisatı',
+      icon: 'plumbing_outlined',
+      serviceTypes: const [
+        'Su Kaçağı',
+        'Tıkanıklık Açma',
+        'Musluk / Batarya Değişimi',
+        'Klozet / Rezervuar Arızası',
+        'Lavabo / Duşakabin Gideri',
+        'Kombi / Petek Tesisatı',
+        'Boru Değişimi',
+        'Komple Tesisat Yenileme',
+        'Su Arıtma / Filtre Montajı',
+        'Diğer',
+      ],
+      questions: const [
+        IntakeQuestion(
+          id: 'issue_location',
+          label: 'Arıza nerede?',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'kitchen', label: 'Mutfak'),
+            IntakeOption(id: 'bathroom', label: 'Banyo'),
+            IntakeOption(id: 'toilet', label: 'Tuvalet'),
+            IntakeOption(id: 'balcony', label: 'Balkon'),
+            IntakeOption(id: 'boiler', label: 'Kombi alanı'),
+            IntakeOption(id: 'garden', label: 'Bahçe'),
+            IntakeOption(id: 'other', label: 'Diğer'),
+          ],
+        ),
+        IntakeQuestion(
+          id: 'issue_type',
+          label: 'Sorun tipi nedir?',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'leak', label: 'Su akıtıyor'),
+            IntakeOption(id: 'clog', label: 'Tıkanıklık var'),
+            IntakeOption(id: 'smell', label: 'Koku var'),
+            IntakeOption(id: 'no_water', label: 'Su gelmiyor'),
+            IntakeOption(id: 'low_pressure', label: 'Basınç düşük'),
+            IntakeOption(id: 'downstairs_leak', label: 'Alt kata sızıyor'),
+            IntakeOption(id: 'other', label: 'Diğer'),
+          ],
+        ),
+        IntakeQuestion(id: 'water_can_be_shut', label: 'Su kesilebilir mi?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(
+          id: 'wall_break_ok',
+          label: 'Duvar/kırma ihtimali var mı?',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'ok', label: 'Olabilir'),
+            IntakeOption(id: 'no', label: 'İstemiyorum'),
+            IntakeOption(id: 'unsure', label: 'Emin değilim'),
+          ],
+        ),
+        IntakeQuestion(id: 'issue_duration', label: 'Sorun ne zamandır var?', type: IntakeQuestionType.text, placeholder: 'Örn: 2 gündür'),
+        IntakeQuestion(id: 'neighbor_damage', label: 'Alt kata veya komşuya zarar var mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'parts_ready', label: 'Parça/malzeme hazır mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+      ],
+      photosRequired: true,
+    ),
+    JobIntakeCategoryConfig(
+      id: 'electric',
+      label: 'Elektrik',
+      icon: 'bolt_outlined',
+      serviceTypes: const [
+        'Arıza',
+        'Onarım',
+        'Montaj',
+        'Pano Yenileme / Güç Artışı',
+        'Komple Tesisat Yenileme',
+        'Aydınlatma',
+        'Priz / Anahtar',
+        'Sigorta / Kaçak Akım',
+        'Diğer',
+      ],
+      questions: const [
+        IntakeQuestion(
+          id: 'issue_location',
+          label: 'Sorun/iş nerede?',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'living', label: 'Salon'),
+            IntakeOption(id: 'kitchen', label: 'Mutfak'),
+            IntakeOption(id: 'bathroom', label: 'Banyo'),
+            IntakeOption(id: 'room', label: 'Oda'),
+            IntakeOption(id: 'panel', label: 'Pano'),
+            IntakeOption(id: 'common', label: 'Apartman ortak alanı'),
+            IntakeOption(id: 'shop', label: 'Dükkan'),
+            IntakeOption(id: 'other', label: 'Diğer'),
+          ],
+        ),
+        IntakeQuestion(
+          id: 'power_state',
+          label: 'Elektrik şu an çalışıyor mu?',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'none', label: 'Tamamen yok'),
+            IntakeOption(id: 'partial', label: 'Kısmen var'),
+            IntakeOption(id: 'breaker', label: 'Sigorta atıyor'),
+            IntakeOption(id: 'install_only', label: 'Sadece montaj'),
+          ],
+        ),
+        IntakeQuestion(id: 'work_count', label: 'Kaç adet işlem yapılacak?', type: IntakeQuestionType.number, placeholder: 'Örn: 2'),
+        IntakeQuestion(id: 'wiring_ready', label: 'Mevcut kablo/tesisat hazır mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'panel_work', label: 'Pano/sigorta ile işlem var mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(
+          id: 'high_risk',
+          label: 'Yüksek riskli durum var mı?',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'smell_smoke', label: 'Koku/duman var'),
+            IntakeOption(id: 'spark', label: 'Kıvılcım var'),
+            IntakeOption(id: 'breaker_trip', label: 'Sigorta sürekli atıyor'),
+            IntakeOption(id: 'none', label: 'Yok'),
+          ],
+        ),
+        IntakeQuestion(id: 'parts_ready', label: 'Malzeme hazır mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+      ],
+      photosRequired: true,
+    ),
+    JobIntakeCategoryConfig(
+      id: 'painting',
+      label: 'Boya/Badana',
+      icon: 'format_paint_outlined',
+      serviceTypes: const [
+        'İç Cephe Boya',
+        'Dış Cephe Boya',
+        'Tek Oda Boya',
+        'Tavan Boya',
+        'Kapı / Pencere Boya',
+        'Alçı / Sıva Tamiri',
+        'Rutubet / Küf Onarımı',
+        'Duvar Kağıdı',
+        'Dekoratif Boya',
+        'Diğer',
+      ],
+      questions: const [
+        IntakeQuestion(id: 'paint_area_sqm', label: 'Boyanacak alan kaç m²?', type: IntakeQuestionType.number),
+        IntakeQuestion(id: 'room_count', label: 'Kaç oda boyanacak?', type: IntakeQuestionType.number),
+        IntakeQuestion(id: 'include_ceiling', label: 'Tavan dahil mi?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(
+          id: 'furnished_state',
+          label: 'Eşyalı mı boş mu?',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'furnished', label: 'Eşyalı'),
+            IntakeOption(id: 'empty', label: 'Boş'),
+            IntakeOption(id: 'partial', label: 'Kısmen eşyalı'),
+          ],
+        ),
+        IntakeQuestion(
+          id: 'wall_condition',
+          label: 'Duvar durumu nasıl?',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'clean', label: 'Temiz'),
+            IntakeOption(id: 'cracks', label: 'Delik-çatlak var'),
+            IntakeOption(id: 'moisture', label: 'Rutubet var'),
+            IntakeOption(id: 'peeling', label: 'Kabarma var'),
+            IntakeOption(id: 'bad_paint', label: 'Eski boya kötü'),
+          ],
+        ),
+        IntakeQuestion(id: 'color_known', label: 'Renk belli mi?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'paint_material', label: 'Boya/malzeme kimden?', type: IntakeQuestionType.singleChoice, options: _materialBy),
+        IntakeQuestion(id: 'remote_quote_ok', label: 'Usta alanı görmeden teklif verebilir mi?', type: IntakeQuestionType.yesNo, options: _yesNo),
+      ],
+      photosRecommended: true,
+    ),
+    JobIntakeCategoryConfig(
+      id: 'montaj',
+      label: 'Montaj',
+      icon: 'handyman_outlined',
+      serviceTypes: const [
+        'Avize / Aydınlatma Montajı',
+        'TV Ünitesi / Televizyon Montajı',
+        'Raf / Dolap Montajı',
+        'Perde / Korniş Montajı',
+        'Mobilya Montajı',
+        'Banyo Aksesuarı Montajı',
+        'Beyaz Eşya Bağlantı Montajı',
+        'Spor Aleti / Ürün Montajı',
+        'Diğer',
+      ],
+      questions: const [
+        IntakeQuestion(id: 'item_description', label: 'Ne monte edilecek?', type: IntakeQuestionType.text),
+        IntakeQuestion(id: 'item_count', label: 'Kaç adet?', type: IntakeQuestionType.number),
+        IntakeQuestion(
+          id: 'wall_type',
+          label: 'Duvar tipi nedir?',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'concrete', label: 'Beton'),
+            IntakeOption(id: 'brick', label: 'Tuğla'),
+            IntakeOption(id: 'drywall', label: 'Alçıpan'),
+            IntakeOption(id: 'tile', label: 'Fayans'),
+            IntakeOption(id: 'unknown', label: 'Bilmiyorum'),
+          ],
+        ),
+        IntakeQuestion(id: 'product_ready', label: 'Ürün hazır mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'mounting_hardware', label: 'Montaj aparatı/vida mevcut mu?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'drilling_needed', label: 'Matkap/delik açma gerekiyor mu?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'carrying_needed', label: 'Taşıma gerekiyor mu?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'heavy_item', label: 'Ürün ağır mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+      ],
+      photosRecommended: true,
+    ),
+    JobIntakeCategoryConfig(
+      id: 'renovation',
+      label: 'Tadilat',
+      icon: 'construction_outlined',
+      serviceTypes: const [
+        'Küçük Tamirat',
+        'Banyo Tadilatı',
+        'Mutfak Tadilatı',
+        'Fayans / Seramik',
+        'Alçıpan',
+        'Zemin / Parke',
+        'Duvar Kırma / Örme',
+        'Kapı / Pencere Revizyonu',
+        'Komple Tadilat',
+        'Diğer',
+      ],
+      questions: const [
+        IntakeQuestion(id: 'renovation_area', label: 'Tadilat alanı neresi?', type: IntakeQuestionType.text),
+        IntakeQuestion(id: 'area_sqm', label: 'Tahmini alan kaç m²?', type: IntakeQuestionType.number),
+        IntakeQuestion(id: 'demolition', label: 'Kırma/dökme olacak mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'debris', label: 'Moloz çıkacak mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'material_by', label: 'Malzeme kimden?', type: IntakeQuestionType.singleChoice, options: _materialBy),
+        IntakeQuestion(id: 'site_visit_needed', label: 'Keşif gerekli mi?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'occupied', label: 'Ev/iş yeri kullanımda mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'work_hours_limit', label: 'Çalışma saat sınırlaması var mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'hoa_permission', label: 'Komşu/site yönetimi izni gerekiyor mu?', type: IntakeQuestionType.yesNo, options: _yesNo),
+      ],
+      photosRequired: true,
+    ),
+    JobIntakeCategoryConfig(
+      id: 'white_goods',
+      label: 'Beyaz Eşya',
+      icon: 'kitchen_outlined',
+      serviceTypes: const [
+        'Çamaşır Makinesi',
+        'Bulaşık Makinesi',
+        'Buzdolabı',
+        'Fırın / Ocak',
+        'Davlumbaz',
+        'Kurutma Makinesi',
+        'Ankastre Montaj',
+        'Arıza Tespiti',
+        'Diğer',
+      ],
+      questions: const [
+        IntakeQuestion(id: 'brand_model', label: 'Marka/model biliyor musun?', type: IntakeQuestionType.text, placeholder: 'Örn: Arçelik 9103'),
+        IntakeQuestion(
+          id: 'issue_type',
+          label: 'Sorun tipi nedir?',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'not_working', label: 'Çalışmıyor'),
+            IntakeOption(id: 'leak', label: 'Su akıtıyor'),
+            IntakeOption(id: 'noise', label: 'Ses yapıyor'),
+            IntakeOption(id: 'no_power', label: 'Elektrik almıyor'),
+            IntakeOption(id: 'no_heat', label: 'Isıtmıyor'),
+            IntakeOption(id: 'no_cool', label: 'Soğutmuyor'),
+            IntakeOption(id: 'install', label: 'Montaj'),
+          ],
+        ),
+        IntakeQuestion(id: 'warranty', label: 'Garanti devam ediyor mu?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'installed', label: 'Cihaz yerine takılı mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'connections_ready', label: 'Su/elektrik bağlantısı hazır mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'parts_change_ok', label: 'Parça değişimi olabilir mi?', type: IntakeQuestionType.yesNo, options: _yesNo),
+      ],
+      photosRecommended: true,
+    ),
+    JobIntakeCategoryConfig(
+      id: 'hvac',
+      label: 'Kombi ve Klima',
+      icon: 'ac_unit_outlined',
+      serviceTypes: const [
+        'Kombi Bakımı',
+        'Kombi Arızası',
+        'Petek Temizliği',
+        'Klima Bakımı',
+        'Klima Montaj',
+        'Klima Demontaj',
+        'Klima Gaz / Performans Sorunu',
+        'Termostat / Kumanda Sorunu',
+        'Diğer',
+      ],
+      questions: const [
+        IntakeQuestion(
+          id: 'device_type',
+          label: 'Cihaz tipi',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'boiler', label: 'Kombi'),
+            IntakeOption(id: 'ac', label: 'Klima'),
+            IntakeOption(id: 'radiator', label: 'Petek'),
+            IntakeOption(id: 'other', label: 'Diğer'),
+          ],
+        ),
+        IntakeQuestion(id: 'brand_model', label: 'Marka/model', type: IntakeQuestionType.text),
+        IntakeQuestion(
+          id: 'issue_type',
+          label: 'Sorun tipi nedir?',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'no_heat', label: 'Isıtmıyor'),
+            IntakeOption(id: 'no_cool', label: 'Soğutmuyor'),
+            IntakeOption(id: 'leak', label: 'Su akıtıyor'),
+            IntakeOption(id: 'noise', label: 'Ses yapıyor'),
+            IntakeOption(id: 'error_code', label: 'Hata kodu var'),
+            IntakeOption(id: 'maintenance', label: 'Bakım istiyorum'),
+            IntakeOption(id: 'install', label: 'Montaj'),
+          ],
+        ),
+        IntakeQuestion(id: 'error_code_text', label: 'Hata kodu varsa yaz', type: IntakeQuestionType.text, required: false),
+        IntakeQuestion(id: 'device_accessible', label: 'Cihaz erişilebilir yerde mi?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'outdoor_access', label: 'Dış ünite erişimi kolay mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'lift_needed', label: 'Merdiven/vinç gerekebilir mi?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'gas_flue_work', label: 'Baca/gaz hattı işlemi var mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+      ],
+      photosRequired: true,
+    ),
+    JobIntakeCategoryConfig(
+      id: 'landscape',
+      label: 'Peyzaj',
+      icon: 'grass_outlined',
+      serviceTypes: const [
+        'Bahçe Bakımı',
+        'Çim Biçme',
+        'Ağaç Budama',
+        'Bitki Dikimi',
+        'Sulama Sistemi',
+        'Toprak / Düzenleme',
+        'Peyzaj Tasarım',
+        'Bahçe Temizliği',
+        'Diğer',
+      ],
+      questions: const [
+        IntakeQuestion(id: 'area_sqm', label: 'Alan kaç m²?', type: IntakeQuestionType.number),
+        IntakeQuestion(id: 'garden_type', label: 'Bahçe/site/müstakil alan mı?', type: IntakeQuestionType.text),
+        IntakeQuestion(id: 'work_type_detail', label: 'İş tipi nedir?', type: IntakeQuestionType.text),
+        IntakeQuestion(id: 'waste_removal', label: 'Atık/çöp çıkacak mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'utilities', label: 'Sulama veya elektrik bağlantısı var mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'vehicle_access', label: 'Araç girişi mümkün mü?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'material_by', label: 'Malzeme/bitki kimden?', type: IntakeQuestionType.singleChoice, options: _materialBy),
+      ],
+      photosRecommended: true,
+    ),
+    JobIntakeCategoryConfig(
+      id: 'door_window',
+      label: 'Kapı/Pencere',
+      icon: 'window_outlined',
+      serviceTypes: const [
+        'Kapı Tamiri',
+        'Kapı Kilidi / Göbek Değişimi',
+        'Pencere Tamiri',
+        'PVC Ayarı',
+        'Sineklik',
+        'Cam Değişimi',
+        'Kapı/Pencere Montaj',
+        'Menteşe / Kol / Aksesuar',
+        'Diğer',
+      ],
+      questions: const [
+        IntakeQuestion(
+          id: 'item_type',
+          label: 'Kapı mı pencere mi?',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'door', label: 'Kapı'),
+            IntakeOption(id: 'window', label: 'Pencere'),
+            IntakeOption(id: 'both', label: 'Her ikisi'),
+          ],
+        ),
+        IntakeQuestion(
+          id: 'material_type',
+          label: 'Malzeme tipi',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'wood', label: 'Ahşap'),
+            IntakeOption(id: 'pvc', label: 'PVC'),
+            IntakeOption(id: 'aluminum', label: 'Alüminyum'),
+            IntakeOption(id: 'steel', label: 'Çelik kapı'),
+            IntakeOption(id: 'glass', label: 'Cam'),
+            IntakeOption(id: 'unknown', label: 'Bilmiyorum'),
+          ],
+        ),
+        IntakeQuestion(
+          id: 'issue_type',
+          label: 'Sorun tipi',
+          type: IntakeQuestionType.singleChoice,
+          options: [
+            IntakeOption(id: 'wont_close', label: 'Kapanmıyor'),
+            IntakeOption(id: 'wont_open', label: 'Açılmıyor'),
+            IntakeOption(id: 'broken', label: 'Kırık'),
+            IntakeOption(id: 'lock', label: 'Kilit arızalı'),
+            IntakeOption(id: 'adjust', label: 'Ayar gerekiyor'),
+            IntakeOption(id: 'install', label: 'Montaj'),
+          ],
+        ),
+        IntakeQuestion(id: 'size_known', label: 'Ölçü biliyor musun?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'security_issue', label: 'Acil güvenlik sorunu var mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+        IntakeQuestion(id: 'parts_ready', label: 'Parça/malzeme hazır mı?', type: IntakeQuestionType.yesNo, options: _yesNo),
+      ],
+      photosRequired: true,
+    ),
+  ];
+}

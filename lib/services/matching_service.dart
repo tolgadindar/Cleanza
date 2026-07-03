@@ -11,10 +11,25 @@ import '../models/user_model.dart';
 class MatchingService {
   const MatchingService();
 
+  static String normalizeCategory(String value) =>
+      value.trim().toLowerCase();
+
+  static bool categoryMatches(UserModel provider, JobCard job) {
+    final jobCategory = normalizeCategory(job.category);
+    if (jobCategory.isEmpty) return false;
+
+    final providerCategories = <String>{
+      ...?(provider.serviceCategories?.map(normalizeCategory)),
+      if (provider.primaryCategory != null)
+        normalizeCategory(provider.primaryCategory!),
+    }..removeWhere((value) => value.isEmpty);
+
+    return providerCategories.contains(jobCategory);
+  }
+
+  /// Acil iş: yalnızca gerçek acil bayraklar. JobType.ariza normal onarım işleridir.
   bool isEmergencyJob(JobCard job) {
-    return job.isUrgent ||
-        job.jobType == JobType.ariza ||
-        job.urgency == JobUrgency.hemen;
+    return job.isUrgent || job.urgency == JobUrgency.hemen;
   }
 
   bool isDiscoveryJob(JobCard job) {
@@ -27,25 +42,48 @@ class MatchingService {
 
   /// Onaylı usta + kategori + bölge + iş türü izinleri.
   bool canProviderMatchJob(UserModel provider, JobCard job) {
-    if (!provider.isApprovedProvider) return false;
+    return explainProviderJobMismatch(provider, job) == null;
+  }
 
-    if (provider.serviceCategories == null ||
-        provider.serviceCategories!.isEmpty ||
-        !provider.serviceCategories!.contains(job.category)) {
-      return false;
+  /// Returns null when provider can see/bid on the job; otherwise human-readable reason.
+  String? explainProviderJobMismatch(UserModel provider, JobCard job) {
+    if (!provider.isApprovedProvider) {
+      return 'provider not approved (providerStatus=${provider.providerStatus}, isProviderApproved=${provider.isProviderApproved})';
+    }
+
+    if (!provider.resolvedCanBid) {
+      return 'provider canBid is false';
+    }
+
+    if (!job.isOpenForOffers) {
+      return 'job is not open for offers (status=${job.status.name}, offerStatus=${job.offerStatus})';
+    }
+
+    if (!categoryMatches(provider, job)) {
+      return 'category mismatch (job=${job.category}, provider categories=${provider.serviceCategories}, primary=${provider.primaryCategory})';
+    }
+
+    if (provider.serviceCity == null || provider.serviceCity!.trim().isEmpty) {
+      return 'provider serviceCity not configured';
     }
 
     if (!provider.servesJobLocation(city: job.city, district: job.district)) {
-      return false;
+      return 'location mismatch (job city=${job.city} district=${job.district}, provider city=${provider.serviceCity} districts=${provider.serviceDistricts})';
     }
 
-    if (isEmergencyJob(job)) {
-      return provider.resolvedCanReceiveEmergencyJobs;
+    if (isEmergencyJob(job) && !provider.resolvedCanReceiveEmergencyJobs) {
+      return 'emergency job requires canReceiveEmergencyJobs';
     }
-    if (isDiscoveryJob(job)) {
-      return provider.resolvedCanDoDiscovery;
+    if (isDiscoveryJob(job) && !provider.resolvedCanDoDiscovery) {
+      return 'discovery job requires canDoDiscovery';
     }
-    return provider.resolvedCanBid && provider.resolvedCanReceiveScheduledJobs;
+    if (!isEmergencyJob(job) &&
+        !isDiscoveryJob(job) &&
+        (!provider.resolvedCanBid || !provider.resolvedCanReceiveScheduledJobs)) {
+      return 'scheduled job requires canBid and canReceiveScheduledJobs';
+    }
+
+    return null;
   }
 
   double scoreProvider({
@@ -90,9 +128,9 @@ class MatchingService {
 
   double _branchScore(UserModel provider, JobCard job) {
     if (provider.serviceCategories == null || provider.serviceCategories!.isEmpty) {
-      return 0.5; // veri yoksa orta değer
+      return 0.5;
     }
-    final matchesCategory = provider.serviceCategories!.contains(job.category);
+    final matchesCategory = categoryMatches(provider, job);
     final matchesSub = provider.subSkills?.any((s) => s == job.subCategory) ?? false;
     return (matchesCategory ? 0.7 : 0.2) + (matchesSub ? 0.3 : 0);
   }
@@ -126,7 +164,6 @@ class MatchingService {
 
   double _qualityScore(UserModel provider) {
     final rating = provider.rating ?? 4.0;
-    // 1-5 arası rating'i 0-1 aralığına getir
     return (rating / 5).clamp(0.0, 1.0);
   }
 }

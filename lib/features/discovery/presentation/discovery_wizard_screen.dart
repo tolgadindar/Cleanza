@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../../../../core/layout/customer_flow_layout.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../providers/discovery_provider.dart';
 import '../widgets/dynamic_question_widget.dart';
@@ -93,16 +94,14 @@ class _DiscoveryWizardScreenState extends ConsumerState<DiscoveryWizardScreen> {
                 ),
 
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.all(20.w),
+                  child: CustomerFlowContent(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Adım Başlığı
                         Text(
                           state.form!.steps[state.currentStepIndex].title,
                           style: TextStyle(
-                            fontSize: 24.sp,
+                            fontSize: CustomerFlowLayout.titleFontSize(context),
                             fontWeight: FontWeight.bold,
                             color: AppTheme.primaryOlive,
                           ),
@@ -112,22 +111,21 @@ class _DiscoveryWizardScreenState extends ConsumerState<DiscoveryWizardScreen> {
                                 .steps[state.currentStepIndex]
                                 .description !=
                             null) ...[
-                          SizedBox(height: 8.h),
+                          SizedBox(height: CustomerFlowLayout.isWide(context) ? 8 : 8.h),
                           Text(
                             state
                                 .form!
                                 .steps[state.currentStepIndex]
                                 .description!,
                             style: TextStyle(
-                              fontSize: 14.sp,
+                              fontSize: CustomerFlowLayout.subtitleFontSize(context),
                               color: Colors.grey.shade600,
                             ),
                           ),
                         ],
 
-                        SizedBox(height: 32.h),
+                        SizedBox(height: CustomerFlowLayout.isWide(context) ? 24 : 24.h),
 
-                        // Soru (tek tek gösterim)
                         Builder(
                           builder: (context) {
                             final currentStep =
@@ -158,97 +156,15 @@ class _DiscoveryWizardScreenState extends ConsumerState<DiscoveryWizardScreen> {
                   ),
                 ),
 
-                // Alt Bar (Butonlar)
-                Container(
-                  padding: EdgeInsets.all(20.w),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
-                        blurRadius: 10,
-                        offset: const Offset(0, -5),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      // Geri Butonu
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () {
-                            _goToPreviousQuestionOrStep(state, notifier);
-                          },
-                          style: OutlinedButton.styleFrom(
-                            padding: EdgeInsets.symmetric(vertical: 16.h),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12.r),
-                            ),
-                            side: BorderSide(
-                              color: AppTheme.primaryOlive,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.arrow_back_ios,
-                                size: 18.sp,
-                                color: AppTheme.primaryOlive,
-                              ),
-                              SizedBox(width: 8.w),
-                              Text(
-                                "Geri",
-                                style: TextStyle(
-                                  fontSize: 16.sp,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppTheme.primaryOlive,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: 12.w),
-                      // Devam Et Butonu
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: _canProceedCurrentQuestion(state)
-                              ? () {
-                                  _goToNextQuestionOrStep(state, notifier);
-                                }
-                              : null, // Dolu değilse disable
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.primaryOlive,
-                            padding: EdgeInsets.symmetric(vertical: 16.h),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12.r),
-                            ),
-                            elevation: 0,
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                "Devam Et",
-                                style: TextStyle(
-                                  fontSize: 16.sp,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              SizedBox(width: 8.w),
-                              Icon(
-                                Icons.arrow_forward_ios,
-                                size: 18.sp,
-                                color: Colors.white,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+                CustomerFlowBottomBar(
+                  backgroundColor: Colors.white,
+                  child: CustomerFlowNavButtons(
+                    primaryColor: AppTheme.primaryOlive,
+                    textColor: AppTheme.primaryOlive,
+                    nextTextColor: Colors.white,
+                    nextEnabled: _canProceedCurrentQuestion(state),
+                    onBack: () => _goToPreviousQuestionOrStep(state, notifier),
+                    onNext: () => _goToNextQuestionOrStep(state, notifier),
                   ),
                 ),
               ],

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../../core/firebase/auth_session_cleanup.dart';
 import '../../../services/auth_service.dart';
 import '../../../models/user_model.dart';
 import 'firestore_provider.dart';
@@ -16,18 +17,14 @@ final currentUserProvider = StreamProvider<User?>((ref) {
 });
 
 // Current User Model Provider (UserModel from Firestore - Realtime)
-final currentUserModelProvider = StreamProvider<UserModel?>((ref) {
-  final authState = ref.watch(currentUserProvider);
-  
-  return authState.when(
-    data: (user) {
-      if (user == null) return Stream.value(null);
-      final firestoreService = ref.watch(firestoreServiceProvider);
-      return firestoreService.getUserStream(user.uid);
-    },
-    loading: () => Stream.value(null),
-    error: (_, __) => Stream.value(null),
-  );
+final currentUserModelProvider = StreamProvider.autoDispose<UserModel?>((ref) {
+  final authUser = ref.watch(currentUserProvider).valueOrNull;
+  if (authUser == null) {
+    return Stream.value(null);
+  }
+
+  final firestoreService = ref.watch(firestoreServiceProvider);
+  return firestoreService.getUserStream(authUser.uid);
 });
 
 // Auth Controller - basit metodlar için
@@ -76,16 +73,14 @@ class AuthController {
     }
   }
 
-  // Çıkış işlemi
-  Future<void> signOut() async {
-    try {
-      await _authService.signOut();
-    } catch (e) {
-      rethrow;
+  // Çıkış işlemi — UI should prefer AuthSessionService.confirmAndSignOut.
+  Future<void> signOut({WidgetRef? ref}) async {
+    await _authService.signOut();
+    if (ref != null) {
+      AuthSessionCleanup.afterSignOut(ref);
     }
   }
 
-  // Şifre sıfırlama
   Future<void> resetPassword(String email) async {
     try {
       await _authService.resetPassword(email);
@@ -94,7 +89,6 @@ class AuthController {
     }
   }
 
-  // Kullanıcı bilgilerini güncelle
   Future<void> updateProfile(UserModel userModel) async {
     try {
       await _authService.updateUserProfile(userModel);
@@ -103,10 +97,17 @@ class AuthController {
     }
   }
 
-  // Google ile giriş
-  Future<UserModel?> signInWithGoogle({required String userType}) async {
+  Future<UserModel?> signInWithGoogle({
+    required String userType,
+    bool forceAccountPicker = false,
+    String? registrationPhone,
+  }) async {
     try {
-      return await _authService.signInWithGoogle(userType: userType);
+      return await _authService.signInWithGoogle(
+        userType: userType,
+        forceAccountPicker: forceAccountPicker,
+        registrationPhone: registrationPhone,
+      );
     } catch (e) {
       rethrow;
     }

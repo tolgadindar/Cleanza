@@ -91,6 +91,7 @@ String _jobSearchText(JobCard job, UserModel? customer) {
     job.category,
     job.city,
     job.district,
+    job.fullAddress,
     job.location,
     customer?.displayName,
     customer?.phoneNumber,

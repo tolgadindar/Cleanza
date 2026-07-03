@@ -1,19 +1,22 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/user_model.dart';
 import '../../screens/crm/crm_dashboard_screen.dart';
 import '../../screens/home_screen.dart';
+import '../../screens/mode_selection_screen.dart';
 import '../../screens/onboarding_screen.dart';
 import '../../screens/provider_home_screen.dart';
 import '../../screens/provider_interview_screen.dart';
+import '../auth/app_mode.dart';
 import 'app_routes.dart';
 import 'staff_routing.dart';
 
-/// Non-CRM post-login destinations (widgets use MaterialPageRoute without named routes).
 class PostLoginRoutes {
   PostLoginRoutes._();
 
+  static const modeSelection = 'mode-selection';
   static const providerInterview = 'provider-interview';
   static const providerHome = 'provider-home';
   static const customerHome = 'customer-home';
@@ -22,34 +25,31 @@ class PostLoginRoutes {
   static const login = 'login';
 }
 
-/// Centralized post-login routing decision with debug metadata.
 class PostLoginRouteDecision {
   const PostLoginRouteDecision({
     required this.route,
     required this.reason,
     this.staffResolution,
     this.userModel,
+    this.selectedMode,
   });
 
   final String route;
   final String reason;
   final StaffRouteResolution? staffResolution;
   final UserModel? userModel;
+  final AppUserMode? selectedMode;
 
   bool get isCrmDashboard => route == AppRoutes.crmDashboardRoute;
 
   void logDebug({required String source}) {
     staffResolution?.logDebug(source: source);
+    print('[PostLoginRoute][$source] selectedMode=${selectedMode?.name ?? 'null'}');
     print('[PostLoginRoute][$source] final resolved route: $route');
     print('[PostLoginRoute][$source] reason: $reason');
   }
 }
 
-/// Single source of truth for post-login route priority:
-/// a) active staff admin/agent/owner => /crm/dashboard
-/// b) provider pending/approved/onboarding logic
-/// c) customer home
-/// d) onboarding / role selection fallback
 class PostLoginRouteResolver {
   PostLoginRouteResolver._();
 
@@ -57,12 +57,22 @@ class PostLoginRouteResolver {
     User user, {
     UserModel? userModel,
     StaffRouteResolution? staffResolution,
+    AppUserMode? selectedMode,
   }) async {
     final staff = staffResolution ??
         await StaffRouteResolver.resolveFromServer(
           uid: user.uid,
           email: user.email,
         );
+    print('[AuthRoute] currentUser.uid: ${user.uid}');
+    print('[AuthRoute] currentUser.email: ${user.email ?? 'null'}');
+    print('[AuthRoute] staff doc path: ${staff.staffDocPath} exists: ${staff.staffDocExists}');
+    print('[AuthRoute] staff doc data: ${staff.staffDocData}');
+    print('[AuthRoute] users/${user.uid} loaded in userModel: ${userModel != null}');
+    if (userModel != null) {
+      print('[AuthRoute] user providerStatus=${userModel.providerStatus} isProvider=${userModel.isProvider}');
+      AppModeResolver.logModes(userModel, source: 'resolvePostLoginRoute');
+    }
 
     if (staff.canAccessCrm) {
       return PostLoginRouteDecision(
@@ -77,12 +87,14 @@ class PostLoginRouteResolver {
     return resolveNonStaffRoute(
       userModel,
       staffResolution: staff,
+      selectedMode: selectedMode,
     );
   }
 
   static PostLoginRouteDecision resolveNonStaffRoute(
     UserModel? userModel, {
     StaffRouteResolution? staffResolution,
+    AppUserMode? selectedMode,
   }) {
     if (userModel == null) {
       return PostLoginRouteDecision(
@@ -92,32 +104,59 @@ class PostLoginRouteResolver {
       );
     }
 
-    if (userModel.isProviderRole) {
-      if (userModel.needsProviderInterview) {
-        return PostLoginRouteDecision(
-          route: PostLoginRoutes.providerInterview,
-          reason: 'provider onboarding interview incomplete',
-          staffResolution: staffResolution,
-          userModel: userModel,
-        );
-      }
+    AppModeResolver.logModes(userModel, source: 'resolveNonStaffRoute');
+    final modes = AppModeResolver.availableModes(userModel);
 
-      final pending = userModel.shouldShowProviderPendingScreen;
+    if (modes.length > 1 && selectedMode == null) {
       return PostLoginRouteDecision(
-        route: PostLoginRoutes.providerHome,
-        reason: pending
-            ? 'provider pending review (provider home pending panel)'
-            : 'approved provider home',
+        route: PostLoginRoutes.modeSelection,
+        reason: 'dual customer+provider capability — mode selection required',
         staffResolution: staffResolution,
         userModel: userModel,
       );
     }
 
+    final mode = selectedMode ?? modes.first;
+    return resolveForMode(userModel, mode: mode, staffResolution: staffResolution);
+  }
+
+  static PostLoginRouteDecision resolveForMode(
+    UserModel userModel, {
+    required AppUserMode mode,
+    StaffRouteResolution? staffResolution,
+  }) {
+    if (mode == AppUserMode.customer) {
+      print('[AuthRoute] mode=customer => customer-home');
+      return PostLoginRouteDecision(
+        route: PostLoginRoutes.customerHome,
+        reason: 'customer mode selected',
+        staffResolution: staffResolution,
+        userModel: userModel,
+        selectedMode: mode,
+      );
+    }
+
+    if (userModel.needsProviderInterview) {
+      print('[AuthRoute] mode=provider interview incomplete => provider-interview');
+      return PostLoginRouteDecision(
+        route: PostLoginRoutes.providerInterview,
+        reason: 'provider mode — interview incomplete',
+        staffResolution: staffResolution,
+        userModel: userModel,
+        selectedMode: mode,
+      );
+    }
+
+    final pending = userModel.shouldShowProviderPendingScreen;
+    print('[AuthRoute] mode=provider pending=$pending => provider-home');
     return PostLoginRouteDecision(
-      route: PostLoginRoutes.customerHome,
-      reason: 'customer home',
+      route: PostLoginRoutes.providerHome,
+      reason: pending
+          ? 'provider mode — pending review panel'
+          : 'provider mode — approved home',
       staffResolution: staffResolution,
       userModel: userModel,
+      selectedMode: mode,
     );
   }
 
@@ -125,6 +164,8 @@ class PostLoginRouteResolver {
     switch (decision.route) {
       case AppRoutes.crmDashboardRoute:
         return const CrmDashboardScreen();
+      case PostLoginRoutes.modeSelection:
+        return ModeSelectionScreen(user: decision.userModel!);
       case PostLoginRoutes.providerInterview:
         return ProviderInterviewScreen(user: decision.userModel!);
       case PostLoginRoutes.providerHome:
@@ -144,18 +185,23 @@ class PostLoginRouteResolver {
   ) async {
     if (!context.mounted) return;
 
+    final navigator = Navigator.of(context, rootNavigator: true);
+    debugPrint('[PostLoginRoute] navigateToDecision route=${decision.route}');
+
     switch (decision.route) {
       case AppRoutes.crmDashboardRoute:
-        Navigator.pushNamedAndRemoveUntil(
-          context,
+        await navigator.pushNamedAndRemoveUntil(
           AppRoutes.crmDashboardRoute,
           (_) => false,
         );
         return;
+      case PostLoginRoutes.modeSelection:
+        await navigator.pushNamedAndRemoveUntil('/', (_) => false);
+        return;
       case PostLoginRoutes.providerInterview:
-        Navigator.pushAndRemoveUntil(
-          context,
+        await navigator.pushAndRemoveUntil(
           MaterialPageRoute(
+            settings: const RouteSettings(name: PostLoginRoutes.providerInterview),
             builder: (context) =>
                 ProviderInterviewScreen(user: decision.userModel!),
           ),
@@ -163,30 +209,37 @@ class PostLoginRouteResolver {
         );
         return;
       case PostLoginRoutes.providerHome:
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (context) => const ProviderHomeScreen()),
+        await navigator.pushAndRemoveUntil(
+          MaterialPageRoute(
+            settings: const RouteSettings(name: PostLoginRoutes.providerHome),
+            builder: (context) => const ProviderHomeScreen(),
+          ),
           (_) => false,
         );
         return;
       case PostLoginRoutes.customerHome:
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
+        await navigator.pushAndRemoveUntil(
+          MaterialPageRoute(
+            settings: const RouteSettings(name: PostLoginRoutes.customerHome),
+            builder: (context) => const HomeScreen(),
+          ),
           (_) => false,
         );
         return;
       case PostLoginRoutes.onboarding:
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (context) => const OnboardingScreen()),
+        await navigator.pushAndRemoveUntil(
+          MaterialPageRoute(
+            settings: const RouteSettings(name: PostLoginRoutes.onboarding),
+            builder: (context) => const OnboardingScreen(),
+          ),
           (_) => false,
         );
         return;
       default:
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (context) => const OnboardingScreen()),
+        await navigator.pushAndRemoveUntil(
+          MaterialPageRoute(
+            builder: (context) => const OnboardingScreen(),
+          ),
           (_) => false,
         );
     }

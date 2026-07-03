@@ -40,14 +40,40 @@ enum PaymentStage {
   dispute, // itiraz / keşif süreci
 }
 
+/// Offer lifecycle stored on the job document (`offerStatus` field).
+class JobOfferStatus {
+  JobOfferStatus._();
+
+  static const waitingOffers = 'waiting_offers';
+  static const offersReceived = 'offers_received';
+  static const offerAccepted = 'offer_accepted';
+  static const closed = 'closed';
+}
+
 class JobCard {
   final String id;
   final String customerId; // İşi oluşturan müşteri ID
+  final String? customerName;
   final String? providerId; // İşi alan usta ID (henüz seçilmediyse null)
   final String title;
   final String description;
   final String category; // "Su Tesisatı", "Elektrik", vb.
   final String? subCategory;
+  final String? serviceType;
+  final String? preferredDateType;
+  final String? preferredTimeRange;
+  final String? propertyType;
+  final String? floor;
+  final String? elevatorAvailable;
+  final String? parkingAvailable;
+  final String? buildingAge;
+  final String? materialProvidedBy;
+  final String? invoiceNeeded;
+  final String? addressNote;
+  final String? siteAccessType;
+  final String? photosRequiredStatus;
+  final Map<String, dynamic>? answers;
+  final Map<String, dynamic>? siteConditions;
   final JobStatus status;
   final JobPriority priority;
   final JobType jobType;
@@ -58,6 +84,8 @@ class JobCard {
   final PaymentStage paymentStage;
   final List<String> riskTags; // örn: altKataSu, yanikKokusu, kirmaGerekir, elektrikCarpmaRiski
   final String location; // "Karşıyaka, İzmir"
+  final String? fullAddress;
+  final String? customerPhone;
   final String? city;
   final String? district;
   final String? neighborhood;
@@ -76,19 +104,40 @@ class JobCard {
   final DateTime? scheduledDate; // Planlanan tarih
   final DateTime? completedDate; // Tamamlanma tarihi
   final List<String>? imageUrls; // İş ile ilgili fotoğraflar
+  final List<Map<String, dynamic>>? media;
+  final int? mediaCount;
+  final bool hasMedia;
   final String? customerNote; // Müşteri notu
   final String? providerNote; // Usta notu
   final double? rating; // İş tamamlandıktan sonra verilen puan
   final Map<String, dynamic>? discoveryData; // Keşif formundan gelen yapılandırılmış veri
+  final String offerStatus;
+  final bool addressHiddenUntilPayment;
 
   JobCard({
     required this.id,
     required this.customerId,
+    this.customerName,
     this.providerId,
     required this.title,
     required this.description,
     required this.category,
     this.subCategory,
+    this.serviceType,
+    this.preferredDateType,
+    this.preferredTimeRange,
+    this.propertyType,
+    this.floor,
+    this.elevatorAvailable,
+    this.parkingAvailable,
+    this.buildingAge,
+    this.materialProvidedBy,
+    this.invoiceNeeded,
+    this.addressNote,
+    this.siteAccessType,
+    this.photosRequiredStatus,
+    this.answers,
+    this.siteConditions,
     this.status = JobStatus.pending,
     this.priority = JobPriority.normal,
     this.jobType = JobType.ariza,
@@ -99,6 +148,8 @@ class JobCard {
     this.paymentStage = PaymentStage.cleanzaEscrow,
     this.riskTags = const [],
     required this.location,
+    this.fullAddress,
+    this.customerPhone,
     this.city,
     this.district,
     this.neighborhood,
@@ -117,26 +168,61 @@ class JobCard {
     this.scheduledDate,
     this.completedDate,
     this.imageUrls,
+    this.media,
+    this.mediaCount,
+    this.hasMedia = false,
     this.customerNote,
     this.providerNote,
     this.rating,
     this.discoveryData,
+    this.offerStatus = JobOfferStatus.waitingOffers,
+    this.addressHiddenUntilPayment = true,
   });
+
+  static JobStatus parseJobStatus(String? raw) {
+    if (raw == 'open') return JobStatus.pending;
+    return JobStatus.values.firstWhere(
+      (e) => e.name == raw,
+      orElse: () => JobStatus.pending,
+    );
+  }
+
+  static PaymentStatus _parsePaymentStatus(String? raw) {
+    if (raw == 'not_paid') return PaymentStatus.odemeAlinmadi;
+    if (raw == 'paid' || raw == 'odemeAlindi') return PaymentStatus.odemeAlindi;
+    return PaymentStatus.values.firstWhere(
+      (e) => e.name == raw,
+      orElse: () => PaymentStatus.odemeAlinmadi,
+    );
+  }
 
   // Firestore'dan veri okurken kullanılır
   factory JobCard.fromMap(Map<String, dynamic> map) {
     return JobCard(
       id: map['id'] ?? '',
       customerId: map['customerId'] ?? '',
+      customerName: map['customerName'],
       providerId: map['providerId'],
       title: map['title'] ?? '',
       description: map['description'] ?? '',
       category: map['category'] ?? '',
       subCategory: map['subCategory'],
-      status: JobStatus.values.firstWhere(
-        (e) => e.toString() == 'JobStatus.${map['status']}',
-        orElse: () => JobStatus.pending,
-      ),
+      serviceType: map['serviceType'] as String? ?? map['subCategory'] as String?,
+      preferredDateType: map['preferredDateType'] as String?,
+      preferredTimeRange: map['preferredTimeRange'] as String?,
+      propertyType: map['propertyType'] as String?,
+      floor: map['floor']?.toString(),
+      elevatorAvailable: map['elevatorAvailable'] as String?,
+      parkingAvailable: map['parkingAvailable'] as String?,
+      buildingAge: map['buildingAge']?.toString(),
+      materialProvidedBy: map['materialProvidedBy'] as String?,
+      invoiceNeeded: map['invoiceNeeded'] as String?,
+      addressNote: map['addressNote'] as String?,
+      siteAccessType: map['siteAccessType'] as String?,
+      photosRequiredStatus: map['photosRequiredStatus'] as String?,
+      answers: map['answers'] is Map ? Map<String, dynamic>.from(map['answers']) : null,
+      siteConditions: map['siteConditions'] is Map ? Map<String, dynamic>.from(map['siteConditions']) : null,
+      status: parseJobStatus(map['status'] as String?),
       priority: JobPriority.values.firstWhere(
         (e) => e.toString() == 'JobPriority.${map['priority']}',
         orElse: () => JobPriority.normal,
@@ -161,12 +247,11 @@ class JobCard {
         (e) => e.toString() == 'PaymentStage.${map['paymentStage']}',
         orElse: () => PaymentStage.cleanzaEscrow,
       ),
-      paymentStatus: PaymentStatus.values.firstWhere(
-        (e) => e.toString() == 'PaymentStatus.${map['paymentStatus']}',
-        orElse: () => PaymentStatus.odemeAlinmadi,
-      ),
+      paymentStatus: _parsePaymentStatus(map['paymentStatus'] as String?),
       riskTags: map['riskTags'] != null ? List<String>.from(map['riskTags']) : <String>[],
       location: map['location'] ?? '',
+      fullAddress: map['fullAddress'] ?? map['location'],
+      customerPhone: map['customerPhone'],
       city: map['city'],
       district: map['district'],
       neighborhood: map['neighborhood'],
@@ -192,10 +277,20 @@ class JobCard {
       imageUrls: map['imageUrls'] != null
           ? List<String>.from(map['imageUrls'])
           : null,
+      media: map['media'] is List
+          ? (map['media'] as List)
+              .whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item))
+              .toList()
+          : null,
+      mediaCount: (map['mediaCount'] as num?)?.toInt(),
+      hasMedia: map['hasMedia'] as bool? ?? false,
       customerNote: map['customerNote'],
       providerNote: map['providerNote'],
       rating: map['rating']?.toDouble(),
       discoveryData: map['discoveryData'],
+      offerStatus: map['offerStatus'] as String? ?? JobOfferStatus.waitingOffers,
+      addressHiddenUntilPayment: map['addressHiddenUntilPayment'] as bool? ?? true,
     );
   }
 
@@ -204,11 +299,27 @@ class JobCard {
     return {
       'id': id,
       'customerId': customerId,
+      if (customerName != null) 'customerName': customerName,
       'providerId': providerId,
       'title': title,
       'description': description,
       'category': category,
       'subCategory': subCategory,
+      if (serviceType != null) 'serviceType': serviceType,
+      if (preferredDateType != null) 'preferredDateType': preferredDateType,
+      if (preferredTimeRange != null) 'preferredTimeRange': preferredTimeRange,
+      if (propertyType != null) 'propertyType': propertyType,
+      if (floor != null) 'floor': floor,
+      if (elevatorAvailable != null) 'elevatorAvailable': elevatorAvailable,
+      if (parkingAvailable != null) 'parkingAvailable': parkingAvailable,
+      if (buildingAge != null) 'buildingAge': buildingAge,
+      if (materialProvidedBy != null) 'materialProvidedBy': materialProvidedBy,
+      if (invoiceNeeded != null) 'invoiceNeeded': invoiceNeeded,
+      if (addressNote != null) 'addressNote': addressNote,
+      if (siteAccessType != null) 'siteAccessType': siteAccessType,
+      if (photosRequiredStatus != null) 'photosRequiredStatus': photosRequiredStatus,
+      if (answers != null) 'answers': answers,
+      if (siteConditions != null) 'siteConditions': siteConditions,
       'status': status.toString().split('.').last, // "pending", "active", vb.
       'priority': priority.toString().split('.').last,
       'jobType': jobType.toString().split('.').last,
@@ -219,6 +330,8 @@ class JobCard {
       'paymentStage': paymentStage.toString().split('.').last,
       'riskTags': riskTags,
       'location': location,
+      'fullAddress': fullAddress ?? location,
+      if (customerPhone != null) 'customerPhone': customerPhone,
       'city': city,
       'district': district,
       'neighborhood': neighborhood,
@@ -237,10 +350,15 @@ class JobCard {
       'scheduledDate': scheduledDate,
       'completedDate': completedDate,
       'imageUrls': imageUrls,
+      if (media != null) 'media': media,
+      if (mediaCount != null) 'mediaCount': mediaCount,
+      'hasMedia': hasMedia,
       'customerNote': customerNote,
       'providerNote': providerNote,
       'rating': rating,
       'discoveryData': discoveryData,
+      'offerStatus': offerStatus,
+      'addressHiddenUntilPayment': addressHiddenUntilPayment,
     };
   }
 
@@ -248,11 +366,27 @@ class JobCard {
   JobCard copyWith({
     String? id,
     String? customerId,
+    String? customerName,
     String? providerId,
     String? title,
     String? description,
     String? category,
     String? subCategory,
+    String? serviceType,
+    String? preferredDateType,
+    String? preferredTimeRange,
+    String? propertyType,
+    String? floor,
+    String? elevatorAvailable,
+    String? parkingAvailable,
+    String? buildingAge,
+    String? materialProvidedBy,
+    String? invoiceNeeded,
+    String? addressNote,
+    String? siteAccessType,
+    String? photosRequiredStatus,
+    Map<String, dynamic>? answers,
+    Map<String, dynamic>? siteConditions,
     JobStatus? status,
     JobPriority? priority,
     JobType? jobType,
@@ -263,6 +397,8 @@ class JobCard {
     PaymentStage? paymentStage,
     List<String>? riskTags,
     String? location,
+    String? fullAddress,
+    String? customerPhone,
     String? city,
     String? district,
     String? neighborhood,
@@ -281,19 +417,40 @@ class JobCard {
     DateTime? scheduledDate,
     DateTime? completedDate,
     List<String>? imageUrls,
+    List<Map<String, dynamic>>? media,
+    int? mediaCount,
+    bool? hasMedia,
     String? customerNote,
     String? providerNote,
     double? rating,
     Map<String, dynamic>? discoveryData,
+    String? offerStatus,
+    bool? addressHiddenUntilPayment,
   }) {
     return JobCard(
       id: id ?? this.id,
       customerId: customerId ?? this.customerId,
+      customerName: customerName ?? this.customerName,
       providerId: providerId ?? this.providerId,
       title: title ?? this.title,
       description: description ?? this.description,
       category: category ?? this.category,
       subCategory: subCategory ?? this.subCategory,
+      serviceType: serviceType ?? this.serviceType,
+      preferredDateType: preferredDateType ?? this.preferredDateType,
+      preferredTimeRange: preferredTimeRange ?? this.preferredTimeRange,
+      propertyType: propertyType ?? this.propertyType,
+      floor: floor ?? this.floor,
+      elevatorAvailable: elevatorAvailable ?? this.elevatorAvailable,
+      parkingAvailable: parkingAvailable ?? this.parkingAvailable,
+      buildingAge: buildingAge ?? this.buildingAge,
+      materialProvidedBy: materialProvidedBy ?? this.materialProvidedBy,
+      invoiceNeeded: invoiceNeeded ?? this.invoiceNeeded,
+      addressNote: addressNote ?? this.addressNote,
+      siteAccessType: siteAccessType ?? this.siteAccessType,
+      photosRequiredStatus: photosRequiredStatus ?? this.photosRequiredStatus,
+      answers: answers ?? this.answers,
+      siteConditions: siteConditions ?? this.siteConditions,
       status: status ?? this.status,
       priority: priority ?? this.priority,
       jobType: jobType ?? this.jobType,
@@ -304,6 +461,8 @@ class JobCard {
       paymentStage: paymentStage ?? this.paymentStage,
       riskTags: riskTags ?? this.riskTags,
       location: location ?? this.location,
+      fullAddress: fullAddress ?? this.fullAddress,
+      customerPhone: customerPhone ?? this.customerPhone,
       city: city ?? this.city,
       district: district ?? this.district,
       neighborhood: neighborhood ?? this.neighborhood,
@@ -322,10 +481,16 @@ class JobCard {
       scheduledDate: scheduledDate ?? this.scheduledDate,
       completedDate: completedDate ?? this.completedDate,
       imageUrls: imageUrls ?? this.imageUrls,
+      media: media ?? this.media,
+      mediaCount: mediaCount ?? this.mediaCount,
+      hasMedia: hasMedia ?? this.hasMedia,
       customerNote: customerNote ?? this.customerNote,
       providerNote: providerNote ?? this.providerNote,
       rating: rating ?? this.rating,
       discoveryData: discoveryData ?? this.discoveryData,
+      offerStatus: offerStatus ?? this.offerStatus,
+      addressHiddenUntilPayment:
+          addressHiddenUntilPayment ?? this.addressHiddenUntilPayment,
     );
   }
 
@@ -347,4 +512,59 @@ class JobCard {
   bool get isPending => status == JobStatus.pending;
   bool get isActive => status == JobStatus.active || status == JobStatus.inProgress;
   bool get isCompleted => status == JobStatus.completed;
+
+  /// Firestore `pending` (and legacy `open`) means the job accepts offers.
+  bool get isOpenForOffers =>
+      isPending &&
+      (providerId == null || providerId!.trim().isEmpty) &&
+      offerStatus != JobOfferStatus.closed &&
+      offerStatus != JobOfferStatus.offerAccepted;
+
+  String providerVisibleLocation({required bool revealFullAddress}) {
+    if (!revealFullAddress && addressHiddenUntilPayment) {
+      final area = [neighborhood, district, city]
+          .whereType<String>()
+          .where((part) => part.trim().isNotEmpty)
+          .join(', ');
+      return area.isNotEmpty ? area : 'Bölge bilgisi';
+    }
+    return fullAddress ?? location;
+  }
+
+  String get displayServiceType => serviceType ?? subCategory ?? category;
+
+  List<Map<String, dynamic>> get mediaItems {
+    if (media != null && media!.isNotEmpty) return media!;
+    if (imageUrls == null) return const [];
+    return imageUrls!
+        .map(
+          (url) => {
+            'type': 'image',
+            'url': url,
+          },
+        )
+        .toList();
+  }
+
+  List<String> providerIntakeSummaryLines() {
+    final lines = <String>[
+      'Hizmet: $displayServiceType',
+      'Aciliyet: ${preferredDateType ?? urgency.name}',
+    ];
+    final area = [neighborhood, district, city]
+        .whereType<String>()
+        .where((e) => e.trim().isNotEmpty)
+        .join(' / ');
+    if (area.isNotEmpty) lines.add('Bölge: $area');
+    if (preferredTimeRange != null) lines.add('Saat: $preferredTimeRange');
+    if (propertyType != null) lines.add('Mekan: $propertyType');
+    if (floor != null) lines.add('Kat: $floor');
+    if (elevatorAvailable != null) lines.add('Asansör: $elevatorAvailable');
+    if (parkingAvailable != null) lines.add('Park: $parkingAvailable');
+    if (materialProvidedBy != null) lines.add('Malzeme: $materialProvidedBy');
+    if (addressHiddenUntilPayment) {
+      lines.add('Tam adres ödeme/kabul sonrası paylaşılır.');
+    }
+    return lines;
+  }
 }

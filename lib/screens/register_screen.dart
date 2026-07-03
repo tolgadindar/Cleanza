@@ -11,6 +11,7 @@ import 'login_screen.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../core/theme/app_theme.dart';
 import '../utils/feedback_utils.dart';
+import '../core/trust/trust_validation.dart';
 import '../core/utils/validation_utils.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -664,6 +665,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       final authController = ref.read(authControllerProvider);
       final userModel = await authController.signInWithGoogle(
         userType: _selectedUserType!,
+        forceAccountPicker: true,
       );
 
       if (userModel != null && mounted) {

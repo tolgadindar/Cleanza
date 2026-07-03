@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/auth/auth_session_service.dart';
 import '../../core/routing/app_routes.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/firestore_provider.dart';
@@ -294,6 +295,14 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
             tooltip: 'Yenile',
             onPressed: _refreshDashboard,
             icon: const Icon(Icons.refresh, color: AppTheme.accentMustard),
+          ),
+          IconButton(
+            tooltip: 'Çıkış Yap',
+            onPressed: () => AuthSessionService.confirmSignOut(
+              context: context,
+              ref: ref,
+            ),
+            icon: const Icon(Icons.logout, color: AppTheme.textCream),
           ),
         ],
       ),
@@ -854,6 +863,11 @@ class _JobListRow extends ConsumerWidget {
             '${job.category} • ${job.city ?? '—'} / ${job.district ?? '—'}',
             style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
           ),
+          if ((job.fullAddress ?? job.location).trim().isNotEmpty)
+            Text(
+              job.fullAddress ?? job.location,
+              style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+            ),
           customerAsync.when(
             loading: () => const Text(
               'Müşteri yükleniyor...',
@@ -864,7 +878,7 @@ class _JobListRow extends ConsumerWidget {
               style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
             ),
             data: (customer) => Text(
-              'Müşteri: ${customer?.displayName ?? customer?.email ?? job.customerId} • ${customer?.phoneNumber ?? '—'}',
+              'Müşteri: ${customer?.displayName ?? customer?.email ?? job.customerId} • ${job.customerPhone ?? customer?.phoneNumber ?? '—'}',
               style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
             ),
           ),

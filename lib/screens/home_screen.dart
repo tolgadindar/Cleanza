@@ -7,7 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/address_model.dart';
 import '../screens/address_screen.dart';
 // Detay sayfası importu
-import 'service_detail_screen.dart';
+import '../features/job_create/job_intake_wizard_screen.dart';
 // Acil Usta Ekranı importu
 import 'emergency_screen.dart';
 // İşlerim Ekranı importu
@@ -971,7 +971,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 context,
                 MaterialPageRoute(
                   builder: (context) =>
-                      ServiceDetailScreen(serviceName: cat['name']),
+                      JobIntakeWizardScreen(categoryName: cat['name']),
                 ),
               );
             } catch (e) {

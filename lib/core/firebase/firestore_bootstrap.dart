@@ -2,28 +2,39 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
-/// Production Firestore on the `(default)` database — never emulator.
+/// Single Firestore bootstrap — settings applied once before any query.
+/// Never call terminate() or clearPersistence() here or elsewhere at runtime.
 class FirestoreBootstrap {
   FirestoreBootstrap._();
 
   static const String defaultDatabaseId = '(default)';
 
-  static FirebaseFirestore? _productionFirestore;
+  static FirebaseFirestore? _instance;
+  static bool _initialized = false;
 
-  /// Use the default Firestore instance (same as Firebase Console default database).
+  static bool get isInitialized => _initialized;
+
+  /// Firestore singleton for the app lifetime. Do not terminate and recreate.
   static FirebaseFirestore get productionFirestore {
-    _productionFirestore ??= FirebaseFirestore.instance;
-    return _productionFirestore!;
+    if (!_initialized || _instance == null) {
+      throw StateError(
+        'FirestoreBootstrap.initialize() must complete in main() before any Firestore use.',
+      );
+    }
+    return _instance!;
   }
 
+  /// Call once from main() after Firebase.initializeApp(), before runApp().
   static Future<void> initialize() async {
-    print('[FirestoreBootstrap] useFirestoreEmulator: NOT configured');
-    print('[FirestoreBootstrap] connectFirestoreEmulator: NOT configured');
-    print('[FirestoreBootstrap] using FirebaseFirestore.instance (default database)');
+    if (_initialized) {
+      print('[FirestoreBootstrap] initialize skipped — already configured');
+      return;
+    }
 
-    final firestore = productionFirestore;
+    final firestore = FirebaseFirestore.instance;
 
-    if (kIsWeb && !kReleaseMode) {
+    // Web: memory-only cache at startup. Do not toggle persistence or terminate later.
+    if (kIsWeb) {
       firestore.settings = const Settings(persistenceEnabled: false);
     } else {
       firestore.settings = const Settings(
@@ -32,8 +43,15 @@ class FirestoreBootstrap {
       );
     }
 
+    _instance = firestore;
+    _initialized = true;
+
     final options = Firebase.app().options;
-    print('[FirestoreBootstrap] projectId: ${options.projectId}');
-    print('[FirestoreBootstrap] persistenceEnabled: ${firestore.settings.persistenceEnabled}');
+    print('[FirestoreBootstrap] Firebase initialized projectId=${options.projectId}');
+    print('[FirestoreBootstrap] Firestore settings applied kIsWeb=$kIsWeb persistenceEnabled=${firestore.settings.persistenceEnabled}');
   }
+
+  /// Server-first user reads on web (memory cache only; no IndexedDB persistence).
+  static GetOptions get userReadOptions =>
+      kIsWeb ? const GetOptions(source: Source.server) : const GetOptions();
 }

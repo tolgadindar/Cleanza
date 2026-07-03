@@ -1,0 +1,73 @@
+enum IntakeQuestionType { singleChoice, multiChoice, text, number, photo, yesNo }
+
+class IntakeOption {
+  const IntakeOption({required this.id, required this.label});
+  final String id;
+  final String label;
+}
+
+class IntakeQuestion {
+  const IntakeQuestion({
+    required this.id,
+    required this.label,
+    required this.type,
+    this.options = const [],
+    this.required = true,
+    this.placeholder,
+  });
+
+  final String id;
+  final String label;
+  final IntakeQuestionType type;
+  final List<IntakeOption> options;
+  final bool required;
+  final String? placeholder;
+}
+
+class JobIntakeCategoryConfig {
+  const JobIntakeCategoryConfig({
+    required this.id,
+    required this.label,
+    required this.icon,
+    required this.serviceTypes,
+    required this.questions,
+    this.photosRecommended = false,
+    this.photosRequired = false,
+  });
+
+  final String id;
+  final String label;
+  final String icon;
+  final List<String> serviceTypes;
+  final List<IntakeQuestion> questions;
+  final bool photosRecommended;
+  final bool photosRequired;
+}
+
+enum WizardStepKind {
+  category,
+  serviceType,
+  detailsChunk,
+  media,
+  locationAddress,
+  locationSite,
+  scheduling,
+  description,
+  summary,
+}
+
+class WizardStepDefinition {
+  const WizardStepDefinition({
+    required this.kind,
+    required this.title,
+    this.helperText,
+    this.questions = const [],
+    this.chunkIndex = 0,
+  });
+
+  final WizardStepKind kind;
+  final String title;
+  final String? helperText;
+  final List<IntakeQuestion> questions;
+  final int chunkIndex;
+}

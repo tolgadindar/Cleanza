@@ -1,3 +1,5 @@
+import '../trust/trust_validation.dart';
+
 class ValidationUtils {
   static String? validateEmail(String? value) {
     if (value == null || value.isEmpty) {
@@ -41,9 +43,6 @@ class ValidationUtils {
   }
 
   static String? validatePhone(String? value) {
-    if (value == null || value.isEmpty) {
-      return 'Telefon numarası gerekli.';
-    }
-    return null;
+    return TrustValidation.validateTurkishPhone(value);
   }
 }

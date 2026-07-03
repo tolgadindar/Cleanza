@@ -7,12 +7,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:crypto/crypto.dart';
+import '../core/firebase/firestore_bootstrap.dart';
+import '../core/trust/trust_validation.dart';
 import '../models/user_model.dart';
 import '../models/staff_model.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  FirebaseFirestore get _firestore => FirestoreBootstrap.productionFirestore;
 
   // Mevcut kullanıcıyı döndürür
   User? get currentUser => _auth.currentUser;
@@ -47,6 +50,10 @@ class AuthService {
         if (phoneCredential == null) {
           throw Exception('Telefon doğrulaması zorunlu. Lütfen SMS kodunu doğrulayın.');
         }
+        final normalizedPhone = TrustValidation.normalizeTurkishPhone(phoneNumber);
+        if (normalizedPhone == null) {
+          throw Exception('Geçerli bir telefon numarası gir.');
+        }
         await credential.user!.linkWithCredential(phoneCredential);
         // E-posta doğrulama gönder
         await credential.user!.sendEmailVerification();
@@ -56,7 +63,8 @@ class AuthService {
         final userModel = UserModel(
           uid: credential.user!.uid,
           email: email,
-          phoneNumber: credential.user!.phoneNumber ?? phoneNumber,
+          phoneNumber: credential.user!.phoneNumber ?? normalizedPhone,
+          phoneVerified: true,
           displayName: safeDisplayName,
           photoUrl: credential.user!.photoURL,
           userType: userType,
@@ -118,11 +126,8 @@ class AuthService {
   // Çıkış yap
   Future<void> signOut() async {
     try {
-      // Google Sign In oturumunu da kapat
       final GoogleSignIn googleSignIn = GoogleSignIn();
       await googleSignIn.signOut();
-
-      // Firebase oturumunu kapat
       await _auth.signOut();
     } catch (e) {
       throw Exception('Çıkış işlemi başarısız: $e');
@@ -182,9 +187,12 @@ class AuthService {
   // Kullanıcı bilgilerini Firestore'dan çek
   Future<UserModel?> getUserById(String uid) async {
     try {
-      DocumentSnapshot doc =
-          await _firestore.collection('users').doc(uid).get();
+      final doc = await _firestore
+          .collection('users')
+          .doc(uid)
+          .get(FirestoreBootstrap.userReadOptions);
 
+      print('[AuthRoute] users/$uid exists=${doc.exists}');
       if (doc.exists) {
         return UserModel.fromMap(doc.data() as Map<String, dynamic>);
       }
@@ -207,12 +215,24 @@ class AuthService {
   }
 
   // Google ile giriş
-  Future<UserModel?> signInWithGoogle({required String userType}) async {
+  Future<UserModel?> signInWithGoogle({
+    required String userType,
+    bool forceAccountPicker = false,
+    String? registrationPhone,
+  }) async {
     try {
-      debugPrint('DEBUG: signInWithGoogle started');
+      debugPrint('DEBUG: signInWithGoogle started forceAccountPicker=$forceAccountPicker');
       final GoogleSignIn googleSignIn = GoogleSignIn(scopes: ['email']);
 
-      // Önce mevcut Google oturumunu kapat - böylece her seferinde hesap seçimi yapılır
+      if (forceAccountPicker) {
+        try {
+          await googleSignIn.disconnect();
+        } catch (e) {
+          debugPrint('DEBUG: Google disconnect before picker (ignored): $e');
+        }
+      }
+
+      // Önce mevcut Google oturumunu kapat - böylece hesap seçimi yapılır
       await googleSignIn.signOut();
 
       debugPrint('DEBUG: Calling googleSignIn.signIn()...');
@@ -254,11 +274,17 @@ class AuthService {
         );
       }
 
-      // Yeni kullanıcı - Firestore'a kaydet
+      // Yeni kullanıcı - Firestore'a kaydet (telefon aksiyon anında doğrulanır)
+      final normalizedPhone = registrationPhone != null
+          ? TrustValidation.normalizeTurkishPhone(registrationPhone)
+          : null;
+
       final newUser = UserModel(
         uid: firebaseUser.uid,
         email: firebaseUser.email ?? '',
-        phoneNumber: firebaseUser.phoneNumber,
+        phoneNumber: normalizedPhone,
+        phoneVerified: normalizedPhone != null && firebaseUser.phoneNumber != null,
+        phoneVerificationRequired: normalizedPhone == null,
         displayName: firebaseUser.displayName ?? firebaseUser.email?.split('@').first ?? 'Kullanıcı',
         photoUrl: firebaseUser.photoURL,
         userType: userType,
@@ -339,6 +365,7 @@ class AuthService {
         uid: firebaseUser.uid,
         email: firebaseUser.email ?? appleCredential.email ?? '',
         phoneNumber: firebaseUser.phoneNumber,
+        phoneVerified: firebaseUser.phoneNumber != null,
         displayName: displayName,
         photoUrl: firebaseUser.photoURL,
         userType: userType,

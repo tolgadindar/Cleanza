@@ -1,0 +1,320 @@
+import '../../models/job_card.dart';
+import 'job_intake_flow.dart';
+import 'models/job_intake_models.dart';
+import 'models/job_media_models.dart';
+
+class JobIntakeState {
+  JobIntakeState({
+    required JobIntakeCategoryConfig categoryConfig,
+    this.includeCategoryStep = false,
+  }) : categoryConfig = categoryConfig {
+    steps = JobIntakeFlow.buildSteps(
+      config: categoryConfig,
+      includeCategoryStep: includeCategoryStep,
+    );
+  }
+
+  JobIntakeCategoryConfig categoryConfig;
+  final bool includeCategoryStep;
+  late List<WizardStepDefinition> steps;
+  int stepIndex = 0;
+
+  String? selectedServiceType;
+  final Map<String, dynamic> answers = {};
+
+  String? city;
+  String? district;
+  String? neighborhood;
+  String? fullAddress;
+  String? addressNote;
+
+  String? urgency;
+  String? preferredDateType;
+  DateTime? preferredDate;
+  String? preferredTimeRange;
+
+  String? propertyType;
+  String? floor;
+  String? elevatorAvailable;
+  String? parkingAvailable;
+  String? buildingAge;
+  String? materialProvidedBy;
+  String? invoiceNeeded;
+
+  String description = '';
+  String? extraNotes;
+  double? budgetMin;
+  double? budgetMax;
+  List<PendingJobMedia> pendingMedia = [];
+
+  WizardStepDefinition get currentStep => steps[stepIndex];
+  int get totalSteps => steps.length;
+  bool get isFirstStep => stepIndex == 0;
+  bool get isSummaryStep => currentStep.kind == WizardStepKind.summary;
+
+  int get answerCount =>
+      answers.length +
+      [
+        selectedServiceType,
+        city,
+        district,
+        fullAddress,
+        urgency,
+        floor,
+        description,
+      ].where((v) => v != null && v.toString().trim().isNotEmpty).length;
+
+  int get serviceTypeOptionCount => categoryConfig.serviceTypes.length;
+
+  void rebuildSteps() {
+    steps = JobIntakeFlow.buildSteps(
+      config: categoryConfig,
+      includeCategoryStep: includeCategoryStep,
+    );
+    if (stepIndex >= steps.length) {
+      stepIndex = steps.length - 1;
+    }
+  }
+
+  void setCategory(JobIntakeCategoryConfig config) {
+    categoryConfig = config;
+    selectedServiceType = null;
+    answers.clear();
+    rebuildSteps();
+  }
+
+  String? validateStep(WizardStepDefinition step) {
+    switch (step.kind) {
+      case WizardStepKind.category:
+        if (categoryConfig.label.trim().isEmpty) {
+          return 'Hizmet kategorisi seçmeden devam edemezsin.';
+        }
+        return null;
+      case WizardStepKind.serviceType:
+        if (selectedServiceType == null || selectedServiceType!.trim().isEmpty) {
+          return 'Hizmet türü seçmeden devam edemezsin.';
+        }
+        return null;
+      case WizardStepKind.detailsChunk:
+        for (final q in step.questions.where((q) => q.required)) {
+          final value = answers[q.id];
+          if (value == null || value.toString().trim().isEmpty) {
+            return 'Bu bilgi ustanın doğru teklif verebilmesi için zorunlu.';
+          }
+        }
+        return null;
+      case WizardStepKind.media:
+        if (pendingMedia.isEmpty) {
+          return 'Ustanın doğru teklif verebilmesi için en az 1 fotoğraf veya video eklemelisin.';
+        }
+        return null;
+      case WizardStepKind.locationAddress:
+        if (city == null || city!.trim().length < 2) {
+          return 'İl ve ilçe seçmeden devam edemezsin.';
+        }
+        if (district == null || district!.trim().length < 2) {
+          return 'İl ve ilçe seçmeden devam edemezsin.';
+        }
+        if (fullAddress == null || fullAddress!.trim().length < 10) {
+          return 'Gerçek hizmet adresi zorunludur.';
+        }
+        return null;
+      case WizardStepKind.locationSite:
+        if (floor == null || floor!.trim().isEmpty) {
+          return 'Bu bilgi ustanın doğru teklif verebilmesi için zorunlu.';
+        }
+        if (elevatorAvailable == null) {
+          return 'Bu bilgi ustanın doğru teklif verebilmesi için zorunlu.';
+        }
+        if (parkingAvailable == null) {
+          return 'Bu bilgi ustanın doğru teklif verebilmesi için zorunlu.';
+        }
+        return null;
+      case WizardStepKind.scheduling:
+        if (urgency == null) return 'Bu bilgi ustanın doğru teklif verebilmesi için zorunlu.';
+        if (preferredDateType == null) {
+          return 'Bu bilgi ustanın doğru teklif verebilmesi için zorunlu.';
+        }
+        if (preferredTimeRange == null) {
+          return 'Bu bilgi ustanın doğru teklif verebilmesi için zorunlu.';
+        }
+        return null;
+      case WizardStepKind.description:
+        if (description.trim().length < 30) {
+          return 'İş açıklaması çok kısa veya geçersiz.';
+        }
+        return null;
+      case WizardStepKind.summary:
+        return null;
+    }
+  }
+
+  Map<String, dynamic> buildSiteConditions() => {
+        'floor': floor,
+        'elevatorAvailable': elevatorAvailable,
+        'parkingAvailable': parkingAvailable,
+        if (propertyType != null) 'propertyType': propertyType,
+        if (buildingAge != null) 'buildingAge': buildingAge,
+        if (addressNote != null && addressNote!.trim().isNotEmpty) 'accessNote': addressNote,
+      };
+
+  Map<String, dynamic> buildAnswersPayload() {
+    final payload = <String, dynamic>{
+      ...answers,
+      'serviceType': selectedServiceType,
+      'urgency': urgency,
+      'preferredDateType': preferredDateType,
+      'preferredTimeRange': preferredTimeRange,
+    };
+    if (materialProvidedBy != null) payload['materialProvidedBy'] = materialProvidedBy;
+    if (invoiceNeeded != null) payload['invoiceNeeded'] = invoiceNeeded;
+    if (extraNotes != null && extraNotes!.trim().isNotEmpty) {
+      payload['extraNotes'] = extraNotes!.trim();
+    }
+    payload.removeWhere((_, value) => value == null || value.toString().trim().isEmpty);
+    return payload;
+  }
+
+  String buildTitle() => '${categoryConfig.label} - $selectedServiceType';
+
+  List<String> buildSummaryLines({required bool phoneVerified}) {
+    final lines = <String>[
+      'Kategori: ${categoryConfig.label}',
+      'Hizmet türü: ${selectedServiceType ?? '-'}',
+    ];
+
+    for (final q in categoryConfig.questions) {
+      final raw = answers[q.id];
+      if (raw == null || raw.toString().isEmpty) continue;
+      lines.add('${q.label}: ${_labelForAnswer(q, raw)}');
+    }
+
+    lines.add('Medya: ${pendingMedia.length} dosya');
+    lines.add('Konum: ${district ?? '-'}, ${city ?? '-'}');
+    lines.add('Kat: ${floor ?? '-'}');
+    lines.add('Asansör: ${_labelForId(elevatorAvailable)}');
+    lines.add('Park: ${_labelForId(parkingAvailable)}');
+    lines.add('Aciliyet: ${_labelForId(urgency)}');
+    lines.add('Tarih: ${_labelForId(preferredDateType)}');
+    lines.add('Saat: ${_labelForId(preferredTimeRange)}');
+    lines.add('Açıklama: ${description.trim()}');
+    lines.add(
+      phoneVerified ? 'Telefon: doğrulandı' : 'Telefon: doğrulanmadı',
+    );
+    return lines;
+  }
+
+  String _labelForAnswer(IntakeQuestion q, dynamic raw) {
+    if (q.type == IntakeQuestionType.singleChoice || q.type == IntakeQuestionType.yesNo) {
+      return _labelForId(raw.toString(), options: q.options);
+    }
+    return raw.toString();
+  }
+
+  String _labelForId(String? id, {List<IntakeOption> options = const []}) {
+    if (id == null) return '-';
+    for (final opt in options) {
+      if (opt.id == id) return opt.label;
+    }
+    const common = {
+      'yes': 'Evet',
+      'no': 'Hayır',
+      'planli': 'Planlı iş',
+      'bugun_acil': 'Bugün acil',
+      'discovery_only': 'Sadece keşif istiyorum',
+      'asap': 'En kısa zamanda',
+      'today': 'Bugün',
+      'tomorrow': 'Yarın',
+      'this_week': 'Bu hafta',
+      'pick_date': 'Tarih seç',
+      'morning': 'Sabah',
+      'noon': 'Öğlen',
+      'evening': 'Akşam',
+      'any_time': 'Fark etmez',
+      'provider': 'Usta getirsin',
+      'customer': 'Müşteri temin etti',
+      'unsure': 'Emin değilim',
+      'front': 'Kapı önü var',
+      'street': 'Yakında var',
+      'hard': 'Park zor',
+      'lot': 'Otopark var',
+      'ground': 'Giriş kat',
+    };
+    return common[id] ?? id;
+  }
+
+  JobUrgency resolveJobUrgency() {
+    switch (urgency) {
+      case 'bugun_acil':
+        return JobUrgency.bugun;
+      case 'discovery_only':
+        return JobUrgency.planli;
+      default:
+        return JobUrgency.planli;
+    }
+  }
+
+  JobPriority resolvePriority() =>
+      urgency == 'bugun_acil' ? JobPriority.urgent : JobPriority.normal;
+
+  JobCard toJobCard({
+    required String jobId,
+    required String customerId,
+    required String? customerName,
+    required String? customerPhone,
+    List<Map<String, dynamic>>? uploadedMedia,
+  }) {
+    final media = uploadedMedia ?? const <Map<String, dynamic>>[];
+    final imageUrls = media
+        .where((m) => m['type'] == 'image')
+        .map((m) => m['url'] as String)
+        .toList();
+
+    return JobCard(
+      id: jobId,
+      customerId: customerId,
+      customerName: customerName,
+      title: buildTitle(),
+      description: description.trim(),
+      category: categoryConfig.label,
+      serviceType: selectedServiceType,
+      subCategory: selectedServiceType,
+      city: city,
+      district: district,
+      neighborhood: neighborhood,
+      fullAddress: fullAddress,
+      addressNote: addressNote,
+      location: fullAddress ?? '',
+      customerPhone: customerPhone,
+      urgency: resolveJobUrgency(),
+      priority: resolvePriority(),
+      preferredDateType: preferredDateType,
+      preferredTimeRange: preferredTimeRange,
+      propertyType: propertyType,
+      floor: floor,
+      elevatorAvailable: elevatorAvailable,
+      parkingAvailable: parkingAvailable,
+      buildingAge: buildingAge,
+      materialProvidedBy: materialProvidedBy,
+      invoiceNeeded: invoiceNeeded,
+      siteAccessType: propertyType,
+      photosRequiredStatus: media.isNotEmpty ? 'completed' : 'required',
+      answers: buildAnswersPayload(),
+      siteConditions: buildSiteConditions(),
+      discoveryData: buildAnswersPayload(),
+      budgetMin: budgetMin,
+      budgetMax: budgetMax,
+      scheduledDate: preferredDate,
+      imageUrls: imageUrls.isEmpty ? null : imageUrls,
+      media: media.isEmpty ? null : media,
+      mediaCount: media.isEmpty ? null : media.length,
+      hasMedia: media.isNotEmpty,
+      customerNote: extraNotes,
+      createdAt: DateTime.now(),
+      status: JobStatus.pending,
+      paymentStatus: PaymentStatus.odemeAlinmadi,
+      offerStatus: JobOfferStatus.waitingOffers,
+      addressHiddenUntilPayment: true,
+    );
+  }
+}

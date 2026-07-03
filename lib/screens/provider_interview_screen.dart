@@ -6,9 +6,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/theme/app_theme.dart';
 import '../utils/feedback_utils.dart';
+import '../core/trust/trust_validation.dart';
 import '../models/user_model.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import 'provider_home_screen.dart';
+import '../widgets/phone_verification_gate.dart';
+import '../core/routing/app_mode_navigation.dart';
+import '../core/auth/auth_session_service.dart';
 import '../core/routing/staff_routing.dart';
 
 class ProviderInterviewScreen extends ConsumerStatefulWidget {
@@ -70,6 +74,7 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
   final TextEditingController _bioController = TextEditingController();
   final TextEditingController _referenceNameController = TextEditingController();
   final TextEditingController _referencePhoneController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
 
   bool _hasQualificationDoc = false;
   bool _hasIdentityDoc = false;
@@ -129,6 +134,9 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
     if (user.bio != null && user.bio!.trim().isNotEmpty) {
       _bioController.text = user.bio!.trim();
     }
+    if (user.phoneNumber != null && user.phoneNumber!.trim().isNotEmpty) {
+      _phoneController.text = user.phoneNumber!.trim();
+    }
     final docs = user.providerDocuments ?? {};
     _hasQualificationDoc = docs['qualificationCertificateConfirmed'] == true;
     _hasIdentityDoc = docs['identityDocumentConfirmed'] == true;
@@ -161,6 +169,7 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
     _bioController.dispose();
     _referenceNameController.dispose();
     _referencePhoneController.dispose();
+    _phoneController.dispose();
     _neighborhoodController.dispose();
     super.dispose();
   }
@@ -190,6 +199,18 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
         backgroundColor: colorScheme.background,
         foregroundColor: colorScheme.onBackground,
         elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: 'Müşteri modu',
+            onPressed: () => AppModeNavigation.openCustomerMode(context, ref, user: widget.user),
+            icon: const Icon(Icons.home_outlined),
+          ),
+          IconButton(
+            tooltip: 'Çıkış Yap',
+            onPressed: () => AuthSessionService.confirmSignOut(context: context, ref: ref),
+            icon: const Icon(Icons.logout),
+          ),
+        ],
       ),
       body: serviceTypesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -490,6 +511,27 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             style: TextStyle(color: colorScheme.onSurface),
             decoration: _inputDecoration(colorScheme, label: 'Deneyim yılı *', hint: 'Örn: 8'),
+          ),
+          SizedBox(height: 16.h),
+          TextField(
+            controller: _phoneController,
+            keyboardType: TextInputType.phone,
+            style: TextStyle(color: colorScheme.onSurface),
+            decoration: _inputDecoration(
+              colorScheme,
+              label: 'Cep telefonu *',
+              hint: '05xx xxx xx xx',
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.only(top: 6.h),
+            child: Text(
+              'Telefon doğrulaması yakında / doğrulama bekliyor',
+              style: TextStyle(
+                color: colorScheme.onSurface.withOpacity(0.65),
+                fontSize: 11.sp,
+              ),
+            ),
           ),
           SizedBox(height: 16.h),
           TextField(
@@ -1148,6 +1190,8 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
         }
         return null;
       case 1:
+        final phoneError = TrustValidation.validateTurkishPhone(_phoneController.text.trim());
+        if (phoneError != null) return phoneError;
         final expText = _experienceController.text.trim();
         if (expText.isEmpty) {
           return 'Deneyim yılı zorunludur.';
@@ -1221,6 +1265,15 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
       }
     }
 
+    if (!widget.user.isPhoneVerified) {
+      final verified = await requireVerifiedPhoneBefore(
+        context: context,
+        ref: ref,
+        user: widget.user,
+      );
+      if (!verified || !mounted) return;
+    }
+
     setState(() => _isSaving = true);
     try {
       final firestore = ref.read(firestoreServiceProvider);
@@ -1249,8 +1302,11 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
 
       final neighborhoods = _parsedNeighborhoods();
       final serviceAreas = _selectedDistricts.map((d) => '$_serviceCity/$d').toList();
+      final normalizedPhone = TrustValidation.normalizeTurkishPhone(_phoneController.text.trim());
 
       final updated = widget.user.copyWith(
+        phoneNumber: normalizedPhone,
+        phoneVerified: false,
         serviceCategories: selectedCategories,
         profession: _primaryCategory,
         primaryCategory: _primaryCategory,

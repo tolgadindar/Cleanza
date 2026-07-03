@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+import 'core/auth/phone_auth_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -44,6 +46,19 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  print('[main] Firebase initialized projectId=${Firebase.app().options.projectId}');
+
+  if (kIsWeb) {
+    try {
+      await FirebaseAuth.instance.initializeRecaptchaConfig();
+      debugPrint('[main] initializeRecaptchaConfig OK authDomain=${Firebase.app().options.authDomain}');
+    } catch (e, st) {
+      debugPrint('[main] initializeRecaptchaConfig failed: $e\n$st');
+    }
+    if (kDebugMode) {
+      await PhoneAuthService().configureForDevelopment();
+    }
+  }
 
   await FirestoreBootstrap.initialize();
 

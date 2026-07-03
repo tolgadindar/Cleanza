@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // Riverpod eklendi
 import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
+import '../core/constants/service_type_fallbacks.dart';
+import '../core/layout/customer_flow_layout.dart';
 import 'offer_screen.dart';
 import '../features/discovery/providers/discovery_provider.dart'; // Provider import
 import '../features/discovery/models/discovery_form_model.dart'; // Model import for extension methods
@@ -23,6 +26,7 @@ class ServiceDetailScreen extends ConsumerStatefulWidget {
 class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
   // --- STATE DEĞİŞKENLERİ ---
   String? _selectedJobType;
+  String? _selectedServiceType;
   String _selectedDate = AppConstants.dateOptions.first;
   DateTime? _customSelectedDate;
   bool _materialIncluded = false;
@@ -187,8 +191,7 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
       ),
 
       // --- İÇERİK ---
-      body: SingleChildScrollView(
-        padding: EdgeInsets.all(24.w),
+      body: CustomerFlowContent(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -301,7 +304,13 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
             ],
 
             // --- DİNAMİK KEŞİF SORULARI ---
-            if (showDiscoveryForm) ...[
+            if (discoveryState.isLoading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 32),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (showDiscoveryForm) ...[
+              if (kDebugMode) _buildDebugBanner(discoveryState),
               Builder(
                 builder: (context) {
                   final currentStep = discoveryState
@@ -319,17 +328,46 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                     currentStep.questions.length - 1,
                   );
                   final question = currentStep.questions[safeIndex];
+                  final options = ServiceTypeFallbacks.resolveOptions(
+                    widget.serviceName,
+                    question.options,
+                  );
+
+                  _logJobCreateUi(
+                    currentStep: discoveryState.currentStepIndex,
+                    optionCount: options.length,
+                  );
+
+                  if (options.isEmpty) {
+                    return Text(
+                      'Bu kategori için hizmet seçenekleri yüklenemedi.',
+                      style: TextStyle(color: text, fontSize: 15),
+                    );
+                  }
+
                   return Padding(
                     padding: EdgeInsets.only(bottom: 24.h),
                     child: DynamicQuestionWidget(
                       question: question,
+                      categoryName: widget.serviceName,
                       currentValue: discoveryState.answers[question.id],
                       onAnswerChanged: (val) {
                         discoveryNotifier.setAnswer(question.id, val);
+                        setState(() {
+                          _selectedServiceType = _resolveSelectedServiceType(
+                            options,
+                            val,
+                          );
+                        });
                       },
                     ),
                   );
                 },
+              ),
+            ] else if (_isDiscoveryEnabled && discoveryState.form == null) ...[
+              Text(
+                'Bu kategori için hizmet seçenekleri yüklenemedi.',
+                style: TextStyle(color: text, fontSize: 15),
               ),
             ],
             // 3. Zamanlama Seçimi
@@ -490,110 +528,42 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
               ),
             ],
 
-            SizedBox(height: 40.h), // Alt buton için boşluk
           ],
         ),
       ),
 
       // --- ALT BUTON (DEVAM ET) ---
-      bottomNavigationBar: Container(
-        padding: EdgeInsets.all(24.w),
-        decoration: BoxDecoration(
-          color: surface,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.12),
-              blurRadius: 16,
-              offset: const Offset(0, -6),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          child: showDiscoveryForm
-              ? Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () {
-                          _goToPreviousQuestionOrStep(
-                            discoveryState,
-                            discoveryNotifier,
-                          );
-                        },
-                        style: OutlinedButton.styleFrom(
-                          padding: EdgeInsets.symmetric(vertical: 16.h),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12.r),
-                          ),
-                          side: BorderSide(
-                            color: AppTheme.accentMustard,
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.arrow_back_ios,
-                              size: 18.sp,
-                              color: AppTheme.accentMustard,
-                            ),
-                            SizedBox(width: 8.w),
-                            Text(
-                              "Geri",
-                              style: TextStyle(
-                                fontSize: 16.sp,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.accentMustard,
-                              ),
-                            ),
-                          ],
-                        ),
+      bottomNavigationBar: CustomerFlowBottomBar(
+        backgroundColor: surface,
+        child: showDiscoveryForm
+            ? CustomerFlowNavButtons(
+                primaryColor: primary,
+                textColor: text,
+                nextEnabled: _canProceedCurrentQuestion(discoveryState),
+                onBack: () {
+                  _goToPreviousQuestionOrStep(
+                    discoveryState,
+                    discoveryNotifier,
+                  );
+                },
+                onNext: () {
+                  if (!_canProceedCurrentQuestion(discoveryState)) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Hizmet türü seçmeden devam edemezsin.'),
                       ),
-                    ),
-                    SizedBox(width: 12.w),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: _canProceedCurrentQuestion(discoveryState)
-                            ? () {
-                                _goToNextQuestionOrStep(
-                                  discoveryState,
-                                  discoveryNotifier,
-                                );
-                              }
-                            : null,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.accentMustard,
-                          padding: EdgeInsets.symmetric(vertical: 16.h),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12.r),
-                          ),
-                          elevation: 0,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              "Devam Et",
-                              style: TextStyle(
-                                fontSize: 16.sp,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.black,
-                              ),
-                            ),
-                            SizedBox(width: 8.w),
-                            Icon(
-                              Icons.arrow_forward_ios,
-                              size: 18.sp,
-                              color: Colors.black,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              : ElevatedButton(
+                    );
+                    return;
+                  }
+                  _goToNextQuestionOrStep(
+                    discoveryState,
+                    discoveryNotifier,
+                  );
+                },
+              )
+            : SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
                   onPressed: () {
                     if (_isDiscoveryEnabled) {
                       if (discoveryNotifier.canProceed) {
@@ -622,7 +592,6 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                         );
                       }
                     } else {
-                      // --- ESKİ AKIŞ ---
                       Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -637,13 +606,14 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: primary,
                     foregroundColor: AppTheme.backgroundOlive,
-                    padding: EdgeInsets.symmetric(vertical: 18),
+                    padding: EdgeInsets.symmetric(
+                      vertical: CustomerFlowLayout.buttonVerticalPadding(context),
+                    ),
+                    minimumSize: const Size(double.infinity, 44),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: CustomerFlowLayout.buttonRadius(context),
                     ),
                     elevation: 0,
-                    // Eğer keşif modülündeysek ve proceed edemiyorsa butonu soluklaştıralım mı?
-                    // Şimdilik tıklayınca uyarı veriyoruz, kullanıcı neden ilerleyemediğini anlasın.
                   ),
                   child: Text(
                     _isDiscoveryEnabled
@@ -652,18 +622,73 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                               ? "Tamamla"
                               : "Devam Et")
                         : "Devam Et",
-                    style: const TextStyle(
-                      fontSize: 16,
+                    style: TextStyle(
+                      fontSize: CustomerFlowLayout.buttonFontSize(context),
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
-        ),
+              ),
       ),
     );
   }
 
   // --- YARDIMCI METOTLAR ---
+
+  void _logJobCreateUi({required int currentStep, required int optionCount}) {
+    if (!kDebugMode) return;
+    debugPrint(
+      '[JobCreateUI] currentStep=$currentStep '
+      'selectedCategory=${widget.serviceName} '
+      'optionCount=$optionCount '
+      'selectedServiceType=$_selectedServiceType',
+    );
+  }
+
+  Widget _buildDebugBanner(DiscoveryState discoveryState) {
+    final currentStep = discoveryState.form!.steps[discoveryState.currentStepIndex];
+    final question = currentStep.questions.isNotEmpty
+        ? currentStep.questions[_currentQuestionIndex.clamp(
+            0,
+            currentStep.questions.length - 1,
+          )]
+        : null;
+    final optionCount = ServiceTypeFallbacks.resolveOptions(
+      widget.serviceName,
+      question?.options,
+    ).length;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        'DEBUG step=${discoveryState.currentStepIndex} '
+        'category=${widget.serviceName} '
+        'options=$optionCount '
+        'selected=$_selectedServiceType',
+        style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.55), fontSize: 11),
+      ),
+    );
+  }
+
+  String? _resolveSelectedServiceType(
+    List<QuestionOption> options,
+    dynamic value,
+  ) {
+    if (value == null) return null;
+    if (value is List && value.isNotEmpty) {
+      final match = options.firstWhere(
+        (opt) => opt.id == value.first,
+        orElse: () => QuestionOption(id: value.first.toString(), label: value.first.toString()),
+      );
+      return match.label;
+    }
+    final id = value.toString();
+    final match = options.firstWhere(
+      (opt) => opt.id == id,
+      orElse: () => QuestionOption(id: id, label: id),
+    );
+    return match.label;
+  }
 
   TextStyle _headerStyle(Color color) {
     return TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color);

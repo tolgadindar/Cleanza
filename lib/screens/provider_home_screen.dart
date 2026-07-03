@@ -16,6 +16,9 @@ import '../models/user_model.dart';
 import '../core/theme/app_theme.dart';
 import '../services/matching_service.dart';
 import '../utils/string_utils.dart';
+import '../core/marketplace/job_marketplace_diagnostics.dart';
+import '../core/auth/auth_session_service.dart';
+import '../core/routing/app_mode_navigation.dart';
 import '../core/routing/staff_routing.dart';
 
 class ProviderHomeScreen extends ConsumerStatefulWidget {
@@ -113,10 +116,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
 
   List<JobCard> _filterByServiceArea(List<JobCard> jobs, UserModel? currentUser) {
     if (currentUser == null || !currentUser.isApprovedProvider) {
-      return jobs;
-    }
-    if (currentUser.serviceDistricts == null || currentUser.serviceDistricts!.isEmpty) {
-      return jobs;
+      return const [];
     }
     return jobs
         .where(
@@ -130,7 +130,11 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
       return const [];
     }
     return jobs
-        .where((job) => _matchingService.canProviderMatchJob(currentUser, job))
+        .where(
+          (job) =>
+              job.isOpenForOffers &&
+              _matchingService.canProviderMatchJob(currentUser, job),
+        )
         .toList();
   }
 
@@ -303,6 +307,13 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Çıkış Yap',
+            onPressed: () => AuthSessionService.confirmSignOut(context: context, ref: ref),
+            icon: Icon(Icons.logout, color: colorScheme.onBackground),
+          ),
+        ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -346,6 +357,14 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                     currentUser,
                   ),
                   currentUser,
+                );
+
+                JobMarketplaceDiagnostics.logProviderFeedDiagnosis(
+                  rawPendingCount: jobs.length,
+                  provider: currentUser,
+                  rawJobs: jobs,
+                  visibleJobs: filteredJobs,
+                  matchingService: _matchingService,
                 );
                 
                 if (filteredJobs.isEmpty) {
@@ -626,6 +645,15 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                 ),
               ],
             ),
+            SizedBox(height: 4.h),
+            Text(
+              job.displayServiceType,
+              style: TextStyle(
+                color: AppTheme.accentMustard.withValues(alpha: 0.9),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             SizedBox(height: 8.h),
             Text(
               cleanDescription(job.description),
@@ -634,6 +662,18 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
               style: TextStyle(
                 color: AppTheme.textCream.withOpacity(0.8),
                 fontSize: 13,
+              ),
+            ),
+            ...job.providerIntakeSummaryLines().take(3).map(
+              (line) => Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  line,
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.72),
+                    fontSize: 11,
+                  ),
+                ),
               ),
             ),
             SizedBox(height: 8.h),
@@ -662,7 +702,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                 const Icon(Icons.location_on_outlined, size: 16, color: AppTheme.accentMustard),
                 SizedBox(width: 4.w),
                 Text(
-                  job.location,
+                  job.providerVisibleLocation(revealFullAddress: false),
                   style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
                 ),
               ],
@@ -780,6 +820,13 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
         backgroundColor: colorScheme.background,
         foregroundColor: colorScheme.onBackground,
         elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: 'Çıkış Yap',
+            onPressed: () => AuthSessionService.confirmSignOut(context: context, ref: ref),
+            icon: const Icon(Icons.logout),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(24.w),
@@ -906,6 +953,33 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                   style: TextStyle(color: colorScheme.onSurface.withOpacity(0.85), fontSize: 14.sp),
                 ),
             ],
+            SizedBox(height: 24.h),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => AppModeNavigation.openCustomerMode(context, ref, user: userModel),
+                icon: const Icon(Icons.home_outlined),
+                label: const Text('Müşteri olarak devam et'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.accentMustard,
+                  side: BorderSide(color: AppTheme.accentMustard.withValues(alpha: 0.6)),
+                  padding: EdgeInsets.symmetric(vertical: 14.h),
+                ),
+              ),
+            ),
+            SizedBox(height: 12.h),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => AuthSessionService.confirmSignOut(context: context, ref: ref),
+                icon: const Icon(Icons.logout),
+                label: const Text('Çıkış Yap'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.textCream,
+                  padding: EdgeInsets.symmetric(vertical: 14.h),
+                ),
+              ),
+            ),
           ],
         ),
       ),

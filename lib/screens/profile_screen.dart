@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
+import 'account_settings_screen.dart';
 import 'favorite_providers_screen.dart';
 import 'chat_detail_screen.dart';
 import 'role_selection_screen.dart';
@@ -18,12 +19,26 @@ import 'address_screen.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../utils/turkish_cities.dart';
+import '../core/auth/app_mode.dart';
+import '../core/auth/auth_session_service.dart';
+import '../core/routing/app_mode_navigation.dart';
+import '../core/routing/staff_routing.dart';
 import '../core/theme/app_theme.dart';
+import '../widgets/phone_verification_gate.dart';
 import '../utils/feedback_utils.dart';
 import '../config/support_config.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return const AccountSettingsScreen();
+  }
+}
+
+class ProfileScreenLegacy extends ConsumerWidget {
+  const ProfileScreenLegacy({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -299,7 +314,7 @@ class ProfileScreen extends ConsumerWidget {
             SizedBox(height: 24.h),
 
             ListTile(
-              onTap: () => _showLogoutDialog(context, ref),
+              onTap: () => AuthSessionService.confirmSignOut(context: context, ref: ref),
               contentPadding: EdgeInsets.zero,
               leading: Container(
                 padding: EdgeInsets.all(10.w),
@@ -581,70 +596,7 @@ class ProfileScreen extends ConsumerWidget {
   }
 
   void _showLogoutDialog(BuildContext context, WidgetRef ref) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppTheme.surfaceOlive,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) => Padding(
-        padding: EdgeInsets.all(30.w),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text("Çıkış Yap", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppTheme.textCream)),
-            SizedBox(height: 10.h),
-            Text(
-              "Hesabından çıkış yapmak istediğine emin misin?",
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppTheme.textCream.withOpacity(0.8)),
-            ),
-            SizedBox(height: 24.h),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      padding: EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      side: BorderSide(color: AppTheme.textCream.withOpacity(0.4)),
-                    ),
-                    child: const Text("Vazgeç", style: TextStyle(color: AppTheme.textCream)),
-                  ),
-                ),
-                SizedBox(width: 16.w),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () async {
-                      Navigator.pop(context);
-                      try {
-                        await ref.read(authControllerProvider).signOut();
-                        if (context.mounted) {
-                          Navigator.pushAndRemoveUntil(
-                            context,
-                            MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
-                            (route) => false,
-                          );
-                        }
-                      } catch (e) {
-                        if (context.mounted) {
-                          showThemedSnackBar(context, 'Çıkış yapılamadı: $e', type: FeedbackType.error);
-                        }
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFEF4444),
-                      padding: EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-        child: const Text("Çıkış Yap", style: TextStyle(color: AppTheme.textCream)),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
+    AuthSessionService.confirmSignOut(context: context, ref: ref);
   }
 }
 

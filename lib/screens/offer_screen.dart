@@ -7,8 +7,12 @@ import '../core/theme/app_theme.dart';
 import '../utils/feedback_utils.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
+import '../widgets/phone_verification_gate.dart';
+import '../core/trust/trust_validation.dart';
+import '../core/layout/customer_flow_layout.dart';
 import '../models/job_card.dart';
-import 'home_screen.dart';
+import '../utils/turkish_cities.dart';
+import 'job_detail_screen.dart';
 
 class OfferScreen extends ConsumerStatefulWidget {
   final String serviceName; // Örn: Su Tesisatı
@@ -32,6 +36,29 @@ class OfferScreen extends ConsumerStatefulWidget {
 class _OfferScreenState extends ConsumerState<OfferScreen> {
   bool _isSubmitting = false;
   double? _cachedPrice;
+  String? _selectedCity;
+  String? _selectedDistrict;
+  final _addressController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final user = ref.read(currentUserModelProvider).value;
+      if (user == null || !mounted) return;
+      setState(() {
+        _selectedCity = user.city;
+        _selectedDistrict = user.district;
+        _addressController.text = user.address ?? '';
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _addressController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,8 +98,7 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
       ),
 
       // --- İÇERİK ---
-      body: SingleChildScrollView(
-        padding: EdgeInsets.all(24.w),
+      body: CustomerFlowContent(
         child: Column(
           children: [
             // 1. FİYAT KARTI (Vurgulu Alan)
@@ -164,10 +190,86 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
               ),
             ),
 
-            SizedBox(height: 32.h),
+            SizedBox(height: 24.h),
 
-            // 2. ÖNERİLEN USTA KARTI (Şimdilik gizli - sistemde usta yoksa yanıltmamak için)
-            SizedBox(height: 32.h),
+            Text(
+              'Hizmet Konumu',
+              style: TextStyle(
+                color: text,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
+            ),
+            SizedBox(height: 12.h),
+            DropdownButtonFormField<String>(
+              value: _selectedCity,
+              decoration: InputDecoration(
+                labelText: 'İl',
+                labelStyle: TextStyle(color: text.withOpacity(0.7)),
+                filled: true,
+                fillColor: surface,
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: text.withOpacity(0.25)),
+                ),
+              ),
+              dropdownColor: surface,
+              style: TextStyle(color: text),
+              items: TurkishCities.citiesWithDistricts.keys
+                  .map((city) => DropdownMenuItem(value: city, child: Text(city)))
+                  .toList(),
+              onChanged: (city) {
+                setState(() {
+                  _selectedCity = city;
+                  final districts = TurkishCities.citiesWithDistricts[city] ?? [];
+                  _selectedDistrict = districts.isNotEmpty ? districts.first : null;
+                });
+              },
+            ),
+            SizedBox(height: 12.h),
+            DropdownButtonFormField<String>(
+              value: _selectedDistrict,
+              decoration: InputDecoration(
+                labelText: 'İlçe',
+                labelStyle: TextStyle(color: text.withOpacity(0.7)),
+                filled: true,
+                fillColor: surface,
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: text.withOpacity(0.25)),
+                ),
+              ),
+              dropdownColor: surface,
+              style: TextStyle(color: text),
+              items: (_selectedCity != null
+                      ? TurkishCities.citiesWithDistricts[_selectedCity] ?? []
+                      : <String>[])
+                  .map((district) =>
+                      DropdownMenuItem(value: district, child: Text(district)))
+                  .toList(),
+              onChanged: _selectedCity == null
+                  ? null
+                  : (district) => setState(() => _selectedDistrict = district),
+            ),
+            SizedBox(height: 12.h),
+            TextField(
+              controller: _addressController,
+              style: TextStyle(color: text),
+              decoration: InputDecoration(
+                labelText: 'Adres / Konum',
+                hintText: 'Mahalle, sokak, bina no',
+                labelStyle: TextStyle(color: text.withOpacity(0.7)),
+                filled: true,
+                fillColor: surface,
+                prefixIcon: const Icon(Icons.location_on_outlined),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: text.withOpacity(0.25)),
+                ),
+              ),
+            ),
+
+            SizedBox(height: 24.h),
 
             // 3. GÜVENLİK UYARISI (Ödeme Kilidi)
             // Dokümandaki "Adres ödeme yapılmadan gizli kalır" kuralı için.
@@ -215,22 +317,14 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
       ),
 
       // --- ALT BUTON (ONAYLA) ---
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-        decoration: BoxDecoration(
-          color: surface,
-          boxShadow: [
-            BoxShadow(
-              color: AppTheme.backgroundOlive.withOpacity(0.35),
-              blurRadius: 12,
-              offset: const Offset(0, -6),
-            ),
-          ],
-        ),
+      bottomNavigationBar: CustomerFlowBottomBar(
+        backgroundColor: surface,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ElevatedButton(
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
               onPressed: _isSubmitting
                   ? null
                   : () async {
@@ -241,17 +335,70 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
                         if (user == null) {
                           showThemedSnackBar(
                             context,
-                            "Giriş yapmalısınız",
+                            "Bu işlem için müşteri hesabı gerekir.",
                             type: FeedbackType.error,
                           );
                           setState(() => _isSubmitting = false);
                           return;
                         }
 
-                        // Keşif verilerini hazırla
+                        final phoneOk = await requireVerifiedPhoneBefore(
+                          context: context,
+                          ref: ref,
+                          user: user,
+                        );
+                        if (!phoneOk || !mounted) {
+                          setState(() => _isSubmitting = false);
+                          return;
+                        }
+
+                        final refreshedUser =
+                            ref.read(currentUserModelProvider).valueOrNull ?? user;
+                        final fullAddress = _addressController.text.trim();
                         String description =
                             widget.formattedDescription ??
                             "Hizmet talebi - ${widget.serviceName}";
+
+                        final payloadError = TrustValidation.validateJobCreatePayload(
+                          customerId: refreshedUser.uid,
+                          category: widget.serviceName,
+                          city: _selectedCity,
+                          district: _selectedDistrict,
+                          fullAddress: fullAddress,
+                          description: description,
+                        );
+                        if (payloadError != null) {
+                          showThemedSnackBar(
+                            context,
+                            payloadError,
+                            type: FeedbackType.error,
+                          );
+                          setState(() => _isSubmitting = false);
+                          return;
+                        }
+
+                        final trustError = TrustValidation.validateCustomerCanCreateJob(
+                          email: refreshedUser.email,
+                          phoneNumber: refreshedUser.phoneNumber,
+                          phoneVerified: refreshedUser.isPhoneVerified,
+                          city: _selectedCity,
+                          district: _selectedDistrict,
+                          fullAddress: fullAddress,
+                          category: widget.serviceName,
+                          description: description,
+                        );
+                        if (trustError != null) {
+                          showThemedSnackBar(
+                            context,
+                            trustError,
+                            type: FeedbackType.error,
+                          );
+                          setState(() => _isSubmitting = false);
+                          return;
+                        }
+
+                        final normalizedPhone =
+                            TrustValidation.normalizeTurkishPhone(refreshedUser.phoneNumber);
                         List<String> imageUrls = [];
 
                         if (widget.discoveryAnswers != null) {
@@ -328,21 +475,24 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
                         final job = JobCard(
                           id: const Uuid().v4(),
                           customerId: user.uid,
+                          customerName: refreshedUser.displayName ?? refreshedUser.email,
                           title: widget.serviceName,
                           description: description,
                           category: widget.serviceName,
                           subCategory: null,
                           status: JobStatus.pending,
                           priority: JobPriority.normal,
-                          jobType: JobType.ariza,
+                          jobType: JobType.onarim,
                           urgency: JobUrgency.planli,
                           materialStatus: MaterialStatus.malzemesiz,
                           equipmentNeed: EquipmentNeed.gereksiz,
                           paymentStatus: PaymentStatus.odemeAlinmadi,
                           riskTags: const [],
-                          location: user.address ?? "Konum belirtilmedi",
-                          city: user.city,
-                          district: user.district,
+                          location: fullAddress,
+                          fullAddress: fullAddress,
+                          customerPhone: normalizedPhone,
+                          city: _selectedCity,
+                          district: _selectedDistrict,
                           neighborhood: null,
                           coordinates: null,
                           budgetMin: null,
@@ -360,7 +510,7 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
                           rating: null,
                         );
 
-                        await ref.read(firestoreServiceProvider).createJob(job);
+                        final jobId = await ref.read(firestoreServiceProvider).createJob(job);
                         ref.invalidate(customerJobsProvider(user.uid));
                         ref.invalidate(pendingJobsProvider);
 
@@ -373,9 +523,9 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
                           Navigator.pushAndRemoveUntil(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const HomeScreen(),
+                              builder: (_) => JobDetailScreen(jobId: jobId),
                             ),
-                            (route) => false,
+                            (_) => false,
                           );
                         }
                       } catch (e) {
@@ -393,40 +543,49 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: primary,
                 foregroundColor: AppTheme.backgroundOlive,
-                padding: EdgeInsets.symmetric(vertical: 18),
+                padding: EdgeInsets.symmetric(
+                  vertical: CustomerFlowLayout.buttonVerticalPadding(context),
+                ),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: CustomerFlowLayout.buttonRadius(context),
                 ),
                 elevation: 0,
-                minimumSize: const Size(double.infinity, 56),
+                minimumSize: const Size(double.infinity, 44),
               ),
-              child: const Text(
+              child: Text(
                 "Ustayı Çağır",
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontSize: CustomerFlowLayout.buttonFontSize(context),
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-            SizedBox(height: 12.h),
+            ),
+            SizedBox(height: CustomerFlowLayout.isWide(context) ? 6 : 8.h),
             Text(
               "Ücretsiz iptal hakkınız saklıdır.",
-              style: TextStyle(color: text.withOpacity(0.7), fontSize: 12),
+              style: TextStyle(
+                color: text.withValues(alpha: 0.7),
+                fontSize: CustomerFlowLayout.subtitleFontSize(context),
+              ),
             ),
-            SizedBox(height: 8.h),
             TextButton(
               onPressed: () => Navigator.pop(context),
               style: TextButton.styleFrom(
-                foregroundColor: text.withOpacity(0.8),
-                padding: EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                foregroundColor: text.withValues(alpha: 0.8),
+                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+                minimumSize: const Size(0, 36),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.arrow_back_ios, size: 14, color: text.withOpacity(0.8)),
+                  Icon(Icons.arrow_back_ios, size: 12, color: text.withValues(alpha: 0.8)),
                   SizedBox(width: 4.w),
                   Text(
                     "Geri Dön",
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: CustomerFlowLayout.subtitleFontSize(context),
                       fontWeight: FontWeight.w500,
                     ),
                   ),

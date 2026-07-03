@@ -26,6 +26,9 @@ class UserModel {
   final String uid;
   final String email;
   final String? phoneNumber;
+  final bool? phoneVerified;
+  final DateTime? phoneVerifiedAt;
+  final bool? phoneVerificationRequired;
   final String? displayName;
   final String? photoUrl;
   final String userType; // Aktif oturum rolü; geriye dönük uyumluluk için korunur
@@ -88,6 +91,9 @@ class UserModel {
     required this.uid,
     required this.email,
     this.phoneNumber,
+    this.phoneVerified,
+    this.phoneVerifiedAt,
+    this.phoneVerificationRequired,
     this.displayName,
     this.photoUrl,
     required this.userType,
@@ -150,6 +156,20 @@ class UserModel {
 
   bool get isProviderRole =>
       userType == 'provider' || hasRole('provider') || isProvider == true;
+
+  bool get hasCustomerCapability => true;
+
+  bool get hasProviderCapability =>
+      isProvider == true ||
+      hasRole('provider') ||
+      userType == 'provider' ||
+      providerStatus != null ||
+      (serviceCategories != null && serviceCategories!.isNotEmpty);
+
+  bool get isPhoneVerified => parseBool(phoneVerified) == true;
+
+  bool get needsPhoneVerificationForActions =>
+      !isPhoneVerified || phoneNumber == null || phoneNumber!.trim().isEmpty;
 
   static bool? parseBool(dynamic value) {
     if (value == null) return null;
@@ -330,6 +350,9 @@ class UserModel {
       uid: map['uid'] ?? '',
       email: map['email'] ?? '',
       phoneNumber: map['phoneNumber'],
+      phoneVerified: parseBool(map['phoneVerified']),
+      phoneVerifiedAt: map['phoneVerifiedAt']?.toDate(),
+      phoneVerificationRequired: parseBool(map['phoneVerificationRequired']),
       displayName: map['displayName'],
       photoUrl: map['photoUrl'],
       userType: userType,
@@ -413,6 +436,9 @@ class UserModel {
       'uid': uid,
       'email': email,
       'phoneNumber': phoneNumber,
+      if (phoneVerified != null) 'phoneVerified': phoneVerified,
+      if (phoneVerifiedAt != null) 'phoneVerifiedAt': phoneVerifiedAt,
+      if (phoneVerificationRequired != null) 'phoneVerificationRequired': phoneVerificationRequired,
       'displayName': displayName,
       'photoUrl': photoUrl,
       'userType': userType,
@@ -472,6 +498,9 @@ class UserModel {
     String? uid,
     String? email,
     String? phoneNumber,
+    bool? phoneVerified,
+    DateTime? phoneVerifiedAt,
+    bool? phoneVerificationRequired,
     String? displayName,
     String? photoUrl,
     String? userType,
@@ -528,6 +557,9 @@ class UserModel {
       uid: uid ?? this.uid,
       email: email ?? this.email,
       phoneNumber: phoneNumber ?? this.phoneNumber,
+      phoneVerified: phoneVerified ?? this.phoneVerified,
+      phoneVerifiedAt: phoneVerifiedAt ?? this.phoneVerifiedAt,
+      phoneVerificationRequired: phoneVerificationRequired ?? this.phoneVerificationRequired,
       displayName: displayName ?? this.displayName,
       photoUrl: photoUrl ?? this.photoUrl,
       userType: userType ?? this.userType,
