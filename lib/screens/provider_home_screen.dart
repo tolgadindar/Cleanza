@@ -676,6 +676,23 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                 ),
               ),
             ),
+            if (job.hasResolvedMedia) ...[
+              SizedBox(height: 6.h),
+              Row(
+                children: [
+                  const Icon(Icons.perm_media_outlined, size: 14, color: AppTheme.accentMustard),
+                  SizedBox(width: 4.w),
+                  Text(
+                    '${job.resolvedMediaCount} medya eklendi',
+                    style: TextStyle(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.95),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ],
             SizedBox(height: 8.h),
             Row(
               children: [

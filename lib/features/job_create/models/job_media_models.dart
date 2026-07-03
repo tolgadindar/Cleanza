@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 
 /// Local media picked in the wizard, uploaded on job submit.
@@ -10,6 +11,7 @@ class PendingJobMedia {
     required this.isVideo,
     this.xFile,
     this.bytes,
+    this.contentType,
   }) : assert(xFile != null || bytes != null);
 
   final String id;
@@ -17,6 +19,7 @@ class PendingJobMedia {
   final bool isVideo;
   final XFile? xFile;
   final Uint8List? bytes;
+  final String? contentType;
 
   Future<Uint8List> readBytes() async {
     if (bytes != null) return bytes!;
@@ -24,32 +27,55 @@ class PendingJobMedia {
   }
 }
 
-class JobMediaRecord {
-  const JobMediaRecord({
+class JobMedia {
+  const JobMedia({
     required this.type,
     required this.url,
     required this.storagePath,
     required this.fileName,
+    required this.contentType,
   });
 
   final String type;
   final String url;
   final String storagePath;
   final String fileName;
+  final String contentType;
 
   Map<String, dynamic> toFirestoreMap() => {
         'type': type,
         'url': url,
         'storagePath': storagePath,
         'fileName': fileName,
+        'contentType': contentType,
       };
 
-  factory JobMediaRecord.fromMap(Map<String, dynamic> map) {
-    return JobMediaRecord(
+  factory JobMedia.fromMap(Map<String, dynamic> map) {
+    return JobMedia(
       type: map['type'] as String? ?? 'image',
       url: map['url'] as String? ?? '',
       storagePath: map['storagePath'] as String? ?? '',
       fileName: map['fileName'] as String? ?? '',
+      contentType: map['contentType'] as String? ?? 'image/jpeg',
     );
   }
 }
+
+/// Thrown when Firebase Storage upload fails.
+class JobMediaUploadException implements Exception {
+  JobMediaUploadException({
+    required this.userMessage,
+    required this.debugDetail,
+    this.code,
+  });
+
+  final String userMessage;
+  final String debugDetail;
+  final String? code;
+
+  @override
+  String toString() => kDebugMode ? '$userMessage\nStorage error: $debugDetail' : userMessage;
+}
+
+/// Backward-compatible alias.
+typedef JobMediaRecord = JobMedia;

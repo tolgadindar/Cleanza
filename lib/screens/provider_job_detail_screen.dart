@@ -618,60 +618,66 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
     final items = job.mediaItems;
-    if (items.isEmpty) return const SizedBox.shrink();
+    final count = job.resolvedMediaCount;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Fotoğraf / Video (${items.length})',
+          items.isEmpty ? 'Fotoğraf / Video' : 'Fotoğraf / Video ($count)',
           style: textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
             color: colorScheme.onBackground,
           ),
         ),
         SizedBox(height: 12.h),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: items.map((item) {
-            final url = item['url'] as String? ?? '';
-            final type = item['type'] as String? ?? 'image';
-            final isVideo = type == 'video';
-            return InkWell(
-              onTap: () => _openMedia(context, url: url, isVideo: isVideo),
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                width: 92,
-                height: 92,
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceOlive,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.35)),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(11),
-                  child: isVideo
-                      ? const Center(
-                          child: Icon(Icons.play_circle_outline, color: AppTheme.accentMustard, size: 36),
-                        )
-                      : CachedNetworkImage(
-                          imageUrl: url,
-                          fit: BoxFit.cover,
-                          placeholder: (_, __) => const Center(
-                            child: SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+        if (items.isEmpty)
+          Text(
+            'Fotoğraf/video yok',
+            style: TextStyle(color: colorScheme.onBackground.withOpacity(0.7), fontSize: 13),
+          )
+        else
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: items.map((item) {
+              final url = item['url'] as String? ?? '';
+              final type = item['type'] as String? ?? 'image';
+              final isVideo = type == 'video';
+              return InkWell(
+                onTap: () => _openMedia(context, url: url, isVideo: isVideo),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: 92,
+                  height: 92,
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceOlive,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.35)),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(11),
+                    child: isVideo
+                        ? const Center(
+                            child: Icon(Icons.play_circle_outline, color: AppTheme.accentMustard, size: 36),
+                          )
+                        : CachedNetworkImage(
+                            imageUrl: url,
+                            fit: BoxFit.cover,
+                            placeholder: (_, __) => const Center(
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
                             ),
+                            errorWidget: (_, __, ___) => const Icon(Icons.broken_image_outlined),
                           ),
-                          errorWidget: (_, __, ___) => const Icon(Icons.broken_image_outlined),
-                        ),
+                  ),
                 ),
-              ),
-            );
-          }).toList(),
-        ),
+              );
+            }).toList(),
+          ),
       ],
     );
   }

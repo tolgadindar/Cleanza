@@ -27,6 +27,21 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
   final Uuid _uuid = const Uuid();
   bool _isPicking = false;
 
+  Future<PendingJobMedia> _fromXFile(XFile file, {required bool isVideo}) async {
+    final bytes = await file.readAsBytes();
+    final name = file.name.trim().isNotEmpty
+        ? file.name
+        : (isVideo ? 'video_${_uuid.v4()}.mp4' : 'photo_${_uuid.v4()}.jpg');
+    return PendingJobMedia(
+      id: _uuid.v4(),
+      name: name,
+      isVideo: isVideo,
+      bytes: bytes,
+      xFile: file,
+      contentType: file.mimeType,
+    );
+  }
+
   Future<void> _addPhotosFromGallery() async {
     if (_isPicking) return;
     setState(() => _isPicking = true);
@@ -35,16 +50,11 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
       if (files.isEmpty) return;
       final next = List<PendingJobMedia>.from(widget.media);
       for (final file in files) {
-        next.add(
-          PendingJobMedia(
-            id: _uuid.v4(),
-            name: file.name,
-            isVideo: false,
-            xFile: file,
-          ),
-        );
+        next.add(await _fromXFile(file, isVideo: false));
       }
       widget.onChanged(next);
+    } catch (e) {
+      debugPrint('[IntakeMediaStep] photo pick failed: $e');
     } finally {
       if (mounted) setState(() => _isPicking = false);
     }
@@ -57,15 +67,10 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
       final file = await _picker.pickVideo(source: ImageSource.gallery);
       if (file == null) return;
       final next = List<PendingJobMedia>.from(widget.media)
-        ..add(
-          PendingJobMedia(
-            id: _uuid.v4(),
-            name: file.name,
-            isVideo: true,
-            xFile: file,
-          ),
-        );
+        ..add(await _fromXFile(file, isVideo: true));
       widget.onChanged(next);
+    } catch (e) {
+      debugPrint('[IntakeMediaStep] video pick failed: $e');
     } finally {
       if (mounted) setState(() => _isPicking = false);
     }
@@ -81,15 +86,10 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
       final file = await _picker.pickImage(source: ImageSource.camera, imageQuality: 85);
       if (file == null) return;
       final next = List<PendingJobMedia>.from(widget.media)
-        ..add(
-          PendingJobMedia(
-            id: _uuid.v4(),
-            name: file.name,
-            isVideo: false,
-            xFile: file,
-          ),
-        );
+        ..add(await _fromXFile(file, isVideo: false));
       widget.onChanged(next);
+    } catch (e) {
+      debugPrint('[IntakeMediaStep] camera pick failed: $e');
     } finally {
       if (mounted) setState(() => _isPicking = false);
     }
@@ -181,21 +181,23 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
                 ? const Center(
                     child: Icon(Icons.play_circle_outline, color: AppTheme.accentMustard, size: 36),
                   )
-                : FutureBuilder<Uint8List>(
-                    future: item.readBytes(),
-                    builder: (context, snapshot) {
-                      if (!snapshot.hasData) {
-                        return const Center(
-                          child: SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        );
-                      }
-                      return Image.memory(snapshot.data!, fit: BoxFit.cover);
-                    },
-                  ),
+                : item.bytes != null
+                    ? Image.memory(item.bytes!, fit: BoxFit.cover)
+                    : FutureBuilder<Uint8List>(
+                        future: item.readBytes(),
+                        builder: (context, snapshot) {
+                          if (!snapshot.hasData) {
+                            return const Center(
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            );
+                          }
+                          return Image.memory(snapshot.data!, fit: BoxFit.cover);
+                        },
+                      ),
           ),
         ),
         Positioned(

@@ -6,6 +6,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:io';
 import '../features/job_create/job_intake_state.dart';
+import '../features/job_create/models/job_media_models.dart';
 import '../features/job_create/services/job_media_upload_service.dart';
 import '../core/firebase/firestore_bootstrap.dart';
 import '../core/marketplace/job_marketplace_diagnostics.dart';
@@ -283,25 +284,34 @@ class FirestoreService {
       final uploadService = JobMediaUploadService();
       List<Map<String, dynamic>> uploadedMedia;
       try {
-        var completed = 0;
         uploadedMedia = await uploadService.uploadAll(
           customerId: uid,
           jobId: jobId,
           files: intakeState.pendingMedia,
           onItemProgress: (index, itemProgress) {
-            final overall =
-                (completed + itemProgress) / intakeState.pendingMedia.length;
+            final overall = (index + itemProgress) / intakeState.pendingMedia.length;
             onUploadProgress?.call(overall.clamp(0.0, 1.0));
           },
         );
-        completed = uploadedMedia.length;
         onUploadProgress?.call(1.0);
-      } catch (e) {
+      } on JobMediaUploadException catch (e) {
+        debugPrint('[createJobWithMedia] upload failed: ${e.debugDetail}');
+        throw Exception(e.toString());
+      } catch (e, st) {
+        debugPrint('[createJobWithMedia] upload unexpected: $e\n$st');
         throw Exception('Fotoğraf/video yüklenemedi. Lütfen tekrar dene.');
       }
 
       if (uploadedMedia.isEmpty) {
         throw Exception('En az 1 fotoğraf veya video eklemelisin.');
+      }
+
+      for (final item in uploadedMedia) {
+        final url = item['url'] as String? ?? '';
+        if (!url.startsWith('https://firebasestorage.googleapis.com/') &&
+            !url.startsWith('https://storage.googleapis.com/')) {
+          throw Exception('Fotoğraf/video yüklenemedi. Lütfen tekrar dene.');
+        }
       }
 
       final mediaWithTimestamps = uploadService.withServerTimestamps(uploadedMedia);

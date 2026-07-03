@@ -10,13 +10,13 @@ SnackBar _buildSnackBar(String message, FeedbackType type) {
       bg = const Color(0xFF5DAE6A); // soft green
       break;
     case FeedbackType.error:
-      bg = const Color(0xFF43A047); // Dark Green (User requested green for errors)
+      bg = const Color(0xFFC62828); // red
       break;
     case FeedbackType.info:
       bg = AppTheme.surfaceOlive;
       break;
     case FeedbackType.warning:
-      bg = const Color(0xFF66BB6A); // Light Green (User requested green for warnings)
+      bg = const Color(0xFFF9A825); // amber
       break;
   }
   return SnackBar(

@@ -196,6 +196,40 @@ class JobCard {
     );
   }
 
+  static List<Map<String, dynamic>>? _parseMediaFromMap(Map<String, dynamic> map) {
+    if (map['media'] is List) {
+      final parsed = (map['media'] as List)
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .where((item) => (item['url'] as String?)?.trim().isNotEmpty == true)
+          .toList();
+      if (parsed.isNotEmpty) return parsed;
+    }
+
+    final legacyUrls = <String>[];
+    for (final key in ['photos', 'mediaUrls', 'imageUrls']) {
+      final raw = map[key];
+      if (raw is List) {
+        for (final item in raw) {
+          if (item is String && item.trim().isNotEmpty) legacyUrls.add(item.trim());
+          if (item is Map && item['url'] is String) legacyUrls.add(item['url'] as String);
+        }
+      }
+    }
+
+    if (legacyUrls.isEmpty) return null;
+    return legacyUrls
+        .map(
+          (url) => {
+            'type': url.contains('.mp4') || url.contains('.webm') || url.contains('.mov')
+                ? 'video'
+                : 'image',
+            'url': url,
+          },
+        )
+        .toList();
+  }
+
   // Firestore'dan veri okurken kullanılır
   factory JobCard.fromMap(Map<String, dynamic> map) {
     return JobCard(
@@ -277,14 +311,9 @@ class JobCard {
       imageUrls: map['imageUrls'] != null
           ? List<String>.from(map['imageUrls'])
           : null,
-      media: map['media'] is List
-          ? (map['media'] as List)
-              .whereType<Map>()
-              .map((item) => Map<String, dynamic>.from(item))
-              .toList()
-          : null,
+      media: _parseMediaFromMap(map),
       mediaCount: (map['mediaCount'] as num?)?.toInt(),
-      hasMedia: map['hasMedia'] as bool? ?? false,
+      hasMedia: map['hasMedia'] as bool? ?? _parseMediaFromMap(map)?.isNotEmpty == true,
       customerNote: map['customerNote'],
       providerNote: map['providerNote'],
       rating: map['rating']?.toDouble(),
@@ -535,16 +564,26 @@ class JobCard {
 
   List<Map<String, dynamic>> get mediaItems {
     if (media != null && media!.isNotEmpty) return media!;
-    if (imageUrls == null) return const [];
-    return imageUrls!
-        .map(
-          (url) => {
-            'type': 'image',
-            'url': url,
-          },
-        )
-        .toList();
+
+    final legacy = <Map<String, dynamic>>[];
+
+    if (imageUrls != null) {
+      for (final url in imageUrls!) {
+        if (url.trim().isEmpty) continue;
+        legacy.add({'type': 'image', 'url': url});
+      }
+    }
+
+    return legacy;
   }
+
+  int get resolvedMediaCount {
+    if (mediaCount != null && mediaCount! > 0) return mediaCount!;
+    if (media != null && media!.isNotEmpty) return media!.length;
+    return mediaItems.length;
+  }
+
+  bool get hasResolvedMedia => hasMedia || resolvedMediaCount > 0;
 
   List<String> providerIntakeSummaryLines() {
     final lines = <String>[
@@ -562,6 +601,7 @@ class JobCard {
     if (elevatorAvailable != null) lines.add('Asansör: $elevatorAvailable');
     if (parkingAvailable != null) lines.add('Park: $parkingAvailable');
     if (materialProvidedBy != null) lines.add('Malzeme: $materialProvidedBy');
+    if (hasResolvedMedia) lines.add('Medya: $resolvedMediaCount dosya');
     if (addressHiddenUntilPayment) {
       lines.add('Tam adres ödeme/kabul sonrası paylaşılır.');
     }
