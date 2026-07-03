@@ -74,7 +74,14 @@ class JobMediaUploadException implements Exception {
   final String? code;
 
   @override
-  String toString() => kDebugMode ? '$userMessage\nStorage error: $debugDetail' : userMessage;
+  String toString() {
+    // Web release builds still need visible upload diagnostics during QA.
+    if (kDebugMode || kProfileMode || kIsWeb) {
+      final codePart = code != null ? ' ($code)' : '';
+      return '$userMessage\nStorage error$codePart: $debugDetail';
+    }
+    return userMessage;
+  }
 }
 
 /// Backward-compatible alias.

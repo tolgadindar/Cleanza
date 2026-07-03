@@ -32,13 +32,13 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
     final name = file.name.trim().isNotEmpty
         ? file.name
         : (isVideo ? 'video_${_uuid.v4()}.mp4' : 'photo_${_uuid.v4()}.jpg');
+    // Do not trust browser mimeType — often application/octet-stream on web.
     return PendingJobMedia(
       id: _uuid.v4(),
       name: name,
       isVideo: isVideo,
       bytes: bytes,
       xFile: file,
-      contentType: file.mimeType,
     );
   }
 

@@ -281,6 +281,13 @@ class FirestoreService {
       final docRef = _firestore.collection('jobs').doc();
       final jobId = docRef.id;
 
+      debugPrint(
+        '[createJobWithMedia] upload start authUid=$uid customerId=$customerId jobId=$jobId '
+        'projectId=${Firebase.app().options.projectId} '
+        'storageBucket=${Firebase.app().options.storageBucket} '
+        'mediaCount=${intakeState.pendingMedia.length}',
+      );
+
       final uploadService = JobMediaUploadService();
       List<Map<String, dynamic>> uploadedMedia;
       try {
@@ -294,11 +301,13 @@ class FirestoreService {
           },
         );
         onUploadProgress?.call(1.0);
-      } on JobMediaUploadException catch (e) {
-        debugPrint('[createJobWithMedia] upload failed: ${e.debugDetail}');
+      } on JobMediaUploadException catch (e, st) {
+        debugPrint(
+          '[createJobWithMedia] upload failed code=${e.code} detail=${e.debugDetail}\n$st',
+        );
         throw Exception(e.toString());
       } catch (e, st) {
-        debugPrint('[createJobWithMedia] upload unexpected: $e\n$st');
+        debugPrint('[createJobWithMedia] upload unexpected: ${e.runtimeType}: $e\n$st');
         throw Exception('Fotoğraf/video yüklenemedi. Lütfen tekrar dene.');
       }
 

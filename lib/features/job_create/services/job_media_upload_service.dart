@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
@@ -7,9 +8,17 @@ import '../models/job_media_models.dart';
 
 class JobMediaUploadService {
   JobMediaUploadService({FirebaseStorage? storage})
-      : _storage = storage ?? FirebaseStorage.instance;
+      : _storage = storage ?? _productionStorage();
 
   final FirebaseStorage _storage;
+
+  static FirebaseStorage _productionStorage() {
+    final bucket = Firebase.app().options.storageBucket;
+    if (bucket == null || bucket.isEmpty) {
+      return FirebaseStorage.instance;
+    }
+    return FirebaseStorage.instanceFor(app: Firebase.app(), bucket: bucket);
+  }
 
   Future<List<JobMedia>> uploadJobMedia({
     required String customerId,
@@ -24,13 +33,48 @@ class JobMediaUploadService {
       );
     }
 
-    _logUploadStart(customerId: customerId, jobId: jobId, files: files);
+    final authUser = FirebaseAuth.instance.currentUser;
+    if (authUser == null) {
+      throw JobMediaUploadException(
+        userMessage: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
+        debugDetail: 'FirebaseAuth.currentUser is null',
+        code: 'unauthenticated',
+      );
+    }
+    if (authUser.uid != customerId) {
+      throw JobMediaUploadException(
+        userMessage: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
+        debugDetail: 'Auth uid=${authUser.uid} does not match customerId=$customerId',
+        code: 'uid-mismatch',
+      );
+    }
 
-    final bucket = _storage.bucket;
-    final projectId = Firebase.app().options.projectId;
-    debugPrint(
-      '[JobMediaUpload] bucket=$bucket projectId=$projectId customerId=$customerId jobId=$jobId',
+    // Ensure a fresh ID token is attached to Storage requests (web-safe).
+    try {
+      await authUser.getIdToken(true);
+    } catch (e, st) {
+      _uploadLog('getIdToken failed: $e\n$st');
+      throw JobMediaUploadException(
+        userMessage: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
+        debugDetail: 'getIdToken failed: $e',
+        code: 'auth-token',
+      );
+    }
+
+    final options = Firebase.app().options;
+    _uploadLog(
+      'start projectId=${options.projectId} storageBucket=${options.storageBucket} '
+      'resolvedBucket=${_storage.bucket} authUid=${authUser.uid} jobId=$jobId '
+      'mediaCount=${files.length}',
     );
+
+    for (var i = 0; i < files.length; i++) {
+      final file = files[i];
+      _uploadLog(
+        'selected[$i] name=${file.name} isVideo=${file.isVideo} '
+        'hasBytes=${file.bytes != null} rawContentType=${file.contentType}',
+      );
+    }
 
     final results = <JobMedia>[];
 
@@ -49,12 +93,11 @@ class JobMediaUploadService {
         final originalName = _originalFileName(file);
         final safeName = _safeFileName(originalName);
         final storagePath = 'job_media/$customerId/$jobId/${timestamp}_$safeName';
-        final contentType = _resolveContentType(file, safeName);
+        final contentType = _resolveContentType(file, safeName, bytes);
         final ref = _storage.ref().child(storagePath);
 
-        debugPrint(
-          '[JobMediaUpload] file[$i] name=$originalName size=${bytes.length} '
-          'type=${file.isVideo ? 'video' : 'image'} contentType=$contentType path=$storagePath',
+        _uploadLog(
+          'upload[$i] path=$storagePath size=${bytes.length} contentType=$contentType',
         );
 
         final uploadTask = ref.putData(
@@ -64,7 +107,7 @@ class JobMediaUploadService {
             customMetadata: {
               'customerId': customerId,
               'jobId': jobId,
-              'originalFileName': originalName,
+              'originalFileName': _asciiMetadata(originalName),
             },
           ),
         );
@@ -103,12 +146,12 @@ class JobMediaUploadService {
           ),
         );
 
-        debugPrint('[JobMediaUpload] file[$i] uploaded url=$url');
+        _uploadLog('upload[$i] success url=$url');
       } on JobMediaUploadException {
         rethrow;
-      } on FirebaseException catch (e) {
-        debugPrint(
-          '[JobMediaUpload] FirebaseException code=${e.code} message=${e.message} plugin=${e.plugin}',
+      } on FirebaseException catch (e, st) {
+        _uploadLog(
+          'FirebaseException code=${e.code} message=${e.message} plugin=${e.plugin}\n$st',
         );
         throw JobMediaUploadException(
           userMessage: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
@@ -116,19 +159,18 @@ class JobMediaUploadService {
           code: e.code,
         );
       } catch (e, st) {
-        debugPrint('[JobMediaUpload] unexpected error: $e\n$st');
+        _uploadLog('unexpected ${e.runtimeType}: $e\n$st');
         throw JobMediaUploadException(
           userMessage: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
-          debugDetail: e.toString(),
+          debugDetail: '${e.runtimeType}: $e',
         );
       }
     }
 
-    debugPrint('[JobMediaUpload] completed count=${results.length}');
+    _uploadLog('completed count=${results.length}');
     return results;
   }
 
-  /// Backward-compatible wrapper.
   Future<List<Map<String, dynamic>>> uploadAll({
     required String customerId,
     required String jobId,
@@ -155,20 +197,11 @@ class JobMediaUploadService {
         .toList();
   }
 
-  void _logUploadStart({
-    required String customerId,
-    required String jobId,
-    required List<PendingJobMedia> files,
-  }) {
-    debugPrint(
-      '[JobMediaUpload] start count=${files.length} customerId=$customerId jobId=$jobId',
-    );
-    for (var i = 0; i < files.length; i++) {
-      final file = files[i];
-      debugPrint(
-        '[JobMediaUpload] selected[$i] name=${file.name} isVideo=${file.isVideo} '
-        'hasBytes=${file.bytes != null} contentType=${file.contentType}',
-      );
+  void _uploadLog(String message) {
+    // Always visible in browser devtools, including --release web builds.
+    debugPrint('[JobMediaUpload] $message');
+    if (kDebugMode || kIsWeb) {
+      print('[JobMediaUpload] $message');
     }
   }
 
@@ -183,11 +216,61 @@ class JobMediaUploadService {
     return trimmed.replaceAll(RegExp(r'[^\w.\-]'), '_');
   }
 
-  String _resolveContentType(PendingJobMedia file, String safeName) {
-    if (file.contentType != null && file.contentType!.isNotEmpty) {
-      return file.contentType!;
+  String _asciiMetadata(String value) {
+    return value.replaceAll(RegExp(r'[^\x20-\x7E]'), '_');
+  }
+
+  /// Web pickers often return application/octet-stream — never send that to Storage rules.
+  String _resolveContentType(PendingJobMedia file, String safeName, Uint8List bytes) {
+    final fromBytes = _detectContentTypeFromBytes(bytes);
+    if (fromBytes != null) return fromBytes;
+
+    final raw = file.contentType?.trim();
+    if (raw != null && raw.isNotEmpty) {
+      if (raw.startsWith('image/') || raw.startsWith('video/')) {
+        return raw;
+      }
     }
+
     return file.isVideo ? _videoContentType(safeName) : _imageContentType(safeName);
+  }
+
+  String? _detectContentTypeFromBytes(Uint8List bytes) {
+    if (bytes.length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+      return 'image/jpeg';
+    }
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'image/png';
+    }
+    if (bytes.length >= 6 &&
+        bytes[0] == 0x47 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x38) {
+      return 'image/gif';
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x00 &&
+        bytes[1] == 0x00 &&
+        bytes[2] == 0x00 &&
+        bytes[4] == 0x66 &&
+        bytes[5] == 0x74 &&
+        bytes[6] == 0x79 &&
+        bytes[7] == 0x70) {
+      return 'video/mp4';
+    }
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x1A &&
+        bytes[1] == 0x45 &&
+        bytes[2] == 0xDF &&
+        bytes[3] == 0xA3) {
+      return 'video/webm';
+    }
+    return null;
   }
 
   String _imageContentType(String name) {

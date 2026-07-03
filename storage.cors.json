@@ -1,0 +1,25 @@
+[
+  {
+    "origin": [
+      "http://localhost:5004",
+      "http://localhost:5005",
+      "http://127.0.0.1:5004",
+      "http://127.0.0.1:5005",
+      "https://cleanza-d4662.web.app",
+      "https://cleanza-d4662.firebaseapp.com"
+    ],
+    "method": ["GET", "HEAD", "PUT", "POST", "DELETE", "OPTIONS"],
+    "responseHeader": [
+      "Content-Type",
+      "Authorization",
+      "Content-Length",
+      "User-Agent",
+      "X-Requested-With",
+      "x-goog-resumable",
+      "x-goog-meta-customerId",
+      "x-goog-meta-jobId",
+      "x-goog-meta-originalFileName"
+    ],
+    "maxAgeSeconds": 3600
+  }
+]
