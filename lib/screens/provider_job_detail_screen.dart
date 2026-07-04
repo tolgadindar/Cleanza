@@ -155,8 +155,12 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       context: context,
       ref: ref,
       user: provider,
+      debugPrefix: 'OfferSubmit',
+      candidatePhone: provider.phoneNumber,
     );
     if (!phoneOk || !mounted) return;
+
+    debugPrint('[OfferSubmit] submittingOffer=true');
 
     setState(() {
       _isSubmitting = true;

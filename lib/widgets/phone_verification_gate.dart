@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/auth/phone_auth_config.dart';
 import '../core/auth/phone_auth_error_mapper.dart';
 import '../core/auth/phone_auth_service.dart';
+import '../core/auth/provider_phone_verification_resolver.dart';
 import '../core/theme/app_theme.dart';
 import '../core/trust/trust_validation.dart';
 import '../features/auth/controller/firestore_provider.dart';
@@ -75,18 +76,34 @@ final phoneVerificationServiceProvider = Provider<PhoneVerificationService>((ref
   );
 });
 
-/// Returns true when the user has a verified phone; otherwise opens verification UI.
+/// Returns true when the account has a verified phone; otherwise opens verification UI once.
 Future<bool> requireVerifiedPhoneBefore({
   required BuildContext context,
   required WidgetRef ref,
   UserModel? user,
+  String? debugPrefix,
+  String? candidatePhone,
 }) async {
   final current = user ?? ref.read(currentUserModelProvider).valueOrNull;
   if (current == null) return false;
-  if (current.isPhoneVerified &&
-      TrustValidation.hasValidTurkishPhone(current.phoneNumber)) {
-    return true;
+
+  final resolver = ProviderPhoneVerificationResolver(
+    ref.read(firestoreServiceProvider),
+  );
+  final authPhone = FirebaseAuth.instance.currentUser?.phoneNumber;
+  final alreadyVerified = await resolver.isPhoneVerified(
+    uid: current.uid,
+    authPhone: authPhone,
+    cachedUser: current,
+    candidatePhone: candidatePhone ?? current.phoneNumber,
+  );
+
+  if (debugPrefix != null) {
+    debugPrint('[$debugPrefix] phoneVerified=$alreadyVerified');
+    debugPrint('[$debugPrefix] showingPhoneModal=${!alreadyVerified}');
   }
+
+  if (alreadyVerified) return true;
 
   final verified = await showModalBottomSheet<bool>(
     context: context,

@@ -11,6 +11,7 @@ import '../utils/feedback_utils.dart';
 import '../core/trust/trust_validation.dart';
 import '../models/user_model.dart';
 import '../features/auth/controller/firestore_provider.dart';
+import '../features/auth/controller/auth_provider.dart';
 import 'provider_home_screen.dart';
 import '../widgets/phone_verification_gate.dart';
 import '../core/routing/app_mode_navigation.dart';
@@ -1279,14 +1280,13 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
       }
     }
 
-    if (!widget.user.isPhoneVerified) {
-      final verified = await requireVerifiedPhoneBefore(
-        context: context,
-        ref: ref,
-        user: widget.user,
-      );
-      if (!verified || !mounted) return;
-    }
+    final verified = await requireVerifiedPhoneBefore(
+      context: context,
+      ref: ref,
+      user: widget.user,
+      candidatePhone: _phoneController.text.trim(),
+    );
+    if (!verified || !mounted) return;
 
     setState(() => _isSaving = true);
     try {
@@ -1316,11 +1316,17 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
 
       final neighborhoods = _parsedNeighborhoods();
       final serviceAreas = _selectedDistricts.map((d) => '$_serviceCity/$d').toList();
+      final refreshedUser = ref.read(currentUserModelProvider).valueOrNull ?? widget.user;
       final normalizedPhone = TrustValidation.normalizeTurkishPhone(_phoneController.text.trim());
+      final storedPhone = TrustValidation.normalizeTurkishPhone(refreshedUser.phoneNumber);
+      final phoneChanged = normalizedPhone != null &&
+          storedPhone != null &&
+          normalizedPhone != storedPhone;
 
       final updated = widget.user.copyWith(
-        phoneNumber: normalizedPhone,
-        phoneVerified: false,
+        phoneNumber: normalizedPhone ?? refreshedUser.phoneNumber,
+        phoneVerified: phoneChanged ? false : true,
+        phoneVerifiedAt: phoneChanged ? null : (refreshedUser.phoneVerifiedAt ?? DateTime.now()),
         serviceCategories: selectedCategories,
         profession: _primaryCategory,
         primaryCategory: _primaryCategory,

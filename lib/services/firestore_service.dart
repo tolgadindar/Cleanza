@@ -679,16 +679,64 @@ class FirestoreService {
     required String phoneNumber,
   }) async {
     try {
-      await _firestore.collection('users').doc(uid).update({
-        'phoneNumber': phoneNumber,
-        'phoneVerified': true,
-        'phoneVerifiedAt': FieldValue.serverTimestamp(),
-        'phoneVerificationRequired': false,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+      await syncPhoneVerificationFields(
+        uid: uid,
+        phoneNumberE164: phoneNumber,
+      );
     } catch (e) {
       throw Exception('Telefon doğrulaması kaydedilemedi: $e');
     }
+  }
+
+  Future<Map<String, dynamic>?> getUserDocMap(String uid) async {
+    try {
+      final doc = await _firestore
+          .collection('users')
+          .doc(uid)
+          .get(FirestoreBootstrap.userReadOptions);
+      if (!doc.exists) return null;
+      return doc.data();
+    } catch (e) {
+      throw Exception('Kullanıcı belgesi alınamadı: $e');
+    }
+  }
+
+  Future<Map<String, dynamic>?> getProviderDocMap(String uid) async {
+    try {
+      final doc = await _firestore.collection('providers').doc(uid).get();
+      if (!doc.exists) return null;
+      return doc.data();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> syncPhoneVerificationFields({
+    required String uid,
+    String? phoneNumberE164,
+    DateTime? phoneVerifiedAt,
+  }) async {
+    final normalized =
+        TrustValidation.normalizeTurkishPhone(phoneNumberE164) ?? phoneNumberE164;
+    final payload = <String, dynamic>{
+      'phoneVerified': true,
+      'phoneVerificationRequired': false,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    if (phoneVerifiedAt != null) {
+      payload['phoneVerifiedAt'] = phoneVerifiedAt;
+    } else {
+      payload['phoneVerifiedAt'] = FieldValue.serverTimestamp();
+    }
+
+    if (normalized != null && normalized.isNotEmpty) {
+      payload['phoneNumber'] = normalized;
+      payload['phoneNumberE164'] = normalized;
+    }
+
+    await _firestore.collection('users').doc(uid).set(payload, SetOptions(merge: true));
+    await _firestore.collection('providers').doc(uid).set(payload, SetOptions(merge: true));
   }
 
   Future<UserModel?> getUser(String uid) async {
