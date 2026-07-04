@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -36,6 +37,7 @@ class JobMedia {
     required this.storagePath,
     required this.fileName,
     required this.contentType,
+    required this.sizeBytes,
   });
 
   final String type;
@@ -43,13 +45,18 @@ class JobMedia {
   final String storagePath;
   final String fileName;
   final String contentType;
+  final int sizeBytes;
 
+  /// Firestore-safe map for nested `media[]` items.
+  /// Never use FieldValue.serverTimestamp() inside arrays.
   Map<String, dynamic> toFirestoreMap() => {
         'type': type,
         'url': url,
         'storagePath': storagePath,
         'fileName': fileName,
         'contentType': contentType,
+        'sizeBytes': sizeBytes,
+        'uploadedAt': Timestamp.now(),
       };
 
   factory JobMedia.fromMap(Map<String, dynamic> map) {
@@ -59,6 +66,7 @@ class JobMedia {
       storagePath: map['storagePath'] as String? ?? '',
       fileName: map['fileName'] as String? ?? '',
       contentType: map['contentType'] as String? ?? 'image/jpeg',
+      sizeBytes: (map['sizeBytes'] as num?)?.toInt() ?? 0,
     );
   }
 }

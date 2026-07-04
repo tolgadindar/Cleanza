@@ -33,18 +33,32 @@ class CrmStaffAccessService {
 
     final emailMatch = diagnostics.bestEmailMatch;
     if (emailMatch != null && emailMatch.isValidStaff) {
-      final migratedStaff = await _migrateStaffToAuthUid(
-        authUser: authUser,
-        sourceDocId: emailMatch.docId,
-        sourceData: emailMatch.data!,
-      );
-      if (migratedStaff != null) {
+      if (emailMatch.docId != authUser.uid) {
+        final migratedStaff = await _migrateStaffToAuthUid(
+          authUser: authUser,
+          sourceDocId: emailMatch.docId,
+          sourceData: emailMatch.data!,
+        );
+        if (migratedStaff != null) {
+          return CrmStaffAccessResult.granted(
+            authUser: authUser,
+            staff: migratedStaff,
+            diagnostics: await runDiagnostics(authUser),
+            reason:
+                'migrated staff data from staff/${emailMatch.docId} to staff/${authUser.uid}',
+          );
+        }
+      }
+
+      final staff = StaffModel.fromMap(authUser.uid, emailMatch.data!);
+      if (staff.canAccessCrm) {
         return CrmStaffAccessResult.granted(
           authUser: authUser,
-          staff: migratedStaff,
-          diagnostics: await runDiagnostics(authUser),
-          reason:
-              'migrated staff data from staff/${emailMatch.docId} to staff/${authUser.uid}',
+          staff: staff,
+          diagnostics: diagnostics,
+          reason: emailMatch.docId == authUser.uid
+              ? 'staff/{uid} resolved via email query'
+              : 'staff email match at staff/${emailMatch.docId} accepted (doc id != uid)',
         );
       }
     }
@@ -122,17 +136,18 @@ class CrmStaffAccessService {
   }
 
   static Future<CrmEmailStaffQueryResult> _queryByEmail(String email) async {
-    if (email.isEmpty) {
+    final normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail.isEmpty) {
       return const CrmEmailStaffQueryResult(success: true, matches: []);
     }
 
     try {
       final snapshot = await _firestore
           .collection('staff')
-          .where('email', isEqualTo: email)
+          .where('email', isEqualTo: normalizedEmail)
           .get(_serverGet);
 
-      final matches = snapshot.docs
+      var matches = snapshot.docs
           .map(
             (doc) => CrmStaffDocMatch(
               docId: doc.id,
@@ -141,6 +156,22 @@ class CrmStaffAccessService {
             ),
           )
           .toList();
+
+      if (matches.isEmpty) {
+        final fallbackSnapshot = await _firestore
+            .collection('staff')
+            .where('email', isEqualTo: email.trim())
+            .get(_serverGet);
+        matches = fallbackSnapshot.docs
+            .map(
+              (doc) => CrmStaffDocMatch(
+                docId: doc.id,
+                data: doc.data(),
+                authUid: FirebaseAuth.instance.currentUser?.uid ?? '',
+              ),
+            )
+            .toList();
+      }
 
       return CrmEmailStaffQueryResult(success: true, matches: matches);
     } on FirebaseException catch (e) {
@@ -184,11 +215,19 @@ class CrmStaffAccessService {
     required String sourceDocId,
     required Map<String, dynamic> sourceData,
   }) async {
+    final status = sourceData['status']?.toString() ?? 'active';
     final payload = <String, dynamic>{
-      'email': authUser.email ?? sourceData['email'],
+      'email': (authUser.email ?? sourceData['email']?.toString() ?? '')
+          .trim()
+          .toLowerCase(),
       'displayName': sourceData['displayName'] ?? 'Tolga Dindar',
-      'role': sourceData['role'] ?? 'admin',
-      'isActive': sourceData['isActive'] ?? true,
+      'role': sourceData['role'] ?? 'super_admin',
+      'status': status,
+      'isActive': sourceData['isActive'] ??
+          sourceData['active'] ??
+          (status.toLowerCase() == 'active'),
+      'canAccessCrm': sourceData['canAccessCrm'] ?? true,
+      'canApproveProviders': sourceData['canApproveProviders'] ?? true,
       'migratedFromStaffId': sourceDocId,
       'migratedAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),

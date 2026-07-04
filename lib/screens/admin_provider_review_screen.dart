@@ -90,8 +90,9 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
   Widget _buildPendingApplicationsSection(
     ColorScheme colorScheme,
     AsyncValue<List<UserModel>> pendingAsync,
-    String adminUid,
-  ) {
+    String adminUid, {
+    required bool canApproveProviders,
+  }) {
     return pendingAsync.when(
       loading: () => _buildStatusPanel(
         colorScheme,
@@ -124,7 +125,12 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (var i = 0; i < providers.length; i++) ...[
-              _buildApplicationCard(colorScheme, providers[i], adminUid),
+              _buildApplicationCard(
+                colorScheme,
+                providers[i],
+                adminUid,
+                canApproveProviders: canApproveProviders,
+              ),
               if (i < providers.length - 1) SizedBox(height: 14.h),
             ],
           ],
@@ -274,7 +280,11 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
     }
 
     if (access.isAdmin && access.uid != null) {
-      return _buildReviewScaffold(colorScheme, access.uid!);
+      return _buildReviewScaffold(
+        colorScheme,
+        access.uid!,
+        canApproveProviders: access.canApproveProviders,
+      );
     }
 
     return _buildAccessScaffold(
@@ -456,6 +466,7 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
           _debugLine('Firestore error code', access.firestoreErrorCode ?? 'none'),
           _debugLine('Firestore error message', access.firestoreErrorMessage ?? 'none'),
           _debugLine('resolved isAdmin', access.isAdmin.toString()),
+          _debugLine('resolved canApproveProviders', access.canApproveProviders.toString()),
         ],
       ),
     );
@@ -482,8 +493,9 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
 
   Widget _buildReviewScaffold(
     ColorScheme colorScheme,
-    String staffUid,
-  ) {
+    String staffUid, {
+    required bool canApproveProviders,
+  }) {
     final pendingAsync = ref.watch(pendingProviderApplicationsProvider);
 
     return Scaffold(
@@ -504,7 +516,9 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
               padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 0),
               child: _buildInfoPanel(
                 colorScheme,
-                'Onaylanan usta yalnızca seçili hizmet bölgeleri ve uzmanlıklarında iş alabilir.',
+                canApproveProviders
+                    ? 'Onaylanan usta yalnızca seçili hizmet bölgeleri ve uzmanlıklarında iş alabilir.'
+                    : 'Bu işlem için aktif Cleanza yetkili kaydı gerekir.',
               ),
             ),
             Padding(
@@ -524,6 +538,7 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
                 colorScheme,
                 pendingAsync,
                 staffUid,
+                canApproveProviders: canApproveProviders,
               ),
             ),
           ],
@@ -561,8 +576,14 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
     );
   }
 
-  Widget _buildApplicationCard(ColorScheme colorScheme, UserModel provider, String adminUid) {
+  Widget _buildApplicationCard(
+    ColorScheme colorScheme,
+    UserModel provider,
+    String adminUid, {
+    required bool canApproveProviders,
+  }) {
     final isProcessing = _processingUids.contains(provider.uid);
+    final actionsEnabled = canApproveProviders && !isProcessing;
     final docs = provider.providerDocuments ?? {};
     final referenceName = docs['referenceName']?.toString();
     final referencePhone = docs['referencePhone']?.toString();
@@ -667,6 +688,13 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
             _detailRow('Referans adı', referenceName ?? '—'),
             _detailRow('Referans telefon', referencePhone ?? '—'),
           ],
+          if (!canApproveProviders) ...[
+            SizedBox(height: 12.h),
+            Text(
+              'Bu işlem için aktif Cleanza yetkili kaydı gerekir.',
+              style: TextStyle(color: Colors.amber.shade200, fontSize: 12.sp, height: 1.4),
+            ),
+          ],
           SizedBox(height: 16.h),
           if (isProcessing)
             const Center(child: CircularProgressIndicator())
@@ -675,14 +703,16 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => _runAction(
-                      provider: provider,
-                      actionLabel: 'Reddet',
-                      action: () => ref.read(firestoreServiceProvider).rejectProviderApplication(
-                            uid: provider.uid,
-                            adminUid: adminUid,
-                          ),
-                    ),
+                    onPressed: actionsEnabled
+                        ? () => _runAction(
+                              provider: provider,
+                              actionLabel: 'Reddet',
+                              action: () => ref.read(firestoreServiceProvider).rejectProviderApplication(
+                                    uid: provider.uid,
+                                    adminUid: adminUid,
+                                  ),
+                            )
+                        : null,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.red.shade300,
                       side: BorderSide(color: Colors.red.withOpacity(0.45)),
@@ -694,14 +724,16 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
                 SizedBox(width: 8.w),
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => _runAction(
-                      provider: provider,
-                      actionLabel: 'Askıya Al',
-                      action: () => ref.read(firestoreServiceProvider).suspendProviderApplication(
-                            uid: provider.uid,
-                            adminUid: adminUid,
-                          ),
-                    ),
+                    onPressed: actionsEnabled
+                        ? () => _runAction(
+                              provider: provider,
+                              actionLabel: 'Askıya Al',
+                              action: () => ref.read(firestoreServiceProvider).suspendProviderApplication(
+                                    uid: provider.uid,
+                                    adminUid: adminUid,
+                                  ),
+                            )
+                        : null,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppTheme.textCream,
                       side: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.5)),
@@ -713,14 +745,16 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
                 SizedBox(width: 8.w),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: () => _runAction(
-                      provider: provider,
-                      actionLabel: 'Onayla',
-                      action: () => ref.read(firestoreServiceProvider).approveProviderApplication(
-                            uid: provider.uid,
-                            adminUid: adminUid,
-                          ),
-                    ),
+                    onPressed: actionsEnabled
+                        ? () => _runAction(
+                              provider: provider,
+                              actionLabel: 'Onayla',
+                              action: () => ref.read(firestoreServiceProvider).approveProviderApplication(
+                                    uid: provider.uid,
+                                    adminUid: adminUid,
+                                  ),
+                            )
+                        : null,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.accentMustard,
                       foregroundColor: AppTheme.backgroundOlive,

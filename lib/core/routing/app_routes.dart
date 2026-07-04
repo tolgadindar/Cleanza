@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'route_sanitizer.dart';
 import 'app_routes_browser.dart' as browser;
 
 class AppRouteController extends ChangeNotifier {
@@ -107,30 +108,42 @@ class AppRoutes {
 
   static void replaceBrowserRoute(String route) {
     if (!kIsWeb) return;
-    final normalized = route.startsWith('/') ? route : '/$route';
+    final normalized = RouteSanitizer.sanitizeInternalRoute(route);
     browser.writeBrowserRouteImpl(normalized);
     debugPrint('[AppRoutes] replaceBrowserRoute -> $normalized');
   }
 
+  /// Normalizes in-app routes and rejects external-looking CRM URLs.
+  static String normalizeInternalRoute(String route) {
+    return RouteSanitizer.sanitizeInternalRoute(route);
+  }
+
   static String? decisionRouteToPath(String decisionRoute) {
     switch (decisionRoute) {
+      case crmDashboardRoute:
       case '/crm/dashboard':
       case 'crm/dashboard':
         return crmDashboardRoute;
+      case customerHomeRoute:
       case 'customer-home':
         return customerHomeRoute;
+      case providerHomeRoute:
       case 'provider-home':
         return providerHomeRoute;
+      case providerInterviewRoute:
       case 'provider-interview':
         return providerInterviewRoute;
+      case roleSelectionRoute:
       case 'mode-selection':
         return roleSelectionRoute;
+      case onboardingRoute:
       case 'onboarding':
         return onboardingRoute;
+      case loginRoute:
       case 'login':
         return loginRoute;
       default:
-        if (decisionRoute.startsWith('/')) return decisionRoute;
+        if (decisionRoute.startsWith('/')) return normalizeInternalRoute(decisionRoute);
         return null;
     }
   }

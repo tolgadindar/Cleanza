@@ -273,9 +273,13 @@ class UserModel {
   static Map<String, dynamic> approvedProviderReviewFields() {
     return {
       'providerStatus': 'approved',
+      'status': 'approved',
+      'reviewStatus': 'approved',
       'providerTier': ProviderTier.approved,
       'isProviderApproved': true,
       'canBid': true,
+      'canSubmitOffers': true,
+      'canReceiveJobs': true,
       'canReceiveScheduledJobs': true,
       'canDoDiscovery': false,
       'canReceiveEmergencyJobs': false,
@@ -285,8 +289,12 @@ class UserModel {
   static Map<String, dynamic> rejectedProviderReviewFields() {
     return {
       'providerStatus': 'rejected',
+      'status': 'rejected',
+      'reviewStatus': 'rejected',
       'isProviderApproved': false,
       'canBid': false,
+      'canSubmitOffers': false,
+      'canReceiveJobs': false,
       'canReceiveScheduledJobs': false,
       'canDoDiscovery': false,
       'canReceiveEmergencyJobs': false,
@@ -296,8 +304,12 @@ class UserModel {
   static Map<String, dynamic> suspendedProviderReviewFields() {
     return {
       'providerStatus': 'suspended',
+      'status': 'suspended',
+      'reviewStatus': 'suspended',
       'isProviderApproved': false,
       'canBid': false,
+      'canSubmitOffers': false,
+      'canReceiveJobs': false,
       'canReceiveScheduledJobs': false,
       'canDoDiscovery': false,
       'canReceiveEmergencyJobs': false,

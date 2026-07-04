@@ -7,10 +7,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:crypto/crypto.dart';
+import '../core/crm/staff_authority_service.dart';
 import '../core/firebase/firestore_bootstrap.dart';
 import '../core/trust/trust_validation.dart';
 import '../models/user_model.dart';
-import '../models/staff_model.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -107,12 +107,9 @@ class AuthService {
           await credential.user!.sendEmailVerification();
           throw Exception('E-postanızı doğrulayın. Gelen kutusunu kontrol edin.');
         }
-        final userModel = await getUserById(credential.user!.uid);
-        if (userModel == null) return null;
-        if (activeUserType == null) return userModel;
-        return _resolveSignInWithRole(
-          existingUser: userModel,
-          requestedUserType: activeUserType,
+        return _resolvePostLoginUserModel(
+          credential.user!,
+          preferredUserType: activeUserType,
         );
       }
       return null;
@@ -274,6 +271,14 @@ class AuthService {
         );
       }
 
+      final staffUser = await _resolvePostLoginUserModel(
+        firebaseUser,
+        preferredUserType: userType,
+      );
+      if (staffUser != null) {
+        return staffUser;
+      }
+
       // Yeni kullanıcı - Firestore'a kaydet (telefon aksiyon anında doğrulanır)
       final normalizedPhone = registrationPhone != null
           ? TrustValidation.normalizeTurkishPhone(registrationPhone)
@@ -356,6 +361,12 @@ class AuthService {
       final existingUser = await getUserById(firebaseUser.uid);
 
       if (existingUser != null) {
+        if (await _isActiveStaffAccount(existingUser.uid)) {
+          return _resolveSignInWithRole(
+            existingUser: existingUser,
+            requestedUserType: userType,
+          );
+        }
         // Kullanıcı zaten var - tip kontrolü yap
         if (existingUser.userType != userType) {
           await _auth.signOut();
@@ -366,6 +377,14 @@ class AuthService {
           );
         }
         return existingUser;
+      }
+
+      final staffUser = await _resolvePostLoginUserModel(
+        firebaseUser,
+        preferredUserType: userType,
+      );
+      if (staffUser != null) {
+        return staffUser;
       }
 
       // İsim bilgisi Apple'dan gelebilir (sadece ilk girişte)
@@ -413,12 +432,45 @@ class AuthService {
   }
 
   Future<bool> _isActiveStaffAccount(String uid) async {
-    final doc = await _firestore
-        .collection('staff')
-        .doc(uid)
-        .get(const GetOptions(source: Source.server));
-    if (!doc.exists || doc.data() == null) return false;
-    return StaffModel.fromMap(uid, doc.data()!).canAccessCrm;
+    final authority = await StaffAuthorityService.resolveCurrent();
+    return authority?.canAccessCrm == true && authority!.authUser.uid == uid;
+  }
+
+  Future<UserModel?> _resolvePostLoginUserModel(
+    User authUser, {
+    String? preferredUserType,
+  }) async {
+    final existingUser = await getUserById(authUser.uid);
+    if (existingUser != null) {
+      if (preferredUserType == null) return existingUser;
+      return _resolveSignInWithRole(
+        existingUser: existingUser,
+        requestedUserType: preferredUserType,
+      );
+    }
+
+    final authority = await StaffAuthorityService.resolveCurrent(authUser: authUser);
+    if (authority?.canAccessCrm == true) {
+      print(
+        '[StaffRouting][AuthService] active staff sign-in without users/${authUser.uid} — '
+        'post-login routes to CRM',
+      );
+      final fallbackType = preferredUserType ?? 'customer';
+      return UserModel(
+        uid: authUser.uid,
+        email: authUser.email ?? '',
+        displayName:
+            authUser.displayName ?? authUser.email?.split('@').first ?? 'Staff',
+        photoUrl: authUser.photoURL,
+        userType: fallbackType,
+        roles: [fallbackType],
+        isCustomer: fallbackType == 'customer',
+        isProvider: fallbackType == 'provider',
+        createdAt: DateTime.now(),
+      );
+    }
+
+    return null;
   }
 
   Future<UserModel> _resolveSignInWithRole({

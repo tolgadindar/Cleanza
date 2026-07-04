@@ -174,6 +174,10 @@ class StaffRouteGuard {
     resolution.logDebug(source: source);
     if (!context.mounted || !resolution.canAccessCrm) return;
 
+    debugPrint('[PostLoginRoute] final route = ${AppRoutes.crmDashboardRoute}');
+    debugPrint('[PostLoginRoute] navigation method = internal');
+    AppRoutes.replaceBrowserRoute(AppRoutes.crmDashboardRoute);
+
     Navigator.of(context).pushNamedAndRemoveUntil(
       AppRoutes.crmDashboardRoute,
       (_) => false,

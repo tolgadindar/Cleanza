@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -156,6 +155,7 @@ class JobMediaUploadService {
             storagePath: storagePath,
             fileName: originalName,
             contentType: contentType,
+            sizeBytes: bytes.length,
           ),
         );
 
@@ -203,15 +203,8 @@ class JobMediaUploadService {
     return uploaded.map((item) => item.toFirestoreMap()).toList();
   }
 
-  List<Map<String, dynamic>> withServerTimestamps(List<Map<String, dynamic>> media) {
-    return media
-        .map(
-          (item) => {
-            ...item,
-            'uploadedAt': FieldValue.serverTimestamp(),
-          },
-        )
-        .toList();
+  Future<void> deleteUploadedMedia(List<String> storagePaths) async {
+    await _cleanupPartialUploads(storagePaths);
   }
 
   Future<void> _cleanupPartialUploads(List<String> storagePaths) async {

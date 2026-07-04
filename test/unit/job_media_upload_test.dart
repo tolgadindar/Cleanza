@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cleanza/features/job_create/models/job_media_models.dart';
@@ -68,6 +69,25 @@ void main() {
       final result = await JobMediaLimits.validateFiles([media]);
       expect(result.isValid, isFalse);
       expect(result.message, contains('5.0 MB'));
+    });
+  });
+
+  group('JobMedia Firestore schema', () {
+    test('toFirestoreMap uses Timestamp.now(), not serverTimestamp sentinel', () {
+      final media = JobMedia(
+        type: 'image',
+        url: 'https://firebasestorage.googleapis.com/v0/b/demo/o/photo.jpg',
+        storagePath: 'job_media/user/job/photo.jpg',
+        fileName: 'photo.jpg',
+        contentType: 'image/jpeg',
+        sizeBytes: 1234,
+      );
+
+      final map = media.toFirestoreMap();
+      expect(map['uploadedAt'], isA<Timestamp>());
+      expect(map['uploadedAt'], isNot(isA<FieldValue>()));
+      expect(map['sizeBytes'], 1234);
+      expect(map.containsKey('url'), isTrue);
     });
   });
 

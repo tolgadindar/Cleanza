@@ -16,13 +16,14 @@ import 'staff_routing.dart';
 class PostLoginRoutes {
   PostLoginRoutes._();
 
-  static const modeSelection = 'mode-selection';
-  static const providerInterview = 'provider-interview';
-  static const providerHome = 'provider-home';
-  static const customerHome = 'customer-home';
-  static const roleSelection = 'role-selection';
-  static const onboarding = 'onboarding';
-  static const login = 'login';
+  static const crmDashboard = AppRoutes.crmDashboardRoute;
+  static const modeSelection = AppRoutes.roleSelectionRoute;
+  static const customerHome = AppRoutes.customerHomeRoute;
+  static const providerHome = AppRoutes.providerHomeRoute;
+  static const providerInterview = AppRoutes.providerInterviewRoute;
+  static const roleSelection = AppRoutes.roleSelectionRoute;
+  static const onboarding = AppRoutes.onboardingRoute;
+  static const login = AppRoutes.loginRoute;
 }
 
 class PostLoginRouteDecision {
@@ -45,7 +46,8 @@ class PostLoginRouteDecision {
   void logDebug({required String source}) {
     staffResolution?.logDebug(source: source);
     print('[PostLoginRoute][$source] selectedMode=${selectedMode?.name ?? 'null'}');
-    print('[PostLoginRoute][$source] final resolved route: $route');
+    print('[PostLoginRoute][$source] final route = $route');
+    print('[PostLoginRoute][$source] navigation method = internal');
     print('[PostLoginRoute][$source] reason: $reason');
   }
 }
@@ -224,10 +226,13 @@ class PostLoginRouteResolver {
     if (!context.mounted) return;
 
     final navigator = Navigator.of(context, rootNavigator: true);
-    debugPrint('[PostLoginRoute] navigateToDecision route=${decision.route}');
+    debugPrint('[PostLoginRoute] final route = ${decision.route}');
+    debugPrint('[PostLoginRoute] navigation method = internal');
 
-    final browserPath = AppRoutes.decisionRouteToPath(decision.route);
+    final browserPath = AppRoutes.decisionRouteToPath(decision.route) ??
+        (decision.route.startsWith('/') ? decision.route : null);
     if (browserPath != null) {
+      debugPrint('[PostLoginRoute] browser hash sync = $browserPath');
       AppRoutes.replaceBrowserRoute(browserPath);
     }
 
@@ -239,42 +244,37 @@ class PostLoginRouteResolver {
         );
         return;
       case PostLoginRoutes.modeSelection:
-        await navigator.pushNamedAndRemoveUntil('/', (_) => false);
+      case AppRoutes.roleSelectionRoute:
+        await navigator.pushNamedAndRemoveUntil(
+          AppRoutes.roleSelectionRoute,
+          (_) => false,
+        );
         return;
       case PostLoginRoutes.providerInterview:
-        await navigator.pushAndRemoveUntil(
-          MaterialPageRoute(
-            settings: const RouteSettings(name: PostLoginRoutes.providerInterview),
-            builder: (context) =>
-                ProviderInterviewScreen(user: decision.userModel!),
-          ),
+      case AppRoutes.providerInterviewRoute:
+        await navigator.pushNamedAndRemoveUntil(
+          AppRoutes.providerInterviewRoute,
           (_) => false,
         );
         return;
       case PostLoginRoutes.providerHome:
-        await navigator.pushAndRemoveUntil(
-          MaterialPageRoute(
-            settings: const RouteSettings(name: PostLoginRoutes.providerHome),
-            builder: (context) => const ProviderHomeScreen(),
-          ),
+      case AppRoutes.providerHomeRoute:
+        await navigator.pushNamedAndRemoveUntil(
+          AppRoutes.providerHomeRoute,
           (_) => false,
         );
         return;
       case PostLoginRoutes.customerHome:
-        await navigator.pushAndRemoveUntil(
-          MaterialPageRoute(
-            settings: const RouteSettings(name: PostLoginRoutes.customerHome),
-            builder: (context) => const HomeScreen(),
-          ),
+      case AppRoutes.customerHomeRoute:
+        await navigator.pushNamedAndRemoveUntil(
+          AppRoutes.customerHomeRoute,
           (_) => false,
         );
         return;
       case PostLoginRoutes.onboarding:
-        await navigator.pushAndRemoveUntil(
-          MaterialPageRoute(
-            settings: const RouteSettings(name: PostLoginRoutes.onboarding),
-            builder: (context) => const OnboardingScreen(),
-          ),
+      case AppRoutes.onboardingRoute:
+        await navigator.pushNamedAndRemoveUntil(
+          AppRoutes.onboardingRoute,
           (_) => false,
         );
         return;

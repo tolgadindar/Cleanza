@@ -9,6 +9,8 @@ import '../features/job_create/job_intake_state.dart';
 import '../features/job_create/models/job_media_models.dart';
 import '../features/job_create/services/job_media_limits.dart';
 import '../features/job_create/services/job_media_upload_service.dart';
+import '../core/crm/staff_authority_service.dart';
+import '../core/crm/crm_staff_access.dart';
 import '../core/firebase/firestore_bootstrap.dart';
 import '../core/marketplace/job_marketplace_diagnostics.dart';
 import '../core/trust/trust_validation.dart';
@@ -28,6 +30,7 @@ class AdminAccessCheckResult {
     this.docData,
     this.rawIsActive,
     required this.isAdmin,
+    this.canApproveProviders = false,
     this.firebaseProjectId,
     this.firebaseAppId,
     this.firebaseAuthDomain,
@@ -43,6 +46,7 @@ class AdminAccessCheckResult {
   final Map<String, dynamic>? docData;
   final dynamic rawIsActive;
   final bool isAdmin;
+  final bool canApproveProviders;
   final String? firebaseProjectId;
   final String? firebaseAppId;
   final String? firebaseAuthDomain;
@@ -333,13 +337,13 @@ class FirestoreService {
         }
       }
 
-      final mediaWithTimestamps = uploadService.withServerTimestamps(uploadedMedia);
+      final mediaForFirestore = uploadedMedia;
       final job = intakeState.toJobCard(
         jobId: jobId,
         customerId: uid,
         customerName: resolvedName,
         customerPhone: customer.isPhoneVerified ? normalizedPhone : null,
-        uploadedMedia: mediaWithTimestamps,
+        uploadedMedia: mediaForFirestore,
       );
 
       final enrichedJob = job.copyWith(
@@ -354,7 +358,7 @@ class FirestoreService {
         status: JobStatus.pending,
         paymentStatus: PaymentStatus.odemeAlinmadi,
         hasMedia: true,
-        mediaCount: mediaWithTimestamps.length,
+        mediaCount: mediaForFirestore.length,
         photosRequiredStatus: 'completed',
       );
 
@@ -363,12 +367,24 @@ class FirestoreService {
         customerName: resolvedName,
       );
       payload['id'] = jobId;
-      payload['media'] = mediaWithTimestamps;
-      payload['mediaCount'] = mediaWithTimestamps.length;
+      payload['media'] = mediaForFirestore;
+      payload['mediaCount'] = mediaForFirestore.length;
       payload['hasMedia'] = true;
       payload['photosRequiredStatus'] = 'completed';
+      payload['mediaUploadedAt'] = FieldValue.serverTimestamp();
 
-      await docRef.set(payload);
+      try {
+        await docRef.set(payload);
+      } catch (e, st) {
+        debugPrint('[createJobWithMedia] Firestore write failed: $e\n$st');
+        final storagePaths = mediaForFirestore
+            .map((item) => item['storagePath'] as String?)
+            .whereType<String>()
+            .where((path) => path.isNotEmpty)
+            .toList();
+        await uploadService.deleteUploadedMedia(storagePaths);
+        throw Exception('İş talebi kaydedilemedi. Lütfen tekrar deneyin.');
+      }
 
       JobMarketplaceDiagnostics.logCreatedJob(
         jobId: jobId,
@@ -752,21 +768,24 @@ class FirestoreService {
   }
 
   Future<bool> isActiveStaff(String uid) async {
-    final staff = await getStaff(uid);
-    return staff?.canAccessCrm == true;
+    final authority = await StaffAuthorityService.resolveCurrent();
+    return authority?.canAccessCrm == true && authority!.authUser.uid == uid;
   }
 
   Future<bool> canStaffReviewProviders(String staffUid) async {
-    final authUser = FirebaseAuth.instance.currentUser;
-    if (authUser == null || authUser.uid != staffUid) return false;
-
-    final staff = await getStaff(staffUid);
-    if (staff == null || !staff.isActive) return false;
-
-    final role = staff.role.trim().toLowerCase();
-    if (role != 'admin' && role != 'owner' && role != 'agent') return false;
-
-    return staff.permissions.canReviewProviders;
+    final authority = await StaffAuthorityService.resolveCurrent();
+    if (authority == null || !authority.canApproveProviders) {
+      debugPrint(
+        '[ProviderReview] approval allowed=false reason=${authority?.reason ?? 'no authority'}',
+      );
+      return false;
+    }
+    if (staffUid.isNotEmpty && authority.authUser.uid != staffUid) {
+      debugPrint('[ProviderReview] approval allowed=false uid mismatch');
+      return false;
+    }
+    debugPrint('[ProviderReview] approval allowed=true uid=${authority.authUser.uid}');
+    return true;
   }
 
   Future<AdminAccessCheckResult> checkAdminAccess() async {
@@ -789,37 +808,27 @@ class FirestoreService {
     }
 
     try {
-      await authUser.getIdToken(true);
-
-      DocumentSnapshot<Map<String, dynamic>> doc = await _firestore
-          .collection('staff')
-          .doc(uid)
-          .get(const GetOptions(source: Source.server));
-
-      final staffDocExists = doc.exists;
-      final staffDocData = doc.data();
-      StaffModel? staff;
-
-      if (staffDocData != null) {
-        staff = StaffModel.fromMap(uid, staffDocData);
-      }
-
-      debugPrint('StaffAuthCheck snapshot.metadata.isFromCache: ${doc.metadata.isFromCache}');
-
-      final isStaff = staff?.canAccessCrm == true;
+      final authority = await StaffAuthorityService.resolveCurrent(authUser: authUser);
       final options = Firebase.app().options;
+      final staff = authority?.staff;
+      final diagnostics = await CrmStaffAccessService.runDiagnostics(authUser);
 
-      debugPrint('StaffAuthCheck staff doc exists: $staffDocExists');
+      final isStaff = authority?.canAccessCrm == true;
+      final canApprove = authority?.canApproveProviders == true;
+
+      debugPrint('StaffAuthCheck staff doc exists: ${diagnostics.uidRead.exists}');
       debugPrint('StaffAuthCheck resolved canAccessCrm: $isStaff');
+      debugPrint('StaffAuthCheck resolved canApproveProviders: $canApprove');
 
       return AdminAccessCheckResult(
         uid: uid,
         email: email,
         adminDocPath: staffDocPath,
-        docExists: staffDocExists,
-        docData: staffDocData,
-        rawIsActive: staffDocData?['isActive'],
+        docExists: diagnostics.uidRead.exists || (diagnostics.bestEmailMatch != null),
+        docData: diagnostics.uidRead.data ?? diagnostics.bestEmailMatch?.data,
+        rawIsActive: staff?.isActive,
         isAdmin: isStaff,
+        canApproveProviders: canApprove,
         firebaseProjectId: options.projectId,
         firebaseAppId: options.appId,
         firebaseAuthDomain: options.authDomain,
@@ -922,7 +931,7 @@ class FirestoreService {
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') {
         throw Exception(
-          'Firestore erişimi reddedildi. staff/$effectiveStaffUid kaydınızın aktif olduğundan ve canReviewProviders izninin açık olduğundan emin olun.',
+          'Firestore erişimi reddedildi. staff/$effectiveStaffUid kaydınızın aktif olduğundan ve canApproveProviders (veya super_admin/admin rolü) izninin açık olduğundan emin olun.',
         );
       }
       throw Exception('Usta inceleme kararı kaydedilemedi: ${e.message}');
@@ -938,10 +947,16 @@ class FirestoreService {
     required String uid,
     required String adminUid,
   }) async {
+    final authUser = FirebaseAuth.instance.currentUser;
     await updateProviderReviewDecision(
       uid: uid,
       adminUid: _resolveProviderReviewStaffUid(adminUid),
-      fields: UserModel.approvedProviderReviewFields(),
+      fields: {
+        ...UserModel.approvedProviderReviewFields(),
+        'approvedAt': FieldValue.serverTimestamp(),
+        'approvedByUid': authUser?.uid,
+        'approvedByEmail': authUser?.email,
+      },
     );
   }
 
@@ -950,11 +965,15 @@ class FirestoreService {
     required String adminUid,
     String? rejectionReason,
   }) async {
+    final authUser = FirebaseAuth.instance.currentUser;
     await updateProviderReviewDecision(
       uid: uid,
       adminUid: _resolveProviderReviewStaffUid(adminUid),
       fields: {
         ...UserModel.rejectedProviderReviewFields(),
+        'rejectedAt': FieldValue.serverTimestamp(),
+        'rejectedByUid': authUser?.uid,
+        'rejectedByEmail': authUser?.email,
         if (rejectionReason != null && rejectionReason.trim().isNotEmpty)
           'rejectionReason': rejectionReason.trim(),
       },
@@ -966,11 +985,15 @@ class FirestoreService {
     required String adminUid,
     String? suspensionReason,
   }) async {
+    final authUser = FirebaseAuth.instance.currentUser;
     await updateProviderReviewDecision(
       uid: uid,
       adminUid: _resolveProviderReviewStaffUid(adminUid),
       fields: {
         ...UserModel.suspendedProviderReviewFields(),
+        'suspendedAt': FieldValue.serverTimestamp(),
+        'suspendedByUid': authUser?.uid,
+        'suspendedByEmail': authUser?.email,
         if (suspensionReason != null && suspensionReason.trim().isNotEmpty)
           'suspensionReason': suspensionReason.trim(),
       },
