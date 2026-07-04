@@ -4,7 +4,9 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/jobs/job_media_display_item.dart';
+import '../../core/jobs/job_media_resolver.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/job_card.dart';
 
 class JobMediaThumbnail extends StatelessWidget {
   const JobMediaThumbnail({
@@ -13,28 +15,30 @@ class JobMediaThumbnail extends StatelessWidget {
     this.width = 92,
     this.height = 92,
     this.onTap,
+    this.compact = false,
   });
 
   final JobMediaDisplayItem item;
   final double width;
   final double height;
   final VoidCallback? onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(compact ? 10 : 12),
       child: Container(
         width: width,
         height: height,
         decoration: BoxDecoration(
-          color: const Color(0xFF2A3440),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          color: AppTheme.primaryOlive.withValues(alpha: 0.7),
+          borderRadius: BorderRadius.circular(compact ? 10 : 12),
+          border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(compact ? 9 : 11),
           child: _buildContent(context),
         ),
       ),
@@ -63,21 +67,27 @@ class JobMediaThumbnail extends StatelessWidget {
           height: height,
           loadingBuilder: (context, child, progress) {
             if (progress == null) return child;
-            return const Center(
+            return Center(
               child: SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                width: compact ? 14 : 18,
+                height: compact ? 14 : 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppTheme.accentMustard.withValues(alpha: 0.8),
+                ),
               ),
             );
           },
           errorBuilder: (context, error, stackTrace) {
             if (kDebugMode) {
-              debugPrint('[JobMedia] image decode failed url=${item.url} error=$error');
+              debugPrint('[JobMediaResolver] failed url=${item.url}');
+              debugPrint('[JobMediaResolver] contentType=${item.contentType ?? 'null'}');
+              debugPrint('[JobMediaResolver] renderType=image');
+              debugPrint('[JobMediaResolver] error=$error');
             }
             return _labeledTile(
               icon: Icons.broken_image_outlined,
-              label: 'Görsel yüklenemedi',
+              label: compact ? 'Yüklenemedi' : 'Görsel yüklenemedi',
               color: Colors.white54,
             );
           },
@@ -92,16 +102,22 @@ class JobMediaThumbnail extends StatelessWidget {
   }) {
     return Center(
       child: Padding(
-        padding: EdgeInsets.all(6.w),
+        padding: EdgeInsets.all(compact ? 4.w : 6.w),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: color, size: 28.sp),
-            SizedBox(height: 4.h),
+            Icon(icon, color: color, size: compact ? 22.sp : 28.sp),
+            SizedBox(height: compact ? 2.h : 4.h),
             Text(
               label,
               textAlign: TextAlign.center,
-              style: TextStyle(color: color, fontSize: 10.sp, fontWeight: FontWeight.w600),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: compact ? 8.sp : 10.sp,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),
@@ -150,15 +166,7 @@ class JobMediaGallery extends StatelessWidget {
   Future<void> _openPreview(BuildContext context, JobMediaDisplayItem item) async {
     if (item.url.isEmpty) return;
 
-    if (item.isVideo) {
-      final uri = Uri.tryParse(item.url);
-      if (uri != null && await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
-      return;
-    }
-
-    if (item.isFile) {
+    if (item.isVideo || item.isFile) {
       final uri = Uri.tryParse(item.url);
       if (uri != null && await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -170,7 +178,7 @@ class JobMediaGallery extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
-        backgroundColor: Colors.black,
+        backgroundColor: AppTheme.primaryOlive,
         insetPadding: const EdgeInsets.all(16),
         child: Stack(
           children: [
@@ -191,12 +199,46 @@ class JobMediaGallery extends StatelessWidget {
               right: 8,
               child: IconButton(
                 onPressed: () => Navigator.pop(ctx),
-                icon: const Icon(Icons.close, color: Colors.white),
+                icon: const Icon(Icons.close, color: AppTheme.textCream),
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class JobResolvedMediaGallery extends StatelessWidget {
+  const JobResolvedMediaGallery({
+    super.key,
+    required this.job,
+    this.thumbnailSize = 92,
+  });
+
+  final JobCard job;
+  final double thumbnailSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<JobMediaDisplayItem>>(
+      future: JobMediaResolver.resolve(job),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return SizedBox(
+            height: thumbnailSize,
+            child: Center(
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppTheme.accentMustard.withValues(alpha: 0.8),
+              ),
+            ),
+          );
+        }
+
+        final items = snapshot.data ?? const <JobMediaDisplayItem>[];
+        return JobMediaGallery(items: items, thumbnailSize: thumbnailSize);
+      },
     );
   }
 }

@@ -18,7 +18,6 @@ import '../core/marketplace/provider_job_matcher.dart';
 import '../widgets/provider/job_listing_card.dart';
 import '../widgets/provider/provider_empty_state_card.dart';
 import '../widgets/provider/provider_permission_grid.dart';
-import '../widgets/provider/provider_status_card.dart';
 import '../core/auth/auth_session_service.dart';
 import '../core/routing/app_mode_navigation.dart';
 import '../core/routing/staff_routing.dart';
@@ -32,10 +31,10 @@ class ProviderHomeScreen extends ConsumerStatefulWidget {
 
 class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
   int _selectedIndex = 0; // Alt menü kontrolü
-  String _selectedFilter = "Tüm İlanlar";
+  String _selectedFilter = "Tümü";
 
-  static const Color _panelBg = Color(0xFF1E252D);
-  static const Color _cardBg = Color(0xFF2A3440);
+  static const Color _panelBg = AppTheme.backgroundOlive;
+  static const Color _cardBg = AppTheme.surfaceOlive;
   static const double _maxContentWidth = 1150;
 
   @override
@@ -68,25 +67,25 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
   
   // Filtreleme mantığı (Firebase'den gelen veriler için)
   List<JobCard> _applyUiFilter(List<JobCard> jobs, UserModel? currentUser) {
-    if (_selectedFilter == "Tüm İlanlar") {
+    if (_selectedFilter == "Tümü") {
       return jobs;
-    } else if (_selectedFilter == "Acil İşler") {
-      return jobs.where((job) => job.isUrgent).toList();
-    } else if (_selectedFilter == "Projeler") {
-      return jobs.where((job) => job.isProject).toList();
-    } else if (_selectedFilter == "Sana Uygun") {
-      if (currentUser == null) return jobs;
-      return ProviderJobMatcher.filterVisibleJobs(provider: currentUser, rawJobs: jobs);
-    } else if (_selectedFilter == "Yakınındakiler") {
-      // Konum bazlı filtreleme: kullanıcının şehir/ilçesine göre
+    } else if (_selectedFilter == "Bugün") {
+      return jobs.where((job) {
+        final date = job.preferredDateType?.toLowerCase();
+        return date == 'today' ||
+            date == 'bugun' ||
+            job.urgency == JobUrgency.bugun ||
+            job.urgency == JobUrgency.hemen;
+      }).toList();
+    } else if (_selectedFilter == "Acil") {
+      return jobs.where((job) => job.isUrgent || job.urgency == JobUrgency.hemen).toList();
+    } else if (_selectedFilter == "Yakınımdaki İşler") {
       if (currentUser?.city != null || currentUser?.district != null) {
         return jobs.where((job) {
           final jobCity = job.city?.toLowerCase() ?? '';
           final jobDistrict = job.district?.toLowerCase() ?? '';
           final userCity = currentUser?.city?.toLowerCase() ?? '';
           final userDistrict = currentUser?.district?.toLowerCase() ?? '';
-          
-          // Şehir eşleşiyorsa göster, ilçe de eşleşiyorsa dahil et
           return jobCity == userCity || (jobCity == userCity && jobDistrict == userDistrict);
         }).toList();
       }
@@ -230,23 +229,17 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (provider != null) ProviderStatusCard(user: provider),
-                            if (provider != null && provider.isApprovedProvider) ...[
-                              SizedBox(height: 10.h),
-                              const Text(
-                                'Usta İzinleri',
-                                style: TextStyle(
-                                  color: Colors.white70,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 12,
-                                ),
+                            Text(
+                              'İlanlar',
+                              style: TextStyle(
+                                color: AppTheme.textCream,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 18.sp,
                               ),
-                              SizedBox(height: 8.h),
-                              ProviderPermissionGrid(user: provider),
-                            ],
+                            ),
                             if (provider != null &&
                                 !ProviderJobMatcher.hasServiceAreaConfigured(provider)) ...[
-                              SizedBox(height: 10.h),
+                              SizedBox(height: 8.h),
                               ProviderEmptyStateCard(
                                 message:
                                     'Hizmet bölgen tanımlı değil. İlan eşleşmesi için profilden il/ilçe bilgini güncelle.',
@@ -256,16 +249,15 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                                 ),
                               ),
                             ],
-                            SizedBox(height: 12.h),
+                            SizedBox(height: 10.h),
                             SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
                               child: Row(
                                 children: [
-                                  _filterChip('Tüm İlanlar'),
-                                  _filterChip('Sana Uygun'),
-                                  _filterChip('Acil İşler'),
-                                  _filterChip('Projeler'),
-                                  _filterChip('Yakınındakiler'),
+                                  _filterChip('Tümü'),
+                                  _filterChip('Bugün'),
+                                  _filterChip('Acil'),
+                                  _filterChip('Yakınımdaki İşler'),
                                 ],
                               ),
                             ),

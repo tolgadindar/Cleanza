@@ -18,6 +18,22 @@ class JobMediaDisplayItem {
   final String? fileName;
   final String? storagePath;
 
+  JobMediaDisplayItem copyWith({
+    String? url,
+    JobMediaRenderType? renderType,
+    String? contentType,
+    String? fileName,
+    String? storagePath,
+  }) {
+    return JobMediaDisplayItem(
+      url: url ?? this.url,
+      renderType: renderType ?? this.renderType,
+      contentType: contentType ?? this.contentType,
+      fileName: fileName ?? this.fileName,
+      storagePath: storagePath ?? this.storagePath,
+    );
+  }
+
   bool get isImage => renderType == JobMediaRenderType.image;
   bool get isVideo => renderType == JobMediaRenderType.video;
   bool get isFile => renderType == JobMediaRenderType.file;
@@ -110,6 +126,9 @@ class JobMediaDisplayItem {
     if (explicitType == 'video') return JobMediaRenderType.video;
     if (explicitType == 'image') {
       if (_looksLikeVideo(url, fileName: fileName)) {
+        return JobMediaRenderType.video;
+      }
+      if (normalizedContentType != null && normalizedContentType.startsWith('video/')) {
         return JobMediaRenderType.video;
       }
       return JobMediaRenderType.image;

@@ -1,5 +1,6 @@
 import '../core/jobs/job_display_formatter.dart';
 import '../core/jobs/job_media_display_item.dart';
+import '../core/jobs/job_media_resolver.dart';
 
 enum JobStatus {
   pending, // Beklemede (müşteri oluşturdu, teklif bekliyor)
@@ -196,6 +197,16 @@ class JobCard {
     );
   }
 
+  static List<String>? _parseStringList(dynamic raw) {
+    if (raw is! List) return null;
+    final values = raw
+        .map((item) => item?.toString().trim())
+        .whereType<String>()
+        .where((value) => value.isNotEmpty)
+        .toList();
+    return values.isEmpty ? null : values;
+  }
+
   static bool isOpenFirestoreStatus(String? raw) {
     final normalized = raw?.trim().toLowerCase() ?? '';
     if (normalized.isEmpty) return true;
@@ -220,7 +231,11 @@ class JobCard {
       final parsed = (map['media'] as List)
           .whereType<Map>()
           .map((item) => _normalizeMediaMap(Map<String, dynamic>.from(item)))
-          .where((item) => JobMediaDisplayItem.extractUrl(item).isNotEmpty)
+          .where((item) {
+            final url = JobMediaDisplayItem.extractUrl(item);
+            final path = item['storagePath']?.toString().trim() ?? '';
+            return url.isNotEmpty || path.isNotEmpty;
+          })
           .toList();
       if (parsed.isNotEmpty) return parsed;
     }
@@ -343,9 +358,7 @@ class JobCard {
       updatedAt: map['updatedAt']?.toDate(),
       scheduledDate: map['scheduledDate']?.toDate(),
       completedDate: map['completedDate']?.toDate(),
-      imageUrls: map['imageUrls'] != null
-          ? List<String>.from(map['imageUrls'])
-          : null,
+      imageUrls: _parseStringList(map['imageUrls']),
       media: _parseMediaFromMap(map),
       mediaCount: (map['mediaCount'] as num?)?.toInt(),
       hasMedia: map['hasMedia'] as bool? ?? _parseMediaFromMap(map)?.isNotEmpty == true,
@@ -616,11 +629,15 @@ class JobCard {
         imageUrls: imageUrls,
       );
 
+  Future<List<JobMediaDisplayItem>> resolveMedia() => JobMediaResolver.resolve(this);
+
   int get resolvedMediaCount {
+    if (mediaCount != null && mediaCount! > 0) return mediaCount!;
     final displayCount = displayMedia.length;
     if (displayCount > 0) return displayCount;
-    if (mediaCount != null && mediaCount! > 0) return mediaCount!;
-    return 0;
+    final mediaLen = media?.length ?? 0;
+    if (mediaLen > 0) return mediaLen;
+    return imageUrls?.length ?? 0;
   }
 
   bool get hasResolvedMedia => hasMedia || resolvedMediaCount > 0;

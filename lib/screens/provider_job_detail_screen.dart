@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geolocator/geolocator.dart';
 import '../core/jobs/job_display_formatter.dart';
+import '../core/jobs/job_media_display_item.dart';
+import '../core/jobs/job_media_resolver.dart';
 import '../core/marketplace/provider_job_matcher.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/auth_provider.dart';
@@ -217,110 +219,76 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
         : ProviderJobMatcher.explainHiddenReason(provider, job);
 
     return Scaffold(
-      backgroundColor: colorScheme.background,
+      backgroundColor: AppTheme.backgroundOlive,
       appBar: AppBar(
-        title: Text("İş Detayı", style: TextStyle(color: colorScheme.onBackground, fontWeight: FontWeight.bold)),
-        backgroundColor: colorScheme.background,
+        title: const Text('İş Detayı', style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold)),
+        backgroundColor: AppTheme.backgroundOlive,
         elevation: 0,
-        iconTheme: IconThemeData(color: colorScheme.onBackground),
+        iconTheme: const IconThemeData(color: AppTheme.textCream),
       ),
       body: SingleChildScrollView(
-        padding: EdgeInsets.all(24.w),
+        padding: EdgeInsets.all(16.w),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Müşteri Profili (Firestore'dan çekilecek)
-            ref.watch(userByIdProvider(job.customerId)).when(
-              data: (customer) {
-                if (customer != null) {
-                  return Row(
-                    children: [
-                      CircleAvatar(
-                        backgroundColor: AppTheme.secondaryGrey,
-                        backgroundImage: customer.photoUrl != null
-                            ? NetworkImage(customer.photoUrl!)
-                            : null,
-                        child: customer.photoUrl == null
-                            ? const Icon(Icons.person, color: AppTheme.textCream)
-                            : null,
-                      ),
-                      SizedBox(width: 12.w),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            customer.displayName?.split(' ').first ?? "Müşteri",
-                            style: textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.onBackground,
-                            ),
-                          ),
-                          Text(
-                            job.paymentStatus == PaymentStatus.odemeAlinmadi
-                                ? "Ödeme alınmadan adres gizli"
-                                : job.location,
-                            style: TextStyle(color: colorScheme.onBackground.withOpacity(0.7), fontSize: 12),
-                          ),
-                        ],
-                      ),
-                    ],
-                  );
-                }
-                return Row(
-                  children: [
-                    const CircleAvatar(backgroundColor: AppTheme.secondaryGrey, child: Icon(Icons.person, color: AppTheme.textCream)),
-                    SizedBox(width: 12.w),
-                    Text("Müşteri", style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: colorScheme.onBackground)),
-                  ],
-                );
-              },
-              loading: () => Row(
-                children: [
-                  const CircleAvatar(backgroundColor: AppTheme.secondaryGrey, child: Icon(Icons.person, color: AppTheme.textCream)),
-                  SizedBox(width: 12.w),
-                  Text("Yükleniyor...", style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: colorScheme.onBackground)),
-                ],
-              ),
-              error: (_, __) => Row(
-                children: [
-                  const CircleAvatar(backgroundColor: AppTheme.secondaryGrey, child: Icon(Icons.person, color: AppTheme.textCream)),
-                  SizedBox(width: 12.w),
-                  Text("Müşteri", style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: colorScheme.onBackground)),
-                ],
+            Text(
+              JobDisplayFormatter.formatServiceLine(job),
+              style: textTheme.titleLarge?.copyWith(
+                color: AppTheme.textCream,
+                fontWeight: FontWeight.w800,
               ),
             ),
-            SizedBox(height: 24.h),
-
-            // İş Başlığı
-            Text(job.title, style: textTheme.displaySmall?.copyWith(color: colorScheme.onBackground, fontWeight: FontWeight.bold)),
-            SizedBox(height: 16.h),
-
+            SizedBox(height: 10.h),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _detailChip(Icons.location_on_outlined, JobDisplayFormatter.formatLocationSummary(job)),
+                if (job.preferredDateType != null)
+                  _detailChip(Icons.event, JobDisplayFormatter.formatDatePreference(job.preferredDateType)),
+                if (job.preferredTimeRange != null)
+                  _detailChip(Icons.schedule, JobDisplayFormatter.formatTimePreference(job.preferredTimeRange)),
+                _detailChip(Icons.info_outline, JobDisplayFormatter.formatOfferStatus(job.offerStatus)),
+                if (job.resolvedMediaCount > 0)
+                  _detailChip(Icons.photo_library_outlined, '${job.resolvedMediaCount} foto/video'),
+                if (job.isUrgent) _detailChip(Icons.timer, 'Acil'),
+              ],
+            ),
+            SizedBox(height: 14.h),
             Container(
+              width: double.infinity,
               padding: EdgeInsets.all(12.w),
               decoration: BoxDecoration(
-                color: AppTheme.accentMustard.withOpacity(0.12),
+                color: AppTheme.surfaceOlive,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppTheme.accentMustard.withOpacity(0.5)),
+                border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.35)),
               ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.location_on, color: AppTheme.accentMustard),
-                  SizedBox(width: 12.w),
+                  Icon(Icons.lock_outline, color: AppTheme.accentMustard.withValues(alpha: 0.9), size: 18),
+                  SizedBox(width: 10.w),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           job.providerVisibleLocation(
-                            revealFullAddress:
-                                job.paymentStatus == PaymentStatus.odemeAlindi,
+                            revealFullAddress: job.paymentStatus == PaymentStatus.odemeAlindi,
                           ),
-                          style: TextStyle(fontWeight: FontWeight.bold, color: colorScheme.onSurface),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textCream,
+                          ),
                         ),
                         SizedBox(height: 4.h),
                         Text(
-                          "Güvenlik gereği açık adres, teklifiniz müşteri tarafından kabul edildiğinde paylaşılacaktır.",
-                          style: TextStyle(fontSize: 11, color: colorScheme.onSurface.withOpacity(0.8), height: 1.3),
+                          'Tam adres ve iletişim bilgileri, teklif kabul edildikten sonra paylaşılır.',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.textCream.withValues(alpha: 0.75),
+                            height: 1.35,
+                          ),
                         ),
                       ],
                     ),
@@ -328,60 +296,41 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                 ],
               ),
             ),
-
-            SizedBox(height: 24.h),
-
-            // Detaylar (Chips)
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _detailChip(Icons.category, job.category),
-                _detailChip(Icons.build_outlined, job.displayServiceType),
-                if (job.isUrgent) _detailChip(Icons.timer, 'Acil'),
-                if (job.preferredDateType != null)
-                  _detailChip(
-                    Icons.event,
-                    JobDisplayFormatter.formatDatePreference(job.preferredDateType),
-                  ),
-                if (job.preferredTimeRange != null)
-                  _detailChip(
-                    Icons.schedule,
-                    JobDisplayFormatter.formatTimePreference(job.preferredTimeRange),
-                  ),
-                _detailChip(
-                  Icons.location_on,
-                  JobDisplayFormatter.formatLocationSummary(job),
-                ),
-                if (job.budgetText.isNotEmpty) _detailChip(Icons.attach_money, job.budgetText),
-                _detailChip(
-                  Icons.info_outline,
-                  JobDisplayFormatter.formatOfferStatus(job.offerStatus),
-                ),
-              ],
+            SizedBox(height: 16.h),
+            Text(
+              'Fotoğraf / Video',
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textCream,
+              ),
             ),
-
-            SizedBox(height: 16.h),
-            _buildIntakeDetails(context, job),
-
-            SizedBox(height: 16.h),
-            _buildMediaGallery(context, job),
-
-            SizedBox(height: 24.h),
-
-            // Açıklama
-            Text("Açıklama", style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: colorScheme.onBackground)),
-            SizedBox(height: 8.h),
-            Builder(
-              builder: (context) {
-                // DEBUG: Raw description
-                debugPrint("RAW_JOB_DESC: ${job.description}");
-                debugPrint("CLEAN_JOB_DESC: ${cleanDescription(job.description)}");
+            SizedBox(height: 6.h),
+            FutureBuilder<List<JobMediaDisplayItem>>(
+              future: JobMediaResolver.resolve(job),
+              builder: (context, snapshot) {
+                final items = snapshot.data ?? const <JobMediaDisplayItem>[];
                 return Text(
-                  cleanDescription(job.description),
-                  style: TextStyle(color: colorScheme.onBackground.withOpacity(0.9), height: 1.5),
+                  '${items.isNotEmpty ? items.length : job.resolvedMediaCount} dosya',
+                  style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7), fontSize: 13),
                 );
-              }
+              },
+            ),
+            SizedBox(height: 10.h),
+            JobResolvedMediaGallery(job: job),
+            SizedBox(height: 18.h),
+            _buildIntakeDetails(context, job),
+            SizedBox(height: 18.h),
+            Text(
+              'Açıklama',
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textCream,
+              ),
+            ),
+            SizedBox(height: 8.h),
+            Text(
+              cleanDescription(job.description),
+              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.9), height: 1.5),
             ),
 
 
@@ -551,7 +500,6 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
 
   Widget _buildIntakeDetails(BuildContext context, JobCard job) {
     final textTheme = Theme.of(context).textTheme;
-    final colorScheme = Theme.of(context).colorScheme;
     final rows = JobDisplayFormatter.formatJobDetailRows(job);
 
     if (rows.isEmpty) return const SizedBox.shrink();
@@ -563,7 +511,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
           'İş detayları',
           style: textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
-            color: colorScheme.onBackground,
+            color: AppTheme.textCream,
           ),
         ),
         SizedBox(height: 8.h),
@@ -572,7 +520,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
             padding: EdgeInsets.only(bottom: 6.h),
             child: Text(
               '${row.label}: ${row.value}',
-              style: TextStyle(color: colorScheme.onBackground.withOpacity(0.9), height: 1.35),
+              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.9), height: 1.35),
             ),
           ),
         ),
@@ -580,65 +528,27 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     );
   }
 
-  Widget _buildMediaGallery(BuildContext context, JobCard job) {
-    final textTheme = Theme.of(context).textTheme;
-    final colorScheme = Theme.of(context).colorScheme;
-    final items = job.displayMedia;
-    final count = items.length;
-    final mediaMissing = job.hasMedia && count == 0;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Fotoğraf / Video',
-          style: textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: colorScheme.onBackground,
-          ),
-        ),
-        SizedBox(height: 6.h),
-        Text(
-          count > 0 ? '$count dosya' : '0 dosya',
-          style: TextStyle(color: colorScheme.onBackground.withOpacity(0.7), fontSize: 13),
-        ),
-        SizedBox(height: 12.h),
-        if (mediaMissing)
-          Text(
-            'Medya kaydı var ancak dosyalar okunamadı.',
-            style: TextStyle(color: colorScheme.onBackground.withOpacity(0.7), fontSize: 13),
-          )
-        else if (items.isEmpty)
-          Text(
-            'Fotoğraf/video yok',
-            style: TextStyle(color: colorScheme.onBackground.withOpacity(0.7), fontSize: 13),
-          )
-        else
-          JobMediaGallery(items: items),
-      ],
-    );
-  }
-
   Widget _detailChip(IconData icon, String label) {
     return Chip(
       avatar: Icon(icon, size: 16, color: AppTheme.accentMustard),
-      label: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+      label: Text(label, style: const TextStyle(color: AppTheme.textCream, fontSize: 12)),
       backgroundColor: AppTheme.surfaceOlive,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.35)),
+        side: BorderSide(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
       ),
+      padding: EdgeInsets.symmetric(horizontal: 4.w),
     );
   }
 
   Widget _buildPaymentStage(BuildContext context, JobCard job, Color badgeColor) {
     final colorScheme = Theme.of(context).colorScheme;
     final text = switch (job.paymentStage) {
-      PaymentStage.cleanzaEscrow => "Ödeme bekliyor",
-      PaymentStage.inProgress => "Ödeme alındı • İş devam ediyor",
-      PaymentStage.releaseable => "İş bitti • Onay bekliyor",
-      PaymentStage.released => "Ödeme aktarıldı",
-      PaymentStage.dispute => "İtiraz / keşif",
+      PaymentStage.cleanzaEscrow => 'Ödeme bekleniyor',
+      PaymentStage.inProgress => 'Ödeme alındı • İş devam ediyor',
+      PaymentStage.releaseable => 'İş bitti • Onay bekliyor',
+      PaymentStage.released => 'Ödeme aktarıldı',
+      PaymentStage.dispute => 'İtiraz / keşif',
     };
     final desc = switch (job.paymentStage) {
       PaymentStage.cleanzaEscrow =>
@@ -688,14 +598,14 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
   Color _paymentColor(PaymentStage stage) {
     switch (stage) {
       case PaymentStage.cleanzaEscrow:
-        return Colors.red.shade500;
+        return AppTheme.accentMustard;
       case PaymentStage.inProgress:
-        return Colors.amber.shade500;
+        return AppTheme.accentMustard;
       case PaymentStage.releaseable:
       case PaymentStage.released:
-        return Colors.green.shade500;
+        return Colors.green.shade600;
       case PaymentStage.dispute:
-        return Colors.red.shade600;
+        return Colors.orange.shade700;
     }
   }
 

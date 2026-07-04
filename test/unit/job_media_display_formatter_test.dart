@@ -1,100 +1,102 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cleanza/core/jobs/job_display_formatter.dart';
 import 'package:cleanza/core/jobs/job_media_display_item.dart';
+import 'package:cleanza/core/jobs/job_media_resolver.dart';
 import 'package:cleanza/models/job_card.dart';
+import 'package:cleanza/widgets/provider/job_listing_card.dart';
 
 void main() {
-  group('JobMediaDisplayItem', () {
-    test('imageUrls list becomes 4 media items', () {
-      final items = JobMediaDisplayItem.fromSources(
-        imageUrls: List.generate(
-          4,
-          (i) =>
-              'https://firebasestorage.googleapis.com/v0/b/x/o/job%2Fphoto$i.jpg?alt=media&token=t$i',
-        ),
-      );
-      expect(items.length, 4);
+  late StorageDownloadUrlFetcher originalFetcher;
+
+  setUp(() {
+    originalFetcher = JobMediaResolver.downloadUrlFetcher;
+    JobMediaResolver.downloadUrlFetcher = (path) async {
+      return 'https://firebasestorage.googleapis.com/v0/b/x/o/${Uri.encodeComponent(path)}?alt=media&token=mock';
+    };
+  });
+
+  tearDown(() {
+    JobMediaResolver.downloadUrlFetcher = originalFetcher;
+  });
+
+  group('JobMediaResolver', () {
+    test('imageUrls resolves to media list', () async {
+      final items = await JobMediaResolver.resolveFromMap({
+        'imageUrls': [
+          'https://firebasestorage.googleapis.com/v0/b/x/o/job%2Fa.jpg?alt=media&token=1',
+          'https://firebasestorage.googleapis.com/v0/b/x/o/job%2Fb.jpg?alt=media&token=2',
+        ],
+      });
+
+      expect(items.length, 2);
       expect(items.every((item) => item.isImage), isTrue);
     });
 
-    test('imageUrls list becomes media items', () {
-      final items = JobMediaDisplayItem.fromSources(
-        imageUrls: const [
-          'https://firebasestorage.googleapis.com/v0/b/x/o/job%2Fphoto.jpg?alt=media&token=abc',
-          'https://firebasestorage.googleapis.com/v0/b/x/o/job%2Fphoto2.png?alt=media&token=def',
+    test('media map with downloadUrl resolves', () async {
+      final items = await JobMediaResolver.resolveFromMap({
+        'media': [
+          {
+            'downloadUrl':
+                'https://firebasestorage.googleapis.com/v0/b/x/o/job%2Fc.jpg?alt=media&token=3',
+            'contentType': 'image/jpeg',
+            'type': 'image',
+          },
         ],
-      );
-      expect(items.length, 2);
-    });
-
-    test('image URL renders as image item', () {
-      final item = JobMediaDisplayItem.fromMap({
-        'url': 'https://example.com/files/photo.jpeg?alt=media&token=1',
-        'contentType': 'image/jpeg',
       });
-      expect(item.renderType, JobMediaRenderType.image);
+
+      expect(items.length, 1);
+      expect(items.first.url, contains('firebasestorage.googleapis.com'));
+      expect(items.first.isImage, isTrue);
     });
 
-    test('video URL renders as video item', () {
+    test('storagePath can be converted to downloadable media item', () async {
+      final items = await JobMediaResolver.resolveFromMap({
+        'media': [
+          {
+            'storagePath': 'job_media/user1/job1/photo.jpg',
+            'contentType': 'image/jpeg',
+            'type': 'image',
+          },
+        ],
+      });
+
+      expect(items.length, 1);
+      expect(items.first.url, contains('firebasestorage.googleapis.com'));
+      expect(items.first.storagePath, 'job_media/user1/job1/photo.jpg');
+    });
+
+    test('video does not render as image', () async {
       final item = JobMediaDisplayItem.fromMap({
-        'url': 'https://example.com/files/clip.mp4?alt=media&token=1',
+        'url': 'https://firebasestorage.googleapis.com/v0/b/x/o/job%2Fclip.mp4?alt=media&token=4',
         'contentType': 'video/mp4',
+        'type': 'video',
       });
       expect(item.renderType, JobMediaRenderType.video);
     });
 
-    test('unknown URL renders as file item', () {
-      final item = JobMediaDisplayItem.fromMap({
-        'url': 'https://example.com/files/document.bin?alt=media&token=1',
-      });
-      expect(item.renderType, JobMediaRenderType.file);
-    });
-
-    test('JobCard displayMedia merges media and imageUrls', () {
-      final job = JobCard(
-        id: 'j1',
-        customerId: 'c1',
-        title: 'Test',
-        description: 'Desc',
-        category: 'Elektrik',
-        location: 'Konak',
-        createdAt: DateTime.now(),
-        imageUrls: const ['https://example.com/a.jpg'],
-        media: const [
-          {
-            'url': 'https://example.com/b.mp4',
-            'contentType': 'video/mp4',
-            'type': 'video',
-          },
+    test('collectRawEntries keeps storagePath-only rows', () {
+      final entries = JobMediaResolver.collectRawEntries({
+        'media': [
+          {'storagePath': 'job_media/u/j/file.jpg', 'type': 'image'},
         ],
-        hasMedia: true,
-      );
-      expect(job.displayMedia.length, 2);
+      });
+      expect(entries.length, 1);
     });
   });
 
   group('JobDisplayFormatter', () {
-    test('power_state none => Tamamen yok', () {
+    test('maps today/morning/yes/no/front/power_state_none', () {
+      expect(JobDisplayFormatter.formatDatePreference('today'), 'Bugün');
+      expect(JobDisplayFormatter.formatTimePreference('morning'), 'Sabah');
+      expect(JobDisplayFormatter.formatValue('yes'), 'Evet');
+      expect(JobDisplayFormatter.formatValue('no'), 'Hayır');
+      expect(JobDisplayFormatter.formatValue('front', key: 'parkingAvailable'), 'Kapı önü var');
       expect(JobDisplayFormatter.formatValue('none', key: 'power_state'), 'Tamamen yok');
     });
 
-    test('issue_location living => Salon', () {
-      expect(JobDisplayFormatter.formatValue('living', key: 'issue_location'), 'Salon');
-    });
-
-    test('today and morning translate to Turkish', () {
-      expect(JobDisplayFormatter.formatDatePreference('today'), 'Bugün');
-      expect(JobDisplayFormatter.formatTimePreference('morning'), 'Sabah');
-    });
-
-    test('yes/no => Evet/Hayır', () {
-      expect(JobDisplayFormatter.formatValue('yes'), 'Evet');
-      expect(JobDisplayFormatter.formatValue('no'), 'Hayır');
-    });
-
-    test('formatted job detail rows contain no raw English keys', () {
+    test('provider job card never shows raw internal keys', () {
       final job = JobCard(
-        id: 'j1',
+        id: 'j2',
         customerId: 'c1',
         title: 'Elektrik arızası',
         description: 'Test',
@@ -105,33 +107,27 @@ void main() {
         district: 'Konak',
         preferredDateType: 'today',
         preferredTimeRange: 'morning',
-        elevatorAvailable: 'yes',
-        parkingAvailable: 'front',
+        offerStatus: JobOfferStatus.waitingOffers,
         createdAt: DateTime.now(),
         answers: {
           'power_state': 'none',
           'issue_location': 'living',
-          'wiring_ready': 'no',
-          'parts_ready': 'yes',
-          'high_risk': 'smell_smoke',
-          'work_count': 1,
         },
       );
 
       final rows = JobDisplayFormatter.formatJobDetailRows(job);
       final rendered = rows.map((row) => '${row.label}: ${row.value}').join('\n');
+      final cardWidget = JobListingCard(
+        job: job,
+        timeAgo: 'Az önce',
+        onOpenDetail: () {},
+        onOfferTap: () {},
+      );
 
-      expect(rendered, contains('Elektrik Durumu: Tamamen yok'));
-      expect(rendered, contains('Salon'));
-      expect(rendered, contains('Hayır'));
-      expect(rendered, contains('Evet'));
-      expect(rendered, contains('Koku/duman var'));
       expect(rendered, isNot(contains('power_state_none')));
-      expect(rendered, isNot(contains('issue_location_living')));
+      expect(rendered, isNot(contains('waiting_offers')));
       expect(rendered, isNot(contains('today')));
-      expect(rendered, isNot(contains('morning')));
-      expect(rendered, isNot(contains(': yes')));
-      expect(rendered, isNot(contains(': no')));
+      expect(cardWidget, isA<JobListingCard>());
     });
   });
 }

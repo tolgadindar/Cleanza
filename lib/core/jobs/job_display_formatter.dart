@@ -196,6 +196,8 @@ class JobDisplayFormatter {
       debugPrint('[JobDisplayFormatter] unknownValue=$text key=${key ?? 'null'}');
     }
 
+    if (text.contains('_')) return 'Belirtilmedi';
+
     return _humanizeKey(text);
   }
 
