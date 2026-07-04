@@ -1,0 +1,367 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+
+import '../../core/marketplace/provider_rating_resolver.dart';
+import '../../core/marketplace/provider_summary_builder.dart';
+import '../../core/theme/app_theme.dart';
+import '../../features/auth/controller/firestore_provider.dart';
+import '../../models/user_model.dart';
+import '../../utils/feedback_utils.dart';
+import 'provider_star_rating.dart';
+
+class IncomingProviderOfferCard extends ConsumerWidget {
+  const IncomingProviderOfferCard({
+    super.key,
+    required this.providerId,
+    required this.price,
+    required this.status,
+    required this.onAccept,
+    this.note,
+  });
+
+  final String providerId;
+  final double price;
+  final String? note;
+  final String status;
+  final VoidCallback onAccept;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final providerAsync = ref.watch(userByIdProvider(providerId));
+
+    return providerAsync.when(
+      data: (provider) {
+        if (provider == null) {
+          return _shell(
+            child: const Text(
+              'Usta profili yüklenemedi.',
+              style: TextStyle(color: AppTheme.textCream),
+            ),
+          );
+        }
+        return _buildCard(context, provider);
+      },
+      loading: () => _shell(
+        child: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: CircularProgressIndicator(color: AppTheme.accentMustard),
+          ),
+        ),
+      ),
+      error: (_, __) => _shell(
+        child: const Text(
+          'Usta bilgisi alınamadı.',
+          style: TextStyle(color: AppTheme.textCream),
+        ),
+      ),
+    );
+  }
+
+  Widget _shell({required Widget child}) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(16.w),
+      decoration: _cardDecoration,
+      child: child,
+    );
+  }
+
+  BoxDecoration get _cardDecoration => BoxDecoration(
+        color: AppTheme.primaryOlive.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      );
+
+  Widget _buildCard(BuildContext context, UserModel provider) {
+    final rating = ProviderRatingResolver.resolve(provider);
+    final summary = ProviderSummaryBuilder.build(provider);
+    final specialty = ProviderSummaryBuilder.specialtyTitle(provider);
+    final location = ProviderSummaryBuilder.locationLine(provider);
+    final statusStyle = _statusStyle(status);
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(16.w),
+      decoration: _cardDecoration,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _ProviderAvatar(photoUrl: provider.photoUrl, name: provider.displayName),
+              SizedBox(width: 12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            provider.displayName?.trim().isNotEmpty == true
+                                ? provider.displayName!.trim()
+                                : 'Usta',
+                            style: const TextStyle(
+                              color: AppTheme.textCream,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 17,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                          decoration: BoxDecoration(
+                            color: statusStyle.background,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            statusStyle.label,
+                            style: TextStyle(
+                              color: statusStyle.foreground,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 4.h),
+                    Text(
+                      specialty,
+                      style: TextStyle(
+                        color: AppTheme.accentMustard.withValues(alpha: 0.95),
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                    if (location != null) ...[
+                      SizedBox(height: 4.h),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 14,
+                            color: AppTheme.textCream.withValues(alpha: 0.65),
+                          ),
+                          SizedBox(width: 4.w),
+                          Expanded(
+                            child: Text(
+                              location,
+                              style: TextStyle(
+                                color: AppTheme.textCream.withValues(alpha: 0.75),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 12.h),
+          ProviderStarRating(rating: rating),
+          SizedBox(height: 12.h),
+          Text(
+            summary,
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.88),
+              fontSize: 13,
+              height: 1.5,
+            ),
+          ),
+          SizedBox(height: 14.h),
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceOlive,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              children: [
+                const Text(
+                  'Teklif Tutarı',
+                  style: TextStyle(color: AppTheme.textCream, fontSize: 13),
+                ),
+                const Spacer(),
+                Text(
+                  '₺${price.toStringAsFixed(2)}',
+                  style: const TextStyle(
+                    color: AppTheme.accentMustard,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 20,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (note != null && note!.trim().isNotEmpty) ...[
+            SizedBox(height: 12.h),
+            Text(
+              'Usta Notu',
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.7),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            SizedBox(height: 4.h),
+            Text(
+              note!.trim(),
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.9),
+                fontSize: 13,
+                height: 1.45,
+              ),
+            ),
+          ],
+          if (status == 'pending') ...[
+            SizedBox(height: 16.h),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => _confirmAccept(context),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.accentMustard,
+                  foregroundColor: AppTheme.backgroundOlive,
+                  padding: EdgeInsets.symmetric(vertical: 14.h),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: const Text(
+                  'Teklifi Onayla',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmAccept(BuildContext context) async {
+    final confirmed = await showThemedDialog<bool>(
+      context: context,
+      title: const Text('Sözleşme ve Onay'),
+      content: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: const [
+            Text(
+              'Teklifi kabul ettiğinizde Cleanza güvenli kasasında ödeme tutulur. İş bittiğinde ödemeyi onaylayıp ustaya aktarırsınız. İtiraz durumunda fiziki keşif yapılır; gerekirse ödeme kasada blokede kalır.',
+              style: TextStyle(height: 1.4),
+            ),
+            SizedBox(height: 12),
+            Text('Haklar ve Yükümlülükler', style: TextStyle(fontWeight: FontWeight.bold)),
+            SizedBox(height: 6),
+            Text('• Müşteri: İş tamamlanınca ödemeyi onaylar ya da gerekçeli itiraz açar.'),
+            Text('• Usta: Sözleşilen işi tamamlar, ek iş/bütçe değişikliklerini yazılı bildirir.'),
+            Text('• Cleanza: Ödemeyi saklar, itirazda fiziki keşif koordine eder.'),
+            SizedBox(height: 12),
+            Text('Onaylıyor musunuz?', style: TextStyle(fontWeight: FontWeight.w600)),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Vazgeç', style: TextStyle(color: AppTheme.textCream)),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(context, true),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.accentMustard,
+            foregroundColor: AppTheme.backgroundOlive,
+          ),
+          child: const Text('Kabul Et'),
+        ),
+      ],
+    );
+
+    if (confirmed == true) {
+      onAccept();
+    }
+  }
+
+  _OfferStatusStyle _statusStyle(String raw) {
+    switch (raw) {
+      case 'accepted':
+        return _OfferStatusStyle(
+          label: 'Kabul Edildi',
+          background: AppTheme.accentMustard.withValues(alpha: 0.22),
+          foreground: AppTheme.accentMustard,
+        );
+      case 'rejected':
+        return _OfferStatusStyle(
+          label: 'Reddedildi',
+          background: Colors.red.withValues(alpha: 0.12),
+          foreground: Colors.red.shade300,
+        );
+      default:
+        return _OfferStatusStyle(
+          label: 'Bekliyor',
+          background: AppTheme.secondaryGrey.withValues(alpha: 0.25),
+          foreground: AppTheme.textCream.withValues(alpha: 0.85),
+        );
+    }
+  }
+}
+
+class _OfferStatusStyle {
+  const _OfferStatusStyle({
+    required this.label,
+    required this.background,
+    required this.foreground,
+  });
+
+  final String label;
+  final Color background;
+  final Color foreground;
+}
+
+class _ProviderAvatar extends StatelessWidget {
+  const _ProviderAvatar({this.photoUrl, this.name});
+
+  final String? photoUrl;
+  final String? name;
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = (name?.trim().isNotEmpty == true) ? name!.trim()[0].toUpperCase() : 'U';
+
+    if (photoUrl != null && photoUrl!.trim().isNotEmpty) {
+      return CircleAvatar(
+        radius: 28,
+        backgroundColor: AppTheme.surfaceOlive,
+        backgroundImage: NetworkImage(photoUrl!.trim()),
+      );
+    }
+
+    return CircleAvatar(
+      radius: 28,
+      backgroundColor: AppTheme.surfaceOlive,
+      child: Text(
+        initial,
+        style: const TextStyle(
+          color: AppTheme.accentMustard,
+          fontWeight: FontWeight.bold,
+          fontSize: 20,
+        ),
+      ),
+    );
+  }
+}
