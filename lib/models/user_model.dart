@@ -14,7 +14,7 @@ class ProviderTier {
     approved: 'Onaylı Usta',
     verified: 'Rozetli Usta',
     discovery: 'Keşif Ustası',
-    emergency: 'Acil Müdahale Ustası',
+    emergency: 'Acil Durum Ustası',
   };
 
   static String labelFor(String? tier) {
@@ -83,6 +83,13 @@ class UserModel {
   final bool? canDoDiscovery;
   final bool? canReceiveEmergencyJobs;
   final bool? canReceiveScheduledJobs;
+  final bool? canProposeDiscovery;
+  final bool? canHandleDiscovery;
+  final bool? isDiscoveryProvider;
+  final bool? isEmergencyProvider;
+  final bool? canHandleEmergency;
+  final bool? isBadged;
+  final String? badgeLevel;
   final List<String>? legacyCategories;
   final List<String>? legacyServiceTypes;
   final List<String>? legacyApprovedDistricts;
@@ -149,6 +156,13 @@ class UserModel {
     this.canDoDiscovery,
     this.canReceiveEmergencyJobs,
     this.canReceiveScheduledJobs,
+    this.canProposeDiscovery,
+    this.canHandleDiscovery,
+    this.isDiscoveryProvider,
+    this.isEmergencyProvider,
+    this.canHandleEmergency,
+    this.isBadged,
+    this.badgeLevel,
     this.legacyCategories,
     this.legacyServiceTypes,
     this.legacyApprovedDistricts,
@@ -492,6 +506,13 @@ class UserModel {
       canDoDiscovery: parseBool(map['canDoDiscovery']),
       canReceiveEmergencyJobs: parseBool(map['canReceiveEmergencyJobs']),
       canReceiveScheduledJobs: parseBool(map['canReceiveScheduledJobs']),
+      canProposeDiscovery: parseBool(map['canProposeDiscovery']),
+      canHandleDiscovery: parseBool(map['canHandleDiscovery'] ?? map['canHandleDiscoveryJobs']),
+      isDiscoveryProvider: parseBool(map['isDiscoveryProvider']),
+      isEmergencyProvider: parseBool(map['isEmergencyProvider']),
+      canHandleEmergency: parseBool(map['canHandleEmergency'] ?? map['canHandleEmergencyJobs']),
+      isBadged: parseBool(map['isBadged']),
+      badgeLevel: map['badgeLevel'] as String?,
       primaryCategory: map['primaryCategory'] as String? ?? map['profession'] as String?,
       experienceYears: map['experienceYears']?.toInt(),
       documentsRequired: parseBool(map['documentsRequired']),
@@ -561,6 +582,13 @@ class UserModel {
       if (canDoDiscovery != null) 'canDoDiscovery': canDoDiscovery,
       if (canReceiveEmergencyJobs != null) 'canReceiveEmergencyJobs': canReceiveEmergencyJobs,
       if (canReceiveScheduledJobs != null) 'canReceiveScheduledJobs': canReceiveScheduledJobs,
+      if (canProposeDiscovery != null) 'canProposeDiscovery': canProposeDiscovery,
+      if (canHandleDiscovery != null) 'canHandleDiscovery': canHandleDiscovery,
+      if (isDiscoveryProvider != null) 'isDiscoveryProvider': isDiscoveryProvider,
+      if (isEmergencyProvider != null) 'isEmergencyProvider': isEmergencyProvider,
+      if (canHandleEmergency != null) 'canHandleEmergency': canHandleEmergency,
+      if (isBadged != null) 'isBadged': isBadged,
+      if (badgeLevel != null) 'badgeLevel': badgeLevel,
       if (primaryCategory != null) 'primaryCategory': primaryCategory,
       if (experienceYears != null) 'experienceYears': experienceYears,
       if (documentsRequired != null) 'documentsRequired': documentsRequired,
@@ -630,6 +658,13 @@ class UserModel {
     List<String>? legacyCities,
     bool? canReceiveEmergencyJobs,
     bool? canReceiveScheduledJobs,
+    bool? canProposeDiscovery,
+    bool? canHandleDiscovery,
+    bool? isDiscoveryProvider,
+    bool? isEmergencyProvider,
+    bool? canHandleEmergency,
+    bool? isBadged,
+    String? badgeLevel,
     String? primaryCategory,
     int? experienceYears,
     bool? documentsRequired,
@@ -691,6 +726,13 @@ class UserModel {
       canDoDiscovery: canDoDiscovery ?? this.canDoDiscovery,
       canReceiveEmergencyJobs: canReceiveEmergencyJobs ?? this.canReceiveEmergencyJobs,
       canReceiveScheduledJobs: canReceiveScheduledJobs ?? this.canReceiveScheduledJobs,
+      canProposeDiscovery: canProposeDiscovery ?? this.canProposeDiscovery,
+      canHandleDiscovery: canHandleDiscovery ?? this.canHandleDiscovery,
+      isDiscoveryProvider: isDiscoveryProvider ?? this.isDiscoveryProvider,
+      isEmergencyProvider: isEmergencyProvider ?? this.isEmergencyProvider,
+      canHandleEmergency: canHandleEmergency ?? this.canHandleEmergency,
+      isBadged: isBadged ?? this.isBadged,
+      badgeLevel: badgeLevel ?? this.badgeLevel,
       legacyCategories: legacyCategories ?? this.legacyCategories,
       legacyServiceTypes: legacyServiceTypes ?? this.legacyServiceTypes,
       legacyApprovedDistricts: legacyApprovedDistricts ?? this.legacyApprovedDistricts,

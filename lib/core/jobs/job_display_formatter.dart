@@ -201,11 +201,15 @@ class JobDisplayFormatter {
     return _humanizeKey(text);
   }
 
-  static List<JobDetailRow> formatJobDetailRows(JobCard job) {
+  static List<JobDetailRow> formatJobDetailRows(
+    JobCard job, {
+    Set<String> skipKeys = const {},
+  }) {
     final rows = <JobDetailRow>[];
     final usedKeys = <String>{};
 
     void addRow(String key, dynamic value) {
+      if (skipKeys.contains(key)) return;
       if (value == null || value.toString().trim().isEmpty) return;
       if (usedKeys.contains(key)) return;
       usedKeys.add(key);

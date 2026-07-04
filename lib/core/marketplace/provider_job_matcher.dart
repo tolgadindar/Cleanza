@@ -16,6 +16,8 @@ class ProviderJobMatchResult {
 class ProviderJobMatcher {
   ProviderJobMatcher._();
 
+  static const int listingWindowDays = 7;
+
   static const openJobStatuses = {
     'open',
     'pending',
@@ -23,6 +25,24 @@ class ProviderJobMatcher {
     'pending_offers',
     'published',
   };
+
+  static DateTime listingCutoff({DateTime? now}) {
+    final anchor = now ?? DateTime.now();
+    return anchor.subtract(const Duration(days: listingWindowDays));
+  }
+
+  static DateTime resolveListingDate(JobCard job) {
+    return job.createdAt;
+  }
+
+  static int listingAgeDays(JobCard job, {DateTime? now}) {
+    final anchor = now ?? DateTime.now();
+    return anchor.difference(resolveListingDate(job)).inDays;
+  }
+
+  static bool isWithinListingWindow(JobCard job, {DateTime? now}) {
+    return !resolveListingDate(job).isBefore(listingCutoff(now: now));
+  }
 
   static bool isOpenJobStatus(String? raw) {
     final normalized = raw?.trim().toLowerCase() ?? '';
@@ -56,6 +76,10 @@ class ProviderJobMatcher {
       return 'job not open (status=${job.firestoreStatus}, offerStatus=${job.offerStatus})';
     }
 
+    if (!isWithinListingWindow(job)) {
+      return 'older_than_7_days';
+    }
+
     if (!categoryMatches(provider, job)) {
       return 'category mismatch (job=${job.category}, provider=${resolveProviderCategories(provider)})';
     }
@@ -66,14 +90,6 @@ class ProviderJobMatcher {
 
     if (!locationMatches(provider, job)) {
       return 'location mismatch (job=${job.district}/${job.city}, provider districts=${resolveServiceDistricts(provider)} city=${resolveServiceCity(provider)})';
-    }
-
-    if (_isEmergencyJob(job) && !provider.resolvedCanReceiveEmergencyJobs) {
-      return 'emergency job locked (canReceiveEmergencyJobs=false)';
-    }
-
-    if (_isDiscoveryJob(job) && !provider.resolvedCanDoDiscovery) {
-      return 'discovery job locked (canDoDiscovery=false)';
     }
 
     if (!_isEmergencyJob(job) &&
@@ -93,11 +109,42 @@ class ProviderJobMatcher {
   static List<JobCard> filterVisibleJobs({
     required UserModel? provider,
     required List<JobCard> rawJobs,
+    DateTime? now,
   }) {
     if (provider == null) return const [];
-    return rawJobs
+    final recentJobs = filterRecentOpenJobs(rawJobs, now: now);
+    return recentJobs
         .where((job) => canProviderSeeJob(provider, job))
         .toList(growable: false);
+  }
+
+  static List<JobCard> filterRecentOpenJobs(List<JobCard> rawJobs, {DateTime? now}) {
+    final anchor = now ?? DateTime.now();
+    final cutoff = listingCutoff(now: anchor);
+
+    if (kDebugMode) {
+      debugPrint('[ProviderFeed] now=$anchor');
+      debugPrint('[ProviderFeed] sevenDaysAgo=$cutoff');
+    }
+
+    final filtered = <JobCard>[];
+    for (final job in rawJobs) {
+      final listingDate = resolveListingDate(job);
+      final ageDays = listingAgeDays(job, now: anchor);
+      if (!isWithinListingWindow(job, now: anchor)) {
+        if (kDebugMode) {
+          debugPrint('[ProviderFeed] jobId=${job.id} createdAt=$listingDate ageDays=$ageDays hiddenReason=older_than_7_days');
+        }
+        continue;
+      }
+      if (!job.isOpenForOffers || !isOpenJobStatus(job.firestoreStatus)) {
+        continue;
+      }
+      filtered.add(job);
+    }
+
+    filtered.sort((a, b) => resolveListingDate(b).compareTo(resolveListingDate(a)));
+    return filtered;
   }
 
   static List<String> resolveProviderCategories(UserModel provider) {
@@ -278,9 +325,13 @@ class ProviderJobMatcher {
       return 'Hizmet bölgen tanımlı değil. Profilden il/ilçe bilgini güncelle.';
     }
     if (rawJobs.isEmpty) {
-      return 'Şu an platformda açık ilan yok.';
+      return 'Son 7 gün içinde sana uygun açık ilan yok.';
     }
-    return 'Şu an sana uygun açık ilan yok.';
+    final recent = filterRecentOpenJobs(rawJobs);
+    if (recent.isEmpty) {
+      return 'Son 7 gün içinde sana uygun açık ilan yok.';
+    }
+    return 'Son 7 gün içinde sana uygun açık ilan yok.';
   }
 
   static List<String> devEmptyStateHints({

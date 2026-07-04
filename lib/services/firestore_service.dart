@@ -13,6 +13,7 @@ import '../core/crm/staff_authority_service.dart';
 import '../core/crm/crm_staff_access.dart';
 import '../core/firebase/firestore_bootstrap.dart';
 import '../core/marketplace/job_marketplace_diagnostics.dart';
+import '../core/marketplace/provider_job_matcher.dart';
 import '../core/trust/trust_validation.dart';
 import '../models/job_card.dart';
 import '../models/user_model.dart';
@@ -450,15 +451,19 @@ class FirestoreService {
   }
 
   Stream<List<JobCard>> getPendingJobs() {
+    final cutoff = Timestamp.fromDate(
+      DateTime.now().subtract(const Duration(days: ProviderJobMatcher.listingWindowDays)),
+    );
     return _firestore
         .collection('jobs')
+        .where('createdAt', isGreaterThanOrEqualTo: cutoff)
         .orderBy('createdAt', descending: true)
         .limit(100)
         .snapshots()
         .map((snapshot) {
           return snapshot.docs
               .map((doc) => JobCard.fromMap({'id': doc.id, ...doc.data()}))
-              .where((job) => job.isOpenForOffers)
+              .where((job) => job.isOpenForOffers && ProviderJobMatcher.isOpenJobStatus(job.firestoreStatus))
               .toList();
         });
   }
