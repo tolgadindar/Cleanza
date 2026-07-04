@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../core/jobs/job_media_resolver.dart';
 import '../../models/job_card.dart';
@@ -24,17 +23,18 @@ class MediaPreviewStrip extends StatelessWidget {
         if (items.isEmpty) return const SizedBox.shrink();
 
         return SizedBox(
-          height: 56.h,
+          height: 56,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: items.length,
-            separatorBuilder: (_, __) => SizedBox(width: 6.w),
+            separatorBuilder: (_, __) => const SizedBox(width: 6),
             itemBuilder: (context, index) {
               return JobMediaThumbnail(
                 item: items[index],
-                width: 56.w,
-                height: 56.h,
+                width: 56,
+                height: 56,
                 compact: true,
+                jobId: job.id,
               );
             },
           ),

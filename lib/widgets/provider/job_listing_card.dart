@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../core/jobs/job_display_formatter.dart';
 import '../../core/jobs/job_media_display_item.dart';
@@ -9,7 +8,7 @@ import '../../models/job_card.dart';
 import '../../utils/string_utils.dart';
 import 'job_media_thumbnail.dart';
 
-/// Compact provider job row: thumbnail | details | Teklif Ver
+/// Provider job list row with fixed layout constraints (web-safe, no ScreenUtil width scaling).
 class JobListingCard extends StatelessWidget {
   const JobListingCard({
     super.key,
@@ -24,11 +23,90 @@ class JobListingCard extends StatelessWidget {
   final VoidCallback onOpenDetail;
   final VoidCallback onOfferTap;
 
+  static const double maxCardWidth = 1100;
+  static const double thumbWidth = 128;
+  static const double thumbHeight = 96;
+  static const double actionColumnWidth = 140;
+  static const double compactBreakpoint = 700;
+
   static const Color _surface = AppTheme.surfaceOlive;
   static const Color _border = Color(0xFF555C4A);
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.clamp(0, maxCardWidth)
+            : maxCardWidth;
+        final isCompact = maxWidth < compactBreakpoint;
+
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxCardWidth),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onOpenDetail,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: _surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _border.withValues(alpha: 0.55)),
+                  ),
+                  child: isCompact ? _buildCompactLayout() : _buildDesktopLayout(),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildDesktopLayout() {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: thumbWidth,
+          height: thumbHeight,
+          child: _JobListThumbnail(job: job),
+        ),
+        const SizedBox(width: 16),
+        Expanded(child: _buildInfoColumn(showInlineActions: false)),
+        const SizedBox(width: 16),
+        SizedBox(
+          width: actionColumnWidth,
+          child: _buildActionColumn(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCompactLayout() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: double.infinity,
+          height: 120,
+          child: _JobListThumbnail(job: job, fill: true),
+        ),
+        const SizedBox(height: 12),
+        _buildInfoColumn(showInlineActions: false),
+        const SizedBox(height: 12),
+        _buildActionColumn(fullWidth: true),
+      ],
+    );
+  }
+
+  Widget _buildInfoColumn({required bool showInlineActions}) {
     final serviceLine = JobDisplayFormatter.formatServiceLine(job);
     final location = JobDisplayFormatter.formatLocationSummary(job);
     final dateLabel = job.preferredDateType != null
@@ -37,139 +115,115 @@ class JobListingCard extends StatelessWidget {
     final timeLabel = job.preferredTimeRange != null
         ? JobDisplayFormatter.formatTimePreference(job.preferredTimeRange)
         : null;
-    final scheduleLine = [
-      if (dateLabel != null) dateLabel,
-      if (timeLabel != null) timeLabel,
-    ].join(' · ');
     final statusLabel = JobDisplayFormatter.formatOfferStatus(job.offerStatus);
     final mediaCount = job.resolvedMediaCount;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onOpenDetail,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          margin: EdgeInsets.only(bottom: 8.h),
-          padding: EdgeInsets.all(10.w),
-          decoration: BoxDecoration(
-            color: _surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _border.withValues(alpha: 0.55)),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _JobListThumbnail(job: job),
-              SizedBox(width: 10.w),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            serviceLine,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: AppTheme.textCream,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13.sp,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          timeAgo,
-                          style: TextStyle(color: Colors.white38, fontSize: 10.sp),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 4.h),
-                    Text(
-                      location,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Colors.white70, fontSize: 11.sp),
-                    ),
-                    if (scheduleLine.isNotEmpty) ...[
-                      SizedBox(height: 3.h),
-                      Text(
-                        scheduleLine,
-                        style: TextStyle(color: Colors.white54, fontSize: 10.sp),
-                      ),
-                    ],
-                    SizedBox(height: 5.h),
-                    Wrap(
-                      spacing: 6.w,
-                      runSpacing: 4.h,
-                      children: [
-                        _badge(statusLabel),
-                        if (job.isUrgent) _badge('Acil', urgent: true),
-                        if (mediaCount > 0) _badge('$mediaCount foto/video'),
-                      ],
-                    ),
-                    SizedBox(height: 5.h),
-                    Text(
-                      cleanDescription(job.description),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.78),
-                        fontSize: 11.sp,
-                        height: 1.3,
-                      ),
-                    ),
-                    SizedBox(height: 8.h),
-                    Row(
-                      children: [
-                        TextButton(
-                          onPressed: onOpenDetail,
-                          style: TextButton.styleFrom(
-                            padding: EdgeInsets.symmetric(horizontal: 6.w),
-                            minimumSize: Size(0, 28.h),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: Text(
-                            'Detayı Gör',
-                            style: TextStyle(color: AppTheme.accentMustard, fontSize: 11.sp),
-                          ),
-                        ),
-                        const Spacer(),
-                        ElevatedButton(
-                          onPressed: onOfferTap,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.accentMustard,
-                            foregroundColor: AppTheme.primaryOlive,
-                            elevation: 0,
-                            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-                            minimumSize: Size(0, 32.h),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          child: Text(
-                            'Teklif Ver',
-                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11.sp),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                serviceLine,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppTheme.textCream,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
                 ),
               ),
-            ],
+            ),
+            const SizedBox(width: 8),
+            Text(
+              timeAgo,
+              style: const TextStyle(color: Colors.white38, fontSize: 11),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            if (location.isNotEmpty) _chip(location),
+            if (dateLabel != null) _chip(dateLabel),
+            if (timeLabel != null) _chip(timeLabel),
+            _chip(statusLabel),
+            if (mediaCount > 0) _chip('$mediaCount foto/video'),
+            if (job.isUrgent) _chip('Acil', urgent: true),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          cleanDescription(job.description),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.78),
+            fontSize: 12,
+            height: 1.35,
           ),
         ),
-      ),
+        const SizedBox(height: 6),
+        const Text(
+          'Tam adres, teklif kabulünden sonra paylaşılır.',
+          style: TextStyle(color: Colors.white38, fontSize: 10, height: 1.3),
+        ),
+      ],
     );
   }
 
-  Widget _badge(String label, {bool urgent = false}) {
+  Widget _buildActionColumn({bool fullWidth = false}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: fullWidth ? double.infinity : actionColumnWidth,
+          child: ElevatedButton(
+            onPressed: onOfferTap,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.accentMustard,
+              foregroundColor: AppTheme.primaryOlive,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              minimumSize: const Size(0, 44),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: const Text(
+              'Teklif Ver',
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextButton(
+          onPressed: onOpenDetail,
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            minimumSize: const Size(0, 32),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: const Text(
+            'Detayı Gör',
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(color: AppTheme.accentMustard, fontSize: 12),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _chip(String label, {bool urgent = false}) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 2.h),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: urgent
             ? Colors.orange.withValues(alpha: 0.16)
@@ -185,7 +239,7 @@ class JobListingCard extends StatelessWidget {
         label,
         style: TextStyle(
           color: urgent ? Colors.orange.shade200 : Colors.white70,
-          fontSize: 9.sp,
+          fontSize: 11,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -194,9 +248,16 @@ class JobListingCard extends StatelessWidget {
 }
 
 class _JobListThumbnail extends StatelessWidget {
-  const _JobListThumbnail({required this.job});
+  const _JobListThumbnail({
+    required this.job,
+    this.fill = false,
+  });
 
   final JobCard job;
+  final bool fill;
+
+  static const double _width = JobListingCard.thumbWidth;
+  static const double _height = JobListingCard.thumbHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -204,91 +265,111 @@ class _JobListThumbnail extends StatelessWidget {
       future: JobMediaResolver.resolve(job),
       builder: (context, snapshot) {
         final items = snapshot.data ?? const <JobMediaDisplayItem>[];
-        final firstImage = items.where((item) => item.isImage).cast<JobMediaDisplayItem?>().firstOrNull;
+        final firstImage = items.where((item) => item.isImage).firstOrNull;
+        final firstVisual = firstImage ?? items.firstOrNull;
         final extraCount = items.length > 1 ? items.length - 1 : 0;
+
+        final width = fill ? double.infinity : _width;
+        final height = fill ? double.infinity : _height;
 
         if (snapshot.connectionState == ConnectionState.waiting && items.isEmpty) {
           return _placeholderBox(
-            child: SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppTheme.accentMustard.withValues(alpha: 0.7),
-              ),
+            width: width,
+            height: height,
+            child: const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.accentMustard),
             ),
           );
         }
 
-        if (firstImage == null) {
+        if (firstVisual == null) {
           return _placeholderBox(
-            child: Column(
+            width: width,
+            height: height,
+            child: const Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.photo_outlined, color: Colors.white38, size: 22.sp),
-                SizedBox(height: 4.h),
+                Icon(Icons.photo_outlined, color: Colors.white38, size: 24),
+                SizedBox(height: 4),
                 Text(
                   'Fotoğraf yok',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white38, fontSize: 8.sp),
+                  style: TextStyle(color: Colors.white38, fontSize: 10),
                 ),
               ],
             ),
           );
         }
 
-        return Stack(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: JobMediaThumbnail(
-                item: firstImage,
-                width: 96.w,
-                height: 96.w,
-                compact: true,
-              ),
-            ),
-            if (extraCount > 0)
-              Positioned(
-                right: 4,
-                bottom: 4,
-                child: Container(
-                  padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.72),
-                    borderRadius: BorderRadius.circular(8),
+        return SizedBox(
+          width: width,
+          height: height,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final tileWidth = constraints.maxWidth;
+              final tileHeight = constraints.maxHeight;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  JobMediaThumbnail(
+                    item: firstVisual,
+                    width: tileWidth,
+                    height: tileHeight,
+                    compact: true,
+                    jobId: job.id,
                   ),
-                  child: Text(
-                    '+$extraCount',
-                    style: TextStyle(
-                      color: AppTheme.textCream,
-                      fontSize: 10.sp,
-                      fontWeight: FontWeight.w700,
+                  if (extraCount > 0)
+                    Positioned(
+                      right: 6,
+                      bottom: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '+$extraCount',
+                          style: const TextStyle(
+                            color: AppTheme.textCream,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ),
-          ],
+                ],
+              );
+            },
+          ),
         );
       },
     );
   }
 
-  Widget _placeholderBox({required Widget child}) {
-    return Container(
-      width: 96.w,
-      height: 96.w,
-      decoration: BoxDecoration(
-        color: AppTheme.primaryOlive.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF555C4A).withValues(alpha: 0.5)),
+  Widget _placeholderBox({
+    required double width,
+    required double height,
+    required Widget child,
+  }) {
+    return SizedBox(
+      width: width,
+      height: height,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppTheme.primaryOlive.withValues(alpha: 0.65),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFF555C4A).withValues(alpha: 0.5)),
+        ),
+        child: child,
       ),
-      child: child,
     );
   }
 }
 
-extension _IterableFirstOrNull<E> on Iterable<E> {
+extension _FirstOrNull<E> on Iterable<E> {
   E? get firstOrNull {
     final iterator = this.iterator;
     if (!iterator.moveNext()) return null;

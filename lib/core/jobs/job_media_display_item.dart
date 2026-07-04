@@ -160,19 +160,35 @@ class JobMediaDisplayItem {
   }
 
   static String? _extensionFrom(String url, String? fileName) {
-    for (final source in [fileName, _decodedPath(url)]) {
+    for (final source in [fileName, _objectPath(url), _pathBeforeQuery(url)]) {
       if (source == null || source.isEmpty) continue;
       final dot = source.lastIndexOf('.');
       if (dot <= 0 || dot >= source.length - 1) continue;
-      return source.substring(dot + 1).toLowerCase();
+      final ext = source.substring(dot + 1).toLowerCase();
+      if (ext.contains('/') || ext.contains('?')) continue;
+      return ext;
     }
     return null;
   }
 
-  static String? _decodedPath(String url) {
+  static String? _pathBeforeQuery(String url) {
+    final queryIndex = url.indexOf('?');
+    final path = queryIndex >= 0 ? url.substring(0, queryIndex) : url;
+    return path.isEmpty ? null : path;
+  }
+
+  static String? _objectPath(String url) {
     final uri = Uri.tryParse(url);
-    if (uri == null) return url;
-    return Uri.decodeComponent(uri.path);
+    if (uri == null) return null;
+    final decoded = Uri.decodeComponent(uri.path);
+    if (decoded.contains('/o/')) {
+      return decoded.split('/o/').last;
+    }
+    return decoded;
+  }
+
+  static String? _decodedPath(String url) {
+    return _objectPath(url);
   }
 
   static String? _readString(dynamic value) {

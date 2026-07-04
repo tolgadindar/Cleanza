@@ -35,7 +35,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
 
   static const Color _panelBg = AppTheme.backgroundOlive;
   static const Color _cardBg = AppTheme.surfaceOlive;
-  static const double _maxContentWidth = 1150;
+  static const double _maxContentWidth = 1100;
 
   @override
   void initState() {
@@ -291,33 +291,29 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                   )
                 else
                   SliverPadding(
-                    padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 24.h),
-                    sliver: SliverToBoxAdapter(
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-                          child: Column(
-                            children: [
-                              for (final job in visibleJobs)
-                                JobListingCard(
-                                  job: job,
-                                  timeAgo: _getTimeAgo(job.createdAt),
-                                  onOpenDetail: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => ProviderJobDetailScreen(jobId: job.id),
-                                    ),
-                                  ),
-                                  onOfferTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => ProviderJobDetailScreen(jobId: job.id),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          final job = visibleJobs[index];
+                          return JobListingCard(
+                            job: job,
+                            timeAgo: _getTimeAgo(job.createdAt),
+                            onOpenDetail: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ProviderJobDetailScreen(jobId: job.id),
+                              ),
+                            ),
+                            onOfferTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ProviderJobDetailScreen(jobId: job.id),
+                              ),
+                            ),
+                          );
+                        },
+                        childCount: visibleJobs.length,
                       ),
                     ),
                   ),

@@ -77,7 +77,11 @@ class JobMediaResolver {
     final resolved = <JobMediaDisplayItem>[];
 
     for (final raw in rawEntries) {
-      final item = await _resolveEntry(raw);
+      if (kDebugMode) {
+        debugPrint('[JobMediaResolver] jobId=${jobId ?? 'unknown'} raw=$raw');
+      }
+
+      final item = await _resolveEntry(raw, jobId: jobId);
       if (item == null) continue;
 
       final dedupeKey = item.storagePath ?? item.url;
@@ -86,8 +90,10 @@ class JobMediaResolver {
 
       resolved.add(item);
       if (kDebugMode) {
-        debugPrint('[JobMediaResolver] renderType=${item.renderType.name} url=${item.url}');
+        debugPrint('[JobMediaResolver] jobId=${jobId ?? 'unknown'} url=${item.url}');
+        debugPrint('[JobMediaResolver] storagePath=${item.storagePath ?? 'null'}');
         debugPrint('[JobMediaResolver] contentType=${item.contentType ?? 'null'}');
+        debugPrint('[JobMediaResolver] renderType=${item.renderType.name}');
       }
     }
 
@@ -134,7 +140,10 @@ class JobMediaResolver {
     return entries;
   }
 
-  static Future<JobMediaDisplayItem?> _resolveEntry(Map<String, dynamic> raw) async {
+  static Future<JobMediaDisplayItem?> _resolveEntry(
+    Map<String, dynamic> raw, {
+    String? jobId,
+  }) async {
     final base = JobMediaDisplayItem.fromMap(raw);
     final storagePath = base.storagePath ?? _readStoragePath(raw);
     var url = base.url;
@@ -153,7 +162,7 @@ class JobMediaResolver {
 
       if (url.isEmpty) {
         if (kDebugMode) {
-          debugPrint('[JobMediaResolver] failed url=empty storagePath=${storagePath ?? 'null'}');
+          debugPrint('[JobMediaResolver] failed url=empty jobId=${jobId ?? 'unknown'} storagePath=${storagePath ?? 'null'}');
         }
         return null;
       }
