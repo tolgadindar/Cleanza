@@ -1,20 +1,20 @@
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
 import 'dart:async';
 
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../core/jobs/job_display_formatter.dart';
+import '../core/marketplace/provider_job_matcher.dart';
 import '../core/theme/app_theme.dart';
-import '../utils/feedback_utils.dart';
-import '../widgets/phone_verification_gate.dart';
-import '../utils/string_utils.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
-import '../core/marketplace/provider_job_matcher.dart';
+import '../utils/feedback_utils.dart';
+import '../utils/string_utils.dart';
+import '../widgets/phone_verification_gate.dart';
+import '../widgets/provider/job_media_thumbnail.dart';
 import 'contract_screen.dart';
 
 class ProviderJobDetailScreen extends ConsumerStatefulWidget {
@@ -338,18 +338,26 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
               children: [
                 _detailChip(Icons.category, job.category),
                 _detailChip(Icons.build_outlined, job.displayServiceType),
-                if (job.isUrgent) _detailChip(Icons.timer, "Acil"),
+                if (job.isUrgent) _detailChip(Icons.timer, 'Acil'),
                 if (job.preferredDateType != null)
-                  _detailChip(Icons.event, job.preferredDateType!),
+                  _detailChip(
+                    Icons.event,
+                    JobDisplayFormatter.formatDatePreference(job.preferredDateType),
+                  ),
                 if (job.preferredTimeRange != null)
-                  _detailChip(Icons.schedule, job.preferredTimeRange!),
+                  _detailChip(
+                    Icons.schedule,
+                    JobDisplayFormatter.formatTimePreference(job.preferredTimeRange),
+                  ),
                 _detailChip(
                   Icons.location_on,
-                  job.providerVisibleLocation(
-                    revealFullAddress: job.paymentStatus == PaymentStatus.odemeAlindi,
-                  ),
+                  JobDisplayFormatter.formatLocationSummary(job),
                 ),
                 if (job.budgetText.isNotEmpty) _detailChip(Icons.attach_money, job.budgetText),
+                _detailChip(
+                  Icons.info_outline,
+                  JobDisplayFormatter.formatOfferStatus(job.offerStatus),
+                ),
               ],
             ),
 
@@ -544,48 +552,9 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
   Widget _buildIntakeDetails(BuildContext context, JobCard job) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
-    final lines = <String>[];
+    final rows = JobDisplayFormatter.formatJobDetailRows(job);
 
-    if (job.floor != null && job.floor!.trim().isNotEmpty) {
-      lines.add('Kat: ${job.floor}');
-    }
-    if (job.elevatorAvailable != null) {
-      lines.add('Asansör: ${job.elevatorAvailable}');
-    }
-    if (job.parkingAvailable != null) {
-      lines.add('Park: ${job.parkingAvailable}');
-    }
-    if (job.materialProvidedBy != null) {
-      lines.add('Malzeme: ${job.materialProvidedBy}');
-    }
-
-    final site = job.siteConditions;
-    if (site != null) {
-      for (final entry in site.entries) {
-        if (entry.value == null || entry.value.toString().trim().isEmpty) continue;
-        if (['floor', 'elevatorAvailable', 'parkingAvailable', 'propertyType']
-            .contains(entry.key)) {
-          continue;
-        }
-        lines.add('${entry.key}: ${entry.value}');
-      }
-    }
-
-    final answers = job.answers;
-    if (answers != null) {
-      for (final entry in answers.entries) {
-        if (entry.key == 'serviceType' ||
-            entry.key == 'urgency' ||
-            entry.key == 'preferredDateType' ||
-            entry.key == 'preferredTimeRange') {
-          continue;
-        }
-        if (entry.value == null || entry.value.toString().trim().isEmpty) continue;
-        lines.add('${entry.key}: ${entry.value}');
-      }
-    }
-
-    if (lines.isEmpty) return const SizedBox.shrink();
+    if (rows.isEmpty) return const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -598,11 +567,11 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
           ),
         ),
         SizedBox(height: 8.h),
-        ...lines.map(
-          (line) => Padding(
+        ...rows.map(
+          (row) => Padding(
             padding: EdgeInsets.only(bottom: 6.h),
             child: Text(
-              line,
+              '${row.label}: ${row.value}',
               style: TextStyle(color: colorScheme.onBackground.withOpacity(0.9), height: 1.35),
             ),
           ),
@@ -614,9 +583,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
   Widget _buildMediaGallery(BuildContext context, JobCard job) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
-    final items = job.mediaItems
-        .where((item) => (item['url'] as String? ?? '').trim().isNotEmpty)
-        .toList();
+    final items = job.displayMedia;
     final count = items.length;
     final mediaMissing = job.hasMedia && count == 0;
 
@@ -624,18 +591,21 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          mediaMissing
-              ? 'Fotoğraf / Video'
-              : (items.isEmpty ? 'Fotoğraf / Video' : 'Fotoğraf / Video ($count)'),
+          'Fotoğraf / Video',
           style: textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
             color: colorScheme.onBackground,
           ),
         ),
+        SizedBox(height: 6.h),
+        Text(
+          count > 0 ? '$count dosya' : '0 dosya',
+          style: TextStyle(color: colorScheme.onBackground.withOpacity(0.7), fontSize: 13),
+        ),
         SizedBox(height: 12.h),
         if (mediaMissing)
           Text(
-            'Medya yüklenemedi veya erişilemiyor.',
+            'Medya kaydı var ancak dosyalar okunamadı.',
             style: TextStyle(color: colorScheme.onBackground.withOpacity(0.7), fontSize: 13),
           )
         else if (items.isEmpty)
@@ -644,90 +614,8 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
             style: TextStyle(color: colorScheme.onBackground.withOpacity(0.7), fontSize: 13),
           )
         else
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: items.map((item) {
-              final url = item['url'] as String? ?? '';
-              final type = item['type'] as String? ?? 'image';
-              final isVideo = type == 'video';
-              return InkWell(
-                onTap: url.isEmpty ? null : () => _openMedia(context, url: url, isVideo: isVideo),
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  width: 92,
-                  height: 92,
-                  decoration: BoxDecoration(
-                    color: AppTheme.surfaceOlive,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.35)),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(11),
-                    child: isVideo
-                        ? const Center(
-                            child: Icon(Icons.play_circle_outline, color: AppTheme.accentMustard, size: 36),
-                          )
-                        : CachedNetworkImage(
-                            imageUrl: url,
-                            fit: BoxFit.cover,
-                            placeholder: (_, __) => const Center(
-                              child: SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              ),
-                            ),
-                            errorWidget: (_, __, ___) => const Tooltip(
-                              message: 'Medya yüklenemedi veya erişilemiyor.',
-                              child: Icon(Icons.broken_image_outlined),
-                            ),
-                          ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
+          JobMediaGallery(items: items),
       ],
-    );
-  }
-
-  Future<void> _openMedia(
-    BuildContext context, {
-    required String url,
-    required bool isVideo,
-  }) async {
-    if (url.isEmpty) return;
-    if (isVideo) {
-      final uri = Uri.parse(url);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
-      return;
-    }
-
-    if (!context.mounted) return;
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.black,
-        insetPadding: const EdgeInsets.all(16),
-        child: Stack(
-          children: [
-            InteractiveViewer(
-              child: CachedNetworkImage(imageUrl: url, fit: BoxFit.contain),
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: IconButton(
-                onPressed: () => Navigator.pop(ctx),
-                icon: const Icon(Icons.close, color: Colors.white),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 

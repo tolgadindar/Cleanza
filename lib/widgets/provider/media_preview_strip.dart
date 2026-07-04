@@ -1,8 +1,9 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../core/jobs/job_media_display_item.dart';
 import '../../models/job_card.dart';
+import 'job_media_thumbnail.dart';
 
 class MediaPreviewStrip extends StatelessWidget {
   const MediaPreviewStrip({
@@ -16,7 +17,10 @@ class MediaPreviewStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = job.mediaItems.take(maxItems).toList();
+    final items = JobMediaDisplayItem.fromSources(
+      media: job.media,
+      imageUrls: job.imageUrls,
+    ).take(maxItems).toList();
     if (items.isEmpty) return const SizedBox.shrink();
 
     return SizedBox(
@@ -26,33 +30,10 @@ class MediaPreviewStrip extends StatelessWidget {
         itemCount: items.length,
         separatorBuilder: (_, __) => SizedBox(width: 6.w),
         itemBuilder: (context, index) {
-          final item = items[index];
-          final url = item['url']?.toString() ?? '';
-          final isVideo = item['type']?.toString() == 'video';
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                if (url.isNotEmpty)
-                  CachedNetworkImage(
-                    width: 56.w,
-                    height: 56.h,
-                    fit: BoxFit.cover,
-                    imageUrl: url,
-                    errorWidget: (_, __, ___) => Container(
-                      width: 56.w,
-                      height: 56.h,
-                      color: Colors.white12,
-                      child: const Icon(Icons.image_not_supported_outlined, color: Colors.white54),
-                    ),
-                  )
-                else
-                  Container(width: 56.w, height: 56.h, color: Colors.white12),
-                if (isVideo)
-                  Icon(Icons.play_circle_outline, color: Colors.white.withValues(alpha: 0.9), size: 20.sp),
-              ],
-            ),
+          return JobMediaThumbnail(
+            item: items[index],
+            width: 56.w,
+            height: 56.h,
           );
         },
       ),

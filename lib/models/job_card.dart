@@ -1,4 +1,5 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/jobs/job_display_formatter.dart';
+import '../core/jobs/job_media_display_item.dart';
 
 enum JobStatus {
   pending, // Beklemede (müşteri oluşturdu, teklif bekliyor)
@@ -218,8 +219,8 @@ class JobCard {
     if (map['media'] is List) {
       final parsed = (map['media'] as List)
           .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .where((item) => (item['url'] as String?)?.trim().isNotEmpty == true)
+          .map((item) => _normalizeMediaMap(Map<String, dynamic>.from(item)))
+          .where((item) => JobMediaDisplayItem.extractUrl(item).isNotEmpty)
           .toList();
       if (parsed.isNotEmpty) return parsed;
     }
@@ -230,22 +231,38 @@ class JobCard {
       if (raw is List) {
         for (final item in raw) {
           if (item is String && item.trim().isNotEmpty) legacyUrls.add(item.trim());
-          if (item is Map && item['url'] is String) legacyUrls.add(item['url'] as String);
+          if (item is Map) {
+            final normalized = _normalizeMediaMap(Map<String, dynamic>.from(item));
+            final url = JobMediaDisplayItem.extractUrl(normalized);
+            if (url.isNotEmpty) legacyUrls.add(url);
+          }
         }
       }
     }
 
     if (legacyUrls.isEmpty) return null;
-    return legacyUrls
-        .map(
-          (url) => {
-            'type': url.contains('.mp4') || url.contains('.webm') || url.contains('.mov')
-                ? 'video'
-                : 'image',
-            'url': url,
-          },
-        )
-        .toList();
+    return legacyUrls.map(_legacyMediaMapFromUrl).toList();
+  }
+
+  static Map<String, dynamic> _normalizeMediaMap(Map<String, dynamic> map) {
+    final url = JobMediaDisplayItem.extractUrl(map);
+    final item = JobMediaDisplayItem.fromMap({...map, 'url': url});
+    return {
+      'url': item.url,
+      'type': item.isVideo ? 'video' : (item.isImage ? 'image' : 'file'),
+      if (item.contentType != null) 'contentType': item.contentType,
+      if (item.fileName != null) 'fileName': item.fileName,
+      if (item.storagePath != null) 'storagePath': item.storagePath,
+    };
+  }
+
+  static Map<String, dynamic> _legacyMediaMapFromUrl(String url) {
+    final item = JobMediaDisplayItem.fromMap({'url': url});
+    return {
+      'url': item.url,
+      'type': item.isVideo ? 'video' : (item.isImage ? 'image' : 'file'),
+      if (item.contentType != null) 'contentType': item.contentType,
+    };
   }
 
   // Firestore'dan veri okurken kullanılır
@@ -582,47 +599,48 @@ class JobCard {
   String get displayServiceType => serviceType ?? subCategory ?? category;
 
   List<Map<String, dynamic>> get mediaItems {
-    if (media != null && media!.isNotEmpty) return media!;
-
-    final legacy = <Map<String, dynamic>>[];
-
-    if (imageUrls != null) {
-      for (final url in imageUrls!) {
-        if (url.trim().isEmpty) continue;
-        legacy.add({'type': 'image', 'url': url});
-      }
-    }
-
-    return legacy;
+    return displayMedia
+        .map(
+          (item) => {
+            'url': item.url,
+            'type': item.isVideo ? 'video' : (item.isImage ? 'image' : 'file'),
+            if (item.contentType != null) 'contentType': item.contentType,
+            if (item.fileName != null) 'fileName': item.fileName,
+          },
+        )
+        .toList();
   }
 
+  List<JobMediaDisplayItem> get displayMedia => JobMediaDisplayItem.fromSources(
+        media: media,
+        imageUrls: imageUrls,
+      );
+
   int get resolvedMediaCount {
+    final displayCount = displayMedia.length;
+    if (displayCount > 0) return displayCount;
     if (mediaCount != null && mediaCount! > 0) return mediaCount!;
-    if (media != null && media!.isNotEmpty) return media!.length;
-    return mediaItems.length;
+    return 0;
   }
 
   bool get hasResolvedMedia => hasMedia || resolvedMediaCount > 0;
 
   List<String> providerIntakeSummaryLines() {
     final lines = <String>[
-      'Hizmet: $displayServiceType',
-      'Aciliyet: ${preferredDateType ?? urgency.name}',
+      'Hizmet: ${JobDisplayFormatter.formatServiceLine(this)}',
     ];
-    final area = [neighborhood, district, city]
-        .whereType<String>()
-        .where((e) => e.trim().isNotEmpty)
-        .join(' / ');
-    if (area.isNotEmpty) lines.add('Bölge: $area');
-    if (preferredTimeRange != null) lines.add('Saat: $preferredTimeRange');
-    if (propertyType != null) lines.add('Mekan: $propertyType');
-    if (floor != null) lines.add('Kat: $floor');
-    if (elevatorAvailable != null) lines.add('Asansör: $elevatorAvailable');
-    if (parkingAvailable != null) lines.add('Park: $parkingAvailable');
-    if (materialProvidedBy != null) lines.add('Malzeme: $materialProvidedBy');
-    if (hasResolvedMedia) lines.add('Medya: $resolvedMediaCount dosya');
+    if (preferredDateType != null) {
+      lines.add('Tarih: ${JobDisplayFormatter.formatDatePreference(preferredDateType)}');
+    }
+    if (preferredTimeRange != null) {
+      lines.add('Saat: ${JobDisplayFormatter.formatTimePreference(preferredTimeRange)}');
+    }
+    final area = JobDisplayFormatter.formatLocationSummary(this);
+    if (area.isNotEmpty) lines.add('Konum: $area');
+    if (hasResolvedMedia) lines.add('${resolvedMediaCount} foto/video');
+    lines.add('Durum: ${JobDisplayFormatter.formatOfferStatus(offerStatus)}');
     if (addressHiddenUntilPayment) {
-      lines.add('Tam adres ödeme/kabul sonrası paylaşılır.');
+      lines.add('Tam adres teklif/kabul sonrası');
     }
     return lines;
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../core/jobs/job_display_formatter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/job_card.dart';
 import '../../utils/string_utils.dart';
@@ -27,8 +28,14 @@ class JobListingCard extends StatelessWidget {
         : job.urgency == JobUrgency.planli
             ? 'Planlı'
             : 'Normal';
-    final location = job.providerVisibleLocation(revealFullAddress: false);
-    final serviceLine = '${job.category} · ${job.displayServiceType}';
+    final location = JobDisplayFormatter.formatLocationSummary(job);
+    final serviceLine = JobDisplayFormatter.formatServiceLine(job);
+    final dateLabel = job.preferredDateType != null
+        ? JobDisplayFormatter.formatDatePreference(job.preferredDateType)
+        : null;
+    final timeLabel = job.preferredTimeRange != null
+        ? JobDisplayFormatter.formatTimePreference(job.preferredTimeRange)
+        : null;
 
     return Container(
       margin: EdgeInsets.only(bottom: 10.h),
@@ -70,14 +77,16 @@ class JobListingCard extends StatelessWidget {
               Text(timeAgo, style: TextStyle(color: Colors.white38, fontSize: 11.sp)),
             ],
           ),
-          if (job.preferredTimeRange != null || job.preferredDateType != null) ...[
+          if (dateLabel != null || timeLabel != null) ...[
             SizedBox(height: 6.h),
-            Text(
-              [
-                if (job.preferredDateType != null) job.preferredDateType,
-                if (job.preferredTimeRange != null) job.preferredTimeRange,
-              ].join(' · '),
-              style: TextStyle(color: Colors.white60, fontSize: 11.sp),
+            Wrap(
+              spacing: 6.w,
+              runSpacing: 4.h,
+              children: [
+                if (dateLabel != null) _pill(dateLabel),
+                if (timeLabel != null) _pill(timeLabel),
+                _pill(JobDisplayFormatter.formatOfferStatus(job.offerStatus)),
+              ],
             ),
           ],
           SizedBox(height: 8.h),
@@ -131,7 +140,7 @@ class JobListingCard extends StatelessWidget {
                   padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
-                child: const Text('Teklif Ver'),
+                child: const Text('Teklif Gönder'),
               ),
             ],
           ),
