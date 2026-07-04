@@ -450,12 +450,10 @@ class FirestoreService {
   }
 
   Stream<List<JobCard>> getPendingJobs() {
-    final cutoff = _listingCutoffTimestamp();
     return _firestore
         .collection('jobs')
-        .where('status', whereIn: ['open', 'pending'])
-        .where('createdAt', isGreaterThanOrEqualTo: cutoff)
         .orderBy('createdAt', descending: true)
+        .limit(100)
         .snapshots()
         .map((snapshot) {
           return snapshot.docs

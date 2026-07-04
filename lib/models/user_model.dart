@@ -78,9 +78,16 @@ class UserModel {
   final bool? isProviderApproved;
   final String? providerTier;
   final bool? canBid;
+  final bool? canReceiveJobs;
+  final bool? canSubmitOffers;
   final bool? canDoDiscovery;
   final bool? canReceiveEmergencyJobs;
   final bool? canReceiveScheduledJobs;
+  final List<String>? legacyCategories;
+  final List<String>? legacyServiceTypes;
+  final List<String>? legacyApprovedDistricts;
+  final List<String>? legacyDistricts;
+  final List<String>? legacyCities;
   final String? primaryCategory;
   final int? experienceYears;
   final bool? documentsRequired;
@@ -137,9 +144,16 @@ class UserModel {
     this.isProviderApproved,
     this.providerTier,
     this.canBid,
+    this.canReceiveJobs,
+    this.canSubmitOffers,
     this.canDoDiscovery,
     this.canReceiveEmergencyJobs,
     this.canReceiveScheduledJobs,
+    this.legacyCategories,
+    this.legacyServiceTypes,
+    this.legacyApprovedDistricts,
+    this.legacyDistricts,
+    this.legacyCities,
     this.primaryCategory,
     this.experienceYears,
     this.documentsRequired,
@@ -196,6 +210,9 @@ class UserModel {
     if (parseBool(isProviderApproved) == true) return true;
     if (status == 'approved') return true;
     if (providerTier == ProviderTier.approved) return true;
+    if (parseBool(canReceiveJobs) == true && parseBool(canSubmitOffers) == true) {
+      return true;
+    }
 
     return false;
   }
@@ -249,6 +266,19 @@ class UserModel {
   }
 
   bool get resolvedCanBid => canBidResolved;
+
+  bool get resolvedCanReceiveJobs {
+    final parsed = parseBool(canReceiveJobs);
+    if (parsed != null) return parsed;
+    if (isApprovedProvider) return true;
+    return false;
+  }
+
+  bool get resolvedCanSubmitOffers {
+    final parsed = parseBool(canSubmitOffers);
+    if (parsed != null) return parsed;
+    return resolvedCanBid;
+  }
 
   bool get resolvedCanReceiveScheduledJobs => canReceiveScheduledJobsResolved;
 
@@ -352,6 +382,25 @@ class UserModel {
     return true;
   }
 
+  static List<String>? _stringListFrom(dynamic raw) {
+    if (raw is! List) return null;
+    final values = raw
+        .whereType<String>()
+        .map((value) => value.trim())
+        .where((value) => value.isNotEmpty)
+        .toList();
+    return values.isEmpty ? null : values;
+  }
+
+  static List<String>? _mergedServiceCategories(Map<String, dynamic> map) {
+    final values = <String>{};
+    for (final key in ['serviceCategories', 'categories', 'serviceTypes']) {
+      final parsed = _stringListFrom(map[key]);
+      if (parsed != null) values.addAll(parsed);
+    }
+    return values.isEmpty ? null : values.toList();
+  }
+
   // Firestore'dan veri okurken kullanılır (fromMap)
   factory UserModel.fromMap(Map<String, dynamic> map) {
     final userType = map['userType'] ?? 'customer';
@@ -387,9 +436,12 @@ class UserModel {
       bio: map['bio'],
       rating: map['rating']?.toDouble(),
       totalJobs: map['totalJobs']?.toInt(),
-      serviceCategories: map['serviceCategories'] != null
-          ? List<String>.from(map['serviceCategories'])
-          : null,
+      serviceCategories: _mergedServiceCategories(map),
+      legacyCategories: _stringListFrom(map['categories']),
+      legacyServiceTypes: _stringListFrom(map['serviceTypes']),
+      legacyApprovedDistricts: _stringListFrom(map['approvedDistricts']),
+      legacyDistricts: _stringListFrom(map['districts']),
+      legacyCities: _stringListFrom(map['cities']),
       subSkills: map['subSkills'] != null ? List<String>.from(map['subSkills']) : null,
       serviceAreas: map['serviceAreas'] != null ? List<String>.from(map['serviceAreas']) : null,
       serviceCity: normalizedServiceCity,
@@ -435,6 +487,8 @@ class UserModel {
       isProviderApproved: parseBool(map['isProviderApproved']),
       providerTier: map['providerTier'] as String?,
       canBid: parseBool(map['canBid']),
+      canReceiveJobs: parseBool(map['canReceiveJobs']),
+      canSubmitOffers: parseBool(map['canSubmitOffers']),
       canDoDiscovery: parseBool(map['canDoDiscovery']),
       canReceiveEmergencyJobs: parseBool(map['canReceiveEmergencyJobs']),
       canReceiveScheduledJobs: parseBool(map['canReceiveScheduledJobs']),
@@ -502,6 +556,8 @@ class UserModel {
       if (isProviderApproved != null) 'isProviderApproved': isProviderApproved,
       if (providerTier != null) 'providerTier': providerTier,
       if (canBid != null) 'canBid': canBid,
+      if (canReceiveJobs != null) 'canReceiveJobs': canReceiveJobs,
+      if (canSubmitOffers != null) 'canSubmitOffers': canSubmitOffers,
       if (canDoDiscovery != null) 'canDoDiscovery': canDoDiscovery,
       if (canReceiveEmergencyJobs != null) 'canReceiveEmergencyJobs': canReceiveEmergencyJobs,
       if (canReceiveScheduledJobs != null) 'canReceiveScheduledJobs': canReceiveScheduledJobs,
@@ -564,7 +620,14 @@ class UserModel {
     bool? isProviderApproved,
     String? providerTier,
     bool? canBid,
+    bool? canReceiveJobs,
+    bool? canSubmitOffers,
     bool? canDoDiscovery,
+    List<String>? legacyCategories,
+    List<String>? legacyServiceTypes,
+    List<String>? legacyApprovedDistricts,
+    List<String>? legacyDistricts,
+    List<String>? legacyCities,
     bool? canReceiveEmergencyJobs,
     bool? canReceiveScheduledJobs,
     String? primaryCategory,
@@ -623,9 +686,16 @@ class UserModel {
       isProviderApproved: isProviderApproved ?? this.isProviderApproved,
       providerTier: providerTier ?? this.providerTier,
       canBid: canBid ?? this.canBid,
+      canReceiveJobs: canReceiveJobs ?? this.canReceiveJobs,
+      canSubmitOffers: canSubmitOffers ?? this.canSubmitOffers,
       canDoDiscovery: canDoDiscovery ?? this.canDoDiscovery,
       canReceiveEmergencyJobs: canReceiveEmergencyJobs ?? this.canReceiveEmergencyJobs,
       canReceiveScheduledJobs: canReceiveScheduledJobs ?? this.canReceiveScheduledJobs,
+      legacyCategories: legacyCategories ?? this.legacyCategories,
+      legacyServiceTypes: legacyServiceTypes ?? this.legacyServiceTypes,
+      legacyApprovedDistricts: legacyApprovedDistricts ?? this.legacyApprovedDistricts,
+      legacyDistricts: legacyDistricts ?? this.legacyDistricts,
+      legacyCities: legacyCities ?? this.legacyCities,
       primaryCategory: primaryCategory ?? this.primaryCategory,
       experienceYears: experienceYears ?? this.experienceYears,
       documentsRequired: documentsRequired ?? this.documentsRequired,

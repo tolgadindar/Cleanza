@@ -14,8 +14,7 @@ import '../utils/string_utils.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
-import '../models/user_model.dart';
-import '../services/matching_service.dart';
+import '../core/marketplace/provider_job_matcher.dart';
 import 'contract_screen.dart';
 
 class ProviderJobDetailScreen extends ConsumerStatefulWidget {
@@ -122,8 +121,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       return;
     }
 
-    const matchingService = MatchingService();
-    final mismatch = matchingService.explainProviderJobMismatch(provider, job);
+    final mismatch = ProviderJobMatcher.explainHiddenReason(provider, job);
     if (mismatch != null) {
       showThemedSnackBar(context, 'Bu iş için teklif veremezsiniz: $mismatch', type: FeedbackType.error);
       return;
@@ -211,11 +209,12 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     final textTheme = Theme.of(context).textTheme;
     final badgeColor = _paymentColor(job.paymentStage);
     final provider = ref.watch(currentUserModelProvider).value;
-    const matchingService = MatchingService();
     final canSubmitOffer = provider != null &&
-        job.status == JobStatus.pending &&
-        (job.providerId == null || job.providerId!.isEmpty) &&
-        matchingService.canProviderMatchJob(provider, job);
+        job.isOpenForOffers &&
+        ProviderJobMatcher.canProviderSeeJob(provider, job);
+    final offerBlockReason = provider == null
+        ? 'Profil yüklenemedi'
+        : ProviderJobMatcher.explainHiddenReason(provider, job);
 
     return Scaffold(
       backgroundColor: colorScheme.background,
@@ -506,9 +505,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                   border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
                 ),
                 child: Text(
-                  provider == null
-                      ? 'Teklif vermek için usta profiliniz yüklenmelidir.'
-                      : 'Bu iş için teklif veremezsiniz (kategori, bölge veya usta izinleri uyuşmuyor).',
+                  offerBlockReason ?? 'Bu iş için teklif veremezsiniz.',
                   style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
                 ),
               ),

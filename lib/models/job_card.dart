@@ -113,6 +113,7 @@ class JobCard {
   final Map<String, dynamic>? discoveryData; // Keşif formundan gelen yapılandırılmış veri
   final String offerStatus;
   final bool addressHiddenUntilPayment;
+  final String firestoreStatus;
 
   JobCard({
     required this.id,
@@ -177,14 +178,31 @@ class JobCard {
     this.discoveryData,
     this.offerStatus = JobOfferStatus.waitingOffers,
     this.addressHiddenUntilPayment = true,
+    this.firestoreStatus = 'pending',
   });
 
   static JobStatus parseJobStatus(String? raw) {
-    if (raw == 'open') return JobStatus.pending;
+    final normalized = raw?.trim().toLowerCase();
+    if (normalized == 'open' ||
+        normalized == 'waiting_offers' ||
+        normalized == 'pending_offers' ||
+        normalized == 'published') {
+      return JobStatus.pending;
+    }
     return JobStatus.values.firstWhere(
       (e) => e.name == raw,
       orElse: () => JobStatus.pending,
     );
+  }
+
+  static bool isOpenFirestoreStatus(String? raw) {
+    final normalized = raw?.trim().toLowerCase() ?? '';
+    if (normalized.isEmpty) return true;
+    return normalized == 'open' ||
+        normalized == 'pending' ||
+        normalized == 'waiting_offers' ||
+        normalized == 'pending_offers' ||
+        normalized == 'published';
   }
 
   static PaymentStatus _parsePaymentStatus(String? raw) {
@@ -320,6 +338,7 @@ class JobCard {
       discoveryData: map['discoveryData'],
       offerStatus: map['offerStatus'] as String? ?? JobOfferStatus.waitingOffers,
       addressHiddenUntilPayment: map['addressHiddenUntilPayment'] as bool? ?? true,
+      firestoreStatus: map['status']?.toString() ?? 'pending',
     );
   }
 
@@ -542,9 +561,9 @@ class JobCard {
   bool get isActive => status == JobStatus.active || status == JobStatus.inProgress;
   bool get isCompleted => status == JobStatus.completed;
 
-  /// Firestore `pending` (and legacy `open`) means the job accepts offers.
+  /// Firestore open statuses accept offers until assigned/closed.
   bool get isOpenForOffers =>
-      isPending &&
+      isOpenFirestoreStatus(firestoreStatus) &&
       (providerId == null || providerId!.trim().isEmpty) &&
       offerStatus != JobOfferStatus.closed &&
       offerStatus != JobOfferStatus.offerAccepted;
