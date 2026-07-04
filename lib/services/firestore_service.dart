@@ -13,6 +13,7 @@ import '../core/crm/staff_authority_service.dart';
 import '../core/crm/crm_staff_access.dart';
 import '../core/firebase/firestore_bootstrap.dart';
 import '../core/marketplace/job_marketplace_diagnostics.dart';
+import '../core/marketplace/emergency_provider_matcher.dart';
 import '../core/marketplace/provider_job_matcher.dart';
 import '../core/trust/trust_validation.dart';
 import '../models/job_card.dart';
@@ -1113,6 +1114,31 @@ class FirestoreService {
     } catch (e) {
       throw Exception('Yakındaki ustalar alınamadı: $e');
     }
+  }
+
+  Future<List<UserModel>> getEmergencyMatchingProviders({
+    required String category,
+    String? city,
+    String? district,
+  }) async {
+    final nearby = await getNearbyProviders(city, district);
+    return EmergencyProviderMatcher.filterMatchingProviders(
+      nearby,
+      category: category,
+      city: city,
+      district: district,
+    );
+  }
+
+  Future<List<UserModel>> getUsersByIds(List<String> uids) async {
+    if (uids.isEmpty) return const [];
+    final unique = uids.toSet().toList();
+    final results = <UserModel>[];
+    for (final uid in unique) {
+      final user = await getUser(uid);
+      if (user != null) results.add(user);
+    }
+    return results;
   }
 
   Future<void> updateProviderRating(String providerId, double newRating) async {

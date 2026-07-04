@@ -1002,7 +1002,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
     },
     {
       'question': 'Usta bulamadım, ne yapmalıyım?',
-      'answer': 'Acil Usta Lazım bölümünden en yakın ustayı çağırabilirsiniz.',
+      'answer': 'Acil Usta Çağır bölümünden en yakın ustayı çağırabilirsiniz.',
     },
   ];
 

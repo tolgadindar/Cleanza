@@ -179,7 +179,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
       const BottomNavigationBarItem(
         icon: Icon(Icons.favorite_rounded),
-        label: 'Favoriler',
+        label: 'Favori Ustalar',
       ),
       BottomNavigationBarItem(
         icon: unreadCount > 0
@@ -911,7 +911,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    "Acil Usta Lazım",
+                    'Acil Usta Çağır',
                     style: TextStyle(
                       color: AppTheme.textCream,
                       fontSize: 18,
@@ -920,8 +920,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                   SizedBox(height: 4.h),
                   Text(
-                    "Ortalama 20 dk içinde kapında.",
-                    style: TextStyle(color: AppTheme.textCream.withOpacity(0.75), fontSize: 13),
+                    'Ortalama 3 saatte kapında',
+                    style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.75), fontSize: 13),
                   ),
                 ],
               ),

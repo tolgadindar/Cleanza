@@ -9,6 +9,7 @@ import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/user_model.dart';
 import '../../utils/feedback_utils.dart';
 import 'provider_star_rating.dart';
+import 'provider_favorite_button.dart';
 
 class IncomingProviderOfferCard extends ConsumerWidget {
   const IncomingProviderOfferCard({
@@ -133,6 +134,7 @@ class IncomingProviderOfferCard extends ConsumerWidget {
                             ),
                           ),
                         ),
+                        ProviderFavoriteButton(providerId: provider.uid, compact: true),
                       ],
                     ),
                     SizedBox(height: 4.h),

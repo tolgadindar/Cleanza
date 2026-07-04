@@ -6,8 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import '../widgets/location/safe_location_map_preview.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
@@ -16,7 +15,6 @@ import '../core/theme/app_theme.dart';
 import '../utils/feedback_utils.dart';
 import 'job_tracking_screen.dart';
 import 'chat_detail_screen.dart';
-import 'emergency_payment_screen.dart';
 
 class EmergencyScreen extends ConsumerStatefulWidget {
   const EmergencyScreen({super.key});
@@ -33,14 +31,12 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
 
   // Form kontrolleri
   final _formKey = GlobalKey<FormState>();
-  final _budgetController = TextEditingController();
   final _descriptionController = TextEditingController();
   String? _selectedCategory;
 
   // Konum
   Position? _currentPosition;
   bool _isLoadingLocation = true;
-  GoogleMapController? _mapController;
   String? _locationError;
 
   // Arama aşaması değişkenleri
@@ -176,13 +172,14 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
       // 3. Yakındaki ustaları bul
       _updateStep(1);
       final firestoreService = ref.read(firestoreServiceProvider);
-      final nearbyProviders = await firestoreService.getNearbyProviders(
-        userModel.city,
-        userModel.district,
+      final nearbyProviders = await firestoreService.getEmergencyMatchingProviders(
+        category: _selectedCategory!,
+        city: userModel.city,
+        district: userModel.district,
       );
 
       if (nearbyProviders.isEmpty) {
-        _showError("Yakınınızda aktif usta bulunamadı");
+        _showError('Bu kategori ve bölgede uygun usta bulunamadı');
         return;
       }
 
@@ -196,14 +193,12 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
 
       _lastLocationText = locationText;
 
-      final budget = double.tryParse(_budgetController.text.trim()) ?? 0;
-
       final emergencyJob = JobCard(
         id: '',
         customerId: currentUser.uid,
-        title: "Acil: $_selectedCategory",
+        title: 'Acil: $_selectedCategory',
         description: _descriptionController.text.trim().isEmpty
-            ? "Acil durum, hemen müdahale gerekiyor."
+            ? 'Acil durum, hemen müdahale gerekiyor.'
             : _descriptionController.text.trim(),
         category: _selectedCategory!,
         status: JobStatus.pending,
@@ -220,8 +215,6 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
         coordinates: _currentPosition != null
             ? {'lat': _currentPosition!.latitude, 'lng': _currentPosition!.longitude}
             : null,
-        budgetMin: budget > 0 ? budget * 0.8 : null,
-        budgetMax: budget > 0 ? budget * 1.2 : null,
         createdAt: DateTime.now(),
       );
 
@@ -230,7 +223,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
       _jobId = jobId;
 
       // 5. Yakındaki ustalara bildirim gönder
-      await _sendNotificationsToProviders(nearbyProviders, jobId, budget);
+      await _sendNotificationsToProviders(nearbyProviders, jobId);
 
       // 6. İlk kabul eden ustayı dinle
       _waitForProviderAcceptance(jobId, nearbyProviders);
@@ -246,22 +239,21 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
     }
   }
 
-  Future<void> _sendNotificationsToProviders(List<UserModel> providers, String jobId, double budget) async {
-    for (var provider in providers.take(10)) {
+  Future<void> _sendNotificationsToProviders(List<UserModel> providers, String jobId) async {
+    for (final provider in providers) {
       try {
-        debugPrint('Bildirim gönderiliyor: ${provider.uid}');
+        debugPrint('[Emergency] Bildirim gönderiliyor: ${provider.uid}');
 
         await FirebaseFirestore.instance.collection('emergency_notifications').add({
           'jobId': jobId,
           'providerId': provider.uid,
           'category': _selectedCategory,
-          'budget': budget,
           'description': _descriptionController.text.trim(),
           'status': 'pending',
           'createdAt': FieldValue.serverTimestamp(),
         });
       } catch (e) {
-        debugPrint('Bildirim gönderme hatası: $e');
+        debugPrint('[Emergency] Bildirim gönderme hatası: $e');
       }
     }
   }
@@ -333,9 +325,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
   @override
   void dispose() {
     _pulseController.dispose();
-    _mapController?.dispose();
     _searchTimer?.cancel();
-    _budgetController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }
@@ -471,61 +461,18 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
 
             SizedBox(height: 20.h),
 
-            // Bütçe
             Text(
-              "Bütçeniz (TL)",
-              style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
-            ),
-            SizedBox(height: 8.h),
-            TextFormField(
-              controller: _budgetController,
-              keyboardType: TextInputType.number,
-              style: TextStyle(color: AppTheme.textCream),
-              decoration: InputDecoration(
-                hintText: "Tahmini bütçenizi girin",
-                hintStyle: TextStyle(color: AppTheme.textCream.withOpacity(0.5)),
-                prefixIcon: Icon(Icons.currency_lira, color: kGold),
-                filled: true,
-                fillColor: AppTheme.surfaceOlive,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.3)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: kGold),
-                ),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Bütçe gerekli';
-                }
-                if (double.tryParse(value) == null) {
-                  return 'Geçerli bir sayı girin';
-                }
-                return null;
-              },
-            ),
-
-            SizedBox(height: 20.h),
-
-            // Açıklama
-            Text(
-              "İş Açıklaması",
+              'Sorun Özeti',
               style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
             ),
             SizedBox(height: 8.h),
             TextFormField(
               controller: _descriptionController,
               maxLines: 3,
-              style: TextStyle(color: AppTheme.textCream),
+              style: const TextStyle(color: AppTheme.textCream),
               decoration: InputDecoration(
-                hintText: "Sorunu kısaca açıklayın (opsiyonel)",
-                hintStyle: TextStyle(color: AppTheme.textCream.withOpacity(0.5)),
+                hintText: 'Sorunu kısaca anlatın',
+                hintStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.5)),
                 filled: true,
                 fillColor: AppTheme.surfaceOlive,
                 border: OutlineInputBorder(
@@ -534,103 +481,58 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.3)),
+                  borderSide: BorderSide(color: AppTheme.secondaryGrey.withValues(alpha: 0.3)),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: kGold),
+                  borderSide: const BorderSide(color: AppTheme.accentMustard),
                 ),
               ),
+              validator: (value) {
+                if (value == null || value.trim().length < 8) {
+                  return 'Lütfen sorunu kısaca açıklayın';
+                }
+                return null;
+              },
             ),
 
             SizedBox(height: 24.h),
 
-            // Harita önizlemesi
             Text(
-              "Konumunuz",
+              'Konumunuz',
               style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
             ),
             SizedBox(height: 8.h),
-            Container(
-              height: 180.h,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: _isLoadingLocation
-                    ? Container(
-                        color: AppTheme.surfaceOlive,
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              CircularProgressIndicator(color: kGold),
-                              SizedBox(height: 12.h),
-                              Text("Konum alınıyor...", style: TextStyle(color: AppTheme.textCream)),
-                            ],
-                          ),
-                        ),
+            _isLoadingLocation
+                ? SafeLocationMapPlaceholder(
+                    height: 180,
+                    message: 'Konum alınıyor...',
+                  )
+                : _currentPosition != null
+                    ? SafeLocationMapPreview(
+                        latitude: _currentPosition!.latitude,
+                        longitude: _currentPosition!.longitude,
+                        height: 180,
+                        locationLabel: _lastLocationText,
+                        onRetry: _getCurrentLocation,
                       )
-                    : _currentPosition != null
-                        ? GoogleMap(
-                            initialCameraPosition: CameraPosition(
-                              target: LatLng(_currentPosition!.latitude, _currentPosition!.longitude),
-                              zoom: 15,
-                            ),
-                            markers: {
-                              Marker(
-                                markerId: const MarkerId('current'),
-                                position: LatLng(_currentPosition!.latitude, _currentPosition!.longitude),
-                                infoWindow: const InfoWindow(title: 'Konumunuz'),
-                              ),
-                            },
-                            onMapCreated: (controller) => _mapController = controller,
-                            myLocationEnabled: false,
-                            zoomControlsEnabled: false,
-                            compassEnabled: false,
-                            liteModeEnabled: true,
-                          )
-                        : Container(
-                            color: AppTheme.surfaceOlive,
-                            child: Center(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.location_off, color: AppTheme.textCream.withOpacity(0.5), size: 40),
-                                  SizedBox(height: 8.h),
-                                  Text(
-                                    _locationError ?? "Konum alınamadı",
-                                    style: TextStyle(color: AppTheme.textCream.withOpacity(0.7)),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                  TextButton(
-                                    onPressed: _getCurrentLocation,
-                                    child: Text("Tekrar Dene", style: TextStyle(color: kGold)),
-                                  ),
-                                  TextButton(
-                                    onPressed: Geolocator.openAppSettings,
-                                    child: Text("Ayarları Aç", style: TextStyle(color: kGold)),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-              ),
-            ),
+                    : SafeLocationMapPlaceholder(
+                        height: 180,
+                        message: _locationError ?? 'Konum alınamadı',
+                        onRetry: _getCurrentLocation,
+                        onOpenSettings: Geolocator.openAppSettings,
+                      ),
 
-            SizedBox(height: 32.h),
+            SizedBox(height: 28.h),
 
-            // Ara Butonu
             SizedBox(
               width: double.infinity,
-              height: 56.h,
+              height: 52,
               child: ElevatedButton.icon(
                 onPressed: _startSearch,
                 icon: Icon(Icons.flash_on_rounded, color: kNavyBlue),
                 label: Text(
-                  "Acil Usta Ara",
+                  'Acil Usta Çağır',
                   style: TextStyle(
                     color: kNavyBlue,
                     fontWeight: FontWeight.bold,
@@ -639,29 +541,28 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: kGold,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  elevation: 4,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  elevation: 2,
                 ),
               ),
             ),
 
-            SizedBox(height: 16.h),
+            SizedBox(height: 14.h),
 
-            // Bilgi notu
             Container(
               padding: EdgeInsets.all(12.w),
               decoration: BoxDecoration(
-                color: AppTheme.surfaceOlive.withOpacity(0.5),
+                color: AppTheme.surfaceOlive.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.info_outline, color: AppTheme.textCream.withOpacity(0.7), size: 20),
+                  Icon(Icons.info_outline, color: AppTheme.textCream.withValues(alpha: 0.7), size: 20),
                   SizedBox(width: 12.w),
                   Expanded(
                     child: Text(
-                      "Ortalama varış süresi 15-20 dakikadır. İlk kabul eden usta size atanacaktır.",
-                      style: TextStyle(color: AppTheme.textCream.withOpacity(0.7), fontSize: 12),
+                      'Ortalama 3 saatte kapında. Usta fiyatı belirledikten sonra onaylayabilirsiniz.',
+                      style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.72), fontSize: 12),
                     ),
                   ),
                 ],
@@ -716,8 +617,8 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
-                "$_selectedCategory • ${_budgetController.text} TL",
-                style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w500),
+                _selectedCategory ?? 'Acil talep',
+                style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w500),
               ),
             ),
 
@@ -840,34 +741,16 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
             ),
             SizedBox(height: 8.h),
             Text(
-              "Usta talebi kabul etti.",
+              'Usta talebi kabul etti. Fiyat ustadan geldiğinde sohbet üzerinden onaylayabilirsiniz.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppTheme.textCream.withOpacity(0.8)),
+              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.8)),
             ),
             SizedBox(height: 4.h),
             Text(
-              "15-20 dk içinde konumunda olacak.",
-              style: TextStyle(color: AppTheme.textCream.withOpacity(0.6), fontSize: 12),
+              'Ortalama 3 saatte kapında.',
+              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.6), fontSize: 12),
             ),
             SizedBox(height: 16.h),
-            Container(
-              padding: EdgeInsets.all(12.w),
-              decoration: BoxDecoration(
-                color: kGold.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.attach_money, color: kGold),
-                  SizedBox(width: 8.w),
-                  Text(
-                    "${_budgetController.text} TL",
-                    style: TextStyle(color: kGold, fontWeight: FontWeight.bold, fontSize: 18),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
         actions: [
@@ -879,27 +762,23 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                   style: ElevatedButton.styleFrom(
                     backgroundColor: kGold,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   onPressed: () {
                     Navigator.pop(context);
-                    if (_jobId != null && _acceptedProviderId != null) {
-                      double amount = double.tryParse(_budgetController.text) ?? 500.0;
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => EmergencyPaymentScreen(
-                            amount: amount,
-                            providerName: provider?.displayName ?? "Usta",
-                            providerId: _acceptedProviderId!,
-                            jobId: _jobId!,
-                          ),
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ChatDetailScreen(
+                          receiverId: _acceptedProviderId!,
+                          receiverName: provider?.displayName,
+                          jobId: _jobId!,
                         ),
-                      );
-                    }
+                      ),
+                    );
                   },
-                  icon: Icon(Icons.payment, color: kNavyBlue),
-                  label: Text("Ödeme Yap ve Sohbet Başlat", style: TextStyle(color: kNavyBlue, fontWeight: FontWeight.bold)),
+                  icon: Icon(Icons.chat_bubble_outline, color: kNavyBlue),
+                  label: Text('Sohbete Başla', style: TextStyle(color: kNavyBlue, fontWeight: FontWeight.bold)),
                 ),
               ),
               SizedBox(height: 8.h),
@@ -913,7 +792,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                     ),
                   );
                 },
-                child: Text("İşi Takip Et", style: TextStyle(color: AppTheme.textCream)),
+                child: const Text('İşi Takip Et', style: TextStyle(color: AppTheme.textCream)),
               ),
             ],
           ),

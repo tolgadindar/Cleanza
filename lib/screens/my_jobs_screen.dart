@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
-
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
-import 'job_tracking_screen.dart';
-import 'job_detail_screen.dart';
-import 'pro_profile_screen.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+
+import '../core/marketplace/customer_job_matcher.dart';
+import '../core/theme/app_theme.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
-import '../models/job_card.dart';
-import '../core/theme/app_theme.dart';
+import '../widgets/customer/customer_job_listing_card.dart';
+import 'job_detail_screen.dart';
+import 'job_tracking_screen.dart';
 
 class MyJobsScreen extends ConsumerStatefulWidget {
   const MyJobsScreen({super.key});
@@ -18,68 +17,67 @@ class MyJobsScreen extends ConsumerStatefulWidget {
   ConsumerState<MyJobsScreen> createState() => _MyJobsScreenState();
 }
 
-class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerProviderStateMixin {
+class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
-
-  final Color kNavyBlue = const Color(0xFF0F172A);
-  final Color kSoftGrey = const Color(0xFFF8FAFC);
-  final Color kGreen = const Color(0xFF10B981);
-  final Color kOrange = const Color(0xFFF97316);
-  static const int _listingLifetimeDays = 15;
-
-  bool _isListingVisible(JobCard job) {
-    final cutoff = DateTime.now().subtract(const Duration(days: _listingLifetimeDays));
-    if (job.status != JobStatus.pending) {
-      return true;
-    }
-    return job.createdAt.isAfter(cutoff) || job.createdAt.isAtSameMomentAs(cutoff);
-  }
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: colorScheme.background,
+      backgroundColor: AppTheme.backgroundOlive,
       appBar: AppBar(
-        backgroundColor: colorScheme.background,
+        backgroundColor: AppTheme.backgroundOlive,
         elevation: 0,
-        centerTitle: false,
-        title: Text(
-          "İşlerim",
-          style: TextStyle(color: colorScheme.onBackground, fontWeight: FontWeight.bold, fontSize: 24),
+        title: const Text(
+          'İşlerim',
+          style: TextStyle(
+            color: AppTheme.textCream,
+            fontWeight: FontWeight.bold,
+            fontSize: 22,
+          ),
         ),
         bottom: TabBar(
           controller: _tabController,
           labelColor: AppTheme.accentMustard,
-          unselectedLabelColor: AppTheme.textCream.withOpacity(0.7),
+          unselectedLabelColor: AppTheme.textCream.withValues(alpha: 0.65),
           indicatorColor: AppTheme.accentMustard,
           indicatorWeight: 3,
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
           tabs: const [
-            Tab(text: "Aktif"),
-            Tab(text: "Bekleyen"),
-            Tab(text: "Geçmiş"),
+            Tab(text: 'Aktif İşler'),
+            Tab(text: 'Süresi Dolmuş'),
           ],
         ),
       ),
       body: TabBarView(
         controller: _tabController,
         children: [
-          _buildActiveJobsList(ref),
-          _buildPendingPaymentJobsList(ref),
-          _buildPastJobsList(ref),
+          _JobsTab(expired: false),
+          _JobsTab(expired: true),
         ],
       ),
     );
   }
+}
 
-  Widget _buildActiveJobsList(WidgetRef ref) {
+class _JobsTab extends ConsumerWidget {
+  const _JobsTab({required this.expired});
+
+  final bool expired;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final currentUserAsync = ref.watch(currentUserModelProvider);
     final authUser = ref.watch(currentUserProvider).value;
 
@@ -87,643 +85,110 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen> with SingleTickerPr
       data: (user) {
         if (user == null) {
           if (authUser != null) {
-            return Center(
-              child: Padding(
-                padding: EdgeInsets.all(40.w),
-                child: CircularProgressIndicator(color: AppTheme.textCream),
-              ),
-            );
+            return const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
           }
           return Center(
-            child: Padding(
-              padding: EdgeInsets.all(40.w),
-              child: Text('Giriş yapmalısınız', style: TextStyle(color: AppTheme.textCream)),
+            child: Text(
+              'Giriş yapmalısınız',
+              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85)),
             ),
           );
         }
 
         final jobsAsync = ref.watch(customerJobsProvider(user.uid));
-
         return jobsAsync.when(
           data: (jobs) {
-            final activeJobs = jobs.where((job) {
-              final isActiveStatus = job.status == JobStatus.pending ||
-                  job.status == JobStatus.active ||
-                  job.status == JobStatus.inProgress;
-              return isActiveStatus && _isListingVisible(job);
-            }).toList();
+            final filtered = expired
+                ? CustomerJobMatcher.filterExpiredJobs(jobs)
+                : CustomerJobMatcher.filterActiveJobs(jobs);
 
-            if (activeJobs.isEmpty) {
-              return Center(
-                child: Padding(
-                  padding: EdgeInsets.all(40.w),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
-                      Icon(Icons.work_outline, size: 60, color: AppTheme.accentMustard),
-                      SizedBox(height: 16),
-                      Text(
-                        "Aktif iş bulunmuyor",
-                        style: TextStyle(color: AppTheme.textCream, fontSize: 16),
-                      ),
-                    ],
-                  ),
-                ),
-              );
+            if (filtered.isEmpty) {
+              return _EmptyJobsState(expired: expired);
             }
 
-            return ListView(
-              padding: EdgeInsets.all(20.w),
-              children: activeJobs.map((job) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: _buildJobCardFromModel(
-                    context: context,
-                    job: job,
-                    isActive: true,
-                  ),
+            return ListView.separated(
+              padding: EdgeInsets.all(16.w),
+              itemCount: filtered.length,
+              separatorBuilder: (_, __) => SizedBox(height: 12.h),
+              itemBuilder: (context, index) {
+                final job = filtered[index];
+                return CustomerJobListingCard(
+                  job: job,
+                  onOpenDetail: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => JobDetailScreen(jobId: job.id),
+                      ),
+                    );
+                  },
+                  onTrack: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => JobTrackingScreen(jobId: job.id),
+                      ),
+                    );
+                  },
                 );
-              }).toList(),
+              },
             );
           },
-          loading: () => Center(
-            child: Padding(
-              padding: EdgeInsets.all(40.w),
-              child: CircularProgressIndicator(),
-            ),
+          loading: () => const Center(
+            child: CircularProgressIndicator(color: AppTheme.accentMustard),
           ),
-          error: (err, stack) => Center(
+          error: (err, _) => Center(
             child: Padding(
-              padding: EdgeInsets.all(40.w),
-              child: Column(
-                children: [
-                  Icon(Icons.error_outline, size: 60, color: Colors.red[300]),
-                  SizedBox(height: 16.h),
-                  Text(
-                    'İşler yüklenemedi: $err',
-                    style: TextStyle(color: Colors.red[500], fontSize: 14),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
+              padding: EdgeInsets.all(24.w),
+              child: Text(
+                'İşler yüklenemedi: $err',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.8)),
               ),
             ),
           ),
         );
       },
-      loading: () => Center(child: CircularProgressIndicator()),
-      error: (err, stack) => Center(child: Text('Hata: $err')),
+      loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
+      error: (err, _) => Center(child: Text('Hata: $err', style: const TextStyle(color: AppTheme.textCream))),
     );
   }
+}
 
-  Widget _buildPendingPaymentJobsList(WidgetRef ref) {
-    final currentUserAsync = ref.watch(currentUserModelProvider);
-    final authUser = ref.watch(currentUserProvider).value;
+class _EmptyJobsState extends StatelessWidget {
+  const _EmptyJobsState({required this.expired});
 
-    return currentUserAsync.when(
-      data: (user) {
-        if (user == null) {
-          if (authUser != null) {
-            return Center(
-              child: Padding(
-                padding: EdgeInsets.all(40.w),
-                child: CircularProgressIndicator(color: AppTheme.textCream),
-              ),
-            );
-          }
-          return Center(
-            child: Padding(
-              padding: EdgeInsets.all(40.w),
-              child: Text('Giriş yapmalısınız', style: TextStyle(color: AppTheme.textCream)),
+  final bool expired;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              expired ? Icons.history : Icons.work_outline,
+              size: 56,
+              color: AppTheme.accentMustard.withValues(alpha: 0.8),
             ),
-          );
-        }
-
-        final jobsAsync = ref.watch(customerJobsProvider(user.uid));
-
-        return jobsAsync.when(
-          data: (jobs) {
-            final pendingPaymentJobs = jobs.where((job) =>
-               job.providerId != null &&
-               job.status == JobStatus.active &&
-               job.paymentStatus == PaymentStatus.odemeAlinmadi
-            ).toList();
-
-            if (pendingPaymentJobs.isEmpty) {
-              return Center(
-                child: Padding(
-                  padding: EdgeInsets.all(40.w),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.payment, size: 60, color: AppTheme.accentMustard.withOpacity(0.5)),
-                      SizedBox(height: 16.h),
-                      Text(
-                        "Ödeme bekleyen iş bulunmuyor",
-                        style: TextStyle(color: AppTheme.textCream, fontSize: 16),
-                      ),
-                      SizedBox(height: 8.h),
-                      Text(
-                        "Tamamlanan işlerin ödemeleri burada listelenir.",
-                        style: TextStyle(color: AppTheme.textCream.withOpacity(0.6), fontSize: 13),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }
-
-            return ListView(
-              padding: EdgeInsets.all(20.w),
-              children: pendingPaymentJobs.map((job) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: _buildJobCardFromModel(
-                    context: context,
-                    job: job,
-                    isActive: true,
-                  ),
-                );
-              }).toList(),
-            );
-          },
-          loading: () => Center(
-            child: Padding(
-              padding: EdgeInsets.all(40.w),
-              child: CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            Text(
+              expired ? 'Süresi dolmuş iş bulunmuyor' : 'Son 7 günde aktif iş bulunmuyor',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppTheme.textCream, fontSize: 16, fontWeight: FontWeight.w600),
             ),
-          ),
-          error: (err, stack) => Center(
-            child: Padding(
-              padding: EdgeInsets.all(40.w),
-              child: Column(
-                children: [
-                  Icon(Icons.error_outline, size: 60, color: Colors.red[300]),
-                  SizedBox(height: 16.h),
-                  Text(
-                    'İşler yüklenemedi: $err',
-                    style: TextStyle(color: Colors.red[500], fontSize: 14),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
+            const SizedBox(height: 8),
+            Text(
+              expired
+                  ? '7 günden eski işler burada listelenir.'
+                  : 'Yeni işleriniz burada görünür.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.65), fontSize: 13),
             ),
-          ),
-        );
-      },
-      loading: () => Center(child: CircularProgressIndicator()),
-      error: (err, stack) => Center(child: Text('Hata: $err')),
-    );
-  }
-
-  Widget _buildPastJobsList(WidgetRef ref) {
-    final currentUserAsync = ref.watch(currentUserModelProvider);
-    final authUser = ref.watch(currentUserProvider).value;
-
-    return currentUserAsync.when(
-      data: (user) {
-        if (user == null) {
-          if (authUser != null) {
-            return Center(
-              child: Padding(
-                padding: EdgeInsets.all(40.w),
-                child: CircularProgressIndicator(color: AppTheme.textCream),
-              ),
-            );
-          }
-          return Center(
-            child: Padding(
-              padding: EdgeInsets.all(40.w),
-              child: Text('Giriş yapmalısınız', style: TextStyle(color: AppTheme.textCream)),
-            ),
-          );
-        }
-
-        final jobsAsync = ref.watch(customerJobsProvider(user.uid));
-
-        return jobsAsync.when(
-          data: (jobs) {
-            final pastJobs = jobs.where((job) =>
-              job.status == JobStatus.completed ||
-              job.status == JobStatus.cancelled
-            ).toList();
-
-            if (pastJobs.isEmpty) {
-              return Center(
-                child: Padding(
-                  padding: EdgeInsets.all(40.w),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.history, size: 60, color: AppTheme.accentMustard),
-                      SizedBox(height: 16.h),
-                      Text(
-                        "Geçmiş iş bulunmuyor",
-                        style: TextStyle(color: Colors.grey[500], fontSize: 16),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }
-
-            return ListView(
-              padding: EdgeInsets.all(20.w),
-              children: pastJobs.map((job) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: _buildJobCardFromModel(
-                    context: context,
-                    job: job,
-                    isActive: false,
-                  ),
-                );
-              }).toList(),
-            );
-          },
-          loading: () => Center(
-            child: Padding(
-              padding: EdgeInsets.all(40.w),
-              child: CircularProgressIndicator(),
-            ),
-          ),
-          error: (err, stack) => Center(
-            child: Padding(
-              padding: EdgeInsets.all(40.w),
-              child: Column(
-                children: [
-                  Icon(Icons.error_outline, size: 60, color: Colors.red[300]),
-                  SizedBox(height: 16.h),
-                  Text(
-                    'İşler yüklenemedi: $err',
-                    style: TextStyle(color: Colors.red[500], fontSize: 14),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-      loading: () => Center(child: CircularProgressIndicator()),
-      error: (err, stack) => Center(child: Text('Hata: $err')),
-    );
-  }
-
-  Widget _buildJobCardFromModel({
-    required BuildContext context,
-    required JobCard job,
-    required bool isActive,
-  }) {
-    String statusText;
-    Color statusColor;
-
-    switch (job.status) {
-      case JobStatus.pending:
-        statusText = "Teklif Bekleniyor";
-        statusColor = AppTheme.accentMustard;
-        break;
-      case JobStatus.active:
-        statusText = "Devam Ediyor";
-        statusColor = AppTheme.accentMustard;
-        break;
-      case JobStatus.inProgress:
-        statusText = "İş Yapılıyor";
-        statusColor = AppTheme.accentMustard;
-        break;
-      case JobStatus.completed:
-        statusText = "Tamamlandı";
-        statusColor = Colors.green.shade500;
-        break;
-      case JobStatus.cancelled:
-        statusText = "İptal Edildi";
-        statusColor = Colors.red;
-        break;
-    }
-
-    final providerName = job.providerId != null ? "Usta Atandı" : "Atanıyor...";
-
-    final dateFormat = DateFormat('dd MMMM yyyy, HH:mm', 'tr_TR');
-    final dateText = isActive
-        ? dateFormat.format(job.scheduledDate ?? job.createdAt)
-        : job.completedDate != null
-            ? dateFormat.format(job.completedDate!)
-            : dateFormat.format(job.createdAt);
-
-    final canTrack = job.paymentStatus == PaymentStatus.odemeAlindi &&
-        (job.status == JobStatus.active || job.status == JobStatus.inProgress);
-
-    return _buildJobCard(
-      context: context,
-      serviceName: job.title,
-      date: dateText,
-      status: statusText,
-      statusColor: statusColor,
-      ustaName: providerName,
-      price: job.budgetText,
-      isActive: isActive,
-      canTrack: canTrack,
-      jobId: job.id,
-      providerId: job.providerId,
-      paymentStage: job.paymentStage,
-      isProject: job.isProject,
-      requiredCrew: job.requiredCrew,
-    );
-  }
-
-  Widget _buildJobCard({
-    required BuildContext context,
-    required String serviceName,
-    required String date,
-    required String status,
-    required Color statusColor,
-    required String ustaName,
-    required String price,
-    required bool isActive,
-    required bool canTrack,
-    String? jobId,
-    String? providerId,
-    PaymentStage? paymentStage,
-    bool isProject = false,
-    int? requiredCrew,
-  }) {
-    return Container(
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceOlive,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.35)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                height: 50,
-                width: 50,
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceOlive,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.handyman_rounded, color: AppTheme.accentMustard),
-              ),
-              SizedBox(width: 16.w),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      serviceName,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.textCream),
-                    ),
-                    SizedBox(height: 4.h),
-                    Text(date, style: TextStyle(color: AppTheme.textCream.withOpacity(0.7), fontSize: 12)),
-                  ],
-                ),
-              ),
-              Text(
-                price,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.accentMustard),
-              ),
-            ],
-          ),
-
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Divider(color: AppTheme.secondaryGrey),
-          ),
-
-          InkWell(
-            onTap: () {
-               if(providerId != null && ustaName != "Atanıyor..." && ustaName != "Henüz Atanmadı") {
-                 Navigator.push(
-                   context,
-                   MaterialPageRoute(
-                    builder: (context) => ProProfileScreen(providerId: providerId),
-                   ),
-                 );
-               }
-            },
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 12,
-                        backgroundColor: AppTheme.surfaceOlive,
-                        child: const Icon(Icons.person, size: 16, color: AppTheme.textCream),
-                      ),
-                      SizedBox(width: 8.w),
-                      Flexible(
-                        child: Text(
-                          ustaName,
-                          style: TextStyle(color: AppTheme.textCream.withOpacity(0.9), fontSize: 13, fontWeight: FontWeight.w600),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if(ustaName != "Atanıyor...")
-                        Icon(Icons.chevron_right, size: 16, color: AppTheme.textCream.withOpacity(0.6))
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: statusColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    status,
-                    style: TextStyle(color: statusColor, fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                if (isProject) ...[
-                  SizedBox(width: 6.w),
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppTheme.accentMustard.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppTheme.accentMustard.withOpacity(0.6)),
-                    ),
-                    child: Text(
-                      requiredCrew != null ? "Proje / ${requiredCrew}+" : "Proje",
-                      style: TextStyle(color: AppTheme.accentMustard, fontSize: 11, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
-                if (paymentStage != null) ...[
-                  SizedBox(width: 8.w),
-                  _buildPaymentStageChip(paymentStage),
-                ],
-              ],
-            ),
-          ),
-
-          if (isActive) ...[
-            SizedBox(height: 16.h),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {
-                      if (jobId != null) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => JobDetailScreen(jobId: jobId)),
-                        );
-                      }
-                    },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.accentMustard,
-                      side: BorderSide(color: AppTheme.accentMustard.withOpacity(0.7)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      backgroundColor: AppTheme.surfaceOlive,
-                    ),
-                    child: const Text("Detaylar"),
-                  ),
-                ),
-                SizedBox(width: 12.w),
-
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      if (canTrack && jobId != null) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => JobTrackingScreen(jobId: jobId)),
-                        );
-                      } else {
-                         ScaffoldMessenger.of(context).showSnackBar(
-                           const SnackBar(content: Text("Takip için ödeme alınmış aktif iş gerekir.")),
-                         );
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.accentMustard,
-                      foregroundColor: AppTheme.backgroundOlive,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    child: const Text("Takip Et"),
-                  ),
-                ),
-              ],
-            ),
-            if (paymentStage == PaymentStage.releaseable && jobId != null) ...[
-              SizedBox(height: 12.h),
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () async {
-                        try {
-                          await ref.read(firestoreServiceProvider).releasePayment(jobId);
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text("Ödeme ustaya aktarıldı.")),
-                            );
-                          }
-                        } catch (e) {
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text("Ödeme serbest bırakılamadı: $e")),
-                            );
-                          }
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green.shade600,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      icon: const Icon(Icons.check_circle_outline),
-                      label: const Text("Ödemeyi Onayla"),
-                    ),
-                  ),
-                  SizedBox(width: 12.w),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        try {
-                          await ref.read(firestoreServiceProvider).openDispute(jobId);
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text("İtiraz açıldı, keşif yönlendirilecek.")),
-                            );
-                          }
-                        } catch (e) {
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text("İtiraz açılamadı: $e")),
-                            );
-                          }
-                        }
-                      },
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: Colors.red.shade300),
-                        foregroundColor: Colors.red.shade300,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      icon: const Icon(Icons.report_problem_outlined),
-                      label: const Text("Sorun var / İtiraz"),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ]
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPaymentStageChip(PaymentStage stage) {
-    Color bg;
-    String text;
-    switch (stage) {
-      case PaymentStage.cleanzaEscrow:
-        bg = AppTheme.secondaryGrey;
-        text = "Ödeme kasada";
-        break;
-      case PaymentStage.inProgress:
-        bg = AppTheme.accentMustard;
-        text = "İş sürüyor";
-        break;
-      case PaymentStage.releaseable:
-        bg = Colors.green.shade400;
-        text = "Onay bekliyor";
-        break;
-      case PaymentStage.released:
-        bg = Colors.green.shade700;
-        text = "Aktarıldı";
-        break;
-      case PaymentStage.dispute:
-        bg = Colors.red.shade300;
-        text = "İtiraz";
-        break;
-    }
-
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg.withOpacity(0.16),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(color: bg.withOpacity(0.9), fontSize: 11, fontWeight: FontWeight.w600),
+          ],
+        ),
       ),
     );
   }
