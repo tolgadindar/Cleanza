@@ -436,4 +436,63 @@ docs: add PayTR/iyzico payment infrastructure audit before migration
 
 ---
 
-*End of audit. No application code was modified except this document.*
+## Phase 2 PayTR Removal Result
+
+**Completed:** 2026-07-05
+
+### Removed files
+
+| Path | Notes |
+|------|-------|
+| `lib/services/paytr_service.dart` | PayTR Cloud Function client |
+| `lib/services/iyzico_service.dart` | Broken stub calling non-existent `getIyzicoPaymentUrl` |
+| `lib/screens/payment_webview_screen.dart` | PayTR iframe WebView |
+| `lib/config/payment_config.dart` | PayTR-oriented config/comments |
+
+### Removed backend symbols
+
+| Symbol | Location |
+|--------|----------|
+| `getPaytrToken` | `functions/src/payment_functions.ts`, `functions/src/index.ts`, compiled `functions/lib/*` |
+
+### Modified files
+
+| Path | Change |
+|------|--------|
+| `lib/services/payment_service.dart` | **Added** — provider-neutral checkout placeholder |
+| `lib/core/payment/payment_messages.dart` | **Added** — Turkish UI strings |
+| `lib/core/payment/payment_status.dart` | **Added** — `PaymentCheckoutStatus` enum |
+| `lib/core/payment/payment_transaction.dart` | **Added** — `PaymentTransaction` model |
+| `lib/core/payment/payment_repository.dart` | **Added** — returns `unavailable` until iyzico |
+| `lib/screens/job_detail_screen.dart` | Offer accept, discovery, checkout → placeholder message |
+| `lib/screens/emergency_payment_screen.dart` | PayTR flow → `PaymentService` placeholder |
+| `lib/core/marketplace/customer_job_status_banner.dart` | Neutral Turkish payment stage labels |
+
+### Remaining generic payment placeholders
+
+- **`PaymentService`** / **`PaymentRepository`** — checkout disabled; shows: *"Ödeme altyapısı güncelleniyor. Lütfen daha sonra tekrar deneyin."*
+- **`PaymentMessages`** — shared Turkish copy (`Ödeme Yap`, `Ödeme Bekleniyor`, `Ödeme Alındı`, etc.)
+- **`PaymentCheckoutStatus`** / **`PaymentTransaction`** — data shapes for next phase
+- **`PaymentMethodsScreen`** — stub UI (unchanged; no provider)
+- **Job model** — `PaymentStatus` / `PaymentStage` on `JobCard` unchanged
+- **Cloud Functions (iyzico, not wired from Flutter checkout yet):** `createSubMerchant`, `initializePayment`, `verifyPayment`, `approvePayment`
+- **`releasePayment`** in `firestore_service.dart` — still calls `approvePayment` for escrow release
+
+### Known next step: iyzico backend integration
+
+1. Wire `PaymentRepository.startCheckout` → Cloud Function `initializePayment`
+2. Add checkout host screen (HTML/URL) and call `verifyPayment` server-side
+3. Move job `paymentStatus` updates into verified backend flow
+4. Externalize iyzico secrets to Firebase Secret Manager
+5. Deploy updated Cloud Functions (without `getPaytrToken`)
+
+### Verification
+
+- `grep -ri paytr lib/ functions/src/` → **no matches** (audit doc only)
+- Flutter analyzer → **no compile errors** on payment module
+- Job creation / identity / privacy flows → **untouched**
+- Firestore rules → **untouched**
+
+---
+
+*End of audit. Phase 2 PayTR removal applied to Flutter app and Cloud Functions source.*

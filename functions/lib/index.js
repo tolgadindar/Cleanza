@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.onMessageCreated = exports.onJobStatusUpdated = exports.onOfferCreated = exports.onJobCreated = exports.sendNotificationToUser = exports.syncAdminClaims = exports.pricingStatsManual = exports.pricingStatsCron = exports.getPaytrToken = exports.approvePayment = exports.verifyPayment = exports.initializePayment = exports.createSubMerchant = void 0;
+exports.onMessageCreated = exports.onJobStatusUpdated = exports.onOfferCreated = exports.onJobCreated = exports.sendNotificationToUser = exports.syncAdminClaims = exports.pricingStatsManual = exports.pricingStatsCron = exports.approvePayment = exports.verifyPayment = exports.initializePayment = exports.createSubMerchant = void 0;
 const admin = __importStar(require("firebase-admin"));
 const scheduler_1 = require("firebase-functions/v2/scheduler");
 const https_1 = require("firebase-functions/v2/https");
@@ -43,7 +43,6 @@ Object.defineProperty(exports, "createSubMerchant", { enumerable: true, get: fun
 Object.defineProperty(exports, "initializePayment", { enumerable: true, get: function () { return payment_functions_1.initializePayment; } });
 Object.defineProperty(exports, "verifyPayment", { enumerable: true, get: function () { return payment_functions_1.verifyPayment; } });
 Object.defineProperty(exports, "approvePayment", { enumerable: true, get: function () { return payment_functions_1.approvePayment; } });
-Object.defineProperty(exports, "getPaytrToken", { enumerable: true, get: function () { return payment_functions_1.getPaytrToken; } });
 admin.initializeApp();
 const db = admin.firestore();
 const messaging = admin.messaging();

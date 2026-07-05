@@ -7,10 +7,9 @@ import {
   initializePayment,
   verifyPayment,
   approvePayment,
-  getPaytrToken
 } from './payment_functions';
 
-export { createSubMerchant, initializePayment, verifyPayment, approvePayment, getPaytrToken };
+export { createSubMerchant, initializePayment, verifyPayment, approvePayment };
 
 admin.initializeApp();
 const db = admin.firestore();

@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getPaytrToken = exports.approvePayment = exports.verifyPayment = exports.initializePayment = exports.createSubMerchant = void 0;
+exports.approvePayment = exports.verifyPayment = exports.initializePayment = exports.createSubMerchant = void 0;
 const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
 // Iyzipay require because it lacks proper TS types usually
@@ -322,103 +322,4 @@ exports.approvePayment = (0, https_1.onCall)(async (request) => {
             }
         });
     });
-});
-// 5. Get PayTR Token (Secure Backend)
-exports.getPaytrToken = (0, https_1.onCall)(async (request) => {
-    if (!request.auth) {
-        throw new https_1.HttpsError('unauthenticated', 'Giriş gerekli.');
-    }
-    const { amount, userEmail, userName, userAddress, userPhone, merchantOid, } = request.data;
-    // Basic validation
-    if (!amount || !userEmail || !merchantOid) {
-        throw new https_1.HttpsError('invalid-argument', 'Eksik parametreler.');
-    }
-    // --- CONFIGURATION ---
-    // TODO: Replace with real keys from PayTR Merchant Panel
-    const merchantId = 'REPLACE_WITH_REAL_ID';
-    const merchantKey = 'REPLACE_WITH_REAL_KEY';
-    const merchantSalt = 'REPLACE_WITH_REAL_SALT';
-    const userIp = request.rawRequest.ip || '127.0.0.1';
-    const paymentAmount = Math.floor(Number(amount) * 100); // PayTR expects integer (e.g. 9.99 -> 999) NOT just string format sometimes depending on api type, but standard documentation says 9.99. 
-    // Wait, re-reading PayTR docs commonly: payment_amount should be 9.99 format string for iFrame API mostly, 
-    // BUT the hashing requires it to be consistent. 
-    // CleanZa legacy code used (amount * 100).toInt(). 
-    // Let's stick to standard PayTR iframe documentation: "9.99" passed as string usually.
-    // HOWEVER, many integrations use *100.
-    // Let's follow the previous client-side logic to be safe if that was the intention, 
-    // but looking at `paytr_service.dart` it was `(amount * 100).toInt()`.
-    // AND it sent `payment_amount: paymentAmount.toString()` where paymentAmount was Int.
-    // So it was sending "1050" for 10.50 TL. This implies PayTR Model 1 (or specific integration).
-    // We will preserve that logic: Send integer string "1050".
-    const paymentAmountStr = paymentAmount.toString();
-    const userBasket = [
-        ['Hizmet Ödemesi', Number(amount).toFixed(2), 1],
-    ];
-    const userBasketJson = JSON.stringify(userBasket);
-    const debugOn = '1';
-    const noInstallment = '0';
-    const maxInstallment = '0';
-    const currency = 'TL';
-    const testMode = '1';
-    const timeoutLimit = '300';
-    // HASH GENERATION
-    // HASH = base64(hmac_sha256(merchant_id + user_ip + merchant_oid + email + payment_amount + user_basket + no_installment + max_installment + currency + test_mode, merchant_salt), merchant_key)
-    const rawString = merchantId +
-        userIp +
-        merchantOid +
-        userEmail +
-        paymentAmountStr +
-        userBasketJson +
-        noInstallment +
-        maxInstallment +
-        currency +
-        testMode;
-    const crypto = require('crypto');
-    const hmac = crypto.createHmac('sha256', merchantKey);
-    hmac.update(rawString + merchantSalt);
-    const paytrToken = hmac.digest('base64');
-    // API REQUEST
-    const details = {
-        merchant_id: merchantId,
-        user_ip: userIp,
-        merchant_oid: merchantOid,
-        email: userEmail,
-        payment_amount: paymentAmountStr,
-        paytr_token: paytrToken,
-        user_basket: userBasketJson,
-        debug_on: debugOn,
-        no_installment: noInstallment,
-        max_installment: maxInstallment,
-        user_name: userName || 'Musteri',
-        user_address: userAddress || 'Adres yok',
-        user_phone: userPhone || '5555555555',
-        merchant_ok_url: 'https://www.cleanza.com/payment/success',
-        merchant_fail_url: 'https://www.cleanza.com/payment/fail',
-        timeout_limit: timeoutLimit,
-        currency: currency,
-        test_mode: testMode,
-    };
-    // Convert object to URLSearchParams for x-www-form-urlencoded
-    const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(details)) {
-        params.append(key, value);
-    }
-    try {
-        const response = await fetch('https://www.paytr.com/odeme/api/get-token', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: params
-        });
-        const result = await response.json();
-        if (result.status === 'success') {
-            return { token: result.token };
-        }
-        else {
-            throw new https_1.HttpsError('internal', `PayTR Error: ${result.reason}`);
-        }
-    }
-    catch (err) {
-        console.error('PayTR fetch error:', err);
-        throw new https_1.HttpsError('internal', err.message);
-    }
 });

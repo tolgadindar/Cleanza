@@ -7,9 +7,9 @@ import '../features/auth/controller/firestore_provider.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../models/job_card.dart';
 import '../models/user_model.dart';
-import 'chat_detail_screen.dart';
 import 'payment_methods_screen.dart';
-import 'payment_webview_screen.dart';
+import '../core/payment/payment_messages.dart';
+import '../core/payment/payment_repository.dart';
 import '../core/theme/app_theme.dart';
 import '../core/marketplace/customer_job_status_banner.dart';
 import '../core/marketplace/job_address_privacy.dart';
@@ -22,7 +22,7 @@ import '../widgets/customer/customer_job_status_panel.dart';
 import '../widgets/customer/customer_job_timeline.dart';
 import '../widgets/customer/incoming_provider_offer_card.dart';
 import '../widgets/customer/provider_star_rating.dart';
-import '../services/paytr_service.dart';
+import '../services/payment_service.dart';
 import '../utils/feedback_utils.dart';
 import '../widgets/customer/customer_job_actions_bar.dart';
 import '../widgets/marketplace/job_status_chip.dart';
@@ -366,8 +366,8 @@ class JobDetailScreen extends ConsumerWidget {
     final badgeColor = _paymentColor(job.paymentStage);
     final text = CustomerJobStatusBanner.paymentStageLabel(job.paymentStage);
     final desc = switch (job.paymentStage) {
-      PaymentStage.cleanzaEscrow => 'Teklif onayı sonrası ödeme adımına geçilir.',
-      PaymentStage.inProgress => 'Ödeme güvenli kasada, iş sürüyor.',
+      PaymentStage.cleanzaEscrow => PaymentMessages.checkoutPreparing,
+      PaymentStage.inProgress => '${PaymentMessages.received}. İş sürüyor.',
       PaymentStage.releaseable => 'İş tamamlandı. Onay vererek ödemeyi serbest bırakabilirsiniz.',
       PaymentStage.released => 'İş kapandı, ödeme ustaya aktarıldı.',
       PaymentStage.dispute => 'Fiziki keşif veya inceleme süreci devam ediyor.',
@@ -588,102 +588,25 @@ class JobDetailScreen extends ConsumerWidget {
                   note: note,
                   status: status,
                   onAccept: () async {
-                    try {
-                      if (currentUser == null || currentUser.uid != job.customerId) {
-                        showThemedSnackBar(
-                          context,
-                          'Bu teklifi sadece iş sahibi onaylayabilir.',
-                          type: FeedbackType.error,
-                        );
-                        return;
-                      }
-
-                      showDialog(
-                        context: context,
-                        barrierDismissible: false,
-                        builder: (c) => const Center(
-                          child: CircularProgressIndicator(color: AppTheme.accentMustard),
-                        ),
-                      );
-
-                      final String merchantOid = '${job.id}_${DateTime.now().millisecondsSinceEpoch}';
-                      final String userAddress =
-                          job.location.isNotEmpty ? job.location : 'Teslimat Adresi';
-
-                      final safeUser = currentUser;
-                      final email =
-                          safeUser.email.isNotEmpty ? safeUser.email : 'musteri@cleanza.com';
-                      final phone = safeUser.phoneNumber ?? '905555555555';
-                      final name = safeUser.legalFullName.isNotEmpty ? safeUser.legalFullName : 'Müşteri';
-
-                      final paytrService = PaytrService();
-                      final token = await paytrService.getPaymentToken(
-                        amount: price,
-                        userEmail: email,
-                        userName: name,
-                        userAddress: userAddress,
-                        userPhone: phone,
-                        merchantOid: merchantOid,
-                      );
-
-                      Navigator.pop(context);
-
-                      if (!context.mounted) return;
-                      final bool? success = await Navigator.push(
+                    if (currentUser == null || currentUser.uid != job.customerId) {
+                      showThemedSnackBar(
                         context,
-                        MaterialPageRoute(
-                          builder: (_) => PaymentWebviewScreen(token: token),
-                        ),
+                        'Bu teklifi sadece iş sahibi onaylayabilir.',
+                        type: FeedbackType.error,
                       );
-
-                      if (success == true) {
-                        try {
-                          await ref.read(firestoreServiceProvider).acceptOffer(
-                                offerId: offer['id'] as String,
-                                jobId: job.id,
-                                providerId: providerId,
-                                paymentReceived: true,
-                              );
-
-                          ref.invalidate(jobByIdProvider(job.id));
-                          ref.invalidate(jobOffersProvider(job.id));
-
-                          if (context.mounted) {
-                            showThemedSnackBar(
-                              context,
-                              'Ödeme başarılı! İş başladı.',
-                              type: FeedbackType.success,
-                            );
-                            _showSuccessAnimation(context);
-                          }
-                        } catch (verifyErr) {
-                          if (context.mounted) {
-                            showThemedSnackBar(
-                              context,
-                              'Ödeme alındı fakat sistem onayı sırasında hata: $verifyErr',
-                              type: FeedbackType.warning,
-                            );
-                          }
-                        }
-                      } else {
-                        if (context.mounted) {
-                          showThemedSnackBar(
-                            context,
-                            'Ödeme tamamlanamadı veya iptal edildi.',
-                            type: FeedbackType.warning,
-                          );
-                        }
-                      }
-                    } catch (e) {
-                      Navigator.pop(context);
-                      if (context.mounted) {
-                        showThemedSnackBar(
-                          context,
-                          'Ödeme başlatılamadı: $e',
-                          type: FeedbackType.error,
-                        );
-                      }
+                      return;
                     }
+
+                    await PaymentService.instance.tryStartCheckout(
+                      context,
+                      request: PaymentCheckoutRequest(
+                        jobId: job.id,
+                        amount: price,
+                        customerId: currentUser.uid,
+                        providerId: providerId,
+                        purpose: 'offer_accept',
+                      ),
+                    );
                   },
                 );
               },
@@ -853,58 +776,15 @@ class JobDetailScreen extends ConsumerWidget {
   }
 
   Future<void> _handleDiscoveryPayment(BuildContext context, WidgetRef ref, JobCard job, UserModel currentUser) async {
-       final price = job.physicalDiscoveryPrice!;
-
-       try {
-           showDialog(context: context, barrierDismissible: false, builder: (c) => const Center(child: CircularProgressIndicator()));
-
-           final merchantOid = "${job.id}_discovery_${DateTime.now().millisecondsSinceEpoch}";
-           final paytr = PaytrService();
-
-           final userEmail = currentUser.email.isNotEmpty
-               ? currentUser.email
-               : 'musteri@cleanza.com';
-           final userPhone = currentUser.phoneNumber ?? '905555555555';
-           final userName = currentUser.legalFullName.isNotEmpty ? currentUser.legalFullName : 'Müşteri';
-
-           final token = await paytr.getPaymentToken(
-             amount: price,
-             userEmail: userEmail,
-             userName: userName,
-             userAddress: job.location,
-             userPhone: userPhone,
-             merchantOid: merchantOid,
-           );
-
-           Navigator.pop(context);
-
-           if (!context.mounted) return;
-
-           final bool? success = await Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => PaymentWebviewScreen(token: token)),
-           );
-
-           if (success == true) {
-               await ref.read(firestoreServiceProvider).updatePaymentStage(
-                 jobId: job.id,
-                 stage: PaymentStage.dispute,
-                 paymentStatus: PaymentStatus.odemeAlindi,
-                 status: JobStatus.active
-               );
-
-               if (context.mounted) {
-                 showThemedSnackBar(context, "Keşif ücreti ödendi, usta bilgilendirildi.", type: FeedbackType.success);
-                 ref.invalidate(jobByIdProvider(job.id));
-               }
-           } else {
-              if (context.mounted) showThemedSnackBar(context, "Ödeme tamamlanamadı.", type: FeedbackType.warning);
-           }
-       } catch (e) {
-           if (context.mounted) {
-              showThemedSnackBar(context, "Hata: $e", type: FeedbackType.error);
-           }
-       }
+    await PaymentService.instance.tryStartCheckout(
+      context,
+      request: PaymentCheckoutRequest(
+        jobId: job.id,
+        amount: job.physicalDiscoveryPrice!,
+        customerId: currentUser.uid,
+        purpose: 'physical_discovery',
+      ),
+    );
   }
 }
 
@@ -988,69 +868,15 @@ class PaymentCheckoutScreen extends ConsumerWidget {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () async {
-                  try {
-                    showDialog(
-                      context: context,
-                      barrierDismissible: false,
-                      builder: (c) => Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
-                    );
-
-                    final user = ref.read(currentUserModelProvider).value;
-                    if (user == null) {
-                      Navigator.pop(context);
-                      showThemedSnackBar(context, "Kullanıcı bilgisi bulunamadı", type: FeedbackType.error);
-                      return;
-                    }
-
-                    final merchantOid = "${jobId}_checkout_${DateTime.now().millisecondsSinceEpoch}";
-
-                    final paytrService = PaytrService();
-                    final token = await paytrService.getPaymentToken(
+                  await PaymentService.instance.tryStartCheckout(
+                    context,
+                    request: PaymentCheckoutRequest(
+                      jobId: jobId,
                       amount: price,
-                      userEmail: user.email.isNotEmpty ? user.email : "user@cleanza.com",
-                      userName: user.legalFullName.isNotEmpty ? user.legalFullName : 'Müşteri',
-                      userAddress: "Teslimat Adresi",
-                      userPhone: user.phoneNumber ?? "905555555555",
-                      merchantOid: merchantOid,
-                    );
-
-                    Navigator.pop(context);
-
-                    if (!context.mounted) return;
-                    final bool? success = await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => PaymentWebviewScreen(token: token),
-                      ),
-                    );
-
-                    if (success == true) {
-                      await ref.read(firestoreServiceProvider).markPaymentReceived(jobId);
-                      if (context.mounted) {
-                        showThemedSnackBar(context, "Ödeme başarıyla alındı. Usta ile sohbet başlatıldı.", type: FeedbackType.success);
-                        _showPaymentSuccessAnimation(context);
-
-                        Navigator.pushAndRemoveUntil(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => ChatDetailScreen(
-                              receiverId: providerId,
-                              jobId: jobId,
-                              receiverName: null,
-                            ),
-                          ),
-                          (route) => false,
-                        );
-                      }
-                    } else {
-                       if (context.mounted) {
-                        showThemedSnackBar(context, "Ödeme iptal edildi.", type: FeedbackType.warning);
-                       }
-                    }
-                  } catch (e) {
-                    Navigator.pop(context);
-                    if (context.mounted) showThemedSnackBar(context, "Hata: $e", type: FeedbackType.error);
-                  }
+                      providerId: providerId,
+                      purpose: 'checkout',
+                    ),
+                  );
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: colorScheme.primary,
@@ -1058,7 +884,7 @@ class PaymentCheckoutScreen extends ConsumerWidget {
                   padding: EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                child: const Text("Ödemeyi Tamamla ve Sohbete Başla"),
+                child: Text(PaymentMessages.payButton),
               ),
             ),
             SizedBox(height: 12.h),
@@ -1073,50 +899,6 @@ class PaymentCheckoutScreen extends ConsumerWidget {
     );
   }
 }
-
-  void _showPaymentSuccessAnimation(BuildContext context) {
-    showDialog(
-      context: context,
-      barrierDismissible: true,
-      builder: (ctx) => Center(
-        child: Container(
-          padding: EdgeInsets.all(16.w),
-          decoration: BoxDecoration(
-            color: AppTheme.surfaceOlive,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppTheme.accentMustard.withOpacity(0.6)),
-          ),
-          width: 260,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Lottie.network(
-                'https://assets8.lottiefiles.com/packages/lf20_jbrw3hcz.json',
-                repeat: false,
-                width: 180,
-              ),
-              SizedBox(height: 12.h),
-              const Text(
-                "Ödeme Tamamlandı",
-                style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold, fontSize: 18),
-              ),
-              SizedBox(height: 8.h),
-              Text(
-                "Temizlik kasası onaylandı, sohbet başlatıldı.",
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppTheme.textCream.withOpacity(0.8)),
-              ),
-              SizedBox(height: 12.h),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text("Kapat", style: TextStyle(color: AppTheme.textCream)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
 class _PricingTiers extends StatelessWidget {
   const _PricingTiers();

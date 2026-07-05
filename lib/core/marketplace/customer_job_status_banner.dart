@@ -1,4 +1,5 @@
 import '../../models/job_card.dart';
+import '../payment/payment_messages.dart';
 
 enum CustomerJobStatusTone {
   neutral,
@@ -72,8 +73,8 @@ class CustomerJobStatusBanner {
 
   static String paymentStageLabel(PaymentStage stage) {
     return switch (stage) {
-      PaymentStage.cleanzaEscrow => 'Ödeme bekleniyor',
-      PaymentStage.inProgress => 'İş devam ediyor',
+      PaymentStage.cleanzaEscrow => PaymentMessages.waiting,
+      PaymentStage.inProgress => PaymentMessages.received,
       PaymentStage.releaseable => 'Onay bekleniyor',
       PaymentStage.released => 'Tamamlandı',
       PaymentStage.dispute => 'Keşif / İtiraz',
