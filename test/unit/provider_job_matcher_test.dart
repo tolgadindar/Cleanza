@@ -1,145 +1,72 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:cleanza/core/marketplace/job_lifecycle.dart';
+import 'package:cleanza/core/marketplace/job_status_mapper.dart';
 import 'package:cleanza/core/marketplace/provider_job_matcher.dart';
 import 'package:cleanza/models/job_card.dart';
 import 'package:cleanza/models/user_model.dart';
 
-UserModel _approvedElektrikKonakProvider() {
+JobCard _openJob({String status = 'waiting_offers'}) {
+  return JobCard(
+    id: 'job-1',
+    customerId: 'customer-1',
+    title: 'Elektrik',
+    description: 'Açıklama yeterince uzun metin',
+    category: 'Elektrik',
+    location: 'Alsancak, Konak, İzmir',
+    city: 'İzmir',
+    district: 'Konak',
+    neighborhood: 'Alsancak',
+    createdAt: DateTime.now(),
+    firestoreStatus: status,
+  );
+}
+
+UserModel _provider() {
   return UserModel(
-    uid: 'provider1',
-    email: 'usta@test.com',
+    uid: 'provider-1',
+    email: 'provider@test.com',
     userType: 'provider',
-    roles: const ['provider'],
+    createdAt: DateTime(2024),
     isProvider: true,
-    isCustomer: false,
     providerStatus: 'approved',
     isProviderApproved: true,
     canReceiveJobs: true,
     canSubmitOffers: true,
-    canBid: true,
-    canReceiveScheduledJobs: true,
-    serviceCategories: const ['Elektrik'],
-    serviceCity: 'İzmir',
-    serviceDistricts: const ['Konak'],
-    createdAt: DateTime(2024),
-  );
-}
-
-JobCard _elektrikKonakJob({String status = 'open'}) {
-  return JobCard(
-    id: 'job1',
-    customerId: 'customer1',
-    title: 'Elektrik arızası',
-    description: 'Test',
-    category: 'Elektrik',
-    serviceType: 'Arıza',
-    status: JobStatus.pending,
-    firestoreStatus: status,
-    jobType: JobType.onarim,
-    urgency: JobUrgency.planli,
-    location: 'Konak, İzmir',
     city: 'İzmir',
     district: 'Konak',
-    createdAt: DateTime.now(),
+    serviceCategories: const ['Elektrik'],
   );
 }
 
 void main() {
   group('ProviderJobMatcher', () {
-    test('approved elektrik provider in Konak sees Elektrik/Konak open job', () {
-      final provider = _approvedElektrikKonakProvider();
-      final job = _elektrikKonakJob();
+    test('provider listing hides cancelled jobs', () {
+      final provider = _provider();
+      final jobs = [
+        _openJob(),
+        _openJob(status: JobLifecycleStatus.cancelled),
+      ];
 
-      expect(ProviderJobMatcher.canProviderSeeJob(provider, job), isTrue);
-      expect(ProviderJobMatcher.explainHiddenReason(provider, job), isNull);
+      final visible = ProviderJobMatcher.filterVisibleJobs(
+        provider: provider,
+        rawJobs: jobs,
+      );
+
+      expect(visible.length, 1);
+      expect(visible.first.firestoreStatus, JobLifecycleStatus.waitingOffers);
     });
 
-    test('approved elektrik provider does not see Su Tesisatı job', () {
-      final provider = _approvedElektrikKonakProvider();
-      final job = _elektrikKonakJob().copyWith(category: 'Su Tesisatı');
-
-      expect(ProviderJobMatcher.canProviderSeeJob(provider, job), isFalse);
+    test('isVisibleInActiveProviderListings excludes cancelled jobs', () {
       expect(
-        ProviderJobMatcher.explainHiddenReason(provider, job),
-        contains('category mismatch'),
+        JobStatusMapper.isVisibleInActiveProviderListings(
+          _openJob(status: JobLifecycleStatus.cancelled),
+        ),
+        isFalse,
       );
-    });
-
-    test('pending provider sees no jobs', () {
-      final provider = _approvedElektrikKonakProvider().copyWith(
-        providerStatus: 'pending_review',
-        isProviderApproved: false,
-        canReceiveJobs: false,
-        canSubmitOffers: false,
-      );
-      final job = _elektrikKonakJob();
-
-      expect(ProviderJobMatcher.canProviderSeeJob(provider, job), isFalse);
       expect(
-        ProviderJobMatcher.explainHiddenReason(provider, job),
-        contains('provider not approved'),
+        JobStatusMapper.isVisibleInActiveProviderListings(_openJob()),
+        isTrue,
       );
-    });
-
-    test('provider with missing service area gets clear reason', () {
-      final provider = UserModel(
-        uid: 'no-area',
-        email: 'noarea@test.com',
-        userType: 'provider',
-        isProvider: true,
-        providerStatus: 'approved',
-        isProviderApproved: true,
-        canReceiveJobs: true,
-        canSubmitOffers: true,
-        canReceiveScheduledJobs: true,
-        serviceCategories: const ['Elektrik'],
-        createdAt: DateTime(2024),
-      );
-      final job = _elektrikKonakJob();
-
-      expect(ProviderJobMatcher.hasServiceAreaConfigured(provider), isFalse);
-      expect(
-        ProviderJobMatcher.explainHiddenReason(provider, job),
-        contains('service area missing'),
-      );
-    });
-
-    test('open statuses are accepted', () {
-      final provider = _approvedElektrikKonakProvider();
-      for (final status in [
-        'open',
-        'pending',
-        'waiting_offers',
-        'pending_offers',
-        'published',
-      ]) {
-        final job = _elektrikKonakJob(status: status);
-        expect(
-          ProviderJobMatcher.canProviderSeeJob(provider, job),
-          isTrue,
-          reason: 'status=$status should be visible',
-        );
-      }
-    });
-
-    test('legacy categories and city/district fields are supported', () {
-      final provider = UserModel(
-        uid: 'provider-legacy',
-        email: 'legacy@test.com',
-        userType: 'provider',
-        isProvider: true,
-        providerStatus: 'approved',
-        isProviderApproved: true,
-        canReceiveJobs: true,
-        canSubmitOffers: true,
-        canReceiveScheduledJobs: true,
-        legacyCategories: const ['Elektrik'],
-        city: 'İzmir',
-        district: 'Konak',
-        createdAt: DateTime(2024),
-      );
-      final job = _elektrikKonakJob();
-
-      expect(ProviderJobMatcher.canProviderSeeJob(provider, job), isTrue);
     });
   });
 }

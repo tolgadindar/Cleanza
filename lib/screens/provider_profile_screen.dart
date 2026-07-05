@@ -15,9 +15,11 @@ import 'provider_service_areas_screen.dart'; // Hizmet Alanlarım
 import 'provider_work_areas_screen.dart'; // Çalışma Bölgeleri
 import 'provider_portfolio_screen.dart'; // Portfolyo Yönetimi
 import 'contract_screen.dart';
+import '../widgets/account/account_mode_switcher.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../core/auth/auth_session_service.dart';
+import '../widgets/profile_edit_sheet.dart';
 import '../core/theme/app_theme.dart';
 
 class ProviderProfileScreen extends ConsumerWidget {
@@ -100,7 +102,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          currentUserAsync.value?.displayName ?? "Usta",
+                          currentUserAsync.value?.legalFullName ?? "Usta",
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textCream),
                         ),
                         SizedBox(height: 4.h),
@@ -112,12 +114,27 @@ class ProviderProfileScreen extends ConsumerWidget {
                     ),
                   ),
                   InkWell(
-                    onTap: () => _showEditProfileSheet(context, ref),
+                    onTap: () {
+                      final user = ref.read(currentUserModelProvider).value;
+                      if (user == null) return;
+                      showProfileEditSheet(
+                        context: context,
+                        ref: ref,
+                        user: user,
+                        title: 'Usta Bilgilerini Düzenle',
+                        showBio: true,
+                        showLocation: false,
+                      );
+                    },
                     child: const Icon(Icons.edit_outlined, color: AppTheme.textCream),
                   ),
                 ],
               ),
             ),
+
+            SizedBox(height: 20.h),
+
+            const AccountModeSwitcher(),
 
             SizedBox(height: 20.h),
 
@@ -376,165 +393,6 @@ class ProviderProfileScreen extends ConsumerWidget {
               ),
             ),
             const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppTheme.textCream),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // Profil Düzenleme Sheet'i
-  void _showEditProfileSheet(BuildContext context, WidgetRef ref) async {
-    final currentUserAsync = ref.read(currentUserModelProvider);
-    final user = currentUserAsync.value;
-    if (user == null) return;
-
-    final displayNameController = TextEditingController(text: user.displayName);
-    final phoneController = TextEditingController(text: user.phoneNumber);
-    final bioController = TextEditingController(text: user.bio);
-    final colorScheme = Theme.of(context).colorScheme;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-          left: 20,
-          right: 20,
-          top: 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Profili Düzenle",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: colorScheme.onSurface),
-            ),
-            SizedBox(height: 20.h),
-            TextField(
-              controller: displayNameController,
-              style: TextStyle(color: colorScheme.onSurface),
-              decoration: InputDecoration(
-                labelText: "Ad Soyad (İsim değiştirmek için)",
-                helperText: "Not: İsim değişikliği yılda 3 kez yapılabilir",
-                labelStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.75)),
-                helperStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.6)),
-                filled: true,
-                fillColor: colorScheme.surface,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: colorScheme.onSurface.withOpacity(0.25)),
-                ),
-                focusedBorder: const OutlineInputBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(12)),
-                  borderSide: BorderSide(color: AppTheme.accentMustard, width: 1.5),
-                ),
-              ),
-            ),
-            SizedBox(height: 16.h),
-            TextField(
-              style: TextStyle(color: colorScheme.onSurface),
-              decoration: InputDecoration(
-                labelText: "E-posta",
-                hintText: user.email,
-                enabled: false,
-                labelStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.7)),
-                hintStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.5)),
-                filled: true,
-                fillColor: colorScheme.surface,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-            SizedBox(height: 16.h),
-            TextField(
-              controller: phoneController,
-              style: TextStyle(color: colorScheme.onSurface),
-              decoration: InputDecoration(
-                labelText: "Telefon",
-                hintText: "+90 5XX XXX XX XX",
-                labelStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.7)),
-                hintStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.5)),
-                filled: true,
-                fillColor: colorScheme.surface,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: colorScheme.onSurface.withOpacity(0.25)),
-                ),
-                focusedBorder: const OutlineInputBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(12)),
-                  borderSide: BorderSide(color: AppTheme.accentMustard, width: 1.5),
-                ),
-              ),
-              keyboardType: TextInputType.phone,
-            ),
-            if (user.userType == 'provider') ...[
-              SizedBox(height: 16.h),
-              TextField(
-                controller: bioController,
-                maxLines: 3,
-                style: TextStyle(color: colorScheme.onSurface),
-                decoration: InputDecoration(
-                  labelText: "Biyografi",
-                  hintText: "Hakkınızda kısa bilgi...",
-                  labelStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.7)),
-                  hintStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.5)),
-                  filled: true,
-                  fillColor: colorScheme.surface,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: colorScheme.onSurface.withOpacity(0.25)),
-                  ),
-                  focusedBorder: const OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
-                    borderSide: BorderSide(color: AppTheme.accentMustard, width: 1.5),
-                  ),
-                ),
-              ),
-            ],
-            SizedBox(height: 20.h),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () async {
-                  try {
-                    final firestoreService = ref.read(firestoreServiceProvider);
-                    final updatedUser = user.copyWith(
-                      displayName: displayNameController.text.trim(),
-                      phoneNumber: phoneController.text.trim().isNotEmpty ? phoneController.text.trim() : null,
-                      bio: bioController.text.trim().isNotEmpty ? bioController.text.trim() : null,
-                      updatedAt: DateTime.now(),
-                    );
-                    await firestoreService.updateUser(updatedUser);
-                    
-                    ref.invalidate(currentUserModelProvider);
-                    
-                    if (context.mounted) {
-                      Navigator.pop(context);
-                      showThemedSnackBar(context, "Profil güncellendi!", type: FeedbackType.success);
-                    }
-                  } catch (e) {
-                    if (context.mounted) {
-                      showThemedSnackBar(context, "Profil güncellenirken hata oluştu: $e", type: FeedbackType.error);
-                    }
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colorScheme.primary,
-                  foregroundColor: colorScheme.onPrimary,
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: const Text("Değişiklikleri Kaydet"),
-              ),
-            ),
           ],
         ),
       ),

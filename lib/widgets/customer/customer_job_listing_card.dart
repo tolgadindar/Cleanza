@@ -6,6 +6,7 @@ import '../../core/jobs/job_media_resolver.dart';
 import '../../core/marketplace/customer_job_matcher.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/job_card.dart';
+import '../marketplace/job_status_chip.dart';
 import '../provider/job_media_thumbnail.dart';
 
 class CustomerJobListingCard extends StatelessWidget {
@@ -27,7 +28,6 @@ class CustomerJobListingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = _statusInfo(job);
     final canTrack = job.paymentStatus == PaymentStatus.odemeAlindi &&
         (job.status == JobStatus.active || job.status == JobStatus.inProgress);
 
@@ -72,7 +72,7 @@ class CustomerJobListingCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        _StatusChip(label: status.label, color: status.color),
+                        JobStatusChip(job: job, compact: true),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -147,48 +147,6 @@ class CustomerJobListingCard extends StatelessWidget {
     );
   }
 
-  _StatusView _statusInfo(JobCard job) {
-    switch (job.status) {
-      case JobStatus.pending:
-        return _StatusView('Teklif Bekliyor', AppTheme.accentMustard);
-      case JobStatus.active:
-        return _StatusView('Devam Ediyor', AppTheme.accentMustard);
-      case JobStatus.inProgress:
-        return _StatusView('İş Yapılıyor', AppTheme.accentMustard);
-      case JobStatus.completed:
-        return _StatusView('Tamamlandı', AppTheme.accentMustard);
-      case JobStatus.cancelled:
-        return _StatusView('İptal', AppTheme.secondaryGrey);
-    }
-  }
-}
-
-class _StatusView {
-  const _StatusView(this.label, this.color);
-  final String label;
-  final Color color;
-}
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700),
-      ),
-    );
-  }
 }
 
 class _JobThumbnail extends StatelessWidget {

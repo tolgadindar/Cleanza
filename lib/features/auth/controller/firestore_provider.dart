@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth_provider.dart';
 import '../../../models/staff_model.dart';
 import '../../../services/firestore_service.dart';
+import '../../../services/emergency_request_service.dart';
 import '../../../models/job_card.dart';
 import '../../../models/user_model.dart';
 import '../../../models/message_model.dart';
@@ -13,23 +14,30 @@ final firestoreServiceProvider = Provider<FirestoreService>((ref) {
   return FirestoreService();
 });
 
+final emergencyRequestServiceProvider = Provider<EmergencyRequestService>((ref) {
+  return EmergencyRequestService(ref.watch(firestoreServiceProvider));
+});
+
 // Jobs Provider - Bekleyen işler (usta için)
 final pendingJobsProvider = StreamProvider<List<JobCard>>((ref) {
   final firestoreService = ref.watch(firestoreServiceProvider);
-  return firestoreService.getPendingJobs();
+  final viewerUid = FirebaseAuth.instance.currentUser?.uid;
+  return firestoreService.getPendingJobs(viewerUid: viewerUid);
 });
 
 // Jobs Provider - Kategoriye göre
 final jobsByCategoryProvider =
     StreamProvider.family<List<JobCard>, String>((ref, category) {
   final firestoreService = ref.watch(firestoreServiceProvider);
-  return firestoreService.getJobsByCategory(category);
+  final viewerUid = FirebaseAuth.instance.currentUser?.uid;
+  return firestoreService.getJobsByCategory(category, viewerUid: viewerUid);
 });
 
 // Jobs Provider - Acil işler
 final urgentJobsProvider = StreamProvider<List<JobCard>>((ref) {
   final firestoreService = ref.watch(firestoreServiceProvider);
-  return firestoreService.getUrgentJobs();
+  final viewerUid = FirebaseAuth.instance.currentUser?.uid;
+  return firestoreService.getUrgentJobs(viewerUid: viewerUid);
 });
 
 // Customer Jobs Provider - Müşterinin işleri
@@ -50,7 +58,13 @@ final providerJobsProvider =
 final jobByIdProvider =
     FutureProvider.family<JobCard?, String>((ref, jobId) async {
   final firestoreService = ref.watch(firestoreServiceProvider);
-  return await firestoreService.getJobById(jobId);
+  final viewerUid = FirebaseAuth.instance.currentUser?.uid;
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  return firestoreService.getJobById(
+    jobId,
+    viewerUid: viewerUid,
+    isStaffViewer: staff != null,
+  );
 });
 
 // User Provider

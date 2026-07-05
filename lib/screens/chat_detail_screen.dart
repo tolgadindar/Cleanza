@@ -7,7 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../models/message_model.dart';
-import '../models/user_model.dart';
+import '../core/users/public_display_name.dart';
 import '../models/job_card.dart';
 import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
@@ -107,9 +107,14 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       final firestoreService = ref.read(firestoreServiceProvider);
       
       // Gönderen ve alıcı isimlerini al
-      final senderName = currentUser.displayName ?? 'Kullanıcı';
+      final senderModel = ref.read(currentUserModelProvider).value;
+      final senderName = senderModel?.abbreviatedPublicName ??
+          PublicDisplayName.fromLegacyDisplayName(currentUser.displayName);
       final receiverData = await ref.read(userByIdProvider(widget.receiverId).future);
-      final receiverName = receiverData?.displayName ?? widget.receiverName ?? 'Kullanıcı';
+      final receiverName = PublicDisplayName.forUser(
+            receiverData,
+            fallback: widget.receiverName ?? PublicDisplayName.providerFallback,
+          );
       
       await firestoreService.sendMessage(
         senderId: currentUser.uid,
@@ -321,14 +326,20 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                         await FirebaseFirestore.instance.collection('jobs').doc(jobId).set(newJob.toMap());
                         
                         // 2. Chat üzerinden teklif mesajı at
-                        final senderName = currentUser.displayName ?? 'Kullanıcı';
+                        final senderModel = ref.read(currentUserModelProvider).value;
+                        final senderName = senderModel?.abbreviatedPublicName ??
+                            PublicDisplayName.fromLegacyDisplayName(currentUser.displayName);
+                        final receiverPublicName = PublicDisplayName.forUser(
+                          await ref.read(userByIdProvider(widget.receiverId).future),
+                          fallback: widget.receiverName ?? PublicDisplayName.providerFallback,
+                        );
                         await firestoreService.sendMessage(
                           senderId: currentUser.uid,
                           receiverId: widget.receiverId,
                           text: "📋 **Özel Teklif:** ${descController.text}\n💰 Bütçe: ${budgetController.text} TL\n📅 Tarih: ${selectedDate!.day}/${selectedDate!.month}/${selectedDate!.year}",
                           jobId: jobId,
                           senderName: senderName,
-                          receiverName: widget.receiverName,
+                          receiverName: receiverPublicName,
                         );
 
                         showThemedSnackBar(context, "Teklif gönderildi!", type: FeedbackType.success);
@@ -402,7 +413,12 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
           ),
         ],
         title: receiverAsync.when(
-          data: (receiver) => Row(
+          data: (receiver) {
+            final receiverPublicName = PublicDisplayName.forUser(
+              receiver,
+              fallback: widget.receiverName ?? PublicDisplayName.providerFallback,
+            );
+            return Row(
             children: [
               CircleAvatar(
                 backgroundColor: AppTheme.surfaceOlive,
@@ -411,7 +427,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                     : null,
                 child: receiver?.photoUrl == null
                     ? Text(
-                        (receiver?.displayName ?? widget.receiverName ?? 'U')[0],
+                        receiverPublicName.isNotEmpty ? receiverPublicName[0] : 'U',
                         style: const TextStyle(color: AppTheme.textCream),
                       )
                     : null,
@@ -421,14 +437,15 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    receiver?.displayName ?? widget.receiverName ?? 'Kullanıcı',
+                    receiverPublicName,
                     style: const TextStyle(color: AppTheme.textCream, fontSize: 16),
                   ),
                   const Text("Çevrimiçi", style: TextStyle(color: Colors.green, fontSize: 12)),
                 ],
               ),
             ],
-          ),
+          );
+          },
           loading: () => Row(
             children: [
               CircleAvatar(

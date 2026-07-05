@@ -1,3 +1,5 @@
+import '../locality/locality_service.dart';
+
 class TrustValidation {
   TrustValidation._();
 
@@ -73,14 +75,14 @@ class TrustValidation {
     final d = district?.trim() ?? '';
     final a = fullAddress?.trim() ?? '';
 
-    if (c.isEmpty || d.isEmpty) {
-      return 'Gerçek hizmet adresi zorunludur.';
+    if (c.isEmpty || c.length < 2) {
+      return 'Lütfen il seçin.';
     }
-    if (c.length < 2 || d.length < 2) {
-      return 'Gerçek hizmet adresi zorunludur.';
+    if (d.isEmpty || d.length < 2) {
+      return 'Lütfen ilçe seçin.';
     }
     if (a.length < 10) {
-      return 'Gerçek hizmet adresi zorunludur.';
+      return 'Lütfen açık adres girin.';
     }
     if (_looksLikePlaceholder(a) || _looksLikePlaceholder(c) || _looksLikePlaceholder(d)) {
       return 'Gerçek hizmet adresi zorunludur.';
@@ -145,6 +147,7 @@ class TrustValidation {
     required String? district,
     required String? fullAddress,
     required String? description,
+    String? neighborhood,
     int? mediaCount,
   }) {
     if (customerId == null || customerId.trim().isEmpty) {
@@ -155,16 +158,18 @@ class TrustValidation {
     final serviceTypeError = validateServiceType(serviceType);
     if (serviceTypeError != null) return serviceTypeError;
 
-    final c = city?.trim() ?? '';
-    final d = district?.trim() ?? '';
-    if (c.length < 2 || d.length < 2) {
-      return 'İl ve ilçe seçmeden devam edemezsin.';
-    }
+    final localityError = LocalityService.validate(
+      city: city,
+      district: district,
+      neighborhood: neighborhood,
+    );
+    if (localityError != null) return localityError;
 
     final addressError = validateServiceAddress(
-      city: c,
-      district: d,
+      city: city,
+      district: district,
       fullAddress: fullAddress,
+      neighborhood: neighborhood,
     );
     if (addressError != null) return addressError;
 
@@ -218,14 +223,17 @@ class TrustValidation {
     required String? fullAddress,
     String? category,
     String? description,
+    bool requirePhoneVerified = true,
   }) {
     if (email == null || email.trim().isEmpty) {
       return 'Bu işlem için müşteri hesabı gerekir.';
     }
-    final phoneError = validateTurkishPhone(phoneNumber);
-    if (phoneError != null) return phoneError;
-    if (!phoneVerified) {
-      return 'Telefon doğrulaması zorunludur.';
+    if (requirePhoneVerified) {
+      final phoneError = validateTurkishPhone(phoneNumber);
+      if (phoneError != null) return phoneError;
+      if (!phoneVerified) {
+        return 'Telefon doğrulaması zorunludur.';
+      }
     }
     final categoryError = validateJobCategory(category);
     if (categoryError != null) return categoryError;

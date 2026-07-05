@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import '../../models/job_card.dart';
 import '../../models/user_model.dart';
 import '../../utils/turkish_cities.dart';
+import 'job_kind.dart';
+import 'job_status_mapper.dart';
 
 /// Result of provider ↔ job visibility check.
 class ProviderJobMatchResult {
@@ -22,6 +24,8 @@ class ProviderJobMatcher {
     'open',
     'pending',
     'waiting_offers',
+    'offer_received',
+    'offer_submitted',
     'pending_offers',
     'published',
   };
@@ -74,6 +78,10 @@ class ProviderJobMatcher {
 
     if (!job.isOpenForOffers) {
       return 'job not open (status=${job.firestoreStatus}, offerStatus=${job.offerStatus})';
+    }
+
+    if (job.firestoreStatus == JobStatusValue.pendingPhoneVerification) {
+      return 'pending_phone_verification';
     }
 
     if (!isWithinListingWindow(job)) {
@@ -135,6 +143,9 @@ class ProviderJobMatcher {
         if (kDebugMode) {
           debugPrint('[ProviderFeed] jobId=${job.id} createdAt=$listingDate ageDays=$ageDays hiddenReason=older_than_7_days');
         }
+        continue;
+      }
+      if (JobStatusMapper.isTerminal(job.firestoreStatus, job: job)) {
         continue;
       }
       if (!job.isOpenForOffers || !isOpenJobStatus(job.firestoreStatus)) {
@@ -354,7 +365,7 @@ class ProviderJobMatcher {
   }
 
   static bool _isEmergencyJob(JobCard job) {
-    return job.isUrgent || job.urgency == JobUrgency.hemen;
+    return JobKind.isEmergency(job);
   }
 
   static bool _isDiscoveryJob(JobCard job) {

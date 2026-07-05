@@ -79,6 +79,7 @@ flutter:
   # Resim ve ikon dosyalarini tanimladigimiz yer:
   assets:
     - assets/images/
+    - assets/data/tr_localities.json
     - .env.dev
     - .env.prod
 

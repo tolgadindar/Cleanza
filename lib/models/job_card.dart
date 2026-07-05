@@ -1,6 +1,8 @@
 import '../core/jobs/job_display_formatter.dart';
 import '../core/jobs/job_media_display_item.dart';
 import '../core/jobs/job_media_resolver.dart';
+import '../core/marketplace/job_address_privacy.dart';
+import '../core/marketplace/job_status_mapper.dart';
 
 enum JobStatus {
   pending, // Beklemede (müşteri oluşturdu, teklif bekliyor)
@@ -56,6 +58,7 @@ class JobCard {
   final String id;
   final String customerId; // İşi oluşturan müşteri ID
   final String? customerName;
+  final String? customerPublicName;
   final String? providerId; // İşi alan usta ID (henüz seçilmediyse null)
   final String title;
   final String description;
@@ -116,11 +119,23 @@ class JobCard {
   final String offerStatus;
   final bool addressHiddenUntilPayment;
   final String firestoreStatus;
+  final String? locationText;
+  final String? publicLocationText;
+  final String? privateLocation;
+  final bool addressLocked;
+  final bool fullAddressHidden;
+  final String? acceptedProviderId;
+  final String? acceptedOfferId;
+  final int offerCount;
+  final int? etaMinutes;
+  final DateTime? lastStatusAt;
+  final Map<String, dynamic>? providerLocation;
 
   JobCard({
     required this.id,
     required this.customerId,
     this.customerName,
+    this.customerPublicName,
     this.providerId,
     required this.title,
     required this.description,
@@ -181,15 +196,47 @@ class JobCard {
     this.offerStatus = JobOfferStatus.waitingOffers,
     this.addressHiddenUntilPayment = true,
     this.firestoreStatus = 'pending',
+    this.locationText,
+    this.publicLocationText,
+    this.privateLocation,
+    this.addressLocked = true,
+    this.fullAddressHidden = true,
+    this.acceptedProviderId,
+    this.acceptedOfferId,
+    this.offerCount = 0,
+    this.etaMinutes,
+    this.lastStatusAt,
+    this.providerLocation,
   });
 
   static JobStatus parseJobStatus(String? raw) {
     final normalized = raw?.trim().toLowerCase();
     if (normalized == 'open' ||
         normalized == 'waiting_offers' ||
+        normalized == 'offer_received' ||
+        normalized == 'offer_submitted' ||
         normalized == 'pending_offers' ||
-        normalized == 'published') {
+        normalized == 'published' ||
+        normalized == 'waiting_provider') {
       return JobStatus.pending;
+    }
+    if (normalized == 'payment_pending' ||
+        normalized == 'offer_accepted' ||
+        normalized == 'provider_on_the_way') {
+      return JobStatus.active;
+    }
+    if (normalized == 'work_started' ||
+        normalized == 'work_completed' ||
+        normalized == 'otp_pending' ||
+        normalized == 'work_completed_waiting_otp' ||
+        normalized == 'otp_confirmed') {
+      return JobStatus.inProgress;
+    }
+    if (normalized == 'completed') {
+      return JobStatus.completed;
+    }
+    if (normalized == 'cancelled' || normalized == 'expired') {
+      return JobStatus.cancelled;
     }
     return JobStatus.values.firstWhere(
       (e) => e.name == raw,
@@ -213,13 +260,21 @@ class JobCard {
     return normalized == 'open' ||
         normalized == 'pending' ||
         normalized == 'waiting_offers' ||
+        normalized == 'offer_received' ||
+        normalized == 'offer_submitted' ||
+        normalized == 'waiting_provider' ||
         normalized == 'pending_offers' ||
         normalized == 'published';
   }
 
   static PaymentStatus _parsePaymentStatus(String? raw) {
     if (raw == 'not_paid') return PaymentStatus.odemeAlinmadi;
-    if (raw == 'paid' || raw == 'odemeAlindi') return PaymentStatus.odemeAlindi;
+    if (raw == 'paid' ||
+        raw == 'odemeAlindi' ||
+        raw == 'authorized' ||
+        raw == 'succeeded') {
+      return PaymentStatus.odemeAlindi;
+    }
     return PaymentStatus.values.firstWhere(
       (e) => e.name == raw,
       orElse: () => PaymentStatus.odemeAlinmadi,
@@ -280,12 +335,26 @@ class JobCard {
     };
   }
 
+  static DateTime? _readDate(dynamic value) {
+    if (value == null) return null;
+    if (value is DateTime) return value;
+    try {
+      final converted = (value as dynamic).toDate();
+      if (converted is DateTime) return converted;
+    } catch (_) {}
+    return null;
+  }
+
   // Firestore'dan veri okurken kullanılır
-  factory JobCard.fromMap(Map<String, dynamic> map) {
+  factory JobCard.fromMap(
+    Map<String, dynamic> map, {
+    bool allowLocationAsFullAddress = true,
+  }) {
     return JobCard(
       id: map['id'] ?? '',
       customerId: map['customerId'] ?? '',
       customerName: map['customerName'],
+      customerPublicName: map['customerPublicName'] as String? ?? map['customerName'] as String?,
       providerId: map['providerId'],
       title: map['title'] ?? '',
       description: map['description'] ?? '',
@@ -315,10 +384,12 @@ class JobCard {
         (e) => e.toString() == 'JobType.${map['jobType']}',
         orElse: () => JobType.ariza,
       ),
-      urgency: JobUrgency.values.firstWhere(
-        (e) => e.toString() == 'JobUrgency.${map['urgency']}',
-        orElse: () => JobUrgency.planli,
-      ),
+      urgency: map['urgency'] == 'emergency'
+          ? JobUrgency.hemen
+          : JobUrgency.values.firstWhere(
+              (e) => e.toString() == 'JobUrgency.${map['urgency']}',
+              orElse: () => JobUrgency.planli,
+            ),
       materialStatus: MaterialStatus.values.firstWhere(
         (e) => e.toString() == 'MaterialStatus.${map['materialStatus']}',
         orElse: () => MaterialStatus.malzemesiz,
@@ -334,7 +405,8 @@ class JobCard {
       paymentStatus: _parsePaymentStatus(map['paymentStatus'] as String?),
       riskTags: map['riskTags'] != null ? List<String>.from(map['riskTags']) : <String>[],
       location: map['location'] ?? '',
-      fullAddress: map['fullAddress'] ?? map['location'],
+      fullAddress: map['fullAddress'] ??
+          (allowLocationAsFullAddress ? map['location'] : null),
       customerPhone: map['customerPhone'],
       city: map['city'],
       district: map['district'],
@@ -354,10 +426,10 @@ class JobCard {
       impersonatedProviderId: map['impersonatedProviderId'],
       isProject: map['isProject'] as bool? ?? false,
       requiredCrew: (map['requiredCrew'] as num?)?.toInt(),
-      createdAt: map['createdAt']?.toDate() ?? DateTime.now(),
-      updatedAt: map['updatedAt']?.toDate(),
-      scheduledDate: map['scheduledDate']?.toDate(),
-      completedDate: map['completedDate']?.toDate(),
+      createdAt: _readDate(map['createdAt']) ?? DateTime.now(),
+      updatedAt: _readDate(map['updatedAt']),
+      scheduledDate: _readDate(map['scheduledDate']),
+      completedDate: _readDate(map['completedDate']),
       imageUrls: _parseStringList(map['imageUrls']),
       media: _parseMediaFromMap(map),
       mediaCount: (map['mediaCount'] as num?)?.toInt(),
@@ -369,6 +441,19 @@ class JobCard {
       offerStatus: map['offerStatus'] as String? ?? JobOfferStatus.waitingOffers,
       addressHiddenUntilPayment: map['addressHiddenUntilPayment'] as bool? ?? true,
       firestoreStatus: map['status']?.toString() ?? 'pending',
+      locationText: map['locationText'] as String?,
+      publicLocationText: map['publicLocationText'] as String?,
+      privateLocation: map['privateLocation'] as String?,
+      addressLocked: map['addressLocked'] as bool? ?? map['addressHiddenUntilPayment'] as bool? ?? true,
+      fullAddressHidden: map['fullAddressHidden'] as bool? ?? true,
+      acceptedProviderId: map['acceptedProviderId'] as String?,
+      acceptedOfferId: map['acceptedOfferId'] as String?,
+      offerCount: (map['offerCount'] as num?)?.toInt() ?? 0,
+      etaMinutes: (map['etaMinutes'] as num?)?.toInt(),
+      lastStatusAt: _readDate(map['lastStatusAt']),
+      providerLocation: map['providerLocation'] is Map
+          ? Map<String, dynamic>.from(map['providerLocation'] as Map)
+          : null,
     );
   }
 
@@ -378,6 +463,7 @@ class JobCard {
       'id': id,
       'customerId': customerId,
       if (customerName != null) 'customerName': customerName,
+      if (customerPublicName != null) 'customerPublicName': customerPublicName,
       'providerId': providerId,
       'title': title,
       'description': description,
@@ -437,6 +523,17 @@ class JobCard {
       'discoveryData': discoveryData,
       'offerStatus': offerStatus,
       'addressHiddenUntilPayment': addressHiddenUntilPayment,
+      if (locationText != null) 'locationText': locationText,
+      if (publicLocationText != null) 'publicLocationText': publicLocationText,
+      if (privateLocation != null) 'privateLocation': privateLocation,
+      'addressLocked': addressLocked,
+      'fullAddressHidden': fullAddressHidden,
+      if (acceptedProviderId != null) 'acceptedProviderId': acceptedProviderId,
+      if (acceptedOfferId != null) 'acceptedOfferId': acceptedOfferId,
+      'offerCount': offerCount,
+      if (etaMinutes != null) 'etaMinutes': etaMinutes,
+      if (lastStatusAt != null) 'lastStatusAt': lastStatusAt,
+      if (providerLocation != null) 'providerLocation': providerLocation,
     };
   }
 
@@ -445,6 +542,7 @@ class JobCard {
     String? id,
     String? customerId,
     String? customerName,
+    String? customerPublicName,
     String? providerId,
     String? title,
     String? description,
@@ -504,11 +602,24 @@ class JobCard {
     Map<String, dynamic>? discoveryData,
     String? offerStatus,
     bool? addressHiddenUntilPayment,
+    String? firestoreStatus,
+    String? locationText,
+    String? publicLocationText,
+    String? privateLocation,
+    bool? addressLocked,
+    bool? fullAddressHidden,
+    String? acceptedProviderId,
+    String? acceptedOfferId,
+    int? offerCount,
+    int? etaMinutes,
+    DateTime? lastStatusAt,
+    Map<String, dynamic>? providerLocation,
   }) {
     return JobCard(
       id: id ?? this.id,
       customerId: customerId ?? this.customerId,
       customerName: customerName ?? this.customerName,
+      customerPublicName: customerPublicName ?? this.customerPublicName,
       providerId: providerId ?? this.providerId,
       title: title ?? this.title,
       description: description ?? this.description,
@@ -569,6 +680,18 @@ class JobCard {
       offerStatus: offerStatus ?? this.offerStatus,
       addressHiddenUntilPayment:
           addressHiddenUntilPayment ?? this.addressHiddenUntilPayment,
+      firestoreStatus: firestoreStatus ?? this.firestoreStatus,
+      locationText: locationText ?? this.locationText,
+      publicLocationText: publicLocationText ?? this.publicLocationText,
+      privateLocation: privateLocation ?? this.privateLocation,
+      addressLocked: addressLocked ?? this.addressLocked,
+      fullAddressHidden: fullAddressHidden ?? this.fullAddressHidden,
+      acceptedProviderId: acceptedProviderId ?? this.acceptedProviderId,
+      acceptedOfferId: acceptedOfferId ?? this.acceptedOfferId,
+      offerCount: offerCount ?? this.offerCount,
+      etaMinutes: etaMinutes ?? this.etaMinutes,
+      lastStatusAt: lastStatusAt ?? this.lastStatusAt,
+      providerLocation: providerLocation ?? this.providerLocation,
     );
   }
 
@@ -592,21 +715,13 @@ class JobCard {
   bool get isCompleted => status == JobStatus.completed;
 
   /// Firestore open statuses accept offers until assigned/closed.
-  bool get isOpenForOffers =>
-      isOpenFirestoreStatus(firestoreStatus) &&
-      (providerId == null || providerId!.trim().isEmpty) &&
-      offerStatus != JobOfferStatus.closed &&
-      offerStatus != JobOfferStatus.offerAccepted;
+  bool get isOpenForOffers => JobStatusMapper.isOpenForOffersJob(this);
 
-  String providerVisibleLocation({required bool revealFullAddress}) {
-    if (!revealFullAddress && addressHiddenUntilPayment) {
-      final area = [neighborhood, district, city]
-          .whereType<String>()
-          .where((part) => part.trim().isNotEmpty)
-          .join(', ');
-      return area.isNotEmpty ? area : 'Bölge bilgisi';
+  String providerVisibleLocation({required bool revealFullAddress, String? viewerUid}) {
+    if (viewerUid != null) {
+      return JobAddressPrivacy.providerLocationLabel(this, viewerUid: viewerUid);
     }
-    return fullAddress ?? location;
+    return JobAddressPrivacy.providerLockedLocationLabel(this);
   }
 
   String get displayServiceType => serviceType ?? subCategory ?? category;
@@ -642,7 +757,7 @@ class JobCard {
 
   bool get hasResolvedMedia => hasMedia || resolvedMediaCount > 0;
 
-  List<String> providerIntakeSummaryLines() {
+  List<String> providerIntakeSummaryLines({String? viewerUid}) {
     final lines = <String>[
       'Hizmet: ${JobDisplayFormatter.formatServiceLine(this)}',
     ];
@@ -652,7 +767,7 @@ class JobCard {
     if (preferredTimeRange != null) {
       lines.add('Saat: ${JobDisplayFormatter.formatTimePreference(preferredTimeRange)}');
     }
-    final area = JobDisplayFormatter.formatLocationSummary(this);
+    final area = JobDisplayFormatter.formatLocationSummary(this, viewerUid: viewerUid);
     if (area.isNotEmpty) lines.add('Konum: $area');
     if (hasResolvedMedia) lines.add('${resolvedMediaCount} foto/video');
     lines.add('Durum: ${JobDisplayFormatter.formatOfferStatus(offerStatus)}');

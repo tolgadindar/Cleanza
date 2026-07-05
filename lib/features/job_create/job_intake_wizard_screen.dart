@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -8,11 +11,11 @@ import '../../core/theme/app_theme.dart';
 import '../../core/trust/trust_validation.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../../features/auth/controller/firestore_provider.dart';
-import '../../screens/home_screen.dart';
+import '../../screens/job_detail_screen.dart';
 import '../../utils/feedback_utils.dart';
-import '../../core/utils/safe_dropdown.dart';
-import '../../utils/turkish_cities.dart';
+import '../../widgets/marketplace/structured_address_fields.dart';
 import '../../widgets/phone_verification_gate.dart';
+import '../../widgets/profile_edit_sheet.dart';
 import 'job_intake_config.dart';
 import 'job_intake_state.dart';
 import 'models/job_intake_models.dart';
@@ -33,10 +36,10 @@ class JobIntakeWizardScreen extends ConsumerStatefulWidget {
 class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   late JobIntakeState _state;
   bool _isSubmitting = false;
+  bool _isCheckingSubmit = false;
   bool _mediaValid = false;
   double? _uploadProgress;
   final _descriptionController = TextEditingController();
-  final _addressController = TextEditingController();
   final _floorController = TextEditingController();
 
   static const _urgencyOptions = [
@@ -76,13 +79,8 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     _state = JobIntakeState(categoryConfig: config);
     final user = ref.read(currentUserModelProvider).value;
     if (user != null) {
-      _addressController.text = user.address ?? '';
-      final location = TurkishCities.normalizeLocationPair(
-        city: user.city,
-        district: user.district,
-      );
-      _state.city = location.city;
-      _state.district = location.district;
+      _state.city = user.city;
+      _state.district = user.district;
       _state.fullAddress = user.address;
     }
     _logDebug();
@@ -91,7 +89,6 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   @override
   void dispose() {
     _descriptionController.dispose();
-    _addressController.dispose();
     _floorController.dispose();
     super.dispose();
   }
@@ -140,23 +137,44 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
             CustomerFlowBottomBar(
               backgroundColor: AppTheme.surfaceOlive,
               child: step.kind == WizardStepKind.summary
-                  ? SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: (_isSubmitting || !_mediaValid) ? null : _submitJob,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.accentMustard,
-                          foregroundColor: Colors.black,
-                          minimumSize: const Size(double.infinity, 44),
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_previewSubmitError() != null) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              _previewSubmitError()!,
+                              style: TextStyle(
+                                color: Colors.red.shade200,
+                                fontSize: 12,
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                        ],
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: (_isSubmitting || _isCheckingSubmit)
+                                ? null
+                                : _onCreateJobPressed,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.accentMustard,
+                              foregroundColor: Colors.black,
+                              minimumSize: const Size(double.infinity, 44),
+                            ),
+                            child: (_isSubmitting || _isCheckingSubmit)
+                                ? const SizedBox(
+                                    height: 18,
+                                    width: 18,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Text('İş Talebini Oluştur'),
+                          ),
                         ),
-                        child: _isSubmitting
-                            ? const SizedBox(
-                                height: 18,
-                                width: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text('İş Talebini Oluştur'),
-                      ),
+                      ],
                     )
                   : CustomerFlowNavButtons(
                       primaryColor: AppTheme.accentMustard,
@@ -252,24 +270,12 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
           },
         );
       case WizardStepKind.locationAddress:
-        return Column(
-          children: [
-            _dropdownCity(),
-            const SizedBox(height: 12),
-            _dropdownDistrict(),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _addressController,
-              maxLines: 2,
-              style: const TextStyle(color: AppTheme.textCream),
-              decoration: const InputDecoration(
-                labelText: 'Açık adres',
-                filled: true,
-                fillColor: AppTheme.surfaceOlive,
-              ),
-              onChanged: (v) => _state.fullAddress = v,
-            ),
-          ],
+        return StructuredAddressFields(
+          initialCity: _state.city,
+          initialDistrict: _state.district,
+          initialNeighborhood: _state.neighborhood,
+          initialFullAddress: _state.fullAddress,
+          onChanged: _onAddressSelectionChanged,
         );
       case WizardStepKind.locationSite:
         return Column(
@@ -404,39 +410,17 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     );
   }
 
-  Widget _dropdownCity() {
-    return SafeDropdownButtonFormField(
-      name: 'job-intake-city',
-      value: _state.city,
-      normalizeAsCity: true,
-      decoration: const InputDecoration(labelText: 'İl', filled: true),
-      dropdownColor: AppTheme.surfaceOlive,
-      style: const TextStyle(color: AppTheme.textCream),
-      items: TurkishCities.allCities,
-      onChanged: (city) => setState(() {
-        _state.city = city;
-        final districts = TurkishCities.districtsForCity(city);
-        _state.district = districts.isNotEmpty ? districts.first : null;
-      }),
-    );
-  }
-
-  Widget _dropdownDistrict() {
-    final districts = TurkishCities.districtsForCity(_state.city);
-    return SafeDropdownButtonFormField(
-      name: 'job-intake-district',
-      value: _state.district,
-      cityForDistrict: _state.city,
-      decoration: const InputDecoration(labelText: 'İlçe', filled: true),
-      dropdownColor: AppTheme.surfaceOlive,
-      style: const TextStyle(color: AppTheme.textCream),
-      items: districts,
-      onChanged: _state.city == null ? null : (d) => setState(() => _state.district = d),
-    );
+  void _onAddressSelectionChanged(StructuredAddressSelection selection) {
+    final normalized = selection.normalized();
+    setState(() {
+      _state.city = normalized.city;
+      _state.district = normalized.district;
+      _state.neighborhood = normalized.neighborhood;
+      _state.fullAddress = normalized.fullAddress;
+    });
   }
 
   void _syncControllers() {
-    _state.fullAddress = _addressController.text.trim();
     _state.floor = _floorController.text.trim();
     _state.description = _descriptionController.text.trim();
   }
@@ -477,37 +461,115 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       return TrustValidation.validateServiceAddress(
         city: _state.city,
         district: _state.district,
+        neighborhood: _state.neighborhood,
         fullAddress: _state.fullAddress,
       );
     }
     return null;
   }
 
-  Future<void> _submitJob() async {
+  String? _previewSubmitError() {
+    if (!_state.isSummaryStep) return null;
     _syncControllers();
+    return _state.validateForSubmit();
+  }
+
+  void _showSubmitError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFFC62828),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 5),
+          content: Text(
+            message,
+            style: const TextStyle(
+              color: AppTheme.textCream,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+  }
+
+  void _onCreateJobPressed() {
+    if (_isSubmitting || _isCheckingSubmit) return;
+    debugPrint('JOB_CREATE_BUTTON_TAPPED');
+    unawaited(_submitJob());
+  }
+
+  String _formatSubmitFailure(Object error) {
+    if (error is JobMediaUploadException) {
+      return error.displayMessage.isNotEmpty
+          ? error.displayMessage
+          : 'Fotoğraf/video yüklenemedi. Lütfen tekrar deneyin.';
+    }
+    final raw = error.toString().replaceFirst('Exception: ', '').trim();
+    if (raw.startsWith('İş talebi oluşturulamadı:')) return raw;
+    if (raw.isEmpty) {
+      return 'İş talebi oluşturulamadı: Bilinmeyen hata';
+    }
+    return 'İş talebi oluşturulamadı: $raw';
+  }
+
+  void _logSubmitContext({String? validationError, Map<String, dynamic>? payloadKeys}) {
     final user = ref.read(currentUserModelProvider).value;
+    final authUser = FirebaseAuth.instance.currentUser;
+    final snapshot = _state.submitDebugSnapshot();
+    debugPrint('[JOB_CREATE] category=${snapshot['category']}');
+    debugPrint('[JOB_CREATE] serviceType=${snapshot['serviceType']}');
+    debugPrint('[JOB_CREATE] city=${snapshot['city']}');
+    debugPrint('[JOB_CREATE] district=${snapshot['district']}');
+    debugPrint('[JOB_CREATE] neighborhood=${snapshot['neighborhood']}');
+    debugPrint(
+      '[JOB_CREATE] fullAddressExists=${snapshot['fullAddressExists']}',
+    );
+    debugPrint('[JOB_CREATE] mediaCount=${snapshot['mediaCount']}');
+    debugPrint('[JOB_CREATE] uid=${user?.uid ?? authUser?.uid}');
+    debugPrint('[JOB_CREATE] email=${user?.email ?? authUser?.email}');
+    if (payloadKeys != null) {
+      debugPrint('[JOB_CREATE] payload keys=${payloadKeys.keys.toList()}');
+    }
+    if (validationError != null) {
+      debugPrint('[JOB_CREATE] validationError=$validationError');
+    }
+  }
+
+  Future<void> _submitJob() async {
+    if (_isSubmitting || _isCheckingSubmit) return;
+
+    _syncControllers();
+    debugPrint('JOB_CREATE_BUTTON_TAPPED');
+    _logSubmitContext();
+
+    final authUser = FirebaseAuth.instance.currentUser;
+    final user = ref.read(currentUserModelProvider).value;
+    if (authUser == null) {
+      _showSubmitError('İş talebi oluşturulamadı: Oturum açmanız gerekiyor.');
+      return;
+    }
     if (user == null) {
-      showThemedSnackBar(context, 'Bu işlem için müşteri hesabı gerekir.', type: FeedbackType.error);
+      _showSubmitError('İş talebi oluşturulamadı: Müşteri profili yüklenemedi.');
       return;
     }
 
-    final phoneOk = await requireVerifiedPhoneBefore(context: context, ref: ref, user: user);
-    if (!phoneOk || !mounted) {
-      if (mounted && !phoneOk) {
-        showThemedSnackBar(
-          context,
-          'Telefon doğrulaması tamamlanmadan iş talebi oluşturamazsın.',
-          type: FeedbackType.error,
-        );
-      }
+    final validationError = _state.validateForSubmit();
+    if (validationError != null) {
+      _logSubmitContext(validationError: validationError);
+      _showSubmitError(validationError);
       return;
     }
 
-    for (final step in _state.steps) {
-      if (step.kind == WizardStepKind.summary) continue;
-      final error = _state.validateStep(step);
-      if (error != null) {
-        showThemedSnackBar(context, error, type: FeedbackType.error);
+    if (!user.isProfileComplete) {
+      final completed = await ensureProfileCompleteForJobCreate(
+        context: context,
+        ref: ref,
+        user: user,
+      );
+      if (!completed || !mounted) {
+        _showSubmitError('Devam etmek için ad ve soyad bilgilerinizi tamamlayın.');
         return;
       }
     }
@@ -518,11 +580,17 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     });
 
     try {
-      final phone = TrustValidation.normalizeTurkishPhone(user.phoneNumber);
-      final jobId = await ref.read(firestoreServiceProvider).createJobWithMedia(
+      final refreshedUser = ref.read(currentUserModelProvider).value ?? user;
+      final phone = TrustValidation.normalizeTurkishPhone(
+        refreshedUser.phoneNumber ?? authUser.phoneNumber,
+      );
+      debugPrint('[JOB_CREATE] Firestore create started');
+      _logSubmitContext(payloadKeys: _state.submitDebugSnapshot());
+
+      final result = await ref.read(firestoreServiceProvider).createJobWithMedia(
             intakeState: _state,
-            customerId: user.uid,
-            customerName: user.displayName ?? user.email,
+            customerId: refreshedUser.uid,
+            customerName: refreshedUser.abbreviatedPublicName,
             customerPhone: phone,
             onUploadProgress: (progress) {
               if (mounted) setState(() => _uploadProgress = progress);
@@ -530,28 +598,86 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
           );
 
       if (!mounted) return;
-      showThemedSnackBar(context, 'İş talebi oluşturuldu.', type: FeedbackType.success);
-      Navigator.pushAndRemoveUntil(
+      debugPrint('[JOB_CREATE] Firestore create success jobId=${result.jobId}');
+
+      if (result.needsPhoneVerification) {
+        debugPrint('JOB_CREATE_REQUIRES_PHONE_VERIFICATION jobId=${result.jobId}');
+        setState(() => _isCheckingSubmit = true);
+        var phoneOk = false;
+        try {
+          phoneOk = await requireVerifiedPhoneBefore(
+            context: context,
+            ref: ref,
+            user: refreshedUser,
+            debugPrefix: 'JOB_CREATE',
+            explanation:
+                'İş talebinizi yayınlamak için telefon numaranızı doğrulayın.',
+          );
+        } catch (e, st) {
+          debugPrint('[JOB_CREATE] phone verification error: $e\n$st');
+          if (mounted) {
+            _showSubmitError(_formatSubmitFailure(e));
+          }
+          return;
+        } finally {
+          if (mounted) setState(() => _isCheckingSubmit = false);
+        }
+
+        if (!phoneOk || !mounted) {
+          if (mounted) {
+            _showSubmitError(
+              'Telefon doğrulaması tamamlanmadan iş talebiniz yayınlanamaz.',
+            );
+          }
+          return;
+        }
+
+        try {
+          await ref.read(firestoreServiceProvider).publishJobAfterPhoneVerification(
+                result.jobId,
+              );
+        } catch (e, st) {
+          debugPrint('JOB_PUBLISH_FAILED jobId=${result.jobId} error=$e\n$st');
+          if (mounted) {
+            _showSubmitError(_formatSubmitFailure(e));
+          }
+          return;
+        }
+      }
+
+      ref.invalidate(currentUserModelProvider);
+      showThemedSnackBar(
         context,
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
-        (_) => false,
+        'İş talebiniz başarıyla oluşturuldu.',
+        type: FeedbackType.success,
       );
-      debugPrint('[JobCreateUI] created jobId=$jobId');
-    } on JobMediaUploadException catch (e) {
+      Navigator.of(context).pop();
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: result.jobId)),
+      );
+    } on JobMediaUploadException catch (e, st) {
+      debugPrint('[JOB_CREATE] Firestore create failed: $e\n$st');
       if (mounted) {
-        var message = e.displayMessage;
+        var message = _formatSubmitFailure(e);
         if (kDebugMode && e.isQuotaExceeded) {
           final bucket = Firebase.app().options.storageBucket ?? 'unknown';
-          message = '$message\n${JobMediaStorageErrors.quotaDebugMessage(bucket)}';
+          message =
+              '$message\n${JobMediaStorageErrors.quotaDebugMessage(bucket)}';
         }
-        showThemedSnackBar(context, message, type: FeedbackType.error);
+        _showSubmitError(message);
       }
-    } catch (e) {
+    } on FirebaseException catch (e, st) {
+      debugPrint('[JOB_CREATE] Firestore create failed: ${e.code} ${e.message}\n$st');
       if (mounted) {
-        final message = e is Exception
-            ? e.toString().replaceFirst('Exception: ', '')
-            : 'İş talebi oluşturulamadı. Lütfen tekrar dene.';
-        showThemedSnackBar(context, message, type: FeedbackType.error);
+        _showSubmitError(
+          'İş talebi oluşturulamadı: ${e.message ?? e.code}',
+        );
+      }
+    } catch (e, st) {
+      debugPrint('[JOB_CREATE] Firestore create failed: $e\n$st');
+      if (mounted) {
+        _showSubmitError(_formatSubmitFailure(e));
       }
     } finally {
       if (mounted) {

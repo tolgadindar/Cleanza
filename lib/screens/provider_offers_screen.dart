@@ -8,6 +8,7 @@ import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
 import '../models/user_model.dart';
 import 'chat_detail_screen.dart';
+import '../core/jobs/job_display_formatter.dart';
 import '../core/theme/app_theme.dart';
 
 class ProviderOffersScreen extends ConsumerWidget {
@@ -116,6 +117,7 @@ class ProviderOffersScreen extends ConsumerWidget {
                         price,
                         note,
                         createdAt,
+                        providerUid: currentUser.uid,
                       ),
                       loading: () => const ListTile(
                         leading: CircularProgressIndicator(color: AppTheme.textCream),
@@ -157,8 +159,9 @@ class ProviderOffersScreen extends ConsumerWidget {
     String status,
     num price,
     String? note,
-    Timestamp? createdAt,
-  ) {
+    Timestamp? createdAt, {
+    required String providerUid,
+  }) {
     Color statusColor;
     IconData statusIcon;
     String statusText;
@@ -263,9 +266,17 @@ class ProviderOffersScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildDetailRow(Icons.person, "Müşteri", customer?.displayName ?? 'Bilinmiyor'),
+                  _buildDetailRow(
+                    Icons.person,
+                    "Müşteri",
+                    customer?.abbreviatedPublicName ?? job.customerPublicName ?? job.customerName ?? 'Bilinmiyor',
+                  ),
                   SizedBox(height: 8.h),
-                  _buildDetailRow(Icons.location_on, "Konum", job.location),
+                  _buildDetailRow(
+                    Icons.location_on,
+                    "Konum",
+                    JobDisplayFormatter.formatLocationSummary(job, viewerUid: providerUid),
+                  ),
                   SizedBox(height: 8.h),
                   Divider(color: AppTheme.secondaryGrey.withOpacity(0.4)),
                   SizedBox(height: 8.h),
@@ -298,7 +309,7 @@ class ProviderOffersScreen extends ConsumerWidget {
                               MaterialPageRoute(
                                 builder: (context) => ChatDetailScreen(
                                   receiverId: customer.uid,
-                                  receiverName: customer.displayName,
+                                  receiverName: customer.abbreviatedPublicName,
                                   jobId: job.id,
                                 ),
                               ),

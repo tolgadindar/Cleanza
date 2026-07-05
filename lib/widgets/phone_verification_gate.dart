@@ -83,6 +83,7 @@ Future<bool> requireVerifiedPhoneBefore({
   UserModel? user,
   String? debugPrefix,
   String? candidatePhone,
+  String? explanation,
 }) async {
   final current = user ?? ref.read(currentUserModelProvider).valueOrNull;
   if (current == null) return false;
@@ -109,15 +110,23 @@ Future<bool> requireVerifiedPhoneBefore({
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => PhoneVerificationGate(user: current),
+    builder: (_) => PhoneVerificationGate(
+      user: current,
+      explanation: explanation,
+    ),
   );
   return verified == true;
 }
 
 class PhoneVerificationGate extends ConsumerStatefulWidget {
-  const PhoneVerificationGate({super.key, required this.user});
+  const PhoneVerificationGate({
+    super.key,
+    required this.user,
+    this.explanation,
+  });
 
   final UserModel user;
+  final String? explanation;
 
   @override
   ConsumerState<PhoneVerificationGate> createState() => _PhoneVerificationGateState();
@@ -301,6 +310,7 @@ class _PhoneVerificationGateState extends ConsumerState<PhoneVerificationGate> {
     });
 
     try {
+      debugPrint('PHONE_OTP_SEND_STARTED phone=${_phoneController.text.trim()}');
       final session = await _phoneAuth.sendVerificationCode(
         _phoneController.text.trim(),
         recaptchaVerifier: kIsWeb ? _webVerifier : null,
@@ -353,9 +363,11 @@ class _PhoneVerificationGateState extends ConsumerState<PhoneVerificationGate> {
       );
       ref.invalidate(currentUserModelProvider);
       if (!mounted) return;
+      debugPrint('PHONE_OTP_VERIFY_SUCCESS uid=${widget.user.uid}');
       showThemedSnackBar(context, 'Telefon numarası doğrulandı.', type: FeedbackType.success);
       Navigator.pop(context, true);
     } on PhoneAuthException catch (e, st) {
+      debugPrint('PHONE_OTP_VERIFY_FAILED error=$e\n$st');
       if (mounted) _setError(e, st);
     } catch (e, st) {
       if (mounted) _setError(PhoneAuthException.unknown(e, st), st);
@@ -401,7 +413,8 @@ class _PhoneVerificationGateState extends ConsumerState<PhoneVerificationGate> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Devam etmek için telefon numaranı doğrulamalısın.',
+              widget.explanation ??
+                  'Devam etmek için telefon numaranı doğrulamalısın.',
               style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.8)),
             ),
             if (kIsWeb && !_codeSent) ...[

@@ -6,19 +6,26 @@ import 'package:lottie/lottie.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../models/job_card.dart';
+import '../models/user_model.dart';
 import 'chat_detail_screen.dart';
 import 'payment_methods_screen.dart';
 import 'payment_webview_screen.dart';
 import '../core/theme/app_theme.dart';
 import '../core/marketplace/customer_job_status_banner.dart';
+import '../core/marketplace/job_address_privacy.dart';
+import '../core/marketplace/job_kind.dart';
+import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/provider_rating_resolver.dart';
 import '../core/marketplace/provider_summary_builder.dart';
-import '../core/jobs/job_display_formatter.dart';
+import '../core/users/public_display_name.dart';
 import '../widgets/customer/customer_job_status_panel.dart';
+import '../widgets/customer/customer_job_timeline.dart';
 import '../widgets/customer/incoming_provider_offer_card.dart';
 import '../widgets/customer/provider_star_rating.dart';
 import '../services/paytr_service.dart';
 import '../utils/feedback_utils.dart';
+import '../widgets/customer/customer_job_actions_bar.dart';
+import '../widgets/marketplace/job_status_chip.dart';
 import 'contract_screen.dart';
 
 class JobDetailScreen extends ConsumerWidget {
@@ -101,7 +108,11 @@ class JobDetailScreen extends ConsumerWidget {
 
   Widget _buildJobDetail(BuildContext context, WidgetRef ref, JobCard job) {
     final isPaid = job.paymentStatus == PaymentStatus.odemeAlindi;
-    final locationText = job.providerVisibleLocation(revealFullAddress: isPaid);
+    final locationText = JobAddressPrivacy.providerLocationLabel(
+      job,
+      viewerUid: ref.watch(currentUserModelProvider).value?.uid,
+      isCustomer: true,
+    );
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
@@ -156,12 +167,10 @@ class JobDetailScreen extends ConsumerWidget {
               runSpacing: 8,
               children: [
                 _detailChip(Icons.category, job.category),
-                if (job.isUrgent) _detailChip(Icons.timer, 'Acil'),
                 _detailChip(Icons.attach_money, job.budgetText),
-                _detailChip(
-                  Icons.flag_outlined,
-                  JobDisplayFormatter.formatOfferStatus(job.offerStatus),
-                ),
+                JobStatusChip(job: job),
+                if (JobKind.isEmergency(job))
+                  _detailChip(Icons.flash_on_rounded, JobStatusMapper.urgencyLabel(job)),
               ],
             ),
 
@@ -223,6 +232,8 @@ class JobDetailScreen extends ConsumerWidget {
             SizedBox(height: 24.h),
             _buildSectionTitle('Durum'),
             SizedBox(height: 10.h),
+            CustomerJobTimeline(job: job),
+            SizedBox(height: 12.h),
             CustomerJobStatusPanel(job: job),
             SizedBox(height: 12.h),
             _buildPaymentStage(context, job),
@@ -251,6 +262,8 @@ class JobDetailScreen extends ConsumerWidget {
 
             SizedBox(height: 28.h),
             _buildOffersSection(context, ref, job),
+            SizedBox(height: 24.h),
+            CustomerJobActionsBar(job: job),
           ],
         ),
       ),
@@ -601,7 +614,7 @@ class JobDetailScreen extends ConsumerWidget {
                       final email =
                           safeUser.email.isNotEmpty ? safeUser.email : 'musteri@cleanza.com';
                       final phone = safeUser.phoneNumber ?? '905555555555';
-                      final name = safeUser.displayName ?? 'Müşteri';
+                      final name = safeUser.legalFullName.isNotEmpty ? safeUser.legalFullName : 'Müşteri';
 
                       final paytrService = PaytrService();
                       final token = await paytrService.getPaymentToken(
@@ -720,9 +733,7 @@ class JobDetailScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    provider.displayName?.trim().isNotEmpty == true
-                        ? provider.displayName!.trim()
-                        : 'Usta',
+                    PublicDisplayName.forProvider(provider),
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
@@ -841,7 +852,7 @@ class JobDetailScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _handleDiscoveryPayment(BuildContext context, WidgetRef ref, JobCard job, dynamic currentUser) async {
+  Future<void> _handleDiscoveryPayment(BuildContext context, WidgetRef ref, JobCard job, UserModel currentUser) async {
        final price = job.physicalDiscoveryPrice!;
 
        try {
@@ -850,11 +861,11 @@ class JobDetailScreen extends ConsumerWidget {
            final merchantOid = "${job.id}_discovery_${DateTime.now().millisecondsSinceEpoch}";
            final paytr = PaytrService();
 
-           final userEmail = currentUser.email != null && currentUser.email.isNotEmpty
+           final userEmail = currentUser.email.isNotEmpty
                ? currentUser.email
                : 'musteri@cleanza.com';
            final userPhone = currentUser.phoneNumber ?? '905555555555';
-           final userName = currentUser.displayName ?? 'Müşteri';
+           final userName = currentUser.legalFullName.isNotEmpty ? currentUser.legalFullName : 'Müşteri';
 
            final token = await paytr.getPaymentToken(
              amount: price,
@@ -997,7 +1008,7 @@ class PaymentCheckoutScreen extends ConsumerWidget {
                     final token = await paytrService.getPaymentToken(
                       amount: price,
                       userEmail: user.email.isNotEmpty ? user.email : "user@cleanza.com",
-                      userName: user.displayName ?? "User",
+                      userName: user.legalFullName.isNotEmpty ? user.legalFullName : 'Müşteri',
                       userAddress: "Teslimat Adresi",
                       userPhone: user.phoneNumber ?? "905555555555",
                       merchantOid: merchantOid,

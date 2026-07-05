@@ -8,6 +8,7 @@ import '../models/address_model.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../utils/feedback_utils.dart';
+import '../widgets/marketplace/structured_address_fields.dart';
 
 class AddressScreen extends ConsumerStatefulWidget {
   const AddressScreen({super.key});
@@ -20,10 +21,13 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
   
   void _showAddressDialog({AddressModel? addressToEdit}) {
     final titleController = TextEditingController(text: addressToEdit?.title);
-    final cityController = TextEditingController(text: addressToEdit?.city ?? 'İstanbul'); // Varsayılan
-    final districtController = TextEditingController(text: addressToEdit?.district);
-    final addressController = TextEditingController(text: addressToEdit?.fullAddress);
     final formKey = GlobalKey<FormState>();
+    var addressSelection = StructuredAddressSelection(
+      city: addressToEdit?.city,
+      district: addressToEdit?.district,
+      neighborhood: addressToEdit?.neighborhood,
+      fullAddress: addressToEdit?.fullAddress,
+    );
 
     showModalBottomSheet(
       context: context,
@@ -39,82 +43,61 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
         ),
         child: Form(
           key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                addressToEdit == null ? "Yeni Adres Ekle" : "Adresi Düzenle",
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppTheme.textCream),
-              ),
-              SizedBox(height: 20.h),
-              
-              // Başlık
-              TextFormField(
-                controller: titleController,
-                style: const TextStyle(color: AppTheme.textCream),
-                decoration: _inputDecoration("Adres Başlığı (örn: Ev, Ofis)"),
-                validator: (v) => v!.isEmpty ? "Başlık giriniz" : null,
-              ),
-              SizedBox(height: 12.h),
-
-              // Şehir & İlçe
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: cityController,
-                      style: const TextStyle(color: AppTheme.textCream),
-                      decoration: _inputDecoration("Şehir"),
-                      validator: (v) => v!.isEmpty ? "Şehir giriniz" : null,
-                    ),
-                  ),
-                  SizedBox(width: 12.w),
-                  Expanded(
-                    child: TextFormField(
-                      controller: districtController,
-                      style: const TextStyle(color: AppTheme.textCream),
-                      decoration: _inputDecoration("İlçe"),
-                      validator: (v) => v!.isEmpty ? "İlçe giriniz" : null,
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: 12.h),
-
-              // Açık Adres
-              TextFormField(
-                controller: addressController,
-                maxLines: 3,
-                style: const TextStyle(color: AppTheme.textCream),
-                decoration: _inputDecoration("Açık Adres"),
-                validator: (v) => v!.isEmpty ? "Adres giriniz" : null,
-              ),
-              SizedBox(height: 20.h),
-
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () async {
-                    if (!formKey.currentState!.validate()) return;
-                    Navigator.pop(context);
-                    await _saveAddress(
-                      editingId: addressToEdit?.id,
-                      title: titleController.text,
-                      city: cityController.text,
-                      district: districtController.text,
-                      fullAddress: addressController.text,
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.accentMustard,
-                    foregroundColor: AppTheme.backgroundOlive,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  child: const Text("Kaydet", style: TextStyle(fontWeight: FontWeight.bold)),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  addressToEdit == null ? "Yeni Adres Ekle" : "Adresi Düzenle",
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppTheme.textCream),
                 ),
-              ),
-            ],
+                SizedBox(height: 20.h),
+                TextFormField(
+                  controller: titleController,
+                  style: const TextStyle(color: AppTheme.textCream),
+                  decoration: _inputDecoration("Adres Başlığı (örn: Ev, Ofis)"),
+                  validator: (v) => v!.isEmpty ? "Başlık giriniz" : null,
+                ),
+                SizedBox(height: 16.h),
+                StructuredAddressFields(
+                  initialCity: addressToEdit?.city,
+                  initialDistrict: addressToEdit?.district,
+                  initialNeighborhood: addressToEdit?.neighborhood,
+                  initialFullAddress: addressToEdit?.fullAddress,
+                  onChanged: (selection) => addressSelection = selection,
+                ),
+                SizedBox(height: 20.h),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      if (!formKey.currentState!.validate()) return;
+                      final validationError = addressSelection.validate(requireFullAddress: true);
+                      if (validationError != null) {
+                        showThemedSnackBar(context, validationError, type: FeedbackType.error);
+                        return;
+                      }
+                      Navigator.pop(context);
+                      await _saveAddress(
+                        editingId: addressToEdit?.id,
+                        title: titleController.text,
+                        city: addressSelection.city!,
+                        district: addressSelection.district!,
+                        neighborhood: addressSelection.neighborhood,
+                        fullAddress: addressSelection.fullAddress!,
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.accentMustard,
+                      foregroundColor: AppTheme.backgroundOlive,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: const Text("Kaydet", style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -140,6 +123,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
     required String title,
     required String city,
     required String district,
+    String? neighborhood,
     required String fullAddress,
   }) async {
     try {
@@ -156,6 +140,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
             title: title,
             city: city,
             district: district,
+            neighborhood: neighborhood,
             fullAddress: fullAddress,
           );
         }
@@ -166,6 +151,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
           title: title,
           city: city,
           district: district,
+          neighborhood: neighborhood,
           fullAddress: fullAddress,
           isDefault: currentAddresses.isEmpty, // İlk adres varsayılan olsun
         );
@@ -282,7 +268,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
                   ),
                   title: Text(address.title, style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold)),
                   subtitle: Text(
-                    "${address.fullAddress}\n${address.district} / ${address.city}",
+                    "${address.fullAddress}\n${address.neighborhood ?? ''}${address.neighborhood != null ? ', ' : ''}${address.district} / ${address.city}",
                     style: TextStyle(color: AppTheme.textCream.withOpacity(0.7)),
                   ),
                   isThreeLine: true,

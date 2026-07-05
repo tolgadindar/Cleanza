@@ -1,3 +1,5 @@
+import '../../core/locality/locality_service.dart';
+import '../../core/trust/trust_validation.dart';
 import '../../models/job_card.dart';
 import 'job_intake_flow.dart';
 import 'models/job_intake_models.dart';
@@ -113,14 +115,14 @@ class JobIntakeState {
         }
         return null;
       case WizardStepKind.locationAddress:
-        if (city == null || city!.trim().length < 2) {
-          return 'İl ve ilçe seçmeden devam edemezsin.';
-        }
-        if (district == null || district!.trim().length < 2) {
-          return 'İl ve ilçe seçmeden devam edemezsin.';
-        }
+        final localityError = LocalityService.validate(
+          city: city,
+          district: district,
+          neighborhood: neighborhood,
+        );
+        if (localityError != null) return localityError;
         if (fullAddress == null || fullAddress!.trim().length < 10) {
-          return 'Gerçek hizmet adresi zorunludur.';
+          return 'Lütfen açık adres girin.';
         }
         return null;
       case WizardStepKind.locationSite:
@@ -152,6 +154,51 @@ class JobIntakeState {
         return null;
     }
   }
+
+  String? validateAllStepsExceptSummary() {
+    for (final step in steps) {
+      if (step.kind == WizardStepKind.summary) continue;
+      final error = validateStep(step);
+      if (error != null) return error;
+    }
+    return null;
+  }
+
+  String? validateForSubmit() {
+    final stepError = validateAllStepsExceptSummary();
+    if (stepError != null) return stepError;
+
+    final descriptionError = TrustValidation.validateJobDescription(description);
+    if (descriptionError != null) return descriptionError;
+
+    return TrustValidation.validateDetailedJobCreatePayload(
+      customerId: 'submit-check',
+      category: categoryConfig.label,
+      serviceType: selectedServiceType,
+      city: city,
+      district: district,
+      neighborhood: neighborhood,
+      fullAddress: fullAddress,
+      description: description,
+      mediaCount: pendingMedia.length,
+    );
+  }
+
+  Map<String, dynamic> submitDebugSnapshot() => {
+        'category': categoryConfig.label,
+        'serviceType': selectedServiceType,
+        'city': city,
+        'district': district,
+        'neighborhood': neighborhood,
+        'fullAddressExists': fullAddress != null && fullAddress!.trim().length >= 10,
+        'mediaCount': pendingMedia.length,
+      };
+
+  static bool isSubmitButtonEnabled({
+    required bool isSubmitting,
+    required bool isCheckingSubmit,
+  }) =>
+      !isSubmitting && !isCheckingSubmit;
 
   Map<String, dynamic> buildSiteConditions() => {
         'floor': floor,
@@ -194,7 +241,9 @@ class JobIntakeState {
     }
 
     lines.add('Medya: ${pendingMedia.length} dosya');
-    lines.add('Konum: ${district ?? '-'}, ${city ?? '-'}');
+    lines.add(
+      'Konum: ${neighborhood ?? '-'}, ${district ?? '-'}, ${city ?? '-'}',
+    );
     lines.add('Kat: ${floor ?? '-'}');
     lines.add('Asansör: ${_labelForId(elevatorAvailable)}');
     lines.add('Park: ${_labelForId(parkingAvailable)}');
@@ -273,6 +322,15 @@ class JobIntakeState {
         .where((m) => m['type'] == 'image')
         .map((m) => m['url'] as String)
         .toList();
+    final resolvedCity = city?.trim() ?? '';
+    final resolvedDistrict = district?.trim() ?? '';
+    final publicLocation = resolvedCity.isNotEmpty && resolvedDistrict.isNotEmpty
+        ? LocalityService.buildApproximateLocationText(
+            city: resolvedCity,
+            district: resolvedDistrict,
+            neighborhood: neighborhood,
+          )
+        : '';
 
     return JobCard(
       id: jobId,
@@ -288,7 +346,8 @@ class JobIntakeState {
       neighborhood: neighborhood,
       fullAddress: fullAddress,
       addressNote: addressNote,
-      location: fullAddress ?? '',
+      location: publicLocation,
+      publicLocationText: publicLocation,
       customerPhone: customerPhone,
       urgency: resolveJobUrgency(),
       priority: resolvePriority(),

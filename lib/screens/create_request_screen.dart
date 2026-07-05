@@ -1215,7 +1215,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       final newJob = JobCard(
         id: const Uuid().v4(),
         customerId: userModel.uid,
-        customerName: refreshedUser.displayName ?? refreshedUser.email,
+        customerName: refreshedUser.abbreviatedPublicName,
         title: "$selectedCategory - ${selectedDetail ?? selectedJobLayer ?? ''}",
         description: fullDescription,
         category: selectedCategory,

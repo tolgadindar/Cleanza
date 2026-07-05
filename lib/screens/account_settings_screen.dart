@@ -11,6 +11,7 @@ import '../core/theme/app_theme.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../utils/feedback_utils.dart';
 import '../widgets/phone_verification_gate.dart';
+import '../widgets/profile_edit_sheet.dart';
 import 'contract_screen.dart';
 import 'profile_screen.dart';
 
@@ -74,7 +75,14 @@ class AccountSettingsScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            user?.displayName ?? authUser?.displayName ?? authUser?.email ?? 'Kullanıcı',
+                            user?.isProfileComplete == true
+                                ? user!.legalFullName
+                                : (user?.legalFullName.isNotEmpty == true
+                                    ? user!.legalFullName
+                                    : (user?.displayName ??
+                                        authUser?.displayName ??
+                                        authUser?.email ??
+                                        'Kullanıcı')),
                             style: const TextStyle(
                               color: AppTheme.textCream,
                               fontSize: 18,
@@ -100,6 +108,35 @@ class AccountSettingsScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: 16.h),
+              _section('Profil Bilgilerim'),
+              _card(
+                child: Column(
+                  children: [
+                    _tile(
+                      icon: Icons.badge_outlined,
+                      title: user?.hasProviderCapability == true
+                          ? 'Usta Bilgilerini Düzenle'
+                          : 'Müşteri Bilgilerini Düzenle',
+                      subtitle: user?.isProfileComplete == true
+                          ? user!.legalFullName
+                          : 'Devam etmek için ad ve soyad bilgilerinizi tamamlayın.',
+                      onTap: user == null
+                          ? () {}
+                          : () => showProfileEditSheet(
+                                context: context,
+                                ref: ref,
+                                user: user,
+                                title: user.hasProviderCapability
+                                    ? 'Usta Bilgilerini Düzenle'
+                                    : 'Müşteri Bilgilerini Düzenle',
+                                showBio: user.hasProviderCapability,
+                                showLocation: !user.hasProviderCapability,
+                              ),
                     ),
                   ],
                 ),

@@ -1,4 +1,5 @@
 import '../../models/user_model.dart';
+import '../users/public_display_name.dart';
 import 'provider_permission_resolver.dart';
 
 /// Algorithmic Turkish provider summary for customer offer cards.
@@ -61,8 +62,7 @@ class ProviderSummaryBuilder {
   }
 
   static String _displayName(UserModel provider) {
-    final raw = provider.displayName?.trim();
-    if (raw == null || raw.isEmpty) return 'Usta';
+    final raw = PublicDisplayName.forProvider(provider);
     if (raw.toLowerCase().contains('usta')) return raw;
     return '$raw Usta';
   }

@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../core/marketplace/provider_rating_resolver.dart';
 import '../core/marketplace/provider_summary_builder.dart';
 import '../core/theme/app_theme.dart';
+import '../core/users/public_display_name.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/user_model.dart';
@@ -135,8 +136,8 @@ class _FavoriteProviderCard extends StatelessWidget {
                     : null,
                 child: provider.photoUrl == null || provider.photoUrl!.isEmpty
                     ? Text(
-                        (provider.displayName?.isNotEmpty == true)
-                            ? provider.displayName![0].toUpperCase()
+                        PublicDisplayName.forProvider(provider).isNotEmpty
+                            ? PublicDisplayName.forProvider(provider)[0].toUpperCase()
                             : 'U',
                         style: const TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.bold),
                       )
@@ -151,9 +152,7 @@ class _FavoriteProviderCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            provider.displayName?.trim().isNotEmpty == true
-                                ? provider.displayName!.trim()
-                                : 'Usta',
+                            PublicDisplayName.forProvider(provider),
                             style: const TextStyle(
                               color: AppTheme.textCream,
                               fontWeight: FontWeight.w700,

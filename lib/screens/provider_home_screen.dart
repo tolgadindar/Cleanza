@@ -298,6 +298,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                           final job = visibleJobs[index];
                           return JobListingCard(
                             job: job,
+                            viewerUid: provider?.uid,
                             timeAgo: _getTimeAgo(job.createdAt),
                             onOpenDetail: () => Navigator.push(
                               context,

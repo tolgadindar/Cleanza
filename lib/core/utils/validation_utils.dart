@@ -1,3 +1,4 @@
+import '../users/real_name_validation.dart';
 import '../trust/trust_validation.dart';
 
 class ValidationUtils {
@@ -33,13 +34,17 @@ class ValidationUtils {
   }
 
   static String? validateName(String? value) {
-    if (value == null || value.isEmpty) {
+    if (value == null || value.trim().isEmpty) {
       return 'İsim soyisim gerekli.';
     }
-    if (value.trim().split(' ').length < 2) {
+    final parts = value.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.length < 2) {
       return 'Lütfen tam isminizi girin.';
     }
-    return null;
+    return RealNameValidation.validateProfileNames(
+      firstName: parts.first,
+      lastName: parts.last,
+    );
   }
 
   static String? validatePhone(String? value) {

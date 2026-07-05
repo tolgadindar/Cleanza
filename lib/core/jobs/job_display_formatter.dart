@@ -2,6 +2,10 @@ import 'package:flutter/foundation.dart';
 
 import '../../features/job_create/job_intake_config.dart';
 import '../../models/job_card.dart';
+import '../marketplace/job_kind.dart';
+import '../marketplace/address_visibility_policy.dart';
+import '../marketplace/job_lifecycle.dart';
+import '../marketplace/job_status_mapper.dart';
 
 class JobDetailRow {
   const JobDetailRow({required this.label, required this.value});
@@ -80,6 +84,8 @@ class JobDisplayFormatter {
     'hard': 'Park zor',
     'lot': 'Otopark var',
     'ground': 'Giriş kat',
+    'hemen': 'Acil',
+    'emergency': 'Acil',
     'planli': 'Planlı',
     'bugun_acil': 'Bugün acil',
     'discovery_only': 'Sadece keşif',
@@ -204,12 +210,21 @@ class JobDisplayFormatter {
   static List<JobDetailRow> formatJobDetailRows(
     JobCard job, {
     Set<String> skipKeys = const {},
+    String? viewerUid,
+    bool isCustomerViewer = false,
   }) {
     final rows = <JobDetailRow>[];
     final usedKeys = <String>{};
+    final hideSensitive = viewerUid != null &&
+        !AddressVisibilityPolicy.canViewFullAddress(
+          job,
+          viewerUid: viewerUid,
+          isCustomerViewer: isCustomerViewer,
+        );
 
     void addRow(String key, dynamic value) {
       if (skipKeys.contains(key)) return;
+      if (hideSensitive && AddressVisibilityPolicy.isSensitiveFieldKey(key)) return;
       if (value == null || value.toString().trim().isEmpty) return;
       if (usedKeys.contains(key)) return;
       usedKeys.add(key);
@@ -221,8 +236,20 @@ class JobDisplayFormatter {
       );
     }
 
+    addRow('category', job.category);
     addRow('serviceType', job.serviceType ?? job.subCategory);
-    addRow('floor', job.floor);
+    addRow('city', job.city);
+    addRow('district', job.district);
+    if (!hideSensitive) {
+      addRow('neighborhood', job.neighborhood);
+      addRow('floor', job.floor);
+    } else {
+      final neighborhood = AddressVisibilityPolicy.safeNeighborhoodLabel(job.neighborhood);
+      if (neighborhood != null) {
+        addRow('neighborhood', neighborhood);
+      }
+    }
+    addRow('urgency', formatUrgencyLabel(job));
     addRow('elevatorAvailable', job.elevatorAvailable);
     addRow('parkingAvailable', job.parkingAvailable);
     addRow('materialProvidedBy', job.materialProvidedBy);
@@ -264,7 +291,19 @@ class JobDisplayFormatter {
   }
 
   static String formatOfferStatus(String? raw) {
-    return formatValue(raw ?? 'waiting_offers', key: 'offerStatus');
+    return JobStatusMapper.turkishLabel(raw);
+  }
+
+  static String formatJobStatus(JobCard job) {
+    return JobStatusMapper.turkishLabelForJob(job);
+  }
+
+  static String formatUrgencyLabel(JobCard job) {
+    return JobStatusMapper.urgencyLabel(job);
+  }
+
+  static String formatDetailTitle(JobCard job) {
+    return '${job.category} - ${job.displayServiceType}';
   }
 
   static String formatDatePreference(String? raw) {
@@ -276,18 +315,24 @@ class JobDisplayFormatter {
   }
 
   static String formatServiceLine(JobCard job) {
-    return '${job.category} · ${job.displayServiceType}';
+    return formatDetailTitle(job);
   }
 
-  static String formatLocationSummary(JobCard job) {
-    final parts = [job.district, job.city]
-        .whereType<String>()
-        .where((part) => part.trim().isNotEmpty)
-        .toList();
-    if (parts.isEmpty) {
-      return job.providerVisibleLocation(revealFullAddress: false);
+  static String formatLocationSummary(
+    JobCard job, {
+    String? viewerUid,
+    bool isCustomer = false,
+  }) {
+    if (isCustomer ||
+        AddressVisibilityPolicy.isJobCustomer(job, viewerUid) ||
+        AddressVisibilityPolicy.canViewFullAddress(job, viewerUid: viewerUid)) {
+      return AddressVisibilityPolicy.locationLabel(
+        job,
+        viewerUid: viewerUid,
+        isCustomerViewer: isCustomer,
+      );
     }
-    return parts.join(', ');
+    return AddressVisibilityPolicy.providerLocationChipLabel(job);
   }
 
   static (String, String)? _splitCompoundKey(String key) {

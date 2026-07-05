@@ -1,5 +1,6 @@
 import '../../models/job_card.dart';
 import '../../models/user_model.dart';
+import 'job_kind.dart';
 import 'provider_job_matcher.dart';
 
 /// Central provider tier and permission checks for marketplace UI.
@@ -65,7 +66,5 @@ class ProviderPermissionResolver {
     return ProviderTier.labelFor(provider.resolvedProviderTier);
   }
 
-  static bool _isEmergencyJob(JobCard job) {
-    return job.isUrgent || job.urgency == JobUrgency.hemen;
-  }
+  static bool _isEmergencyJob(JobCard job) => JobKind.isEmergency(job);
 }

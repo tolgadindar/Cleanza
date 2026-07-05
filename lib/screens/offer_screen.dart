@@ -477,7 +477,7 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
                         final job = JobCard(
                           id: const Uuid().v4(),
                           customerId: user.uid,
-                          customerName: refreshedUser.displayName ?? refreshedUser.email,
+                          customerName: refreshedUser.abbreviatedPublicName,
                           title: widget.serviceName,
                           description: description,
                           category: widget.serviceName,

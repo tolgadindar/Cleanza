@@ -1,0 +1,69 @@
+import '../../models/job_card.dart';
+import 'job_status_mapper.dart';
+
+/// Firestore `status` field constants. Prefer [JobStatusValue] for new code.
+class JobLifecycleStatus {
+  JobLifecycleStatus._();
+
+  static const draft = JobStatusValue.draft;
+  static const waitingOffers = JobStatusValue.waitingOffers;
+  static const offerReceived = JobStatusValue.offerReceived;
+  static const paymentPending = JobStatusValue.paymentPending;
+  static const offerAccepted = JobStatusValue.offerAccepted;
+  static const providerOnTheWay = JobStatusValue.providerOnTheWay;
+  static const workStarted = JobStatusValue.workStarted;
+  static const workCompleted = JobStatusValue.workCompleted;
+  static const otpPending = JobStatusValue.otpPending;
+  static const completed = JobStatusValue.completed;
+  static const cancelled = JobStatusValue.cancelled;
+  static const expired = JobStatusValue.expired;
+  static const disputed = JobStatusValue.disputed;
+
+  static const offerSubmitted = 'offer_submitted';
+  static const workCompletedWaitingOtp = 'work_completed_waiting_otp';
+  static const otpConfirmed = 'otp_confirmed';
+  static const legacyOpen = 'open';
+  static const legacyPending = 'pending';
+  static const legacyActive = 'active';
+  static const legacyInProgress = 'inProgress';
+  static const legacyWaitingProvider = 'waiting_provider';
+
+  static const openForOffers = JobStatusValue.openForOffers;
+  static const activeStates = JobStatusValue.postPaymentActive;
+  static const terminalStates = JobStatusValue.terminal;
+}
+
+class JobLifecycle {
+  JobLifecycle._();
+
+  static const addressUnlockedMessage =
+      'Tam adres teklifiniz müşteri tarafından kabul edilirse paylaşılır.';
+
+  static List<String> get customerTimelineSteps => JobStatusMapper.customerTimelineSteps;
+
+  static String normalize(String? raw) => JobStatusMapper.normalize(raw);
+
+  static String turkishLabel(String? raw, {JobCard? job}) =>
+      JobStatusMapper.turkishLabel(raw, job: job);
+
+  static String customerTimelineLabel(String stepStatus) =>
+      JobStatusMapper.customerTimelineLabel(stepStatus);
+
+  static bool isOpenForOffers(String? status) => JobStatusMapper.isOpenForOffers(status);
+
+  static bool isAcceptedOrLater(String? status) => JobStatusMapper.isAcceptedOrLater(status);
+
+  static bool canTransition(String? from, String to, {JobCard? job}) =>
+      JobStatusMapper.canTransition(from, to, job: job);
+
+  static String? providerActionTargetStatus(String? currentStatus, {JobCard? job}) =>
+      JobStatusMapper.providerActionTargetStatus(currentStatus, job: job);
+
+  static String? providerActionButtonLabel(String? currentStatus, {JobCard? job}) =>
+      JobStatusMapper.providerActionButtonLabel(currentStatus, job: job);
+
+  static int timelineIndex(String? status) =>
+      JobStatusMapper.timelineIndexForStatus(status);
+
+  static int timelineIndexForJob(JobCard job) => JobStatusMapper.timelineIndex(job);
+}

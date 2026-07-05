@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/review_model.dart';
 import '../core/theme/app_theme.dart';
+import '../core/users/public_display_name.dart';
 
 class ProviderReviewsScreen extends ConsumerWidget {
   final String? providerId; // Eğer null ise, current user'ın yorumlarını göster
@@ -137,7 +138,7 @@ class ProviderReviewsScreen extends ConsumerWidget {
     
     return customerAsync.when(
       data: (customer) {
-        final customerName = customer?.displayName ?? 'Anonim';
+        final customerName = PublicDisplayName.forUser(customer, fallback: 'Anonim');
         final dateText = '${review.createdAt.day}/${review.createdAt.month}/${review.createdAt.year}';
         
         return Container(

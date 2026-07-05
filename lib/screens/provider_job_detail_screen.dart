@@ -6,9 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geolocator/geolocator.dart';
 import '../core/jobs/job_display_formatter.dart';
-import '../core/marketplace/customer_summary.dart';
-import '../core/marketplace/provider_permission_resolver.dart';
+import '../core/marketplace/provider_job_privacy_view_model.dart';
+import '../core/marketplace/job_address_privacy.dart';
+import '../core/marketplace/job_lifecycle.dart';
+import '../core/marketplace/job_status_mapper.dart';
+import '../core/marketplace/job_kind.dart';
+import '../core/marketplace/provider_job_detail_ux.dart';
 import '../core/marketplace/provider_job_matcher.dart';
+import '../core/marketplace/provider_permission_resolver.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
@@ -17,6 +22,8 @@ import '../models/user_model.dart';
 import '../utils/feedback_utils.dart';
 import '../utils/string_utils.dart';
 import '../widgets/phone_verification_gate.dart';
+import '../widgets/marketplace/emergency_badge.dart';
+import '../widgets/marketplace/job_status_chip.dart';
 import '../widgets/provider/job_media_thumbnail.dart';
 import 'contract_screen.dart';
 
@@ -99,14 +106,53 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) return;
 
-    final shouldShare = job.providerId == currentUser.uid &&
-        job.paymentStatus == PaymentStatus.odemeAlindi &&
-        (job.status == JobStatus.active || job.status == JobStatus.inProgress);
+    final isAcceptedProvider = JobAddressPrivacy.isAcceptedProvider(job, currentUser.uid);
+    final resolvedStatus = JobStatusMapper.resolveStatus(job);
+    final lifecycleAllowsShare = resolvedStatus == JobStatusValue.providerOnTheWay ||
+        resolvedStatus == JobStatusValue.workStarted ||
+        job.status == JobStatus.active ||
+        job.status == JobStatus.inProgress;
 
-    if (shouldShare && !_isSharingLocation) {
+    if (isAcceptedProvider && lifecycleAllowsShare && !_isSharingLocation) {
       _startLocationUpdates(job.id, currentUser.uid);
-    } else if (!shouldShare && _isSharingLocation) {
+    } else if (!isAcceptedProvider && _isSharingLocation) {
       _stopLocationUpdates();
+    }
+  }
+
+  Future<void> _handleLifecycleAction(JobCard job) async {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) return;
+
+    setState(() => _isStageUpdating = true);
+    try {
+      double? lat;
+      double? lng;
+      if (JobLifecycle.providerActionTargetStatus(job.firestoreStatus, job: job) ==
+          JobStatusValue.providerOnTheWay) {
+        final hasPermission = await _ensureLocationPermission();
+        if (hasPermission) {
+          final position = await Geolocator.getCurrentPosition();
+          lat = position.latitude;
+          lng = position.longitude;
+        }
+      }
+
+      await ref.read(firestoreServiceProvider).advanceJobLifecycle(
+            jobId: job.id,
+            providerId: currentUser.uid,
+            etaMinutes: 30,
+            lat: lat,
+            lng: lng,
+          );
+
+      if (!mounted) return;
+      showThemedSnackBar(context, 'Durum güncellendi', type: FeedbackType.success);
+    } catch (e) {
+      if (!mounted) return;
+      showThemedSnackBar(context, 'Durum güncellenemedi', type: FeedbackType.error);
+    } finally {
+      if (mounted) setState(() => _isStageUpdating = false);
     }
   }
 
@@ -131,11 +177,11 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     }
 
     if (!ProviderPermissionResolver.canSubmitOfferOnJob(provider, job)) {
-      if (job.isUrgent || job.urgency == JobUrgency.hemen) {
-        showThemedSnackBar(context, 'Bu iş acil yetki gerektirir.', type: FeedbackType.warning);
-      } else {
-        showThemedSnackBar(context, 'Bu iş için teklif veremezsiniz.', type: FeedbackType.error);
-      }
+      showThemedSnackBar(
+        context,
+        ProviderJobDetailUx.offerBlockedMessage(provider, job),
+        type: FeedbackType.warning,
+      );
       return;
     }
 
@@ -224,18 +270,18 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     final provider = ref.watch(currentUserModelProvider).value;
     final canSubmitOffer = provider != null &&
         job.isOpenForOffers &&
-        ProviderPermissionResolver.canSubmitOfferOnJob(provider, job);
+        ProviderPermissionResolver.canSubmitOfferOnJob(provider, job) &&
+        ProviderJobMatcher.explainHiddenReason(provider, job) == null;
     final canProposeDiscovery =
         provider != null && ProviderPermissionResolver.canProposeDiscovery(provider);
-    final isEmergency = job.isUrgent || job.urgency == JobUrgency.hemen;
-    final showEmergencyNote = isEmergency &&
-        provider != null &&
-        !ProviderPermissionResolver.canHandleEmergency(provider);
+    final isEmergency = JobKind.isEmergency(job);
+    final showOfferPanel = job.isOpenForOffers;
     final assignedToCurrentProvider = provider != null &&
-        job.providerId != null &&
-        job.providerId == provider.uid;
+        JobAddressPrivacy.isAcceptedProvider(job, provider.uid);
     final showPaymentStage = assignedToCurrentProvider &&
         job.paymentStatus != PaymentStatus.odemeAlinmadi;
+    final offerBlockedMessage =
+        provider == null ? null : ProviderJobDetailUx.offerBlockedMessage(provider, job);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
@@ -252,11 +298,20 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
             context,
             ref,
             job,
-            showEmergencyNote: showEmergencyNote,
+            providerUid: provider?.uid,
+            isEmergency: isEmergency,
             showPaymentStage: showPaymentStage,
+            showLifecycleActions: assignedToCurrentProvider,
           );
-          final offerPanel = canSubmitOffer
-              ? _buildOfferPanel(context, ref, job, canProposeDiscovery: canProposeDiscovery)
+          final offerPanel = showOfferPanel
+              ? _buildOfferPanel(
+                  context,
+                  ref,
+                  job,
+                  canProposeDiscovery: canProposeDiscovery,
+                  enabled: canSubmitOffer,
+                  blockedMessage: canSubmitOffer ? null : offerBlockedMessage,
+                )
               : _buildOfferBlocked(context, provider, job);
 
           if (wide) {
@@ -299,16 +354,22 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     BuildContext context,
     WidgetRef ref,
     JobCard job, {
-    required bool showEmergencyNote,
+    required String? providerUid,
+    required bool isEmergency,
     required bool showPaymentStage,
+    required bool showLifecycleActions,
   }) {
     final textTheme = Theme.of(context).textTheme;
+    final privacy = ProviderJobPrivacyViewModel.forJob(
+      job,
+      currentProviderId: providerUid,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          JobDisplayFormatter.formatServiceLine(job),
+          ProviderJobDetailUx.detailTitle(job),
           style: textTheme.titleLarge?.copyWith(
             color: AppTheme.textCream,
             fontWeight: FontWeight.w800,
@@ -319,24 +380,29 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
           spacing: 6,
           runSpacing: 6,
           children: [
-            _detailChip(Icons.location_on_outlined, JobDisplayFormatter.formatLocationSummary(job)),
-            if (job.preferredDateType != null)
-              _detailChip(Icons.event, JobDisplayFormatter.formatDatePreference(job.preferredDateType)),
-            if (job.preferredTimeRange != null)
-              _detailChip(Icons.schedule, JobDisplayFormatter.formatTimePreference(job.preferredTimeRange)),
-            _detailChip(Icons.info_outline, JobDisplayFormatter.formatOfferStatus(job.offerStatus)),
+            _detailChip(
+              Icons.location_on_outlined,
+              privacy.locationChipLabel(viewerUid: providerUid),
+            ),
+            if (isEmergency)
+              const EmergencyBadge(showSla: true)
+            else
+              _detailChip(Icons.event, ProviderJobDetailUx.plannedChipLabel),
+            JobStatusChip(job: job, compact: true),
             if (job.resolvedMediaCount > 0)
               _detailChip(Icons.photo_library_outlined, '${job.resolvedMediaCount} foto/video'),
-            if (job.isUrgent || job.urgency == JobUrgency.hemen)
-              _detailChip(Icons.timer, 'Acil İş'),
           ],
         ),
-        if (showEmergencyNote) ...[
+        if (ProviderJobDetailUx.shouldShowEmergencyInfoBox(job)) ...[
           const SizedBox(height: 10),
-          _infoBanner('Bu iş acil yetki gerektirir.'),
+          _infoBanner(ProviderJobDetailUx.emergencyInfoBox),
         ],
         const SizedBox(height: 14),
-        _buildAddressPrivacyCard(job),
+        _buildLocationPrivacySection(ref, privacy),
+        if (showLifecycleActions) ...[
+          const SizedBox(height: 12),
+          _buildLifecycleActions(job),
+        ],
         const SizedBox(height: 16),
         Text(
           'Fotoğraf / Video',
@@ -347,8 +413,6 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
         ),
         const SizedBox(height: 10),
         JobResolvedMediaGallery(job: job),
-        const SizedBox(height: 18),
-        _buildIntakeDetails(context, job),
         const SizedBox(height: 18),
         Text(
           'Açıklama',
@@ -362,12 +426,14 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
           cleanDescription(job.description),
           style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.9), height: 1.5),
         ),
+        const SizedBox(height: 18),
+        _buildIntakeDetails(context, job, providerUid: providerUid),
         if (job.isProject) ...[
           const SizedBox(height: 16),
           _buildProjectInfo(context, job),
         ],
         const SizedBox(height: 18),
-        _buildCustomerInfo(ref, job),
+        _buildCustomerSection(ref, privacy),
         if (showPaymentStage) ...[
           const SizedBox(height: 16),
           _buildPaymentStage(context, job, _paymentColor(job.paymentStage)),
@@ -392,7 +458,14 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     );
   }
 
-  Widget _buildAddressPrivacyCard(JobCard job) {
+  Widget _buildLocationPrivacySection(
+    WidgetRef ref,
+    ProviderJobPrivacyViewModel privacy,
+  ) {
+    if (privacy.canProviderSeeCustomerCard) {
+      return const SizedBox.shrink();
+    }
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
@@ -401,37 +474,69 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.35)),
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.lock_outline, color: AppTheme.accentMustard.withValues(alpha: 0.9), size: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  job.providerVisibleLocation(
-                    revealFullAddress: job.paymentStatus == PaymentStatus.odemeAlindi,
-                  ),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.textCream,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Tam adres ve iletişim bilgileri, teklif kabul edildikten sonra paylaşılır.',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppTheme.textCream.withValues(alpha: 0.75),
-                    height: 1.35,
-                  ),
-                ),
-              ],
+          Text(
+            privacy.safeLocationText,
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              color: AppTheme.textCream,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            privacy.lockedAddressText,
+            style: TextStyle(
+              fontSize: 13,
+              color: AppTheme.textCream.withValues(alpha: 0.88),
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            privacy.lockedPhoneText,
+            style: TextStyle(
+              fontSize: 13,
+              color: AppTheme.textCream.withValues(alpha: 0.88),
+              height: 1.35,
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildLifecycleActions(JobCard job) {
+    final actionLabel = JobLifecycle.providerActionButtonLabel(job.firestoreStatus, job: job);
+    if (actionLabel == null) {
+      final resolved = JobStatusMapper.resolveStatus(job);
+      if (resolved == JobStatusValue.otpPending) {
+        return _infoBanner('Müşteri onayı bekleniyor');
+      }
+      if (resolved == JobStatusValue.completed) {
+        return _infoBanner('İş tamamlandı');
+      }
+      return const SizedBox.shrink();
+    }
+
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton(
+        onPressed: _isStageUpdating ? null : () => _handleLifecycleAction(job),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppTheme.accentMustard,
+          foregroundColor: AppTheme.backgroundOlive,
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        child: _isStageUpdating
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.backgroundOlive),
+              )
+            : Text(actionLabel, style: const TextStyle(fontWeight: FontWeight.bold)),
       ),
     );
   }
@@ -457,6 +562,8 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     WidgetRef ref,
     JobCard job, {
     required bool canProposeDiscovery,
+    required bool enabled,
+    String? blockedMessage,
   }) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -481,6 +588,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
           TextField(
             controller: _priceController,
             keyboardType: TextInputType.number,
+            readOnly: !enabled,
             style: const TextStyle(color: AppTheme.textCream),
             decoration: InputDecoration(
               labelText: 'Fiyat (TL)',
@@ -502,6 +610,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
           TextField(
             controller: _noteController,
             maxLines: 2,
+            readOnly: !enabled,
             style: const TextStyle(color: AppTheme.textCream),
             decoration: InputDecoration(
               labelText: 'Mesajınız (Opsiyonel)',
@@ -526,7 +635,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
           ),
           const SizedBox(height: 12),
           ElevatedButton(
-            onPressed: _isSubmitting ? null : _submitOffer,
+            onPressed: enabled && !_isSubmitting ? _submitOffer : null,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.accentMustard,
               foregroundColor: AppTheme.primaryOlive,
@@ -541,7 +650,18 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                   )
                 : const Text('Teklif Gönder', style: TextStyle(fontWeight: FontWeight.w700)),
           ),
-          if (canProposeDiscovery) ...[
+          if (blockedMessage != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              blockedMessage,
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.78),
+                fontSize: 12,
+                height: 1.35,
+              ),
+            ),
+          ],
+          if (canProposeDiscovery && enabled) ...[
             const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: _isRequestingDiscovery
@@ -578,16 +698,30 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
   }
 
   Widget _buildOfferBlocked(BuildContext context, UserModel? provider, JobCard job) {
-    String message = 'Bu iş için teklif veremezsiniz.';
+    final acceptedId = JobAddressPrivacy.acceptedProviderId(job);
+    if (acceptedId != null &&
+        provider != null &&
+        acceptedId != provider.uid &&
+        JobLifecycle.isAcceptedOrLater(job.firestoreStatus)) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceOlive,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+        ),
+        child: const Text(
+          'Bu iş için başka bir usta seçildi.',
+          style: TextStyle(color: AppTheme.textCream, fontSize: 13),
+        ),
+      );
+    }
+
+    String message = ProviderJobDetailUx.offerBlockedMessage(provider, job);
     if (provider != null) {
-      if ((job.isUrgent || job.urgency == JobUrgency.hemen) &&
-          !ProviderPermissionResolver.canHandleEmergency(provider)) {
-        message = 'Bu iş acil yetki gerektirir.';
-      } else {
-        final reason = ProviderJobMatcher.explainHiddenReason(provider, job);
-        if (reason == 'older_than_7_days') {
-          message = 'Bu ilanın listeleme süresi doldu.';
-        }
+      final reason = ProviderJobMatcher.explainHiddenReason(provider, job);
+      if (reason == 'older_than_7_days') {
+        message = 'Bu ilanın listeleme süresi doldu.';
       }
     }
 
@@ -602,15 +736,19 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     );
   }
 
-  Widget _buildIntakeDetails(BuildContext context, JobCard job) {
+  Widget _buildIntakeDetails(BuildContext context, JobCard job, {String? providerUid}) {
     final textTheme = Theme.of(context).textTheme;
     final rows = JobDisplayFormatter.formatJobDetailRows(
       job,
+      viewerUid: providerUid,
       skipKeys: const {
         'preferredDateType',
         'preferredTimeRange',
         'offerStatus',
         'serviceType',
+        'city',
+        'district',
+        'neighborhood',
       },
     );
 
@@ -620,7 +758,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'İş detayları',
+          'İş Detayları',
           style: textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
             color: AppTheme.textCream,
@@ -825,12 +963,20 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     );
   }
 
-  Widget _buildCustomerInfo(WidgetRef ref, JobCard job) {
-    final customerAsync = ref.watch(userByIdProvider(job.customerId));
+  Widget _buildCustomerSection(WidgetRef ref, ProviderJobPrivacyViewModel privacy) {
+    if (!privacy.canProviderSeeCustomerCard) {
+      return const SizedBox.shrink();
+    }
+
+    final customerAsync = ref.watch(userByIdProvider(privacy.job.customerId));
 
     return customerAsync.when(
       data: (customerUser) {
-        final summary = CustomerSummary.fromJob(job, customerUser: customerUser);
+        final card = privacy.customerCard(
+          customerName: customerUser?.abbreviatedPublicName,
+        );
+        if (card == null) return const SizedBox.shrink();
+
         return Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
@@ -843,34 +989,20 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Müşteri Bilgisi',
+                'Müşteri Kartı',
                 style: TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w700,
                   fontSize: 15,
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                summary.displayName,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                  color: AppTheme.textCream,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                summary.locationSummary.isNotEmpty
-                    ? summary.locationSummary
-                    : 'Konum belirtilmedi',
-                style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.78), fontSize: 12),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                summary.note,
-                style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.88), fontSize: 12, height: 1.4),
-              ),
+              const SizedBox(height: 10),
+              _customerCardRow('Ad', card.fullName),
+              _customerCardRow('İl', card.city),
+              _customerCardRow('İlçe', card.district),
+              _customerCardRow('Mahalle', card.neighborhood),
+              _customerCardRow('Açık Adres', card.fullAddress),
+              _customerCardRow('Telefon', card.phone),
             ],
           ),
         );
@@ -879,6 +1011,28 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       error: (_, __) => const Text(
         'Müşteri bilgisi alınamadı',
         style: TextStyle(color: AppTheme.textCream),
+      ),
+    );
+  }
+
+  Widget _customerCardRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: RichText(
+        text: TextSpan(
+          style: TextStyle(
+            color: AppTheme.textCream.withValues(alpha: 0.88),
+            fontSize: 13,
+            height: 1.4,
+          ),
+          children: [
+            TextSpan(
+              text: '$label: ',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            TextSpan(text: value),
+          ],
+        ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/theme/app_theme.dart';
+import '../core/users/public_display_name.dart';
 import '../utils/feedback_utils.dart';
 import 'chat_detail_screen.dart';
 import '../features/auth/controller/firestore_provider.dart';
@@ -37,7 +38,7 @@ class ProProfileScreen extends ConsumerWidget {
           );
         }
 
-        final name = provider.displayName ?? "Usta";
+        final name = PublicDisplayName.forProvider(provider);
         final ratingText = provider.rating != null ? provider.rating!.toStringAsFixed(1) : "--";
         final jobsText = provider.totalJobs?.toString() ?? "--";
         final services = provider.serviceCategories ?? [];

@@ -8,6 +8,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'core/firebase/firestore_bootstrap.dart';
+import 'core/locality/locality_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/routing/app_routes.dart';
 import 'core/routing/auth_route_guard.dart';
@@ -45,6 +46,7 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  await LocalityService.ensureLoaded();
   print('[main] Firebase initialized projectId=${Firebase.app().options.projectId}');
 
   if (kIsWeb) {

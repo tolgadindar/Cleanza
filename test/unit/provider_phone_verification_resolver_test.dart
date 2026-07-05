@@ -129,17 +129,31 @@ void main() {
       );
     });
 
-    test('after successful verification fields persist to users and providers', () async {
+    test('after successful verification fields persist to users doc', () async {
       await firestoreService.syncPhoneVerificationFields(
         uid: 'p1',
         phoneNumberE164: '+905441995035',
       );
 
       final userDoc = await fakeFirestore.collection('users').doc('p1').get();
-      final providerDoc = await fakeFirestore.collection('providers').doc('p1').get();
 
       expect(userDoc.data()?['phoneVerified'], isTrue);
       expect(userDoc.data()?['phoneNumberE164'], '+905441995035');
+    });
+
+    test('provider accounts also sync providers collection', () async {
+      await fakeFirestore.collection('users').doc('p1').set({
+        'uid': 'p1',
+        'isProvider': true,
+      });
+
+      await firestoreService.syncPhoneVerificationFields(
+        uid: 'p1',
+        phoneNumberE164: '+905441995035',
+      );
+
+      final providerDoc = await fakeFirestore.collection('providers').doc('p1').get();
+
       expect(providerDoc.data()?['phoneVerified'], isTrue);
       expect(providerDoc.data()?['phoneNumberE164'], '+905441995035');
     });

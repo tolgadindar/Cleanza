@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../core/marketplace/provider_rating_resolver.dart';
 import '../../core/marketplace/provider_summary_builder.dart';
+import '../../core/users/public_display_name.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/user_model.dart';
@@ -99,7 +100,10 @@ class IncomingProviderOfferCard extends ConsumerWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _ProviderAvatar(photoUrl: provider.photoUrl, name: provider.displayName),
+              _ProviderAvatar(
+                photoUrl: provider.photoUrl,
+                name: PublicDisplayName.forProvider(provider),
+              ),
               SizedBox(width: 12.w),
               Expanded(
                 child: Column(
@@ -109,9 +113,7 @@ class IncomingProviderOfferCard extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            provider.displayName?.trim().isNotEmpty == true
-                                ? provider.displayName!.trim()
-                                : 'Usta',
+                            PublicDisplayName.forProvider(provider),
                             style: const TextStyle(
                               color: AppTheme.textCream,
                               fontWeight: FontWeight.w700,

@@ -10,19 +10,57 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    function staffDocPath() {
+      return /databases/$(database)/documents/staff/$(request.auth.uid);
+    }
+
     function staffDoc() {
-      return get(/databases/$(database)/documents/staff/$(request.auth.uid));
+      return get(staffDocPath());
+    }
+
+    function staffDocExists() {
+      return exists(staffDocPath());
+    }
+
+    function staffDataActive(data) {
+      return data.isActive == true
+        || data.active == true
+        || data.status == 'active';
+    }
+
+    function staffRoleAllowed(role) {
+      return role in ['owner', 'admin', 'super_admin', 'staff', 'agent'];
     }
 
     function isActiveStaff() {
       return isSignedIn()
-        && exists(/databases/$(database)/documents/staff/$(request.auth.uid))
-        && staffDoc().data.isActive == true;
+        && staffDocExists()
+        && staffDataActive(staffDoc().data)
+        && staffRoleAllowed(staffDoc().data.role);
     }
 
     function staffHasPermission(permission) {
       return isActiveStaff()
         && staffDoc().data.permissions[permission] == true;
+    }
+
+    function canStaffApproveProviders() {
+      let staff = staffDoc().data;
+      return isActiveStaff() && (
+        staff.canApproveProviders == true
+        || (staff.permissions != null && staff.permissions.canReviewProviders == true)
+        || (staff.permissions != null && staff.permissions.providerReview == true)
+        || staff.role in ['owner', 'admin', 'super_admin']
+      );
+    }
+
+    function staffCanViewProviders() {
+      let staff = staffDoc().data;
+      return isActiveStaff() && (
+        staff.canAccessCrm == true
+        || staffHasPermission('canViewProviders')
+        || canStaffApproveProviders()
+      );
     }
 
     function isApprovedProviderUser() {
@@ -34,7 +72,7 @@ service cloud.firestore {
     }
 
     function isStaffReviewer() {
-      return staffHasPermission('canReviewProviders');
+      return canStaffApproveProviders();
     }
 
     function hasValidUserPhoneOnCreate() {
@@ -42,37 +80,299 @@ service cloud.firestore {
         && request.resource.data.phoneNumber.matches('^\\+90[5][0-9]{9}$');
     }
 
-    function hasValidJobCreateFields() {
+    function isJobOwnerOnCreate() {
       let data = request.resource.data;
       return data.customerId == request.auth.uid
-        && (data.status == 'pending' || data.status == 'open')
+        || data.userId == request.auth.uid;
+    }
+
+    function isJobCustomer(jobData) {
+      return isSignedIn() && (
+        request.auth.uid == jobData.customerId
+        || ('userId' in jobData && request.auth.uid == jobData.userId)
+      );
+    }
+
+    function hasValidJobCreateFields() {
+      let data = request.resource.data;
+      let hasNeighborhood = data.neighborhood is string
+        && data.neighborhood.size() >= 2;
+      let splitPrivacy = data.hasPrivateCustomerData == true;
+      let legacyAddress = data.fullAddress is string
+        && data.fullAddress.size() >= 10;
+      return isJobOwnerOnCreate()
+        && (data.status == 'pending'
+          || data.status == 'open'
+          || data.status == 'waiting_offers'
+          || data.status == 'pending_phone_verification')
         && data.category is string
         && data.category.size() > 0
         && data.city is string
         && data.city.size() >= 2
         && data.district is string
         && data.district.size() >= 2
-        && data.fullAddress is string
-        && data.fullAddress.size() >= 10
+        && hasNeighborhood
+        && (splitPrivacy || legacyAddress)
+        && data.createdAt != null
         && data.keys().hasAll([
           'customerId',
           'category',
           'city',
           'district',
-          'fullAddress',
+          'neighborhood',
           'status',
           'createdAt'
         ]);
     }
 
+    function isApprovedProviderDocument(data) {
+      return data.isProvider == true
+        && data.providerStatus == 'approved'
+        && data.isProviderApproved == true;
+    }
+
+    function isApprovedProviderById(providerId) {
+      return exists(/databases/$(database)/documents/users/$(providerId))
+        && isApprovedProviderDocument(
+          get(/databases/$(database)/documents/users/$(providerId)).data
+        );
+    }
+
+    function hasValidEmergencyJobCreateFields() {
+      let data = request.resource.data;
+      let hasTextLocation = data.city is string
+        && data.city.size() >= 2
+        && data.district is string
+        && data.district.size() >= 2;
+      let hasCoordinates = data.coordinates is map
+        && data.coordinates.keys().hasAll(['lat', 'lng']);
+      let validStatus = data.status == 'waiting_offers'
+        || data.status == 'waiting_provider';
+      let validUrgency = data.urgency == 'emergency'
+        || data.urgencyType == 'emergency';
+      return isJobOwnerOnCreate()
+        && validUrgency
+        && validStatus
+        && data.isEmergency == true
+        && data.addressLocked == true
+        && data.category is string
+        && data.category.size() > 0
+        && data.description is string
+        && data.description.size() >= 8
+        && data.createdAt != null
+        && data.neighborhood is string
+        && data.neighborhood.size() >= 2
+        && (hasTextLocation || hasCoordinates)
+        && data.keys().hasAll([
+          'customerId',
+          'category',
+          'description',
+          'status',
+          'createdAt'
+        ]);
+    }
+
+    function jobDoc(jobId) {
+      return get(/databases/$(database)/documents/jobs/$(jobId)).data;
+    }
+
+    function isAcceptedProviderForJob(jobData) {
+      return isSignedIn() && (
+        request.auth.uid == jobData.acceptedProviderId
+        || request.auth.uid == jobData.providerId
+      );
+    }
+
+    function isPaymentSuccessful(jobData) {
+      return jobData.paymentStatus == 'odemeAlindi'
+        || jobData.paymentStatus == 'paid'
+        || jobData.paymentStatus == 'isTamamlandi'
+        || jobData.paymentStatus == 'authorized'
+        || jobData.paymentStatus == 'succeeded';
+    }
+
+    function canReadJobPrivateCustomer(jobId) {
+      let job = jobDoc(jobId);
+      return isJobCustomer(job)
+        || isActiveStaff()
+        || (
+          request.auth.uid == job.acceptedProviderId
+          && isPaymentSuccessful(job)
+        );
+    }
+
+    function isValidCustomerPhonePublishUpdate(jobData) {
+      return isJobCustomer(jobData)
+        && jobData.status == 'pending_phone_verification'
+        && request.resource.data.status == 'open'
+        && request.resource.data.phoneVerified == true
+        && request.resource.data.diff(jobData).affectedKeys().hasOnly([
+          'status',
+          'phoneVerified',
+          'offerStatus',
+          'publishedAt',
+          'updatedAt'
+        ]);
+    }
+
+    function providerLifecycleTargets() {
+      return [
+        'provider_on_the_way',
+        'work_started',
+        'work_completed'
+      ];
+    }
+
+    function isValidProviderLifecycleUpdate(jobData) {
+      let nextStatus = request.resource.data.status;
+      let currentStatus = jobData.status;
+      return isAcceptedProviderForJob(jobData)
+        && nextStatus in providerLifecycleTargets()
+        && (
+          (currentStatus == 'offer_accepted' && nextStatus == 'provider_on_the_way')
+          || (currentStatus == 'active' && nextStatus == 'provider_on_the_way')
+          ||           (currentStatus == 'provider_on_the_way' && nextStatus == 'work_started')
+          || (currentStatus == 'work_started' && nextStatus == 'work_completed')
+          || (currentStatus == 'inProgress' && nextStatus == 'work_completed')
+          || (currentStatus == 'work_started' && nextStatus == 'work_completed_waiting_otp')
+          || (currentStatus == 'inProgress' && nextStatus == 'work_completed_waiting_otp')
+        )
+        && request.resource.data.diff(jobData).affectedKeys().hasOnly([
+          'status',
+          'providerLocation',
+          'etaMinutes',
+          'lastStatusAt',
+          'updatedAt'
+        ]);
+    }
+
+    function isValidCustomerOfferAcceptUpdate(jobData) {
+      return isJobCustomer(jobData)
+        && request.resource.data.acceptedProviderId is string
+        && request.resource.data.acceptedOfferId is string
+        && (
+          (
+            request.resource.data.status == 'payment_pending'
+            && request.resource.data.addressLocked == true
+          )
+          || (
+            request.resource.data.status == 'offer_accepted'
+            && request.resource.data.addressLocked == false
+          )
+        );
+    }
+
+    function isValidCustomerPaymentSuccessUpdate(jobData) {
+      return isJobCustomer(jobData)
+        && jobData.status in ['payment_pending', 'offer_accepted', 'active']
+        && request.resource.data.status == 'offer_accepted'
+        && request.resource.data.paymentStatus == 'odemeAlindi'
+        && request.resource.data.addressLocked == false
+        && request.resource.data.diff(jobData).affectedKeys().hasOnly([
+          'status',
+          'paymentStatus',
+          'paymentStage',
+          'addressLocked',
+          'fullAddressHidden',
+          'addressHiddenUntilPayment',
+          'lastStatusAt',
+          'updatedAt'
+        ]);
+    }
+
+    function isValidCustomerOtpConfirmUpdate(jobData) {
+      return isJobCustomer(jobData)
+        && jobData.status in ['otp_pending', 'work_completed_waiting_otp']
+        && request.resource.data.status == 'completed';
+    }
+
+    function isValidCustomerCancelUpdate(jobData) {
+      let currentStatus = jobData.status;
+      return isJobCustomer(jobData)
+        && request.resource.data.status == 'cancelled'
+        && currentStatus in [
+          'waiting_offers',
+          'offer_received',
+          'offer_submitted',
+          'payment_pending',
+          'offer_accepted',
+          'open',
+          'pending',
+          'waiting_provider',
+          'active'
+        ]
+        && request.resource.data.cancelledBy == request.auth.uid
+        && request.resource.data.offerStatus == 'closed'
+        && request.resource.data.diff(jobData).affectedKeys().hasOnly([
+          'status',
+          'offerStatus',
+          'updatedAt',
+          'lastStatusAt',
+          'cancelledAt',
+          'cancelledBy',
+          'cancelReason'
+        ]);
+    }
+
+    function isValidCustomerCloseOffersUpdate(jobId) {
+      let jobData = jobDoc(jobId);
+      return isJobCustomer(jobData)
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'cancelled'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'updatedAt'
+        ]);
+    }
+
+    function isValidStaffCancelUpdate(jobData) {
+      return isActiveStaff()
+        && request.resource.data.status == 'cancelled'
+        && request.resource.data.cancelledBy == request.auth.uid
+        && request.resource.data.offerStatus == 'closed'
+        && request.resource.data.diff(jobData).affectedKeys().hasOnly([
+          'status',
+          'offerStatus',
+          'updatedAt',
+          'lastStatusAt',
+          'cancelledAt',
+          'cancelledBy',
+          'cancelReason'
+        ]);
+    }
+
+    function hasValidEmergencyNotificationCreateFields() {
+      let data = request.resource.data;
+      let jobId = data.jobId;
+      return data.customerId == request.auth.uid
+        && data.createdBy == request.auth.uid
+        && data.type == 'emergency_request'
+        && data.providerId is string
+        && data.providerId.size() > 0
+        && jobId is string
+        && jobId.size() > 0
+        && data.read == false
+        && data.createdAt != null
+        && exists(/databases/$(database)/documents/jobs/$(jobId))
+        && get(/databases/$(database)/documents/jobs/$(jobId)).data.customerId == request.auth.uid
+        && isApprovedProviderById(data.providerId);
+    }
+
     // --- STAFF ---
     match /staff/{staffId} {
-      allow get: if request.auth != null && request.auth.uid == staffId;
+      allow get: if request.auth != null && (
+        request.auth.uid == staffId
+        || resource.data.email == request.auth.token.email
+      );
       allow list: if request.auth != null
         && resource.data.email == request.auth.token.email;
-      allow create: if false;
-      allow update: if isOwner(staffId)
-        && exists(/databases/$(database)/documents/staff/$(staffId));
+      allow create: if isOwner(staffId)
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.migratedFromStaffId is string
+        && exists(/databases/$(database)/documents/staff/$(request.resource.data.migratedFromStaffId))
+        && get(/databases/$(database)/documents/staff/$(request.resource.data.migratedFromStaffId)).data.email == request.auth.token.email
+        && staffRoleAllowed(request.resource.data.role);
+      allow update: if isOwner(staffId) && staffDocExists();
       allow delete: if false;
     }
 
@@ -86,8 +386,10 @@ service cloud.firestore {
     // --- USERS ---
     match /users/{userId} {
       allow get: if isOwner(userId)
-        || (isActiveStaff() && staffHasPermission('canViewProviders'));
-      allow list: if isStaffReviewer();
+        || staffCanViewProviders()
+        || (isSignedIn() && isApprovedProviderDocument(resource.data));
+      allow list: if isStaffReviewer()
+        || (isSignedIn() && isApprovedProviderDocument(resource.data));
 
       allow create: if isOwner(userId);
 
@@ -95,14 +397,27 @@ service cloud.firestore {
         isStaffReviewer()
         && request.resource.data.diff(resource.data).changedKeys().hasOnly([
           'providerStatus',
+          'status',
+          'reviewStatus',
           'providerTier',
           'isProviderApproved',
           'canBid',
+          'canSubmitOffers',
+          'canReceiveJobs',
           'canReceiveScheduledJobs',
           'canDoDiscovery',
           'canReceiveEmergencyJobs',
           'reviewedAt',
           'reviewedBy',
+          'approvedAt',
+          'approvedByUid',
+          'approvedByEmail',
+          'rejectedAt',
+          'rejectedByUid',
+          'rejectedByEmail',
+          'suspendedAt',
+          'suspendedByUid',
+          'suspendedByEmail',
           'rejectionReason',
           'suspensionReason',
           'updatedAt'
@@ -117,19 +432,45 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow create: if isSignedIn()
         && !isActiveStaff()
-        && hasValidJobCreateFields();
+        && isJobOwnerOnCreate()
+        && (hasValidJobCreateFields() || hasValidEmergencyJobCreateFields());
       allow update: if isSignedIn() && (
-        resource.data.customerId == request.auth.uid ||
+        (isJobCustomer(resource.data) && (
+          isValidCustomerOfferAcceptUpdate(resource.data)
+          || isValidCustomerPaymentSuccessUpdate(resource.data)
+          || isValidCustomerOtpConfirmUpdate(resource.data)
+          || isValidCustomerCancelUpdate(resource.data)
+          || isValidCustomerPhonePublishUpdate(resource.data)
+        )) ||
+        isValidStaffCancelUpdate(resource.data) ||
+        isValidProviderLifecycleUpdate(resource.data) ||
         resource.data.providerId == request.auth.uid ||
         (
           isApprovedProviderUser()
-          && resource.data.status in ['pending', 'open']
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offerStatus', 'updatedAt'])
-          && request.resource.data.offerStatus == 'offers_received'
+          && resource.data.status in ['pending', 'open', 'waiting_offers', 'offer_received', 'offer_submitted']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offerStatus', 'status', 'offerCount', 'updatedAt'])
         ) ||
-        (resource.data.status in ['pending', 'open'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['providerId', 'status', 'updatedAt']))
+        (resource.data.status in ['pending', 'open', 'waiting_offers'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['providerId', 'status', 'updatedAt']))
       );
-      allow delete: if isSignedIn() && resource.data.customerId == request.auth.uid;
+      allow delete: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid
+        || ('userId' in resource.data && resource.data.userId == request.auth.uid)
+      );
+
+      match /private/customer {
+        allow read: if canReadJobPrivateCustomer(jobId);
+        allow create: if isSignedIn()
+          && (
+            request.resource.data.customerId == request.auth.uid
+            || ('userId' in request.resource.data
+              && request.resource.data.userId == request.auth.uid)
+          );
+        allow update: if isSignedIn() && (
+          request.resource.data.customerId == request.auth.uid
+          || isActiveStaff()
+        );
+        allow delete: if false;
+      }
     }
 
     // --- OFFERS ---
@@ -143,8 +484,16 @@ service cloud.firestore {
         && request.resource.data.createdAt != null
         && request.resource.data.keys().hasAll(['jobId', 'providerId', 'price', 'status', 'createdAt'])
         && isApprovedProviderUser()
-        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.status in ['pending', 'open'];
+        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.status in [
+          'pending', 'open', 'waiting_offers', 'offer_received', 'offer_submitted', 'waiting_provider'
+        ];
       allow update: if isSignedIn() && (
+        (resource.data.providerId == request.auth.uid && (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && resource.data.status == 'pending'
+          && request.resource.data.status == 'withdrawn'
+        )) ||
+        isValidCustomerCloseOffersUpdate(resource.data.jobId) ||
         resource.data.providerId == request.auth.uid ||
         get(/databases/$(database)/documents/jobs/$(resource.data.jobId)).data.customerId == request.auth.uid
       );
@@ -184,10 +533,29 @@ service cloud.firestore {
 
     // --- JOB LOCATIONS ---
     match /job_locations/{jobId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn() && (
-        get(/databases/$(database)/documents/jobs/$(jobId)).data.providerId == request.auth.uid
+      allow read: if isSignedIn() && (
+        jobDoc(jobId).customerId == request.auth.uid
+        || isAcceptedProviderForJob(jobDoc(jobId))
       );
+      allow write: if isSignedIn() && isAcceptedProviderForJob(jobDoc(jobId));
+    }
+
+    // --- EMERGENCY NOTIFICATIONS ---
+    match /emergency_notifications/{notificationId} {
+      allow read: if isSignedIn() && (
+        resource.data.providerId == request.auth.uid
+        || resource.data.customerId == request.auth.uid
+      );
+      allow create: if isSignedIn()
+        && hasValidEmergencyNotificationCreateFields();
+      allow update: if isSignedIn()
+        && resource.data.providerId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'read',
+          'status',
+          'updatedAt'
+        ]);
+      allow delete: if false;
     }
   }
 }

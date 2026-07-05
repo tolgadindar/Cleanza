@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../core/marketplace/customer_job_matcher.dart';
+import '../core/marketplace/emergency_job_ux.dart';
+import 'emergency_job_waiting_screen.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
@@ -56,7 +58,7 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
           indicatorWeight: 3,
           tabs: const [
             Tab(text: 'Aktif İşler'),
-            Tab(text: 'Süresi Dolmuş'),
+            Tab(text: 'Geçmiş'),
           ],
         ),
       ),
@@ -115,11 +117,12 @@ class _JobsTab extends ConsumerWidget {
                 return CustomerJobListingCard(
                   job: job,
                   onOpenDetail: () {
+                    final destination = EmergencyJobUx.isActiveEmergencyJob(job)
+                        ? EmergencyJobWaitingScreen(jobId: job.id)
+                        : JobDetailScreen(jobId: job.id);
                     Navigator.push(
                       context,
-                      MaterialPageRoute(
-                        builder: (_) => JobDetailScreen(jobId: job.id),
-                      ),
+                      MaterialPageRoute(builder: (_) => destination),
                     );
                   },
                   onTrack: () {
@@ -175,14 +178,14 @@ class _EmptyJobsState extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              expired ? 'Süresi dolmuş iş bulunmuyor' : 'Son 7 günde aktif iş bulunmuyor',
+              expired ? 'Geçmiş iş bulunmuyor' : 'Son 7 günde aktif iş bulunmuyor',
               textAlign: TextAlign.center,
               style: const TextStyle(color: AppTheme.textCream, fontSize: 16, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             Text(
               expired
-                  ? '7 günden eski işler burada listelenir.'
+                  ? 'Tamamlanan, iptal edilen ve süresi dolmuş işler burada listelenir.'
                   : 'Yeni işleriniz burada görünür.',
               textAlign: TextAlign.center,
               style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.65), fontSize: 13),

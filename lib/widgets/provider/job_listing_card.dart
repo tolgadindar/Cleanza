@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/jobs/job_display_formatter.dart';
 import '../../core/jobs/job_media_display_item.dart';
 import '../../core/jobs/job_media_resolver.dart';
+import '../../core/marketplace/job_kind.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/job_card.dart';
 import '../../utils/string_utils.dart';
@@ -16,12 +17,14 @@ class JobListingCard extends StatelessWidget {
     required this.timeAgo,
     required this.onOpenDetail,
     required this.onOfferTap,
+    this.viewerUid,
   });
 
   final JobCard job;
   final String timeAgo;
   final VoidCallback onOpenDetail;
   final VoidCallback onOfferTap;
+  final String? viewerUid;
 
   static const double maxCardWidth = 1100;
   static const double thumbWidth = 128;
@@ -108,14 +111,14 @@ class JobListingCard extends StatelessWidget {
 
   Widget _buildInfoColumn({required bool showInlineActions}) {
     final serviceLine = JobDisplayFormatter.formatServiceLine(job);
-    final location = JobDisplayFormatter.formatLocationSummary(job);
+    final location = JobDisplayFormatter.formatLocationSummary(job, viewerUid: viewerUid);
     final dateLabel = job.preferredDateType != null
         ? JobDisplayFormatter.formatDatePreference(job.preferredDateType)
         : null;
     final timeLabel = job.preferredTimeRange != null
         ? JobDisplayFormatter.formatTimePreference(job.preferredTimeRange)
         : null;
-    final statusLabel = JobDisplayFormatter.formatOfferStatus(job.offerStatus);
+    final statusLabel = JobDisplayFormatter.formatJobStatus(job);
     final mediaCount = job.resolvedMediaCount;
 
     return Column(
@@ -153,7 +156,7 @@ class JobListingCard extends StatelessWidget {
             if (timeLabel != null) _chip(timeLabel),
             _chip(statusLabel),
             if (mediaCount > 0) _chip('$mediaCount foto/video'),
-            if (job.isUrgent) _chip('Acil', urgent: true),
+            if (JobKind.isEmergency(job)) _chip('Acil İş', urgent: true),
           ],
         ),
         const SizedBox(height: 8),

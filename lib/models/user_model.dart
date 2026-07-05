@@ -1,4 +1,6 @@
 import 'address_model.dart';
+import '../core/users/public_display_name.dart';
+import '../core/users/real_name_validation.dart';
 import '../utils/turkish_cities.dart';
 
 /// Provider onay kademeleri ve Türkçe etiketler.
@@ -31,6 +33,10 @@ class UserModel {
   final DateTime? phoneVerifiedAt;
   final bool? phoneVerificationRequired;
   final String? displayName;
+  final String? firstName;
+  final String? lastName;
+  final String? publicDisplayName;
+  final bool? profileCompleted;
   final String? photoUrl;
   final String userType; // Aktif oturum rolü; geriye dönük uyumluluk için korunur
   final List<String>? roles; // Örn: ['customer', 'provider']
@@ -110,6 +116,10 @@ class UserModel {
     this.phoneVerifiedAt,
     this.phoneVerificationRequired,
     this.displayName,
+    this.firstName,
+    this.lastName,
+    this.publicDisplayName,
+    this.profileCompleted,
     this.photoUrl,
     required this.userType,
     this.roles,
@@ -196,6 +206,16 @@ class UserModel {
       (serviceCategories != null && serviceCategories!.isNotEmpty);
 
   bool get isPhoneVerified => parseBool(phoneVerified) == true;
+
+  bool get isProfileComplete => RealNameValidation.isProfileComplete(
+        firstName: firstName,
+        lastName: lastName,
+        profileCompleted: profileCompleted,
+      );
+
+  String get abbreviatedPublicName => PublicDisplayName.forUser(this);
+
+  String get legalFullName => PublicDisplayName.fullLegalName(this, fallback: displayName ?? email);
 
   bool get needsPhoneVerificationForActions =>
       !isPhoneVerified || phoneNumber == null || phoneNumber!.trim().isEmpty;
@@ -435,6 +455,10 @@ class UserModel {
       phoneVerifiedAt: map['phoneVerifiedAt']?.toDate(),
       phoneVerificationRequired: parseBool(map['phoneVerificationRequired']),
       displayName: map['displayName'],
+      firstName: map['firstName'] as String?,
+      lastName: map['lastName'] as String?,
+      publicDisplayName: map['publicDisplayName'] as String?,
+      profileCompleted: parseBool(map['profileCompleted']),
       photoUrl: map['photoUrl'],
       userType: userType,
       roles: roles,
@@ -536,6 +560,10 @@ class UserModel {
       if (phoneVerifiedAt != null) 'phoneVerifiedAt': phoneVerifiedAt,
       if (phoneVerificationRequired != null) 'phoneVerificationRequired': phoneVerificationRequired,
       'displayName': displayName,
+      if (firstName != null) 'firstName': firstName,
+      if (lastName != null) 'lastName': lastName,
+      if (publicDisplayName != null) 'publicDisplayName': publicDisplayName,
+      if (profileCompleted != null) 'profileCompleted': profileCompleted,
       'photoUrl': photoUrl,
       'userType': userType,
       if (roles != null) 'roles': roles,
@@ -607,6 +635,10 @@ class UserModel {
     DateTime? phoneVerifiedAt,
     bool? phoneVerificationRequired,
     String? displayName,
+    String? firstName,
+    String? lastName,
+    String? publicDisplayName,
+    bool? profileCompleted,
     String? photoUrl,
     String? userType,
     List<String>? roles,
@@ -680,6 +712,10 @@ class UserModel {
       phoneVerifiedAt: phoneVerifiedAt ?? this.phoneVerifiedAt,
       phoneVerificationRequired: phoneVerificationRequired ?? this.phoneVerificationRequired,
       displayName: displayName ?? this.displayName,
+      firstName: firstName ?? this.firstName,
+      lastName: lastName ?? this.lastName,
+      publicDisplayName: publicDisplayName ?? this.publicDisplayName,
+      profileCompleted: profileCompleted ?? this.profileCompleted,
       photoUrl: photoUrl ?? this.photoUrl,
       userType: userType ?? this.userType,
       roles: roles ?? this.roles,

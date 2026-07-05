@@ -10,6 +10,7 @@ import '../screens/address_screen.dart';
 import '../features/job_create/job_intake_wizard_screen.dart';
 // Acil Usta Ekranı importu
 import 'emergency_screen.dart';
+import 'emergency_job_waiting_screen.dart';
 // İşlerim Ekranı importu
 import 'my_jobs_screen.dart';
 // Profil Ekranı importu
@@ -28,9 +29,11 @@ import '../models/user_model.dart';
 import '../models/job_card.dart';
 import '../utils/turkish_cities.dart'; // Türkiye'nin 81 ili
 import '../core/theme/app_theme.dart';
+import '../core/users/public_display_name.dart';
 import '../utils/feedback_utils.dart';
 import '../features/discovery/presentation/discovery_wizard_screen.dart'; // YENİ MODÜL IMPORTU
 import '../core/routing/staff_routing.dart';
+import '../core/marketplace/emergency_job_ux.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -354,6 +357,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
 
 
+              _buildActiveEmergencyRequests(ref),
+              SizedBox(height: 16.h),
               _buildEmergencyCard(),
               SizedBox(height: 32.h),
               Text(
@@ -863,6 +868,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
+  Widget _buildActiveEmergencyRequests(WidgetRef ref) {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) return const SizedBox.shrink();
+
+    final jobsAsync = ref.watch(customerJobsProvider(currentUser.uid));
+    return jobsAsync.when(
+      data: (jobs) {
+        final activeEmergency =
+            jobs.where(EmergencyJobUx.isActiveEmergencyJob).toList();
+        if (activeEmergency.isEmpty) return const SizedBox.shrink();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final job in activeEmergency) ...[
+              _ActiveEmergencyHomeCard(jobId: job.id, category: job.category),
+              SizedBox(height: 12.h),
+            ],
+          ],
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (_, __) => const SizedBox.shrink(),
+    );
+  }
+
   Widget _buildEmergencyCard() {
     return InkWell(
       onTap: () {
@@ -1036,7 +1067,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _buildProviderCardFromModel(UserModel provider) {
-    final displayName = provider.displayName ?? 'İsimsiz';
+    final displayName = PublicDisplayName.forProvider(provider);
     final profession = provider.profession ?? 'Uzman';
     final rating = provider.rating ?? 0.0;
 
@@ -1737,6 +1768,93 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
+class _ActiveEmergencyHomeCard extends StatelessWidget {
+  const _ActiveEmergencyHomeCard({
+    required this.jobId,
+    required this.category,
+  });
+
+  final String jobId;
+  final String category;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => EmergencyJobWaitingScreen(jobId: jobId),
+            ),
+          );
+        },
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(16.w),
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceOlive,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.55)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: EdgeInsets.all(10.w),
+                decoration: BoxDecoration(
+                  color: AppTheme.accentMustard.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.flash_on_rounded, color: AppTheme.accentMustard),
+              ),
+              SizedBox(width: 12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      EmergencyJobUx.waitingTitle,
+                      style: const TextStyle(
+                        color: AppTheme.textCream,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
+                    SizedBox(height: 4.h),
+                    Text(
+                      category,
+                      style: TextStyle(
+                        color: AppTheme.textCream.withValues(alpha: 0.75),
+                        fontSize: 13,
+                      ),
+                    ),
+                    SizedBox(height: 6.h),
+                    Text(
+                      EmergencyJobUx.waitingStatusLabel,
+                      style: const TextStyle(
+                        color: AppTheme.accentMustard,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.arrow_forward_ios_rounded,
+                color: AppTheme.textCream.withValues(alpha: 0.65),
+                size: 16,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class CampaignDetailScreen extends StatelessWidget {
   const CampaignDetailScreen({super.key});
 
@@ -1927,7 +2045,12 @@ class ChatListScreen extends ConsumerWidget {
 
               return otherUserAsync.when(
                 data: (otherUser) {
-                  final otherUserName = otherUser?.displayName ?? 'Kullanıcı';
+                  final otherUserName = PublicDisplayName.forUser(
+                    otherUser,
+                    fallback: otherUser?.hasProviderCapability == true
+                        ? PublicDisplayName.providerFallback
+                        : PublicDisplayName.customerFallback,
+                  );
                   final isUnread = lastMessageSenderId != currentUser.uid;
 
                   String timeText = '';

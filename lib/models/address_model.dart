@@ -6,6 +6,7 @@ class AddressModel {
   final String fullAddress;
   final String city;
   final String district;
+  final String? neighborhood;
   final Map<String, double>? location; // {lat: ..., lng: ...}
   final bool isDefault; // Varsayılan adres mi?
 
@@ -15,6 +16,7 @@ class AddressModel {
     required this.fullAddress,
     required this.city,
     required this.district,
+    this.neighborhood,
     this.location,
     this.isDefault = false,
   });
@@ -26,6 +28,7 @@ class AddressModel {
       fullAddress: map['fullAddress'] ?? '',
       city: map['city'] ?? '',
       district: map['district'] ?? '',
+      neighborhood: map['neighborhood'] as String?,
       location: map['location'] != null
           ? {
               'lat': (map['location'] as Map)['lat']?.toDouble(),
@@ -43,6 +46,7 @@ class AddressModel {
       'fullAddress': fullAddress,
       'city': city,
       'district': district,
+      if (neighborhood != null) 'neighborhood': neighborhood,
       'location': location,
       'isDefault': isDefault,
     };
@@ -54,6 +58,7 @@ class AddressModel {
     String? fullAddress,
     String? city,
     String? district,
+    String? neighborhood,
     Map<String, double>? location,
     bool? isDefault,
   }) {
@@ -63,6 +68,7 @@ class AddressModel {
       fullAddress: fullAddress ?? this.fullAddress,
       city: city ?? this.city,
       district: district ?? this.district,
+      neighborhood: neighborhood ?? this.neighborhood,
       location: location ?? this.location,
       isDefault: isDefault ?? this.isDefault,
     );
