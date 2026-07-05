@@ -80,6 +80,35 @@ service cloud.firestore {
         && request.resource.data.phoneNumber.matches('^\\+90[5][0-9]{9}$');
     }
 
+    function isActiveAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.isActive == true;
+    }
+
+    function isPaymentOwner(data) {
+      return isSignedIn() && (
+        ('customerId' in data && data.customerId == request.auth.uid)
+        || ('userId' in data && data.userId == request.auth.uid)
+      );
+    }
+
+    function isValidPaymentCreate() {
+      let data = request.resource.data;
+      return isPaymentOwner(data)
+        && data.userId == request.auth.uid
+        && data.customerId == request.auth.uid
+        && data.status == 'pending'
+        && data.provider == 'iyzico'
+        && data.currency == 'TRY'
+        && data.amount is number
+        && data.amount > 0
+        && data.jobId is string
+        && data.source == 'customer_app'
+        && (!('paidAt' in data) || data.paidAt == null)
+        && (!('iyzicoPaymentId' in data) || data.iyzicoPaymentId == null);
+    }
+
     function isJobOwnerOnCreate() {
       let data = request.resource.data;
       return data.customerId == request.auth.uid
@@ -538,6 +567,14 @@ service cloud.firestore {
         || isAcceptedProviderForJob(jobDoc(jobId))
       );
       allow write: if isSignedIn() && isAcceptedProviderForJob(jobDoc(jobId));
+    }
+
+    // --- PAYMENTS (iyzico skeleton) ---
+    match /payments/{paymentId} {
+      allow read: if isPaymentOwner(resource.data) || isActiveAdmin();
+      allow create: if isValidPaymentCreate();
+      allow update: if isActiveAdmin();
+      allow delete: if false;
     }
 
     // --- EMERGENCY NOTIFICATIONS ---

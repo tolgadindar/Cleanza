@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/payment/payment_messages.dart';
 import '../core/payment/payment_repository.dart';
-import '../core/payment/payment_status.dart';
-import '../core/payment/payment_transaction.dart';
+import '../models/payment_transaction.dart';
 import '../utils/feedback_utils.dart';
 
-/// Provider-neutral payment entry point. Checkout is disabled until iyzico integration.
+/// Flutter payment client — all iyzico signing stays on the backend.
 class PaymentService {
   PaymentService({PaymentRepository? repository})
       : _repository = repository ?? const PaymentRepository();
@@ -15,34 +15,99 @@ class PaymentService {
 
   final PaymentRepository _repository;
 
-  Future<PaymentTransaction> startCheckout(PaymentCheckoutRequest request) {
-    return _repository.startCheckout(request);
+  Future<PaymentTransaction> createCheckoutSession({
+    required String jobId,
+    required double amount,
+    String? providerId,
+  }) {
+    return _repository.createCheckoutSession(
+      jobId: jobId,
+      amount: amount,
+      providerId: providerId,
+    );
+  }
+
+  Future<PaymentTransaction> getPaymentStatus(String paymentId) {
+    return _repository.getPaymentStatus(paymentId);
+  }
+
+  Future<bool> openPaymentPage(String paymentPageUrl) async {
+    final uri = Uri.tryParse(paymentPageUrl.trim());
+    if (uri == null || !uri.hasScheme) {
+      throw PaymentServiceException(PaymentMessages.serviceNotConfigured);
+    }
+
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched) {
+      throw PaymentServiceException(PaymentMessages.serviceNotConfigured);
+    }
+    return true;
   }
 
   Future<bool> tryStartCheckout(
     BuildContext context, {
-    required PaymentCheckoutRequest request,
+    required String jobId,
+    required double amount,
+    String? customerId,
+    String? providerId,
+    String? purpose,
   }) async {
-    final transaction = await _repository.startCheckout(request);
     if (!context.mounted) return false;
 
-    if (transaction.status == PaymentCheckoutStatus.unavailable) {
+    showThemedSnackBar(
+      context,
+      PaymentMessages.checkoutStarting,
+      type: FeedbackType.info,
+    );
+
+    try {
+      final transaction = await createCheckoutSession(
+        jobId: jobId,
+        amount: amount,
+        providerId: providerId,
+      );
+
+      if (!context.mounted) return false;
+
+      if (transaction.hasCheckoutUrl) {
+        await openPaymentPage(transaction.paymentPageUrl!);
+        return false;
+      }
+
       showThemedSnackBar(
         context,
-        transaction.message ?? PaymentMessages.checkoutUnavailable,
+        PaymentMessages.serviceNotConfigured,
         type: FeedbackType.info,
       );
       return false;
+    } on PaymentServiceException catch (e, st) {
+      debugPrint(
+        'IYZICO_CHECKOUT_CREATE_FAILED handled exception=${e.message}\n$st',
+      );
+      if (!context.mounted) return false;
+      showThemedSnackBar(
+        context,
+        e.message,
+        type: FeedbackType.warning,
+      );
+      return false;
+    } catch (e, st) {
+      debugPrint('IYZICO_CHECKOUT_CREATE_FAILED error=$e\n$st');
+      if (!context.mounted) return false;
+      showThemedSnackBar(
+        context,
+        PaymentMessages.checkoutStartFailed,
+        type: FeedbackType.error,
+      );
+      return false;
     }
-
-    return transaction.status == PaymentCheckoutStatus.succeeded;
   }
 
   void showCheckoutUnavailable(BuildContext context) {
     if (!context.mounted) return;
     showThemedSnackBar(
       context,
-      PaymentMessages.checkoutUnavailable,
+      PaymentMessages.serviceNotConfigured,
       type: FeedbackType.info,
     );
   }

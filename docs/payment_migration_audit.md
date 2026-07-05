@@ -496,3 +496,82 @@ docs: add PayTR/iyzico payment infrastructure audit before migration
 ---
 
 *End of audit. Phase 2 PayTR removal applied to Flutter app and Cloud Functions source.*
+
+---
+
+## Phase 3 iyzico Skeleton Result
+
+**Applied:** Provider-neutral payment model, Flutter client → backend callable skeleton, Firestore `payments` rules, Turkish UI strings. Real iyzico checkout **not** activated.
+
+### Created files
+
+| Path | Purpose |
+|------|---------|
+| `lib/models/payment_transaction.dart` | Firestore/callable payment document model (`provider: iyzico`, status enum, iyzico fields) |
+| `functions/src/payments/iyzico_checkout.ts` | `createIyzicoCheckoutSession` — env-based config, `failed-precondition` placeholder |
+| `functions/src/payments/iyzico_callback.ts` | `iyzicoPaymentCallback` HTTP — `verifyIyzicoCallback` TODO, returns 501 |
+| `functions/src/payments/payment_status.ts` | `retrieveIyzicoPaymentStatus` — status read placeholder |
+
+### Modified files
+
+| Path | Change |
+|------|--------|
+| `lib/services/payment_service.dart` | `createCheckoutSession`, `getPaymentStatus`, `openPaymentPage`, `tryStartCheckout` (no direct iyzico API) |
+| `lib/core/payment/payment_repository.dart` | Calls `createIyzicoCheckoutSession` / `retrieveIyzicoPaymentStatus`; debug logs |
+| `lib/core/payment/payment_messages.dart` | Turkish payment states (Ödeme Bekleniyor, Ödeme Yap, …) |
+| `lib/screens/job_detail_screen.dart` | PayTR-free checkout via `PaymentService.tryStartCheckout` |
+| `lib/screens/emergency_payment_screen.dart` | Same; `PaymentMessages.payButton` |
+| `lib/core/marketplace/customer_job_status_banner.dart` | Uses `PaymentMessages.waiting` / `received` |
+| `firestore.rules` | `payments/{paymentId}` — customer create/read own pending; **admin-only** update (paid status) |
+| `functions/src/index.ts` | Exports new payment skeleton functions |
+
+### Removed (superseded)
+
+| Path | Reason |
+|------|--------|
+| `lib/core/payment/payment_transaction.dart` | Replaced by `lib/models/payment_transaction.dart` |
+| `lib/core/payment/payment_status.dart` | Status enum moved into model |
+
+### Firestore model plan — `payments/{paymentId}`
+
+| Field | Notes |
+|-------|--------|
+| `userId`, `customerId` | Owner (signed-in customer) |
+| `jobId`, `providerId?` | Job linkage |
+| `amount`, `currency` (`TRY`), `provider` (`iyzico`) | Checkout amount |
+| `status` | `pending` \| `paid` \| `failed` \| `cancelled` \| `refunded` |
+| `iyzicoToken`, `iyzicoPaymentId`, `iyzicoConversationId`, `paymentPageUrl` | iyzico session fields |
+| `createdAt`, `updatedAt`, `paidAt?` | Timestamps |
+| `source` | `customer_app` |
+
+**Rules:** Customers may create/read own documents with `status == pending` and no `paidAt` / `iyzicoPaymentId` on create. Only `admins/{uid}.isActive == true` may update (including marking paid). Users collection and provider/admin approval rules unchanged.
+
+### Still placeholder (Phase 4)
+
+- No real iyzico `checkoutFormInitialize` or signed requests in Cloud Functions
+- `IYZICO_API_KEY` / `IYZICO_SECRET_KEY` read from env only — **not set** in repo
+- `iyzicoPaymentCallback` returns HTTP 501
+- Flutter shows **“Ödeme servisi henüz yapılandırılmadı.”** when backend throws `failed-precondition`
+- Legacy `initializePayment` / `verifyPayment` / `approvePayment` in `payment_functions.ts` remain for escrow release path; not wired to new checkout UI yet
+- Run `npm run build` in `functions/` before deploy so `functions/lib/*` matches new TS
+
+### Debug logs (Flutter)
+
+- `IYZICO_CHECKOUT_CREATE_STARTED` / `_PLACEHOLDER` / `_FAILED`
+- `PAYMENT_STATUS_READ_STARTED` / `_FAILED`
+
+### Verification
+
+- `grep -ri paytr lib/` → no PayTR references in app code
+- No iyzico secret keys in `lib/`
+- Payment button copy: **Ödeme Yap** (not PayTR)
+
+### Next step
+
+1. Configure iyzico sandbox credentials in Firebase Secret Manager / function env
+2. Implement `createIyzicoCheckoutSession` (Firestore write + `paymentPageUrl`)
+3. Implement `verifyIyzicoCallback` + `retrieveIyzicoPaymentStatus`
+4. Deploy: `firebase deploy --only functions,firestore:rules`
+5. Wire post-payment job updates server-side (replace client-trust flows)
+
+*End of audit. Phase 3 iyzico skeleton applied.*

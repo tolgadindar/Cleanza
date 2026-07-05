@@ -3,10 +3,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/payment/payment_messages.dart';
-import '../core/payment/payment_repository.dart';
 import '../core/theme/app_theme.dart';
 import '../services/payment_service.dart';
-import '../utils/feedback_utils.dart';
 
 class EmergencyPaymentScreen extends ConsumerStatefulWidget {
   final double amount;
@@ -33,35 +31,15 @@ class _EmergencyPaymentScreenState extends ConsumerState<EmergencyPaymentScreen>
     setState(() => _isProcessing = true);
 
     try {
-      final started = await PaymentService.instance.tryStartCheckout(
+      await PaymentService.instance.tryStartCheckout(
         context,
-        request: PaymentCheckoutRequest(
-          jobId: widget.jobId,
-          amount: widget.amount,
-          providerId: widget.providerId,
-          purpose: 'emergency',
-        ),
+        jobId: widget.jobId,
+        amount: widget.amount,
+        providerId: widget.providerId,
+        purpose: 'emergency',
       );
-
-      if (!mounted) return;
-      setState(() => _isProcessing = false);
-
-      if (!started) {
-        showThemedSnackBar(
-          context,
-          PaymentMessages.checkoutUnavailable,
-          type: FeedbackType.info,
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isProcessing = false);
-        showThemedSnackBar(
-          context,
-          PaymentMessages.failed,
-          type: FeedbackType.error,
-        );
-      }
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
     }
   }
 

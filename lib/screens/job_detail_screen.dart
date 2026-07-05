@@ -9,7 +9,6 @@ import '../models/job_card.dart';
 import '../models/user_model.dart';
 import 'payment_methods_screen.dart';
 import '../core/payment/payment_messages.dart';
-import '../core/payment/payment_repository.dart';
 import '../core/theme/app_theme.dart';
 import '../core/marketplace/customer_job_status_banner.dart';
 import '../core/marketplace/job_address_privacy.dart';
@@ -599,13 +598,11 @@ class JobDetailScreen extends ConsumerWidget {
 
                     await PaymentService.instance.tryStartCheckout(
                       context,
-                      request: PaymentCheckoutRequest(
-                        jobId: job.id,
-                        amount: price,
-                        customerId: currentUser.uid,
-                        providerId: providerId,
-                        purpose: 'offer_accept',
-                      ),
+                      jobId: job.id,
+                      amount: price,
+                      customerId: currentUser.uid,
+                      providerId: providerId,
+                      purpose: 'offer_accept',
                     );
                   },
                 );
@@ -778,12 +775,10 @@ class JobDetailScreen extends ConsumerWidget {
   Future<void> _handleDiscoveryPayment(BuildContext context, WidgetRef ref, JobCard job, UserModel currentUser) async {
     await PaymentService.instance.tryStartCheckout(
       context,
-      request: PaymentCheckoutRequest(
-        jobId: job.id,
-        amount: job.physicalDiscoveryPrice!,
-        customerId: currentUser.uid,
-        purpose: 'physical_discovery',
-      ),
+      jobId: job.id,
+      amount: job.physicalDiscoveryPrice!,
+      customerId: currentUser.uid,
+      purpose: 'physical_discovery',
     );
   }
 }
@@ -870,12 +865,10 @@ class PaymentCheckoutScreen extends ConsumerWidget {
                 onPressed: () async {
                   await PaymentService.instance.tryStartCheckout(
                     context,
-                    request: PaymentCheckoutRequest(
-                      jobId: jobId,
-                      amount: price,
-                      providerId: providerId,
-                      purpose: 'checkout',
-                    ),
+                    jobId: jobId,
+                    amount: price,
+                    providerId: providerId,
+                    purpose: 'checkout',
                   );
                 },
                 style: ElevatedButton.styleFrom(

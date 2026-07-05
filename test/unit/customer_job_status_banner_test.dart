@@ -36,7 +36,7 @@ void main() {
     test('does not repeat address lock wording in payment stage label', () {
       final label = CustomerJobStatusBanner.paymentStageLabel(PaymentStage.cleanzaEscrow);
 
-      expect(label, 'Ödeme bekleniyor');
+      expect(label, 'Ödeme Bekleniyor');
       expect(label.toLowerCase(), isNot(contains('adres')));
     });
 
