@@ -8,6 +8,7 @@ import '../utils/feedback_utils.dart';
 import 'tax_settings_screen.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
+import '../core/auth/dashboard_access.dart';
 import '../core/theme/app_theme.dart';
 
 class ProviderEarningsScreen extends ConsumerStatefulWidget {
@@ -20,6 +21,17 @@ class ProviderEarningsScreen extends ConsumerStatefulWidget {
 class _ProviderEarningsScreenState extends ConsumerState<ProviderEarningsScreen> {
   @override
   Widget build(BuildContext context) {
+    return ProviderDashboardGate(
+      child: _buildEarningsContent(context),
+    );
+  }
+
+  Widget _buildEarningsContent(BuildContext context) {
+    final access = ref.watch(providerDashboardAccessProvider);
+    if (!access.canRunQueries) {
+      return const SizedBox.shrink();
+    }
+
     final currentUser = FirebaseAuth.instance.currentUser;
     final userAsync = ref.watch(currentUserModelProvider);
 

@@ -88,6 +88,13 @@ Future<bool> requireVerifiedPhoneBefore({
   final current = user ?? ref.read(currentUserModelProvider).valueOrNull;
   if (current == null) return false;
 
+  if (current.bypassesPhoneVerificationGate) {
+    if (debugPrefix != null) {
+      debugPrint('[$debugPrefix] phoneVerified=true reason=test_account_bypass');
+    }
+    return true;
+  }
+
   final resolver = ProviderPhoneVerificationResolver(
     ref.read(firestoreServiceProvider),
   );

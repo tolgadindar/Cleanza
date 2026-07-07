@@ -19,11 +19,15 @@ class PaymentService {
     required String jobId,
     required double amount,
     String? providerId,
+    String? offerId,
+    String? purpose,
   }) {
     return _repository.createCheckoutSession(
       jobId: jobId,
       amount: amount,
       providerId: providerId,
+      offerId: offerId,
+      purpose: purpose,
     );
   }
 
@@ -34,12 +38,12 @@ class PaymentService {
   Future<bool> openPaymentPage(String paymentPageUrl) async {
     final uri = Uri.tryParse(paymentPageUrl.trim());
     if (uri == null || !uri.hasScheme) {
-      throw PaymentServiceException(PaymentMessages.serviceNotConfigured);
+      throw PaymentServiceException(PaymentMessages.checkoutStartFailed);
     }
 
     final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!launched) {
-      throw PaymentServiceException(PaymentMessages.serviceNotConfigured);
+      throw PaymentServiceException(PaymentMessages.checkoutStartFailed);
     }
     return true;
   }
@@ -50,6 +54,7 @@ class PaymentService {
     required double amount,
     String? customerId,
     String? providerId,
+    String? offerId,
     String? purpose,
   }) async {
     if (!context.mounted) return false;
@@ -65,13 +70,20 @@ class PaymentService {
         jobId: jobId,
         amount: amount,
         providerId: providerId,
+        offerId: offerId,
+        purpose: purpose,
       );
 
       if (!context.mounted) return false;
 
       if (transaction.hasCheckoutUrl) {
+        showThemedSnackBar(
+          context,
+          PaymentMessages.paymentPageOpening,
+          type: FeedbackType.info,
+        );
         await openPaymentPage(transaction.paymentPageUrl!);
-        return false;
+        return true;
       }
 
       showThemedSnackBar(
@@ -82,7 +94,7 @@ class PaymentService {
       return false;
     } on PaymentServiceException catch (e, st) {
       debugPrint(
-        'IYZICO_CHECKOUT_CREATE_FAILED handled exception=${e.message}\n$st',
+        'IYZICO_SANDBOX_CHECKOUT_FAILED handled exception=${e.message}\n$st',
       );
       if (!context.mounted) return false;
       showThemedSnackBar(
@@ -92,7 +104,7 @@ class PaymentService {
       );
       return false;
     } catch (e, st) {
-      debugPrint('IYZICO_CHECKOUT_CREATE_FAILED error=$e\n$st');
+      debugPrint('IYZICO_SANDBOX_CHECKOUT_FAILED error=$e\n$st');
       if (!context.mounted) return false;
       showThemedSnackBar(
         context,

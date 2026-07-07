@@ -1,3 +1,4 @@
+import '../../core/marketplace/job_status_mapper.dart';
 import '../../models/job_card.dart';
 import '../../models/user_model.dart';
 
@@ -159,10 +160,68 @@ List<JobCard> filterJobs(
   }).toList();
 }
 
+List<JobCard> adminOpenJobs(List<JobCard> jobs) {
+  return jobs.where((job) {
+    if (JobStatusMapper.isTerminal(job.firestoreStatus, job: job)) return false;
+    return job.isOpenForOffers ||
+        JobStatusMapper.isOpenForOffers(job.firestoreStatus) ||
+        JobCard.isOpenFirestoreStatus(job.firestoreStatus);
+  }).toList();
+}
+
 List<JobCard> jobsWaitingForOffer(List<JobCard> jobs) {
   return jobs
-      .where((job) => job.status == JobStatus.pending && (job.providerId == null || job.providerId!.isEmpty))
+      .where(
+        (job) =>
+            job.isOpenForOffers &&
+            (job.providerId == null || job.providerId!.isEmpty),
+      )
       .toList();
+}
+
+List<JobCard> jobsWithOffersReceived(List<JobCard> jobs) {
+  return jobs.where((job) {
+    if (job.offerStatus == JobOfferStatus.offersReceived) return true;
+    if (JobStatusMapper.normalize(job.firestoreStatus) == JobStatusValue.offerReceived) {
+      return true;
+    }
+    return job.offerCount > 0;
+  }).toList();
+}
+
+int countProblematicJobs(List<JobCard> jobs) {
+  return jobs.where((job) {
+    final status = JobStatusMapper.normalize(job.firestoreStatus);
+    return status == JobStatusValue.disputed || job.riskTags.isNotEmpty;
+  }).length;
+}
+
+int countActiveWorkflowJobs(List<JobCard> jobs) {
+  return jobs.where((job) {
+    if (JobStatusMapper.isTerminal(job.firestoreStatus, job: job)) return false;
+    return JobStatusMapper.isAcceptedOrLater(job.firestoreStatus, job: job);
+  }).length;
+}
+
+List<JobCard> discoveryRequiredJobs(List<JobCard> jobs) {
+  return jobs.where((job) {
+    final status = JobStatusMapper.normalize(job.firestoreStatus);
+    return status == JobStatusValue.discoveryRequired ||
+        job.requiresDiscovery ||
+        job.discoveryRequired;
+  }).toList();
+}
+
+Map<String, List<Map<String, dynamic>>> groupOffersByJobId(
+  List<Map<String, dynamic>> offers,
+) {
+  final grouped = <String, List<Map<String, dynamic>>>{};
+  for (final offer in offers) {
+    final jobId = offer['jobId'] as String? ?? '';
+    if (jobId.isEmpty) continue;
+    grouped.putIfAbsent(jobId, () => []).add(offer);
+  }
+  return grouped;
 }
 
 int countUrgentToday(List<JobCard> jobs) {
@@ -208,6 +267,10 @@ List<CrmAgentTask> buildAgentTasks({
   required List<UserModel> pendingProviders,
   required List<JobCard> urgentJobs,
   required List<JobCard> jobsWithoutOffer,
+  List<JobCard> discoveryJobs = const [],
+  List<JobCard> problematicJobs = const [],
+  List<Map<String, dynamic>> recentOffers = const [],
+  Map<String, JobCard> jobsById = const {},
 }) {
   final tasks = <CrmAgentTask>[];
 
@@ -235,8 +298,59 @@ List<CrmAgentTask> buildAgentTasks({
     );
   }
 
+  final sortedOffers = [...recentOffers]
+    ..sort((a, b) {
+      final aTime = _offerActivityTime(a);
+      final bTime = _offerActivityTime(b);
+      return bTime.compareTo(aTime);
+    });
+
+  for (final offer in sortedOffers.take(5)) {
+    if (tasks.length >= 10) break;
+    final jobId = offer['jobId'] as String? ?? '';
+    if (jobId.isEmpty) continue;
+    final job = jobsById[jobId];
+    final providerName = offer['providerName'] as String? ?? 'Usta';
+    final isUpdate = _offerWasUpdated(offer);
+    tasks.add(
+      CrmAgentTask(
+        title: isUpdate ? 'Teklif güncellendi' : 'Yeni teklif geldi',
+        subtitle: job?.title ?? '$providerName • $jobId',
+        priority: 'yüksek',
+        kind: 'offer_submitted',
+        relatedId: jobId,
+      ),
+    );
+  }
+
+  for (final job in discoveryJobs.take(3)) {
+    if (tasks.length >= 10) break;
+    tasks.add(
+      CrmAgentTask(
+        title: 'Keşif gerektiren iş',
+        subtitle: job.title,
+        priority: 'yüksek',
+        kind: 'discovery_required',
+        relatedId: job.id,
+      ),
+    );
+  }
+
+  for (final job in problematicJobs.take(3)) {
+    if (tasks.length >= 10) break;
+    tasks.add(
+      CrmAgentTask(
+        title: 'Sorunlu iş',
+        subtitle: job.title,
+        priority: 'acil',
+        kind: 'problematic_job',
+        relatedId: job.id,
+      ),
+    );
+  }
+
   for (final job in jobsWithoutOffer.take(3)) {
-    if (tasks.length >= 8) break;
+    if (tasks.length >= 10) break;
     tasks.add(
       CrmAgentTask(
         title: 'Teklif bekleyen iş',
@@ -249,6 +363,30 @@ List<CrmAgentTask> buildAgentTasks({
   }
 
   return tasks;
+}
+
+DateTime _offerActivityTime(Map<String, dynamic> offer) {
+  return _parseFirestoreDate(offer['updatedAt']) ??
+      _parseFirestoreDate(offer['createdAt']) ??
+      DateTime.fromMillisecondsSinceEpoch(0);
+}
+
+DateTime? _parseFirestoreDate(dynamic value) {
+  if (value == null) return null;
+  if (value is DateTime) return value;
+  try {
+    final converted = (value as dynamic).toDate();
+    if (converted is DateTime) return converted;
+  } catch (_) {}
+  return null;
+}
+
+bool _offerWasUpdated(Map<String, dynamic> offer) {
+  final created = _parseFirestoreDate(offer['createdAt']) ??
+      DateTime.fromMillisecondsSinceEpoch(0);
+  final updated = _parseFirestoreDate(offer['updatedAt']);
+  if (updated == null) return false;
+  return updated.isAfter(created.add(const Duration(seconds: 2)));
 }
 
 CrmProviderStatusSummary summarizeProviderStatuses({

@@ -9,6 +9,8 @@ import '../models/job_card.dart';
 import '../models/user_model.dart';
 import 'chat_detail_screen.dart';
 import '../core/jobs/job_display_formatter.dart';
+import '../core/auth/dashboard_access.dart';
+import '../core/pricing/customer_offer_pricing.dart';
 import '../core/theme/app_theme.dart';
 
 class ProviderOffersScreen extends ConsumerWidget {
@@ -16,24 +18,23 @@ class ProviderOffersScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final currentUser = FirebaseAuth.instance.currentUser;
-    if (currentUser == null) {
-      return Scaffold(
-        backgroundColor: AppTheme.backgroundOlive,
-        appBar: AppBar(
-          title: const Text("Tekliflerim", style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold)),
-          backgroundColor: AppTheme.backgroundOlive,
-          elevation: 0,
-          centerTitle: false,
-          automaticallyImplyLeading: false,
-        ),
-        body: Center(
-          child: Text('Giriş yapmalısınız', style: TextStyle(color: AppTheme.textCream)),
-        ),
-      );
+    return ProviderDashboardGate(
+      child: const _ProviderOffersBody(),
+    );
+  }
+}
+
+class _ProviderOffersBody extends ConsumerWidget {
+  const _ProviderOffersBody();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final access = ref.watch(providerDashboardAccessProvider);
+    if (!access.canRunQueries) {
+      return const SizedBox.shrink();
     }
 
-    final offersAsync = ref.watch(providerOffersProvider(currentUser.uid));
+    final offersAsync = ref.watch(providerOffersProvider(access.userId!));
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
@@ -90,7 +91,7 @@ class ProviderOffersScreen extends ConsumerWidget {
                 }
                 
                 final status = offer['status'] as String? ?? 'pending';
-                final price = offer['price'] as num? ?? 0.0;
+                final providerPricing = ProviderOfferPricing.fromOfferMap(offer);
                 final note = offer['note'] as String?;
                 final createdAt = offer['createdAt'] as Timestamp?;
                 
@@ -114,10 +115,10 @@ class ProviderOffersScreen extends ConsumerWidget {
                         job,
                         customer,
                         status,
-                        price,
+                        providerPricing.providerAmount,
                         note,
                         createdAt,
-                        providerUid: currentUser.uid,
+                        providerUid: access.userId!,
                       ),
                       loading: () => const ListTile(
                         leading: CircularProgressIndicator(color: AppTheme.textCream),
@@ -157,7 +158,7 @@ class ProviderOffersScreen extends ConsumerWidget {
     JobCard job,
     UserModel? customer,
     String status,
-    num price,
+    num providerAmount,
     String? note,
     Timestamp? createdAt, {
     required String providerUid,
@@ -227,7 +228,7 @@ class ProviderOffersScreen extends ConsumerWidget {
           children: [
             SizedBox(height: 4.h),
             Text(
-              "Teklif: ₺${price.toStringAsFixed(2)}",
+              "Teklifiniz: ₺${providerAmount.toStringAsFixed(2)}",
               style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
             ),
             SizedBox(height: 4.h),

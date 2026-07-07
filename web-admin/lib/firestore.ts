@@ -101,6 +101,13 @@ export const fetchOffersByJob = async (jobId: string): Promise<OfferDto[]> => {
   });
 };
 
+export const fetchOfferAdminFinancials = async (
+  offerId: string,
+): Promise<Record<string, unknown> | null> => {
+  const d = await getDoc(doc(db, 'offers', offerId, 'admin_financials', 'current'));
+  return d.exists() ? (d.data() as Record<string, unknown>) : null;
+};
+
 export const fetchPayments = async (): Promise<PaymentDto[]> => {
   const q = query(collection(db, 'payments'), orderBy('createdAt', 'desc'), limit(500));
   const snap = await getDocs(q);

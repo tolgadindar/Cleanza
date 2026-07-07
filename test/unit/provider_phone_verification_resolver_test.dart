@@ -24,6 +24,36 @@ void main() {
       expect(result.phoneE164, '+905441995035');
     });
 
+    test('seeded test account with phoneVerified bypasses reverification gate', () {
+      final result = ProviderPhoneVerificationResolver.evaluate(
+        uid: 'test-customer',
+        userDoc: {
+          'isTestAccount': true,
+          'phoneVerified': true,
+          'phoneNumber': '+905550000101',
+          'createdFor': 'cleanza_simple_test',
+        },
+        candidatePhone: '+905550000199',
+      );
+
+      expect(result.isVerified, isTrue);
+      expect(result.phoneE164, '+905550000101');
+      expect(result.shouldSync, isFalse);
+    });
+
+    test('test account without phoneVerified uses normal rules', () {
+      final result = ProviderPhoneVerificationResolver.evaluate(
+        uid: 'test-customer',
+        userDoc: {
+          'isTestAccount': true,
+          'phoneVerified': false,
+          'phoneNumber': '+905550000101',
+        },
+      );
+
+      expect(result.isVerified, isFalse);
+    });
+
     test('verified provider doc => verified', () {
       final result = ProviderPhoneVerificationResolver.evaluate(
         uid: 'p1',

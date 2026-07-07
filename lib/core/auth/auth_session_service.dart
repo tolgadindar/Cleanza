@@ -5,7 +5,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../firebase/auth_session_cleanup.dart';
 import '../../screens/role_selection_screen.dart';
-import '../../services/notification_service.dart';
+import '../../services/push_notification_service.dart';
 import '../../utils/feedback_utils.dart';
 import 'app_mode.dart';
 
@@ -19,7 +19,7 @@ class AuthSessionService {
 
   static BuildContext? _resolveContext(BuildContext? context) {
     if (context != null && context.mounted) return context;
-    return NotificationService.instance.navigatorKey.currentContext;
+    return PushNotificationService.instance.navigatorKey.currentContext;
   }
 
   /// Clears auth session and navigates to role selection. Never terminates Firestore.

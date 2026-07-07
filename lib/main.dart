@@ -17,7 +17,7 @@ import 'core/routing/web_admin_route_listener.dart';
 import 'screens/app_startup_router.dart';
 import 'screens/job_detail_screen.dart';
 import 'screens/chat_detail_screen.dart';
-import 'services/notification_service.dart';
+import 'services/push_notification_service.dart';
 import 'l10n/app_localizations.dart';
 import 'core/error/error_handler.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -30,7 +30,7 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  await NotificationService.backgroundMessageHandler(message);
+  await PushNotificationService.backgroundMessageHandler(message);
 }
 
 void main() async {
@@ -83,8 +83,8 @@ void main() async {
 
   Future.microtask(() async {
     try {
-      final notificationService = NotificationService.instance;
-      await notificationService.initialize();
+      final pushService = PushNotificationService.instance;
+      await pushService.initialize();
     } catch (e) {
       debugPrint('Notification init error: $e');
     }
@@ -201,7 +201,7 @@ class _CleanzaAppState extends State<CleanzaApp> {
               ],
               locale: const Locale('tr'),
               theme: AppTheme.lightTheme,
-              navigatorKey: NotificationService.instance.navigatorKey,
+              navigatorKey: PushNotificationService.instance.navigatorKey,
               onGenerateInitialRoutes: (initialRouteName) {
                 final normalized = AppRoutes.normalizeRouteName(initialRouteName);
                 final route = _onGenerateRoute(RouteSettings(name: normalized));

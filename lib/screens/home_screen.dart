@@ -34,6 +34,11 @@ import '../utils/feedback_utils.dart';
 import '../features/discovery/presentation/discovery_wizard_screen.dart'; // YENİ MODÜL IMPORTU
 import '../core/routing/staff_routing.dart';
 import '../core/marketplace/emergency_job_ux.dart';
+import '../core/search/customer_home_search.dart';
+import '../core/marketplace/category_availability_service.dart';
+import '../features/customer/category_availability_provider.dart';
+import '../widgets/customer/customer_home_sections.dart';
+import '../widgets/notification_bell_button.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -49,6 +54,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      debugPrint('CUSTOMER_HOME_VISUALS_LOADED');
       StaffRouteGuard.redirectIfActiveStaff(
         context,
         ref,
@@ -68,7 +74,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   // --- STATE DEĞİŞKENLERİ ---
   final TextEditingController _searchController = TextEditingController();
   String _searchKeyword = "";
-  bool _hasUnreadNotifications = false; // TODO: Firestore unread count ile güncelleyebilirsiniz
 
   // Icon mapping helper function
   IconData _getIconFromString(String iconName) {
@@ -129,8 +134,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _runFilter(String enteredKeyword) {
+    debugPrint('CUSTOMER_HOME_SEARCH_STARTED query=$enteredKeyword');
+    debugPrint('SEARCH_QUERY_UPDATED source=customer_home query=$enteredKeyword');
     setState(() {
-      _searchKeyword = enteredKeyword.toLowerCase();
+      _searchKeyword = enteredKeyword;
     });
   }
 
@@ -361,138 +368,140 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               SizedBox(height: 16.h),
               _buildEmergencyCard(),
               SizedBox(height: 32.h),
-              Text(
-                "Platformdaki hizmet kategorileri",
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.textCream,
-                ),
-              ),
-              SizedBox(height: 16.h),
-              // Kategorileri Firestore'dan çek, yoksa fallback kullan
               categoriesAsync.when(
-                data: (categories) => _buildCategoryGrid(
-                  categories.isEmpty ? getDefaultCategories() : categories
+                data: (categories) {
+                  final sourceCategories =
+                      categories.isEmpty ? getDefaultCategories() : categories;
+                  final availabilityAsync = ref.watch(customerCategoryAvailabilityProvider);
+                  final availabilityMap = availabilityAsync.valueOrNull ?? const {};
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CustomerHomeSections.popularServices(
+                        categories: sourceCategories,
+                        iconResolver: _getIconFromString,
+                        availabilityMap: availabilityMap,
+                        availabilityService: ref.read(categoryAvailabilityServiceProvider),
+                        onCategoryTap: (category) => _openCategory(category, ref),
+                      ),
+                      SizedBox(height: 28.h),
+                      CustomerHomeSections.howItWorks(),
+                      SizedBox(height: 28.h),
+                      CustomerHomeSections.trustCards(),
+                      SizedBox(height: 28.h),
+                      Text(
+                        "Platformdaki hizmet kategorileri",
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.textCream,
+                        ),
+                      ),
+                      SizedBox(height: 16.h),
+                      _buildCategoryGrid(
+                        sourceCategories,
+                        availabilityMap: availabilityMap,
+                        availabilityService: ref.read(categoryAvailabilityServiceProvider),
+                      ),
+                    ],
+                  );
+                },
+                loading: () => _buildCategoryGrid(
+                  getDefaultCategories(),
+                  availabilityMap: const {},
+                  availabilityService: ref.read(categoryAvailabilityServiceProvider),
                 ),
-                loading: () => _buildCategoryGrid(getDefaultCategories()), // Loading'de de fallback göster
-                error: (err, stack) => _buildCategoryGrid(getDefaultCategories()), // Hata durumunda fallback
+                error: (err, stack) => _buildCategoryGrid(
+                  getDefaultCategories(),
+                  availabilityMap: const {},
+                  availabilityService: ref.read(categoryAvailabilityServiceProvider),
+                ),
               ),
             ] else ...[
               // Arama sonuçları
               categoriesAsync.when(
                 data: (categories) {
-                  final filteredCategories = categories
-                      .where(
-                        (cat) => cat['name'].toString().toLowerCase().contains(
-                          _searchKeyword,
+                  try {
+                    final searchFilter = CustomerHomeSearchFilter(_searchKeyword);
+                    final sourceCategories =
+                        categories.isEmpty ? getDefaultCategories() : categories;
+                    final filteredCategories = searchFilter.filterCategories(sourceCategories);
+                    final availabilityMap =
+                        ref.watch(customerCategoryAvailabilityProvider).valueOrNull ?? const {};
+
+                    return allProvidersAsync.when(
+                      data: (providers) {
+                        final filteredProviders = searchFilter.filterProviders(providers);
+
+                        if (filteredCategories.isEmpty && filteredProviders.isEmpty) {
+                          debugPrint('CUSTOMER_HOME_SEARCH_EMPTY query=$_searchKeyword');
+                          return _buildEmptyState();
+                        }
+
+                        debugPrint(
+                          'CUSTOMER_HOME_SEARCH_SUCCESS query=$_searchKeyword categories=${filteredCategories.length} providers=${filteredProviders.length}',
+                        );
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (filteredCategories.isNotEmpty) ...[
+                              Text(
+                                "İlgili Hizmetler",
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppTheme.textCream.withOpacity(0.8),
+                                ),
+                              ),
+                              SizedBox(height: 12.h),
+                              _buildCategoryGrid(
+                                filteredCategories,
+                                availabilityMap: availabilityMap,
+                                availabilityService: ref.read(categoryAvailabilityServiceProvider),
+                              ),
+                              SizedBox(height: 30.h),
+                            ],
+                            if (filteredProviders.isNotEmpty) ...[
+                              Text(
+                                "Bulunan Ustalar",
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppTheme.textCream.withOpacity(0.8),
+                                ),
+                              ),
+                              SizedBox(height: 12.h),
+                              ListView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: filteredProviders.length,
+                                itemBuilder: (context, index) =>
+                                    _buildProviderCardFromModel(
+                                  filteredProviders[index],
+                                ),
+                              ),
+                            ],
+                          ],
+                        );
+                      },
+                      loading: () => Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(20.w),
+                          child: CircularProgressIndicator(
+                            valueColor: AlwaysStoppedAnimation<Color>(AppTheme.accentMustard),
+                          ),
                         ),
-                      )
-                      .toList();
-
-                  return allProvidersAsync.when(
-                    data: (providers) {
-                      // Sadece aktif provider'ları filtrele
-                      final activeProviders = providers
-                          .where(
-                            (provider) =>
-                                provider.userType == 'provider' &&
-                                provider.displayName != null &&
-                                provider.displayName!.isNotEmpty,
-                          )
-                          .toList();
-
-                      // Provider'ları filtrele: isim, meslek veya hizmet kategorilerine göre
-                      final filteredProviders = activeProviders.where((
-                        provider,
-                      ) {
-                        final keyword = _searchKeyword.toLowerCase();
-
-                        // İsim veya meslek kontrolü
-                        final matchesNameOrProfession =
-                            (provider.displayName?.toLowerCase().contains(
-                                  keyword,
-                                ) ??
-                                false) ||
-                            (provider.profession?.toLowerCase().contains(
-                                  keyword,
-                                ) ??
-                                false);
-
-                        // Hizmet kategorilerine göre kontrol
-                        final matchesCategory =
-                            provider.serviceCategories != null &&
-                            provider.serviceCategories!.isNotEmpty &&
-                            provider.serviceCategories!.any(
-                              (category) =>
-                                  category.toLowerCase().contains(keyword),
-                            );
-
-                        return matchesNameOrProfession || matchesCategory;
-                      }).toList();
-
-                      if (filteredCategories.isEmpty &&
-                          filteredProviders.isEmpty) {
+                      ),
+                      error: (err, stack) {
+                        debugPrint('CUSTOMER_HOME_SEARCH_ERROR query=$_searchKeyword error=$err');
                         return _buildEmptyState();
-                      }
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (filteredCategories.isNotEmpty) ...[
-                            Text(
-                              "İlgili Hizmetler",
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.textCream.withOpacity(0.8),
-                              ),
-                            ),
-                            SizedBox(height: 12.h),
-                            _buildCategoryGrid(filteredCategories),
-                            SizedBox(height: 30.h),
-                          ],
-                          if (filteredProviders.isNotEmpty) ...[
-                            Text(
-                              "Bulunan Ustalar",
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.textCream.withOpacity(0.8),
-                              ),
-                            ),
-                            SizedBox(height: 12.h),
-                            ListView.builder(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: filteredProviders.length,
-                              itemBuilder: (context, index) =>
-                                  _buildProviderCardFromModel(
-                                    filteredProviders[index],
-                                  ),
-                            ),
-                          ],
-                        ],
-                      );
-                    },
-                    loading: () => Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(20.w),
-                        child: CircularProgressIndicator(
-                          valueColor: AlwaysStoppedAnimation<Color>(AppTheme.accentMustard),
-                        ),
-                      ),
-                    ),
-                    error: (err, stack) => Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(20.w),
-                        child: Text(
-                          'Ustalar yüklenemedi: $err',
-                          style: TextStyle(color: AppTheme.textCream),
-                        ),
-                      ),
-                    ),
-                  );
+                      },
+                    );
+                  } catch (error) {
+                    debugPrint('CUSTOMER_HOME_SEARCH_ERROR query=$_searchKeyword error=$error');
+                    return _buildEmptyState();
+                  }
                 },
                 loading: () => Center(
                   child: Padding(
@@ -500,15 +509,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: CircularProgressIndicator(),
                   ),
                 ),
-                error: (err, stack) => Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(20.w),
-                    child: Text(
-                      'Kategoriler yüklenemedi: $err',
-                      style: TextStyle(color: Colors.red),
-                    ),
-                  ),
-                ),
+                error: (err, stack) {
+                  debugPrint('CUSTOMER_HOME_SEARCH_ERROR query=$_searchKeyword error=$err');
+                  return _buildEmptyState();
+                },
               ),
             ],
             SizedBox(height: 50.h),
@@ -707,41 +711,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
 
         // SAĞ KISIM: Bildirim İkonu
-        InkWell(
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const NotificationsScreen(),
-            ),
-          ),
-          borderRadius: BorderRadius.circular(50),
-          child: Container(
-            padding: EdgeInsets.all(10.w),
-            decoration: BoxDecoration(
-              color: AppTheme.surfaceOlive,
-              border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
-              shape: BoxShape.circle,
-            ),
-            child: Stack(
-              children: [
-                Icon(Icons.notifications_none_rounded, color: kNavyBlue),
-                if (_hasUnreadNotifications)
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: AppTheme.accentMustard,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
+        const NotificationBellButton(),
       ],
     );
   }
@@ -968,7 +938,66 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _buildCategoryGrid(List<Map<String, dynamic>> list) {
+  Future<void> _openCategory(Map<String, dynamic> category, WidgetRef ref) async {
+    try {
+      final user = ref.read(currentUserModelProvider).value;
+      final city = user?.city?.trim();
+      final district = user?.district?.trim();
+      if (city == null || city.length < 2 || district == null || district.length < 2) {
+        showThemedSnackBar(
+          context,
+          CategoryAvailabilityInfo.locationMissingMessage,
+          type: FeedbackType.error,
+        );
+        _showLocationPicker(ref);
+        return;
+      }
+
+      final availability = await ref.read(categoryAvailabilityServiceProvider).checkCategoryAvailability(
+            categoryName: category['name']?.toString() ?? '',
+            categoryId: category['id']?.toString(),
+            categoryMetadata: category,
+            city: city,
+            district: district,
+          );
+
+      if (!availability.available) {
+        debugPrint(
+          'CUSTOMER_CATEGORY_BLOCKED category=${category['name']} city=$city district=$district',
+        );
+        debugPrint('CUSTOMER_JOB_FORM_ENTRY_BLOCKED category=${category['name']}');
+        if (!mounted) return;
+        showThemedSnackBar(
+          context,
+          availability.message ?? CategoryAvailabilityInfo.normalUnavailableMessage,
+          type: FeedbackType.error,
+        );
+        ref.invalidate(customerCategoryAvailabilityProvider);
+        return;
+      }
+
+      if (!mounted) return;
+      debugPrint(
+        'CUSTOMER_CATEGORY_OPENED category=${category['name']} city=$city district=$district',
+      );
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => JobIntakeWizardScreen(
+            categoryName: category['name']?.toString() ?? '',
+          ),
+        ),
+      );
+    } catch (error) {
+      debugPrint('CUSTOMER_HOME_SEARCH_ERROR categoryTap error=$error');
+    }
+  }
+
+  Widget _buildCategoryGrid(
+    List<Map<String, dynamic>> list, {
+    required Map<String, CategoryAvailabilityInfo> availabilityMap,
+    required CategoryAvailabilityService availabilityService,
+  }) {
     if (list.isEmpty) {
       return Center(
         child: Padding(
@@ -990,27 +1019,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
       itemBuilder: (context, index) {
         final cat = list[index];
-        // Önce db'deki icona bak, yoksa isme göre bul
         final iconName = cat['icon']?.toString() ?? _getIconNameForCategory(cat['name']?.toString() ?? '');
-        
         final iconData = _getIconFromString(iconName);
+        final availability = availabilityService.lookupAvailability(availabilityMap, cat);
+        final isDisabled = !availability.available &&
+            availability.badge != CategoryAvailabilityBadge.locationMissing;
 
         return InkWell(
-          onTap: () {
-            try {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) =>
-                      JobIntakeWizardScreen(categoryName: cat['name']),
-                ),
-              );
-            } catch (e) {
-              debugPrint("Hata: $e");
-            }
-          },
+          onTap: isDisabled
+              ? () {
+                  showThemedSnackBar(
+                    context,
+                    availability.message ??
+                        CategoryAvailabilityInfo.normalUnavailableMessage,
+                    type: FeedbackType.error,
+                  );
+                }
+              : () => _openCategory(cat, ref),
           borderRadius: BorderRadius.circular(16),
-          child: Container(
+          child: Opacity(
+            opacity: isDisabled ? 0.55 : 1,
+            child: Container(
             decoration: BoxDecoration(
               color: AppTheme.surfaceOlive,
               borderRadius: BorderRadius.circular(16),
@@ -1043,27 +1072,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     size: 24,
                   ),
                 ),
-                SizedBox(height: 12.h),
+                SizedBox(height: 8.h),
+                if (availability.badge != CategoryAvailabilityBadge.locationMissing)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: _badgeColor(availability.badge).withOpacity(0.18),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      availability.badgeLabel,
+                      style: TextStyle(
+                        color: _badgeColor(availability.badge),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                SizedBox(height: 6.h),
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 4),
                   child: Text(
                     cat['name']?.toString() ?? '',
                     textAlign: TextAlign.center,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
+                      color: AppTheme.textCream.withOpacity(0.9),
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: AppTheme.textCream,
                     ),
                   ),
                 ),
               ],
             ),
           ),
+          ),
         );
       },
     );
+  }
+
+  Color _badgeColor(CategoryAvailabilityBadge badge) {
+    switch (badge) {
+      case CategoryAvailabilityBadge.active:
+        return const Color(0xFF7FA35A);
+      case CategoryAvailabilityBadge.discoveryRequired:
+        return AppTheme.accentMustard;
+      case CategoryAvailabilityBadge.unavailable:
+        return Colors.orange.shade300;
+      case CategoryAvailabilityBadge.locationMissing:
+        return AppTheme.secondaryGrey;
+    }
   }
 
   Widget _buildProviderCardFromModel(UserModel provider) {
@@ -1132,7 +1192,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             Icon(Icons.search_off, size: 60, color: AppTheme.secondaryGrey),
             SizedBox(height: 16.h),
             Text(
-              "Aradığınız hizmet veya usta bulunamadı.",
+              "Sonuç bulunamadı. Farklı bir hizmet veya konum deneyin.",
+              textAlign: TextAlign.center,
               style: TextStyle(color: AppTheme.textCream.withOpacity(0.8), fontSize: 16),
             ),
           ],
@@ -1504,6 +1565,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               );
                               await firestoreService.updateUser(updatedUser);
                               ref.invalidate(currentUserModelProvider);
+                              ref.invalidate(customerCategoryAvailabilityProvider);
 
                               if (context.mounted) {
                                 Navigator.pop(context);
@@ -1611,6 +1673,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     
                                     await ref.read(firestoreServiceProvider).updateUser(updatedUser);
                                     ref.invalidate(currentUserModelProvider);
+                              ref.invalidate(customerCategoryAvailabilityProvider);
                                     
                                     if (context.mounted) {
                                         Navigator.pop(context);
@@ -2182,37 +2245,4 @@ class ChatListScreen extends ConsumerWidget {
 }
 
 // --- BİLDİRİMLER EKRANI ---
-class NotificationsScreen extends StatelessWidget {
-  const NotificationsScreen({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      backgroundColor: colorScheme.background,
-      appBar: AppBar(
-        title: Text("Bildirimler", style: TextStyle(color: colorScheme.onBackground)),
-        backgroundColor: colorScheme.background,
-        elevation: 0,
-        iconTheme: IconThemeData(color: colorScheme.onBackground),
-      ),
-      body: ListView(
-        padding: EdgeInsets.all(20.w),
-        children: [
-          ListTile(
-            tileColor: AppTheme.surfaceOlive,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            leading: const Icon(Icons.discount, color: AppTheme.accentMustard),
-            title: Text(
-              "Kampanya",
-              style: TextStyle(fontWeight: FontWeight.bold, color: colorScheme.onBackground),
-            ),
-            subtitle: Text(
-              "İlk siparişine özel %20 indirim tanımlandı!",
-              style: TextStyle(color: colorScheme.onBackground.withOpacity(0.8)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+// Moved to lib/screens/notifications_list_screen.dart

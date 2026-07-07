@@ -9,6 +9,7 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:crypto/crypto.dart';
 import '../core/crm/staff_authority_service.dart';
 import '../core/firebase/firestore_bootstrap.dart';
+import '../core/test_accounts/test_account_constants.dart';
 import '../core/trust/trust_validation.dart';
 import '../models/user_model.dart';
 
@@ -103,7 +104,12 @@ class AuthService {
       );
 
       if (credential.user != null) {
-        if (!credential.user!.emailVerified) {
+        final normalizedEmail = email.trim().toLowerCase();
+        final existingUser = await getUserById(credential.user!.uid);
+        final isSeededTestAccount = existingUser?.isTestAccount == true ||
+            TestAccountConstants.isMatrixEmail(normalizedEmail) ||
+            TestAccountConstants.isMatrixEmail(credential.user!.email);
+        if (!credential.user!.emailVerified && !isSeededTestAccount) {
           await credential.user!.sendEmailVerification();
           throw Exception('E-postanızı doğrulayın. Gelen kutusunu kontrol edin.');
         }
@@ -449,6 +455,13 @@ class AuthService {
       );
     }
 
+    final email = authUser.email?.trim().toLowerCase() ?? '';
+    if (TestAccountConstants.isMatrixEmail(email)) {
+      throw Exception(
+        'Test hesabı profili eksik. Test Araçları üzerinden hesapları yeniden oluşturun.',
+      );
+    }
+
     final authority = await StaffAuthorityService.resolveCurrent(authUser: authUser);
     if (authority?.canAccessCrm == true) {
       print(
@@ -488,10 +501,19 @@ class AuthService {
 
     if (currentRoles.contains(requestedUserType)) {
       final updatedUser = existingUser.copyWith(userType: requestedUserType);
-      await _firestore.collection('users').doc(existingUser.uid).update({
-        'userType': requestedUserType,
-        'updatedAt': DateTime.now(),
-      });
+      try {
+        await _firestore.collection('users').doc(existingUser.uid).update({
+          'userType': requestedUserType,
+          'updatedAt': DateTime.now(),
+        });
+      } catch (e) {
+        if (existingUser.isTestAccount == true ||
+            TestAccountConstants.isMatrixEmail(existingUser.email)) {
+          debugPrint('[AuthService] test account userType update skipped: $e');
+        } else {
+          rethrow;
+        }
+      }
       return updatedUser;
     }
 
@@ -504,7 +526,22 @@ class AuthService {
       'updatedAt': DateTime.now(),
     };
 
-    await _firestore.collection('users').doc(existingUser.uid).update(roleUpdate);
+    try {
+      await _firestore.collection('users').doc(existingUser.uid).update(roleUpdate);
+    } catch (e) {
+      if (existingUser.isTestAccount == true ||
+          TestAccountConstants.isMatrixEmail(existingUser.email)) {
+        debugPrint('[AuthService] test account role update skipped: $e');
+        return existingUser.copyWith(
+          userType: requestedUserType,
+          roles: updatedRoles,
+          isCustomer: updatedRoles.contains('customer'),
+          isProvider: updatedRoles.contains('provider'),
+          updatedAt: DateTime.now(),
+        );
+      }
+      rethrow;
+    }
 
     return existingUser.copyWith(
       userType: requestedUserType,

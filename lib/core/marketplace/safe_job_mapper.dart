@@ -42,9 +42,16 @@ class SafeJobMapper {
   }
 
   static JobCard redactForProvider(JobCard job) {
-    return JobCard.fromMap(
-      redactRawMap(_publicMapFromJob(job)),
-      allowLocationAsFullAddress: false,
+    final safeLocation = AddressVisibilityPolicy.approximateLocationText(job);
+    return job.copyWith(
+      location: safeLocation,
+      publicLocationText: safeLocation,
+      locationText: safeLocation,
+      fullAddress: null,
+      privateLocation: null,
+      customerPhone: null,
+      floor: null,
+      addressNote: null,
     );
   }
 
@@ -75,6 +82,10 @@ class SafeJobMapper {
       'title': job.title,
       'description': job.description,
       'category': job.category,
+      if (job.categoryId != null) 'categoryId': job.categoryId,
+      if (job.categoryName != null) 'categoryName': job.categoryName,
+      if (job.serviceId != null) 'serviceId': job.serviceId,
+      if (job.serviceName != null) 'serviceName': job.serviceName,
       if (job.subCategory != null) 'subCategory': job.subCategory,
       if (job.serviceType != null) 'serviceType': job.serviceType,
       'city': job.city,
@@ -90,6 +101,13 @@ class SafeJobMapper {
       if (job.media != null) 'media': job.media,
       if (job.mediaCount != null) 'mediaCount': job.mediaCount,
       'hasMedia': job.hasMedia,
+      'requiresDiscovery': job.requiresDiscovery,
+      'discoveryRequired': job.discoveryRequired,
+      'discoveryReportCompleted': job.discoveryReportCompleted,
+      'visibleToNormalProviders': job.visibleToNormalProviders,
+      'visibleToDiscoveryProviders': job.visibleToDiscoveryProviders,
+      'physicalDiscoveryRequested': job.physicalDiscoveryRequested,
+      'createdAt': job.createdAt,
       if (job.urgency == JobUrgency.hemen) 'urgency': 'emergency',
       if (job.urgency == JobUrgency.hemen) 'isEmergency': true,
       if (job.preferredDateType != null) 'preferredDateType': job.preferredDateType,
@@ -108,7 +126,13 @@ class SafeJobMapper {
       title: map['title']?.toString() ?? '',
       description: map['description']?.toString() ?? '',
       category: map['category']?.toString() ?? '',
-      location: map['location']?.toString() ?? '',
+      location: map['location']?.toString().trim().isNotEmpty == true
+          ? map['location'].toString()
+          : JobCard.formatJobLocationParts(
+              city: map['city'] as String?,
+              district: map['district'] as String?,
+              neighborhood: map['neighborhood'] as String?,
+            ),
       city: map['city'] as String?,
       district: map['district'] as String?,
       neighborhood: map['neighborhood'] as String?,

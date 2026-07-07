@@ -17,6 +17,35 @@ import {
 import {
   retrieveIyzicoPaymentStatus,
 } from './payments/payment_status';
+import {
+  notifyJobCreated,
+  notifyJobStatusChanged,
+  notifyMessageReceived,
+  notifyOfferAccepted,
+  notifyOfferReceived,
+  notifyPaymentStatus,
+  notifyProviderApplicationStatus,
+} from './notifications/notification_triggers_helpers';
+import {
+  createInAppNotification,
+  dispatchNotification,
+  cancelNotificationReminders,
+  sendTestEmailNotification,
+} from './notifications/dispatch_notification_callable';
+import { processNotificationReminders } from './notifications/reminder_worker';
+import { repairAllUserNotificationSettings } from './notifications/repair_notification_settings_callable';
+import { NOTIFICATION_CHANNEL_SECRETS } from './notifications/notification_secrets';
+import { createOfferAdminFinancials } from './pricing/offer_admin_financials';
+import {
+  seedSimpleTestAccounts,
+  seedTestAccounts,
+  verifyTestAccounts,
+  checkTestAccountsHealth,
+  checkSimpleTestAccountsHealth,
+} from './test_accounts/seed_test_accounts_callable';
+import { createTestLoginToken } from './test_accounts/create_test_login_token';
+import { createCustomerJobRequest } from './marketplace/create_customer_job_request';
+import { checkCustomerServiceAvailability } from './marketplace/check_customer_service_availability_callable';
 
 export {
   createSubMerchant,
@@ -26,6 +55,20 @@ export {
   createIyzicoCheckoutSession,
   iyzicoPaymentCallback,
   retrieveIyzicoPaymentStatus,
+  createInAppNotification,
+  dispatchNotification,
+  cancelNotificationReminders,
+  processNotificationReminders,
+  repairAllUserNotificationSettings,
+  sendTestEmailNotification,
+  seedSimpleTestAccounts,
+  seedTestAccounts,
+  verifyTestAccounts,
+  checkTestAccountsHealth,
+  checkSimpleTestAccountsHealth,
+  createTestLoginToken,
+  createCustomerJobRequest,
+  checkCustomerServiceAvailability,
 };
 
 admin.initializeApp();
@@ -294,9 +337,19 @@ export const sendNotificationToSegment = onCall(async (request) => {
 });
 
 
-export const onJobCreated = onDocumentCreated('jobs/{jobId}', async (event) => {
+export const onJobCreated = onDocumentCreated(
+  { document: 'jobs/{jobId}', secrets: [...NOTIFICATION_CHANNEL_SECRETS] },
+  async (event) => {
   const job = event.data?.data();
   if (!job) return;
+
+  const customerId = (job.customerId as string | undefined) ?? (job.userId as string | undefined);
+  if (customerId) {
+    await notifyJobCreated({
+      customerId,
+      jobId: event.params.jobId,
+    }).catch((error) => console.error('notifyJobCreated failed', error));
+  }
 
   const category = job.category;
   const city = job.city;
@@ -335,12 +388,41 @@ export const onJobCreated = onDocumentCreated('jobs/{jobId}', async (event) => {
   console.log(`Sent ${notifications.length} notifications for new job ${event.params.jobId}`);
 });
 
-export const onOfferCreated = onDocumentCreated('offers/{offerId}', async (event) => {
+export const onOfferCreated = onDocumentCreated(
+  { document: 'offers/{offerId}', secrets: [...NOTIFICATION_CHANNEL_SECRETS] },
+  async (event) => {
   const offer = event.data?.data();
   if (!offer) return;
 
-  const customerId = offer.customerId;
-  if (!customerId) return;
+  await createOfferAdminFinancials(event.params.offerId, offer as Record<string, unknown>).catch(
+    (error) => console.error('createOfferAdminFinancials failed', error),
+  );
+
+  const jobId = offer.jobId as string | undefined;
+  let customerId = offer.customerId as string | undefined;
+
+  if (!customerId && jobId) {
+    const jobDoc = await db.collection('jobs').doc(jobId).get();
+    if (jobDoc.exists) {
+      const job = jobDoc.data() ?? {};
+      customerId = (job.customerId as string | undefined) ?? (job.userId as string | undefined);
+    }
+  }
+
+  if (!customerId || !jobId) {
+    console.error('notifyOfferReceived skipped: missing customerId or jobId', {
+      offerId: event.params.offerId,
+      customerId,
+      jobId,
+    });
+    return;
+  }
+
+  await notifyOfferReceived({
+    customerId,
+    jobId,
+    offerId: event.params.offerId,
+  }).catch((error) => console.error('notifyOfferReceived failed', error));
 
   const token = await getUserFcmToken(customerId);
   if (!token) return;
@@ -353,16 +435,42 @@ export const onOfferCreated = onDocumentCreated('offers/{offerId}', async (event
   );
 });
 
-export const onJobStatusUpdated = onDocumentUpdated('jobs/{jobId}', async (event) => {
+export const onJobStatusUpdated = onDocumentUpdated(
+  { document: 'jobs/{jobId}', secrets: [...NOTIFICATION_CHANNEL_SECRETS] },
+  async (event) => {
   const before = event.data?.before.data();
   const after = event.data?.after.data();
   if (!before || !after) return;
 
-  if (before.status === after.status) return;
+  const jobId = event.params.jobId;
 
-  const newStatus = after.status;
-  const customerId = after.customerId;
-  const providerId = after.providerId;
+  if (before.status !== after.status) {
+    const newStatus = after.status;
+    const customerId = after.customerId;
+    const providerId = after.providerId;
+
+    if (customerId) {
+      await notifyJobStatusChanged({ userId: customerId, jobId }).catch((error) =>
+        console.error('notifyJobStatusChanged customer failed', error),
+      );
+    }
+    if (providerId) {
+      await notifyJobStatusChanged({ userId: providerId, jobId }).catch((error) =>
+        console.error('notifyJobStatusChanged provider failed', error),
+      );
+    }
+
+    if (
+      providerId &&
+      (after.offerStatus === 'offerAccepted' || newStatus === 'offerAccepted') &&
+      before.offerStatus !== after.offerStatus
+    ) {
+      await notifyOfferAccepted({
+        providerId,
+        jobId,
+        offerId: after.acceptedOfferId,
+      }).catch((error) => console.error('notifyOfferAccepted failed', error));
+    }
 
   if (customerId && ['inProgress', 'completed'].includes(newStatus)) {
     const token = await getUserFcmToken(customerId);
@@ -382,31 +490,39 @@ export const onJobStatusUpdated = onDocumentUpdated('jobs/{jobId}', async (event
     }
   }
 
-  if (providerId && ['accepted', 'cancelled'].includes(newStatus)) {
-    const token = await getUserFcmToken(providerId);
-    if (token) {
-      const messages: Record<string, { title: string; body: string }> = {
-        accepted: { title: 'Teklifiniz Kabul Edildi! 🎉', body: 'Müşteri teklifinizi kabul etti.' },
-        cancelled: { title: 'İş İptal Edildi ❌', body: 'Müşteri işi iptal etti.' },
-      };
-      const msg = messages[newStatus];
-      if (msg) {
-        await sendPushNotification(token, msg.title, msg.body, {
-          type: 'job_status',
-          jobId: event.params.jobId,
-          status: newStatus,
-        });
+    if (providerId && ['accepted', 'cancelled'].includes(newStatus)) {
+      const token = await getUserFcmToken(providerId);
+      if (token) {
+        const messages: Record<string, { title: string; body: string }> = {
+          accepted: { title: 'Teklifiniz Kabul Edildi! 🎉', body: 'Müşteri teklifinizi kabul etti.' },
+          cancelled: { title: 'İş İptal Edildi ❌', body: 'Müşteri işi iptal etti.' },
+        };
+        const msg = messages[newStatus];
+        if (msg) {
+          await sendPushNotification(token, msg.title, msg.body, {
+            type: 'job_status',
+            jobId: event.params.jobId,
+            status: newStatus,
+          });
+        }
       }
     }
   }
 });
 
-export const onMessageCreated = onDocumentCreated('messages/{messageId}', async (event) => {
+export const onMessageCreated = onDocumentCreated(
+  { document: 'messages/{messageId}', secrets: [...NOTIFICATION_CHANNEL_SECRETS] },
+  async (event) => {
   const message = event.data?.data();
   if (!message) return;
 
   const recipientId = message.receiverId || message.recipientId;
   if (!recipientId) return;
+
+  await notifyMessageReceived({
+    receiverId: recipientId,
+    chatId: message.chatId,
+  }).catch((error) => console.error('notifyMessageReceived failed', error));
 
   const token = await getUserFcmToken(recipientId);
   if (!token) return;
@@ -417,4 +533,39 @@ export const onMessageCreated = onDocumentCreated('messages/{messageId}', async 
     message.text?.substring(0, 100) || 'Yeni bir mesajınız var',
     { type: 'new_message', chatId: message.chatId, messageId: event.params.messageId }
   );
+});
+
+export const onUserProviderStatusUpdated = onDocumentUpdated(
+  { document: 'users/{userId}', secrets: [...NOTIFICATION_CHANNEL_SECRETS] },
+  async (event) => {
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  if (!before || !after) return;
+
+  if (before.providerStatus === after.providerStatus) return;
+
+  await notifyProviderApplicationStatus({
+    providerId: event.params.userId,
+  }).catch((error) => console.error('notifyProviderApplicationStatus failed', error));
+});
+
+export const onPaymentStatusUpdated = onDocumentUpdated(
+  { document: 'payments/{paymentId}', secrets: [...NOTIFICATION_CHANNEL_SECRETS] },
+  async (event) => {
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  if (!before || !after) return;
+
+  if (before.status === after.status) return;
+
+  const customerId =
+    (after.customerId as string | undefined) ?? (after.userId as string | undefined);
+  const jobId = after.jobId as string | undefined;
+  if (!customerId || !jobId) return;
+
+  await notifyPaymentStatus({
+    customerId,
+    jobId,
+    paymentId: event.params.paymentId,
+  }).catch((error) => console.error('notifyPaymentStatus failed', error));
 });

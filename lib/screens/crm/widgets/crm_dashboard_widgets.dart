@@ -198,10 +198,20 @@ class CrmQueryErrorCard extends StatelessWidget {
     super.key,
     required this.queryName,
     required this.error,
+    this.onRetry,
   });
 
   final String queryName;
   final Object error;
+  final VoidCallback? onRetry;
+
+  String get _message {
+    final raw = error.toString();
+    if (raw.contains('permission-denied')) {
+      return 'Firestore erişimi reddedildi. Personel izinlerinizi kontrol edin.';
+    }
+    return 'Canlı veri akışı kesildi: $raw';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -226,9 +236,23 @@ class CrmQueryErrorCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            error.toString(),
+            _message,
             style: TextStyle(color: Colors.red.shade100, fontSize: 12),
           ),
+          if (onRetry != null) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: onRetry,
+                icon: Icon(Icons.refresh, color: Colors.red.shade100, size: 16),
+                label: Text(
+                  'Yeniden dene',
+                  style: TextStyle(color: Colors.red.shade100, fontSize: 12),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

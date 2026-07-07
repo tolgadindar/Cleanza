@@ -1,0 +1,293 @@
+import { matchCategoryKeys } from './category_id_registry';
+import { hasText, normalizeTr } from './text_normalize';
+
+export type ProviderUserDoc = Record<string, unknown> & { uid: string };
+
+export type LocationParts = {
+  city?: string;
+  district?: string;
+  neighborhood?: string;
+};
+
+export type ServiceArea = LocationParts & { label?: string };
+
+function stringList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item) => String(item ?? '').trim())
+    .filter((item) => item.length > 0);
+}
+
+function parseTruthy(value: unknown): boolean {
+  if (value === true || value === 1) return true;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    return normalized === 'true' || normalized === '1';
+  }
+  return false;
+}
+
+export function getProviderCategoryKeys(provider: ProviderUserDoc): string[] {
+  const keys = new Set<string>();
+  const add = (value: unknown) => {
+    for (const key of matchCategoryKeys(value)) keys.add(key);
+  };
+
+  for (const id of stringList(provider.serviceIds)) add(id);
+  for (const id of stringList(provider.categoryIds)) add(id);
+  for (const id of stringList(provider.categoryNames)) add(id);
+  for (const name of stringList(provider.serviceNames)) add(name);
+  for (const name of stringList(provider.services)) add(name);
+  for (const name of stringList(provider.serviceCategories)) add(name);
+  for (const name of stringList(provider.categories)) add(name);
+  for (const name of stringList(provider.serviceTypes)) add(name);
+  add(provider.primaryCategory);
+  add(provider.profession);
+
+  return [...keys];
+}
+
+export function getJobCategoryKeys(input: {
+  categoryId?: unknown;
+  categoryName?: unknown;
+  serviceId?: unknown;
+  serviceName?: unknown;
+  category?: unknown;
+  serviceType?: unknown;
+}): string[] {
+  const keys = new Set<string>();
+  const add = (value: unknown) => {
+    for (const key of matchCategoryKeys(value)) keys.add(key);
+  };
+  add(input.categoryId);
+  add(input.serviceId);
+  add(input.categoryName);
+  add(input.serviceName);
+  add(input.category);
+  add(input.serviceType);
+  return [...keys];
+}
+
+export function providerServesCategory(
+  provider: ProviderUserDoc,
+  job: {
+    categoryId?: unknown;
+    categoryName?: unknown;
+    serviceId?: unknown;
+    serviceName?: unknown;
+    category?: unknown;
+    serviceType?: unknown;
+  },
+): boolean {
+  const jobKeys = getJobCategoryKeys(job);
+  const providerKeys = getProviderCategoryKeys(provider);
+  if (jobKeys.length === 0 || providerKeys.length === 0) return false;
+
+  for (const jobKey of jobKeys) {
+    for (const providerKey of providerKeys) {
+      if (jobKey === providerKey) return true;
+      if (jobKey.includes(providerKey) || providerKey.includes(jobKey)) return true;
+    }
+  }
+  return false;
+}
+
+function parseLocationString(raw: string): LocationParts {
+  const parts = raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter(hasText);
+  if (parts.length >= 3) {
+    return { neighborhood: parts[0], district: parts[1], city: parts[2] };
+  }
+  if (parts.length === 2) {
+    return { district: parts[0], city: parts[1] };
+  }
+  if (parts.length === 1) {
+    return { city: parts[0] };
+  }
+  return {};
+}
+
+export function getProviderServiceAreas(provider: ProviderUserDoc): ServiceArea[] {
+  const areas: ServiceArea[] = [];
+  const seen = new Set<string>();
+
+  const addArea = (area: ServiceArea) => {
+    const key = [
+      normalizeTr(area.city),
+      normalizeTr(area.district),
+      normalizeTr(area.neighborhood),
+      normalizeTr(area.label),
+    ].join('|');
+    if (key === '|||') return;
+    if (seen.has(key)) return;
+    seen.add(key);
+    areas.push(area);
+  };
+
+  const baseCity = String(provider.serviceCity ?? provider.city ?? '').trim() || undefined;
+  const districts = new Set<string>([
+    ...stringList(provider.serviceDistricts),
+    ...stringList(provider.approvedDistricts),
+    ...stringList(provider.districts),
+    ...(hasText(provider.district) ? [String(provider.district).trim()] : []),
+  ]);
+  const neighborhoods = new Set<string>(stringList(provider.serviceNeighborhoods));
+
+  for (const district of districts) {
+    addArea({ city: baseCity, district });
+  }
+  for (const neighborhood of neighborhoods) {
+    for (const district of districts.size > 0 ? districts : new Set<string | undefined>([undefined])) {
+      addArea({ city: baseCity, district, neighborhood });
+    }
+  }
+  if (baseCity && districts.size === 0 && neighborhoods.size === 0) {
+    addArea({ city: baseCity });
+  }
+
+  const rawAreas = provider.serviceAreas;
+  if (Array.isArray(rawAreas)) {
+    for (const raw of rawAreas) {
+      if (typeof raw === 'string') {
+        const parsed = parseLocationString(raw);
+        addArea({ ...parsed, label: raw.trim() });
+        continue;
+      }
+      if (raw && typeof raw === 'object') {
+        const obj = raw as Record<string, unknown>;
+        addArea({
+          city: String(obj.city ?? baseCity ?? '').trim() || undefined,
+          district: String(obj.district ?? '').trim() || undefined,
+          neighborhood: String(obj.neighborhood ?? '').trim() || undefined,
+          label: String(obj.label ?? '').trim() || undefined,
+        });
+      }
+    }
+  }
+
+  return areas;
+}
+
+export function providerHasServiceAreaConfigured(provider: ProviderUserDoc): boolean {
+  if (hasText(provider.serviceCity) || hasText(provider.city)) return true;
+  if (stringList(provider.serviceDistricts).length > 0) return true;
+  if (stringList(provider.serviceNeighborhoods).length > 0) return true;
+  if (Array.isArray(provider.serviceAreas) && provider.serviceAreas.length > 0) return true;
+  if (stringList(provider.approvedDistricts).length > 0) return true;
+  if (hasText(provider.district)) return true;
+  return false;
+}
+
+export function providerCoversLocation(
+  provider: ProviderUserDoc,
+  location: LocationParts,
+): boolean {
+  const jobCity = normalizeTr(location.city);
+  const jobDistrict = normalizeTr(location.district);
+  const jobNeighborhood = normalizeTr(location.neighborhood);
+  if (!jobCity && !jobDistrict && !jobNeighborhood) return true;
+
+  const areas = getProviderServiceAreas(provider);
+  if (areas.length === 0) {
+    const providerCity = normalizeTr(provider.serviceCity ?? provider.city);
+    const providerDistrict = normalizeTr(provider.district);
+    if (jobDistrict && providerDistrict && jobDistrict === providerDistrict) {
+      return !jobCity || !providerCity || jobCity === providerCity;
+    }
+    return !jobCity || !providerCity || jobCity === providerCity;
+  }
+
+  for (const area of areas) {
+    const areaCity = normalizeTr(area.city);
+    const areaDistrict = normalizeTr(area.district);
+    const areaNeighborhood = normalizeTr(area.neighborhood);
+    const areaLabel = normalizeTr(area.label);
+
+    if (
+      jobNeighborhood &&
+      areaNeighborhood &&
+      (jobNeighborhood === areaNeighborhood ||
+        areaLabel.includes(jobNeighborhood) ||
+        jobNeighborhood.includes(areaNeighborhood))
+    ) {
+      if (!jobCity || !areaCity || jobCity === areaCity) {
+        if (!jobDistrict || !areaDistrict || jobDistrict === areaDistrict) return true;
+      }
+    }
+
+    if (jobDistrict && areaDistrict && jobDistrict === areaDistrict) {
+      if (!jobCity || !areaCity || jobCity === areaCity) return true;
+    }
+
+    if (jobCity && areaCity && jobCity === areaCity) {
+      if (!jobDistrict || !areaDistrict) return true;
+    }
+
+    if (areaLabel) {
+      if (jobNeighborhood && areaLabel.includes(jobNeighborhood)) return true;
+      if (jobDistrict && areaLabel.includes(jobDistrict)) return true;
+      if (jobCity && areaLabel.includes(jobCity)) return true;
+    }
+  }
+
+  return false;
+}
+
+export function isApprovedProviderDoc(data: ProviderUserDoc): boolean {
+  const status = String(data.providerStatus ?? data.status ?? '').trim().toLowerCase();
+  if (status === 'rejected' || status === 'suspended') return false;
+  if (parseTruthy(data.isProviderApproved)) return true;
+  if (status === 'approved') return true;
+  if (parseTruthy(data.canReceiveJobs) && parseTruthy(data.canSubmitOffers)) return true;
+  return false;
+}
+
+export function documentsApproved(provider: ProviderUserDoc): boolean {
+  if (parseTruthy(provider.documentsApproved)) return true;
+  const docs = provider.providerDocuments as Record<string, unknown> | undefined;
+  if (docs && parseTruthy(docs.documentsApproved)) return true;
+  if (isApprovedProviderDoc(provider) && String(provider.providerStatus ?? provider.status) === 'approved') {
+    return true;
+  }
+  if (!docs) return false;
+  return (
+    parseTruthy(docs.identityDocumentConfirmed) &&
+    parseTruthy(docs.qualificationDocumentConfirmed) &&
+    parseTruthy(docs.portfolioPhotosConfirmed)
+  );
+}
+
+export function interviewApproved(provider: ProviderUserDoc): boolean {
+  if (parseTruthy(provider.interviewApproved)) return true;
+  if (parseTruthy(provider.interviewCompleted)) return true;
+  if (String(provider.providerStatus ?? '').trim() === 'pending_review') return false;
+  return isApprovedProviderDoc(provider);
+}
+
+export function isActiveProvider(provider: ProviderUserDoc): boolean {
+  const status = String(provider.status ?? '').trim().toLowerCase();
+  if (status === 'inactive' || status === 'suspended') return false;
+  if (parseTruthy(provider.isActive) === false) return false;
+  return isApprovedProviderDoc(provider);
+}
+
+export function isEligibleNormalProvider(provider: ProviderUserDoc): boolean {
+  if (parseTruthy(provider.isDiscoveryProvider)) return false;
+  if (!isApprovedProviderDoc(provider)) return false;
+  if (!isActiveProvider(provider)) return false;
+  if (!documentsApproved(provider)) return false;
+  if (!interviewApproved(provider)) return false;
+  return true;
+}
+
+export function isEligibleDiscoveryProvider(provider: ProviderUserDoc): boolean {
+  if (!isApprovedProviderDoc(provider)) return false;
+  if (!isActiveProvider(provider)) return false;
+  if (!documentsApproved(provider)) return false;
+  if (!interviewApproved(provider)) return false;
+  if (parseTruthy(provider.isDiscoveryProvider)) return true;
+  const roles = stringList(provider.roles).map((role) => normalizeTr(role));
+  return roles.includes('discovery');
+}

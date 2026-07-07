@@ -1,0 +1,467 @@
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.createCustomerJobRequest = void 0;
+exports.handleCreateCustomerJobRequest = handleCreateCustomerJobRequest;
+const https_1 = require("firebase-functions/v2/https");
+const admin = __importStar(require("firebase-admin"));
+const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const discovery_rules_1 = require("./discovery_rules");
+const job_create_errors_1 = require("./job_create_errors");
+const job_private_data_1 = require("./job_private_data");
+const resolve_service_availability_1 = require("./resolve_service_availability");
+const text_normalize_1 = require("./text_normalize");
+const INTAKE_FIELD_KEYS = new Set([
+    'title',
+    'description',
+    'urgency',
+    'priority',
+    'preferredDateType',
+    'preferredTimeRange',
+    'propertyType',
+    'floor',
+    'elevatorAvailable',
+    'parkingAvailable',
+    'buildingAge',
+    'materialProvidedBy',
+    'invoiceNeeded',
+    'addressNote',
+    'siteAccessType',
+    'photosRequiredStatus',
+    'answers',
+    'siteConditions',
+    'discoveryData',
+    'budgetMin',
+    'budgetMax',
+    'customerNote',
+    'subCategory',
+    'serviceType',
+    'imageUrls',
+    'mediaCount',
+    'hasMedia',
+    'urgencyType',
+    'isEmergency',
+]);
+function stringList(raw) {
+    if (!Array.isArray(raw))
+        return [];
+    return raw.map((item) => String(item ?? '').trim()).filter((item) => item.length > 0);
+}
+function isCustomerUser(data) {
+    const userType = String(data.userType ?? '').trim().toLowerCase();
+    if (userType === 'customer')
+        return true;
+    if (data.isCustomer === true)
+        return true;
+    const roles = stringList(data.roles).map((role) => role.toLowerCase());
+    return roles.includes('customer');
+}
+function isProfileComplete(data) {
+    if (data.profileCompleted === true)
+        return true;
+    const firstName = String(data.firstName ?? '').trim();
+    const lastName = String(data.lastName ?? '').trim();
+    return firstName.length >= 2 && lastName.length >= 2;
+}
+function resolvePublicName(data) {
+    const publicDisplay = String(data.publicDisplayName ?? '').trim();
+    if (publicDisplay)
+        return publicDisplay;
+    const displayName = String(data.displayName ?? '').trim();
+    if (displayName)
+        return displayName;
+    const firstName = String(data.firstName ?? '').trim();
+    const lastName = String(data.lastName ?? '').trim();
+    if (firstName || lastName)
+        return `${firstName} ${lastName}`.trim();
+    return 'Müşteri';
+}
+function pickIntakeFields(input) {
+    const picked = {};
+    for (const key of INTAKE_FIELD_KEYS) {
+        if (!(key in input))
+            continue;
+        const value = input[key];
+        if (value == null)
+            continue;
+        if (typeof value === 'string' && value.trim().length === 0)
+            continue;
+        picked[key] = value;
+    }
+    return picked;
+}
+function removeUndefinedDeep(value) {
+    if (value === undefined || value === null)
+        return undefined;
+    if (Array.isArray(value)) {
+        return value
+            .map((item) => removeUndefinedDeep(item))
+            .filter((item) => item !== undefined);
+    }
+    if (value instanceof admin.firestore.Timestamp)
+        return value;
+    if (typeof value === 'object') {
+        const obj = value;
+        const next = {};
+        for (const [key, nested] of Object.entries(obj)) {
+            const cleaned = removeUndefinedDeep(nested);
+            if (cleaned !== undefined)
+                next[key] = cleaned;
+        }
+        return next;
+    }
+    return value;
+}
+function validateMedia(media) {
+    if (!Array.isArray(media) || media.length === 0) {
+        (0, job_create_errors_1.throwJobCreateError)('invalid-argument', {
+            reasonCode: 'invalid_payload',
+            message: 'Ustanın doğru teklif verebilmesi için en az 1 fotoğraf veya video eklemelisin.',
+            debug: { field: 'media', issue: 'empty' },
+        });
+    }
+    const normalized = [];
+    for (const item of media) {
+        if (!item || typeof item !== 'object')
+            continue;
+        const obj = item;
+        const url = String(obj.url ?? '').trim();
+        if (!url.startsWith('https://firebasestorage.googleapis.com/') &&
+            !url.startsWith('https://storage.googleapis.com/') &&
+            !url.startsWith('http://localhost') &&
+            !url.startsWith('http://127.0.0.1')) {
+            (0, job_create_errors_1.throwJobCreateError)('invalid-argument', {
+                reasonCode: 'invalid_payload',
+                message: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
+                debug: { field: 'media.url', url },
+            });
+        }
+        normalized.push({
+            type: String(obj.type ?? 'image'),
+            url,
+            storagePath: String(obj.storagePath ?? ''),
+            fileName: String(obj.fileName ?? ''),
+            contentType: String(obj.contentType ?? ''),
+            sizeBytes: Number(obj.sizeBytes ?? 0),
+            uploadedAt: (0, admin_sdk_1.adminTimestamp)().now(),
+        });
+    }
+    if (normalized.length === 0) {
+        (0, job_create_errors_1.throwJobCreateError)('invalid-argument', {
+            reasonCode: 'invalid_payload',
+            message: 'Ustanın doğru teklif verebilmesi için en az 1 fotoğraf veya video eklemelisin.',
+            debug: { field: 'media', issue: 'no_valid_items' },
+        });
+    }
+    return normalized;
+}
+async function handleCreateCustomerJobRequest(request) {
+    const input = (request.data ?? {});
+    const ctx = (0, job_create_errors_1.jobCreateContext)(input);
+    console.log('CREATE_CUSTOMER_JOB_REQUEST_ENTERED', {
+        uid: request.auth?.uid ?? null,
+        email: request.auth?.token?.email ?? null,
+        payloadKeys: Object.keys(input),
+        mediaCount: Array.isArray(input.media) ? input.media.length : 0,
+        ...ctx,
+    });
+    if (!request.auth?.uid) {
+        (0, job_create_errors_1.throwJobCreateError)('unauthenticated', {
+            reasonCode: 'unauthenticated',
+            message: 'Giriş gerekli.',
+            debug: { auth: 'missing' },
+        });
+    }
+    const uid = request.auth.uid;
+    console.log('CUSTOMER_CREATE_DEBUG_USER', {
+        uid,
+        email: request.auth.token.email ?? null,
+    });
+    const userSnap = await (0, admin_sdk_1.adminFirestore)().collection('users').doc(uid).get();
+    if (!userSnap.exists) {
+        console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', 'missing_user_doc');
+        (0, job_create_errors_1.throwJobCreateError)('failed-precondition', {
+            reasonCode: 'missing_customer_profile',
+            message: 'Bu işlem için müşteri hesabı gerekir.',
+            debug: { usersDoc: 'missing' },
+            ...ctx,
+        });
+    }
+    const user = userSnap.data();
+    if (!isCustomerUser(user)) {
+        console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', 'not_customer');
+        (0, job_create_errors_1.throwJobCreateError)('failed-precondition', {
+            reasonCode: 'missing_customer_profile',
+            message: 'Bu işlem için müşteri hesabı gerekir.',
+            debug: {
+                userType: user.userType,
+                roles: user.roles,
+                isCustomer: user.isCustomer,
+            },
+            ...ctx,
+        });
+    }
+    if (!isProfileComplete(user)) {
+        console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', 'profile_incomplete');
+        (0, job_create_errors_1.throwJobCreateError)('failed-precondition', {
+            reasonCode: 'missing_customer_profile',
+            message: 'Devam etmek için ad ve soyad bilgilerinizi tamamlayın.',
+            debug: { profileCompleted: user.profileCompleted },
+            ...ctx,
+        });
+    }
+    const city = ctx.city;
+    const district = ctx.district;
+    const neighborhood = ctx.neighborhood || district;
+    const categoryId = ctx.categoryId;
+    const categoryName = ctx.categoryName;
+    const serviceName = ctx.serviceName;
+    const serviceId = ctx.serviceId || (0, discovery_rules_1.deriveServiceId)(serviceName);
+    const description = String(input.description ?? '').trim();
+    const fullAddress = String(input.fullAddress ?? '').trim();
+    const phoneVerified = input.phoneVerified === true;
+    const jobId = String(input.jobId ?? '').trim() || (0, admin_sdk_1.adminFirestore)().collection('jobs').doc().id;
+    console.log('CUSTOMER_CREATE_DEBUG_LOCATION', { city, district, neighborhood });
+    console.log('CUSTOMER_CREATE_DEBUG_CATEGORY', { categoryId, categoryName });
+    console.log('CUSTOMER_CREATE_DEBUG_SERVICE', { serviceId, serviceName });
+    if (!categoryId && !categoryName) {
+        (0, job_create_errors_1.throwJobCreateError)('invalid-argument', {
+            reasonCode: 'missing_category',
+            message: 'Hizmet kategorisi seçilemedi.',
+            ...ctx,
+        });
+    }
+    if (city.length < 2 || district.length < 2) {
+        (0, job_create_errors_1.throwJobCreateError)('invalid-argument', {
+            reasonCode: 'missing_location',
+            message: 'Önce hizmet konumunuzu seçin.',
+            ...ctx,
+        });
+    }
+    if (description.length < 8) {
+        (0, job_create_errors_1.throwJobCreateError)('invalid-argument', {
+            reasonCode: 'invalid_payload',
+            message: 'İş açıklaması en az 8 karakter olmalıdır.',
+            debug: { descriptionLength: description.length },
+            ...ctx,
+        });
+    }
+    if (fullAddress.length < 10) {
+        (0, job_create_errors_1.throwJobCreateError)('invalid-argument', {
+            reasonCode: 'invalid_payload',
+            message: 'Tam adres bilgisi eksik veya geçersiz.',
+            debug: { fullAddressLength: fullAddress.length },
+            ...ctx,
+        });
+    }
+    const media = validateMedia(input.media);
+    const availability = await (0, resolve_service_availability_1.resolveServiceAvailability)({
+        city,
+        district,
+        neighborhood,
+        categoryId: categoryId || categoryName,
+        categoryName: categoryName || categoryId,
+        serviceId: serviceId || undefined,
+        serviceName: serviceName || undefined,
+        categoryMetadata: input.categoryMetadata && typeof input.categoryMetadata === 'object'
+            ? input.categoryMetadata
+            : null,
+        trace: true,
+    });
+    console.log('CUSTOMER_CREATE_DEBUG_MATCHED_PROVIDERS', {
+        count: availability.matchedProviderIds.length,
+        ids: availability.matchedProviderIds,
+        requiresDiscovery: availability.requiresDiscovery,
+    });
+    if (!availability.available) {
+        console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', availability.reasonCode);
+        const reasonCode = availability.reasonCode === 'no_discovery_provider'
+            ? 'no_discovery_provider'
+            : 'no_provider';
+        (0, job_create_errors_1.throwJobCreateError)('failed-precondition', {
+            reasonCode,
+            message: availability.message ??
+                (availability.requiresDiscovery ? resolve_service_availability_1.DISCOVERY_UNAVAILABLE_MESSAGE : resolve_service_availability_1.UNAVAILABLE_MESSAGE),
+            matchedProviderCount: availability.matchedProviderCount,
+            matchedProviderIds: availability.matchedProviderIds,
+            ...ctx,
+            categoryId: categoryId || categoryName,
+            categoryName: categoryName || categoryId,
+            serviceId,
+            serviceName,
+        });
+    }
+    const requiresDiscovery = availability.requiresDiscovery;
+    const publicLocation = (0, job_private_data_1.buildPublicLocationText)({ city, district, neighborhood });
+    const publicName = resolvePublicName(user);
+    const customerEmail = String(user.email ?? request.auth.token.email ?? '').trim();
+    const customerPhone = phoneVerified
+        ? String(input.customerPhone ?? user.phoneNumber ?? user.phoneNumberE164 ?? '').trim()
+        : '';
+    const discoveryStatus = requiresDiscovery ? 'discovery_required' : 'open';
+    const initialStatus = phoneVerified ? discoveryStatus : 'pending_phone_verification';
+    const offerStatus = requiresDiscovery ? 'locked_until_discovery' : 'waiting_offers';
+    const categoryLabel = categoryName || categoryId;
+    const FieldValue = (0, admin_sdk_1.adminFieldValue)();
+    console.log('JOB_DOC_BUILD_STARTED', { jobId, uid, requiresDiscovery });
+    const payload = {
+        id: jobId,
+        customerId: uid,
+        userId: uid,
+        customerName: publicName,
+        customerPublicName: publicName,
+        source: 'customer_app',
+        phoneVerified,
+        city,
+        district,
+        neighborhood,
+        category: categoryLabel,
+        categoryId: categoryId || categoryName,
+        categoryName: categoryLabel,
+        serviceId: serviceId || (0, discovery_rules_1.deriveServiceId)(serviceName),
+        serviceName: serviceName || categoryLabel,
+        description,
+        title: String(input.title ?? categoryLabel).trim() || categoryLabel,
+        status: initialStatus,
+        offerStatus,
+        paymentStatus: 'not_paid',
+        requiresDiscovery,
+        discoveryRequired: requiresDiscovery,
+        discoveryReportCompleted: false,
+        visibleToDiscoveryProviders: requiresDiscovery,
+        visibleToNormalProviders: !requiresDiscovery,
+        addressLocked: true,
+        fullAddressHidden: true,
+        fullAddressLocked: true,
+        addressHiddenUntilPayment: true,
+        publicLocationText: publicLocation,
+        approximateLocationText: publicLocation,
+        locationText: publicLocation,
+        location: publicLocation,
+        fullAddress,
+        privateLocation: fullAddress,
+        addressLine: fullAddress,
+        media,
+        mediaCount: media.length,
+        hasMedia: true,
+        photosRequiredStatus: 'completed',
+        mediaUploadedAt: FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+        ...pickIntakeFields(input),
+    };
+    if (requiresDiscovery) {
+        payload.discoveryStatus = 'pending';
+    }
+    if (customerEmail)
+        payload.customerEmail = customerEmail;
+    if (customerPhone)
+        payload.customerPhone = customerPhone;
+    if (user.isTestAccount === true) {
+        payload.isTestAccount = true;
+        if ((0, text_normalize_1.hasText)(user.createdFor))
+            payload.createdFor = user.createdFor;
+    }
+    const scheduledDateRaw = input.scheduledDate;
+    if (scheduledDateRaw != null && String(scheduledDateRaw).trim().length > 0) {
+        const parsed = new Date(String(scheduledDateRaw));
+        if (!Number.isNaN(parsed.getTime())) {
+            payload.scheduledDate = (0, admin_sdk_1.adminTimestamp)().fromDate(parsed);
+        }
+    }
+    console.log('JOB_DOC_BUILD_KEYS', Object.keys(payload));
+    const publicPayload = removeUndefinedDeep({ ...payload });
+    const privatePayload = (0, job_private_data_1.extractPrivateCustomerData)(publicPayload, uid);
+    (0, job_private_data_1.stripPublicSensitiveFields)(publicPayload);
+    const jobRef = (0, admin_sdk_1.adminFirestore)().collection('jobs').doc(jobId);
+    const existing = await jobRef.get();
+    if (existing.exists) {
+        (0, job_create_errors_1.throwJobCreateError)('already-exists', {
+            reasonCode: 'job_create_failed',
+            message: 'İş talebi oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.',
+            debug: { jobId, issue: 'job_id_exists' },
+            ...ctx,
+        });
+    }
+    console.log('JOB_DOC_CREATE_STARTED', { jobId });
+    try {
+        await jobRef.set(publicPayload);
+        await jobRef.collection('private').doc('customer').set({
+            ...privatePayload,
+            userId: uid,
+            updatedAt: FieldValue.serverTimestamp(),
+        });
+    }
+    catch (error) {
+        console.error('JOB_DOC_CREATE_FAILED', { jobId, error });
+        (0, job_create_errors_1.throwJobCreateError)('internal', {
+            reasonCode: 'job_create_failed',
+            message: 'İş talebi oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.',
+            debug: {
+                jobId,
+                error: error instanceof Error ? error.message : String(error),
+            },
+            ...ctx,
+        });
+    }
+    console.log('JOB_DOC_CREATE_SUCCESS', { jobId, status: initialStatus, offerStatus });
+    return {
+        success: true,
+        jobId,
+        status: initialStatus,
+        offerStatus,
+        requiresDiscovery,
+        needsPhoneVerification: !phoneVerified,
+        matchedProviderCount: availability.matchedProviderCount,
+        reasonCode: 'available',
+    };
+}
+exports.createCustomerJobRequest = (0, https_1.onCall)({ region: 'us-central1' }, async (request) => {
+    try {
+        return await handleCreateCustomerJobRequest(request);
+    }
+    catch (error) {
+        if (error instanceof https_1.HttpsError)
+            throw error;
+        console.error('CREATE_CUSTOMER_JOB_REQUEST_UNCAUGHT', error);
+        throw new https_1.HttpsError('internal', 'İş talebi oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.', {
+            reasonCode: 'internal',
+            message: 'İş talebi oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.',
+            debug: {
+                error: error instanceof Error ? error.message : String(error),
+            },
+        });
+    }
+});

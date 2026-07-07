@@ -57,6 +57,24 @@ class ProviderPhoneVerificationResolver {
     Map<String, dynamic>? providerDoc,
     String? candidatePhone,
   }) {
+    final isTestAccount = UserModel.parseBool(userDoc?['isTestAccount']) == true;
+    final testPhoneVerified = UserModel.parseBool(userDoc?['phoneVerified']) == true;
+    if (isTestAccount && testPhoneVerified) {
+      final resolvedPhone = _pickVerifiedPhone(
+        authPhone: TrustValidation.normalizeTurkishPhone(authPhone),
+        userPhone: _docPhoneE164(userDoc),
+        providerPhone: _docPhoneE164(providerDoc),
+        candidatePhone: candidatePhone,
+      );
+      return PhoneVerificationEvaluation(
+        uid: uid,
+        isVerified: true,
+        phoneE164: resolvedPhone,
+        phoneVerifiedAt: _docVerifiedAt(userDoc) ?? _docVerifiedAt(providerDoc),
+        shouldSync: false,
+      );
+    }
+
     final normalizedAuth = TrustValidation.normalizeTurkishPhone(authPhone);
     final userFlag = _docPhoneVerified(userDoc);
     final providerFlag = _docPhoneVerified(providerDoc);

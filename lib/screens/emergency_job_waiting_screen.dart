@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../core/marketplace/emergency_job_ux.dart';
+import '../core/pricing/customer_offer_pricing.dart';
 import '../core/marketplace/job_lifecycle.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/theme/app_theme.dart';
@@ -183,7 +184,8 @@ class _WaitingBody extends ConsumerWidget {
                   final status = offer['status'] as String? ?? 'pending';
                   return IncomingProviderOfferCard(
                     providerId: offer['providerId'] as String? ?? '',
-                    price: (offer['price'] as num?)?.toDouble() ?? 0,
+                    customerTotal:
+                        CustomerOfferPricing.fromOfferMap(offer).customerTotal,
                     note: offer['note'] as String?,
                     status: status,
                     onAccept: status == 'pending'

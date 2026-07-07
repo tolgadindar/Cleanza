@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../core/marketplace/provider_permission_resolver.dart';
 import '../../core/marketplace/provider_rating_resolver.dart';
 import '../../core/marketplace/provider_summary_builder.dart';
 import '../../core/users/public_display_name.dart';
@@ -9,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/user_model.dart';
 import '../../utils/feedback_utils.dart';
+import 'customer_offer_total_display.dart';
 import 'provider_star_rating.dart';
 import 'provider_favorite_button.dart';
 
@@ -16,14 +18,14 @@ class IncomingProviderOfferCard extends ConsumerWidget {
   const IncomingProviderOfferCard({
     super.key,
     required this.providerId,
-    required this.price,
+    required this.customerTotal,
     required this.status,
     required this.onAccept,
     this.note,
   });
 
   final String providerId;
-  final double price;
+  final double customerTotal;
   final String? note;
   final String status;
   final VoidCallback onAccept;
@@ -88,6 +90,7 @@ class IncomingProviderOfferCard extends ConsumerWidget {
     final summary = ProviderSummaryBuilder.build(provider);
     final specialty = ProviderSummaryBuilder.specialtyTitle(provider);
     final location = ProviderSummaryBuilder.locationLine(provider);
+    final roleBadge = ProviderPermissionResolver.readableTierLabel(provider);
     final statusStyle = _statusStyle(status);
 
     return Container(
@@ -140,6 +143,25 @@ class IncomingProviderOfferCard extends ConsumerWidget {
                       ],
                     ),
                     SizedBox(height: 4.h),
+                    Container(
+                      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
+                      decoration: BoxDecoration(
+                        color: AppTheme.accentMustard.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppTheme.accentMustard.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Text(
+                        roleBadge,
+                        style: TextStyle(
+                          color: AppTheme.accentMustard,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 11.sp,
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: 4.h),
                     Text(
                       specialty,
                       style: TextStyle(
@@ -187,32 +209,7 @@ class IncomingProviderOfferCard extends ConsumerWidget {
             ),
           ),
           SizedBox(height: 14.h),
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
-            decoration: BoxDecoration(
-              color: AppTheme.surfaceOlive,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.35)),
-            ),
-            child: Row(
-              children: [
-                const Text(
-                  'Teklif Tutarı',
-                  style: TextStyle(color: AppTheme.textCream, fontSize: 13),
-                ),
-                const Spacer(),
-                Text(
-                  '₺${price.toStringAsFixed(2)}',
-                  style: const TextStyle(
-                    color: AppTheme.accentMustard,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 20,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          CustomerOfferTotalDisplay(customerTotal: customerTotal),
           if (note != null && note!.trim().isNotEmpty) ...[
             SizedBox(height: 12.h),
             Text(
@@ -264,19 +261,19 @@ class IncomingProviderOfferCard extends ConsumerWidget {
       content: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
+          children: [
             Text(
-              'Teklifi kabul ettiğinizde Cleanza güvenli kasasında ödeme tutulur. İş bittiğinde ödemeyi onaylayıp ustaya aktarırsınız. İtiraz durumunda fiziki keşif yapılır; gerekirse ödeme kasada blokede kalır.',
-              style: TextStyle(height: 1.4),
+              'Teklifi kabul ettiğinizde Cleanza güvenli kasasında toplam ₺${customerTotal.toStringAsFixed(2)} tutarında ödeme alınır. İş bittiğinde ödemeyi onaylayıp ustaya aktarırsınız. İtiraz durumunda fiziki keşif yapılır; gerekirse ödeme kasada blokede kalır.',
+              style: const TextStyle(height: 1.4),
             ),
-            SizedBox(height: 12),
-            Text('Haklar ve Yükümlülükler', style: TextStyle(fontWeight: FontWeight.bold)),
-            SizedBox(height: 6),
-            Text('• Müşteri: İş tamamlanınca ödemeyi onaylar ya da gerekçeli itiraz açar.'),
-            Text('• Usta: Sözleşilen işi tamamlar, ek iş/bütçe değişikliklerini yazılı bildirir.'),
-            Text('• Cleanza: Ödemeyi saklar, itirazda fiziki keşif koordine eder.'),
-            SizedBox(height: 12),
-            Text('Onaylıyor musunuz?', style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 12),
+            const Text('Haklar ve Yükümlülükler', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            const Text('• Müşteri: İş tamamlanınca ödemeyi onaylar ya da gerekçeli itiraz açar.'),
+            const Text('• Usta: Sözleşilen işi tamamlar, ek iş/bütçe değişikliklerini yazılı bildirir.'),
+            const Text('• Cleanza: Ödemeyi saklar, itirazda fiziki keşif koordine eder.'),
+            const SizedBox(height: 12),
+            const Text('Onaylıyor musunuz?', style: TextStyle(fontWeight: FontWeight.w600)),
           ],
         ),
       ),

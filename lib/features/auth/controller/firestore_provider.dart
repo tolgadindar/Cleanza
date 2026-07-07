@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth_provider.dart';
+import '../../../core/auth/dashboard_access.dart';
 import '../../../models/staff_model.dart';
 import '../../../services/firestore_service.dart';
 import '../../../services/emergency_request_service.dart';
@@ -20,9 +21,13 @@ final emergencyRequestServiceProvider = Provider<EmergencyRequestService>((ref) 
 
 // Jobs Provider - Bekleyen işler (usta için)
 final pendingJobsProvider = StreamProvider<List<JobCard>>((ref) {
+  final access = ref.watch(providerDashboardAccessProvider);
+  if (shouldSkipProviderDashboardQuery(access, 'pendingJobs')) {
+    return const Stream.empty();
+  }
+  logProviderDashboardQueryStarted('pendingJobs', access.userId!);
   final firestoreService = ref.watch(firestoreServiceProvider);
-  final viewerUid = FirebaseAuth.instance.currentUser?.uid;
-  return firestoreService.getPendingJobs(viewerUid: viewerUid);
+  return firestoreService.getPendingJobs(viewerUid: access.userId);
 });
 
 // Jobs Provider - Kategoriye göre
@@ -54,13 +59,13 @@ final providerJobsProvider =
   return firestoreService.getProviderJobs(providerId);
 });
 
-// Single Job Provider
+// Single Job Provider (real-time)
 final jobByIdProvider =
-    FutureProvider.family<JobCard?, String>((ref, jobId) async {
+    StreamProvider.family<JobCard?, String>((ref, jobId) {
   final firestoreService = ref.watch(firestoreServiceProvider);
   final viewerUid = FirebaseAuth.instance.currentUser?.uid;
   final staff = ref.watch(currentStaffProvider).valueOrNull;
-  return firestoreService.getJobById(
+  return firestoreService.watchJobById(
     jobId,
     viewerUid: viewerUid,
     isStaffViewer: staff != null,
@@ -100,13 +105,48 @@ final currentStaffProvider = StreamProvider<StaffModel?>((ref) {
 
 // Pending provider applications (staff review)
 final pendingProviderApplicationsProvider = StreamProvider<List<UserModel>>((ref) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (staff == null || !staff.canAccessCrm) {
+    return const Stream.empty();
+  }
   final firestoreService = ref.watch(firestoreServiceProvider);
-  return FirebaseAuth.instance.authStateChanges().asyncExpand((user) {
-    if (user == null) {
-      return Stream<List<UserModel>>.empty();
-    }
-    return firestoreService.getPendingProviderApplications();
-  });
+  return firestoreService.getPendingProviderApplications();
+});
+
+// Admin CRM — canlı iş akışı (personel paneli)
+final adminLiveJobsProvider = StreamProvider<List<JobCard>>((ref) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (staff == null || !staff.canAccessCrm) {
+    return const Stream.empty();
+  }
+  return ref.watch(firestoreServiceProvider).watchAdminLiveJobs();
+});
+
+// Admin CRM — canlı teklifler
+final adminLiveOffersProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (staff == null || !staff.canAccessCrm) {
+    return const Stream.empty();
+  }
+  return ref.watch(firestoreServiceProvider).watchAdminLiveOffers();
+});
+
+// Admin CRM — acil işler (personel görünümü)
+final adminLiveUrgentJobsProvider = StreamProvider<List<JobCard>>((ref) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (staff == null || !staff.canAccessCrm) {
+    return const Stream.empty();
+  }
+  return ref.watch(firestoreServiceProvider).watchAdminLiveUrgentJobs();
+});
+
+// Admin CRM — aktif onaylı ustalar
+final adminLiveProvidersProvider = StreamProvider<List<UserModel>>((ref) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (staff == null || !staff.canAccessCrm) {
+    return const Stream.empty();
+  }
+  return ref.watch(firestoreServiceProvider).getAllProviders();
 });
 
 // Providers by Category
@@ -123,9 +163,41 @@ final jobOffersProvider =
   return firestoreService.getJobOffers(jobId);
 });
 
+class ProviderJobOfferKey {
+  const ProviderJobOfferKey({required this.jobId, required this.providerId});
+
+  final String jobId;
+  final String providerId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ProviderJobOfferKey &&
+      other.jobId == jobId &&
+      other.providerId == providerId;
+
+  @override
+  int get hashCode => Object.hash(jobId, providerId);
+}
+
+/// Provider's own pending offer for a job (reliable button state).
+final providerPendingOfferProvider =
+    StreamProvider.family<Map<String, dynamic>?, ProviderJobOfferKey>((ref, key) {
+  final firestoreService = ref.watch(firestoreServiceProvider);
+  return firestoreService.watchProviderPendingOffer(
+    jobId: key.jobId,
+    providerId: key.providerId,
+  );
+});
+
 // Provider Offers Provider (ustanın verdiği teklifler)
 final providerOffersProvider =
     StreamProvider.family<List<Map<String, dynamic>>, String>((ref, providerId) {
+  final access = ref.watch(providerDashboardAccessProvider);
+  if (shouldSkipProviderDashboardQuery(access, 'providerOffers') ||
+      access.userId != providerId) {
+    return const Stream.empty();
+  }
+  logProviderDashboardQueryStarted('providerOffers', providerId);
   final firestoreService = ref.watch(firestoreServiceProvider);
   return firestoreService.getProviderOffers(providerId);
 });
@@ -175,12 +247,14 @@ final chatMessagesProvider = StreamProvider.family<List<MessageModel>, String>((
 
 // User Chats Provider - Kullanıcının tüm sohbetleri
 final userChatsProvider = StreamProvider.family<List<Map<String, dynamic>>, String>((ref, userId) {
+  if (userId.isEmpty) return const Stream.empty();
   final firestoreService = ref.watch(firestoreServiceProvider);
   return firestoreService.getUserChats(userId);
 });
 
 // Unread Message Count Provider
 final unreadMessageCountProvider = StreamProvider.family<int, String>((ref, userId) {
+  if (userId.isEmpty) return const Stream.empty();
   final firestoreService = ref.watch(firestoreServiceProvider);
   return firestoreService.getUnreadMessageCount(userId);
 });
@@ -211,18 +285,36 @@ final providerPortfolioProvider = StreamProvider.family<List<Map<String, dynamic
 
 // Provider Withdrawal Requests
 final providerWithdrawalRequestsProvider = StreamProvider.family<List<Map<String, dynamic>>, String>((ref, providerId) {
+  final access = ref.watch(providerDashboardAccessProvider);
+  if (shouldSkipProviderDashboardQuery(access, 'providerWithdrawals') ||
+      access.userId != providerId) {
+    return const Stream.empty();
+  }
+  logProviderDashboardQueryStarted('providerWithdrawals', providerId);
   final firestoreService = ref.watch(firestoreServiceProvider);
   return firestoreService.getProviderWithdrawalRequests(providerId);
 });
 
 // Provider Withdrawable Balance
 final providerWithdrawableBalanceProvider = FutureProvider.family<double, String>((ref, providerId) async {
+  final access = ref.watch(providerDashboardAccessProvider);
+  if (shouldSkipProviderDashboardQuery(access, 'providerWithdrawableBalance') ||
+      access.userId != providerId) {
+    return 0;
+  }
+  logProviderDashboardQueryStarted('providerWithdrawableBalance', providerId);
   final firestoreService = ref.watch(firestoreServiceProvider);
-  return await firestoreService.getProviderWithdrawableBalance(providerId);
+  return firestoreService.getProviderWithdrawableBalance(providerId);
 });
 
 // Provider Completed Jobs Count
 final providerCompletedJobsCountProvider = FutureProvider.family<int, String>((ref, providerId) async {
+  final access = ref.watch(providerDashboardAccessProvider);
+  if (shouldSkipProviderDashboardQuery(access, 'providerCompletedJobsCount') ||
+      access.userId != providerId) {
+    return 0;
+  }
+  logProviderDashboardQueryStarted('providerCompletedJobsCount', providerId);
   final firestoreService = ref.watch(firestoreServiceProvider);
-  return await firestoreService.getProviderCompletedJobsCount(providerId);
+  return firestoreService.getProviderCompletedJobsCount(providerId);
 });

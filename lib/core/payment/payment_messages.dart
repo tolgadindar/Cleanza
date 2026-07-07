@@ -8,6 +8,8 @@ class PaymentMessages {
 
   static const checkoutStarting = 'Ödeme işlemi başlatılıyor...';
 
+  static const paymentPageOpening = 'Ödeme sayfası açılıyor...';
+
   static const serviceNotConfigured = 'Ödeme servisi henüz yapılandırılmadı.';
 
   static const checkoutSuccess = 'Ödeme başarıyla tamamlandı.';

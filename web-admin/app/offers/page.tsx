@@ -1,13 +1,47 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Table, Tag, Button, Space } from 'antd';
+import { Table, Tag, Button, Space, Typography } from 'antd';
 import AuthGuard from '../../components/AuthGuard';
 import LayoutShell from '../../components/LayoutShell';
-import { fetchOffersByJob, fetchJobs } from '../../lib/firestore';
+import { fetchOfferAdminFinancials, fetchOffersByJob, fetchJobs } from '../../lib/firestore';
 import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
 import { downloadCsv } from '../../lib/exportCsv';
+
+const { Text } = Typography;
+
+function formatMoney(value: unknown) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return '—';
+  return `₺${numeric.toFixed(2)}`;
+}
+
+function AdminFinancialBreakdown({ offer }: { offer: any }) {
+  const { data: adminFinancials } = useQuery({
+    queryKey: ['offer-admin-financials', offer.id],
+    queryFn: () => fetchOfferAdminFinancials(offer.id),
+  });
+
+  const financials = adminFinancials ?? offer;
+
+  return (
+    <div style={{ display: 'grid', gap: 6, maxWidth: 420 }}>
+      <Text>Usta teklifi: {formatMoney(financials.providerAmount ?? offer.providerAmount ?? offer.price)}</Text>
+      <Text strong>
+        Müşteri toplam ödemesi: {formatMoney(financials.customerTotal ?? offer.customerTotal ?? offer.price)}
+      </Text>
+      <Text>Cleanza hizmet bedeli: {formatMoney(financials.platformFeeNet)}</Text>
+      <Text>KDV: {formatMoney(financials.platformFeeVat)}</Text>
+      <Text>İyzico komisyonu: {formatMoney(financials.iyzicoFeeGross)}</Text>
+      <Text>
+        Usta hakedişi:{' '}
+        {formatMoney(financials.providerPayoutAmount ?? financials.providerAmount ?? offer.price)}
+      </Text>
+      <Text>Cleanza tahmini net kazanç: {formatMoney(financials.cleanzaNetAfterIyzico)}</Text>
+    </div>
+  );
+}
 
 export default function OffersPage() {
   const { data: jobs = [] } = useQuery({ queryKey: ['jobs'], queryFn: fetchJobs });
@@ -30,7 +64,8 @@ export default function OffersPage() {
       { label: 'ID', value: (r) => r.id },
       { label: 'İş', value: (r) => r.jobId },
       { label: 'Usta', value: (r) => r.providerId },
-      { label: 'Fiyat', value: (r) => r.price },
+      { label: 'Usta teklifi', value: (r) => r.providerAmount ?? r.price },
+      { label: 'Müşteri toplamı', value: (r) => r.customerTotal ?? r.price },
       { label: 'Durum', value: (r) => r.status },
       { label: 'Not', value: (r) => r.note || '' },
       {
@@ -71,10 +106,20 @@ export default function OffersPage() {
           loading={offersQuery.isFetching}
           dataSource={offersQuery.data || []}
           pagination={false}
+          expandable={{
+            expandedRowRender: (record: any) => <AdminFinancialBreakdown offer={record} />,
+          }}
           columns={[
             { title: 'İş', dataIndex: 'jobId' },
             { title: 'Usta', dataIndex: 'providerId' },
-            { title: 'Fiyat', dataIndex: 'price' },
+            {
+              title: 'Usta teklifi',
+              render: (_, record: any) => formatMoney(record.providerAmount ?? record.price),
+            },
+            {
+              title: 'Müşteri toplamı',
+              render: (_, record: any) => formatMoney(record.customerTotal ?? record.price),
+            },
             {
               title: 'Durum',
               dataIndex: 'status',
@@ -93,4 +138,3 @@ export default function OffersPage() {
     </AuthGuard>
   );
 }
-

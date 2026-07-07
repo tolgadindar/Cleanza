@@ -14,19 +14,13 @@ class EmergencyProviderMatcher {
     String? city,
     String? district,
   }) {
-    final locationParts = [district, city]
-        .whereType<String>()
-        .map((part) => part.trim())
-        .where((part) => part.isNotEmpty)
-        .toList();
-
     return JobCard(
       id: 'emergency_probe',
       customerId: 'probe',
       title: 'Acil',
       description: '',
       category: category,
-      location: locationParts.isNotEmpty ? locationParts.join(', ') : 'Bölge',
+      location: JobCard.formatJobLocationParts(city: city, district: district),
       city: city,
       district: district,
       createdAt: DateTime.now(),

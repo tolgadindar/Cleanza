@@ -1,10 +1,12 @@
 import '../../core/locality/locality_service.dart';
+import '../../core/marketplace/category_marketplace_rules.dart';
 import '../../core/trust/trust_validation.dart';
 import '../../models/job_card.dart';
 import 'job_intake_flow.dart';
 import 'models/job_intake_models.dart';
 import 'models/job_media_models.dart';
 import 'services/job_media_limits.dart';
+import 'widgets/intake_summary_row.dart';
 
 class JobIntakeState {
   JobIntakeState({
@@ -228,33 +230,51 @@ class JobIntakeState {
 
   String buildTitle() => '${categoryConfig.label} - $selectedServiceType';
 
-  List<String> buildSummaryLines({required bool phoneVerified}) {
-    final lines = <String>[
-      'Kategori: ${categoryConfig.label}',
-      'Hizmet türü: ${selectedServiceType ?? '-'}',
+  List<IntakeSummaryItem> buildSummaryItems({required bool phoneVerified}) {
+    final items = <IntakeSummaryItem>[
+      IntakeSummaryItem(label: 'Kategori', value: categoryConfig.label),
+      IntakeSummaryItem(
+        label: 'Hizmet türü',
+        value: selectedServiceType ?? '-',
+      ),
     ];
 
     for (final q in categoryConfig.questions) {
       final raw = answers[q.id];
       if (raw == null || raw.toString().isEmpty) continue;
-      lines.add('${q.label}: ${_labelForAnswer(q, raw)}');
+      items.add(
+        IntakeSummaryItem(
+          label: q.label,
+          value: _labelForAnswer(q, raw),
+        ),
+      );
     }
 
-    lines.add('Medya: ${pendingMedia.length} dosya');
-    lines.add(
-      'Konum: ${neighborhood ?? '-'}, ${district ?? '-'}, ${city ?? '-'}',
-    );
-    lines.add('Kat: ${floor ?? '-'}');
-    lines.add('Asansör: ${_labelForId(elevatorAvailable)}');
-    lines.add('Park: ${_labelForId(parkingAvailable)}');
-    lines.add('Aciliyet: ${_labelForId(urgency)}');
-    lines.add('Tarih: ${_labelForId(preferredDateType)}');
-    lines.add('Saat: ${_labelForId(preferredTimeRange)}');
-    lines.add('Açıklama: ${description.trim()}');
-    lines.add(
-      phoneVerified ? 'Telefon: doğrulandı' : 'Telefon: doğrulanmadı',
-    );
-    return lines;
+    items.addAll([
+      IntakeSummaryItem(label: 'Medya', value: '${pendingMedia.length} dosya'),
+      IntakeSummaryItem(
+        label: 'Konum',
+        value: '${neighborhood ?? '-'}, ${district ?? '-'}, ${city ?? '-'}',
+      ),
+      IntakeSummaryItem(label: 'Kat', value: floor ?? '-'),
+      IntakeSummaryItem(label: 'Asansör', value: _labelForId(elevatorAvailable)),
+      IntakeSummaryItem(label: 'Park', value: _labelForId(parkingAvailable)),
+      IntakeSummaryItem(label: 'Aciliyet', value: _labelForId(urgency)),
+      IntakeSummaryItem(label: 'Tarih', value: _labelForId(preferredDateType)),
+      IntakeSummaryItem(label: 'Saat', value: _labelForId(preferredTimeRange)),
+      IntakeSummaryItem(label: 'Açıklama', value: description.trim()),
+      IntakeSummaryItem(
+        label: 'Telefon',
+        value: phoneVerified ? 'doğrulandı' : 'doğrulanmadı',
+      ),
+    ]);
+    return items;
+  }
+
+  List<String> buildSummaryLines({required bool phoneVerified}) {
+    return buildSummaryItems(phoneVerified: phoneVerified)
+        .map((item) => '${item.label}: ${item.value}')
+        .toList(growable: false);
   }
 
   String _labelForAnswer(IntakeQuestion q, dynamic raw) {
@@ -324,13 +344,11 @@ class JobIntakeState {
         .toList();
     final resolvedCity = city?.trim() ?? '';
     final resolvedDistrict = district?.trim() ?? '';
-    final publicLocation = resolvedCity.isNotEmpty && resolvedDistrict.isNotEmpty
-        ? LocalityService.buildApproximateLocationText(
-            city: resolvedCity,
-            district: resolvedDistrict,
-            neighborhood: neighborhood,
-          )
-        : '';
+    final publicLocation = JobCard.formatJobLocationParts(
+      city: resolvedCity,
+      district: resolvedDistrict,
+      neighborhood: neighborhood,
+    );
 
     return JobCard(
       id: jobId,
@@ -339,6 +357,10 @@ class JobIntakeState {
       title: buildTitle(),
       description: description.trim(),
       category: categoryConfig.label,
+      categoryId: categoryConfig.id,
+      categoryName: categoryConfig.label,
+      serviceName: selectedServiceType,
+      serviceId: CategoryMarketplaceRules.deriveServiceId(selectedServiceType),
       serviceType: selectedServiceType,
       subCategory: selectedServiceType,
       city: city,

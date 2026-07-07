@@ -53,6 +53,10 @@ UserModel _regularProvider() {
     serviceCategories: const ['Elektrik'],
     serviceCity: 'İzmir',
     serviceDistricts: const ['Konak'],
+    providerDocuments: const {
+      'documentsUploaded': true,
+      'documentsApproved': true,
+    },
     createdAt: DateTime(2024),
   );
 }

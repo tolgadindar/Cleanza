@@ -1,6 +1,7 @@
 import '../core/jobs/job_display_formatter.dart';
 import '../core/jobs/job_media_display_item.dart';
 import '../core/jobs/job_media_resolver.dart';
+import '../core/locality/locality_service.dart';
 import '../core/marketplace/job_address_privacy.dart';
 import '../core/marketplace/job_status_mapper.dart';
 
@@ -52,6 +53,7 @@ class JobOfferStatus {
   static const offersReceived = 'offers_received';
   static const offerAccepted = 'offer_accepted';
   static const closed = 'closed';
+  static const lockedUntilDiscovery = 'locked_until_discovery';
 }
 
 class JobCard {
@@ -63,6 +65,10 @@ class JobCard {
   final String title;
   final String description;
   final String category; // "Su Tesisatı", "Elektrik", vb.
+  final String? categoryId;
+  final String? categoryName;
+  final String? serviceId;
+  final String? serviceName;
   final String? subCategory;
   final String? serviceType;
   final String? preferredDateType;
@@ -100,6 +106,12 @@ class JobCard {
   final double? agreedPrice; // Usta ve müşteri anlaştığında
   final bool physicalDiscoveryRequested;
   final double? physicalDiscoveryPrice;
+  final bool requiresDiscovery;
+  final bool discoveryRequired;
+  final bool discoveryReportCompleted;
+  final String? discoveryStatus;
+  final bool visibleToDiscoveryProviders;
+  final bool visibleToNormalProviders;
   final String? createdByAdminId; // admin override ise
   final String? impersonatedProviderId; // admin, usta adına işlem yaptıysa
   final bool isProject;
@@ -140,6 +152,10 @@ class JobCard {
     required this.title,
     required this.description,
     required this.category,
+    this.categoryId,
+    this.categoryName,
+    this.serviceId,
+    this.serviceName,
     this.subCategory,
     this.serviceType,
     this.preferredDateType,
@@ -177,6 +193,12 @@ class JobCard {
     this.agreedPrice,
     this.physicalDiscoveryRequested = false,
     this.physicalDiscoveryPrice,
+    this.requiresDiscovery = false,
+    this.discoveryRequired = false,
+    this.discoveryReportCompleted = false,
+    this.discoveryStatus,
+    this.visibleToDiscoveryProviders = false,
+    this.visibleToNormalProviders = true,
     this.createdByAdminId,
     this.impersonatedProviderId,
     this.isProject = false,
@@ -208,6 +230,67 @@ class JobCard {
     this.lastStatusAt,
     this.providerLocation,
   });
+
+  static const unspecifiedLocationText = 'Konum belirtilmedi';
+
+  static String formatJobLocationParts({
+    String? city,
+    String? district,
+    String? neighborhood,
+  }) {
+    final cityText = city?.trim() ?? '';
+    final districtText = district?.trim() ?? '';
+    final neighborhoodText = neighborhood?.trim() ?? '';
+
+    if (cityText.isEmpty && districtText.isEmpty && neighborhoodText.isEmpty) {
+      return unspecifiedLocationText;
+    }
+    if (districtText.isEmpty && neighborhoodText.isEmpty) {
+      return cityText.isNotEmpty ? cityText : unspecifiedLocationText;
+    }
+    if (cityText.isNotEmpty && districtText.isNotEmpty) {
+      return LocalityService.buildApproximateLocationText(
+        city: cityText,
+        district: districtText,
+        neighborhood: neighborhoodText.isEmpty ? null : neighborhoodText,
+      );
+    }
+
+    final parts = <String>[
+      if (neighborhoodText.isNotEmpty) neighborhoodText,
+      if (districtText.isNotEmpty) districtText,
+      if (cityText.isNotEmpty) cityText,
+    ];
+    return parts.isEmpty ? unspecifiedLocationText : parts.join(', ');
+  }
+
+  static String formatJobLocation(JobCard job) {
+    final existing = job.location.trim();
+    if (existing.isNotEmpty && existing != unspecifiedLocationText) {
+      return existing;
+    }
+    return formatJobLocationParts(
+      city: job.city,
+      district: job.district,
+      neighborhood: job.neighborhood,
+    );
+  }
+
+  static String _readLocationFromMap(Map<String, dynamic> map) {
+    final rawLocation = map['location']?.toString().trim();
+    if (rawLocation != null && rawLocation.isNotEmpty) {
+      return rawLocation;
+    }
+    final publicLocation = map['publicLocationText']?.toString().trim();
+    if (publicLocation != null && publicLocation.isNotEmpty) {
+      return publicLocation;
+    }
+    return formatJobLocationParts(
+      city: map['city'] as String?,
+      district: map['district'] as String?,
+      neighborhood: map['neighborhood'] as String?,
+    );
+  }
 
   static JobStatus parseJobStatus(String? raw) {
     final normalized = raw?.trim().toLowerCase();
@@ -358,7 +441,13 @@ class JobCard {
       providerId: map['providerId'],
       title: map['title'] ?? '',
       description: map['description'] ?? '',
-      category: map['category'] ?? '',
+      category: map['categoryName']?.toString() ??
+          map['category']?.toString() ??
+          '',
+      categoryId: map['categoryId'] as String?,
+      categoryName: map['categoryName'] as String?,
+      serviceId: map['serviceId'] as String?,
+      serviceName: map['serviceName'] as String?,
       subCategory: map['subCategory'],
       serviceType: map['serviceType'] as String? ?? map['subCategory'] as String?,
       preferredDateType: map['preferredDateType'] as String?,
@@ -404,7 +493,7 @@ class JobCard {
       ),
       paymentStatus: _parsePaymentStatus(map['paymentStatus'] as String?),
       riskTags: map['riskTags'] != null ? List<String>.from(map['riskTags']) : <String>[],
-      location: map['location'] ?? '',
+      location: _readLocationFromMap(map),
       fullAddress: map['fullAddress'] ??
           (allowLocationAsFullAddress ? map['location'] : null),
       customerPhone: map['customerPhone'],
@@ -422,6 +511,15 @@ class JobCard {
       agreedPrice: map['agreedPrice']?.toDouble(),
       physicalDiscoveryRequested: map['physicalDiscoveryRequested'] as bool? ?? false,
       physicalDiscoveryPrice: map['physicalDiscoveryPrice']?.toDouble(),
+      requiresDiscovery: map['requiresDiscovery'] as bool? ?? false,
+      discoveryRequired: map['discoveryRequired'] as bool? ??
+          map['requiresDiscovery'] as bool? ??
+          false,
+      discoveryReportCompleted: map['discoveryReportCompleted'] as bool? ?? false,
+      discoveryStatus: map['discoveryStatus'] as String?,
+      visibleToDiscoveryProviders:
+          map['visibleToDiscoveryProviders'] as bool? ?? false,
+      visibleToNormalProviders: map['visibleToNormalProviders'] as bool? ?? true,
       createdByAdminId: map['createdByAdminId'],
       impersonatedProviderId: map['impersonatedProviderId'],
       isProject: map['isProject'] as bool? ?? false,
@@ -464,10 +562,14 @@ class JobCard {
       'customerId': customerId,
       if (customerName != null) 'customerName': customerName,
       if (customerPublicName != null) 'customerPublicName': customerPublicName,
-      'providerId': providerId,
+      if (providerId != null) 'providerId': providerId,
       'title': title,
       'description': description,
       'category': category,
+      if (categoryId != null) 'categoryId': categoryId,
+      if (categoryName != null) 'categoryName': categoryName,
+      if (serviceId != null) 'serviceId': serviceId,
+      if (serviceName != null) 'serviceName': serviceName,
       'subCategory': subCategory,
       if (serviceType != null) 'serviceType': serviceType,
       if (preferredDateType != null) 'preferredDateType': preferredDateType,
@@ -505,6 +607,12 @@ class JobCard {
       'agreedPrice': agreedPrice,
       'physicalDiscoveryRequested': physicalDiscoveryRequested,
       'physicalDiscoveryPrice': physicalDiscoveryPrice,
+      'requiresDiscovery': requiresDiscovery,
+      'discoveryRequired': discoveryRequired,
+      'discoveryReportCompleted': discoveryReportCompleted,
+      if (discoveryStatus != null) 'discoveryStatus': discoveryStatus,
+      'visibleToDiscoveryProviders': visibleToDiscoveryProviders,
+      'visibleToNormalProviders': visibleToNormalProviders,
       'createdByAdminId': createdByAdminId,
       'impersonatedProviderId': impersonatedProviderId,
       'isProject': isProject,
@@ -547,6 +655,10 @@ class JobCard {
     String? title,
     String? description,
     String? category,
+    String? categoryId,
+    String? categoryName,
+    String? serviceId,
+    String? serviceName,
     String? subCategory,
     String? serviceType,
     String? preferredDateType,
@@ -584,6 +696,12 @@ class JobCard {
     double? agreedPrice,
     bool? physicalDiscoveryRequested,
     double? physicalDiscoveryPrice,
+    bool? requiresDiscovery,
+    bool? discoveryRequired,
+    bool? discoveryReportCompleted,
+    String? discoveryStatus,
+    bool? visibleToDiscoveryProviders,
+    bool? visibleToNormalProviders,
     String? createdByAdminId,
     String? impersonatedProviderId,
     bool? isProject,
@@ -624,6 +742,10 @@ class JobCard {
       title: title ?? this.title,
       description: description ?? this.description,
       category: category ?? this.category,
+      categoryId: categoryId ?? this.categoryId,
+      categoryName: categoryName ?? this.categoryName,
+      serviceId: serviceId ?? this.serviceId,
+      serviceName: serviceName ?? this.serviceName,
       subCategory: subCategory ?? this.subCategory,
       serviceType: serviceType ?? this.serviceType,
       preferredDateType: preferredDateType ?? this.preferredDateType,
@@ -661,6 +783,14 @@ class JobCard {
       agreedPrice: agreedPrice ?? this.agreedPrice,
       physicalDiscoveryRequested: physicalDiscoveryRequested ?? this.physicalDiscoveryRequested,
       physicalDiscoveryPrice: physicalDiscoveryPrice ?? this.physicalDiscoveryPrice,
+      requiresDiscovery: requiresDiscovery ?? this.requiresDiscovery,
+      discoveryRequired: discoveryRequired ?? this.discoveryRequired,
+      discoveryReportCompleted: discoveryReportCompleted ?? this.discoveryReportCompleted,
+      discoveryStatus: discoveryStatus ?? this.discoveryStatus,
+      visibleToDiscoveryProviders:
+          visibleToDiscoveryProviders ?? this.visibleToDiscoveryProviders,
+      visibleToNormalProviders:
+          visibleToNormalProviders ?? this.visibleToNormalProviders,
       createdByAdminId: createdByAdminId ?? this.createdByAdminId,
       impersonatedProviderId: impersonatedProviderId ?? this.impersonatedProviderId,
       isProject: isProject ?? this.isProject,

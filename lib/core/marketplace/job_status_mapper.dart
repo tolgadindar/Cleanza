@@ -22,6 +22,7 @@ class JobStatusValue {
   static const cancelled = 'cancelled';
   static const expired = 'expired';
   static const disputed = 'disputed';
+  static const discoveryRequired = 'discovery_required';
 
   static const unknownLabel = 'Durum Bilinmiyor';
 
@@ -60,6 +61,8 @@ enum JobStatusChipTone {
 }
 
 /// Shared status normalization, Turkish labels, transitions, and UI helpers.
+///
+/// Durum akışı: [CLEANZA_CORE_SPEC.md](../../../CLEANZA_CORE_SPEC.md) — Bölüm 7.
 class JobStatusMapper {
   JobStatusMapper._();
 
@@ -120,6 +123,9 @@ class JobStatusMapper {
       case 'disputed':
       case 'dispute':
         return JobStatusValue.disputed;
+      case 'kesif_bekliyor':
+      case 'discovery_required':
+        return JobStatusValue.discoveryRequired;
       default:
         return value;
     }
@@ -172,6 +178,8 @@ class JobStatusMapper {
         return 'Süresi Doldu';
       case JobStatusValue.disputed:
         return 'İtiraz / İnceleme';
+      case JobStatusValue.discoveryRequired:
+        return 'Keşif Bekliyor';
       default:
         return JobStatusValue.unknownLabel;
     }
@@ -237,9 +245,21 @@ class JobStatusMapper {
 
   static bool isOpenForOffersJob(JobCard job) {
     final status = resolveStatus(job);
-    if (!JobStatusValue.openForOffers.contains(status)) return false;
+    if (status == JobStatusValue.discoveryRequired) {
+      if (job.offerStatus == JobOfferStatus.lockedUntilDiscovery) {
+        return job.visibleToDiscoveryProviders;
+      }
+    }
+    if (!JobStatusValue.openForOffers.contains(status) &&
+        status != JobStatusValue.discoveryRequired) {
+      return false;
+    }
     if (job.offerStatus == JobOfferStatus.closed) return false;
     if (job.offerStatus == JobOfferStatus.offerAccepted) return false;
+    if (job.offerStatus == JobOfferStatus.lockedUntilDiscovery &&
+        status != JobStatusValue.discoveryRequired) {
+      return false;
+    }
     if (job.acceptedProviderId != null && job.acceptedProviderId!.trim().isNotEmpty) {
       return false;
     }

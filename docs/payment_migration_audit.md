@@ -575,3 +575,40 @@ docs: add PayTR/iyzico payment infrastructure audit before migration
 5. Wire post-payment job updates server-side (replace client-trust flows)
 
 *End of audit. Phase 3 iyzico skeleton applied.*
+
+---
+
+## Phase 4 iyzico Sandbox Integration Result
+
+**Applied:** Real server-side iyzico Checkout Form flow via Cloud Functions; Flutter opens `paymentPageUrl` only; secrets from env only.
+
+### Created files
+
+| Path | Purpose |
+|------|---------|
+| `functions/src/payments/iyzico_config.ts` | Env-based config loader (`IYZICO_*`) |
+| `functions/src/payments/iyzico_client.ts` | iyzipay SDK wrapper (promisified) |
+| `functions/src/payments/payment_helpers.ts` | Job/offer side-effects, Turkish status labels, token lookup |
+| `docs/iyzico_sandbox_setup.md` | Sandbox secret names + deploy steps |
+
+### Implemented functions
+
+| Function | Behavior |
+|----------|----------|
+| `createIyzicoCheckoutSession` | Auth + job ownership check → `payments/{id}` → iyzico checkoutFormInitialize → returns `paymentPageUrl` |
+| `iyzicoPaymentCallback` | Public HTTP → checkoutForm.retrieve → marks payment/job paid (server-side) |
+| `retrieveIyzicoPaymentStatus` | Customer reads own payment; optional iyzico retrieve while pending |
+
+### Flutter updates
+
+- `PaymentRepository` passes `offerId` / `purpose`; sandbox debug logs
+- `PaymentService` shows **Ödeme sayfası açılıyor...** before browser launch
+- Turkish error mapping: only `failed-precondition` → servis yapılandırılmadı; other errors → controlled Turkish
+
+### Deploy checklist
+
+1. Set `IYZICO_API_KEY`, `IYZICO_SECRET_KEY`, `IYZICO_BASE_URL`, `IYZICO_CALLBACK_URL`
+2. `npm run build` in `functions/`
+3. `firebase deploy --only functions:createIyzicoCheckoutSession,functions:iyzicoPaymentCallback,functions:retrieveIyzicoPaymentStatus`
+
+*End of audit. Phase 4 iyzico sandbox integration applied.*

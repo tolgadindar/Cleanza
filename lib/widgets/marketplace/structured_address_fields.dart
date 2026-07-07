@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/locality/locality_service.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/utils/safe_dropdown.dart';
+import '../common/searchable_dropdown_field.dart';
 import 'job_form_section.dart';
 
 class StructuredAddressSelection {
@@ -170,17 +170,11 @@ class _StructuredAddressFieldsState extends State<StructuredAddressFields> {
       children: [
         JobFormSection(
           title: 'İl',
-          child: SafeDropdownButtonFormField(
-            name: 'city',
+          child: SearchableDropdownField(
+            label: 'İl',
             value: _city,
             items: _cities,
-            decoration: const InputDecoration(
-              filled: true,
-              fillColor: AppTheme.surfaceOlive,
-            ),
-            dropdownColor: AppTheme.surfaceOlive,
-            style: const TextStyle(color: AppTheme.textCream),
-            hint: const Text('İl Seç'),
+            hint: 'İl Seç',
             onChanged: (value) {
               setState(() {
                 _city = value;
@@ -195,49 +189,35 @@ class _StructuredAddressFieldsState extends State<StructuredAddressFields> {
         const SizedBox(height: 12),
         JobFormSection(
           title: 'İlçe',
-          child: SafeDropdownButtonFormField(
-            name: 'district',
+          child: SearchableDropdownField(
+            label: 'İlçe',
             value: _district,
             items: _districts,
-            decoration: const InputDecoration(
-              filled: true,
-              fillColor: AppTheme.surfaceOlive,
-            ),
-            dropdownColor: AppTheme.surfaceOlive,
-            style: const TextStyle(color: AppTheme.textCream),
-            hint: const Text('İlçe Seç'),
-            onChanged: _city == null
-                ? null
-                : (value) {
-                    setState(() {
-                      _district = value;
-                      _neighborhood = null;
-                      _refreshNeighborhoods();
-                    });
-                    _emit();
-                  },
+            hint: 'İlçe Seç',
+            enabled: _city != null,
+            onChanged: (value) {
+              setState(() {
+                _district = value;
+                _neighborhood = null;
+                _refreshNeighborhoods();
+              });
+              _emit();
+            },
           ),
         ),
         const SizedBox(height: 12),
         JobFormSection(
           title: 'Mahalle',
-          child: SafeDropdownButtonFormField(
-            name: 'neighborhood',
+          child: SearchableDropdownField(
+            label: 'Mahalle',
             value: _neighborhood,
             items: _neighborhoods,
-            decoration: const InputDecoration(
-              filled: true,
-              fillColor: AppTheme.surfaceOlive,
-            ),
-            dropdownColor: AppTheme.surfaceOlive,
-            style: const TextStyle(color: AppTheme.textCream),
-            hint: Text(_district == null ? 'Önce ilçe seçin' : 'Mahalle Seç'),
-            onChanged: _district == null || _neighborhoods.isEmpty
-                ? null
-                : (value) {
-                    setState(() => _neighborhood = value);
-                    _emit();
-                  },
+            hint: _district == null ? 'Önce ilçe seçin' : 'Mahalle Seç',
+            enabled: _district != null && _neighborhoods.isNotEmpty,
+            onChanged: (value) {
+              setState(() => _neighborhood = value);
+              _emit();
+            },
           ),
         ),
         if (widget.showFullAddress) ...[

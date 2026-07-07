@@ -13,7 +13,9 @@ import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/job_kind.dart';
 import '../core/marketplace/provider_job_detail_ux.dart';
 import '../core/marketplace/provider_job_matcher.dart';
+import '../core/marketplace/provider_offer_eligibility.dart';
 import '../core/marketplace/provider_permission_resolver.dart';
+import '../core/marketplace/category_marketplace_rules.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
@@ -24,6 +26,8 @@ import '../utils/string_utils.dart';
 import '../widgets/phone_verification_gate.dart';
 import '../widgets/marketplace/emergency_badge.dart';
 import '../widgets/marketplace/job_status_chip.dart';
+import '../widgets/marketplace/job_proof_media_capture.dart';
+import '../services/job_proof_media_service.dart';
 import '../widgets/provider/job_media_thumbnail.dart';
 import 'contract_screen.dart';
 
@@ -40,10 +44,14 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
   final TextEditingController _priceController = TextEditingController();
   final TextEditingController _noteController = TextEditingController();
   bool _isSubmitting = false;
+  bool _isUpdatingOffer = false;
+  bool _isWithdrawingOffer = false;
   bool _isStageUpdating = false;
   bool _isRequestingDiscovery = false;
   Timer? _locationUpdateTimer;
   bool _isSharingLocation = false;
+  bool _beforeStartProofMet = false;
+  bool _afterCompletionProofMet = false;
 
   @override
   void dispose() {
@@ -124,6 +132,15 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) return;
 
+    if (!_canAdvanceLifecycle(job)) {
+      showThemedSnackBar(
+        context,
+        'Bu adımı geçmek için fotoğraf/video zorunludur.',
+        type: FeedbackType.warning,
+      );
+      return;
+    }
+
     setState(() => _isStageUpdating = true);
     try {
       double? lat;
@@ -170,16 +187,11 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       return;
     }
 
-    final mismatch = ProviderJobMatcher.explainHiddenReason(provider, job);
-    if (mismatch != null) {
-      showThemedSnackBar(context, 'Bu iş için teklif veremezsiniz.', type: FeedbackType.error);
-      return;
-    }
-
-    if (!ProviderPermissionResolver.canSubmitOfferOnJob(provider, job)) {
+    final eligibility = ProviderOfferEligibility.evaluate(provider: provider, job: job);
+    if (!eligibility.allowed) {
       showThemedSnackBar(
         context,
-        ProviderJobDetailUx.offerBlockedMessage(provider, job),
+        eligibility.userMessage ?? 'Bu iş için teklif veremezsiniz.',
         type: FeedbackType.warning,
       );
       return;
@@ -221,9 +233,16 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
         note: _noteController.text.trim().isEmpty ? null : _noteController.text.trim(),
       );
 
+      ref.invalidate(jobOffersProvider(widget.jobId));
+      ref.invalidate(
+        providerPendingOfferProvider(
+          ProviderJobOfferKey(jobId: widget.jobId, providerId: currentUser.uid),
+        ),
+      );
+      ref.invalidate(providerOffersProvider(currentUser.uid));
+
       if (mounted) {
-        Navigator.pop(context);
-        showThemedSnackBar(context, "Teklifiniz başarıyla gönderildi!", type: FeedbackType.success);
+        showThemedSnackBar(context, 'Teklifiniz başarıyla gönderildi!', type: FeedbackType.success);
       }
     } catch (e) {
       if (mounted) {
@@ -235,6 +254,68 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
           _isSubmitting = false;
         });
       }
+    }
+  }
+
+  Future<void> _updateOffer(String offerId) async {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) return;
+
+    final priceText = _priceController.text.trim();
+    final price = double.tryParse(priceText);
+    if (price == null || price <= 0) {
+      showThemedSnackBar(context, 'Geçerli bir fiyat giriniz', type: FeedbackType.error);
+      return;
+    }
+
+    setState(() => _isUpdatingOffer = true);
+    try {
+      await ref.read(firestoreServiceProvider).updateProviderOffer(
+            offerId: offerId,
+            providerId: currentUser.uid,
+            newPrice: price,
+            note: _noteController.text.trim().isEmpty ? null : _noteController.text.trim(),
+          );
+      ref.invalidate(jobOffersProvider(widget.jobId));
+      ref.invalidate(
+        providerPendingOfferProvider(
+          ProviderJobOfferKey(jobId: widget.jobId, providerId: currentUser.uid),
+        ),
+      );
+      if (mounted) {
+        showThemedSnackBar(context, 'Teklifiniz güncellendi', type: FeedbackType.success);
+      }
+    } catch (e) {
+      if (mounted) {
+        final message = e.toString().replaceFirst('Exception: ', '');
+        showThemedSnackBar(context, message, type: FeedbackType.error);
+      }
+    } finally {
+      if (mounted) setState(() => _isUpdatingOffer = false);
+    }
+  }
+
+  Future<void> _withdrawOffer(String offerId, String jobId) async {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) return;
+
+    setState(() => _isWithdrawingOffer = true);
+    try {
+      await ref.read(firestoreServiceProvider).withdrawProviderOffer(
+            jobId: jobId,
+            providerId: currentUser.uid,
+          );
+      if (mounted) {
+        showThemedSnackBar(context, 'Teklifiniz geri çekildi', type: FeedbackType.success);
+        _priceController.clear();
+        _noteController.clear();
+      }
+    } catch (e) {
+      if (mounted) {
+        showThemedSnackBar(context, 'Teklif geri çekilemedi: $e', type: FeedbackType.error);
+      }
+    } finally {
+      if (mounted) setState(() => _isWithdrawingOffer = false);
     }
   }
 
@@ -268,14 +349,15 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       _ensureLocationSharing(job);
     });
     final provider = ref.watch(currentUserModelProvider).value;
-    final canSubmitOffer = provider != null &&
-        job.isOpenForOffers &&
-        ProviderPermissionResolver.canSubmitOfferOnJob(provider, job) &&
-        ProviderJobMatcher.explainHiddenReason(provider, job) == null;
+    final eligibility = provider == null
+        ? null
+        : ProviderOfferEligibility.evaluate(provider: provider, job: job);
+    final canSubmitOffer = eligibility?.allowed == true &&
+        (job.isOpenForOffers || ProviderJobDetailUx.showsProviderOfferPanel(job, provider));
     final canProposeDiscovery =
         provider != null && ProviderPermissionResolver.canProposeDiscovery(provider);
     final isEmergency = JobKind.isEmergency(job);
-    final showOfferPanel = job.isOpenForOffers;
+    final showOfferPanel = ProviderJobDetailUx.showsProviderOfferPanel(job, provider);
     final assignedToCurrentProvider = provider != null &&
         JobAddressPrivacy.isAcceptedProvider(job, provider.uid);
     final showPaymentStage = assignedToCurrentProvider &&
@@ -308,6 +390,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                   context,
                   ref,
                   job,
+                  providerId: provider?.uid,
                   canProposeDiscovery: canProposeDiscovery,
                   enabled: canSubmitOffer,
                   blockedMessage: canSubmitOffer ? null : offerBlockedMessage,
@@ -400,6 +483,8 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
         const SizedBox(height: 14),
         _buildLocationPrivacySection(ref, privacy),
         if (showLifecycleActions) ...[
+          const SizedBox(height: 12),
+          _buildProofMediaSection(job),
           const SizedBox(height: 12),
           _buildLifecycleActions(job),
         ],
@@ -507,6 +592,46 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     );
   }
 
+  bool _canAdvanceLifecycle(JobCard job) {
+    final status = JobStatusMapper.resolveStatus(job);
+    if (status == JobStatusValue.providerOnTheWay && !_beforeStartProofMet) {
+      return false;
+    }
+    if (status == JobStatusValue.workStarted && !_afterCompletionProofMet) {
+      return false;
+    }
+    return true;
+  }
+
+  Widget _buildProofMediaSection(JobCard job) {
+    final status = JobStatusMapper.resolveStatus(job);
+    if (status == JobStatusValue.providerOnTheWay) {
+      return JobProofMediaCapture(
+        jobId: job.id,
+        stage: JobProofMediaStage.beforeStart,
+        required: true,
+        onRequirementMetChanged: (met) {
+          if (_beforeStartProofMet != met) {
+            setState(() => _beforeStartProofMet = met);
+          }
+        },
+      );
+    }
+    if (status == JobStatusValue.workStarted) {
+      return JobProofMediaCapture(
+        jobId: job.id,
+        stage: JobProofMediaStage.afterCompletion,
+        required: true,
+        onRequirementMetChanged: (met) {
+          if (_afterCompletionProofMet != met) {
+            setState(() => _afterCompletionProofMet = met);
+          }
+        },
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
   Widget _buildLifecycleActions(JobCard job) {
     final actionLabel = JobLifecycle.providerActionButtonLabel(job.firestoreStatus, job: job);
     if (actionLabel == null) {
@@ -520,10 +645,12 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       return const SizedBox.shrink();
     }
 
+    final canAdvance = _canAdvanceLifecycle(job);
+
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton(
-        onPressed: _isStageUpdating ? null : () => _handleLifecycleAction(job),
+        onPressed: _isStageUpdating || !canAdvance ? null : () => _handleLifecycleAction(job),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppTheme.accentMustard,
           foregroundColor: AppTheme.backgroundOlive,
@@ -561,137 +688,323 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     BuildContext context,
     WidgetRef ref,
     JobCard job, {
+    String? providerId,
     required bool canProposeDiscovery,
     required bool enabled,
     String? blockedMessage,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceOlive,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+    final offersAsync = ref.watch(jobOffersProvider(job.id));
+    final ownOfferAsync = providerId == null
+        ? const AsyncValue<Map<String, dynamic>?>.data(null)
+        : ref.watch(
+            providerPendingOfferProvider(
+              ProviderJobOfferKey(jobId: job.id, providerId: providerId),
+            ),
+          );
+
+    return offersAsync.when(
+      data: (offers) {
+        final ownPendingOffer = ownOfferAsync.maybeWhen(
+          data: (ownOffer) => ownOffer,
+          orElse: () {
+            if (providerId == null) return null;
+            for (final offer in offers) {
+              if (offer['providerId'] == providerId && offer['status'] == 'pending') {
+                return offer;
+              }
+            }
+            return null;
+          },
+        );
+
+        if (ownPendingOffer != null &&
+            _priceController.text.trim().isEmpty &&
+            ownPendingOffer['price'] != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _priceController.text = '${ownPendingOffer!['price']}';
+            final note = ownPendingOffer['note']?.toString() ?? '';
+            if (_noteController.text.isEmpty && note.isNotEmpty) {
+              _noteController.text = note;
+            }
+          });
+        }
+
+        final otherOffers = offers.where((offer) {
+          if (offer['status'] == 'withdrawn') return false;
+          if (providerId != null && offer['providerId'] == providerId) return false;
+          return true;
+        }).toList();
+
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceOlive,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (job.requiresDiscovery && !job.discoveryReportCompleted)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _infoBanner(CategoryMarketplaceRules.discoveryDiscoveryMessage),
+                ),
+              Text(
+                ownPendingOffer != null ? 'Teklifiniz Gönderildi' : 'Teklif Ver',
+                style: const TextStyle(
+                  color: AppTheme.textCream,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _priceController,
+                keyboardType: TextInputType.number,
+                readOnly: !enabled && ownPendingOffer == null,
+                style: const TextStyle(color: AppTheme.textCream),
+                decoration: InputDecoration(
+                  labelText: 'Fiyat (TL)',
+                  labelStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: AppTheme.secondaryGrey.withValues(alpha: 0.45)),
+                  ),
+                  focusedBorder: const OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(10)),
+                    borderSide: BorderSide(color: AppTheme.accentMustard, width: 1.5),
+                  ),
+                  filled: true,
+                  fillColor: AppTheme.primaryOlive.withValues(alpha: 0.45),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _noteController,
+                maxLines: 2,
+                readOnly: !enabled && ownPendingOffer == null,
+                style: const TextStyle(color: AppTheme.textCream),
+                decoration: InputDecoration(
+                  labelText: 'Mesajınız (Opsiyonel)',
+                  labelStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: AppTheme.secondaryGrey.withValues(alpha: 0.45)),
+                  ),
+                  focusedBorder: const OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(10)),
+                    borderSide: BorderSide(color: AppTheme.accentMustard, width: 1.5),
+                  ),
+                  filled: true,
+                  fillColor: AppTheme.primaryOlive.withValues(alpha: 0.45),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Fiyat yaklaşık olabilir. Keşif sonrası netleştirebilirsin.',
+                style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.65), fontSize: 11, height: 1.35),
+              ),
+              const SizedBox(height: 12),
+              if (ownPendingOffer != null) ...[
+                ElevatedButton(
+                  onPressed: enabled && !_isUpdatingOffer
+                      ? () => _updateOffer(ownPendingOffer!['id'] as String)
+                      : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.accentMustard,
+                    foregroundColor: AppTheme.primaryOlive,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: _isUpdatingOffer
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primaryOlive),
+                        )
+                      : const Text('Teklifi Güncelle', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: enabled && !_isWithdrawingOffer
+                      ? () => _withdrawOffer(
+                            ownPendingOffer!['id'] as String,
+                            job.id,
+                          )
+                      : null,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.textCream,
+                    side: BorderSide(color: AppTheme.secondaryGrey.withValues(alpha: 0.5)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                  child: _isWithdrawingOffer
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.textCream),
+                        )
+                      : const Text('Teklifi Geri Çek'),
+                ),
+              ] else
+                ElevatedButton(
+                  onPressed: enabled && !_isSubmitting ? _submitOffer : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.accentMustard,
+                    foregroundColor: AppTheme.primaryOlive,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: _isSubmitting
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primaryOlive),
+                        )
+                      : const Text('Teklif Gönder', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              if (blockedMessage != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  blockedMessage,
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.78),
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+              if (otherOffers.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                const Text(
+                  'Diğer teklifler',
+                  style: TextStyle(
+                    color: AppTheme.textCream,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...otherOffers.asMap().entries.map((entry) {
+                  final offer = entry.value;
+                  final amount = offer['price'];
+                  final status = offer['status']?.toString() ?? 'pending';
+                  final createdAt = offer['createdAt'];
+                  String dateLabel = '';
+                  if (createdAt != null) {
+                    try {
+                      final dt = createdAt is DateTime
+                          ? createdAt
+                          : (createdAt as dynamic).toDate() as DateTime;
+                      dateLabel =
+                          '${dt.day.toString().padLeft(2, '0')}.${dt.month.toString().padLeft(2, '0')}.${dt.year}';
+                    } catch (_) {}
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryOlive.withValues(alpha: 0.35),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Usta ${entry.key + 1}',
+                              style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+                            ),
+                          ),
+                          Text(
+                            '$amount TL',
+                            style: const TextStyle(
+                              color: AppTheme.accentMustard,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            status == 'pending' ? 'Bekliyor' : status,
+                            style: TextStyle(
+                              color: AppTheme.textCream.withValues(alpha: 0.7),
+                              fontSize: 11,
+                            ),
+                          ),
+                          if (dateLabel.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              dateLabel,
+                              style: TextStyle(
+                                color: AppTheme.textCream.withValues(alpha: 0.6),
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ],
+              if (canProposeDiscovery && enabled) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: _isRequestingDiscovery
+                      ? null
+                      : () {
+                          final currentUser = FirebaseAuth.instance.currentUser;
+                          if (currentUser == null) {
+                            showThemedSnackBar(context, 'Giriş yapmalısınız', type: FeedbackType.error);
+                            return;
+                          }
+                          final provider = ref.read(currentUserModelProvider).value;
+                          if (provider == null ||
+                              !ProviderPermissionResolver.canProposeDiscovery(provider)) {
+                            showThemedSnackBar(
+                              context,
+                              'Bu işlem yalnızca keşif yetkisi olan ustalar tarafından yapılabilir.',
+                              type: FeedbackType.warning,
+                            );
+                            return;
+                          }
+                          _showDiscoveryFeeDialog(job.id, job.customerId, currentUser.uid);
+                        },
+                  icon: const Icon(Icons.map_outlined, color: AppTheme.accentMustard, size: 18),
+                  label: const Text('Fiziki Keşif Öner', style: TextStyle(color: AppTheme.accentMustard)),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: AppTheme.accentMustard.withValues(alpha: 0.5)),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+      loading: () => const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: CircularProgressIndicator(color: AppTheme.textCream),
+        ),
       ),
-      child: Column(
+      error: (error, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            'Teklifiniz',
-            style: TextStyle(
-              color: AppTheme.textCream,
-              fontWeight: FontWeight.w700,
-              fontSize: 16,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _priceController,
-            keyboardType: TextInputType.number,
-            readOnly: !enabled,
-            style: const TextStyle(color: AppTheme.textCream),
-            decoration: InputDecoration(
-              labelText: 'Fiyat (TL)',
-              labelStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7)),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: AppTheme.secondaryGrey.withValues(alpha: 0.45)),
-              ),
-              focusedBorder: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(10)),
-                borderSide: BorderSide(color: AppTheme.accentMustard, width: 1.5),
-              ),
-              filled: true,
-              fillColor: AppTheme.primaryOlive.withValues(alpha: 0.45),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _noteController,
-            maxLines: 2,
-            readOnly: !enabled,
-            style: const TextStyle(color: AppTheme.textCream),
-            decoration: InputDecoration(
-              labelText: 'Mesajınız (Opsiyonel)',
-              labelStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7)),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: AppTheme.secondaryGrey.withValues(alpha: 0.45)),
-              ),
-              focusedBorder: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(10)),
-                borderSide: BorderSide(color: AppTheme.accentMustard, width: 1.5),
-              ),
-              filled: true,
-              fillColor: AppTheme.primaryOlive.withValues(alpha: 0.45),
-            ),
-          ),
-          const SizedBox(height: 10),
           Text(
-            'Fiyat yaklaşık olabilir. Keşif sonrası netleştirebilirsin.',
-            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.65), fontSize: 11, height: 1.35),
+            'Teklif bilgisi yüklenemedi. Tekrar deneyin.',
+            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85), fontSize: 12),
           ),
-          const SizedBox(height: 12),
-          ElevatedButton(
+          const SizedBox(height: 8),
+          OutlinedButton(
             onPressed: enabled && !_isSubmitting ? _submitOffer : null,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.accentMustard,
-              foregroundColor: AppTheme.primaryOlive,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            child: _isSubmitting
-                ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primaryOlive),
-                  )
-                : const Text('Teklif Gönder', style: TextStyle(fontWeight: FontWeight.w700)),
+            child: const Text('Teklif Ver'),
           ),
-          if (blockedMessage != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              blockedMessage,
-              style: TextStyle(
-                color: AppTheme.textCream.withValues(alpha: 0.78),
-                fontSize: 12,
-                height: 1.35,
-              ),
-            ),
-          ],
-          if (canProposeDiscovery && enabled) ...[
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _isRequestingDiscovery
-                  ? null
-                  : () {
-                      final currentUser = FirebaseAuth.instance.currentUser;
-                      if (currentUser == null) {
-                        showThemedSnackBar(context, 'Giriş yapmalısınız', type: FeedbackType.error);
-                        return;
-                      }
-                      final provider = ref.read(currentUserModelProvider).value;
-                      if (provider == null ||
-                          !ProviderPermissionResolver.canProposeDiscovery(provider)) {
-                        showThemedSnackBar(
-                          context,
-                          'Bu işlem yalnızca keşif yetkisi olan ustalar tarafından yapılabilir.',
-                          type: FeedbackType.warning,
-                        );
-                        return;
-                      }
-                      _showDiscoveryFeeDialog(job.id, job.customerId, currentUser.uid);
-                    },
-              icon: const Icon(Icons.map_outlined, color: AppTheme.accentMustard, size: 18),
-              label: const Text('Fiziki Keşif Öner', style: TextStyle(color: AppTheme.accentMustard)),
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: AppTheme.accentMustard.withValues(alpha: 0.5)),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-              ),
-            ),
-          ],
         ],
       ),
     );

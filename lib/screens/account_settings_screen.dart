@@ -13,6 +13,7 @@ import '../utils/feedback_utils.dart';
 import '../widgets/phone_verification_gate.dart';
 import '../widgets/profile_edit_sheet.dart';
 import 'contract_screen.dart';
+import 'notification_settings_screen.dart';
 import 'profile_screen.dart';
 
 class AccountSettingsScreen extends ConsumerWidget {
@@ -202,6 +203,25 @@ class AccountSettingsScreen extends ConsumerWidget {
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: 16.h),
+              _section('Tercihler'),
+              _card(
+                child: Column(
+                  children: [
+                    _tile(
+                      icon: Icons.notifications_outlined,
+                      title: 'Bildirim Ayarları',
+                      subtitle: 'Bildirim tercihlerinizi yönetin',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const NotificationSettingsScreen(),
+                        ),
                       ),
                     ),
                   ],

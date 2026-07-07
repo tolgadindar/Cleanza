@@ -16,6 +16,7 @@ import '../core/marketplace/job_kind.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/provider_rating_resolver.dart';
 import '../core/marketplace/provider_summary_builder.dart';
+import '../core/pricing/customer_offer_pricing.dart';
 import '../core/users/public_display_name.dart';
 import '../widgets/customer/customer_job_status_panel.dart';
 import '../widgets/customer/customer_job_timeline.dart';
@@ -23,10 +24,17 @@ import '../widgets/customer/incoming_provider_offer_card.dart';
 import '../widgets/customer/provider_star_rating.dart';
 import '../services/payment_service.dart';
 import '../utils/feedback_utils.dart';
+import '../core/marketplace/provider_permission_resolver.dart';
+import 'crm/crm_dashboard_data.dart';
+import 'crm/widgets/crm_dashboard_widgets.dart';
 import '../widgets/customer/customer_job_actions_bar.dart';
 import '../widgets/marketplace/job_status_chip.dart';
 import 'contract_screen.dart';
 
+/// Müşteri / admin iş detayı — teklifler ve iş akışı.
+///
+/// Müşteri teklif görünürlüğü + admin canlı teklif paneli:
+/// [CLEANZA_CORE_SPEC.md](../CLEANZA_CORE_SPEC.md) — Bölüm 4, Bölüm 7, AT-05, AT-06, AT-07.
 class JobDetailScreen extends ConsumerWidget {
   final String? jobId;
   final String? serviceName;
@@ -539,86 +547,18 @@ class JobDetailScreen extends ConsumerWidget {
 
   Widget _buildOffersSection(BuildContext context, WidgetRef ref, JobCard job) {
     final currentUser = ref.watch(currentUserModelProvider).value;
+    final staff = ref.watch(currentStaffProvider).valueOrNull;
     final isOwner = currentUser?.uid == job.customerId;
-    final offersAsync = ref.watch(jobOffersProvider(job.id));
+
+    if (staff != null && staff.canAccessCrm) {
+      return _CrmAdminOffersSection(job: job);
+    }
 
     if (!isOwner) {
       return const SizedBox.shrink();
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionTitle('Gelen Teklifler'),
-        SizedBox(height: 12.h),
-        offersAsync.when(
-          data: (offers) {
-            if (offers.isEmpty) {
-              return Container(
-                width: double.infinity,
-                padding: EdgeInsets.all(16.w),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceOlive,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
-                ),
-                child: Text(
-                  'Henüz teklif bulunmuyor. Ustalar teklif verdikçe burada görünecek.',
-                  style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85)),
-                ),
-              );
-            }
-
-            return ListView.separated(
-              separatorBuilder: (_, __) => SizedBox(height: 16.h),
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: offers.length,
-              itemBuilder: (context, index) {
-                final offer = offers[index];
-                final providerId = offer['providerId'] as String? ?? '';
-                final price = (offer['price'] as num?)?.toDouble() ?? 0;
-                final note = offer['note'] as String?;
-                final status = offer['status'] as String? ?? 'pending';
-
-                return IncomingProviderOfferCard(
-                  providerId: providerId,
-                  price: price,
-                  note: note,
-                  status: status,
-                  onAccept: () async {
-                    if (currentUser == null || currentUser.uid != job.customerId) {
-                      showThemedSnackBar(
-                        context,
-                        'Bu teklifi sadece iş sahibi onaylayabilir.',
-                        type: FeedbackType.error,
-                      );
-                      return;
-                    }
-
-                    await PaymentService.instance.tryStartCheckout(
-                      context,
-                      jobId: job.id,
-                      amount: price,
-                      customerId: currentUser.uid,
-                      providerId: providerId,
-                      purpose: 'offer_accept',
-                    );
-                  },
-                );
-              },
-            );
-          },
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: AppTheme.accentMustard),
-          ),
-          error: (err, _) => Text(
-            'Teklifler yüklenemedi',
-            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.8)),
-          ),
-        ),
-      ],
-    );
+    return _CustomerOffersSection(job: job, currentUserId: currentUser?.uid);
   }
 
   Widget _buildAssignedProviderSection(
@@ -810,17 +750,15 @@ class PaymentCheckoutScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("Ödenecek Tutar", style: TextStyle(color: colorScheme.onBackground.withOpacity(0.8), fontSize: 14)),
+            Text("Toplam ödenecek tutar", style: TextStyle(color: colorScheme.onBackground.withOpacity(0.8), fontSize: 14)),
             SizedBox(height: 8.h),
             Text("₺${price.toStringAsFixed(2)}",
                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: colorScheme.onBackground)),
             SizedBox(height: 16.h),
             const Text(
-              "Bu bedel Cleanza’nın hizmet ve organizasyon bedelidir.",
+              "Bu tutara hizmet bedeli ve yasal vergiler dahildir.",
               style: TextStyle(color: AppTheme.textCream, fontSize: 12.5),
             ),
-            SizedBox(height: 16.h),
-            _PricingTiers(),
             SizedBox(height: 24.h),
             Container(
               width: double.infinity,
@@ -893,72 +831,287 @@ class PaymentCheckoutScreen extends ConsumerWidget {
   }
 }
 
-class _PricingTiers extends StatelessWidget {
-  const _PricingTiers();
+class _CustomerOffersSection extends ConsumerStatefulWidget {
+  const _CustomerOffersSection({
+    required this.job,
+    this.currentUserId,
+  });
+
+  final JobCard job;
+  final String? currentUserId;
+
+  @override
+  ConsumerState<_CustomerOffersSection> createState() =>
+      _CustomerOffersSectionState();
+}
+
+class _CustomerOffersSectionState extends ConsumerState<_CustomerOffersSection> {
+  bool _markedViewed = false;
 
   @override
   Widget build(BuildContext context) {
+    final offersAsync = ref.watch(jobOffersProvider(widget.job.id));
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _tierCard(
-          title: "Seviye 1",
-          range: "0 – 3.000 TL",
-          fee: "300 TL Sabit Hizmet Bedeli",
-          color: AppTheme.accentMustard.withOpacity(0.15),
+        Text(
+          'Gelen Teklifler',
+          style: TextStyle(
+            color: AppTheme.textCream,
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+          ),
         ),
-        SizedBox(height: 8.h),
-        _tierCard(
-          title: "Seviye 2",
-          range: "3.000 – 15.000 TL",
-          fee: "599 TL Sabit Hizmet Bedeli",
-          color: AppTheme.accentMustard.withOpacity(0.18),
-        ),
-        SizedBox(height: 8.h),
-        _tierCard(
-          title: "Seviye 3",
-          range: "15.000 TL+",
-          fee: "%8 Organizasyon Bedeli",
-          color: AppTheme.accentMustard.withOpacity(0.22),
-          isPercentage: true,
+        SizedBox(height: 12.h),
+        offersAsync.when(
+          data: (offers) {
+            if (!_markedViewed && offers.isNotEmpty) {
+              _markedViewed = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                final offerIds = offers
+                    .map((offer) => offer['id'] as String? ?? '')
+                    .where((id) => id.isNotEmpty)
+                    .toList();
+                ref.read(firestoreServiceProvider).markCustomerViewedOffers(
+                      jobId: widget.job.id,
+                      offerIds: offerIds,
+                    );
+              });
+            }
+
+            if (offers.isEmpty) {
+              return Container(
+                width: double.infinity,
+                padding: EdgeInsets.all(16.w),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceOlive,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+                ),
+                child: Text(
+                  'Henüz teklif bulunmuyor. Ustalar teklif verdikçe burada görünecek.',
+                  style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85)),
+                ),
+              );
+            }
+
+            return ListView.separated(
+              separatorBuilder: (_, __) => SizedBox(height: 16.h),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: offers.length,
+              itemBuilder: (context, index) {
+                final offer = offers[index];
+                final offerId = offer['id'] as String? ?? '';
+                final providerId = offer['providerId'] as String? ?? '';
+                final customerPricing = CustomerOfferPricing.fromOfferMap(offer);
+                final note = offer['note'] as String?;
+                final status = offer['status'] as String? ?? 'pending';
+
+                return IncomingProviderOfferCard(
+                  providerId: providerId,
+                  customerTotal: customerPricing.customerTotal,
+                  note: note,
+                  status: status,
+                  onAccept: () async {
+                    final currentUserId = widget.currentUserId;
+                    if (currentUserId == null || currentUserId != widget.job.customerId) {
+                      showThemedSnackBar(
+                        context,
+                        'Bu teklifi sadece iş sahibi onaylayabilir.',
+                        type: FeedbackType.error,
+                      );
+                      return;
+                    }
+
+                    await PaymentService.instance.tryStartCheckout(
+                      context,
+                      jobId: widget.job.id,
+                      amount: customerPricing.customerTotal,
+                      customerId: currentUserId,
+                      providerId: providerId,
+                      offerId: offerId.isEmpty ? null : offerId,
+                      purpose: 'offer_accept',
+                    );
+                  },
+                );
+              },
+            );
+          },
+          loading: () => const Center(
+            child: CircularProgressIndicator(color: AppTheme.accentMustard),
+          ),
+          error: (err, _) => Text(
+            'Teklifler yüklenemedi',
+            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.8)),
+          ),
         ),
       ],
     );
   }
+}
 
-  Widget _tierCard({
-    required String title,
-    required String range,
-    required String fee,
-    required Color color,
-    bool isPercentage = false,
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(14.w),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textCream)),
-          SizedBox(height: 4.h),
-          Text(range, style: TextStyle(color: AppTheme.textCream.withOpacity(0.9))),
-          SizedBox(height: 4.h),
-          Text(
-            fee,
-            style: TextStyle(
-              color: isPercentage ? AppTheme.textCream : AppTheme.textCream.withOpacity(0.95),
-              fontWeight: FontWeight.w600,
+class _CrmAdminOffersSection extends ConsumerWidget {
+  const _CrmAdminOffersSection({required this.job});
+
+  final JobCard job;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final offersAsync = ref.watch(jobOffersProvider(job.id));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Admin — Teklifler (canlı)',
+          style: TextStyle(
+            color: AppTheme.textCream,
+            fontWeight: FontWeight.w700,
+            fontSize: 16.sp,
+          ),
+        ),
+        SizedBox(height: 12.h),
+        offersAsync.when(
+          loading: () => const Center(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: CircularProgressIndicator(color: AppTheme.accentMustard),
             ),
           ),
-        ],
+          error: (error, _) => CrmQueryErrorCard(
+            queryName: 'offers.where(jobId == ${job.id})',
+            error: error,
+          ),
+          data: (offers) {
+            if (offers.isEmpty) {
+              return Container(
+                width: double.infinity,
+                padding: EdgeInsets.all(16.w),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceOlive,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+                ),
+                child: Text(
+                  'Henüz teklif yok.',
+                  style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85)),
+                ),
+              );
+            }
+
+            return Column(
+              children: [
+                for (final offer in offers)
+                  _CrmAdminOfferRow(offer: offer),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _CrmAdminOfferRow extends ConsumerWidget {
+  const _CrmAdminOfferRow({required this.offer});
+
+  final Map<String, dynamic> offer;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final providerId = offer['providerId'] as String? ?? '';
+    final providerAsync = providerId.isEmpty
+        ? const AsyncValue<UserModel?>.data(null)
+        : ref.watch(userByIdProvider(providerId));
+    final pricing = offer['pricing'] as Map<String, dynamic>?;
+    final pricingSnapshot = offer['pricingSnapshot'] as Map<String, dynamic>? ?? pricing;
+    final providerAmount = (offer['providerAmount'] as num?)?.toDouble();
+    final customerTotal = (offer['customerTotal'] as num?)?.toDouble();
+    final status = offer['status'] as String? ?? 'pending';
+    final createdAt = _parseOfferDate(offer['createdAt']);
+    final updatedAt = _parseOfferDate(offer['updatedAt']);
+
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(bottom: 12.h),
+      padding: EdgeInsets.all(14.w),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+      ),
+      child: providerAsync.when(
+        loading: () => const Text(
+          'Usta bilgisi yükleniyor...',
+          style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+        ),
+        error: (_, __) => Text(
+          'Usta: $providerId',
+          style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+        ),
+        data: (provider) {
+          final roleBadge = provider == null
+              ? '—'
+              : ProviderPermissionResolver.readableTierLabel(provider);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      provider?.displayName ?? offer['providerName'] as String? ?? providerId,
+                      style: const TextStyle(
+                        color: AppTheme.textCream,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                  CrmStatusChip(label: roleBadge),
+                  const SizedBox(width: 6),
+                  CrmStatusChip(label: status),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                provider?.email ?? '—',
+                style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Usta tutarı: ${providerAmount?.toStringAsFixed(2) ?? '—'} ₺',
+                style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+              ),
+              Text(
+                'Müşteri toplam: ${customerTotal?.toStringAsFixed(2) ?? '—'} ₺',
+                style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+              ),
+              if (pricingSnapshot != null && pricingSnapshot.isNotEmpty)
+                Text(
+                  'Fiyat snapshot: $pricingSnapshot',
+                  style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+                ),
+              Text(
+                'Oluşturma: ${formatDateTime(createdAt)} • Güncelleme: ${formatDateTime(updatedAt)}',
+                style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
+}
 
-
+DateTime? _parseOfferDate(dynamic value) {
+  if (value == null) return null;
+  if (value is DateTime) return value;
+  try {
+    final converted = (value as dynamic).toDate();
+    if (converted is DateTime) return converted;
+  } catch (_) {}
+  return null;
 }

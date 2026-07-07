@@ -66,7 +66,7 @@ Widget _wrap(Widget child, {required FirestoreService firestoreService}) {
   return ProviderScope(
     overrides: [
       firestoreServiceProvider.overrideWithValue(firestoreService),
-      jobByIdProvider('job-emergency-1').overrideWith((ref) async => _waitingEmergencyJob()),
+      jobByIdProvider('job-emergency-1').overrideWith((ref) => Stream.value(_waitingEmergencyJob())),
       jobOffersProvider('job-emergency-1').overrideWith((ref) => Stream.value(const [])),
       currentUserModelProvider.overrideWith((ref) => Stream.value(_customer())),
     ],
@@ -107,7 +107,7 @@ void main() {
       ProviderScope(
         overrides: [
           firestoreServiceProvider.overrideWithValue(firestoreService),
-          jobByIdProvider('job-emergency-1').overrideWith((ref) async => _waitingEmergencyJob()),
+          jobByIdProvider('job-emergency-1').overrideWith((ref) => Stream.value(_waitingEmergencyJob())),
           jobOffersProvider('job-emergency-1').overrideWith((ref) => Stream.value(const [])),
           currentUserModelProvider.overrideWith((ref) => Stream.value(_customer())),
         ],

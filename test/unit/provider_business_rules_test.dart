@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cleanza/core/marketplace/customer_summary.dart';
+import 'package:cleanza/core/marketplace/category_marketplace_rules.dart';
 import 'package:cleanza/core/marketplace/provider_job_matcher.dart';
 import 'package:cleanza/core/marketplace/provider_permission_resolver.dart';
 import 'package:cleanza/models/job_card.dart';
@@ -31,10 +32,10 @@ UserModel _discoveryProvider() {
   );
 }
 
-JobCard _job({DateTime? createdAt}) {
+JobCard _job({DateTime? createdAt, String customerId = 'customer1'}) {
   return JobCard(
     id: 'job1',
-    customerId: 'customer1',
+    customerId: customerId,
     customerName: 'Ayşe Yılmaz',
     title: 'Elektrik arızası',
     description: 'Salondaki priz çalışmıyor.',
@@ -68,10 +69,26 @@ void main() {
       expect(ProviderJobMatcher.explainHiddenReason(_approvedProvider(), oldJob), 'older_than_7_days');
     });
 
+    test('hides self-created customer jobs from provider feed', () {
+      final provider = _approvedProvider().copyWith(uid: 'mixed-user');
+      final ownJob = _job(customerId: 'mixed-user');
+      expect(
+        ProviderJobMatcher.explainHiddenReason(provider, ownJob),
+        'self job offer blocked',
+      );
+    });
+
     test('shows jobs within 7 days', () {
       final recentJob = _job(createdAt: now.subtract(const Duration(days: 6)));
       final filtered = ProviderJobMatcher.filterRecentOpenJobs([recentJob], now: now);
       expect(filtered, isNotEmpty);
+    });
+  });
+
+  group('ProviderServiceLimits', () {
+    test('max service categories is 3', () {
+      expect(ProviderServiceLimits.maxServiceCategories, 3);
+      expect(ProviderServiceLimits.limitMessage, 'En fazla 3 hizmet alanı seçebilirsiniz.');
     });
   });
 

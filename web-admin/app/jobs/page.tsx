@@ -1,10 +1,10 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Table, Tag, Button, Space, Input, Select } from 'antd';
 import AuthGuard from '../../components/AuthGuard';
 import LayoutShell from '../../components/LayoutShell';
+import { useAdminQuery } from '../../hooks/useAdminQuery';
 import { fetchJobs } from '../../lib/firestore';
 import type { JobDto } from '../../lib/types';
 import Link from 'next/link';
@@ -12,7 +12,7 @@ import dayjs from 'dayjs';
 import { downloadCsv } from '../../lib/exportCsv';
 
 export default function JobsPage() {
-  const { data = [], isLoading } = useQuery({ queryKey: ['jobs'], queryFn: fetchJobs });
+  const { data = [], isLoading } = useAdminQuery({ queryKey: ['jobs'], queryFn: fetchJobs });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string | undefined>();
   const [cityFilter, setCityFilter] = useState('');

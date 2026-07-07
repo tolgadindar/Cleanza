@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.onMessageCreated = exports.onJobStatusUpdated = exports.onOfferCreated = exports.onJobCreated = exports.sendNotificationToUser = exports.syncAdminClaims = exports.pricingStatsManual = exports.pricingStatsCron = exports.approvePayment = exports.verifyPayment = exports.initializePayment = exports.createSubMerchant = void 0;
+exports.onPaymentStatusUpdated = exports.onUserProviderStatusUpdated = exports.onMessageCreated = exports.onJobStatusUpdated = exports.onOfferCreated = exports.onJobCreated = exports.sendNotificationToSegment = exports.sendNotificationToUser = exports.syncAdminClaims = exports.pricingStatsManual = exports.pricingStatsCron = exports.checkCustomerServiceAvailability = exports.createCustomerJobRequest = exports.createTestLoginToken = exports.checkSimpleTestAccountsHealth = exports.checkTestAccountsHealth = exports.verifyTestAccounts = exports.seedTestAccounts = exports.seedSimpleTestAccounts = exports.sendTestEmailNotification = exports.repairAllUserNotificationSettings = exports.processNotificationReminders = exports.cancelNotificationReminders = exports.dispatchNotification = exports.createInAppNotification = exports.retrieveIyzicoPaymentStatus = exports.iyzicoPaymentCallback = exports.createIyzicoCheckoutSession = exports.approvePayment = exports.verifyPayment = exports.initializePayment = exports.createSubMerchant = void 0;
 const admin = __importStar(require("firebase-admin"));
 const scheduler_1 = require("firebase-functions/v2/scheduler");
 const https_1 = require("firebase-functions/v2/https");
@@ -43,12 +43,41 @@ Object.defineProperty(exports, "createSubMerchant", { enumerable: true, get: fun
 Object.defineProperty(exports, "initializePayment", { enumerable: true, get: function () { return payment_functions_1.initializePayment; } });
 Object.defineProperty(exports, "verifyPayment", { enumerable: true, get: function () { return payment_functions_1.verifyPayment; } });
 Object.defineProperty(exports, "approvePayment", { enumerable: true, get: function () { return payment_functions_1.approvePayment; } });
+const iyzico_checkout_1 = require("./payments/iyzico_checkout");
+Object.defineProperty(exports, "createIyzicoCheckoutSession", { enumerable: true, get: function () { return iyzico_checkout_1.createIyzicoCheckoutSession; } });
+const iyzico_callback_1 = require("./payments/iyzico_callback");
+Object.defineProperty(exports, "iyzicoPaymentCallback", { enumerable: true, get: function () { return iyzico_callback_1.iyzicoPaymentCallback; } });
+const payment_status_1 = require("./payments/payment_status");
+Object.defineProperty(exports, "retrieveIyzicoPaymentStatus", { enumerable: true, get: function () { return payment_status_1.retrieveIyzicoPaymentStatus; } });
+const notification_triggers_helpers_1 = require("./notifications/notification_triggers_helpers");
+const dispatch_notification_callable_1 = require("./notifications/dispatch_notification_callable");
+Object.defineProperty(exports, "createInAppNotification", { enumerable: true, get: function () { return dispatch_notification_callable_1.createInAppNotification; } });
+Object.defineProperty(exports, "dispatchNotification", { enumerable: true, get: function () { return dispatch_notification_callable_1.dispatchNotification; } });
+Object.defineProperty(exports, "cancelNotificationReminders", { enumerable: true, get: function () { return dispatch_notification_callable_1.cancelNotificationReminders; } });
+Object.defineProperty(exports, "sendTestEmailNotification", { enumerable: true, get: function () { return dispatch_notification_callable_1.sendTestEmailNotification; } });
+const reminder_worker_1 = require("./notifications/reminder_worker");
+Object.defineProperty(exports, "processNotificationReminders", { enumerable: true, get: function () { return reminder_worker_1.processNotificationReminders; } });
+const repair_notification_settings_callable_1 = require("./notifications/repair_notification_settings_callable");
+Object.defineProperty(exports, "repairAllUserNotificationSettings", { enumerable: true, get: function () { return repair_notification_settings_callable_1.repairAllUserNotificationSettings; } });
+const notification_secrets_1 = require("./notifications/notification_secrets");
+const offer_admin_financials_1 = require("./pricing/offer_admin_financials");
+const seed_test_accounts_callable_1 = require("./test_accounts/seed_test_accounts_callable");
+Object.defineProperty(exports, "seedSimpleTestAccounts", { enumerable: true, get: function () { return seed_test_accounts_callable_1.seedSimpleTestAccounts; } });
+Object.defineProperty(exports, "seedTestAccounts", { enumerable: true, get: function () { return seed_test_accounts_callable_1.seedTestAccounts; } });
+Object.defineProperty(exports, "verifyTestAccounts", { enumerable: true, get: function () { return seed_test_accounts_callable_1.verifyTestAccounts; } });
+Object.defineProperty(exports, "checkTestAccountsHealth", { enumerable: true, get: function () { return seed_test_accounts_callable_1.checkTestAccountsHealth; } });
+Object.defineProperty(exports, "checkSimpleTestAccountsHealth", { enumerable: true, get: function () { return seed_test_accounts_callable_1.checkSimpleTestAccountsHealth; } });
+const create_test_login_token_1 = require("./test_accounts/create_test_login_token");
+Object.defineProperty(exports, "createTestLoginToken", { enumerable: true, get: function () { return create_test_login_token_1.createTestLoginToken; } });
+const create_customer_job_request_1 = require("./marketplace/create_customer_job_request");
+Object.defineProperty(exports, "createCustomerJobRequest", { enumerable: true, get: function () { return create_customer_job_request_1.createCustomerJobRequest; } });
+const check_customer_service_availability_callable_1 = require("./marketplace/check_customer_service_availability_callable");
+Object.defineProperty(exports, "checkCustomerServiceAvailability", { enumerable: true, get: function () { return check_customer_service_availability_callable_1.checkCustomerServiceAvailability; } });
 admin.initializeApp();
 const db = admin.firestore();
 const messaging = admin.messaging();
 const WINDOWS = [30, 90, 180, 365];
 const MIN_SAMPLE = 10;
-// Yardımcı: persentil
 const percentile = (arr, p) => {
     if (!arr.length)
         return 0;
@@ -63,14 +92,11 @@ const percentile = (arr, p) => {
 const median = (arr) => percentile(arr, 50);
 async function computeForWindow(windowDays) {
     const cutoff = admin.firestore.Timestamp.fromDate(new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000));
-    // jobs.price > 0, status completed
     const snap = await db
         .collection('jobs')
         .where('status', '==', 'completed')
-        // .where('paymentStatus', 'in', ['odemeAlindi', 'isTamamlandi']) // istersen aç
         .where('createdAt', '>=', cutoff)
         .get();
-    // category + city bucket
     const buckets = new Map();
     snap.docs.forEach((d) => {
         const data = d.data();
@@ -91,7 +117,6 @@ async function computeForWindow(windowDays) {
         const { category, city, prices } = bucket;
         if (prices.length < MIN_SAMPLE)
             continue;
-        // outlier trim (IQR)
         const p25 = percentile(prices, 25);
         const p75 = percentile(prices, 75);
         const trimmed = prices.filter((v) => v >= p25 && v <= p75);
@@ -114,8 +139,7 @@ async function computeForWindow(windowDays) {
         await Promise.all(writes);
     }
 }
-exports.pricingStatsCron = (0, scheduler_1.onSchedule)({ schedule: '0 2 * * *', timeZone: 'Europe/Istanbul' }, // her gün 02:00
-async () => {
+exports.pricingStatsCron = (0, scheduler_1.onSchedule)({ schedule: '0 2 * * *', timeZone: 'Europe/Istanbul' }, async () => {
     for (const w of WINDOWS) {
         await computeForWindow(w);
     }
@@ -128,9 +152,7 @@ exports.pricingStatsManual = (0, https_1.onRequest)(async (req, res) => {
     }
     res.json({ ok: true, windows });
 });
-// Admin claims: set custom claims based on admin_whitelist (email -> roles)
 exports.syncAdminClaims = (0, https_1.onRequest)(async (req, res) => {
-    // Optional: simple shared secret via header
     const secret = process.env.ADMIN_SYNC_SECRET;
     if (secret && req.headers['x-admin-sync-secret'] !== secret) {
         res.status(403).json({ error: 'forbidden' });
@@ -144,7 +166,6 @@ exports.syncAdminClaims = (0, https_1.onRequest)(async (req, res) => {
         const roles = data.roles || [];
         if (!email || !roles.length)
             continue;
-        // find user by email
         const userRecord = await admin.auth().getUserByEmail(email).catch(() => null);
         if (!userRecord) {
             results.push({ email, status: 'user_not_found' });
@@ -164,17 +185,12 @@ exports.syncAdminClaims = (0, https_1.onRequest)(async (req, res) => {
     }
     res.json({ ok: true, results });
 });
-// =====================================================
-// PUSH NOTIFICATION FUNCTIONS
-// =====================================================
-// Helper: Get user's FCM token
 async function getUserFcmToken(userId) {
     const userDoc = await db.collection('users').doc(userId).get();
     if (!userDoc.exists)
         return null;
     return userDoc.data()?.fcmToken || null;
 }
-// Helper: Send push notification
 async function sendPushNotification(token, title, body, data) {
     try {
         await messaging.send({
@@ -198,7 +214,6 @@ async function sendPushNotification(token, title, body, data) {
     }
     catch (error) {
         console.error('FCM send error:', error);
-        // Token geçersizse Firestore'dan sil
         if (error.code === 'messaging/invalid-registration-token' ||
             error.code === 'messaging/registration-token-not-registered') {
             console.log('Invalid token, will be cleaned up');
@@ -206,7 +221,6 @@ async function sendPushNotification(token, title, body, data) {
         return false;
     }
 }
-// Callable: Send notification to specific user (admin panel'den kullanılabilir)
 exports.sendNotificationToUser = (0, https_1.onCall)(async (request) => {
     const { userId, title, body, data } = request.data;
     if (!userId || !title || !body) {
@@ -217,7 +231,6 @@ exports.sendNotificationToUser = (0, https_1.onCall)(async (request) => {
         return { success: false, error: 'User has no FCM token' };
     }
     const success = await sendPushNotification(token, title, body, data);
-    // Log notification
     await db.collection('notification_logs').add({
         userId,
         title,
@@ -228,14 +241,59 @@ exports.sendNotificationToUser = (0, https_1.onCall)(async (request) => {
     });
     return { success };
 });
-// Trigger: New job created -> Notify matching providers
-exports.onJobCreated = (0, firestore_1.onDocumentCreated)('jobs/{jobId}', async (event) => {
+exports.sendNotificationToSegment = (0, https_1.onCall)(async (request) => {
+    const { title, body, segment, deeplink } = request.data;
+    if (!title || !body) {
+        throw new Error('Missing required fields: title, body');
+    }
+    let query = db.collection('users').where('status', '==', 'active');
+    const role = segment?.role || 'all';
+    if (role !== 'all') {
+        query = query.where('userType', '==', role);
+    }
+    if (segment?.city) {
+        query = query.where('city', '==', segment.city);
+    }
+    const snap = await query.limit(500).get();
+    if (snap.empty) {
+        return { success: true, count: 0, message: 'No users found in segment' };
+    }
+    const tokens = [];
+    snap.docs.forEach(doc => {
+        const d = doc.data();
+        if (d.fcmToken)
+            tokens.push(d.fcmToken);
+    });
+    if (tokens.length === 0) {
+        return { success: true, count: 0, message: 'Users found but no tokens available' };
+    }
+    const promises = tokens.map(token => sendPushNotification(token, title, body, { type: 'marketing', deeplink: deeplink || '' }));
+    const results = await Promise.all(promises);
+    const successCount = results.filter(r => r === true).length;
+    await db.collection('admin_action_logs').add({
+        action: 'send_notification_segment',
+        segment,
+        title,
+        successCount,
+        totalTarget: tokens.length,
+        createdAt: admin.firestore.Timestamp.now(),
+        actor: request.auth?.uid || 'admin_api'
+    });
+    return { success: true, count: successCount, total: tokens.length };
+});
+exports.onJobCreated = (0, firestore_1.onDocumentCreated)({ document: 'jobs/{jobId}', secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS] }, async (event) => {
     const job = event.data?.data();
     if (!job)
         return;
+    const customerId = job.customerId ?? job.userId;
+    if (customerId) {
+        await (0, notification_triggers_helpers_1.notifyJobCreated)({
+            customerId,
+            jobId: event.params.jobId,
+        }).catch((error) => console.error('notifyJobCreated failed', error));
+    }
     const category = job.category;
     const city = job.city;
-    // Find providers matching category and city
     let query = db
         .collection('users')
         .where('userType', '==', 'provider')
@@ -250,7 +308,6 @@ exports.onJobCreated = (0, firestore_1.onDocumentCreated)('jobs/{jobId}', async 
         const token = provider.fcmToken;
         if (!token)
             continue;
-        // City filter (if provider has city preference)
         if (provider.city && city && provider.city !== city)
             continue;
         notifications.push(sendPushNotification(token, 'Yeni İş İlanı! 🔔', `${job.title || category} - ${city || 'Konum belirtilmedi'}`, { type: 'new_job', jobId: event.params.jobId }));
@@ -258,78 +315,140 @@ exports.onJobCreated = (0, firestore_1.onDocumentCreated)('jobs/{jobId}', async 
     await Promise.all(notifications);
     console.log(`Sent ${notifications.length} notifications for new job ${event.params.jobId}`);
 });
-// Trigger: New offer created -> Notify job owner
-exports.onOfferCreated = (0, firestore_1.onDocumentCreated)('offers/{offerId}', async (event) => {
+exports.onOfferCreated = (0, firestore_1.onDocumentCreated)({ document: 'offers/{offerId}', secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS] }, async (event) => {
     const offer = event.data?.data();
     if (!offer)
         return;
-    const customerId = offer.customerId;
-    if (!customerId)
+    await (0, offer_admin_financials_1.createOfferAdminFinancials)(event.params.offerId, offer).catch((error) => console.error('createOfferAdminFinancials failed', error));
+    const jobId = offer.jobId;
+    let customerId = offer.customerId;
+    if (!customerId && jobId) {
+        const jobDoc = await db.collection('jobs').doc(jobId).get();
+        if (jobDoc.exists) {
+            const job = jobDoc.data() ?? {};
+            customerId = job.customerId ?? job.userId;
+        }
+    }
+    if (!customerId || !jobId) {
+        console.error('notifyOfferReceived skipped: missing customerId or jobId', {
+            offerId: event.params.offerId,
+            customerId,
+            jobId,
+        });
         return;
+    }
+    await (0, notification_triggers_helpers_1.notifyOfferReceived)({
+        customerId,
+        jobId,
+        offerId: event.params.offerId,
+    }).catch((error) => console.error('notifyOfferReceived failed', error));
     const token = await getUserFcmToken(customerId);
     if (!token)
         return;
     await sendPushNotification(token, 'Yeni Teklif Aldınız! 💰', `${offer.providerName || 'Bir usta'} iş ilanınıza ₺${offer.price} teklif verdi.`, { type: 'new_offer', offerId: event.params.offerId, jobId: offer.jobId });
 });
-// Trigger: Job status updated -> Notify relevant party
-exports.onJobStatusUpdated = (0, firestore_1.onDocumentUpdated)('jobs/{jobId}', async (event) => {
+exports.onJobStatusUpdated = (0, firestore_1.onDocumentUpdated)({ document: 'jobs/{jobId}', secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS] }, async (event) => {
     const before = event.data?.before.data();
     const after = event.data?.after.data();
     if (!before || !after)
         return;
-    // Status değişmediyse çık
-    if (before.status === after.status)
-        return;
-    const newStatus = after.status;
-    const customerId = after.customerId;
-    const providerId = after.providerId;
-    // Müşteriye bildirim
-    if (customerId && ['inProgress', 'completed'].includes(newStatus)) {
-        const token = await getUserFcmToken(customerId);
-        if (token) {
-            const messages = {
-                inProgress: { title: 'İş Başladı! 🚀', body: 'Ustanız işe başladı.' },
-                completed: { title: 'İş Tamamlandı! ✅', body: 'İşiniz başarıyla tamamlandı.' },
-            };
-            const msg = messages[newStatus];
-            if (msg) {
-                await sendPushNotification(token, msg.title, msg.body, {
-                    type: 'job_status',
-                    jobId: event.params.jobId,
-                    status: newStatus,
-                });
+    const jobId = event.params.jobId;
+    if (before.status !== after.status) {
+        const newStatus = after.status;
+        const customerId = after.customerId;
+        const providerId = after.providerId;
+        if (customerId) {
+            await (0, notification_triggers_helpers_1.notifyJobStatusChanged)({ userId: customerId, jobId }).catch((error) => console.error('notifyJobStatusChanged customer failed', error));
+        }
+        if (providerId) {
+            await (0, notification_triggers_helpers_1.notifyJobStatusChanged)({ userId: providerId, jobId }).catch((error) => console.error('notifyJobStatusChanged provider failed', error));
+        }
+        if (providerId &&
+            (after.offerStatus === 'offerAccepted' || newStatus === 'offerAccepted') &&
+            before.offerStatus !== after.offerStatus) {
+            await (0, notification_triggers_helpers_1.notifyOfferAccepted)({
+                providerId,
+                jobId,
+                offerId: after.acceptedOfferId,
+            }).catch((error) => console.error('notifyOfferAccepted failed', error));
+        }
+        if (customerId && ['inProgress', 'completed'].includes(newStatus)) {
+            const token = await getUserFcmToken(customerId);
+            if (token) {
+                const messages = {
+                    inProgress: { title: 'İş Başladı! 🚀', body: 'Ustanız işe başladı.' },
+                    completed: { title: 'İş Tamamlandı! ✅', body: 'İşiniz başarıyla tamamlandı.' },
+                };
+                const msg = messages[newStatus];
+                if (msg) {
+                    await sendPushNotification(token, msg.title, msg.body, {
+                        type: 'job_status',
+                        jobId: event.params.jobId,
+                        status: newStatus,
+                    });
+                }
             }
         }
-    }
-    // Ustaya bildirim
-    if (providerId && ['accepted', 'cancelled'].includes(newStatus)) {
-        const token = await getUserFcmToken(providerId);
-        if (token) {
-            const messages = {
-                accepted: { title: 'Teklifiniz Kabul Edildi! 🎉', body: 'Müşteri teklifinizi kabul etti.' },
-                cancelled: { title: 'İş İptal Edildi ❌', body: 'Müşteri işi iptal etti.' },
-            };
-            const msg = messages[newStatus];
-            if (msg) {
-                await sendPushNotification(token, msg.title, msg.body, {
-                    type: 'job_status',
-                    jobId: event.params.jobId,
-                    status: newStatus,
-                });
+        if (providerId && ['accepted', 'cancelled'].includes(newStatus)) {
+            const token = await getUserFcmToken(providerId);
+            if (token) {
+                const messages = {
+                    accepted: { title: 'Teklifiniz Kabul Edildi! 🎉', body: 'Müşteri teklifinizi kabul etti.' },
+                    cancelled: { title: 'İş İptal Edildi ❌', body: 'Müşteri işi iptal etti.' },
+                };
+                const msg = messages[newStatus];
+                if (msg) {
+                    await sendPushNotification(token, msg.title, msg.body, {
+                        type: 'job_status',
+                        jobId: event.params.jobId,
+                        status: newStatus,
+                    });
+                }
             }
         }
     }
 });
-// Trigger: New message -> Notify recipient
-exports.onMessageCreated = (0, firestore_1.onDocumentCreated)('messages/{messageId}', async (event) => {
+exports.onMessageCreated = (0, firestore_1.onDocumentCreated)({ document: 'messages/{messageId}', secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS] }, async (event) => {
     const message = event.data?.data();
     if (!message)
         return;
     const recipientId = message.receiverId || message.recipientId;
     if (!recipientId)
         return;
+    await (0, notification_triggers_helpers_1.notifyMessageReceived)({
+        receiverId: recipientId,
+        chatId: message.chatId,
+    }).catch((error) => console.error('notifyMessageReceived failed', error));
     const token = await getUserFcmToken(recipientId);
     if (!token)
         return;
     await sendPushNotification(token, 'Yeni Mesaj 💬', message.text?.substring(0, 100) || 'Yeni bir mesajınız var', { type: 'new_message', chatId: message.chatId, messageId: event.params.messageId });
+});
+exports.onUserProviderStatusUpdated = (0, firestore_1.onDocumentUpdated)({ document: 'users/{userId}', secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS] }, async (event) => {
+    const before = event.data?.before.data();
+    const after = event.data?.after.data();
+    if (!before || !after)
+        return;
+    if (before.providerStatus === after.providerStatus)
+        return;
+    await (0, notification_triggers_helpers_1.notifyProviderApplicationStatus)({
+        providerId: event.params.userId,
+    }).catch((error) => console.error('notifyProviderApplicationStatus failed', error));
+});
+exports.onPaymentStatusUpdated = (0, firestore_1.onDocumentUpdated)({ document: 'payments/{paymentId}', secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS] }, async (event) => {
+    const before = event.data?.before.data();
+    const after = event.data?.after.data();
+    if (!before || !after)
+        return;
+    if (before.status === after.status)
+        return;
+    const customerId = after.customerId ?? after.userId;
+    const jobId = after.jobId;
+    if (!customerId || !jobId)
+        return;
+    await (0, notification_triggers_helpers_1.notifyPaymentStatus)({
+        customerId,
+        jobId,
+        paymentId: event.params.paymentId,
+    }).catch((error) => console.error('notifyPaymentStatus failed', error));
 });

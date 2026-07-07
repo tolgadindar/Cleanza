@@ -7,6 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/layout/customer_flow_layout.dart';
+import '../../core/marketplace/category_availability_service.dart';
+import '../../core/marketplace/customer_job_create_failure.dart';
+import '../../core/test_accounts/test_account_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/trust/trust_validation.dart';
 import '../../features/auth/controller/auth_provider.dart';
@@ -23,6 +26,7 @@ import 'models/job_media_models.dart';
 import 'services/job_media_storage_errors.dart';
 import 'widgets/intake_media_step.dart';
 import 'widgets/intake_question_field.dart';
+import 'widgets/intake_summary_row.dart';
 
 class JobIntakeWizardScreen extends ConsumerStatefulWidget {
   const JobIntakeWizardScreen({super.key, required this.categoryName});
@@ -37,6 +41,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   late JobIntakeState _state;
   bool _isSubmitting = false;
   bool _isCheckingSubmit = false;
+  bool _checkingEntry = true;
+  bool _entryBlocked = false;
+  String? _entryBlockMessage;
   bool _mediaValid = false;
   double? _uploadProgress;
   final _descriptionController = TextEditingController();
@@ -84,6 +91,35 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       _state.fullAddress = user.address;
     }
     _logDebug();
+    unawaited(_verifyEntryAvailability());
+  }
+
+  Future<void> _verifyEntryAvailability() async {
+    final availability = await _checkAvailabilityForCurrentLocation();
+    if (!mounted) return;
+    if (!availability.available) {
+      debugPrint('CUSTOMER_JOB_FORM_ENTRY_BLOCKED category=${widget.categoryName}');
+      setState(() {
+        _checkingEntry = false;
+        _entryBlocked = true;
+        _entryBlockMessage = availability.message;
+      });
+      return;
+    }
+    setState(() => _checkingEntry = false);
+  }
+
+  Future<CategoryAvailabilityInfo> _checkAvailabilityForCurrentLocation() async {
+    final city = _state.city?.trim();
+    final district = _state.district?.trim();
+    return CategoryAvailabilityService().checkCategoryAvailability(
+      categoryName: _state.categoryConfig.label,
+      categoryId: _state.categoryConfig.id,
+      serviceName: _state.selectedServiceType,
+      city: city,
+      district: district,
+      neighborhood: _state.neighborhood?.trim(),
+    );
   }
 
   @override
@@ -106,6 +142,51 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_checkingEntry) {
+      return Scaffold(
+        backgroundColor: AppTheme.backgroundOlive,
+        appBar: AppBar(
+          backgroundColor: AppTheme.backgroundOlive,
+          foregroundColor: AppTheme.textCream,
+          title: Text(widget.categoryName),
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_entryBlocked) {
+      return Scaffold(
+        backgroundColor: AppTheme.backgroundOlive,
+        appBar: AppBar(
+          backgroundColor: AppTheme.backgroundOlive,
+          foregroundColor: AppTheme.textCream,
+          title: Text(widget.categoryName),
+        ),
+        body: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _entryBlockMessage ??
+                    CategoryAvailabilityInfo.normalUnavailableMessage,
+                style: const TextStyle(color: AppTheme.textCream, fontSize: 16, height: 1.45),
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.accentMustard,
+                  foregroundColor: Colors.black,
+                ),
+                child: const Text('Geri Dön'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     final step = _state.currentStep;
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
@@ -349,9 +430,11 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         final user = ref.watch(currentUserModelProvider).value;
         final phoneVerified = user?.isPhoneVerified ?? false;
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ..._state.buildSummaryLines(phoneVerified: phoneVerified).map(_summaryTile),
+            IntakeSummaryList(
+              items: _state.buildSummaryItems(phoneVerified: phoneVerified),
+            ),
             const SizedBox(height: 8),
             Text(
               'Tam adres ustalara ödeme/kabul sonrası paylaşılır.',
@@ -389,27 +472,6 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     );
   }
 
-  Widget _summaryTile(String line) {
-    final parts = line.split(': ');
-    final label = parts.first;
-    final value = parts.length > 1 ? parts.sublist(1).join(': ') : '';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 110,
-            child: Text(label, style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7), fontSize: 13)),
-          ),
-          Expanded(
-            child: Text(value, style: const TextStyle(color: AppTheme.textCream, fontSize: 13)),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _onAddressSelectionChanged(StructuredAddressSelection selection) {
     final normalized = selection.normalized();
     setState(() {
@@ -444,6 +506,33 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       return;
     }
     if (_state.isSummaryStep) return;
+
+    final stepKind = _state.currentStep.kind;
+    if (stepKind == WizardStepKind.locationAddress ||
+        stepKind == WizardStepKind.serviceType) {
+      unawaited(_goNextWithAvailabilityCheck());
+      return;
+    }
+
+    setState(() {
+      _state.stepIndex += 1;
+      _logDebug();
+    });
+  }
+
+  Future<void> _goNextWithAvailabilityCheck() async {
+    _syncControllers();
+    final availability = await _checkAvailabilityForCurrentLocation();
+    if (!mounted) return;
+    if (!availability.available) {
+      debugPrint('CUSTOMER_JOB_FORM_ENTRY_BLOCKED category=${widget.categoryName} step=location');
+      showThemedSnackBar(
+        context,
+        availability.message ?? CategoryAvailabilityInfo.normalUnavailableMessage,
+        type: FeedbackType.error,
+      );
+      return;
+    }
     setState(() {
       _state.stepIndex += 1;
       _logDebug();
@@ -482,7 +571,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         SnackBar(
           backgroundColor: const Color(0xFFC62828),
           behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 5),
+          duration: Duration(seconds: _shouldShowTechnicalSubmitDetails() ? 12 : 5),
           content: Text(
             message,
             style: const TextStyle(
@@ -494,6 +583,18 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       );
   }
 
+  bool _shouldShowTechnicalSubmitDetails() {
+    if (kDebugMode) return true;
+    if (kIsWeb) {
+      final host = Uri.base.host.toLowerCase();
+      if (host == 'localhost' || host == '127.0.0.1') return true;
+    }
+    final user = ref.read(currentUserModelProvider).value;
+    if (user?.isTestAccount == true) return true;
+    final email = user?.email.trim().toLowerCase() ?? '';
+    return email == TestAccountConstants.customerEmail;
+  }
+
   void _onCreateJobPressed() {
     if (_isSubmitting || _isCheckingSubmit) return;
     debugPrint('JOB_CREATE_BUTTON_TAPPED');
@@ -501,13 +602,25 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   }
 
   String _formatSubmitFailure(Object error) {
+    if (error is CustomerJobCreateFailure) {
+      debugPrint('CUSTOMER_JOB_CREATE_FAILURE ${error.displayMessage(includeTechnical: true)}');
+      return error.displayMessage(includeTechnical: _shouldShowTechnicalSubmitDetails());
+    }
+    if (error is FirebaseException && error.code == 'permission-denied') {
+      debugPrint('CUSTOMER_JOB_CREATE_PERMISSION_DENIED_HANDLED');
+      return 'İş talebi oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.';
+    }
     if (error is JobMediaUploadException) {
       return error.displayMessage.isNotEmpty
           ? error.displayMessage
           : 'Fotoğraf/video yüklenemedi. Lütfen tekrar deneyin.';
     }
     final raw = error.toString().replaceFirst('Exception: ', '').trim();
-    if (raw.startsWith('İş talebi oluşturulamadı:')) return raw;
+    if (raw.contains('Missing or insufficient permissions')) {
+      debugPrint('CUSTOMER_JOB_CREATE_PERMISSION_DENIED_HANDLED');
+      return 'İş talebi oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.';
+    }
+    if (raw.startsWith('İş talebi oluşturulamadı')) return raw;
     if (raw.isEmpty) {
       return 'İş talebi oluşturulamadı: Bilinmeyen hata';
     }
@@ -646,9 +759,12 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       }
 
       ref.invalidate(currentUserModelProvider);
+      final successMessage = result.requiresDiscovery
+          ? 'İş talebiniz oluşturuldu. Bu iş için önce keşif yapılacak, ardından uygun ustalardan teklif alınacaktır.'
+          : 'İş talebiniz başarıyla oluşturuldu.';
       showThemedSnackBar(
         context,
-        'İş talebiniz başarıyla oluşturuldu.',
+        successMessage,
         type: FeedbackType.success,
       );
       Navigator.of(context).pop();
@@ -656,6 +772,11 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: result.jobId)),
       );
+    } on CustomerJobCreateFailure catch (e, st) {
+      debugPrint('[JOB_CREATE] callable create failed: $e\n$st');
+      if (mounted) {
+        _showSubmitError(_formatSubmitFailure(e));
+      }
     } on JobMediaUploadException catch (e, st) {
       debugPrint('[JOB_CREATE] Firestore create failed: $e\n$st');
       if (mounted) {
@@ -670,9 +791,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     } on FirebaseException catch (e, st) {
       debugPrint('[JOB_CREATE] Firestore create failed: ${e.code} ${e.message}\n$st');
       if (mounted) {
-        _showSubmitError(
-          'İş talebi oluşturulamadı: ${e.message ?? e.code}',
-        );
+        _showSubmitError(_formatSubmitFailure(e));
       }
     } catch (e, st) {
       debugPrint('[JOB_CREATE] Firestore create failed: $e\n$st');

@@ -54,13 +54,21 @@ service cloud.firestore {
       );
     }
 
+    function legacyAdminCanAccessCrm() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.isActive == true
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['admin', 'owner'];
+    }
+
     function staffCanViewProviders() {
       let staff = staffDoc().data;
-      return isActiveStaff() && (
+      return legacyAdminCanAccessCrm() || (
+        isActiveStaff() && (
         staff.canAccessCrm == true
         || staffHasPermission('canViewProviders')
         || canStaffApproveProviders()
-      );
+      ));
     }
 
     function isApprovedProviderUser() {
@@ -86,6 +94,10 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.isActive == true;
     }
 
+    function isAdmin() {
+      return isActiveAdmin();
+    }
+
     function isPaymentOwner(data) {
       return isSignedIn() && (
         ('customerId' in data && data.customerId == request.auth.uid)
@@ -109,6 +121,75 @@ service cloud.firestore {
         && (!('iyzicoPaymentId' in data) || data.iyzicoPaymentId == null);
     }
 
+    function isValidNotificationChannelPreference(pref) {
+      return pref is map
+        && pref.keys().hasOnly(['email', 'sms', 'inApp'])
+        && pref.email is bool
+        && pref.sms is bool
+        && pref.inApp is bool;
+    }
+
+    function isValidNotificationSettingsMap(settings) {
+      return settings is map
+        && settings.keys().hasOnly([
+          'jobCreated',
+          'offerReceived',
+          'offerAccepted',
+          'jobStatusChanged',
+          'messageReceived',
+          'providerApplicationStatus',
+          'paymentStatus',
+          'marketing'
+        ])
+        && isValidNotificationChannelPreference(settings.jobCreated)
+        && isValidNotificationChannelPreference(settings.offerReceived)
+        && isValidNotificationChannelPreference(settings.offerAccepted)
+        && isValidNotificationChannelPreference(settings.jobStatusChanged)
+        && isValidNotificationChannelPreference(settings.messageReceived)
+        && isValidNotificationChannelPreference(settings.providerApplicationStatus)
+        && isValidNotificationChannelPreference(settings.paymentStatus)
+        && isValidNotificationChannelPreference(settings.marketing);
+    }
+
+    function isValidCommunicationConsent(consent) {
+      return consent is map
+        && consent.keys().hasOnly([
+          'transactionalEmail',
+          'transactionalSms',
+          'marketingEmail',
+          'marketingSms',
+          'consentUpdatedAt'
+        ])
+        && consent.transactionalEmail is bool
+        && consent.transactionalSms is bool
+        && consent.marketingEmail is bool
+        && consent.marketingSms is bool;
+    }
+
+    function isValidNotificationSettingsField(data) {
+      return !('notificationSettings' in data)
+        || isValidNotificationSettingsMap(data.notificationSettings);
+    }
+
+    function isValidOwnerProfileUpdate(data) {
+      return isValidNotificationSettingsField(data)
+        && (!('communicationConsent' in data) || isValidCommunicationConsent(data.communicationConsent));
+    }
+
+    function providerProfileServiceFieldsUnchanged() {
+      let prev = resource.data;
+      let next = request.resource.data;
+      return !isApprovedProviderDocument(prev)
+        || (
+          next.serviceCategories == prev.serviceCategories
+          && next.serviceCity == prev.serviceCity
+          && next.serviceDistricts == prev.serviceDistricts
+          && next.serviceNeighborhoods == prev.serviceNeighborhoods
+          && next.serviceAreas == prev.serviceAreas
+          && next.primaryCategory == prev.primaryCategory
+        );
+    }
+
     function isJobOwnerOnCreate() {
       let data = request.resource.data;
       return data.customerId == request.auth.uid
@@ -122,6 +203,35 @@ service cloud.firestore {
       );
     }
 
+    function customerJobCreateForbiddenFields(data) {
+      return ('cleanzaNetAfterIyzico' in data)
+        || ('cleanzaGrossRevenue' in data)
+        || ('cleanzaEstimatedNetRevenue' in data)
+        || ('adminFinancialBreakdown' in data)
+        || ('financialBreakdown' in data)
+        || (('createdByAdminId' in data) && data.createdByAdminId != null)
+        || (('impersonatedProviderId' in data) && data.impersonatedProviderId != null)
+        || (('acceptedProviderId' in data)
+          && data.acceptedProviderId is string
+          && data.acceptedProviderId.size() > 0)
+        || (('providerId' in data)
+          && data.providerId is string
+          && data.providerId.size() > 0)
+        || data.paymentStatus in ['odemeAlindi', 'paid', 'isTamamlandi', 'authorized', 'succeeded']
+        || ('discoveryReportCompleted' in data && data.discoveryReportCompleted == true);
+    }
+
+    function validCustomerJobDiscoveryStatus(data) {
+      return !('discoveryStatus' in data)
+        || data.discoveryStatus == null
+        || data.discoveryStatus == 'pending';
+    }
+
+    function validCustomerJobOfferStatus(data) {
+      return !('offerStatus' in data)
+        || data.offerStatus in ['waiting_offers', 'locked_until_discovery'];
+    }
+
     function hasValidJobCreateFields() {
       let data = request.resource.data;
       let hasNeighborhood = data.neighborhood is string
@@ -130,10 +240,15 @@ service cloud.firestore {
       let legacyAddress = data.fullAddress is string
         && data.fullAddress.size() >= 10;
       return isJobOwnerOnCreate()
+        && !customerJobCreateForbiddenFields(data)
+        && validCustomerJobDiscoveryStatus(data)
+        && validCustomerJobOfferStatus(data)
         && (data.status == 'pending'
           || data.status == 'open'
           || data.status == 'waiting_offers'
-          || data.status == 'pending_phone_verification')
+          || data.status == 'pending_phone_verification'
+          || data.status == 'kesif_bekliyor'
+          || data.status == 'discovery_required')
         && data.category is string
         && data.category.size() > 0
         && data.city is string
@@ -231,10 +346,17 @@ service cloud.firestore {
     }
 
     function isValidCustomerPhonePublishUpdate(jobData) {
+      let wasDiscovery = ('requiresDiscovery' in jobData && jobData.requiresDiscovery == true)
+        || ('discoveryRequired' in jobData && jobData.discoveryRequired == true)
+        || jobData.status == 'discovery_required'
+        || jobData.status == 'kesif_bekliyor';
+      let expectedStatus = wasDiscovery ? 'discovery_required' : 'open';
+      let expectedOfferStatus = wasDiscovery ? 'locked_until_discovery' : 'waiting_offers';
       return isJobCustomer(jobData)
         && jobData.status == 'pending_phone_verification'
-        && request.resource.data.status == 'open'
+        && request.resource.data.status == expectedStatus
         && request.resource.data.phoneVerified == true
+        && request.resource.data.offerStatus == expectedOfferStatus
         && request.resource.data.diff(jobData).affectedKeys().hasOnly([
           'status',
           'phoneVerified',
@@ -417,12 +539,16 @@ service cloud.firestore {
       allow get: if isOwner(userId)
         || staffCanViewProviders()
         || (isSignedIn() && isApprovedProviderDocument(resource.data));
-      allow list: if isStaffReviewer()
+      allow list: if staffCanViewProviders()
         || (isSignedIn() && isApprovedProviderDocument(resource.data));
 
       allow create: if isOwner(userId);
 
-      allow update: if isOwner(userId) || (
+      allow update: if (
+        isOwner(userId)
+        && isValidOwnerProfileUpdate(request.resource.data)
+        && providerProfileServiceFieldsUnchanged()
+      ) || (
         isStaffReviewer()
         && request.resource.data.diff(resource.data).changedKeys().hasOnly([
           'providerStatus',
@@ -436,6 +562,12 @@ service cloud.firestore {
           'canReceiveScheduledJobs',
           'canDoDiscovery',
           'canReceiveEmergencyJobs',
+          'serviceCategories',
+          'primaryCategory',
+          'serviceCity',
+          'serviceDistricts',
+          'serviceNeighborhoods',
+          'serviceAreas',
           'reviewedAt',
           'reviewedBy',
           'approvedAt',
@@ -500,32 +632,134 @@ service cloud.firestore {
         );
         allow delete: if false;
       }
+
+      match /proof_media/{mediaId} {
+        allow read: if isSignedIn() && (
+          isActiveStaff()
+          || get(/databases/$(database)/documents/jobs/$(jobId)).data.customerId == request.auth.uid
+          || get(/databases/$(database)/documents/jobs/$(jobId)).data.providerId == request.auth.uid
+        );
+        allow create: if isSignedIn()
+          && request.resource.data.uploadedBy == request.auth.uid
+          && request.resource.data.jobId == jobId
+          && (
+            get(/databases/$(database)/documents/jobs/$(jobId)).data.providerId == request.auth.uid
+            || get(/databases/$(database)/documents/jobs/$(jobId)).data.customerId == request.auth.uid
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    function offerHasForbiddenAdminFields(data) {
+      return ('cleanzaNetAfterIyzico' in data)
+        || ('cleanzaGrossRevenue' in data)
+        || ('cleanzaEstimatedNetRevenue' in data)
+        || ('adminFinancialBreakdown' in data)
+        || ('financialBreakdown' in data);
+    }
+
+    function offerPricingMapIsProviderSafe(pricing) {
+      return pricing is map
+        && !('cleanzaNetAfterIyzico' in pricing)
+        && !('cleanzaGrossRevenue' in pricing)
+        && !('cleanzaEstimatedNetRevenue' in pricing);
+    }
+
+    function providerDocumentsApprovedForOffer() {
+      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let hasProviderDocsMap = 'providerDocuments' in user && user.providerDocuments is map;
+      return isApprovedProviderUser()
+        && user.providerStatus == 'approved'
+        && (
+          ('documentsApproved' in user && user.documentsApproved == true)
+          || (hasProviderDocsMap && user.providerDocuments.documentsApproved == true)
+          || (!hasProviderDocsMap && user.isProviderApproved == true)
+        );
+    }
+
+    function providerCanOfferOnDiscoveryJob(jobData) {
+      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return user.canProposeDiscovery == true
+        || user.canDoDiscovery == true
+        || user.isDiscoveryProvider == true
+        || user.canHandleDiscovery == true
+        || user.providerTier == 'discovery';
+    }
+
+    function discoveryOfferGatePassed(jobData) {
+      return !('requiresDiscovery' in jobData)
+        || jobData.requiresDiscovery != true
+        || jobData.discoveryReportCompleted == true
+        || providerCanOfferOnDiscoveryJob(jobData);
+    }
+
+    function isValidProviderOfferCreate() {
+      let data = request.resource.data;
+      let job = get(/databases/$(database)/documents/jobs/$(data.jobId)).data;
+      let jobStatus = job.status;
+      return data.providerId == request.auth.uid
+        && data.status == 'pending'
+        && data.price is number
+        && data.price > 0
+        && data.createdAt != null
+        && data.jobId is string
+        && data.keys().hasAll(['jobId', 'providerId', 'price', 'status', 'createdAt'])
+        && !offerHasForbiddenAdminFields(data)
+        && (!('pricing' in data) || offerPricingMapIsProviderSafe(data.pricing))
+        && isApprovedProviderUser()
+        && providerDocumentsApprovedForOffer()
+        && job.customerId != request.auth.uid
+        && discoveryOfferGatePassed(job)
+        && jobStatus in [
+          'pending', 'open', 'pending_phone_verification', 'waiting_offers', 'offer_received', 'offer_submitted', 'waiting_provider',
+          'kesif_bekliyor', 'discovery_required'
+        ];
+    }
+
+    function isValidProviderOfferWithdrawUpdate() {
+      let job = get(/databases/$(database)/documents/jobs/$(resource.data.jobId)).data;
+      return resource.data.providerId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'withdrawn'
+        && (job.providerId == null || job.providerId == '')
+        && (!('paymentStatus' in job) || job.paymentStatus in ['not_paid', 'odeme_alinmadi']);
+    }
+
+    function isValidProviderOfferPriceUpdate() {
+      let job = get(/databases/$(database)/documents/jobs/$(resource.data.jobId)).data;
+      return resource.data.providerId == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.providerId == resource.data.providerId
+        && request.resource.data.jobId == resource.data.jobId
+        && request.resource.data.price is number
+        && request.resource.data.price > 0
+        && !offerHasForbiddenAdminFields(request.resource.data)
+        && (!('pricing' in request.resource.data)
+          || offerPricingMapIsProviderSafe(request.resource.data.pricing))
+        && (job.providerId == null || job.providerId == '')
+        && (!('paymentStatus' in job) || job.paymentStatus in ['not_paid', 'odeme_alinmadi'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'price', 'providerAmount', 'customerTotal', 'note', 'pricing', 'updatedAt', 'editHistory'
+        ]);
     }
 
     // --- OFFERS ---
     match /offers/{offerId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn()
-        && request.resource.data.providerId == request.auth.uid
-        && request.resource.data.status == 'pending'
-        && request.resource.data.price is number
-        && request.resource.data.price > 0
-        && request.resource.data.createdAt != null
-        && request.resource.data.keys().hasAll(['jobId', 'providerId', 'price', 'status', 'createdAt'])
-        && isApprovedProviderUser()
-        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.status in [
-          'pending', 'open', 'waiting_offers', 'offer_received', 'offer_submitted', 'waiting_provider'
-        ];
+      allow create: if isSignedIn() && isValidProviderOfferCreate();
       allow update: if isSignedIn() && (
-        (resource.data.providerId == request.auth.uid && (
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
-          && resource.data.status == 'pending'
-          && request.resource.data.status == 'withdrawn'
-        )) ||
+        isValidProviderOfferWithdrawUpdate() ||
+        isValidProviderOfferPriceUpdate() ||
         isValidCustomerCloseOffersUpdate(resource.data.jobId) ||
-        resource.data.providerId == request.auth.uid ||
         get(/databases/$(database)/documents/jobs/$(resource.data.jobId)).data.customerId == request.auth.uid
       );
+
+      match /admin_financials/{docId} {
+        allow read: if isActiveStaff();
+        allow create, update, delete: if false;
+      }
     }
 
     // --- MESSAGES & CHATS ---
@@ -553,11 +787,65 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // --- NOTIFICATIONS ---
-    match /notifications/{notifId} {
-      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+    match /service_coverage/{coverageId} {
+      allow read: if isSignedIn();
       allow write: if false;
-      allow update: if isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
+    }
+
+    match /provider_service_change_requests/{requestId} {
+      allow read: if isSignedIn() && (
+        resource.data.providerId == request.auth.uid
+        || canStaffApproveProviders()
+      );
+      allow create: if isSignedIn()
+        && isApprovedProviderUser()
+        && request.resource.data.providerId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt != null
+        && request.resource.data.currentServiceIds is list
+        && request.resource.data.requestedServiceIds is list
+        && request.resource.data.requestedServiceIds.size() >= 1
+        && request.resource.data.requestedServiceIds.size() <= 3;
+      allow update: if canStaffApproveProviders()
+        && request.resource.data.diff(resource.data).changedKeys().hasOnly([
+          'status',
+          'reviewedBy',
+          'reviewedAt',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /offer_history/{historyId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    // --- NOTIFICATIONS ---
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn()
+        && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.read == false
+        && request.resource.data.eventKey is string
+        && request.resource.data.title is string
+        && request.resource.data.body is string;
+
+      allow update: if isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.diff(resource.data).changedKeys()
+          .hasOnly(['read', 'readAt', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /notification_reminders/{reminderId} {
+      allow read: if isSignedIn()
+        && resource.data.userId == request.auth.uid;
+      allow create, update, delete: if false;
     }
 
     // --- JOB LOCATIONS ---

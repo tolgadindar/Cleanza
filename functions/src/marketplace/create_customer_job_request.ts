@@ -1,0 +1,468 @@
+import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
+import * as admin from 'firebase-admin';
+
+import { adminFieldValue, adminFirestore, adminTimestamp } from '../test_accounts/admin_sdk';
+import { deriveServiceId } from './discovery_rules';
+import { jobCreateContext, throwJobCreateError } from './job_create_errors';
+import {
+  buildPublicLocationText,
+  extractPrivateCustomerData,
+  stripPublicSensitiveFields,
+} from './job_private_data';
+import {
+  DISCOVERY_UNAVAILABLE_MESSAGE,
+  resolveServiceAvailability,
+  UNAVAILABLE_MESSAGE,
+} from './resolve_service_availability';
+import { hasText } from './text_normalize';
+
+const INTAKE_FIELD_KEYS = new Set([
+  'title',
+  'description',
+  'urgency',
+  'priority',
+  'preferredDateType',
+  'preferredTimeRange',
+  'propertyType',
+  'floor',
+  'elevatorAvailable',
+  'parkingAvailable',
+  'buildingAge',
+  'materialProvidedBy',
+  'invoiceNeeded',
+  'addressNote',
+  'siteAccessType',
+  'photosRequiredStatus',
+  'answers',
+  'siteConditions',
+  'discoveryData',
+  'budgetMin',
+  'budgetMax',
+  'customerNote',
+  'subCategory',
+  'serviceType',
+  'imageUrls',
+  'mediaCount',
+  'hasMedia',
+  'urgencyType',
+  'isEmergency',
+]);
+
+function stringList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((item) => String(item ?? '').trim()).filter((item) => item.length > 0);
+}
+
+function isCustomerUser(data: Record<string, unknown>): boolean {
+  const userType = String(data.userType ?? '').trim().toLowerCase();
+  if (userType === 'customer') return true;
+  if (data.isCustomer === true) return true;
+  const roles = stringList(data.roles).map((role) => role.toLowerCase());
+  return roles.includes('customer');
+}
+
+function isProfileComplete(data: Record<string, unknown>): boolean {
+  if (data.profileCompleted === true) return true;
+  const firstName = String(data.firstName ?? '').trim();
+  const lastName = String(data.lastName ?? '').trim();
+  return firstName.length >= 2 && lastName.length >= 2;
+}
+
+function resolvePublicName(data: Record<string, unknown>): string {
+  const publicDisplay = String(data.publicDisplayName ?? '').trim();
+  if (publicDisplay) return publicDisplay;
+  const displayName = String(data.displayName ?? '').trim();
+  if (displayName) return displayName;
+  const firstName = String(data.firstName ?? '').trim();
+  const lastName = String(data.lastName ?? '').trim();
+  if (firstName || lastName) return `${firstName} ${lastName}`.trim();
+  return 'Müşteri';
+}
+
+function pickIntakeFields(input: Record<string, unknown>): Record<string, unknown> {
+  const picked: Record<string, unknown> = {};
+  for (const key of INTAKE_FIELD_KEYS) {
+    if (!(key in input)) continue;
+    const value = input[key];
+    if (value == null) continue;
+    if (typeof value === 'string' && value.trim().length === 0) continue;
+    picked[key] = value;
+  }
+  return picked;
+}
+
+function removeUndefinedDeep(value: unknown): unknown {
+  if (value === undefined || value === null) return undefined;
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => removeUndefinedDeep(item))
+      .filter((item) => item !== undefined);
+  }
+  if (value instanceof admin.firestore.Timestamp) return value;
+  if (typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    const next: Record<string, unknown> = {};
+    for (const [key, nested] of Object.entries(obj)) {
+      const cleaned = removeUndefinedDeep(nested);
+      if (cleaned !== undefined) next[key] = cleaned;
+    }
+    return next;
+  }
+  return value;
+}
+
+function validateMedia(media: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(media) || media.length === 0) {
+    throwJobCreateError('invalid-argument', {
+      reasonCode: 'invalid_payload',
+      message:
+        'Ustanın doğru teklif verebilmesi için en az 1 fotoğraf veya video eklemelisin.',
+      debug: { field: 'media', issue: 'empty' },
+    });
+  }
+
+  const normalized: Array<Record<string, unknown>> = [];
+  for (const item of media) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const url = String(obj.url ?? '').trim();
+    if (
+      !url.startsWith('https://firebasestorage.googleapis.com/') &&
+      !url.startsWith('https://storage.googleapis.com/') &&
+      !url.startsWith('http://localhost') &&
+      !url.startsWith('http://127.0.0.1')
+    ) {
+      throwJobCreateError('invalid-argument', {
+        reasonCode: 'invalid_payload',
+        message: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
+        debug: { field: 'media.url', url },
+      });
+    }
+    normalized.push({
+      type: String(obj.type ?? 'image'),
+      url,
+      storagePath: String(obj.storagePath ?? ''),
+      fileName: String(obj.fileName ?? ''),
+      contentType: String(obj.contentType ?? ''),
+      sizeBytes: Number(obj.sizeBytes ?? 0),
+      uploadedAt: adminTimestamp().now(),
+    });
+  }
+
+  if (normalized.length === 0) {
+    throwJobCreateError('invalid-argument', {
+      reasonCode: 'invalid_payload',
+      message:
+        'Ustanın doğru teklif verebilmesi için en az 1 fotoğraf veya video eklemelisin.',
+      debug: { field: 'media', issue: 'no_valid_items' },
+    });
+  }
+
+  return normalized;
+}
+
+export async function handleCreateCustomerJobRequest(request: CallableRequest) {
+  const input = (request.data ?? {}) as Record<string, unknown>;
+  const ctx = jobCreateContext(input);
+
+  console.log('CREATE_CUSTOMER_JOB_REQUEST_ENTERED', {
+    uid: request.auth?.uid ?? null,
+    email: request.auth?.token?.email ?? null,
+    payloadKeys: Object.keys(input),
+    mediaCount: Array.isArray(input.media) ? input.media.length : 0,
+    ...ctx,
+  });
+
+  if (!request.auth?.uid) {
+    throwJobCreateError('unauthenticated', {
+      reasonCode: 'unauthenticated',
+      message: 'Giriş gerekli.',
+      debug: { auth: 'missing' },
+    });
+  }
+
+  const uid = request.auth.uid;
+
+  console.log('CUSTOMER_CREATE_DEBUG_USER', {
+    uid,
+    email: request.auth.token.email ?? null,
+  });
+
+  const userSnap = await adminFirestore().collection('users').doc(uid).get();
+  if (!userSnap.exists) {
+    console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', 'missing_user_doc');
+    throwJobCreateError('failed-precondition', {
+      reasonCode: 'missing_customer_profile',
+      message: 'Bu işlem için müşteri hesabı gerekir.',
+      debug: { usersDoc: 'missing' },
+      ...ctx,
+    });
+  }
+
+  const user = userSnap.data() as Record<string, unknown>;
+  if (!isCustomerUser(user)) {
+    console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', 'not_customer');
+    throwJobCreateError('failed-precondition', {
+      reasonCode: 'missing_customer_profile',
+      message: 'Bu işlem için müşteri hesabı gerekir.',
+      debug: {
+        userType: user.userType,
+        roles: user.roles,
+        isCustomer: user.isCustomer,
+      },
+      ...ctx,
+    });
+  }
+
+  if (!isProfileComplete(user)) {
+    console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', 'profile_incomplete');
+    throwJobCreateError('failed-precondition', {
+      reasonCode: 'missing_customer_profile',
+      message: 'Devam etmek için ad ve soyad bilgilerinizi tamamlayın.',
+      debug: { profileCompleted: user.profileCompleted },
+      ...ctx,
+    });
+  }
+
+  const city = ctx.city;
+  const district = ctx.district;
+  const neighborhood = ctx.neighborhood || district;
+  const categoryId = ctx.categoryId;
+  const categoryName = ctx.categoryName;
+  const serviceName = ctx.serviceName;
+  const serviceId = ctx.serviceId || deriveServiceId(serviceName);
+  const description = String(input.description ?? '').trim();
+  const fullAddress = String(input.fullAddress ?? '').trim();
+  const phoneVerified = input.phoneVerified === true;
+  const jobId = String(input.jobId ?? '').trim() || adminFirestore().collection('jobs').doc().id;
+
+  console.log('CUSTOMER_CREATE_DEBUG_LOCATION', { city, district, neighborhood });
+  console.log('CUSTOMER_CREATE_DEBUG_CATEGORY', { categoryId, categoryName });
+  console.log('CUSTOMER_CREATE_DEBUG_SERVICE', { serviceId, serviceName });
+
+  if (!categoryId && !categoryName) {
+    throwJobCreateError('invalid-argument', {
+      reasonCode: 'missing_category',
+      message: 'Hizmet kategorisi seçilemedi.',
+      ...ctx,
+    });
+  }
+  if (city.length < 2 || district.length < 2) {
+    throwJobCreateError('invalid-argument', {
+      reasonCode: 'missing_location',
+      message: 'Önce hizmet konumunuzu seçin.',
+      ...ctx,
+    });
+  }
+  if (description.length < 8) {
+    throwJobCreateError('invalid-argument', {
+      reasonCode: 'invalid_payload',
+      message: 'İş açıklaması en az 8 karakter olmalıdır.',
+      debug: { descriptionLength: description.length },
+      ...ctx,
+    });
+  }
+  if (fullAddress.length < 10) {
+    throwJobCreateError('invalid-argument', {
+      reasonCode: 'invalid_payload',
+      message: 'Tam adres bilgisi eksik veya geçersiz.',
+      debug: { fullAddressLength: fullAddress.length },
+      ...ctx,
+    });
+  }
+
+  const media = validateMedia(input.media);
+  const availability = await resolveServiceAvailability({
+    city,
+    district,
+    neighborhood,
+    categoryId: categoryId || categoryName,
+    categoryName: categoryName || categoryId,
+    serviceId: serviceId || undefined,
+    serviceName: serviceName || undefined,
+    categoryMetadata:
+      input.categoryMetadata && typeof input.categoryMetadata === 'object'
+        ? (input.categoryMetadata as Record<string, unknown>)
+        : null,
+    trace: true,
+  });
+
+  console.log('CUSTOMER_CREATE_DEBUG_MATCHED_PROVIDERS', {
+    count: availability.matchedProviderIds.length,
+    ids: availability.matchedProviderIds,
+    requiresDiscovery: availability.requiresDiscovery,
+  });
+
+  if (!availability.available) {
+    console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', availability.reasonCode);
+    const reasonCode =
+      availability.reasonCode === 'no_discovery_provider'
+        ? 'no_discovery_provider'
+        : 'no_provider';
+    throwJobCreateError('failed-precondition', {
+      reasonCode,
+      message:
+        availability.message ??
+        (availability.requiresDiscovery ? DISCOVERY_UNAVAILABLE_MESSAGE : UNAVAILABLE_MESSAGE),
+      matchedProviderCount: availability.matchedProviderCount,
+      matchedProviderIds: availability.matchedProviderIds,
+      ...ctx,
+      categoryId: categoryId || categoryName,
+      categoryName: categoryName || categoryId,
+      serviceId,
+      serviceName,
+    });
+  }
+
+  const requiresDiscovery = availability.requiresDiscovery;
+  const publicLocation = buildPublicLocationText({ city, district, neighborhood });
+  const publicName = resolvePublicName(user);
+  const customerEmail = String(user.email ?? request.auth.token.email ?? '').trim();
+  const customerPhone = phoneVerified
+    ? String(input.customerPhone ?? user.phoneNumber ?? user.phoneNumberE164 ?? '').trim()
+    : '';
+
+  const discoveryStatus = requiresDiscovery ? 'discovery_required' : 'open';
+  const initialStatus = phoneVerified ? discoveryStatus : 'pending_phone_verification';
+  const offerStatus = requiresDiscovery ? 'locked_until_discovery' : 'waiting_offers';
+  const categoryLabel = categoryName || categoryId;
+  const FieldValue = adminFieldValue();
+
+  console.log('JOB_DOC_BUILD_STARTED', { jobId, uid, requiresDiscovery });
+
+  const payload: Record<string, unknown> = {
+    id: jobId,
+    customerId: uid,
+    userId: uid,
+    customerName: publicName,
+    customerPublicName: publicName,
+    source: 'customer_app',
+    phoneVerified,
+    city,
+    district,
+    neighborhood,
+    category: categoryLabel,
+    categoryId: categoryId || categoryName,
+    categoryName: categoryLabel,
+    serviceId: serviceId || deriveServiceId(serviceName),
+    serviceName: serviceName || categoryLabel,
+    description,
+    title: String(input.title ?? categoryLabel).trim() || categoryLabel,
+    status: initialStatus,
+    offerStatus,
+    paymentStatus: 'not_paid',
+    requiresDiscovery,
+    discoveryRequired: requiresDiscovery,
+    discoveryReportCompleted: false,
+    visibleToDiscoveryProviders: requiresDiscovery,
+    visibleToNormalProviders: !requiresDiscovery,
+    addressLocked: true,
+    fullAddressHidden: true,
+    fullAddressLocked: true,
+    addressHiddenUntilPayment: true,
+    publicLocationText: publicLocation,
+    approximateLocationText: publicLocation,
+    locationText: publicLocation,
+    location: publicLocation,
+    fullAddress,
+    privateLocation: fullAddress,
+    addressLine: fullAddress,
+    media,
+    mediaCount: media.length,
+    hasMedia: true,
+    photosRequiredStatus: 'completed',
+    mediaUploadedAt: FieldValue.serverTimestamp(),
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+    ...pickIntakeFields(input),
+  };
+
+  if (requiresDiscovery) {
+    payload.discoveryStatus = 'pending';
+  }
+  if (customerEmail) payload.customerEmail = customerEmail;
+  if (customerPhone) payload.customerPhone = customerPhone;
+  if (user.isTestAccount === true) {
+    payload.isTestAccount = true;
+    if (hasText(user.createdFor)) payload.createdFor = user.createdFor;
+  }
+
+  const scheduledDateRaw = input.scheduledDate;
+  if (scheduledDateRaw != null && String(scheduledDateRaw).trim().length > 0) {
+    const parsed = new Date(String(scheduledDateRaw));
+    if (!Number.isNaN(parsed.getTime())) {
+      payload.scheduledDate = adminTimestamp().fromDate(parsed);
+    }
+  }
+
+  console.log('JOB_DOC_BUILD_KEYS', Object.keys(payload));
+
+  const publicPayload = removeUndefinedDeep({ ...payload }) as Record<string, unknown>;
+  const privatePayload = extractPrivateCustomerData(publicPayload, uid);
+  stripPublicSensitiveFields(publicPayload);
+
+  const jobRef = adminFirestore().collection('jobs').doc(jobId);
+  const existing = await jobRef.get();
+  if (existing.exists) {
+    throwJobCreateError('already-exists', {
+      reasonCode: 'job_create_failed',
+      message: 'İş talebi oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.',
+      debug: { jobId, issue: 'job_id_exists' },
+      ...ctx,
+    });
+  }
+
+  console.log('JOB_DOC_CREATE_STARTED', { jobId });
+
+  try {
+    await jobRef.set(publicPayload);
+    await jobRef.collection('private').doc('customer').set({
+      ...privatePayload,
+      userId: uid,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  } catch (error) {
+    console.error('JOB_DOC_CREATE_FAILED', { jobId, error });
+    throwJobCreateError('internal', {
+      reasonCode: 'job_create_failed',
+      message: 'İş talebi oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.',
+      debug: {
+        jobId,
+        error: error instanceof Error ? error.message : String(error),
+      },
+      ...ctx,
+    });
+  }
+
+  console.log('JOB_DOC_CREATE_SUCCESS', { jobId, status: initialStatus, offerStatus });
+
+  return {
+    success: true,
+    jobId,
+    status: initialStatus,
+    offerStatus,
+    requiresDiscovery,
+    needsPhoneVerification: !phoneVerified,
+    matchedProviderCount: availability.matchedProviderCount,
+    reasonCode: 'available',
+  };
+}
+
+export const createCustomerJobRequest = onCall(
+  { region: 'us-central1' },
+  async (request: CallableRequest) => {
+    try {
+      return await handleCreateCustomerJobRequest(request);
+    } catch (error) {
+      if (error instanceof HttpsError) throw error;
+      console.error('CREATE_CUSTOMER_JOB_REQUEST_UNCAUGHT', error);
+      throw new HttpsError('internal', 'İş talebi oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.', {
+        reasonCode: 'internal',
+        message: 'İş talebi oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.',
+        debug: {
+          error: error instanceof Error ? error.message : String(error),
+        },
+      });
+    }
+  },
+);

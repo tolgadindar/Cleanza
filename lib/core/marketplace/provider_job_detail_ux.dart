@@ -1,11 +1,12 @@
 import '../../models/job_card.dart';
 import '../../models/user_model.dart';
 import '../jobs/job_display_formatter.dart';
-import 'provider_job_privacy_view_model.dart';
 import 'job_cancellation.dart';
 import 'job_kind.dart';
 import 'job_lifecycle.dart';
 import 'job_status_mapper.dart';
+import 'provider_job_privacy_view_model.dart';
+import 'provider_offer_eligibility.dart';
 import 'provider_permission_resolver.dart';
 
 /// Provider-facing job detail copy and chip labels.
@@ -56,7 +57,24 @@ class ProviderJobDetailUx {
       return JobCancellation.providerOfferBlockedMessage;
     }
 
+    if (provider != null) {
+      final eligibility = ProviderOfferEligibility.evaluate(provider: provider, job: job);
+      if (!eligibility.allowed && eligibility.userMessage != null) {
+        return eligibility.userMessage!;
+      }
+    }
+
     return 'Bu iş için teklif veremezsiniz.';
+  }
+
+  static bool showsProviderOfferPanel(JobCard job, UserModel? provider) {
+    if (job.isOpenForOffers) return true;
+    if (provider == null) return false;
+    final eligibility = ProviderOfferEligibility.evaluate(provider: provider, job: job);
+    return eligibility.allowed &&
+        ProviderPermissionResolver.canProposeDiscovery(provider) &&
+        job.requiresDiscovery &&
+        !job.discoveryReportCompleted;
   }
 
   static bool shouldShowEmergencyInfoBox(JobCard job) => JobKind.isEmergency(job);

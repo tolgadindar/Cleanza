@@ -2,14 +2,12 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'provider_job_detail_screen.dart'; // Detay ekranı
 import 'provider_profile_screen.dart'; // Usta Profili
 import 'provider_offers_screen.dart'; // Teklifler Sayfası
 import 'provider_earnings_screen.dart'; // Kazanç Sayfası
 import 'chat_detail_screen.dart'; // Mesaj Detay
-import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
 import '../models/user_model.dart';
@@ -20,8 +18,14 @@ import '../widgets/provider/provider_empty_state_card.dart';
 import '../widgets/provider/provider_permission_grid.dart';
 import '../core/auth/auth_session_service.dart';
 import '../core/routing/app_mode_navigation.dart';
+import '../core/auth/dashboard_access.dart';
 import '../core/routing/staff_routing.dart';
+import '../widgets/notification_bell_button.dart';
 
+/// Usta açık iş listesi — provider filtreli canlı feed.
+///
+/// Görünürlük kuralları: [CLEANZA_CORE_SPEC.md](../../CLEANZA_CORE_SPEC.md)
+/// — Bölüm 3, AT-02, AT-03, AT-08.
 class ProviderHomeScreen extends ConsumerStatefulWidget {
   const ProviderHomeScreen({super.key});
 
@@ -112,16 +116,15 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final currentUser = FirebaseAuth.instance.currentUser;
-    final userModelAsync = ref.watch(currentUserModelProvider);
-    final unreadCount = currentUser == null
-        ? 0
-        : ref.watch(unreadMessageCountProvider(currentUser.uid)).value ?? 0;
-
-    final userModel = userModelAsync.value;
+    final access = ref.watch(providerDashboardAccessProvider);
+    final userModel = access.profile;
     if (userModel != null && userModel.shouldShowProviderPendingScreen) {
       return _buildPendingReviewScreen(context, userModel);
     }
+
+    final unreadCount = access.canRunQueries
+        ? ref.watch(unreadMessageCountProvider(access.userId!)).value ?? 0
+        : 0;
 
     return Scaffold(
       backgroundColor: _panelBg,
@@ -135,6 +138,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
         ),
         actions: [
+          const NotificationBellButton(),
           IconButton(
             tooltip: 'Çıkış Yap',
             onPressed: () => AuthSessionService.confirmSignOut(context: context, ref: ref),
@@ -142,7 +146,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
           ),
         ],
       ),
-      body: _buildBody(ref),
+      body: ProviderDashboardGate(child: _buildBody(ref)),
       
       // ALT MENÜ
       bottomNavigationBar: Container(
@@ -204,21 +208,33 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
 
   // --- 1. İLANLAR SAYFASI ---
   Widget _buildJobFeed(WidgetRef ref) {
-    final currentUserAsync = ref.watch(currentUserModelProvider);
+    final access = ref.watch(providerDashboardAccessProvider);
+    final provider = access.profile;
     final pendingJobsAsync = ref.watch(pendingJobsProvider);
 
-    return currentUserAsync.when(
-      data: (provider) {
-        return pendingJobsAsync.when(
-          data: (rawJobs) {
-            final visibleJobs = _visibleJobsForProvider(rawJobs, provider);
-            ProviderJobMatcher.logFeedDiagnostics(
-              provider: provider,
-              rawJobs: rawJobs,
-              visibleJobs: visibleJobs,
-            );
+    if (access.isLoading) {
+      return const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircularProgressIndicator(color: AppTheme.accentMustard),
+            SizedBox(height: 16),
+            Text('Yetkiler kontrol ediliyor...', style: TextStyle(color: AppTheme.textCream)),
+          ],
+        ),
+      );
+    }
 
-            return CustomScrollView(
+    return pendingJobsAsync.when(
+      data: (rawJobs) {
+        final visibleJobs = _visibleJobsForProvider(rawJobs, provider);
+        ProviderJobMatcher.logFeedDiagnostics(
+          provider: provider,
+          rawJobs: rawJobs,
+          visibleJobs: visibleJobs,
+        );
+
+        return CustomScrollView(
               slivers: [
                 SliverToBoxAdapter(
                   child: Center(
@@ -320,45 +336,51 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                   ),
               ],
             );
-          },
-          loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
-          error: (err, _) => Center(
-            child: Padding(
-              padding: EdgeInsets.all(24.w),
-              child: ProviderEmptyStateCard(
-                message: 'İlanlar yüklenemedi. Firestore indeks veya bağlantı sorunu olabilir.',
-                devHints: [err.toString()],
-              ),
+      },
+      loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
+      error: (err, _) {
+        final message = err.toString().contains('permission-denied')
+            ? 'Veriler yükleniyor, lütfen bekleyin...'
+            : 'İlanlar yüklenemedi. Firestore indeks veya bağlantı sorunu olabilir.';
+        return Center(
+          child: Padding(
+            padding: EdgeInsets.all(24.w),
+            child: ProviderEmptyStateCard(
+              message: message,
+              devHints: [err.toString()],
             ),
           ),
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
-      error: (err, _) => Center(
-        child: ProviderEmptyStateCard(
-          message: 'Profil yüklenemedi.',
-          devHints: [err.toString()],
-        ),
-      ),
     );
   }
 
   // --- 2. MESAJLAR SAYFASI (Firestore'dan çekiliyor) ---
   Widget _buildMessagesScreen() {
-    final currentUser = FirebaseAuth.instance.currentUser;
-    if (currentUser == null) {
-      return Scaffold(
-        appBar: AppBar(
-          title: const Text("Mesajlar", style: TextStyle(color: AppTheme.textCream)),
-          backgroundColor: AppTheme.backgroundOlive,
-          elevation: 0,
-          automaticallyImplyLeading: false,
+    final access = ref.watch(providerDashboardAccessProvider);
+    if (access.isLoading) {
+      return const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircularProgressIndicator(color: AppTheme.accentMustard),
+            SizedBox(height: 16),
+            Text('Yetkiler kontrol ediliyor...', style: TextStyle(color: AppTheme.textCream)),
+          ],
         ),
-        body: Center(child: Text('Giriş yapmalısınız', style: TextStyle(color: AppTheme.textCream))),
       );
     }
 
-    final chatsAsync = ref.watch(userChatsProvider(currentUser.uid));
+    if (!access.canRunQueries) {
+      return const Center(
+        child: Text(
+          'Bu alanı görüntüleme yetkiniz yok.',
+          style: TextStyle(color: AppTheme.textCream),
+        ),
+      );
+    }
+
+    final chatsAsync = ref.watch(userChatsProvider(access.userId!));
 
     return Scaffold(
       appBar: AppBar(

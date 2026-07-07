@@ -19,6 +19,12 @@ export type UserDto = {
   status?: 'active' | 'banned' | 'suspended';
   reportsCount?: number;
   providerQuestionAnswers?: string[];
+  isTestAccount?: boolean;
+  createdFor?: string;
+  providerStatus?: string;
+  isProviderApproved?: boolean;
+  isDiscoveryProvider?: boolean;
+  roles?: string[];
 };
 
 export type JobDto = {
@@ -42,6 +48,8 @@ export type JobDto = {
   createdByAdminId?: string;
   impersonatedProviderId?: string;
   physicalDiscoveryRequested?: boolean;
+  isTestAccount?: boolean;
+  createdFor?: string;
 };
 
 export type OfferDto = {

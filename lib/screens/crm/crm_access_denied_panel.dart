@@ -15,10 +15,12 @@ class CrmAccessDeniedPanel extends ConsumerStatefulWidget {
     super.key,
     required this.resolution,
     this.title = 'Bu alan yalnızca aktif Cleanza personeli içindir.',
+    this.showDiagnostics = false,
   });
 
   final StaffRouteResolution resolution;
   final String title;
+  final bool showDiagnostics;
 
   @override
   ConsumerState<CrmAccessDeniedPanel> createState() => _CrmAccessDeniedPanelState();
@@ -61,9 +63,12 @@ class _CrmAccessDeniedPanelState extends ConsumerState<CrmAccessDeniedPanel> {
     final access = resolution.accessResult;
     final diagnostics = access?.diagnostics;
     final firebaseDebug = CrmFirebaseDebugInfo.fromCurrentApp();
+    final showDiagnostics = widget.showDiagnostics && kDebugMode;
 
     resolution.logDebug(source: 'CrmAccessDeniedPanel');
-    diagnostics?.logToConsole();
+    if (showDiagnostics) {
+      diagnostics?.logToConsole();
+    }
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
@@ -73,15 +78,17 @@ class _CrmAccessDeniedPanelState extends ConsumerState<CrmAccessDeniedPanel> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'TEMP DEV DEBUG - REMOVE BEFORE PRODUCTION',
-                style: TextStyle(
-                  color: Colors.orange.shade200,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12.sp,
+              if (showDiagnostics) ...[
+                Text(
+                  'TEMP DEV DEBUG - REMOVE BEFORE PRODUCTION',
+                  style: TextStyle(
+                    color: Colors.orange.shade200,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12.sp,
+                  ),
                 ),
-              ),
-              SizedBox(height: 12.h),
+                SizedBox(height: 12.h),
+              ],
               Icon(Icons.lock_outline, size: 48.sp, color: AppTheme.accentMustard),
               SizedBox(height: 12.h),
               Text(
@@ -92,10 +99,23 @@ class _CrmAccessDeniedPanelState extends ConsumerState<CrmAccessDeniedPanel> {
                   fontSize: 18.sp,
                 ),
               ),
-              if (access != null) ...[
+              if (access != null && showDiagnostics) ...[
                 SizedBox(height: 8.h),
                 _debugBlock('access decision', access.reason),
               ],
+              if (!showDiagnostics) ...[
+                SizedBox(height: 16.h),
+                Text(
+                  'Müşteri veya usta hesabınızla giriş yaptıysanız CRM alanına erişemezsiniz. '
+                  'Uygulamanın ana ekranına dönmek için çıkış yapıp tekrar giriş yapın.',
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.85),
+                    fontSize: 14.sp,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+              if (showDiagnostics) ...[
               SizedBox(height: 16.h),
               _sectionTitle('Firebase config'),
               _debugBlock('Firebase.app().options.projectId', firebaseDebug.projectId),
@@ -209,6 +229,7 @@ class _CrmAccessDeniedPanelState extends ConsumerState<CrmAccessDeniedPanel> {
                   'final isStaff decision',
                   '${_lastActionResult!.canAccessCrm}',
                 ),
+              ],
               ],
             ],
           ),

@@ -1,5 +1,6 @@
 import '../models/job_card.dart';
 import '../models/user_model.dart';
+import '../core/marketplace/job_visibility_service.dart';
 import '../core/marketplace/provider_job_matcher.dart';
 
 /// Basit usta skorlama motoru (MVP)
@@ -26,11 +27,11 @@ class MatchingService {
   }
 
   bool canProviderMatchJob(UserModel provider, JobCard job) {
-    return ProviderJobMatcher.canProviderSeeJob(provider, job);
+    return JobVisibilityService.canProviderSeeJob(provider, job);
   }
 
   String? explainProviderJobMismatch(UserModel provider, JobCard job) {
-    return ProviderJobMatcher.explainHiddenReason(provider, job);
+    return JobVisibilityService.explainProviderRejection(provider, job);
   }
 
   double scoreProvider({

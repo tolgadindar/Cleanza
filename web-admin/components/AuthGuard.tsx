@@ -1,25 +1,26 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { watchAuth } from '../lib/auth';
+import { useAdminAccess } from './AdminAccessProvider';
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const access = useAdminAccess();
 
   useEffect(() => {
-    const unsub = watchAuth((ok) => {
-      if (!ok) {
-        router.replace('/login');
-      }
-      setAllowed(ok);
-    });
-    return () => unsub();
-  }, [router]);
+    if (access.status === 'unauthorized') {
+      router.replace('/login');
+    }
+  }, [access.status, router]);
 
-  if (allowed === null) return <div style={{ padding: 24 }}>Yükleniyor...</div>;
-  if (!allowed) return null;
+  if (access.status === 'loading') {
+    return <div style={{ padding: 24 }}>Yetkiler kontrol ediliyor...</div>;
+  }
+
+  if (access.status !== 'authorized') {
+    return <div style={{ padding: 24 }}>Bu alanı görüntüleme yetkiniz yok.</div>;
+  }
+
   return <>{children}</>;
 }
-

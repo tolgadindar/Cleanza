@@ -10,6 +10,7 @@ import '../../screens/onboarding_screen.dart';
 import '../../screens/provider_home_screen.dart';
 import '../../screens/provider_interview_screen.dart';
 import '../auth/app_mode.dart';
+import '../test_accounts/test_account_constants.dart';
 import 'app_routes.dart';
 import 'staff_routing.dart';
 
@@ -76,7 +77,7 @@ class PostLoginRouteResolver {
       AppModeResolver.logModes(userModel, source: 'resolvePostLoginRoute');
     }
 
-    if (staff.canAccessCrm) {
+    if (staff.canAccessCrm && !TestAccountConstants.isMatrixEmail(user.email)) {
       return PostLoginRouteDecision(
         route: AppRoutes.crmDashboardRoute,
         reason: staff.accessResult?.reason ??
@@ -84,6 +85,16 @@ class PostLoginRouteResolver {
         staffResolution: staff,
         userModel: userModel,
       );
+    }
+
+    if (TestAccountConstants.isMatrixEmail(user.email)) {
+      final mode = selectedMode ??
+          (user.email == TestAccountConstants.customerEmail
+              ? AppUserMode.customer
+              : AppUserMode.provider);
+      if (userModel != null) {
+        return resolveForMode(userModel, mode: mode, staffResolution: staff);
+      }
     }
 
     return resolveNonStaffRoute(

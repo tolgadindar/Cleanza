@@ -128,7 +128,12 @@ export default function UsersPage() {
             {
               title: 'Ad Soyad',
               dataIndex: 'displayName',
-              render: (text, record) => <Link href={`/users/${record.id}`}>{text || '—'}</Link>,
+              render: (text, record) => (
+                <Space size={4}>
+                  <Link href={`/users/${record.id}`}>{text || '—'}</Link>
+                  {record.isTestAccount ? <Tag color="purple">Test</Tag> : null}
+                </Space>
+              ),
             },
             { title: 'Email', dataIndex: 'email' },
             {

@@ -1,7 +1,7 @@
 import '../../models/job_card.dart';
 import '../../models/user_model.dart';
-import 'job_kind.dart';
-import 'provider_job_matcher.dart';
+import '../roles/cleanza_roles.dart';
+import 'job_visibility_service.dart';
 
 /// Central provider tier and permission checks for marketplace UI.
 class ProviderPermissionResolver {
@@ -23,6 +23,7 @@ class ProviderPermissionResolver {
   }
 
   static bool canProposeDiscovery(UserModel provider) {
+    if (provider.resolvedProviderRoleKey == CleanzaRoles.providerDiscovery) return true;
     if (UserModel.parseBool(provider.canProposeDiscovery) == true) return true;
     if (UserModel.parseBool(provider.canDoDiscovery) == true) return true;
     if (UserModel.parseBool(provider.isDiscoveryProvider) == true) return true;
@@ -39,11 +40,10 @@ class ProviderPermissionResolver {
     return false;
   }
 
+  static bool canHandleDiscoveryJob(UserModel provider) => canProposeDiscovery(provider);
+
   static bool canSubmitOfferOnJob(UserModel provider, JobCard job) {
-    if (!canSubmitOffer(provider)) return false;
-    if (!ProviderJobMatcher.canProviderSeeJob(provider, job)) return false;
-    if (_isEmergencyJob(job) && !canHandleEmergency(provider)) return false;
-    return true;
+    return JobVisibilityService.canProviderOffer(provider, job);
   }
 
   static String readableTierLabel(UserModel provider) {
@@ -52,19 +52,9 @@ class ProviderPermissionResolver {
     if (provider.providerStatus == 'rejected') return 'Reddedildi';
 
     if (canHandleEmergency(provider) ||
-        provider.resolvedProviderTier == ProviderTier.emergency) {
-      return 'Acil Durum Ustası';
+        provider.resolvedProviderRoleKey == CleanzaRoles.providerBadgedEmergency) {
+      return 'Rozetli Usta · Acil Müdahale Yetkili';
     }
-    if (canProposeDiscovery(provider) ||
-        provider.resolvedProviderTier == ProviderTier.discovery) {
-      return 'Keşif Ustası';
-    }
-    if (isBadged(provider) || provider.resolvedProviderTier == ProviderTier.verified) {
-      return 'Rozetli Usta';
-    }
-    if (isApproved(provider)) return 'Onaylı Usta';
-    return ProviderTier.labelFor(provider.resolvedProviderTier);
+    return provider.providerRoleBadgeLabel;
   }
-
-  static bool _isEmergencyJob(JobCard job) => JobKind.isEmergency(job);
 }

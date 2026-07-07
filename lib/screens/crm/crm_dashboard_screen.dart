@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/auth_session_service.dart';
 import '../../core/routing/app_routes.dart';
+import '../../core/marketplace/job_status_mapper.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/job_card.dart';
@@ -13,8 +14,12 @@ import '../admin_provider_review_screen.dart';
 import '../job_detail_screen.dart';
 import 'crm_access_gate.dart';
 import 'crm_dashboard_data.dart';
+import 'crm_test_tools_screen.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 
+/// Cleanza CRM operasyon paneli — canlı iş/teklif/başvuru KPI.
+///
+/// Admin izinleri: [CLEANZA_CORE_SPEC.md](../../CLEANZA_CORE_SPEC.md) — Bölüm 8, AT-07.
 class CrmDashboardScreen extends ConsumerWidget {
   const CrmDashboardScreen({super.key});
 
@@ -47,9 +52,10 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
 
   void _refreshDashboard() {
     ref.invalidate(pendingProviderApplicationsProvider);
-    ref.invalidate(pendingJobsProvider);
-    ref.invalidate(urgentJobsProvider);
-    ref.invalidate(allProvidersProvider);
+    ref.invalidate(adminLiveJobsProvider);
+    ref.invalidate(adminLiveOffersProvider);
+    ref.invalidate(adminLiveUrgentJobsProvider);
+    ref.invalidate(adminLiveProvidersProvider);
   }
 
   void _clearFilters() {
@@ -62,83 +68,50 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
   @override
   Widget build(BuildContext context) {
     final pendingAsync = ref.watch(pendingProviderApplicationsProvider);
-    final jobsAsync = ref.watch(pendingJobsProvider);
-    final urgentAsync = ref.watch(urgentJobsProvider);
-    final activeProvidersAsync = ref.watch(allProvidersProvider);
+    final jobsAsync = ref.watch(adminLiveJobsProvider);
+    final offersAsync = ref.watch(adminLiveOffersProvider);
+    final urgentAsync = ref.watch(adminLiveUrgentJobsProvider);
+    final activeProvidersAsync = ref.watch(adminLiveProvidersProvider);
+
+    final pendingProviders = pendingAsync.valueOrNull ?? const <UserModel>[];
+    final allJobs = jobsAsync.valueOrNull ?? const <JobCard>[];
+    final recentOffers = offersAsync.valueOrNull ?? const <Map<String, dynamic>>[];
+    final urgentJobs = urgentAsync.valueOrNull ?? const <JobCard>[];
+    final activeProviders = activeProvidersAsync.valueOrNull ?? const <UserModel>[];
+
+    final isInitialLoading = pendingAsync.isLoading &&
+        jobsAsync.isLoading &&
+        urgentAsync.isLoading &&
+        activeProvidersAsync.isLoading;
+
+    if (isInitialLoading) {
+      return const Scaffold(
+        backgroundColor: AppTheme.backgroundOlive,
+        body: SafeArea(
+          child: Center(
+            child: CircularProgressIndicator(color: AppTheme.accentMustard),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
       body: SafeArea(
-        child: pendingAsync.when(
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: AppTheme.accentMustard),
-          ),
-          error: (error, _) => _buildScrollable(
-            context,
-            pendingProviders: const [],
-            openJobs: const [],
-            urgentJobs: const [],
-            activeProviders: const [],
-            pendingError: error,
-            jobsError: null,
-            urgentError: null,
-            providersError: null,
-          ),
-          data: (pendingProviders) => jobsAsync.when(
-            loading: () => const Center(
-              child: CircularProgressIndicator(color: AppTheme.accentMustard),
-            ),
-            error: (error, _) => _buildScrollable(
-              context,
-              pendingProviders: pendingProviders,
-              openJobs: const [],
-              urgentJobs: const [],
-              activeProviders: const [],
-              pendingError: null,
-              jobsError: error,
-              urgentError: null,
-              providersError: null,
-            ),
-            data: (openJobs) => urgentAsync.when(
-              loading: () => const Center(
-                child: CircularProgressIndicator(color: AppTheme.accentMustard),
-              ),
-              error: (error, _) => _buildScrollable(
-                context,
-                pendingProviders: pendingProviders,
-                openJobs: openJobs,
-                urgentJobs: const [],
-                activeProviders: const [],
-                pendingError: null,
-                jobsError: null,
-                urgentError: error,
-                providersError: null,
-              ),
-              data: (urgentJobs) => activeProvidersAsync.when(
-                loading: () => const Center(
-                  child: CircularProgressIndicator(color: AppTheme.accentMustard),
-                ),
-                error: (error, _) => _buildScrollable(
-                  context,
-                  pendingProviders: pendingProviders,
-                  openJobs: openJobs,
-                  urgentJobs: urgentJobs,
-                  activeProviders: const [],
-                  pendingError: null,
-                  jobsError: null,
-                  urgentError: null,
-                  providersError: error,
-                ),
-                data: (activeProviders) => _buildScrollable(
-                  context,
-                  pendingProviders: pendingProviders,
-                  openJobs: openJobs,
-                  urgentJobs: urgentJobs,
-                  activeProviders: activeProviders,
-                ),
-              ),
-            ),
-          ),
+        child: _buildScrollable(
+          context,
+          pendingProviders: pendingProviders,
+          openJobs: allJobs,
+          urgentJobs: urgentJobs,
+          activeProviders: activeProviders,
+          recentOffers: recentOffers,
+          pendingError: pendingAsync.hasError ? pendingAsync.error : null,
+          jobsError: jobsAsync.hasError ? jobsAsync.error : null,
+          offersError: offersAsync.hasError ? offersAsync.error : null,
+          urgentError: urgentAsync.hasError ? urgentAsync.error : null,
+          providersError: activeProvidersAsync.hasError ? activeProvidersAsync.error : null,
+          jobsLoading: jobsAsync.isLoading && allJobs.isEmpty,
+          offersLoading: offersAsync.isLoading && recentOffers.isEmpty,
         ),
       ),
     );
@@ -150,19 +123,44 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
     required List<JobCard> openJobs,
     required List<JobCard> urgentJobs,
     required List<UserModel> activeProviders,
+    required List<Map<String, dynamic>> recentOffers,
     Object? pendingError,
     Object? jobsError,
+    Object? offersError,
     Object? urgentError,
     Object? providersError,
+    bool jobsLoading = false,
+    bool offersLoading = false,
   }) {
     final allProvidersForFilters = [...pendingProviders, ...activeProviders];
+    final openJobsFiltered = adminOpenJobs(openJobs);
     final filteredProviders = filterProviders(pendingProviders, _filters);
-    final filteredJobs = filterJobs(openJobs, _filters);
+    final filteredJobs = filterJobs(openJobsFiltered, _filters);
     final waitingOfferJobs = jobsWaitingForOffer(filteredJobs);
+    final offersReceivedJobs = jobsWithOffersReceived(filteredJobs);
+    final discoveryJobs = discoveryRequiredJobs(filteredJobs);
+    final problematicJobs = openJobs
+        .where((job) {
+          final status = JobStatusMapper.normalize(job.firestoreStatus);
+          return status == JobStatusValue.disputed || job.riskTags.isNotEmpty;
+        })
+        .toList();
+    final jobsById = {for (final job in openJobs) job.id: job};
     final agentTasks = buildAgentTasks(
       pendingProviders: filteredProviders,
       urgentJobs: filterJobs(urgentJobs, _filters),
       jobsWithoutOffer: waitingOfferJobs,
+      discoveryJobs: discoveryJobs,
+      problematicJobs: problematicJobs,
+      recentOffers: recentOffers,
+      jobsById: jobsById,
+    );
+    debugPrint(
+      'ADMIN_LIVE_KPI_RECALCULATED open=${filteredJobs.length} '
+      'waitingOffer=${waitingOfferJobs.length} offersReceived=${offersReceivedJobs.length} '
+      'pendingProviders=${pendingProviders.length} activeProviders=${activeProviders.length} '
+      'urgentToday=${countUrgentToday(filterJobs(urgentJobs, _filters))} '
+      'problematic=${countProblematicJobs(openJobs)} workflow=${countActiveWorkflowJobs(openJobs)}',
     );
     final providerSummary = summarizeProviderStatuses(
       pendingProviders: pendingProviders,
@@ -171,13 +169,13 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
     );
     final citySummary = summarizeJobsByDistrict(filteredJobs);
     final categorySummary = summarizeJobsByCategory(filteredJobs);
-    final cities = collectCities(jobs: openJobs, providers: allProvidersForFilters);
+    final cities = collectCities(jobs: openJobsFiltered, providers: allProvidersForFilters);
     final districts = collectDistricts(
-      jobs: openJobs,
+      jobs: openJobsFiltered,
       providers: allProvidersForFilters,
       cityFilter: _filters.city,
     );
-    final categories = collectCategories(jobs: openJobs, providers: allProvidersForFilters);
+    final categories = collectCategories(jobs: openJobsFiltered, providers: allProvidersForFilters);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -193,6 +191,10 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _buildHeader(),
+                if (canManageCrmTestAccounts(widget.staff)) ...[
+                  const SizedBox(height: 12),
+                  _buildTestToolsCard(),
+                ],
                 const SizedBox(height: 16),
                 _buildFilters(
                   cities: cities,
@@ -201,11 +203,18 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
                 ),
                 const SizedBox(height: 16),
                 _buildKpiRow(
-                  pendingCount: filteredProviders.length,
-                  openJobsCount: filteredJobs.length,
-                  waitingOfferCount: waitingOfferJobs.length,
-                  activeProvidersCount: activeProviders.length,
-                  urgentTodayCount: countUrgentToday(filterJobs(urgentJobs, _filters)),
+                  pendingCount: pendingError != null ? null : filteredProviders.length,
+                  openJobsCount: jobsError != null ? null : filteredJobs.length,
+                  waitingOfferCount: jobsError != null ? null : waitingOfferJobs.length,
+                  offersReceivedCount: jobsError != null ? null : offersReceivedJobs.length,
+                  activeProvidersCount: providersError != null ? null : activeProviders.length,
+                  urgentTodayCount: urgentError != null
+                      ? null
+                      : countUrgentToday(filterJobs(urgentJobs, _filters)),
+                  problematicCount: jobsError != null ? null : countProblematicJobs(openJobs),
+                  activeWorkflowCount: jobsError != null ? null : countActiveWorkflowJobs(openJobs),
+                  jobsLoading: jobsLoading,
+                  offersLoading: offersLoading,
                 ),
                 const SizedBox(height: 20),
                 if (isWide)
@@ -218,12 +227,14 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
                         filteredProviders: filteredProviders,
                         filteredJobs: filteredJobs,
                         waitingOfferJobs: waitingOfferJobs,
+                        allJobsForList: filterJobs(openJobs, _filters),
                       )),
                       const SizedBox(width: 16),
                       Expanded(child: _buildRightColumn(
                         agentTasks: agentTasks,
                         providerSummary: providerSummary,
                         providersError: providersError,
+                        offersError: offersError,
                       )),
                     ],
                   )
@@ -234,12 +245,14 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
                     filteredProviders: filteredProviders,
                     filteredJobs: filteredJobs,
                     waitingOfferJobs: waitingOfferJobs,
+                    allJobsForList: filterJobs(openJobs, _filters),
                   ),
                   const SizedBox(height: 16),
                   _buildRightColumn(
                     agentTasks: agentTasks,
                     providerSummary: providerSummary,
                     providersError: providersError,
+                    offersError: offersError,
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -249,6 +262,58 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildTestToolsCard() {
+    return Material(
+      color: AppTheme.accentMustard.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const CrmTestToolsScreen(),
+            ),
+          );
+        },
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.55)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.science_outlined, color: AppTheme.accentMustard, size: 28),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Test Araçları',
+                      style: TextStyle(
+                        color: AppTheme.textCream,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Test hesaplarını oluştur / güncelle',
+                      style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppTheme.accentMustard),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -426,45 +491,72 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
   }
 
   Widget _buildKpiRow({
-    required int pendingCount,
-    required int openJobsCount,
-    required int waitingOfferCount,
-    required int activeProvidersCount,
-    required int urgentTodayCount,
+    required int? pendingCount,
+    required int? openJobsCount,
+    required int? waitingOfferCount,
+    required int? offersReceivedCount,
+    required int? activeProvidersCount,
+    required int? urgentTodayCount,
+    required int? problematicCount,
+    required int? activeWorkflowCount,
+    bool jobsLoading = false,
+    bool offersLoading = false,
   }) {
+    String displayValue(int? value, {bool loading = false}) {
+      if (loading) return '…';
+      if (value == null) return '—';
+      return '$value';
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = constraints.maxWidth >= 1100
-            ? 5
+            ? 4
             : constraints.maxWidth >= 760
                 ? 3
                 : 2;
         final cards = [
           CrmKpiCard(
-            label: 'Bekleyen usta başvurusu',
-            value: '$pendingCount',
-            icon: Icons.fact_check_outlined,
-          ),
-          CrmKpiCard(
-            label: 'Açık iş',
-            value: '$openJobsCount',
+            label: 'Açık iş sayısı',
+            value: displayValue(openJobsCount, loading: jobsLoading),
             icon: Icons.work_outline,
           ),
           CrmKpiCard(
-            label: 'Teklif bekleyen iş',
-            value: '$waitingOfferCount',
+            label: 'Teklif bekleyen iş sayısı',
+            value: displayValue(waitingOfferCount, loading: jobsLoading),
             icon: Icons.hourglass_top_outlined,
           ),
           CrmKpiCard(
-            label: 'Aktif usta',
-            value: '$activeProvidersCount',
+            label: 'Teklif gelen iş sayısı',
+            value: displayValue(offersReceivedCount, loading: jobsLoading || offersLoading),
+            icon: Icons.local_offer_outlined,
+          ),
+          CrmKpiCard(
+            label: 'Bekleyen usta başvurusu',
+            value: displayValue(pendingCount),
+            icon: Icons.fact_check_outlined,
+          ),
+          CrmKpiCard(
+            label: 'Aktif usta sayısı',
+            value: displayValue(activeProvidersCount),
             icon: Icons.groups_outlined,
           ),
           CrmKpiCard(
             label: 'Bugünkü acil iş',
-            value: '$urgentTodayCount',
+            value: displayValue(urgentTodayCount),
             icon: Icons.warning_amber_outlined,
             accentColor: Colors.orange.shade300,
+          ),
+          CrmKpiCard(
+            label: 'Sorunlu işler',
+            value: displayValue(problematicCount, loading: jobsLoading),
+            icon: Icons.report_problem_outlined,
+            accentColor: Colors.red.shade300,
+          ),
+          CrmKpiCard(
+            label: 'Aktif iş akışı',
+            value: displayValue(activeWorkflowCount, loading: jobsLoading),
+            icon: Icons.sync_alt_outlined,
           ),
         ];
 
@@ -474,7 +566,7 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 12,
           crossAxisSpacing: 12,
-          childAspectRatio: constraints.maxWidth >= 1100 ? 2.4 : 2.1,
+          childAspectRatio: constraints.maxWidth >= 1100 ? 2.35 : 2.0,
           children: cards,
         );
       },
@@ -487,6 +579,7 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
     required List<UserModel> filteredProviders,
     required List<JobCard> filteredJobs,
     required List<JobCard> waitingOfferJobs,
+    required List<JobCard> allJobsForList,
   }) {
     return Column(
       children: [
@@ -494,18 +587,29 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
         const SizedBox(height: 16),
         _buildJobsSection(
           title: 'Yeni / Açık İşler',
-          subtitle: 'jobs • status=pending',
+          subtitle: 'jobs • canlı akış',
           jobs: filteredJobs,
           error: jobsError,
-          emptyMessage: 'Açık iş yok',
+          emptyMessage: jobsError != null ? 'İş listesi yüklenemedi' : 'Açık iş yok',
+          onRetry: _refreshDashboard,
         ),
         const SizedBox(height: 16),
         _buildJobsSection(
           title: 'Teklif Bekleyen İşler',
-          subtitle: 'providerId boş olan pending işler',
+          subtitle: 'teklif bekleyen açık işler',
           jobs: waitingOfferJobs,
           error: jobsError,
-          emptyMessage: 'Teklif bekleyen iş yok',
+          emptyMessage: jobsError != null ? 'İş listesi yüklenemedi' : 'Teklif bekleyen iş yok',
+          onRetry: _refreshDashboard,
+        ),
+        const SizedBox(height: 16),
+        _buildJobsSection(
+          title: 'İşler Listesi',
+          subtitle: 'tüm canlı iş kayıtları',
+          jobs: allJobsForList,
+          error: jobsError,
+          emptyMessage: jobsError != null ? 'İş listesi yüklenemedi' : 'Kayıt yok',
+          onRetry: _refreshDashboard,
         ),
       ],
     );
@@ -515,10 +619,11 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
     required List<CrmAgentTask> agentTasks,
     required CrmProviderStatusSummary providerSummary,
     required Object? providersError,
+    required Object? offersError,
   }) {
     return Column(
       children: [
-        _buildAgentTaskQueue(agentTasks),
+        _buildAgentTaskQueue(agentTasks, offersError: offersError),
         const SizedBox(height: 16),
         _buildProviderStatusSummary(providerSummary, providersError),
       ],
@@ -537,6 +642,7 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
           ? CrmQueryErrorCard(
               queryName: 'users.where(providerStatus == pending_review)',
               error: error,
+              onRetry: _refreshDashboard,
             )
           : providers.isEmpty
               ? const CrmEmptyState(message: 'Bekleyen usta başvurusu yok')
@@ -558,14 +664,16 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
     required List<JobCard> jobs,
     required Object? error,
     required String emptyMessage,
+    VoidCallback? onRetry,
   }) {
     return CrmSectionCard(
       title: title,
       subtitle: subtitle,
       child: error != null
           ? CrmQueryErrorCard(
-              queryName: 'jobs.where(status == pending)',
+              queryName: 'jobs (admin canlı akış)',
               error: error,
+              onRetry: onRetry,
             )
           : jobs.isEmpty
               ? CrmEmptyState(message: emptyMessage)
@@ -588,26 +696,43 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
     );
   }
 
-  Widget _buildAgentTaskQueue(List<CrmAgentTask> tasks) {
+  Widget _buildAgentTaskQueue(List<CrmAgentTask> tasks, {Object? offersError}) {
+    debugPrint('ADMIN_TASK_QUEUE_STREAM_STARTED taskCount=${tasks.length}');
     return CrmSectionCard(
       title: 'Ajan Görev Kuyruğu',
-      subtitle: 'Başvuru ve acil iş takibi',
-      child: tasks.isEmpty
-          ? const CrmEmptyState(
+      subtitle: 'Başvuru, teklif ve acil iş takibi (canlı)',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (offersError != null) ...[
+            CrmQueryErrorCard(
+              queryName: 'offers (admin canlı akış)',
+              error: offersError,
+              onRetry: _refreshDashboard,
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (tasks.isEmpty)
+            const CrmEmptyState(
               message: 'Ajan görevi yok',
               icon: Icons.assignment_outlined,
             )
-          : Column(
+          else
+            Column(
               children: [
                 for (final task in tasks)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(
-                      task.kind == 'urgent_job'
+                      task.kind == 'urgent_job' || task.kind == 'problematic_job'
                           ? Icons.priority_high
                           : task.kind == 'provider_review'
                               ? Icons.fact_check_outlined
-                              : Icons.hourglass_top_outlined,
+                              : task.kind == 'offer_submitted'
+                                  ? Icons.local_offer_outlined
+                                  : task.kind == 'discovery_required'
+                                      ? Icons.search_outlined
+                                      : Icons.hourglass_top_outlined,
                       color: AppTheme.accentMustard,
                       size: 18,
                     ),
@@ -640,6 +765,8 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
                   ),
               ],
             ),
+        ],
+      ),
     );
   }
 
@@ -654,6 +781,7 @@ class _CrmDashboardBodyState extends ConsumerState<_CrmDashboardBody> {
           ? CrmQueryErrorCard(
               queryName: 'users.where(providerStatus == approved)',
               error: error,
+              onRetry: _refreshDashboard,
             )
           : Column(
               children: [
@@ -828,6 +956,9 @@ class _JobListRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final customerAsync = ref.watch(userByIdProvider(job.customerId));
     final offersAsync = ref.watch(jobOffersProvider(job.id));
+    final categoryLabel = job.categoryName ?? job.category;
+    final serviceLabel = job.serviceName ?? job.serviceType ?? '—';
+    final neighborhood = job.neighborhood ?? '—';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -855,12 +986,21 @@ class _JobListRow extends ConsumerWidget {
               if (job.isUrgent)
                 const CrmStatusChip(label: 'Acil', color: Colors.orange),
               const SizedBox(width: 6),
-              CrmStatusChip(label: job.status.name),
+              CrmStatusChip(label: job.firestoreStatus),
             ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'ID: ${job.id}',
+            style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
           ),
           const SizedBox(height: 6),
           Text(
-            '${job.category} • ${job.city ?? '—'} / ${job.district ?? '—'}',
+            '$categoryLabel • $serviceLabel',
+            style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+          ),
+          Text(
+            '${job.city ?? '—'} / ${job.district ?? '—'} / $neighborhood',
             style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
           ),
           if ((job.fullAddress ?? job.location).trim().isNotEmpty)
@@ -878,9 +1018,13 @@ class _JobListRow extends ConsumerWidget {
               style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
             ),
             data: (customer) => Text(
-              'Müşteri: ${customer?.displayName ?? customer?.email ?? job.customerId} • ${job.customerPhone ?? customer?.phoneNumber ?? '—'}',
+              'Müşteri: ${customer?.displayName ?? job.customerName ?? customer?.email ?? job.customerId} • ${customer?.email ?? '—'}',
               style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
             ),
+          ),
+          Text(
+            'Durum: ${job.firestoreStatus} • Teklif: ${job.offerStatus}',
+            style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
           ),
           Text(
             'Oluşturma: ${formatDateTime(job.createdAt)}',
@@ -893,7 +1037,7 @@ class _JobListRow extends ConsumerWidget {
               style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
             ),
             data: (offers) => Text(
-              'Teklif sayısı: ${offers.length}',
+              'Teklif sayısı: ${offers.length} • Eşleşen usta: ${job.offerCount > 0 ? job.offerCount : offers.length}',
               style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
             ),
           ),

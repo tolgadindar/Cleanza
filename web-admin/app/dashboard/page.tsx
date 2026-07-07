@@ -1,9 +1,10 @@
 'use client';
 
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import AuthGuard from '../../components/AuthGuard';
 import LayoutShell from '../../components/LayoutShell';
+import { useAdminQuery } from '../../hooks/useAdminQuery';
 
 import { fetchJobs, fetchPayments, fetchPayoutRequests, fetchUsers } from '../../lib/firestore';
 import { Area, Column, Pie, Scatter } from '@ant-design/plots';
@@ -13,10 +14,10 @@ import MetricRow from './components/MetricRow';
 import TrafficList from './components/TrafficList';
 
 export default function DashboardPage() {
-  const usersQuery = useQuery({ queryKey: ['users'], queryFn: fetchUsers });
-  const jobsQuery = useQuery({ queryKey: ['jobs'], queryFn: fetchJobs });
-  const paymentsQuery = useQuery({ queryKey: ['payments'], queryFn: fetchPayments });
-  const payoutsQuery = useQuery({ queryKey: ['payouts'], queryFn: fetchPayoutRequests });
+  const usersQuery = useAdminQuery({ queryKey: ['users'], queryFn: fetchUsers });
+  const jobsQuery = useAdminQuery({ queryKey: ['jobs'], queryFn: fetchJobs });
+  const paymentsQuery = useAdminQuery({ queryKey: ['payments'], queryFn: fetchPayments });
+  const payoutsQuery = useAdminQuery({ queryKey: ['payouts'], queryFn: fetchPayoutRequests });
 
   const users = usersQuery.data || [];
   const jobs = jobsQuery.data || [];
@@ -131,6 +132,26 @@ export default function DashboardPage() {
   return (
     <AuthGuard>
       <LayoutShell>
+        <div style={{ marginBottom: 16 }}>
+          <Link
+            href="/admin/test-tools"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '16px 20px',
+              borderRadius: 12,
+              background: '#fff7ed',
+              border: '1px solid #fdba74',
+              textDecoration: 'none',
+              color: '#9a3412',
+              fontWeight: 600,
+            }}
+          >
+            <span>Test Araçları — test hesaplarını oluştur / güncelle</span>
+            <span>→</span>
+          </Link>
+        </div>
         {/* KPI Row 1 */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
           <KpiCard

@@ -1,253 +1,204 @@
-import 'package:flutter/material.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
-/// Firebase Cloud Messaging (FCM) + Local Notifications Service
-/// Push notification yönetimi için kullanılır
+import '../core/firebase/firestore_bootstrap.dart';
+import '../models/app_notification.dart';
+
+/// In-app notification inbox (`notifications/{id}`).
 class NotificationService {
-  final FirebaseMessaging _messaging = FirebaseMessaging.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FlutterLocalNotificationsPlugin _localNotifications = FlutterLocalNotificationsPlugin();
-  
-  // Navigator key for deep linking
-  final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+  NotificationService({FirebaseFirestore? firestore})
+      : _firestore = firestore ?? FirestoreBootstrap.productionFirestore;
 
-  // Singleton instance
-  static final NotificationService instance = NotificationService._();
-  NotificationService._();
+  static final NotificationService instance = NotificationService();
 
-  /// Initialize notification service
-  Future<void> initialize() async {
-    // Local notifications setup
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const iosSettings = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
-    );
+  final FirebaseFirestore _firestore;
 
-    const initSettings = InitializationSettings(
-      android: androidSettings,
-      iOS: iosSettings,
-    );
+  CollectionReference<Map<String, dynamic>> get _collection =>
+      _firestore.collection('notifications');
 
-    await _localNotifications.initialize(
-      initSettings,
-      onDidReceiveNotificationResponse: _onNotificationTapped,
-    );
-
-    // Create notification channel for Android
-    const androidChannel = AndroidNotificationChannel(
-      'default',
-      'Genel Bildirimler',
-      description: 'Uygulama bildirimleri',
-      importance: Importance.high,
-    );
-
-    await _localNotifications
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(androidChannel);
-
-    // Setup FCM handlers
-    setupForegroundHandler();
-    setupNotificationOpenedHandler();
-    await handleInitialMessage();
+  /// Preferred query: newest first (requires composite index userId + createdAt).
+  Query<Map<String, dynamic>> _orderedUserQuery(String uid) {
+    return _collection
+        .where('userId', isEqualTo: uid)
+        .orderBy('createdAt', descending: true)
+        .limit(100);
   }
 
-  void _onNotificationTapped(NotificationResponse response) {
-    debugPrint('Notification tapped: ${response.payload}');
-    if (response.payload != null) {
-      handlePayload(response.payload!);
+  /// Fallback when index missing or orderBy incompatible with some documents.
+  Query<Map<String, dynamic>> _fallbackUserQuery(String uid) {
+    return _collection.where('userId', isEqualTo: uid).limit(100);
+  }
+
+  DateTime _sortKey(DateTime? createdAt) {
+    return createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  List<AppNotification> _mapSnapshot(QuerySnapshot<Map<String, dynamic>> snapshot) {
+    final items = snapshot.docs
+        .map((doc) => AppNotification.fromFirestore(doc.id, doc.data()))
+        .where((item) => item.isVisibleInApp)
+        .toList()
+      ..sort((a, b) => _sortKey(b.createdAt).compareTo(_sortKey(a.createdAt)));
+
+    debugPrint('NOTIFICATION_LIST_QUERY_SUCCESS_COUNT: ${items.length}');
+    return items;
+  }
+
+  bool _isIndexOrOrderError(Object error) {
+    if (error is FirebaseException) {
+      return error.code == 'failed-precondition';
+    }
+    return error.toString().contains('index') ||
+        error.toString().contains('FAILED_PRECONDITION');
+  }
+
+  Future<QuerySnapshot<Map<String, dynamic>>> _getSnapshot(String uid) async {
+    debugPrint('NOTIFICATION_LIST_QUERY_STARTED ordered=true uid=$uid');
+    try {
+      return await _orderedUserQuery(uid).get();
+    } catch (error, stackTrace) {
+      debugPrint('NOTIFICATION_LIST_ORDERED_QUERY_FAILED: $error');
+      debugPrint('NOTIFICATION_LIST_ORDERED_QUERY_FAILED_STACK: $stackTrace');
+      if (!_isIndexOrOrderError(error)) rethrow;
+      debugPrint('NOTIFICATION_LIST_FALLBACK_QUERY_STARTED uid=$uid');
+      return _fallbackUserQuery(uid).get();
     }
   }
 
-  /// FCM token'ı al
-  Future<String?> getToken() async {
-    try {
-      // Notification izni iste (iOS için)
-      NotificationSettings settings = await _messaging.requestPermission(
-        alert: true,
-        announcement: false,
-        badge: true,
-        carPlay: false,
-        criticalAlert: false,
-        provisional: false,
-        sound: true,
+  Stream<List<AppNotification>> watchUserNotifications(String uid) {
+    final authUid = FirebaseAuth.instance.currentUser?.uid;
+    debugPrint('NOTIFICATION_LIST_QUERY_STARTED');
+    debugPrint('NOTIFICATION_LIST_CURRENT_UID: $uid authUid=$authUid');
+
+    return _watchSnapshotStream(uid)
+        .map(_mapSnapshot)
+        .transform(_guardStreamErrors());
+  }
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> _watchSnapshotStream(String uid) {
+    late StreamSubscription<QuerySnapshot<Map<String, dynamic>>> subscription;
+    final controller = StreamController<QuerySnapshot<Map<String, dynamic>>>();
+
+    void listenFallback() {
+      debugPrint('NOTIFICATION_LIST_FALLBACK_QUERY_STARTED uid=$uid');
+      subscription = _fallbackUserQuery(uid).snapshots().listen(
+        controller.add,
+        onError: (Object error, StackTrace stackTrace) {
+          debugPrint('NOTIFICATION_LIST_FALLBACK_QUERY_FAILED: $error');
+          debugPrint('NOTIFICATION_LIST_FALLBACK_QUERY_FAILED_STACK: $stackTrace');
+          controller.addError(error, stackTrace);
+        },
+        onDone: controller.close,
       );
-
-      if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-        final String? token = await _messaging.getToken();
-        debugPrint('FCM Token: $token');
-        return token;
-      } else {
-        debugPrint('Notification izni verilmedi');
-        return null;
-      }
-    } catch (e) {
-      debugPrint('FCM token alma hatası: $e');
-      return null;
-    }
-  }
-
-  /// Token'ı Firestore'a kaydet
-  Future<void> saveTokenToFirestore(String userId, String token) async {
-    try {
-      await _firestore.collection('users').doc(userId).update({
-        'fcmToken': token,
-        'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),
-      });
-    } catch (e) {
-      debugPrint('Token kaydetme hatası: $e');
-    }
-  }
-
-  /// Token'ı güncelle ve Firestore'a kaydet
-  Future<void> initializeForUser(String userId) async {
-    final token = await getToken();
-    if (token != null) {
-      await saveTokenToFirestore(userId, token);
     }
 
-    // Token yenilendiğinde otomatik güncelle
-    _messaging.onTokenRefresh.listen((newToken) async {
-      debugPrint('FCM Token yenilendi: $newToken');
-      await saveTokenToFirestore(userId, newToken);
-    });
-  }
-
-  /// Background message handler (top-level function olmalı)
-  /// Bu fonksiyon main.dart'ta tanımlanmalı
-  static Future<void> backgroundMessageHandler(RemoteMessage message) async {
-    debugPrint('Background message alındı: ${message.messageId}');
-    debugPrint('Title: ${message.notification?.title}');
-    debugPrint('Body: ${message.notification?.body}');
-  }
-
-  /// Foreground message handler setup
-  void setupForegroundHandler() {
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      debugPrint('Foreground message alındı: ${message.messageId}');
-
-      // Local notification göster
-      _showLocalNotification(
-        title: message.notification?.title ?? 'Bildirim',
-        body: message.notification?.body ?? '',
-        payload: message.data.toString(),
-      );
-    });
-  }
-
-  /// Local notification göster
-  Future<void> _showLocalNotification({
-    required String title,
-    required String body,
-    String? payload,
-  }) async {
-    const androidDetails = AndroidNotificationDetails(
-      'default',
-      'Genel Bildirimler',
-      channelDescription: 'Uygulama bildirimleri',
-      importance: Importance.high,
-      priority: Priority.high,
-      showWhen: true,
-      icon: '@mipmap/ic_launcher',
-    );
-
-    const iosDetails = DarwinNotificationDetails(
-      presentAlert: true,
-      presentBadge: true,
-      presentSound: true,
-    );
-
-    const details = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
-
-    await _localNotifications.show(
-      DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      title,
-      body,
-      details,
-      payload: payload,
-    );
-  }
-
-  /// Notification açıldığında (app kapalıyken)
-  void setupNotificationOpenedHandler() {
-    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      debugPrint('Notification açıldı: ${message.messageId}');
-      _handleDeepLink(message);
-    });
-  }
-
-  void _handleDeepLink(RemoteMessage message) {
-    final data = message.data;
-    if (data.containsKey('jobId')) {
-      final jobId = data['jobId'];
-      _navigateToJobDetail(jobId);
-    } else if (data.containsKey('chatId')) {
-      final chatId = data['chatId'];
-      _navigateToChatDetail(chatId);
-    }
-  }
-
-  /// App kapalıyken notification'a tıklandığında
-  Future<void> handleInitialMessage() async {
-    final RemoteMessage? initialMessage = await _messaging.getInitialMessage();
-    if (initialMessage != null) {
-      debugPrint('Initial message: ${initialMessage.messageId}');
-
-      // Deep linking işlemleri
-      _handleDeepLink(initialMessage);
-    }
-  }
-
-  /// Payload verisine göre yönlendirme (Local Notification için)
-  void handlePayload(String payload) {
-    // Payload genellikle Map'in toString()'idir veya JSON'dur.
-    // Burada JSON formatında beklediğimizi varsayalım veya basit parse yapalım.
-    try {
-      // payload: "jobId: 123, type: job" gibi bir string ise basitçe kontrol edelim
-      if (payload.contains('jobId')) {
-        final jobIdMatch = RegExp(r'jobId: ([^,}]+)').firstMatch(payload);
-        if (jobIdMatch != null) {
-          _navigateToJobDetail(jobIdMatch.group(1)!);
+    subscription = _orderedUserQuery(uid).snapshots().listen(
+      controller.add,
+      onError: (Object error, StackTrace stackTrace) {
+        debugPrint('NOTIFICATION_LIST_ORDERED_QUERY_FAILED: $error');
+        debugPrint('NOTIFICATION_LIST_ORDERED_QUERY_FAILED_STACK: $stackTrace');
+        subscription.cancel();
+        if (_isIndexOrOrderError(error)) {
+          listenFallback();
+        } else {
+          controller.addError(error, stackTrace);
         }
-      }
-    } catch (e) {
-      debugPrint('Payload parse hatası: $e');
-    }
+      },
+      onDone: controller.close,
+    );
+
+    controller.onCancel = () => subscription.cancel();
+    return controller.stream;
   }
 
-  void _navigateToJobDetail(String jobId) {
-    navigatorKey.currentState?.pushNamed('/job_detail', arguments: jobId);
-    // Not: Navigator routes tanımı yapılmalı veya direkt widget pushlanmalı
+  StreamTransformer<List<AppNotification>, List<AppNotification>> _guardStreamErrors() {
+    return StreamTransformer<List<AppNotification>, List<AppNotification>>.fromHandlers(
+      handleData: (data, sink) => sink.add(data),
+      handleError: (error, stackTrace, sink) {
+        debugPrint('NOTIFICATION_LIST_QUERY_FAILED: $error');
+        debugPrint('NOTIFICATION_LIST_QUERY_FAILED_STACK: $stackTrace');
+        sink.addError(error, stackTrace);
+      },
+    );
   }
 
-  void _navigateToChatDetail(String chatId) {
-    navigatorKey.currentState?.pushNamed('/chat_detail', arguments: chatId);
-  }
+  Future<List<AppNotification>> getUserNotifications(String uid) async {
+    debugPrint('NOTIFICATION_LIST_QUERY_STARTED');
+    debugPrint('NOTIFICATION_LIST_CURRENT_UID: $uid');
 
-  /// Topic'e subscribe ol (örnek: kategori bazlı bildirimler)
-  Future<void> subscribeToTopic(String topic) async {
     try {
-      await _messaging.subscribeToTopic(topic);
-      debugPrint('Topic\'e abone olundu: $topic');
-    } catch (e) {
-      debugPrint('Topic subscribe hatası: $e');
+      final snapshot = await _getSnapshot(uid);
+      return _mapSnapshot(snapshot);
+    } catch (error, stackTrace) {
+      debugPrint('NOTIFICATION_LIST_QUERY_FAILED: $error');
+      debugPrint('NOTIFICATION_LIST_QUERY_FAILED_STACK: $stackTrace');
+      rethrow;
     }
   }
 
-  /// Topic'ten unsubscribe ol
-  Future<void> unsubscribeFromTopic(String topic) async {
+  Stream<int> watchUnreadCount(String uid) {
+    debugPrint('NOTIFICATION_UNREAD_COUNT_STARTED uid=$uid');
+
+    return _watchSnapshotStream(uid).map((snapshot) {
+      final count = snapshot.docs
+          .map((doc) => AppNotification.fromFirestore(doc.id, doc.data()))
+          .where((item) => item.isVisibleInApp && !item.read)
+          .length;
+      debugPrint('NOTIFICATION_UNREAD_COUNT_SUCCESS count=$count');
+      return count;
+    }).transform(
+      StreamTransformer<int, int>.fromHandlers(
+        handleData: (data, sink) => sink.add(data),
+        handleError: (error, stackTrace, sink) {
+          debugPrint('NOTIFICATION_UNREAD_COUNT_FAILED: $error');
+          debugPrint('NOTIFICATION_UNREAD_COUNT_FAILED_STACK: $stackTrace');
+          sink.addError(error, stackTrace);
+        },
+      ),
+    );
+  }
+
+  Future<int> getUnreadCount(String uid) async {
+    debugPrint('NOTIFICATION_UNREAD_COUNT_STARTED uid=$uid');
     try {
-      await _messaging.unsubscribeFromTopic(topic);
-      debugPrint('Topic aboneliği iptal edildi: $topic');
-    } catch (e) {
-      debugPrint('Topic unsubscribe hatası: $e');
+      final snapshot = await _getSnapshot(uid);
+      final count = snapshot.docs
+          .map((doc) => AppNotification.fromFirestore(doc.id, doc.data()))
+          .where((item) => item.isVisibleInApp && !item.read)
+          .length;
+      debugPrint('NOTIFICATION_UNREAD_COUNT_SUCCESS count=$count');
+      return count;
+    } catch (error, stackTrace) {
+      debugPrint('NOTIFICATION_UNREAD_COUNT_FAILED: $error');
+      debugPrint('NOTIFICATION_UNREAD_COUNT_FAILED_STACK: $stackTrace');
+      rethrow;
     }
+  }
+
+  Future<void> markAsRead(String notificationId) async {
+    await _collection.doc(notificationId).update({
+      'read': true,
+      'readAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> markAllAsRead(String uid) async {
+    final items = await getUserNotifications(uid);
+    final unread = items.where((item) => !item.read).toList();
+    if (unread.isEmpty) return;
+
+    final batch = _firestore.batch();
+    for (final item in unread) {
+      batch.update(_collection.doc(item.id), {
+        'read': true,
+        'readAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
   }
 }

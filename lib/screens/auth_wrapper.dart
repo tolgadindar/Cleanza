@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../features/auth/controller/auth_provider.dart';
+import '../features/notifications/notification_providers.dart';
 import '../core/firebase/auth_session_cleanup.dart';
 import '../core/auth/app_mode.dart';
+import '../core/test_accounts/test_account_constants.dart';
 import '../core/routing/app_routes.dart';
 import '../core/routing/post_login_route_resolver.dart';
 import '../core/routing/staff_routing.dart';
@@ -38,7 +40,8 @@ class AuthWrapper extends ConsumerWidget {
 
             resolution.logDebug(source: 'AuthWrapper');
 
-            if (resolution.canAccessCrm) {
+            if (resolution.canAccessCrm &&
+                !TestAccountConstants.isMatrixEmail(authUser.email)) {
               final decision = PostLoginRouteDecision(
                 route: resolution.finalRoute,
                 reason: resolution.accessResult?.reason ??
@@ -50,6 +53,7 @@ class AuthWrapper extends ConsumerWidget {
             }
 
             final userAsync = ref.watch(currentUserModelProvider);
+            ref.watch(userNotificationSettingsBootstrapProvider);
             return userAsync.when(
               data: (userModel) => _buildUserHome(
                 userModel,
@@ -82,10 +86,12 @@ class AuthWrapper extends ConsumerWidget {
       selectedMode: selectedMode,
     );
 
-    final routedDecision = PostLoginRouteResolver.applyRequestedRoute(
-      decision,
-      requestedRoute: route,
-    );
+    final routedDecision = AppRoutes.isCrmRoute(route)
+        ? decision
+        : PostLoginRouteResolver.applyRequestedRoute(
+            decision,
+            requestedRoute: route,
+          );
     routedDecision.logDebug(source: 'AuthWrapper');
     return PostLoginRouteResolver.buildHomeWidget(routedDecision);
   }

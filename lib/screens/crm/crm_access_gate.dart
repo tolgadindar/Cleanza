@@ -1,9 +1,16 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../features/auth/controller/auth_provider.dart';
+import '../../core/auth/app_mode.dart';
+import '../../core/routing/post_login_route_resolver.dart';
 import '../../core/routing/staff_routing.dart';
+import '../../core/test_accounts/test_account_routing.dart';
+import '../../features/auth/controller/auth_provider.dart';
 import '../../models/staff_model.dart';
+import '../../models/user_model.dart';
+import '../../services/auth_service.dart';
 import 'crm_access_denied_panel.dart';
 
 /// Waits for Firebase Auth + server-only staff/{uid} before CRM access.
@@ -82,10 +89,96 @@ class _CrmAccessGateState extends ConsumerState<CrmAccessGate> {
               return widget.builder(context, resolution.staff!);
             }
 
-            return CrmAccessDeniedPanel(resolution: resolution);
+            if (resolution.staffDocExists && !resolution.canAccessCrm) {
+              return CrmAccessDeniedPanel(
+                resolution: resolution,
+                showDiagnostics: kDebugMode,
+                title: 'Personel hesabınız aktif değil veya CRM erişiminiz yok.',
+              );
+            }
+
+            return _CrmNonStaffRedirect(
+              email: authUser.email,
+              resolution: resolution,
+            );
           },
         );
       },
+    );
+  }
+}
+
+class _CrmNonStaffRedirect extends StatefulWidget {
+  const _CrmNonStaffRedirect({
+    required this.email,
+    required this.resolution,
+  });
+
+  final String? email;
+  final StaffRouteResolution resolution;
+
+  @override
+  State<_CrmNonStaffRedirect> createState() => _CrmNonStaffRedirectState();
+}
+
+class _CrmNonStaffRedirectState extends State<_CrmNonStaffRedirect> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _redirect());
+  }
+
+  Future<void> _redirect() async {
+    final authUser = FirebaseAuth.instance.currentUser;
+    if (authUser == null || !mounted) return;
+
+    try {
+      UserModel? userModel = await AuthService().getUserById(authUser.uid);
+      if (!mounted) return;
+      final testMode = TestAccountRouting.preferredModeForEmail(authUser.email);
+      if (testMode != null) {
+        await TestAccountRouting.navigateAfterSignIn(
+          context,
+          authUser: authUser,
+          selectedMode: testMode,
+        );
+        return;
+      }
+
+      AppUserMode? selectedMode;
+      if (userModel != null) {
+        final modes = AppModeResolver.availableModes(userModel);
+        if (modes.length == 1) {
+          selectedMode = modes.first;
+        } else if (userModel.userType == 'customer') {
+          selectedMode = AppUserMode.customer;
+        } else if (userModel.userType == 'provider' ||
+            userModel.isProvider == true) {
+          selectedMode = AppUserMode.provider;
+        }
+      }
+
+      final decision = PostLoginRouteResolver.resolveNonStaffRoute(
+        userModel,
+        staffResolution: widget.resolution,
+        selectedMode: selectedMode,
+      );
+      if (!mounted) return;
+      await PostLoginRouteResolver.navigateToDecision(context, decision);
+    } catch (e) {
+      debugPrint('[CrmNonStaffRedirect] redirect failed: $e');
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pushNamedAndRemoveUntil(
+        PostLoginRoutes.customerHome,
+        (_) => false,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const CrmAuthLoadingScaffold(
+      message: 'Uygulama alanına yönlendiriliyor...',
     );
   }
 }

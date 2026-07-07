@@ -8,7 +8,8 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../utils/feedback_utils.dart';
-import 'profile_screen.dart'; // Ortak sayfalar (Address, Notification vs.)
+import 'profile_screen.dart'; // Ortak sayfalar (Address, Privacy vs.)
+import 'notification_settings_screen.dart';
 import 'provider_reviews_screen.dart'; // Yorum Sayfası
 import 'tax_settings_screen.dart'; // YENİ: Vergi Ayarları Ekranı
 import 'provider_service_areas_screen.dart'; // Hizmet Alanlarım
@@ -302,7 +303,7 @@ class ProviderProfileScreen extends ConsumerWidget {
             ),
             // -------------------------------------------------
 
-            _buildMenuItem(context, icon: Icons.notifications_outlined, title: "Bildirim Ayarları", subtitle: "Açık", color: AppTheme.textCream, destination: const NotificationSettingsScreen()),
+            _buildMenuItem(context, icon: Icons.notifications_outlined, title: "Bildirim Ayarları", subtitle: "Tercihlerinizi yönetin", color: AppTheme.textCream, destination: const NotificationSettingsScreen()),
             _buildMenuItem(context, icon: Icons.lock_outline, title: "Gizlilik Politikası", subtitle: "", color: AppTheme.textCream, destination: const PrivacyPolicyScreen()),
             _buildMenuItem(context, icon: Icons.description_outlined, title: "Sözleşme / Haklar", subtitle: "", color: AppTheme.textCream, destination: const ContractScreen()),
             _buildMenuItem(context, icon: Icons.headset_mic_outlined, title: "Canlı Destek", subtitle: "", color: AppTheme.textCream, destination: const SupportScreen()),

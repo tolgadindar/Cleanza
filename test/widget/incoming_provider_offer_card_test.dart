@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:cleanza/core/marketplace/provider_rating_resolver.dart';
 import 'package:cleanza/core/theme/app_theme.dart';
 import 'package:cleanza/features/auth/controller/firestore_provider.dart';
 import 'package:cleanza/models/user_model.dart';
@@ -28,7 +27,7 @@ UserModel _sampleProvider() {
 }
 
 void main() {
-  testWidgets('incoming offer card renders provider summary and stars', (tester) async {
+  testWidgets('incoming offer card shows only customer total', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -43,7 +42,7 @@ void main() {
             home: Scaffold(
               body: IncomingProviderOfferCard(
                 providerId: 'provider1',
-                price: 1250,
+                customerTotal: 1229.17,
                 status: 'pending',
                 note: 'Yarın sabah uygunum.',
                 onAccept: () {},
@@ -57,13 +56,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ahmet'), findsOneWidget);
-    expect(find.text('Elektrik'), findsOneWidget);
-    expect(find.textContaining('Ahmet Usta'), findsOneWidget);
-    expect(find.textContaining('1250.00'), findsOneWidget);
+    expect(find.text('Toplam ödenecek tutar'), findsOneWidget);
+    expect(find.textContaining('1229.17'), findsOneWidget);
+    expect(
+      find.text('Bu tutara hizmet bedeli ve yasal vergiler dahildir.'),
+      findsOneWidget,
+    );
+    expect(find.text('Usta teklifi'), findsNothing);
+    expect(find.text('Cleanza hizmet bedeli'), findsNothing);
+    expect(find.text('KDV'), findsNothing);
+    expect(find.text('Ödeme altyapı komisyonu'), findsNothing);
     expect(find.text('Teklifi Onayla'), findsOneWidget);
-    expect(find.text('Yeni usta'), findsOneWidget);
     expect(find.byType(ProviderStarRating), findsOneWidget);
-    expect(find.textContaining('Yarın sabah uygunum'), findsOneWidget);
-    expect(find.textContaining('User'), findsNothing);
   });
 }
