@@ -2,8 +2,10 @@ import * as admin from 'firebase-admin';
 import { EVENT_COPY } from './event_catalog';
 import { checkEmailConfigPresence, getDefaultFromEmail, sendEmailNotification } from './email_provider';
 import {
+  isEventSuppressed,
+} from './notification_policy';
+import {
   cancelReminders,
-  scheduleJobCreatedReminders,
   scheduleOfferReceivedReminders,
 } from './reminder_scheduler';
 import {
@@ -126,6 +128,11 @@ export async function createNotificationForUser(
   console.log('NOTIFICATION_ENGINE_STARTED', { userId, eventKey });
   console.log('NOTIFICATION_EVENT_KEY', { eventKey });
   console.log('NOTIFICATION_TARGET_USER_ID', { userId });
+
+  if (isEventSuppressed(eventKey)) {
+    console.log('NOTIFICATION_SUPPRESSED_BY_POLICY', { userId, eventKey });
+    return null;
+  }
 
   await ensureUserNotificationSettings(userId);
 
@@ -323,6 +330,10 @@ export async function createNotificationForUser(
   });
 
   if (!options?.skipReminderSchedule && !options?.reminderGroupId) {
+    if (eventKey === 'jobCreated' && payload.relatedJobId) {
+      // Job-created reminders suppressed — customer gets offerReceived instead.
+      return notificationRef.id;
+    }
     if (eventKey === 'offerReceived' && payload.relatedJobId && payload.relatedOfferId) {
       await scheduleOfferReceivedReminders({
         userId,
@@ -331,10 +342,7 @@ export async function createNotificationForUser(
       }).catch((error) => console.error('scheduleOfferReceivedReminders failed', error));
     }
     if (eventKey === 'jobCreated' && payload.relatedJobId) {
-      await scheduleJobCreatedReminders({
-        userId,
-        jobId: payload.relatedJobId,
-      }).catch((error) => console.error('scheduleJobCreatedReminders failed', error));
+      // Reminder spam removed for jobCreated.
     }
   }
 

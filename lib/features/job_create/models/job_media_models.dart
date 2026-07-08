@@ -14,6 +14,8 @@ class PendingJobMedia {
     this.bytes,
     this.contentType,
     this.knownByteSize = 0,
+    this.capturedAt,
+    this.workflowStage = 'job_create',
   }) : assert(xFile != null || bytes != null);
 
   final String id;
@@ -23,6 +25,8 @@ class PendingJobMedia {
   final Uint8List? bytes;
   final String? contentType;
   int knownByteSize;
+  final DateTime? capturedAt;
+  final String workflowStage;
 
   Future<Uint8List> readBytes() async {
     if (bytes != null) return bytes!;
@@ -38,6 +42,10 @@ class JobMedia {
     required this.fileName,
     required this.contentType,
     required this.sizeBytes,
+    this.capturedAt,
+    this.capturedByUserId,
+    this.workflowStage = 'job_create',
+    this.relatedJobId,
   });
 
   final String type;
@@ -46,6 +54,10 @@ class JobMedia {
   final String fileName;
   final String contentType;
   final int sizeBytes;
+  final DateTime? capturedAt;
+  final String? capturedByUserId;
+  final String workflowStage;
+  final String? relatedJobId;
 
   /// Firestore-safe map for nested `media[]` items.
   /// Never use FieldValue.serverTimestamp() inside arrays.
@@ -57,6 +69,10 @@ class JobMedia {
         'contentType': contentType,
         'sizeBytes': sizeBytes,
         'uploadedAt': Timestamp.now(),
+        if (capturedAt != null) 'capturedAt': Timestamp.fromDate(capturedAt!),
+        if (capturedByUserId != null) 'capturedByUserId': capturedByUserId,
+        'workflowStage': workflowStage,
+        if (relatedJobId != null) 'relatedJobId': relatedJobId,
       };
 
   factory JobMedia.fromMap(Map<String, dynamic> map) {

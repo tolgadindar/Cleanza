@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lottie/lottie.dart';
+import '../widgets/payment/payment_success_dialog.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../models/job_card.dart';
@@ -16,6 +16,9 @@ import '../core/marketplace/job_kind.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/provider_rating_resolver.dart';
 import '../core/marketplace/provider_summary_builder.dart';
+import '../core/payment/mock_payment_completion_policy.dart';
+import '../core/payment/mock_payment_policy.dart';
+import '../core/payment/mock_payment_service.dart';
 import '../core/pricing/customer_offer_pricing.dart';
 import '../core/users/public_display_name.dart';
 import '../widgets/customer/customer_job_status_panel.dart';
@@ -29,7 +32,9 @@ import 'crm/crm_dashboard_data.dart';
 import 'crm/widgets/crm_dashboard_widgets.dart';
 import '../widgets/customer/customer_job_actions_bar.dart';
 import '../widgets/marketplace/job_status_chip.dart';
+import '../widgets/marketplace/job_workflow_media_gallery.dart';
 import 'contract_screen.dart';
+import 'payment_pending_screen.dart';
 
 /// Müşteri / admin iş detayı — teklifler ve iş akışı.
 ///
@@ -70,51 +75,13 @@ class JobDetailScreen extends ConsumerWidget {
   }
 
   void _showSuccessAnimation(BuildContext context) {
-    showDialog(
-      context: context,
-      barrierDismissible: true,
-      builder: (ctx) => Center(
-        child: Container(
-          padding: EdgeInsets.all(16.w),
-          decoration: BoxDecoration(
-            color: AppTheme.surfaceOlive,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppTheme.accentMustard.withOpacity(0.6)),
-          ),
-          width: 260,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Lottie.network(
-                'https://assets8.lottiefiles.com/packages/lf20_jbrw3hcz.json',
-                repeat: false,
-                width: 180,
-              ),
-              SizedBox(height: 12.h),
-              const Text(
-                "Başarıyla Tamamlandı",
-                style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold, fontSize: 18),
-              ),
-              SizedBox(height: 8.h),
-              Text(
-                "Ödeme onaylandı ve işlem tamamlandı.",
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppTheme.textCream.withOpacity(0.8)),
-              ),
-              SizedBox(height: 12.h),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text("Kapat", style: TextStyle(color: AppTheme.textCream)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    PaymentSuccessDialog.show(context);
   }
 
   Widget _buildJobDetail(BuildContext context, WidgetRef ref, JobCard job) {
-    final isPaid = job.paymentStatus == PaymentStatus.odemeAlindi;
+    final isPaid = job.paymentStatus == PaymentStatus.odemeAlindi ||
+        job.paymentStatus == PaymentStatus.mockPaid ||
+        job.paymentStatus == PaymentStatus.isTamamlandi;
     final locationText = JobAddressPrivacy.providerLocationLabel(
       job,
       viewerUid: ref.watch(currentUserModelProvider).value?.uid,
@@ -244,6 +211,40 @@ class JobDetailScreen extends ConsumerWidget {
             CustomerJobStatusPanel(job: job),
             SizedBox(height: 12.h),
             _buildPaymentStage(context, job),
+            if (job.workflow != null &&
+                (job.workflow!.beforeMedia.isNotEmpty ||
+                    job.workflow!.afterMedia.isNotEmpty)) ...[
+              SizedBox(height: 20.h),
+              _buildSectionTitle('İş kanıtları'),
+              SizedBox(height: 10.h),
+              JobWorkflowMediaGallery(job: job),
+            ],
+            if (MockPaymentPolicy.isAwaitingPayment(job)) ...[
+              SizedBox(height: 12.h),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    debugPrint('PAYMENT_FLOW_ROUTE_TO_PAYMENT_PENDING jobId=${job.id}');
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PaymentPendingScreen(jobId: job.id),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.accentMustard,
+                    foregroundColor: AppTheme.primaryOlive,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  child: const Text(
+                    'Ödeme Ekranına Git',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
 
             SizedBox(height: 16.h),
             Align(
@@ -261,6 +262,7 @@ class JobDetailScreen extends ConsumerWidget {
             ),
             _buildDiscoveryProposalSection(context, ref, job, isPaid),
             _buildPaymentActions(context, ref, job),
+            _MockPaymentSection(job: job),
 
             if (job.providerId != null && job.providerId!.isNotEmpty && isPaid) ...[
               SizedBox(height: 28.h),
@@ -388,31 +390,38 @@ class JobDetailScreen extends ConsumerWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: badgeColor.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              text,
-              style: TextStyle(
-                color: badgeColor,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: badgeColor.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    color: badgeColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-          SizedBox(width: 12.w),
-          Expanded(
-            child: Text(
-              desc,
-              style: TextStyle(
-                color: AppTheme.textCream.withValues(alpha: 0.78),
-                fontSize: 12,
-              ),
+          const SizedBox(height: 8),
+          Text(
+            desc,
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.78),
+              fontSize: 12,
+              height: 1.35,
             ),
           ),
         ],
@@ -442,6 +451,7 @@ class JobDetailScreen extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     if (job.paymentStage == PaymentStage.releaseable) {
+      final isMock = MockPaymentCompletionPolicy.isMockPaymentJob(job);
       return Row(
         children: [
           Expanded(
@@ -450,17 +460,25 @@ class JobDetailScreen extends ConsumerWidget {
                 try {
                   await ref.read(firestoreServiceProvider).releasePayment(job.id);
                   if (context.mounted) {
-                    showThemedSnackBar(context, "Ödeme ustaya aktarıldı.", type: FeedbackType.success);
+                    showThemedSnackBar(
+                      context,
+                      isMock ? 'Test ödemesi tamamlandı. İş kapatıldı.' : 'Ödeme ustaya aktarıldı.',
+                      type: FeedbackType.success,
+                    );
                     _showSuccessAnimation(context);
                   }
                 } catch (e) {
                   if (context.mounted) {
-                    showThemedSnackBar(context, "Ödeme serbest bırakılamadı: $e", type: FeedbackType.error);
+                    showThemedSnackBar(
+                      context,
+                      isMock ? 'İş tamamlanamadı: $e' : 'Ödeme serbest bırakılamadı: $e',
+                      type: FeedbackType.error,
+                    );
                   }
                 }
               },
               icon: const Icon(Icons.check_circle),
-              label: const Text("Ödemeyi Onayla"),
+              label: Text(isMock ? 'Test Ödemesini Tamamla' : 'Ödemeyi Onayla'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: colorScheme.primary,
                 foregroundColor: colorScheme.onPrimary,
@@ -551,7 +569,14 @@ class JobDetailScreen extends ConsumerWidget {
     final isOwner = currentUser?.uid == job.customerId;
 
     if (staff != null && staff.canAccessCrm) {
-      return _CrmAdminOffersSection(job: job);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _CrmAdminJobMetaSection(job: job),
+          SizedBox(height: 16.h),
+          _CrmAdminOffersSection(job: job),
+        ],
+      );
     }
 
     if (!isOwner) {
@@ -925,15 +950,37 @@ class _CustomerOffersSectionState extends ConsumerState<_CustomerOffersSection> 
                       return;
                     }
 
-                    await PaymentService.instance.tryStartCheckout(
-                      context,
-                      jobId: widget.job.id,
-                      amount: customerPricing.customerTotal,
-                      customerId: currentUserId,
-                      providerId: providerId,
-                      offerId: offerId.isEmpty ? null : offerId,
-                      purpose: 'offer_accept',
-                    );
+                    try {
+                      await ref.read(firestoreServiceProvider).acceptOffer(
+                            offerId: offerId,
+                            jobId: widget.job.id,
+                            providerId: providerId,
+                            paymentReceived: false,
+                          );
+                      if (!context.mounted) return;
+                      ref.invalidate(jobByIdProvider(widget.job.id));
+                      debugPrint(
+                        'PAYMENT_FLOW_ROUTE_TO_PAYMENT_PENDING jobId=${widget.job.id}',
+                      );
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PaymentPendingScreen(
+                            jobId: widget.job.id,
+                            acceptedOfferId: offerId,
+                            acceptedProviderId: providerId,
+                            customerTotal: customerPricing.customerTotal,
+                          ),
+                        ),
+                      );
+                    } catch (e) {
+                      if (!context.mounted) return;
+                      showThemedSnackBar(
+                        context,
+                        e.toString().replaceFirst('Exception: ', ''),
+                        type: FeedbackType.error,
+                      );
+                    }
                   },
                 );
               },
@@ -948,6 +995,198 @@ class _CustomerOffersSectionState extends ConsumerState<_CustomerOffersSection> 
           ),
         ),
       ],
+    );
+  }
+}
+
+class _MockPaymentSection extends ConsumerStatefulWidget {
+  const _MockPaymentSection({required this.job});
+
+  final JobCard job;
+
+  @override
+  ConsumerState<_MockPaymentSection> createState() => _MockPaymentSectionState();
+}
+
+class _MockPaymentSectionState extends ConsumerState<_MockPaymentSection> {
+  var _submitting = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final customer = ref.watch(currentUserModelProvider).value;
+    final staff = ref.watch(currentStaffProvider).valueOrNull;
+    final isOwner = customer?.uid == widget.job.customerId;
+    final visibility = MockPaymentPolicy.evaluateMockPaymentButton(
+      job: widget.job,
+      customer: customer,
+      staff: staff,
+      isOwner: isOwner,
+    );
+
+    if (!visibility.visible) {
+      if (MockPaymentPolicy.isAwaitingPayment(widget.job)) {
+        debugPrint('MOCK_PAYMENT_BUTTON_HIDDEN_REASON ${visibility.hiddenReason}');
+      }
+      return const SizedBox.shrink();
+    }
+
+    debugPrint('MOCK_PAYMENT_BUTTON_VISIBLE jobId=${widget.job.id}');
+
+    return Padding(
+      padding: EdgeInsets.only(top: 16.h),
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.all(16.w),
+        decoration: BoxDecoration(
+          color: AppTheme.accentMustard.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.55)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Test Ödeme Modu',
+              style: TextStyle(
+                color: AppTheme.textCream,
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+              ),
+            ),
+            SizedBox(height: 8.h),
+            const Text(
+              'Gerçek iyzico entegrasyonu olmadan iş akışını test etmek için kullanın.',
+              style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+            ),
+            SizedBox(height: 12.h),
+            ElevatedButton(
+              onPressed: _submitting
+                  ? null
+                  : () async {
+                      setState(() => _submitting = true);
+                      try {
+                        await MockPaymentService.instance.markMockPaymentReceived(
+                          jobId: widget.job.id,
+                        );
+                        if (!context.mounted) return;
+                        ref.invalidate(jobByIdProvider(widget.job.id));
+                        await PaymentSuccessDialog.show(context);
+                      } catch (e) {
+                        if (!context.mounted) return;
+                        showThemedSnackBar(
+                          context,
+                          e.toString().replaceFirst('Exception: ', ''),
+                          type: FeedbackType.error,
+                        );
+                      } finally {
+                        if (mounted) setState(() => _submitting = false);
+                      }
+                    },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.accentMustard,
+                foregroundColor: AppTheme.primaryOlive,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: _submitting
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text(
+                      'Test Ödemesini Başarılı Say',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CrmAdminJobMetaSection extends ConsumerWidget {
+  const _CrmAdminJobMetaSection({required this.job});
+
+  final JobCard job;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final providerId = job.acceptedProviderId ?? job.providerId;
+    final providerAsync = providerId == null || providerId.isEmpty
+        ? const AsyncValue<UserModel?>.data(null)
+        : ref.watch(userByIdProvider(providerId));
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(14.w),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Admin — İş Özeti',
+                  style: TextStyle(
+                    color: AppTheme.textCream,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+              if (job.isMockPayment || job.paymentStatus == PaymentStatus.mockPaid)
+                const CrmStatusChip(label: 'Test Ödemesi', color: Colors.orange),
+            ],
+          ),
+          SizedBox(height: 10.h),
+          Text(
+            'Durum: ${job.firestoreStatus} • Teklif: ${job.offerStatus}',
+            style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+          ),
+          Text(
+            'Ödeme: ${job.paymentStatus.name} • Sağlayıcı: ${job.paymentProvider ?? '—'}',
+            style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+          ),
+          if (job.isMockPayment || job.paymentStatus == PaymentStatus.mockPaid) ...[
+            Text(
+              'Serbest bırakma: ${job.paymentReleaseStatus ?? '—'} • '
+              'Payout: ${job.payoutStatus ?? '—'}',
+              style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+            ),
+          ],
+          Text(
+            'Kabul edilen teklif: ${job.acceptedOfferId ?? '—'}',
+            style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+          ),
+          providerAsync.when(
+            loading: () => const Text(
+              'Usta kilidi kontrol ediliyor...',
+              style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+            ),
+            error: (_, __) => Text(
+              'Usta: $providerId',
+              style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+            ),
+            data: (provider) => Text(
+              'Usta: ${provider?.displayName ?? providerId ?? '—'} • '
+              'Kilit: ${UserModel.parseBool(provider?.isLockedByActiveJob) == true ? 'aktif' : 'yok'} • '
+              'activeJobId: ${provider?.activeJobId ?? '—'}',
+              style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+            ),
+          ),
+          if (job.mockPaymentConfirmedAt != null)
+            Text(
+              'Mock ödeme: ${formatDateTime(job.mockPaymentConfirmedAt)}',
+              style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/jobs/job_display_formatter.dart';
+import '../../core/marketplace/offer_count_label.dart';
 import '../../core/jobs/job_media_display_item.dart';
 import '../../core/jobs/job_media_resolver.dart';
 import '../../core/marketplace/job_kind.dart';
@@ -155,6 +156,7 @@ class JobListingCard extends StatelessWidget {
             if (dateLabel != null) _chip(dateLabel),
             if (timeLabel != null) _chip(timeLabel),
             _chip(statusLabel),
+            _chip(OfferCountLabel.format(job.offerCount)),
             if (mediaCount > 0) _chip('$mediaCount foto/video'),
             if (JobKind.isEmergency(job)) _chip('Acil İş', urgent: true),
           ],

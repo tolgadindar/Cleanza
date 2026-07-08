@@ -40,6 +40,7 @@ const admin = __importStar(require("firebase-admin"));
 const event_catalog_1 = require("./event_catalog");
 const email_provider_1 = require("./email_provider");
 Object.defineProperty(exports, "sendEmailNotification", { enumerable: true, get: function () { return email_provider_1.sendEmailNotification; } });
+const notification_policy_1 = require("./notification_policy");
 const reminder_scheduler_1 = require("./reminder_scheduler");
 Object.defineProperty(exports, "cancelReminders", { enumerable: true, get: function () { return reminder_scheduler_1.cancelReminders; } });
 const notification_settings_defaults_1 = require("./notification_settings_defaults");
@@ -101,6 +102,10 @@ async function createNotificationForUser(userId, eventKey, payload, options) {
     console.log('NOTIFICATION_ENGINE_STARTED', { userId, eventKey });
     console.log('NOTIFICATION_EVENT_KEY', { eventKey });
     console.log('NOTIFICATION_TARGET_USER_ID', { userId });
+    if ((0, notification_policy_1.isEventSuppressed)(eventKey)) {
+        console.log('NOTIFICATION_SUPPRESSED_BY_POLICY', { userId, eventKey });
+        return null;
+    }
     await (0, notification_settings_defaults_1.ensureUserNotificationSettings)(userId);
     const userDoc = await db().collection('users').doc(userId).get();
     const user = userDoc.data() ?? {};
@@ -287,6 +292,10 @@ async function createNotificationForUser(userId, eventKey, payload, options) {
         channelResults,
     });
     if (!options?.skipReminderSchedule && !options?.reminderGroupId) {
+        if (eventKey === 'jobCreated' && payload.relatedJobId) {
+            // Job-created reminders suppressed — customer gets offerReceived instead.
+            return notificationRef.id;
+        }
         if (eventKey === 'offerReceived' && payload.relatedJobId && payload.relatedOfferId) {
             await (0, reminder_scheduler_1.scheduleOfferReceivedReminders)({
                 userId,
@@ -295,10 +304,7 @@ async function createNotificationForUser(userId, eventKey, payload, options) {
             }).catch((error) => console.error('scheduleOfferReceivedReminders failed', error));
         }
         if (eventKey === 'jobCreated' && payload.relatedJobId) {
-            await (0, reminder_scheduler_1.scheduleJobCreatedReminders)({
-                userId,
-                jobId: payload.relatedJobId,
-            }).catch((error) => console.error('scheduleJobCreatedReminders failed', error));
+            // Reminder spam removed for jobCreated.
         }
     }
     return notificationRef.id;

@@ -1,4 +1,6 @@
+import '../time/turkish_relative_time.dart';
 import '../../models/job_card.dart';
+import 'job_list_sorting.dart';
 import 'job_status_mapper.dart';
 
 /// Customer-side job listing window and filters (7-day active vs expired/history).
@@ -31,30 +33,16 @@ class CustomerJobMatcher {
   }
 
   static List<JobCard> filterActiveJobs(List<JobCard> jobs, {DateTime? now}) {
-    return jobs
-        .where((job) => isActiveJob(job, now: now))
-        .toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return JobListSorting.sortNewestFirst(
+      jobs.where((job) => isActiveJob(job, now: now)).toList(),
+    );
   }
 
   static List<JobCard> filterExpiredJobs(List<JobCard> jobs, {DateTime? now}) {
-    return jobs
-        .where((job) => isHistoryJob(job, now: now))
-        .toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return JobListSorting.sortNewestFirst(
+      jobs.where((job) => isHistoryJob(job, now: now)).toList(),
+    );
   }
 
-  static String formatTimeAgo(DateTime dateTime) {
-    final difference = DateTime.now().difference(dateTime);
-    if (difference.inDays > 0) {
-      return '${difference.inDays} gün önce';
-    }
-    if (difference.inHours > 0) {
-      return '${difference.inHours} saat önce';
-    }
-    if (difference.inMinutes > 0) {
-      return '${difference.inMinutes} dk önce';
-    }
-    return 'Az önce';
-  }
+  static String formatTimeAgo(DateTime dateTime) => TurkishRelativeTime.format(dateTime);
 }

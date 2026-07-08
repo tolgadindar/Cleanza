@@ -75,16 +75,18 @@ class CrmKpiCard extends StatelessWidget {
     required this.value,
     required this.icon,
     this.accentColor = AppTheme.accentMustard,
+    this.onTap,
   });
 
   final String label;
   final String value;
   final IconData icon;
   final Color accentColor;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final card = Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppTheme.surfaceOlive,
@@ -125,7 +127,19 @@ class CrmKpiCard extends StatelessWidget {
               ],
             ),
           ),
+          if (onTap != null)
+            Icon(Icons.chevron_right, color: accentColor.withValues(alpha: 0.7), size: 18),
         ],
+      ),
+    );
+
+    if (onTap == null) return card;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: card,
       ),
     );
   }
@@ -206,11 +220,7 @@ class CrmQueryErrorCard extends StatelessWidget {
   final VoidCallback? onRetry;
 
   String get _message {
-    final raw = error.toString();
-    if (raw.contains('permission-denied')) {
-      return 'Firestore erişimi reddedildi. Personel izinlerinizi kontrol edin.';
-    }
-    return 'Canlı veri akışı kesildi: $raw';
+    return 'Veriler yüklenemedi. Tekrar deneyin.';
   }
 
   @override

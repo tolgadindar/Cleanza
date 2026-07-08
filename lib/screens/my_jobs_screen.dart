@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../core/marketplace/customer_job_matcher.dart';
 import '../core/marketplace/emergency_job_ux.dart';
+import '../core/payment/mock_payment_policy.dart';
 import 'emergency_job_waiting_screen.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/auth_provider.dart';
@@ -11,6 +12,7 @@ import '../features/auth/controller/firestore_provider.dart';
 import '../widgets/customer/customer_job_listing_card.dart';
 import 'job_detail_screen.dart';
 import 'job_tracking_screen.dart';
+import 'payment_pending_screen.dart';
 
 class MyJobsScreen extends ConsumerStatefulWidget {
   const MyJobsScreen({super.key});
@@ -117,9 +119,14 @@ class _JobsTab extends ConsumerWidget {
                 return CustomerJobListingCard(
                   job: job,
                   onOpenDetail: () {
-                    final destination = EmergencyJobUx.isActiveEmergencyJob(job)
-                        ? EmergencyJobWaitingScreen(jobId: job.id)
-                        : JobDetailScreen(jobId: job.id);
+                    final Widget destination;
+                    if (MockPaymentPolicy.isAwaitingPayment(job)) {
+                      destination = PaymentPendingScreen(jobId: job.id);
+                    } else if (EmergencyJobUx.isActiveEmergencyJob(job)) {
+                      destination = EmergencyJobWaitingScreen(jobId: job.id);
+                    } else {
+                      destination = JobDetailScreen(jobId: job.id);
+                    }
                     Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => destination),

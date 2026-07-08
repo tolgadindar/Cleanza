@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/time/turkish_relative_time.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
 
@@ -19,13 +20,7 @@ class _JobTrackingScreenState extends ConsumerState<JobTrackingScreen> {
   static const Color kNavyBlue = Color(0xFF0F172A);
   GoogleMapController? _mapController;
 
-  String _timeAgo(DateTime time) {
-    final diff = DateTime.now().difference(time);
-    if (diff.inMinutes < 1) return 'Az önce';
-    if (diff.inMinutes < 60) return '${diff.inMinutes} dk önce';
-    if (diff.inHours < 24) return '${diff.inHours} saat önce';
-    return '${diff.inDays} gün önce';
-  }
+  String _timeAgo(DateTime time) => TurkishRelativeTime.format(time);
 
   LatLng _fallbackCenter() {
     return const LatLng(41.0082, 28.9784);

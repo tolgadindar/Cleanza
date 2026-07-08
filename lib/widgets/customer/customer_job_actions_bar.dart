@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/marketplace/job_action_policy.dart';
 import '../../core/marketplace/job_cancellation.dart';
 import '../../core/marketplace/job_status_mapper.dart';
+import '../../core/payment/mock_payment_completion_policy.dart';
+import '../../core/payment/mock_payment_policy.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../../features/auth/controller/firestore_provider.dart';
@@ -38,10 +40,23 @@ class CustomerJobActionsBar extends ConsumerWidget {
     final actions = JobActionPolicy.visibleActions(job, compact: compact);
     final showBanner =
         showPolicyBanner && JobActionPolicy.shouldShowLateStagePolicyBanner(job);
+    final awaitingOtp = JobActionPolicy.isAwaitingProviderOtp(job);
+    final showTestOtp = awaitingOtp &&
+        (MockPaymentPolicy.isLocalhostOrDebug() ||
+            MockPaymentCompletionPolicy.isMockPaymentJob(job));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (awaitingOtp) ...[
+          _PolicyBanner(
+            title: JobActionPolicy.awaitingProviderOtpTitle,
+            body: showTestOtp
+                ? '${JobActionPolicy.awaitingProviderOtpBody}\n\nTest onay kodu: ${MockPaymentCompletionPolicy.testOtpCode}'
+                : JobActionPolicy.awaitingProviderOtpBody,
+          ),
+          const SizedBox(height: 12),
+        ],
         if (showBanner) ...[
           _PolicyBanner(
             title: JobActionPolicy.inProgressBlockedTitle,
@@ -223,10 +238,17 @@ class CustomerJobActionsBar extends ConsumerWidget {
     if (status == JobStatusValue.completed &&
         job.paymentStage == PaymentStage.releaseable) {
       try {
-        await ref.read(firestoreServiceProvider).releasePayment(job.id);
+        if (MockPaymentCompletionPolicy.isMockPaymentJob(job)) {
+          await ref.read(firestoreServiceProvider).releasePayment(job.id);
+        } else {
+          await ref.read(firestoreServiceProvider).releasePayment(job.id);
+        }
         ref.invalidate(jobByIdProvider(job.id));
         if (!context.mounted) return;
-        showThemedSnackBar(context, 'Ödeme ustaya aktarıldı.', type: FeedbackType.success);
+        final message = MockPaymentCompletionPolicy.isMockPaymentJob(job)
+            ? 'Test ödemesi tamamlandı. İş kapatıldı.'
+            : 'Ödeme ustaya aktarıldı.';
+        showThemedSnackBar(context, message, type: FeedbackType.success);
         onCompleted?.call();
       } catch (e) {
         if (!context.mounted) return;
@@ -236,6 +258,40 @@ class CustomerJobActionsBar extends ConsumerWidget {
     }
 
     final isOtp = action == JobCustomerAction.confirmOtp;
+    String? otpInput;
+    if (isOtp && MockPaymentPolicy.isLocalhostOrDebug()) {
+      otpInput = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) {
+          final controller = TextEditingController(text: MockPaymentCompletionPolicy.testOtpCode);
+          return AlertDialog(
+            backgroundColor: AppTheme.surfaceOlive,
+            title: const Text('OTP Onayı', style: TextStyle(color: AppTheme.textCream)),
+            content: TextField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              style: const TextStyle(color: AppTheme.textCream),
+              decoration: const InputDecoration(
+                labelText: 'Test OTP (123456)',
+                labelStyle: TextStyle(color: AppTheme.secondaryGrey),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Vazgeç'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+                child: const Text('Onayla'),
+              ),
+            ],
+          );
+        },
+      );
+      if (otpInput == null || !context.mounted) return;
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -271,6 +327,7 @@ class CustomerJobActionsBar extends ConsumerWidget {
       await ref.read(firestoreServiceProvider).confirmJobOtp(
             jobId: job.id,
             customerId: customerId,
+            otpCode: otpInput,
           );
       ref.invalidate(jobByIdProvider(job.id));
       ref.invalidate(customerJobsProvider(customerId));

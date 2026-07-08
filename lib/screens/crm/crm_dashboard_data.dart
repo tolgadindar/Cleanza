@@ -1,43 +1,93 @@
+import '../../core/marketplace/job_list_sorting.dart';
 import '../../core/marketplace/job_status_mapper.dart';
+import '../../core/pricing/offer_pricing_snapshot.dart';
 import '../../models/job_card.dart';
 import '../../models/user_model.dart';
+import 'crm_section.dart';
 
 class CrmDashboardFilters {
   const CrmDashboardFilters({
     this.city = '',
     this.district = '',
+    this.neighborhood = '',
     this.category = '',
     this.status = '',
     this.search = '',
+    this.serviceType = '',
+    this.paymentStatus = '',
+    this.providerId = '',
+    this.customerId = '',
+    this.urgency = '',
+    this.showTestData = false,
+    this.dateFrom,
+    this.dateTo,
   });
 
   final String city;
   final String district;
+  final String neighborhood;
   final String category;
   final String status;
   final String search;
+  final String serviceType;
+  final String paymentStatus;
+  final String providerId;
+  final String customerId;
+  final String urgency;
+  final bool showTestData;
+  final DateTime? dateFrom;
+  final DateTime? dateTo;
 
   CrmDashboardFilters copyWith({
     String? city,
     String? district,
+    String? neighborhood,
     String? category,
     String? status,
     String? search,
+    String? serviceType,
+    String? paymentStatus,
+    String? providerId,
+    String? customerId,
+    String? urgency,
+    bool? showTestData,
+    DateTime? dateFrom,
+    DateTime? dateTo,
+    bool clearDateFrom = false,
+    bool clearDateTo = false,
   }) {
     return CrmDashboardFilters(
       city: city ?? this.city,
       district: district ?? this.district,
+      neighborhood: neighborhood ?? this.neighborhood,
       category: category ?? this.category,
       status: status ?? this.status,
       search: search ?? this.search,
+      serviceType: serviceType ?? this.serviceType,
+      paymentStatus: paymentStatus ?? this.paymentStatus,
+      providerId: providerId ?? this.providerId,
+      customerId: customerId ?? this.customerId,
+      urgency: urgency ?? this.urgency,
+      showTestData: showTestData ?? this.showTestData,
+      dateFrom: clearDateFrom ? null : (dateFrom ?? this.dateFrom),
+      dateTo: clearDateTo ? null : (dateTo ?? this.dateTo),
     );
   }
 
   bool get hasActiveFilters =>
       city.isNotEmpty ||
       district.isNotEmpty ||
+      neighborhood.isNotEmpty ||
       category.isNotEmpty ||
       status.isNotEmpty ||
+      serviceType.isNotEmpty ||
+      paymentStatus.isNotEmpty ||
+      providerId.isNotEmpty ||
+      customerId.isNotEmpty ||
+      urgency.isNotEmpty ||
+      showTestData ||
+      dateFrom != null ||
+      dateTo != null ||
       search.trim().isNotEmpty;
 }
 
@@ -133,12 +183,24 @@ List<UserModel> filterProviders(
   }).toList();
 }
 
+bool isTestJob(JobCard job) {
+  return job.isMockPayment ||
+      job.paymentProvider == 'mock' ||
+      job.paymentStatus == PaymentStatus.mockPaid;
+}
+
+List<JobCard> excludeTestJobs(List<JobCard> jobs, {required bool showTestData}) {
+  if (showTestData) return jobs;
+  return jobs.where((job) => !isTestJob(job)).toList();
+}
+
 List<JobCard> filterJobs(
   List<JobCard> jobs,
   CrmDashboardFilters filters, {
   Map<String, UserModel>? customersById,
 }) {
-  return jobs.where((job) {
+  final withoutTest = excludeTestJobs(jobs, showTestData: filters.showTestData);
+  return withoutTest.where((job) {
     if (filters.city.isNotEmpty &&
         (job.city ?? '').toLowerCase() != filters.city.toLowerCase()) {
       return false;
@@ -147,13 +209,52 @@ List<JobCard> filterJobs(
         (job.district ?? '').toLowerCase() != filters.district.toLowerCase()) {
       return false;
     }
+    if (filters.neighborhood.isNotEmpty &&
+        (job.neighborhood ?? '').toLowerCase() != filters.neighborhood.toLowerCase()) {
+      return false;
+    }
     if (filters.category.isNotEmpty &&
         job.category.toLowerCase() != filters.category.toLowerCase()) {
       return false;
     }
-    if (filters.status.isNotEmpty &&
-        job.status.name.toLowerCase() != filters.status.toLowerCase()) {
+    if (filters.serviceType.isNotEmpty &&
+        (job.serviceName ?? '').toLowerCase() != filters.serviceType.toLowerCase()) {
       return false;
+    }
+    if (filters.status.isNotEmpty) {
+      final normalized = JobStatusMapper.normalize(job.firestoreStatus);
+      if (normalized != filters.status && job.status.name != filters.status) {
+        return false;
+      }
+    }
+    if (filters.paymentStatus.isNotEmpty &&
+        job.paymentStatus.name.toLowerCase() != filters.paymentStatus.toLowerCase()) {
+      return false;
+    }
+    if (filters.providerId.isNotEmpty) {
+      final pid = job.acceptedProviderId ?? job.providerId ?? '';
+      if (pid != filters.providerId) return false;
+    }
+    if (filters.customerId.isNotEmpty && job.customerId != filters.customerId) {
+      return false;
+    }
+    if (filters.urgency.isNotEmpty) {
+      final urgent = job.isUrgent ? 'acil' : 'planli';
+      if (urgent != filters.urgency.toLowerCase()) return false;
+    }
+    if (filters.dateFrom != null && job.createdAt.isBefore(filters.dateFrom!)) {
+      return false;
+    }
+    if (filters.dateTo != null) {
+      final end = DateTime(
+        filters.dateTo!.year,
+        filters.dateTo!.month,
+        filters.dateTo!.day,
+        23,
+        59,
+        59,
+      );
+      if (job.createdAt.isAfter(end)) return false;
     }
     final customer = customersById?[job.customerId];
     return _matchesSearch(_jobSearchText(job, customer), filters.search);
@@ -466,6 +567,228 @@ List<String> collectCategories({
   }
   final sorted = values.toList()..sort();
   return sorted;
+}
+
+List<String> collectNeighborhoods({
+  required List<JobCard> jobs,
+  String cityFilter = '',
+  String districtFilter = '',
+}) {
+  final values = <String>{};
+  for (final job in jobs) {
+    if (cityFilter.isNotEmpty &&
+        (job.city ?? '').toLowerCase() != cityFilter.toLowerCase()) {
+      continue;
+    }
+    if (districtFilter.isNotEmpty &&
+        (job.district ?? '').toLowerCase() != districtFilter.toLowerCase()) {
+      continue;
+    }
+    if (job.neighborhood?.trim().isNotEmpty == true) {
+      values.add(job.neighborhood!.trim());
+    }
+  }
+  return values.toList()..sort();
+}
+
+List<JobCard> jobsForTab(List<JobCard> jobs, CrmJobsTabPreset tab) {
+  switch (tab) {
+    case CrmJobsTabPreset.all:
+      return jobs;
+    case CrmJobsTabPreset.newOpen:
+      return adminOpenJobs(jobs);
+    case CrmJobsTabPreset.waitingOffer:
+      return jobsWaitingForOffer(adminOpenJobs(jobs));
+    case CrmJobsTabPreset.hasOffers:
+      return jobsWithOffersReceived(jobs);
+    case CrmJobsTabPreset.paymentPending:
+      return jobsPaymentPending(jobs);
+    case CrmJobsTabPreset.active:
+      return jobsActiveWorkflow(jobs);
+    case CrmJobsTabPreset.otpPending:
+      return jobsOtpPending(jobs);
+    case CrmJobsTabPreset.completed:
+      return jobsCompleted(jobs);
+    case CrmJobsTabPreset.cancelledProblem:
+      return jobsCancelledOrProblematic(jobs);
+    case CrmJobsTabPreset.discovery:
+      return discoveryRequiredJobs(jobs);
+  }
+}
+
+List<JobCard> jobsPaymentPending(List<JobCard> jobs) {
+  return jobs.where((job) {
+    final status = JobStatusMapper.normalize(job.firestoreStatus);
+    return status == JobStatusValue.paymentPending ||
+        (status == JobStatusValue.offerAccepted &&
+            job.paymentStatus != PaymentStatus.odemeAlindi &&
+            job.paymentStatus != PaymentStatus.mockPaid);
+  }).toList();
+}
+
+List<JobCard> jobsOtpPending(List<JobCard> jobs) {
+  return jobs.where((job) {
+    final status = JobStatusMapper.normalize(job.firestoreStatus);
+    return status == JobStatusValue.otpPending ||
+        status == JobStatusValue.workCompleted;
+  }).toList();
+}
+
+List<JobCard> jobsCompleted(List<JobCard> jobs) {
+  return jobs.where((job) {
+    return JobStatusMapper.normalize(job.firestoreStatus) == JobStatusValue.completed;
+  }).toList();
+}
+
+List<JobCard> jobsCancelledOrProblematic(List<JobCard> jobs) {
+  return jobs.where((job) {
+    final status = JobStatusMapper.normalize(job.firestoreStatus);
+    return status == JobStatusValue.cancelled ||
+        status == JobStatusValue.disputed ||
+        job.riskTags.isNotEmpty;
+  }).toList();
+}
+
+List<JobCard> jobsActiveWorkflow(List<JobCard> jobs) {
+  return jobs.where((job) {
+    if (JobStatusMapper.isTerminal(job.firestoreStatus, job: job)) return false;
+    final status = JobStatusMapper.normalize(job.firestoreStatus);
+    if (status == JobStatusValue.completed ||
+        status == JobStatusValue.cancelled ||
+        status == JobStatusValue.expired) {
+      return false;
+    }
+    return JobStatusMapper.isAcceptedOrLater(job.firestoreStatus, job: job) &&
+        status != JobStatusValue.otpPending;
+  }).toList();
+}
+
+int countNewJobsToday(List<JobCard> jobs) {
+  final now = DateTime.now();
+  return jobs.where((job) {
+    final created = job.createdAt;
+    return created.year == now.year &&
+        created.month == now.month &&
+        created.day == now.day;
+  }).length;
+}
+
+int countPaymentPending(List<JobCard> jobs) => jobsPaymentPending(jobs).length;
+
+int countOtpPending(List<JobCard> jobs) => jobsOtpPending(jobs).length;
+
+int countCompletedJobs(List<JobCard> jobs) => jobsCompleted(jobs).length;
+
+List<JobCard> sortJobsForAdminList(List<JobCard> jobs, {CrmJobsTabPreset? tab}) {
+  final copy = List<JobCard>.from(jobs);
+  if (tab == CrmJobsTabPreset.completed) {
+    copy.sort((a, b) {
+      final aTime = a.updatedAt ?? a.createdAt;
+      final bTime = b.updatedAt ?? b.createdAt;
+      return bTime.compareTo(aTime);
+    });
+    return copy;
+  }
+  if (tab == CrmJobsTabPreset.active) {
+    copy.sort((a, b) {
+      final aTime = a.updatedAt ?? a.createdAt;
+      final bTime = b.updatedAt ?? b.createdAt;
+      return bTime.compareTo(aTime);
+    });
+    return copy;
+  }
+  return JobListSorting.sortNewestFirst(copy);
+}
+
+class CrmAccountingSnapshot {
+  const CrmAccountingSnapshot({
+    this.todayCustomerTotal = 0,
+    this.todayPlatformFeeNet = 0,
+    this.todayProviderPayoutPending = 0,
+    this.completedTodayCount = 0,
+  });
+
+  final double todayCustomerTotal;
+  final double todayPlatformFeeNet;
+  final double todayProviderPayoutPending;
+  final int completedTodayCount;
+}
+
+CrmAccountingSnapshot computeAccountingSnapshot({
+  required List<JobCard> jobs,
+  required List<Map<String, dynamic>> offers,
+  bool includeTestData = false,
+}) {
+  final now = DateTime.now();
+  final offersByJob = groupOffersByJobId(offers);
+  var customerTotal = 0.0;
+  var platformFeeNet = 0.0;
+  var providerPayoutPending = 0.0;
+  var completedToday = 0;
+
+  for (final job in jobs) {
+    if (!includeTestData && isTestJob(job)) continue;
+    final status = JobStatusMapper.normalize(job.firestoreStatus);
+    if (status != JobStatusValue.completed) {
+      if (JobStatusMapper.isAcceptedOrLater(job.firestoreStatus, job: job) &&
+          job.payoutStatus != 'mock_completed' &&
+          job.payoutStatus != 'payout_paid') {
+        final jobOffers = offersByJob[job.id] ?? [];
+        Map<String, dynamic>? accepted;
+        for (final offer in jobOffers) {
+          if (offer['status'] == 'accepted') {
+            accepted = offer;
+            break;
+          }
+        }
+        accepted ??= jobOffers.isNotEmpty ? jobOffers.first : null;
+        if (accepted != null) {
+          final snap = OfferPricingSnapshot.fromOfferMap(accepted);
+          providerPayoutPending += snap.providerPayoutAmount;
+        }
+      }
+      continue;
+    }
+
+    final completedAt = job.updatedAt ?? job.createdAt;
+    final isToday = completedAt.year == now.year &&
+        completedAt.month == now.month &&
+        completedAt.day == now.day;
+    if (!isToday) continue;
+
+    completedToday++;
+    final jobOffers = offersByJob[job.id] ?? [];
+    Map<String, dynamic>? acceptedOffer;
+    for (final offer in jobOffers) {
+      if (offer['status'] == 'accepted') {
+        acceptedOffer = offer;
+        break;
+      }
+    }
+    acceptedOffer ??= jobOffers.isNotEmpty ? jobOffers.first : null;
+    if (acceptedOffer == null) continue;
+
+    final snap = OfferPricingSnapshot.fromOfferMap(acceptedOffer);
+    customerTotal += snap.customerTotal;
+    platformFeeNet += snap.platformFeeNet;
+  }
+
+  return CrmAccountingSnapshot(
+    todayCustomerTotal: customerTotal,
+    todayPlatformFeeNet: platformFeeNet,
+    todayProviderPayoutPending: providerPayoutPending,
+    completedTodayCount: completedToday,
+  );
+}
+
+String formatMoneyTry(double value) {
+  if (value <= 0) return '0 ₺';
+  return '${value.toStringAsFixed(0)} ₺';
+}
+
+String shortJobId(String id) {
+  if (id.length <= 8) return id;
+  return id.substring(0, 8);
 }
 
 String formatDateTime(DateTime? value) {

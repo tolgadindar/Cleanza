@@ -2,16 +2,16 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
-import '../models/user_model.dart';
-import 'chat_detail_screen.dart';
 import '../core/jobs/job_display_formatter.dart';
 import '../core/auth/dashboard_access.dart';
 import '../core/pricing/customer_offer_pricing.dart';
+import '../core/marketplace/provider_offer_display.dart';
+import '../core/marketplace/provider_home_routing.dart';
 import '../core/theme/app_theme.dart';
+import 'provider_job_detail_screen.dart';
 
 class ProviderOffersScreen extends ConsumerWidget {
   const ProviderOffersScreen({super.key});
@@ -34,170 +34,173 @@ class _ProviderOffersBody extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
+    final routeState = ref.watch(providerHomeRouteProvider);
     final offersAsync = ref.watch(providerOffersProvider(access.userId!));
+    final providerUid = access.userId!;
+    final lockedToJobId = access.profile?.activeJobId;
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
       appBar: AppBar(
-        title: const Text("Tekliflerim", style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Tekliflerim',
+          style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: AppTheme.backgroundOlive,
         elevation: 0,
         centerTitle: false,
         automaticallyImplyLeading: false,
       ),
-      body: offersAsync.when(
-        data: (offers) {
-          if (offers.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: EdgeInsets.all(40.w),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.inbox_outlined, size: 60, color: AppTheme.textCream),
-                    SizedBox(height: 16),
-                    Text(
-                      "Henüz teklif bulunmuyor",
-                      style: TextStyle(color: AppTheme.textCream, fontSize: 16),
+      body: Column(
+        children: [
+          if (routeState.decision == ProviderHomeRouteDecision.missingActiveJob)
+            ProviderHomeRoutingDebugPanel(routeState: routeState),
+          Expanded(
+            child: offersAsync.when(
+              data: (offers) {
+                if (offers.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(40.w),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.inbox_outlined, size: 60, color: AppTheme.textCream),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Henüz teklif bulunmuyor',
+                            style: TextStyle(color: AppTheme.textCream, fontSize: 16),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Teklifleriniz burada görünecek',
+                            style: TextStyle(color: AppTheme.textCream, fontSize: 12),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
                     ),
-                    SizedBox(height: 8),
-                    Text(
-                      "Teklifleriniz burada görünecek",
-                      style: TextStyle(color: AppTheme.textCream, fontSize: 12),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          return Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppTheme.primaryOlive, AppTheme.backgroundOlive],
-              ),
-            ),
-            child: ListView.builder(
-              padding: EdgeInsets.all(16.w),
-              itemCount: offers.length,
-              itemBuilder: (context, index) {
-                final offer = offers[index];
-                final jobId = offer['jobId'] as String?;
-                if (jobId == null || jobId.isEmpty) {
-                  return const SizedBox.shrink();
+                  );
                 }
-                
-                final status = offer['status'] as String? ?? 'pending';
-                final providerPricing = ProviderOfferPricing.fromOfferMap(offer);
-                final note = offer['note'] as String?;
-                final createdAt = offer['createdAt'] as Timestamp?;
-                
-                // İş bilgilerini çek
-                final jobAsync = ref.watch(jobByIdProvider(jobId));
-                
-                return jobAsync.when(
-                  data: (job) {
-                    if (job == null) {
-                      return const SizedBox.shrink();
-                    }
-                    
-                    // Müşteri bilgilerini çek
-                    final customerAsync = ref.watch(userByIdProvider(job.customerId));
-                    
-                    return customerAsync.when(
-                      data: (customer) => _buildExpandableOfferCard(
-                        context,
-                        ref,
-                        offer,
-                        job,
-                        customer,
-                        status,
-                        providerPricing.providerAmount,
-                        note,
-                        createdAt,
-                        providerUid: access.userId!,
-                      ),
-                      loading: () => const ListTile(
-                        leading: CircularProgressIndicator(color: AppTheme.textCream),
-                        title: Text('Yükleniyor...', style: TextStyle(color: AppTheme.textCream)),
-                      ),
-                      error: (_, __) => const ListTile(
-                        leading: Icon(Icons.error, color: AppTheme.accentMustard),
-                        title: Text('Müşteri bilgisi alınamadı', style: TextStyle(color: AppTheme.textCream)),
-                      ),
-                    );
-                  },
-                  loading: () => const ListTile(
-                    leading: CircularProgressIndicator(color: AppTheme.textCream),
-                    title: Text('İş bilgisi yükleniyor...', style: TextStyle(color: AppTheme.textCream)),
+
+                return Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [AppTheme.primaryOlive, AppTheme.backgroundOlive],
+                    ),
                   ),
-                  error: (_, __) => const ListTile(
-                    leading: Icon(Icons.error, color: AppTheme.accentMustard),
-                    title: Text('İş bilgisi alınamadı', style: TextStyle(color: AppTheme.textCream)),
+                  child: ListView.builder(
+                    padding: EdgeInsets.all(16.w),
+                    itemCount: offers.length,
+                    itemBuilder: (context, index) {
+                      final offer = offers[index];
+                      final jobId = offer['jobId'] as String?;
+                      if (jobId == null || jobId.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+
+                      final status = offer['status'] as String? ?? 'pending';
+                      final providerPricing = ProviderOfferPricing.fromOfferMap(offer);
+                      final note = offer['note'] as String?;
+                      final createdAt = offer['createdAt'] as Timestamp?;
+                      final jobAsync = ref.watch(jobByIdProvider(jobId));
+
+                      return jobAsync.when(
+                        data: (job) {
+                          if (job == null) {
+                            return const ListTile(
+                              leading: Icon(Icons.error, color: AppTheme.accentMustard),
+                              title: Text(
+                                'İş bilgisi alınamadı',
+                                style: TextStyle(color: AppTheme.textCream),
+                              ),
+                            );
+                          }
+
+                          return _buildExpandableOfferCard(
+                            context,
+                            offer,
+                            job,
+                            status,
+                            providerPricing.providerAmount,
+                            note,
+                            createdAt,
+                            providerUid: providerUid,
+                            lockedToJobId: lockedToJobId,
+                          );
+                        },
+                        loading: () => const ListTile(
+                          leading: CircularProgressIndicator(color: AppTheme.textCream),
+                          title: Text(
+                            'İş bilgisi yükleniyor...',
+                            style: TextStyle(color: AppTheme.textCream),
+                          ),
+                        ),
+                        error: (_, __) => const ListTile(
+                          leading: Icon(Icons.error, color: AppTheme.accentMustard),
+                          title: Text(
+                            'İş bilgisi alınamadı',
+                            style: TextStyle(color: AppTheme.textCream),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 );
               },
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: AppTheme.textCream),
+              ),
+              error: (err, _) => Center(
+                child: Text(
+                  'Teklifler yüklenemedi: $err',
+                  style: const TextStyle(color: AppTheme.textCream),
+                ),
+              ),
             ),
-          );
-        },
-        loading: () => Center(child: CircularProgressIndicator(color: AppTheme.textCream)),
-        error: (err, stack) => Center(
-          child: Text('Teklifler yüklenemedi: $err', style: const TextStyle(color: AppTheme.textCream)),
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildExpandableOfferCard(
     BuildContext context,
-    WidgetRef ref,
     Map<String, dynamic> offer,
     JobCard job,
-    UserModel? customer,
     String status,
     num providerAmount,
     String? note,
     Timestamp? createdAt, {
     required String providerUid,
+    String? lockedToJobId,
   }) {
-    Color statusColor;
-    IconData statusIcon;
-    String statusText;
-
-    switch (status) {
-      case "accepted":
-        statusColor = Colors.green;
-        statusIcon = Icons.check_circle;
-        statusText = "Onaylandı";
-        break;
-      case "rejected":
-        statusColor = Colors.red;
-        statusIcon = Icons.cancel;
-        statusText = "Reddedildi";
-        break;
-      case "cancelled":
-        statusColor = Colors.grey;
-        statusIcon = Icons.remove_circle;
-        statusText = "İptal Edildi";
-        break;
-      case "completed":
-        statusColor = Colors.blue;
-        statusIcon = Icons.task_alt;
-        statusText = "Tamamlandı";
-        break;
-      default: // pending
-        statusColor = Colors.orange;
-        statusIcon = Icons.access_time_filled;
-        statusText = "Bekliyor";
-    }
+    final cardStatus = ProviderOfferDisplay.resolveCardStatus(
+      offerStatus: status,
+      job: job,
+      providerId: providerUid,
+      providerLockedToJob: lockedToJobId == job.id,
+    );
+    final statusColor = Color(cardStatus.colorArgb);
 
     String dateText = '';
     if (createdAt != null) {
       final date = createdAt.toDate();
       dateText = '${date.day}/${date.month}/${date.year}';
+    }
+
+    void openActiveJob() {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ProviderJobDetailScreen(
+            jobId: job.id,
+            activeJobMode: cardStatus.opensActiveJob,
+          ),
+        ),
+      );
     }
 
     return Card(
@@ -209,7 +212,7 @@ class _ProviderOffersBody extends ConsumerWidget {
         side: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.35)),
       ),
       child: ExpansionTile(
-        tilePadding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         shape: const Border(),
         leading: Container(
           padding: EdgeInsets.all(10.w),
@@ -221,34 +224,43 @@ class _ProviderOffersBody extends ConsumerWidget {
         ),
         title: Text(
           job.title,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.textCream),
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+            color: AppTheme.textCream,
+          ),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(height: 4.h),
             Text(
-              "Teklifiniz: ₺${providerAmount.toStringAsFixed(2)}",
-              style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
+              'Teklifiniz: ₺${providerAmount.toStringAsFixed(2)}',
+              style: const TextStyle(
+                color: AppTheme.textCream,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             SizedBox(height: 4.h),
             Row(
               children: [
-                Icon(statusIcon, size: 12, color: statusColor),
-                SizedBox(width: 4.w),
-                Text(
-                  statusText,
-                  style: TextStyle(
-                    color: statusColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
+                Icon(Icons.circle, size: 10, color: statusColor),
+                SizedBox(width: 6.w),
+                Expanded(
+                  child: Text(
+                    cardStatus.label,
+                    style: TextStyle(
+                      color: statusColor,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-                SizedBox(width: 8.w),
-                Text(
-                  "• $dateText",
-                  style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
-                ),
+                if (dateText.isNotEmpty)
+                  Text(
+                    dateText,
+                    style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+                  ),
               ],
             ),
           ],
@@ -269,19 +281,26 @@ class _ProviderOffersBody extends ConsumerWidget {
                 children: [
                   _buildDetailRow(
                     Icons.person,
-                    "Müşteri",
-                    customer?.abbreviatedPublicName ?? job.customerPublicName ?? job.customerName ?? 'Bilinmiyor',
+                    'Müşteri',
+                    ProviderOfferDisplay.customerLabel(job),
                   ),
                   SizedBox(height: 8.h),
                   _buildDetailRow(
                     Icons.location_on,
-                    "Konum",
+                    'Konum',
                     JobDisplayFormatter.formatLocationSummary(job, viewerUid: providerUid),
                   ),
                   SizedBox(height: 8.h),
-                  Divider(color: AppTheme.secondaryGrey.withOpacity(0.4)),
+                  const Divider(color: AppTheme.secondaryGrey),
                   SizedBox(height: 8.h),
-                  const Text("İş Açıklaması:", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppTheme.textCream)),
+                  const Text(
+                    'İş Açıklaması:',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                      color: AppTheme.textCream,
+                    ),
+                  ),
                   SizedBox(height: 4.h),
                   Text(
                     job.description,
@@ -289,39 +308,37 @@ class _ProviderOffersBody extends ConsumerWidget {
                   ),
                   if (note != null && note.isNotEmpty) ...[
                     SizedBox(height: 8.h),
-                    Divider(color: AppTheme.secondaryGrey.withOpacity(0.4)),
+                    const Divider(color: AppTheme.secondaryGrey),
                     SizedBox(height: 8.h),
-                    const Text("Teklif Notu:", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppTheme.textCream)),
+                    const Text(
+                      'Teklif Notu:',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        color: AppTheme.textCream,
+                      ),
+                    ),
                     SizedBox(height: 4.h),
                     Text(
                       note,
                       style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
                     ),
                   ],
-                  if (status == "accepted") ...[
+                  if (cardStatus.opensActiveJob) ...[
                     SizedBox(height: 16.h),
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
-                        onPressed: () {
-                          if (customer != null) {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => ChatDetailScreen(
-                                  receiverId: customer.uid,
-                                  receiverName: customer.abbreviatedPublicName,
-                                  jobId: job.id,
-                                ),
-                              ),
-                            );
-                          }
-                        },
-                        icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                        label: const Text("Müşteriyle İletişime Geç"),
+                        onPressed: openActiveJob,
+                        icon: const Icon(Icons.work_outline, size: 18),
+                        label: Text(
+                          cardStatus.isAccepted
+                              ? 'Aktif İşe Git'
+                              : 'İş Detayına Git',
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.accentMustard,
-                          foregroundColor: AppTheme.textCream,
+                          foregroundColor: AppTheme.backgroundOlive,
                         ),
                       ),
                     ),
@@ -340,11 +357,15 @@ class _ProviderOffersBody extends ConsumerWidget {
       children: [
         Icon(icon, size: 16, color: AppTheme.accentMustard),
         SizedBox(width: 8.w),
-        Text("$label: ", style: const TextStyle(color: AppTheme.textCream, fontSize: 13)),
+        Text('$label: ', style: const TextStyle(color: AppTheme.textCream, fontSize: 13)),
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppTheme.textCream),
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+              color: AppTheme.textCream,
+            ),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),

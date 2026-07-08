@@ -7,10 +7,10 @@ class AddressVisibilityPolicy {
   AddressVisibilityPolicy._();
 
   static const providerLockedAddressText =
-      'Adres, teklif kabul edildikten sonra açılır.';
+      'Adres, ödeme tamamlandıktan sonra açılır.';
 
   static const providerLockedPhoneText =
-      'Telefon, teklif kabul edildikten sonra açılır.';
+      'Telefon, ödeme tamamlandıktan sonra açılır.';
 
   static const providerLockedMessage = providerLockedAddressText;
 
@@ -19,8 +19,8 @@ class AddressVisibilityPolicy {
   static const providerLockedPhonePlaceholder = providerLockedPhoneText;
 
   static const _customerCardUnlockStatuses = {
+    JobStatusValue.paymentReceived,
     JobStatusValue.offerAccepted,
-    JobStatusValue.paymentPending,
     JobStatusValue.providerOnTheWay,
     JobStatusValue.workStarted,
     JobStatusValue.workCompleted,
@@ -82,9 +82,10 @@ class AddressVisibilityPolicy {
 
   static bool canProviderSeeCustomerCard(JobCard job, String? viewerUid) {
     if (!isAcceptedProvider(job, viewerUid)) return false;
-    if (_isPaymentSuccessful(job)) return true;
-    final status = JobStatusMapper.resolveStatus(job);
-    return _customerCardUnlockStatuses.contains(status);
+    if (!_isPaymentSuccessful(job)) return false;
+    final status = JobStatusMapper.normalize(job.firestoreStatus);
+    return _customerCardUnlockStatuses.contains(status) ||
+        status == JobStatusValue.paymentReceived;
   }
 
   static bool canViewFullAddress(
@@ -98,9 +99,11 @@ class AddressVisibilityPolicy {
 
   static bool _isPaymentSuccessful(JobCard job) {
     switch (job.paymentStatus) {
+      case PaymentStatus.mockPaid:
       case PaymentStatus.odemeAlindi:
       case PaymentStatus.isTamamlandi:
         return true;
+      case PaymentStatus.pending:
       case PaymentStatus.odemeAlinmadi:
         return false;
     }

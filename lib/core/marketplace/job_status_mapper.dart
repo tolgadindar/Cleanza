@@ -13,6 +13,7 @@ class JobStatusValue {
   static const waitingOffers = 'waiting_offers';
   static const offerReceived = 'offer_received';
   static const paymentPending = 'payment_pending';
+  static const paymentReceived = 'payment_received';
   static const offerAccepted = 'offer_accepted';
   static const providerOnTheWay = 'provider_on_the_way';
   static const workStarted = 'work_started';
@@ -41,6 +42,7 @@ class JobStatusValue {
     otpPending,
   };
   static const postPaymentActive = {
+    paymentReceived,
     offerAccepted,
     providerOnTheWay,
     workStarted,
@@ -100,6 +102,9 @@ class JobStatusMapper {
         return JobStatusValue.offerReceived;
       case 'payment_pending':
         return JobStatusValue.paymentPending;
+      case 'payment_received':
+      case 'paid':
+        return JobStatusValue.paymentReceived;
       case 'offer_accepted':
       case 'active':
         return JobStatusValue.offerAccepted;
@@ -160,6 +165,8 @@ class JobStatusMapper {
         return 'Teklif Geldi';
       case JobStatusValue.paymentPending:
         return 'Ödeme Bekliyor';
+      case JobStatusValue.paymentReceived:
+        return 'Ödeme Alındı';
       case JobStatusValue.offerAccepted:
         return 'Teklif Onaylandı';
       case JobStatusValue.providerOnTheWay:
@@ -255,7 +262,10 @@ class JobStatusMapper {
       return false;
     }
     if (job.offerStatus == JobOfferStatus.closed) return false;
-    if (job.offerStatus == JobOfferStatus.offerAccepted) return false;
+    if (job.offerStatus == JobOfferStatus.offerAccepted ||
+        job.offerStatus == JobOfferStatus.accepted) {
+      return false;
+    }
     if (job.offerStatus == JobOfferStatus.lockedUntilDiscovery &&
         status != JobStatusValue.discoveryRequired) {
       return false;
@@ -335,7 +345,12 @@ class JobStatusMapper {
         JobStatusValue.cancelled,
       },
       JobStatusValue.paymentPending: {
+        JobStatusValue.paymentReceived,
         JobStatusValue.offerAccepted,
+        JobStatusValue.cancelled,
+      },
+      JobStatusValue.paymentReceived: {
+        JobStatusValue.providerOnTheWay,
         JobStatusValue.cancelled,
       },
       JobStatusValue.offerAccepted: {
@@ -354,6 +369,7 @@ class JobStatusMapper {
   static String? providerActionTargetStatus(String? currentStatus, {JobCard? job}) {
     final current = job != null ? resolveStatus(job) : normalize(currentStatus);
     switch (current) {
+      case JobStatusValue.paymentReceived:
       case JobStatusValue.offerAccepted:
         return JobStatusValue.providerOnTheWay;
       case JobStatusValue.providerOnTheWay:

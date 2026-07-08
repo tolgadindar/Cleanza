@@ -34,6 +34,8 @@ import '../utils/feedback_utils.dart';
 import '../features/discovery/presentation/discovery_wizard_screen.dart'; // YENİ MODÜL IMPORTU
 import '../core/routing/staff_routing.dart';
 import '../core/marketplace/emergency_job_ux.dart';
+import '../core/marketplace/job_status_mapper.dart';
+import '../core/payment/mock_payment_policy.dart';
 import '../core/search/customer_home_search.dart';
 import '../core/marketplace/category_availability_service.dart';
 import '../features/customer/category_availability_provider.dart';
@@ -162,10 +164,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
       final jobsAsync = ref.watch(customerJobsProvider(currentUser.uid));
       pendingPaymentCount = jobsAsync.when(
-        data: (jobs) => jobs.where((job) => 
-          job.status == JobStatus.active &&
-          job.paymentStatus == PaymentStatus.odemeAlinmadi
-        ).length,
+        data: (jobs) => jobs.where((job) {
+          final status = JobStatusMapper.normalize(job.firestoreStatus);
+          return status == JobStatusValue.paymentPending &&
+              (job.paymentStatus == PaymentStatus.pending ||
+                  job.paymentStatus == PaymentStatus.odemeAlinmadi);
+        }).length,
         loading: () => 0,
         error: (_, __) => 0,
       );
@@ -279,10 +283,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (currentUser != null) {
       final jobsAsync = ref.watch(customerJobsProvider(currentUser.uid));
       pendingPaymentCount = jobsAsync.when(
-        data: (jobs) => jobs.where((job) => 
-          job.status == JobStatus.active &&
-          job.paymentStatus == PaymentStatus.odemeAlinmadi
-        ).length,
+        data: (jobs) => jobs.where((job) {
+          final status = JobStatusMapper.normalize(job.firestoreStatus);
+          return status == JobStatusValue.paymentPending &&
+              (job.paymentStatus == PaymentStatus.pending ||
+                  job.paymentStatus == PaymentStatus.odemeAlinmadi);
+        }).length,
         loading: () => 0,
         error: (_, __) => 0,
       );

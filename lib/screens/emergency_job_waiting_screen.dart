@@ -9,11 +9,12 @@ import '../core/marketplace/job_status_mapper.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
+import '../utils/feedback_utils.dart';
 import '../widgets/customer/customer_job_actions_bar.dart';
 import '../widgets/customer/incoming_provider_offer_card.dart';
 import '../widgets/marketplace/emergency_badge.dart';
 import '../widgets/marketplace/job_status_chip.dart';
-import 'job_detail_screen.dart';
+import 'payment_pending_screen.dart';
 
 class EmergencyJobWaitingScreen extends ConsumerWidget {
   const EmergencyJobWaitingScreen({
@@ -189,13 +190,38 @@ class _WaitingBody extends ConsumerWidget {
                     note: offer['note'] as String?,
                     status: status,
                     onAccept: status == 'pending'
-                        ? () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => JobDetailScreen(jobId: job.id),
-                              ),
-                            );
+                        ? () async {
+                            final offerId = offer['id'] as String? ?? '';
+                            final providerId = offer['providerId'] as String? ?? '';
+                            if (offerId.isEmpty || providerId.isEmpty) return;
+                            try {
+                              await ref.read(firestoreServiceProvider).acceptOffer(
+                                    offerId: offerId,
+                                    jobId: job.id,
+                                    providerId: providerId,
+                                  );
+                              if (!context.mounted) return;
+                              ref.invalidate(jobByIdProvider(job.id));
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => PaymentPendingScreen(
+                                    jobId: job.id,
+                                    acceptedOfferId: offerId,
+                                    acceptedProviderId: providerId,
+                                    customerTotal:
+                                        CustomerOfferPricing.fromOfferMap(offer).customerTotal,
+                                  ),
+                                ),
+                              );
+                            } catch (e) {
+                              if (!context.mounted) return;
+                              showThemedSnackBar(
+                                context,
+                                e.toString().replaceFirst('Exception: ', ''),
+                                type: FeedbackType.error,
+                              );
+                            }
                           }
                         : () {},
                   );

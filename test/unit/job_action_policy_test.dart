@@ -63,16 +63,16 @@ void main() {
       );
     });
 
-    test('otp pending shows confirm and complete actions', () {
+    test('otp pending is provider-driven: customer only waits', () {
       final job = _job(status: JobStatusValue.otpPending);
-      expect(JobActionPolicy.canConfirmOtp(job), isTrue);
+      expect(JobActionPolicy.isAwaitingProviderOtp(job), isTrue);
       expect(
         JobActionPolicy.visibleActions(job),
-        contains(JobCustomerAction.confirmOtp),
+        isNot(contains(JobCustomerAction.confirmOtp)),
       );
       expect(
         JobActionPolicy.visibleActions(job),
-        contains(JobCustomerAction.completeJob),
+        isNot(contains(JobCustomerAction.completeJob)),
       );
     });
 

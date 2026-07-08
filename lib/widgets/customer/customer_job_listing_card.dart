@@ -4,6 +4,7 @@ import '../../core/jobs/job_display_formatter.dart';
 import '../../core/jobs/job_media_display_item.dart';
 import '../../core/jobs/job_media_resolver.dart';
 import '../../core/marketplace/customer_job_matcher.dart';
+import '../../core/marketplace/offer_count_label.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/job_card.dart';
 import '../marketplace/job_status_chip.dart';
@@ -101,6 +102,15 @@ class CustomerJobListingCard extends StatelessWidget {
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      OfferCountLabel.format(job.offerCount),
+                      style: TextStyle(
+                        color: AppTheme.accentMustard.withValues(alpha: 0.9),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(

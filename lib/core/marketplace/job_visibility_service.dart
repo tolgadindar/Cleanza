@@ -8,6 +8,7 @@ import 'discovery_requirement_service.dart';
 import 'job_kind.dart';
 import 'job_status_mapper.dart';
 import 'provider_job_match_helpers.dart';
+import 'job_list_sorting.dart';
 import 'provider_permission_resolver.dart';
 
 class JobVisibilityResult {
@@ -169,7 +170,7 @@ class JobVisibilityService {
         );
       }
     }
-    visible.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    visible.sort(JobListSorting.compareByNewest);
     debugPrint('PROVIDER_OPEN_JOBS_VISIBLE_COUNT count=${visible.length}');
     return visible;
   }

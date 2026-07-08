@@ -12,7 +12,10 @@ import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
 import '../models/user_model.dart';
 import '../core/theme/app_theme.dart';
+import '../core/marketplace/provider_home_routing.dart';
+import '../core/marketplace/job_list_sorting.dart';
 import '../core/marketplace/provider_job_matcher.dart';
+import '../core/time/turkish_relative_time.dart';
 import '../widgets/provider/job_listing_card.dart';
 import '../widgets/provider/provider_empty_state_card.dart';
 import '../widgets/provider/provider_permission_grid.dart';
@@ -53,21 +56,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     });
   }
   
-  // Zaman formatı helper
-  String _getTimeAgo(DateTime dateTime) {
-    final now = DateTime.now();
-    final difference = now.difference(dateTime);
-    
-    if (difference.inDays > 0) {
-      return '${difference.inDays} gün önce';
-    } else if (difference.inHours > 0) {
-      return '${difference.inHours} saat önce';
-    } else if (difference.inMinutes > 0) {
-      return '${difference.inMinutes} dk önce';
-    } else {
-      return 'Az önce';
-    }
-  }
+  String _getTimeAgo(DateTime dateTime) => TurkishRelativeTime.format(dateTime);
   
   // Filtreleme mantığı (Firebase'den gelen veriler için)
   List<JobCard> _applyUiFilter(List<JobCard> jobs, UserModel? currentUser) {
@@ -103,7 +92,11 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
       provider: provider,
       rawJobs: rawJobs,
     );
-    return _applyUiFilter(matched, provider);
+    final filtered = _applyUiFilter(matched, provider);
+    if (_selectedFilter == 'Acil') {
+      return JobListSorting.sortUrgentThenNewest(filtered);
+    }
+    return JobListSorting.sortNewestFirst(filtered);
   }
 
 
@@ -117,9 +110,54 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final access = ref.watch(providerDashboardAccessProvider);
+    final routeState = ref.watch(providerHomeRouteProvider);
     final userModel = access.profile;
+
     if (userModel != null && userModel.shouldShowProviderPendingScreen) {
       return _buildPendingReviewScreen(context, userModel);
+    }
+
+    if (routeState.decision == ProviderHomeRouteDecision.loading) {
+      return const Scaffold(
+        backgroundColor: AppTheme.backgroundOlive,
+        body: Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
+      );
+    }
+
+    if (routeState.decision == ProviderHomeRouteDecision.missingActiveJob) {
+      return Scaffold(
+        backgroundColor: _panelBg,
+        appBar: AppBar(
+          backgroundColor: _cardBg,
+          foregroundColor: AppTheme.textCream,
+          title: const Text('Aktif İş'),
+        ),
+        body: Column(
+          children: [
+            ProviderHomeRoutingDebugPanel(routeState: routeState),
+            Expanded(
+              child: Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24.w),
+                  child: Text(
+                    'Aktif iş kaydı bulunamadı. Lütfen destek ile iletişime geçin.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppTheme.textCream, fontSize: 16),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (routeState.decision == ProviderHomeRouteDecision.activeJob &&
+        routeState.activeJobId != null) {
+      return ProviderJobDetailScreen(
+        jobId: routeState.activeJobId!,
+        activeJobMode: true,
+      );
     }
 
     final unreadCount = access.canRunQueries
@@ -139,10 +177,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
         ),
         actions: [
           const NotificationBellButton(),
-          IconButton(
-            tooltip: 'Çıkış Yap',
+          TextButton.icon(
             onPressed: () => AuthSessionService.confirmSignOut(context: context, ref: ref),
-            icon: const Icon(Icons.logout),
+            icon: const Icon(Icons.logout, size: 20),
+            label: const Text('Çıkış Yap'),
           ),
         ],
       ),
@@ -210,6 +248,18 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
   Widget _buildJobFeed(WidgetRef ref) {
     final access = ref.watch(providerDashboardAccessProvider);
     final provider = access.profile;
+    if (ProviderHomeRouting.shouldBlockOpenJobs(provider)) {
+      return Center(
+        child: Padding(
+          padding: EdgeInsets.all(24.w),
+          child: Text(
+            'Aktif işiniz var. Diğer ilanlar kilit süresince gizlendi.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85)),
+          ),
+        ),
+      );
+    }
     final pendingJobsAsync = ref.watch(pendingJobsProvider);
 
     if (access.isLoading) {
@@ -435,18 +485,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
 
               String timeText = '';
               if (lastMessageTime != null) {
-                final time = lastMessageTime.toDate();
-                final now = DateTime.now();
-                final difference = now.difference(time);
-                if (difference.inDays > 0) {
-                  timeText = '${difference.inDays} gün önce';
-                } else if (difference.inHours > 0) {
-                  timeText = '${difference.inHours} saat önce';
-                } else if (difference.inMinutes > 0) {
-                  timeText = '${difference.inMinutes} dk önce';
-                } else {
-                  timeText = 'Az önce';
-                }
+                timeText = TurkishRelativeTime.format(lastMessageTime.toDate());
               }
 
               return ListTile(

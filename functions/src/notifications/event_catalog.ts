@@ -18,7 +18,7 @@ export const EVENT_COPY: Record<NotificationEventKey, EventCopy> = {
   },
   offerReceived: {
     title: 'Yeni teklif aldınız',
-    body: 'İş talebinize yeni bir teklif geldi. Teklifi inceleyerek uygun ustayı seçebilirsiniz.',
+    body: 'İş talebinize yeni teklif geldi. Teklifleri inceleyip ustanızı seçin.',
     emailSubject: 'Cleanza | Yeni teklif aldınız',
     smsBody:
       'Cleanza: İş talebinize yeni teklif geldi. Uygun ustayı kaçırmadan teklifinizi inceleyin.',
@@ -30,7 +30,7 @@ export const EVENT_COPY: Record<NotificationEventKey, EventCopy> = {
     emailSubject: 'Cleanza | Teklifiniz kabul edildi',
     smsBody:
       'Cleanza: Teklifiniz kabul edildi. İş detaylarını kontrol ederek müşteriye zamanında dönüş yapın.',
-    actionRoute: '/job_detail',
+    actionRoute: '/provider_job_detail',
   },
   messageReceived: {
     title: 'Yeni mesajınız var',
@@ -38,10 +38,9 @@ export const EVENT_COPY: Record<NotificationEventKey, EventCopy> = {
     actionRoute: '/chat_detail',
   },
   paymentStatus: {
-    title: 'Ödeme durumu güncellendi',
-    body: 'Ödeme durumunuz güncellendi.',
-    emailSubject: 'Cleanza | Ödeme durumu güncellendi',
-    smsBody: 'Cleanza: Ödeme durumunuz güncellendi. Detaylar için uygulamayı açın.',
+    title: 'Ödeme alındı',
+    body: 'Ödeme tamamlandı. İş akışına devam edebilirsiniz.',
+    emailSubject: 'Cleanza | Ödeme alındı',
     actionRoute: '/job_detail',
   },
   providerApplicationStatus: {

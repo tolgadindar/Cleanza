@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -5,9 +7,11 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../utils/feedback_utils.dart';
+import '../../../widgets/media/captured_media_preview_sheet.dart';
 import '../models/job_media_models.dart';
 import '../services/job_media_limits.dart';
 
+/// Job creation media — live camera capture only (no gallery).
 class IntakeMediaStep extends StatefulWidget {
   const IntakeMediaStep({
     super.key,
@@ -48,7 +52,11 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
     }
   }
 
-  Future<PendingJobMedia?> _fromXFile(XFile file, {required bool isVideo}) async {
+  Future<PendingJobMedia?> _fromCapture({
+    required XFile file,
+    required bool isVideo,
+    required DateTime capturedAt,
+  }) async {
     final bytes = await file.readAsBytes();
     final name = file.name.trim().isNotEmpty
         ? file.name
@@ -61,6 +69,8 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
       bytes: bytes,
       xFile: file,
       knownByteSize: bytes.length,
+      capturedAt: capturedAt,
+      workflowStage: 'job_create',
     );
 
     final validation = await JobMediaLimits.validateFiles([media]);
@@ -81,7 +91,7 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
       if (mounted) {
         showThemedSnackBar(
           context,
-          'En fazla ${JobMediaLimits.maxFiles} fotoğraf veya video yükleyebilirsin.',
+          'En fazla ${JobMediaLimits.maxFiles} fotoğraf veya video ekleyebilirsin.',
           type: FeedbackType.warning,
         );
       }
@@ -92,12 +102,12 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
     await _refreshValidation(notifyParent: true);
   }
 
-  Future<void> _addPhotosFromGallery() async {
+  Future<void> _capture({required bool isVideo}) async {
     if (_isPicking) return;
     if (widget.media.length >= JobMediaLimits.maxFiles) {
       showThemedSnackBar(
         context,
-        'En fazla ${JobMediaLimits.maxFiles} fotoğraf veya video yükleyebilirsin.',
+        'En fazla ${JobMediaLimits.maxFiles} fotoğraf veya video ekleyebilirsin.',
         type: FeedbackType.warning,
       );
       return;
@@ -105,80 +115,40 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
 
     setState(() => _isPicking = true);
     try {
-      final remaining = JobMediaLimits.maxFiles - widget.media.length;
-      final files = await _picker.pickMultiImage(
-        imageQuality: JobMediaLimits.imageQuality,
-        maxWidth: JobMediaLimits.maxImageWidth.toDouble(),
-      );
-      if (files.isEmpty) return;
+      final capturedAt = DateTime.now();
+      final file = isVideo
+          ? await _picker.pickVideo(source: ImageSource.camera)
+          : await _picker.pickImage(
+              source: ImageSource.camera,
+              imageQuality: JobMediaLimits.imageQuality,
+              maxWidth: JobMediaLimits.maxImageWidth.toDouble(),
+            );
+      if (file == null || !mounted) return;
 
-      final additions = <PendingJobMedia>[];
-      for (final file in files.take(remaining)) {
-        final media = await _fromXFile(file, isVideo: false);
-        if (media != null) additions.add(media);
-      }
-      await _appendMedia(additions);
-    } catch (e) {
-      debugPrint('[IntakeMediaStep] photo pick failed: $e');
-    } finally {
-      if (mounted) setState(() => _isPicking = false);
-    }
-  }
-
-  Future<void> _addVideo() async {
-    if (_isPicking) return;
-    if (widget.media.length >= JobMediaLimits.maxFiles) {
-      showThemedSnackBar(
+      final bytes = await file.readAsBytes();
+      final confirmed = await CapturedMediaPreviewSheet.show(
         context,
-        'En fazla ${JobMediaLimits.maxFiles} fotoğraf veya video yükleyebilirsin.',
-        type: FeedbackType.warning,
+        bytes: bytes,
+        isVideo: isVideo,
+        fileName: file.name,
       );
-      return;
-    }
+      if (confirmed != true || !mounted) return;
 
-    setState(() => _isPicking = true);
-    try {
-      final file = await _picker.pickVideo(source: ImageSource.gallery);
-      if (file == null) return;
-      final media = await _fromXFile(file, isVideo: true);
+      final media = await _fromCapture(file: file, isVideo: isVideo, capturedAt: capturedAt);
       if (media != null) {
         await _appendMedia([media]);
       }
     } catch (e) {
-      debugPrint('[IntakeMediaStep] video pick failed: $e');
-    } finally {
-      if (mounted) setState(() => _isPicking = false);
-    }
-  }
-
-  Future<void> _capturePhoto() async {
-    if (_isPicking || kIsWeb) {
-      await _addPhotosFromGallery();
-      return;
-    }
-    if (widget.media.length >= JobMediaLimits.maxFiles) {
-      showThemedSnackBar(
-        context,
-        'En fazla ${JobMediaLimits.maxFiles} fotoğraf veya video yükleyebilirsin.',
-        type: FeedbackType.warning,
-      );
-      return;
-    }
-
-    setState(() => _isPicking = true);
-    try {
-      final file = await _picker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: JobMediaLimits.imageQuality,
-        maxWidth: JobMediaLimits.maxImageWidth.toDouble(),
-      );
-      if (file == null) return;
-      final media = await _fromXFile(file, isVideo: false);
-      if (media != null) {
-        await _appendMedia([media]);
+      debugPrint('[IntakeMediaStep] camera capture failed: $e');
+      if (mounted) {
+        showThemedSnackBar(
+          context,
+          kIsWeb
+              ? 'Bu adım için canlı kamera erişimi gerekiyor.'
+              : 'Kamera açılamadı. Lütfen izin verin ve tekrar deneyin.',
+          type: FeedbackType.error,
+        );
       }
-    } catch (e) {
-      debugPrint('[IntakeMediaStep] camera pick failed: $e');
     } finally {
       if (mounted) setState(() => _isPicking = false);
     }
@@ -227,19 +197,14 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
           runSpacing: 8,
           children: [
             _UploadButton(
-              icon: Icons.photo_outlined,
-              label: 'Fotoğraf Yükle',
-              onTap: _isPicking ? null : _addPhotosFromGallery,
+              icon: Icons.photo_camera_outlined,
+              label: 'Fotoğraf çek',
+              onTap: _isPicking ? null : () => _capture(isVideo: false),
             ),
             _UploadButton(
               icon: Icons.videocam_outlined,
-              label: 'Video Yükle',
-              onTap: _isPicking ? null : _addVideo,
-            ),
-            _UploadButton(
-              icon: Icons.camera_alt_outlined,
-              label: kIsWeb ? 'Dosya Seç' : 'Kameradan Çek',
-              onTap: _isPicking ? null : _capturePhoto,
+              label: 'Video çek',
+              onTap: _isPicking ? null : () => _capture(isVideo: true),
             ),
           ],
         ),
@@ -283,7 +248,7 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
               border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
             ),
             child: Text(
-              'Henüz medya eklenmedi. En az 1 fotoğraf veya video zorunludur.',
+              'Henüz medya eklenmedi. Canlı kamera ile en az 1 fotoğraf veya video zorunludur.',
               style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.8), height: 1.4),
             ),
           )

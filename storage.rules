@@ -7,9 +7,103 @@ service firebase.storage {
         && firestore.get(/databases/(default)/documents/staff/$(request.auth.uid)).data.isActive == true;
     }
 
+    function jobData(jobId) {
+      return firestore.get(/databases/(default)/documents/jobs/$(jobId)).data;
+    }
+
+    function providerData(providerId) {
+      return firestore.get(/databases/(default)/documents/providers/$(providerId)).data;
+    }
+
     function isImageOrVideo() {
       return request.resource.contentType.matches('image/.*')
         || request.resource.contentType.matches('video/.*');
+    }
+
+    function isAllowedWorkflowContentType() {
+      return request.resource.contentType in [
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'video/mp4',
+        'video/quicktime',
+        'video/webm'
+      ];
+    }
+
+    function isWithinWorkflowSizeLimit() {
+      return (request.resource.contentType.matches('image/.*')
+          && request.resource.size <= 15 * 1024 * 1024)
+        || (request.resource.contentType.matches('video/.*')
+          && request.resource.size <= 150 * 1024 * 1024);
+    }
+
+    function isWorkflowStep(step) {
+      return step in ['before', 'during', 'after'];
+    }
+
+    function isPaymentSuccessfulForJob(job) {
+      return job.paymentStatus in [
+        'paid',
+        'mock_paid',
+        'odemeAlindi',
+        'isTamamlandi',
+        'authorized',
+        'succeeded'
+      ];
+    }
+
+    function isActiveWorkflowJobStatus(job) {
+      return job.status in [
+        'payment_received',
+        'provider_on_the_way',
+        'provider_arrived',
+        'before_media_required',
+        'in_progress',
+        'after_media_required',
+        'otp_pending',
+        'work_started',
+        'offer_accepted',
+        'active'
+      ];
+    }
+
+    function canReadWorkflowMedia(jobId) {
+      let job = jobData(jobId);
+      return request.auth != null && (
+        isActiveStaff()
+        || job.customerId == request.auth.uid
+        || (
+          request.auth.uid == job.acceptedProviderId
+          && isPaymentSuccessfulForJob(job)
+        )
+      );
+    }
+
+    function canProviderUploadWorkflowMedia(jobId, providerId) {
+      let job = jobData(jobId);
+      let providerLocked = firestore.exists(/databases/(default)/documents/providers/$(providerId))
+        && providerData(providerId).activeJobId == jobId
+        && providerData(providerId).isLockedByActiveJob == true;
+      let userLocked = firestore.exists(/databases/(default)/documents/users/$(providerId))
+        && firestore.get(/databases/(default)/documents/users/$(providerId)).data.activeJobId == jobId
+        && firestore.get(/databases/(default)/documents/users/$(providerId)).data.isLockedByActiveJob == true;
+      return request.auth != null
+        && request.auth.uid == providerId
+        && job.acceptedProviderId == providerId
+        && (providerLocked || userLocked)
+        && isPaymentSuccessfulForJob(job)
+        && isActiveWorkflowJobStatus(job);
+    }
+
+    // Provider workflow proof media (before / during / after)
+    match /jobs/{jobId}/workflow/{step}/{providerId}/{fileName} {
+      allow read: if canReadWorkflowMedia(jobId);
+      allow create: if canProviderUploadWorkflowMedia(jobId, providerId)
+        && isWorkflowStep(step)
+        && isAllowedWorkflowContentType()
+        && isWithinWorkflowSizeLimit();
+      allow update, delete: if false;
     }
 
     // Customer job intake media (upload before or after job doc exists)

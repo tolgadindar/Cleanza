@@ -33,6 +33,20 @@ export default function JobDetailPage() {
   const job = jobQuery.data;
   const offers = offersQuery.data || [];
 
+  const fmtTs = (value: any): string => {
+    if (!value) return '—';
+    try {
+      if (value.toDate) return dayjs(value.toDate()).format('DD.MM.YYYY HH:mm');
+      if (value instanceof Date) return dayjs(value).format('DD.MM.YYYY HH:mm');
+      if (value.seconds) return dayjs(value.seconds * 1000).format('DD.MM.YYYY HH:mm');
+    } catch {
+      return '—';
+    }
+    return '—';
+  };
+  const yesNo = (value?: boolean) =>
+    value === true ? <Tag color="green">Evet</Tag> : <Tag>Hayır</Tag>;
+
   const customerQuery = useQuery({
     queryKey: ['users', job?.customerId],
     queryFn: () => fetchUser(job!.customerId!),
@@ -101,6 +115,46 @@ export default function JobDetailPage() {
                 </Descriptions.Item>
                 <Descriptions.Item label="E-posta">{customerQuery.data?.email || '—'}</Descriptions.Item>
                 <Descriptions.Item label="Telefon">{customerQuery.data?.phoneNumber || '—'}</Descriptions.Item>
+              </Descriptions>
+            </Card>
+          </Col>
+
+          <Col xs={24}>
+            <Card loading={jobQuery.isLoading} title="OTP / Tamamlanma durumu">
+              <Descriptions bordered column={2} size="small">
+                <Descriptions.Item label="OTP gerekli">
+                  {yesNo(job?.workflow?.otpRequired)}
+                </Descriptions.Item>
+                <Descriptions.Item label="OTP onaylandı">
+                  {yesNo(job?.workflow?.otpConfirmed)}
+                </Descriptions.Item>
+                <Descriptions.Item label="OTP beklemeye alındı">
+                  {fmtTs(job?.workflow?.otpPendingAt)}
+                </Descriptions.Item>
+                <Descriptions.Item label="Müşteri OTP onay zamanı">
+                  {fmtTs(job?.workflow?.customerOtpConfirmedAt)}
+                </Descriptions.Item>
+                <Descriptions.Item label="Usta tamamladı">
+                  {fmtTs(job?.workflow?.providerCompletedAt)}
+                </Descriptions.Item>
+                <Descriptions.Item label="Tamamlanma zamanı">
+                  {fmtTs(job?.workflow?.completedAt ?? (job as any)?.completedAt)}
+                </Descriptions.Item>
+                <Descriptions.Item label="Atanan usta UID">
+                  {job?.acceptedProviderId || job?.providerId || '—'}
+                </Descriptions.Item>
+                <Descriptions.Item label="Usta kilidi">
+                  {(providerQuery.data as any)?.isLockedByActiveJob === true ? (
+                    <Tag color="orange">
+                      Kilitli
+                      {(providerQuery.data as any)?.activeJobId
+                        ? ` (${(providerQuery.data as any).activeJobId})`
+                        : ''}
+                    </Tag>
+                  ) : (
+                    <Tag color="green">Serbest</Tag>
+                  )}
+                </Descriptions.Item>
               </Descriptions>
             </Card>
           </Col>

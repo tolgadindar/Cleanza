@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.onPaymentStatusUpdated = exports.onUserProviderStatusUpdated = exports.onMessageCreated = exports.onJobStatusUpdated = exports.onOfferCreated = exports.onJobCreated = exports.sendNotificationToSegment = exports.sendNotificationToUser = exports.syncAdminClaims = exports.pricingStatsManual = exports.pricingStatsCron = exports.checkCustomerServiceAvailability = exports.createCustomerJobRequest = exports.createTestLoginToken = exports.checkSimpleTestAccountsHealth = exports.checkTestAccountsHealth = exports.verifyTestAccounts = exports.seedTestAccounts = exports.seedSimpleTestAccounts = exports.sendTestEmailNotification = exports.repairAllUserNotificationSettings = exports.processNotificationReminders = exports.cancelNotificationReminders = exports.dispatchNotification = exports.createInAppNotification = exports.retrieveIyzicoPaymentStatus = exports.iyzicoPaymentCallback = exports.createIyzicoCheckoutSession = exports.approvePayment = exports.verifyPayment = exports.initializePayment = exports.createSubMerchant = void 0;
+exports.onPaymentStatusUpdated = exports.onUserProviderStatusUpdated = exports.onMessageCreated = exports.onJobStatusUpdated = exports.onOfferCreated = exports.onJobCreated = exports.sendNotificationToSegment = exports.sendNotificationToUser = exports.syncAdminClaims = exports.pricingStatsManual = exports.pricingStatsCron = exports.confirmJobOtp = exports.completeMockJobPayment = exports.markMockPaymentReceived = exports.acceptOfferForJob = exports.checkCustomerServiceAvailability = exports.createCustomerJobRequest = exports.createTestLoginToken = exports.checkSimpleTestAccountsHealth = exports.checkTestAccountsHealth = exports.verifyTestAccounts = exports.seedTestAccounts = exports.seedSimpleTestAccounts = exports.sendTestEmailNotification = exports.repairAllUserNotificationSettings = exports.processNotificationReminders = exports.cancelNotificationReminders = exports.dispatchNotification = exports.createInAppNotification = exports.retrieveIyzicoPaymentStatus = exports.iyzicoPaymentCallback = exports.createIyzicoCheckoutSession = exports.approvePayment = exports.verifyPayment = exports.initializePayment = exports.createSubMerchant = void 0;
 const admin = __importStar(require("firebase-admin"));
 const scheduler_1 = require("firebase-functions/v2/scheduler");
 const https_1 = require("firebase-functions/v2/https");
@@ -73,6 +73,14 @@ const create_customer_job_request_1 = require("./marketplace/create_customer_job
 Object.defineProperty(exports, "createCustomerJobRequest", { enumerable: true, get: function () { return create_customer_job_request_1.createCustomerJobRequest; } });
 const check_customer_service_availability_callable_1 = require("./marketplace/check_customer_service_availability_callable");
 Object.defineProperty(exports, "checkCustomerServiceAvailability", { enumerable: true, get: function () { return check_customer_service_availability_callable_1.checkCustomerServiceAvailability; } });
+const accept_offer_for_job_1 = require("./marketplace/accept_offer_for_job");
+Object.defineProperty(exports, "acceptOfferForJob", { enumerable: true, get: function () { return accept_offer_for_job_1.acceptOfferForJob; } });
+const mark_mock_payment_received_1 = require("./payments/mark_mock_payment_received");
+Object.defineProperty(exports, "markMockPaymentReceived", { enumerable: true, get: function () { return mark_mock_payment_received_1.markMockPaymentReceived; } });
+const complete_mock_job_payment_1 = require("./payments/complete_mock_job_payment");
+Object.defineProperty(exports, "completeMockJobPayment", { enumerable: true, get: function () { return complete_mock_job_payment_1.completeMockJobPayment; } });
+const confirm_job_otp_1 = require("./payments/confirm_job_otp");
+Object.defineProperty(exports, "confirmJobOtp", { enumerable: true, get: function () { return confirm_job_otp_1.confirmJobOtp; } });
 admin.initializeApp();
 const db = admin.firestore();
 const messaging = admin.messaging();
@@ -286,12 +294,7 @@ exports.onJobCreated = (0, firestore_1.onDocumentCreated)({ document: 'jobs/{job
     if (!job)
         return;
     const customerId = job.customerId ?? job.userId;
-    if (customerId) {
-        await (0, notification_triggers_helpers_1.notifyJobCreated)({
-            customerId,
-            jobId: event.params.jobId,
-        }).catch((error) => console.error('notifyJobCreated failed', error));
-    }
+    // Customer "iş oluşturuldu" in-app notification suppressed — see notification_policy.
     const category = job.category;
     const city = job.city;
     let query = db
@@ -310,7 +313,7 @@ exports.onJobCreated = (0, firestore_1.onDocumentCreated)({ document: 'jobs/{job
             continue;
         if (provider.city && city && provider.city !== city)
             continue;
-        notifications.push(sendPushNotification(token, 'Yeni İş İlanı! 🔔', `${job.title || category} - ${city || 'Konum belirtilmedi'}`, { type: 'new_job', jobId: event.params.jobId }));
+        notifications.push(sendPushNotification(token, 'Yeni İş İlanı', 'Size uygun yeni iş var. Detayları inceleyin.', { type: 'new_job', jobId: event.params.jobId }));
     }
     await Promise.all(notifications);
     console.log(`Sent ${notifications.length} notifications for new job ${event.params.jobId}`);
@@ -356,13 +359,33 @@ exports.onJobStatusUpdated = (0, firestore_1.onDocumentUpdated)({ document: 'job
     if (before.status !== after.status) {
         const newStatus = after.status;
         const customerId = after.customerId;
-        const providerId = after.providerId;
-        if (customerId) {
-            await (0, notification_triggers_helpers_1.notifyJobStatusChanged)({ userId: customerId, jobId }).catch((error) => console.error('notifyJobStatusChanged customer failed', error));
+        const providerId = after.acceptedProviderId ?? after.providerId;
+        // Provider clicked "İşi Bitirdim": arm the OTP gate server-side so the
+        // test code and audit timestamps are authoritative (not client-forgeable).
+        if (newStatus === 'otp_pending' && before.status !== 'otp_pending') {
+            const isMock = after.isMockPayment === true ||
+                String(after.paymentStatus ?? '') === 'mock_paid' ||
+                String(after.paymentProvider ?? '') === 'mock';
+            const existingWorkflow = after.workflow ?? {};
+            const serverTs = admin.firestore.FieldValue.serverTimestamp();
+            const workflowPayload = {
+                ...existingWorkflow,
+                otpRequired: true,
+                otpConfirmed: false,
+                otpPendingAt: existingWorkflow.otpPendingAt ?? serverTs,
+                providerCompletedAt: existingWorkflow.providerCompletedAt ?? serverTs,
+            };
+            if (isMock) {
+                workflowPayload.testOtp = existingWorkflow.testOtp ?? '123456';
+            }
+            await event.data?.after.ref
+                .set({
+                workflow: workflowPayload,
+                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            }, { merge: true })
+                .catch((error) => console.error('OTP_STATE_ARM_FAILED', { jobId, error }));
         }
-        if (providerId) {
-            await (0, notification_triggers_helpers_1.notifyJobStatusChanged)({ userId: providerId, jobId }).catch((error) => console.error('notifyJobStatusChanged provider failed', error));
-        }
+        // Generic jobStatusChanged spam suppressed — dedicated events handle key transitions.
         if (providerId &&
             (after.offerStatus === 'offerAccepted' || newStatus === 'offerAccepted') &&
             before.offerStatus !== after.offerStatus) {

@@ -8,7 +8,11 @@ import '../../../services/emergency_request_service.dart';
 import '../../../models/job_card.dart';
 import '../../../models/user_model.dart';
 import '../../../models/message_model.dart';
+import '../../../core/crm/admin_audit_service.dart';
+import '../../../models/crm_task_model.dart';
+import '../../../models/admin_audit_log_model.dart';
 import '../../../models/review_model.dart';
+import '../../../services/crm_admin_service.dart';
 
 // Firestore Service Provider (singleton)
 final firestoreServiceProvider = Provider<FirestoreService>((ref) {
@@ -317,4 +321,68 @@ final providerCompletedJobsCountProvider = FutureProvider.family<int, String>((r
   logProviderDashboardQueryStarted('providerCompletedJobsCount', providerId);
   final firestoreService = ref.watch(firestoreServiceProvider);
   return firestoreService.getProviderCompletedJobsCount(providerId);
+});
+
+final crmAdminServiceProvider = Provider<CrmAdminService>((ref) {
+  return CrmAdminService();
+});
+
+final adminAuditServiceProvider = Provider<AdminAuditService>((ref) {
+  return AdminAuditService();
+});
+
+final crmTasksProvider = StreamProvider<List<CrmTaskModel>>((ref) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (staff == null || !staff.canAccessCrm) {
+    return const Stream.empty();
+  }
+  final service = ref.watch(crmAdminServiceProvider);
+  if (staff.isAdminRole || staff.permissions.canAssignTasks) {
+    return service.watchTasks();
+  }
+  return service.watchTasks(assignedAgentId: staff.uid);
+});
+
+final crmAuditLogsProvider = StreamProvider<List<AdminAuditLogEntry>>((ref) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (staff == null || !staff.isAdminRole) {
+    return const Stream.empty();
+  }
+  return ref.watch(adminAuditServiceProvider).watchRecent(limit: 150);
+});
+
+final crmServiceLocationsProvider = StreamProvider<List<ServiceLocationEntry>>((ref) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (staff == null || !staff.canAccessCrm) {
+    return const Stream.empty();
+  }
+  return ref.watch(crmAdminServiceProvider).watchServiceLocations();
+});
+
+final crmStaffDirectoryProvider = StreamProvider<List<StaffModel>>((ref) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (staff == null || !staff.isAdminRole) {
+    return const Stream.empty();
+  }
+  return ref.watch(crmAdminServiceProvider).watchStaffDirectory();
+});
+
+final jobAuditLogsProvider =
+    StreamProvider.family<List<AdminAuditLogEntry>, String>((ref, jobId) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (staff == null || !staff.canAccessCrm) {
+    return const Stream.empty();
+  }
+  return ref
+      .watch(adminAuditServiceProvider)
+      .watchForEntity(entityType: 'job', entityId: jobId);
+});
+
+final jobTaskLogsProvider =
+    StreamProvider.family<List<Map<String, dynamic>>, String>((ref, jobId) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (staff == null || !staff.canAccessCrm) {
+    return const Stream.empty();
+  }
+  return ref.watch(crmAdminServiceProvider).watchJobTaskLogs(jobId);
 });

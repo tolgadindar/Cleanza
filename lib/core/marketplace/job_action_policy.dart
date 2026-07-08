@@ -1,3 +1,4 @@
+import '../../core/payment/mock_payment_completion_policy.dart';
 import '../../models/job_card.dart';
 import 'job_status_mapper.dart';
 
@@ -38,6 +39,10 @@ class JobActionPolicy {
       'İşi tamamladığınızda süreç kapanır ve geçmişe taşınır.';
   static const completeDialogConfirm = 'Evet, Tamamla';
 
+  static const awaitingProviderOtpTitle = 'Onay kodu bekleniyor';
+  static const awaitingProviderOtpBody =
+      'Usta işi tamamladı. Onay kodu bekleniyor.';
+
   static const inProgressBlockedTitle = 'Bu aşamada iptal edilemez';
   static const inProgressBlockedBody =
       'Usta yola çıktıktan veya işe başladıktan sonra talep sessizce iptal edilemez. '
@@ -74,14 +79,19 @@ class JobActionPolicy {
     return JobStatusValue.customerNotCancellable.contains(status);
   }
 
-  static bool canConfirmOtp(JobCard job) {
+  /// OTP is now entered by the provider (code received from the customer).
+  /// The customer no longer confirms OTP; they wait during [otpPending].
+  static bool isAwaitingProviderOtp(JobCard job) {
     final status = resolveStatus(job);
     return status == JobStatusValue.otpPending ||
         status == JobStatusValue.workCompleted;
   }
 
   static bool canCompleteJob(JobCard job) {
-    if (canConfirmOtp(job)) return true;
+    if (MockPaymentCompletionPolicy.isMockPaymentJob(job) &&
+        MockPaymentCompletionPolicy.isAlreadyMockReleased(job)) {
+      return false;
+    }
     final status = resolveStatus(job);
     return status == JobStatusValue.completed &&
         job.paymentStage == PaymentStage.releaseable;
@@ -107,7 +117,7 @@ class JobActionPolicy {
       case JobCustomerAction.completeJob:
         return canCompleteJob(job);
       case JobCustomerAction.confirmOtp:
-        return canConfirmOtp(job);
+        return false;
       case JobCustomerAction.viewOffers:
         return canViewOffers(job);
       case JobCustomerAction.goToDetail:
@@ -124,9 +134,8 @@ class JobActionPolicy {
     final status = resolveStatus(job);
     final actions = <JobCustomerAction>[];
 
-    if (canConfirmOtp(job)) {
-      actions.add(JobCustomerAction.confirmOtp);
-      actions.add(JobCustomerAction.completeJob);
+    if (isAwaitingProviderOtp(job)) {
+      // Provider drives OTP completion; customer only waits (banner in UI).
     } else if (status == JobStatusValue.completed) {
       if (job.paymentStage == PaymentStage.releaseable) {
         actions.add(JobCustomerAction.completeJob);

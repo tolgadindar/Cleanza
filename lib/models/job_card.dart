@@ -5,6 +5,8 @@ import '../core/locality/locality_service.dart';
 import '../core/marketplace/job_address_privacy.dart';
 import '../core/marketplace/job_status_mapper.dart';
 
+import 'job_workflow.dart';
+
 enum JobStatus {
   pending, // Beklemede (müşteri oluşturdu, teklif bekliyor)
   active, // Aktif (usta seçildi, iş başladı)
@@ -35,7 +37,7 @@ enum MaterialStatus { malzemeli, malzemesiz }
 
 enum EquipmentNeed { gerekli, gereksiz }
 
-enum PaymentStatus { odemeAlinmadi, odemeAlindi, isTamamlandi }
+enum PaymentStatus { odemeAlinmadi, pending, odemeAlindi, mockPaid, isTamamlandi }
 
 enum PaymentStage {
   cleanzaEscrow, // ödeme Cleanza'da bekliyor
@@ -52,6 +54,7 @@ class JobOfferStatus {
   static const waitingOffers = 'waiting_offers';
   static const offersReceived = 'offers_received';
   static const offerAccepted = 'offer_accepted';
+  static const accepted = 'accepted';
   static const closed = 'closed';
   static const lockedUntilDiscovery = 'locked_until_discovery';
 }
@@ -93,6 +96,11 @@ class JobCard {
   final EquipmentNeed equipmentNeed;
   final PaymentStatus paymentStatus;
   final PaymentStage paymentStage;
+  final bool isMockPayment;
+  final String? paymentProvider;
+  final String? paymentReleaseStatus;
+  final String? payoutStatus;
+  final DateTime? mockPaymentConfirmedAt;
   final List<String> riskTags; // örn: altKataSu, yanikKokusu, kirmaGerekir, elektrikCarpmaRiski
   final String location; // "Karşıyaka, İzmir"
   final String? fullAddress;
@@ -138,6 +146,7 @@ class JobCard {
   final bool fullAddressHidden;
   final String? acceptedProviderId;
   final String? acceptedOfferId;
+  final JobWorkflowState? workflow;
   final int offerCount;
   final int? etaMinutes;
   final DateTime? lastStatusAt;
@@ -180,6 +189,11 @@ class JobCard {
     this.equipmentNeed = EquipmentNeed.gereksiz,
     this.paymentStatus = PaymentStatus.odemeAlinmadi,
     this.paymentStage = PaymentStage.cleanzaEscrow,
+    this.isMockPayment = false,
+    this.paymentProvider,
+    this.paymentReleaseStatus,
+    this.payoutStatus,
+    this.mockPaymentConfirmedAt,
     this.riskTags = const [],
     required this.location,
     this.fullAddress,
@@ -225,6 +239,7 @@ class JobCard {
     this.fullAddressHidden = true,
     this.acceptedProviderId,
     this.acceptedOfferId,
+    this.workflow,
     this.offerCount = 0,
     this.etaMinutes,
     this.lastStatusAt,
@@ -305,6 +320,7 @@ class JobCard {
     }
     if (normalized == 'payment_pending' ||
         normalized == 'offer_accepted' ||
+        normalized == 'payment_received' ||
         normalized == 'provider_on_the_way') {
       return JobStatus.active;
     }
@@ -351,7 +367,8 @@ class JobCard {
   }
 
   static PaymentStatus _parsePaymentStatus(String? raw) {
-    if (raw == 'not_paid') return PaymentStatus.odemeAlinmadi;
+    if (raw == 'not_paid' || raw == 'pending') return PaymentStatus.pending;
+    if (raw == 'mock_paid') return PaymentStatus.mockPaid;
     if (raw == 'paid' ||
         raw == 'odemeAlindi' ||
         raw == 'authorized' ||
@@ -492,6 +509,11 @@ class JobCard {
         orElse: () => PaymentStage.cleanzaEscrow,
       ),
       paymentStatus: _parsePaymentStatus(map['paymentStatus'] as String?),
+      isMockPayment: map['isMockPayment'] as bool? ?? false,
+      paymentProvider: map['paymentProvider'] as String?,
+      paymentReleaseStatus: map['paymentReleaseStatus'] as String?,
+      payoutStatus: map['payoutStatus'] as String?,
+      mockPaymentConfirmedAt: _readDate(map['mockPaymentConfirmedAt']),
       riskTags: map['riskTags'] != null ? List<String>.from(map['riskTags']) : <String>[],
       location: _readLocationFromMap(map),
       fullAddress: map['fullAddress'] ??
@@ -546,6 +568,7 @@ class JobCard {
       fullAddressHidden: map['fullAddressHidden'] as bool? ?? true,
       acceptedProviderId: map['acceptedProviderId'] as String?,
       acceptedOfferId: map['acceptedOfferId'] as String?,
+      workflow: JobWorkflowState.fromMap(map['workflow'] as Map<String, dynamic>?),
       offerCount: (map['offerCount'] as num?)?.toInt() ?? 0,
       etaMinutes: (map['etaMinutes'] as num?)?.toInt(),
       lastStatusAt: _readDate(map['lastStatusAt']),
@@ -592,8 +615,14 @@ class JobCard {
       'urgency': urgency.toString().split('.').last,
       'materialStatus': materialStatus.toString().split('.').last,
       'equipmentNeed': equipmentNeed.toString().split('.').last,
-      'paymentStatus': paymentStatus.toString().split('.').last,
+      'paymentStatus': _paymentStatusToFirestore(paymentStatus),
       'paymentStage': paymentStage.toString().split('.').last,
+      'isMockPayment': isMockPayment,
+      if (paymentProvider != null) 'paymentProvider': paymentProvider,
+      if (paymentReleaseStatus != null) 'paymentReleaseStatus': paymentReleaseStatus,
+      if (payoutStatus != null) 'payoutStatus': payoutStatus,
+      if (mockPaymentConfirmedAt != null)
+        'mockPaymentConfirmedAt': mockPaymentConfirmedAt,
       'riskTags': riskTags,
       'location': location,
       'fullAddress': fullAddress ?? location,
@@ -645,6 +674,21 @@ class JobCard {
     };
   }
 
+  static String _paymentStatusToFirestore(PaymentStatus status) {
+    switch (status) {
+      case PaymentStatus.pending:
+        return 'pending';
+      case PaymentStatus.mockPaid:
+        return 'mock_paid';
+      case PaymentStatus.odemeAlindi:
+        return 'odemeAlindi';
+      case PaymentStatus.isTamamlandi:
+        return 'isTamamlandi';
+      case PaymentStatus.odemeAlinmadi:
+        return 'not_paid';
+    }
+  }
+
   // CopyWith metodu
   JobCard copyWith({
     String? id,
@@ -683,6 +727,11 @@ class JobCard {
     EquipmentNeed? equipmentNeed,
     PaymentStatus? paymentStatus,
     PaymentStage? paymentStage,
+    bool? isMockPayment,
+    String? paymentProvider,
+    String? paymentReleaseStatus,
+    String? payoutStatus,
+    DateTime? mockPaymentConfirmedAt,
     List<String>? riskTags,
     String? location,
     String? fullAddress,
@@ -728,6 +777,7 @@ class JobCard {
     bool? fullAddressHidden,
     String? acceptedProviderId,
     String? acceptedOfferId,
+    JobWorkflowState? workflow,
     int? offerCount,
     int? etaMinutes,
     DateTime? lastStatusAt,
@@ -770,6 +820,11 @@ class JobCard {
       equipmentNeed: equipmentNeed ?? this.equipmentNeed,
       paymentStatus: paymentStatus ?? this.paymentStatus,
       paymentStage: paymentStage ?? this.paymentStage,
+      isMockPayment: isMockPayment ?? this.isMockPayment,
+      paymentProvider: paymentProvider ?? this.paymentProvider,
+      paymentReleaseStatus: paymentReleaseStatus ?? this.paymentReleaseStatus,
+      payoutStatus: payoutStatus ?? this.payoutStatus,
+      mockPaymentConfirmedAt: mockPaymentConfirmedAt ?? this.mockPaymentConfirmedAt,
       riskTags: riskTags ?? this.riskTags,
       location: location ?? this.location,
       fullAddress: fullAddress ?? this.fullAddress,
@@ -818,6 +873,7 @@ class JobCard {
       fullAddressHidden: fullAddressHidden ?? this.fullAddressHidden,
       acceptedProviderId: acceptedProviderId ?? this.acceptedProviderId,
       acceptedOfferId: acceptedOfferId ?? this.acceptedOfferId,
+      workflow: workflow ?? this.workflow,
       offerCount: offerCount ?? this.offerCount,
       etaMinutes: etaMinutes ?? this.etaMinutes,
       lastStatusAt: lastStatusAt ?? this.lastStatusAt,

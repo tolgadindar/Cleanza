@@ -4,19 +4,12 @@ import {
 import { EVENT_COPY } from './event_catalog';
 import { NotificationEventKey } from './notification_types';
 
+/** Customer job-created notifications are suppressed (noise reduction). */
 export async function notifyJobCreated(params: {
   customerId: string;
   jobId: string;
 }) {
-  const copy = EVENT_COPY.jobCreated;
-  await createNotificationForUser(params.customerId, 'jobCreated', {
-    title: copy.title,
-    body: copy.body,
-    relatedJobId: params.jobId,
-    actionRoute: copy.actionRoute,
-  }, {
-    notificationId: `${params.customerId}_jobCreated_${params.jobId}`,
-  });
+  console.log('NOTIFY_JOB_CREATED_SUPPRESSED', params);
 }
 
 export async function notifyOfferReceived(params: {
@@ -54,14 +47,9 @@ export async function notifyOfferAccepted(params: {
 export async function notifyJobStatusChanged(params: {
   userId: string;
   jobId: string;
+  newStatus?: string;
 }) {
-  const copy = EVENT_COPY.jobStatusChanged;
-  await createNotificationForUser(params.userId, 'jobStatusChanged', {
-    title: copy.title,
-    body: copy.body,
-    relatedJobId: params.jobId,
-    actionRoute: copy.actionRoute,
-  });
+  console.log('NOTIFY_JOB_STATUS_CHANGED_SUPPRESSED', params);
 }
 
 export async function notifyMessageReceived(params: {

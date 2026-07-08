@@ -11,6 +11,9 @@ import '../core/marketplace/job_address_privacy.dart';
 import '../core/marketplace/job_lifecycle.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/job_kind.dart';
+import '../core/auth/auth_session_service.dart';
+import '../core/payment/mock_payment_completion_policy.dart';
+import '../core/payment/mock_payment_policy.dart';
 import '../core/marketplace/provider_job_detail_ux.dart';
 import '../core/marketplace/provider_job_matcher.dart';
 import '../core/marketplace/provider_offer_eligibility.dart';
@@ -27,14 +30,20 @@ import '../widgets/phone_verification_gate.dart';
 import '../widgets/marketplace/emergency_badge.dart';
 import '../widgets/marketplace/job_status_chip.dart';
 import '../widgets/marketplace/job_proof_media_capture.dart';
+import '../widgets/marketplace/provider_active_job_workflow.dart';
 import '../services/job_proof_media_service.dart';
 import '../widgets/provider/job_media_thumbnail.dart';
 import 'contract_screen.dart';
 
 class ProviderJobDetailScreen extends ConsumerStatefulWidget {
   final String jobId;
+  final bool activeJobMode;
 
-  const ProviderJobDetailScreen({super.key, required this.jobId});
+  const ProviderJobDetailScreen({
+    super.key,
+    required this.jobId,
+    this.activeJobMode = false,
+  });
 
   @override
   ConsumerState<ProviderJobDetailScreen> createState() => _ProviderJobDetailScreenState();
@@ -43,11 +52,14 @@ class ProviderJobDetailScreen extends ConsumerStatefulWidget {
 class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScreen> {
   final TextEditingController _priceController = TextEditingController();
   final TextEditingController _noteController = TextEditingController();
+  final TextEditingController _otpController = TextEditingController();
   bool _isSubmitting = false;
   bool _isUpdatingOffer = false;
   bool _isWithdrawingOffer = false;
   bool _isStageUpdating = false;
   bool _isRequestingDiscovery = false;
+  bool _isConfirmingOtp = false;
+  String? _otpError;
   Timer? _locationUpdateTimer;
   bool _isSharingLocation = false;
   bool _beforeStartProofMet = false;
@@ -58,6 +70,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     _stopLocationUpdates();
     _priceController.dispose();
     _noteController.dispose();
+    _otpController.dispose();
     super.dispose();
   }
 
@@ -143,6 +156,16 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
 
     setState(() => _isStageUpdating = true);
     try {
+      final target = JobLifecycle.providerActionTargetStatus(job.firestoreStatus, job: job);
+      if (target == JobStatusValue.workCompleted) {
+        MockPaymentCompletionPolicy.log('JOB_COMPLETE_CLICKED jobId=${job.id} via=providerLifecycle');
+        MockPaymentCompletionPolicy.log('JOB_COMPLETE_JOB_BEFORE status=${job.firestoreStatus}');
+        MockPaymentCompletionPolicy.log('JOB_COMPLETE_PAYMENT_STATUS=${job.paymentStatus.name}');
+        MockPaymentCompletionPolicy.log(
+          'JOB_COMPLETE_IS_MOCK_PAYMENT=${MockPaymentCompletionPolicy.isMockPaymentJob(job)}',
+        );
+      }
+
       double? lat;
       double? lng;
       if (JobLifecycle.providerActionTargetStatus(job.firestoreStatus, job: job) ==
@@ -346,6 +369,17 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
   Widget _buildJobDetail(BuildContext context, WidgetRef ref, JobCard job) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      final workflow = job.workflow;
+      final beforeMet = workflow?.beforeMediaCompleted == true ||
+          (workflow?.beforeMedia.isNotEmpty ?? false);
+      final afterMet = workflow?.afterMediaCompleted == true ||
+          (workflow?.afterMedia.isNotEmpty ?? false);
+      if (_beforeStartProofMet != beforeMet || _afterCompletionProofMet != afterMet) {
+        setState(() {
+          _beforeStartProofMet = beforeMet;
+          _afterCompletionProofMet = afterMet;
+        });
+      }
       _ensureLocationSharing(job);
     });
     final provider = ref.watch(currentUserModelProvider).value;
@@ -360,18 +394,33 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     final showOfferPanel = ProviderJobDetailUx.showsProviderOfferPanel(job, provider);
     final assignedToCurrentProvider = provider != null &&
         JobAddressPrivacy.isAcceptedProvider(job, provider.uid);
-    final showPaymentStage = assignedToCurrentProvider &&
-        job.paymentStatus != PaymentStatus.odemeAlinmadi;
+    final workflowUnlocked = MockPaymentPolicy.providerWorkflowUnlocked(job);
+    final showPaymentStage = assignedToCurrentProvider && workflowUnlocked;
     final offerBlockedMessage =
         provider == null ? null : ProviderJobDetailUx.offerBlockedMessage(provider, job);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
       appBar: AppBar(
-        title: const Text('İş Detayı', style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold)),
+        title: Text(
+          widget.activeJobMode ? 'Aktif İş' : 'İş Detayı',
+          style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: AppTheme.backgroundOlive,
         elevation: 0,
         iconTheme: const IconThemeData(color: AppTheme.textCream),
+        automaticallyImplyLeading: !widget.activeJobMode,
+        actions: [
+          if (widget.activeJobMode)
+            TextButton.icon(
+              onPressed: () => AuthSessionService.confirmSignOut(context: context, ref: ref),
+              icon: const Icon(Icons.logout, color: AppTheme.textCream, size: 20),
+              label: const Text(
+                'Çıkış Yap',
+                style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
+              ),
+            ),
+        ],
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -383,7 +432,9 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
             providerUid: provider?.uid,
             isEmergency: isEmergency,
             showPaymentStage: showPaymentStage,
-            showLifecycleActions: assignedToCurrentProvider,
+            showLifecycleActions: assignedToCurrentProvider && workflowUnlocked,
+            assignedToCurrentProvider: assignedToCurrentProvider,
+            workflowUnlocked: workflowUnlocked,
           );
           final offerPanel = showOfferPanel
               ? _buildOfferPanel(
@@ -441,6 +492,8 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     required bool isEmergency,
     required bool showPaymentStage,
     required bool showLifecycleActions,
+    required bool assignedToCurrentProvider,
+    required bool workflowUnlocked,
   }) {
     final textTheme = Theme.of(context).textTheme;
     final privacy = ProviderJobPrivacyViewModel.forJob(
@@ -482,11 +535,33 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
         ],
         const SizedBox(height: 14),
         _buildLocationPrivacySection(ref, privacy),
+        if (assignedToCurrentProvider && !workflowUnlocked) ...[
+          const SizedBox(height: 12),
+          _infoBanner(
+            'Ödeme tamamlanınca tam adres, telefon ve iş akışı adımları açılır.',
+          ),
+        ],
         if (showLifecycleActions) ...[
           const SizedBox(height: 12),
-          _buildProofMediaSection(job),
-          const SizedBox(height: 12),
-          _buildLifecycleActions(job),
+          if (widget.activeJobMode)
+            ProviderActiveJobWorkflow(
+              job: job,
+              beforeProofMet: _beforeStartProofMet,
+              afterProofMet: _afterCompletionProofMet,
+              workflowUnlocked: workflowUnlocked,
+              proofMediaSection: _buildProofMediaSection(job),
+              otpSection: _buildOtpConfirmSection(job),
+              lifecycleLabel: JobLifecycle.providerActionButtonLabel(job.firestoreStatus, job: job),
+              lifecycleEnabled: _canAdvanceLifecycle(job),
+              lifecycleLoading: _isStageUpdating,
+              lifecycleDisabledReason: _lifecycleDisabledReason(job),
+              onLifecyclePressed: () => _handleLifecycleAction(job),
+            )
+          else ...[
+            _buildProofMediaSection(job),
+            const SizedBox(height: 12),
+            _buildLifecycleActions(job),
+          ],
         ],
         const SizedBox(height: 16),
         Text(
@@ -594,13 +669,33 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
 
   bool _canAdvanceLifecycle(JobCard job) {
     final status = JobStatusMapper.resolveStatus(job);
-    if (status == JobStatusValue.providerOnTheWay && !_beforeStartProofMet) {
+    final workflow = job.workflow;
+    final beforeMet = _beforeStartProofMet ||
+        workflow?.beforeMediaCompleted == true ||
+        (workflow?.beforeMedia.isNotEmpty ?? false);
+    final afterMet = _afterCompletionProofMet ||
+        workflow?.afterMediaCompleted == true ||
+        (workflow?.afterMedia.isNotEmpty ?? false);
+
+    if (status == JobStatusValue.providerOnTheWay && !beforeMet) {
       return false;
     }
-    if (status == JobStatusValue.workStarted && !_afterCompletionProofMet) {
+    if (status == JobStatusValue.workStarted && !afterMet) {
       return false;
     }
     return true;
+  }
+
+  String? _lifecycleDisabledReason(JobCard job) {
+    if (_canAdvanceLifecycle(job)) return null;
+    final status = JobStatusMapper.resolveStatus(job);
+    if (status == JobStatusValue.providerOnTheWay) {
+      return 'Önce before foto/video yükleyin.';
+    }
+    if (status == JobStatusValue.workStarted) {
+      return 'Önce after foto/video yükleyin.';
+    }
+    return 'Bu adımı geçmek için gerekli kanıt yüklenmeli.';
   }
 
   Widget _buildProofMediaSection(JobCard job) {
@@ -630,6 +725,149 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       );
     }
     return const SizedBox.shrink();
+  }
+
+  Widget? _buildOtpConfirmSection(JobCard job) {
+    final status = JobStatusMapper.resolveStatus(job);
+    if (status != JobStatusValue.otpPending) return null;
+
+    final showTestHelper = MockPaymentPolicy.isLocalhostOrDebug() ||
+        MockPaymentCompletionPolicy.isMockPaymentJob(job);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.primaryOlive.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Müşteri Onay Kodu',
+            style: TextStyle(
+              color: AppTheme.textCream,
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Müşteriden aldığınız 6 haneli kodu girin.',
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.85),
+              fontSize: 13,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _otpController,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            enabled: !_isConfirmingOtp,
+            style: const TextStyle(
+              color: AppTheme.textCream,
+              fontSize: 20,
+              letterSpacing: 6,
+              fontWeight: FontWeight.w700,
+            ),
+            decoration: InputDecoration(
+              counterText: '',
+              hintText: '______',
+              hintStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.4)),
+              errorText: _otpError,
+              filled: true,
+              fillColor: AppTheme.surfaceOlive,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: AppTheme.secondaryGrey.withValues(alpha: 0.45)),
+              ),
+              focusedBorder: const OutlineInputBorder(
+                borderRadius: BorderRadius.all(Radius.circular(10)),
+                borderSide: BorderSide(color: AppTheme.accentMustard, width: 1.5),
+              ),
+            ),
+            onChanged: (_) {
+              if (_otpError != null) {
+                setState(() => _otpError = null);
+              }
+            },
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _isConfirmingOtp ? null : () => _handleConfirmOtp(job),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.accentMustard,
+                foregroundColor: AppTheme.backgroundOlive,
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              child: _isConfirmingOtp
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppTheme.backgroundOlive,
+                      ),
+                    )
+                  : const Text('OTP Onayla', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ),
+          if (showTestHelper) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Test OTP: 123456',
+              style: TextStyle(
+                color: AppTheme.accentMustard.withValues(alpha: 0.9),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handleConfirmOtp(JobCard job) async {
+    final otp = _otpController.text.trim();
+    if (otp.length != 6) {
+      setState(() => _otpError = 'Onay kodu 6 haneli olmalı.');
+      return;
+    }
+
+    setState(() {
+      _isConfirmingOtp = true;
+      _otpError = null;
+    });
+    try {
+      await ref.read(firestoreServiceProvider).confirmJobOtpAsProvider(
+            jobId: job.id,
+            otp: otp,
+          );
+      ref.invalidate(jobByIdProvider(job.id));
+      if (!mounted) return;
+      _otpController.clear();
+      showThemedSnackBar(
+        context,
+        'İş tamamlandı. Yeni işler için müsaitsiniz.',
+        type: FeedbackType.success,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final message = e.toString().replaceFirst('Exception: ', '');
+      setState(() => _otpError = message);
+      showThemedSnackBar(context, message, type: FeedbackType.error);
+    } finally {
+      if (mounted) setState(() => _isConfirmingOtp = false);
+    }
   }
 
   Widget _buildLifecycleActions(JobCard job) {
@@ -1129,24 +1367,31 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: colorScheme.outline.withOpacity(0.3)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: badgeColor.withOpacity(0.2),
+              color: badgeColor.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
               text,
-              style: TextStyle(color: badgeColor.withOpacity(0.9), fontWeight: FontWeight.bold, fontSize: 12),
+              style: TextStyle(
+                color: badgeColor.withValues(alpha: 0.9),
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+              ),
             ),
           ),
-          SizedBox(width: 12.w),
-          Expanded(
-            child: Text(
-              desc,
-              style: TextStyle(color: colorScheme.onBackground.withOpacity(0.75), fontSize: 12),
+          const SizedBox(height: 8),
+          Text(
+            desc,
+            style: TextStyle(
+              color: colorScheme.onSurface.withValues(alpha: 0.75),
+              fontSize: 12,
+              height: 1.35,
             ),
           ),
         ],
@@ -1206,7 +1451,8 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
   Widget _buildProviderPaymentActions(
       BuildContext context, WidgetRef ref, JobCard job) {
     final currentUser = FirebaseAuth.instance.currentUser;
-    if (currentUser == null || currentUser.uid != job.providerId) {
+    final providerId = job.acceptedProviderId ?? job.providerId;
+    if (currentUser == null || providerId != currentUser.uid) {
       return const SizedBox.shrink();
     }
 

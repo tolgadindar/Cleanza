@@ -117,6 +117,10 @@ class JobMediaUploadService {
               'customerId': customerId,
               'jobId': jobId,
               'originalFileName': _asciiMetadata(originalName),
+              if (file.capturedAt != null)
+                'capturedAt': file.capturedAt!.toUtc().toIso8601String(),
+              'workflowStage': file.workflowStage,
+              'capturedByUserId': customerId,
             },
           ),
         );
@@ -156,6 +160,10 @@ class JobMediaUploadService {
             fileName: originalName,
             contentType: contentType,
             sizeBytes: bytes.length,
+            capturedAt: file.capturedAt ?? DateTime.now(),
+            capturedByUserId: customerId,
+            workflowStage: file.workflowStage,
+            relatedJobId: jobId,
           ),
         );
 

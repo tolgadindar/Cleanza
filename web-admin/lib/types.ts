@@ -50,6 +50,20 @@ export type JobDto = {
   physicalDiscoveryRequested?: boolean;
   isTestAccount?: boolean;
   createdFor?: string;
+  acceptedProviderId?: string;
+  isMockPayment?: boolean;
+  paymentReleaseStatus?: string;
+  payoutStatus?: string;
+  completedAt?: Date;
+  workflow?: {
+    otpRequired?: boolean;
+    otpConfirmed?: boolean;
+    testOtp?: string;
+    otpPendingAt?: Date;
+    providerCompletedAt?: Date;
+    customerOtpConfirmedAt?: Date;
+    completedAt?: Date;
+  };
 };
 
 export type OfferDto = {

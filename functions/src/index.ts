@@ -46,6 +46,10 @@ import {
 import { createTestLoginToken } from './test_accounts/create_test_login_token';
 import { createCustomerJobRequest } from './marketplace/create_customer_job_request';
 import { checkCustomerServiceAvailability } from './marketplace/check_customer_service_availability_callable';
+import { acceptOfferForJob } from './marketplace/accept_offer_for_job';
+import { markMockPaymentReceived } from './payments/mark_mock_payment_received';
+import { completeMockJobPayment } from './payments/complete_mock_job_payment';
+import { confirmJobOtp } from './payments/confirm_job_otp';
 
 export {
   createSubMerchant,
@@ -69,6 +73,10 @@ export {
   createTestLoginToken,
   createCustomerJobRequest,
   checkCustomerServiceAvailability,
+  acceptOfferForJob,
+  markMockPaymentReceived,
+  completeMockJobPayment,
+  confirmJobOtp,
 };
 
 admin.initializeApp();
@@ -344,12 +352,7 @@ export const onJobCreated = onDocumentCreated(
   if (!job) return;
 
   const customerId = (job.customerId as string | undefined) ?? (job.userId as string | undefined);
-  if (customerId) {
-    await notifyJobCreated({
-      customerId,
-      jobId: event.params.jobId,
-    }).catch((error) => console.error('notifyJobCreated failed', error));
-  }
+  // Customer "iş oluşturuldu" in-app notification suppressed — see notification_policy.
 
   const category = job.category;
   const city = job.city;
@@ -377,8 +380,8 @@ export const onJobCreated = onDocumentCreated(
     notifications.push(
       sendPushNotification(
         token,
-        'Yeni İş İlanı! 🔔',
-        `${job.title || category} - ${city || 'Konum belirtilmedi'}`,
+        'Yeni İş İlanı',
+        'Size uygun yeni iş var. Detayları inceleyin.',
         { type: 'new_job', jobId: event.params.jobId }
       )
     );
@@ -447,18 +450,40 @@ export const onJobStatusUpdated = onDocumentUpdated(
   if (before.status !== after.status) {
     const newStatus = after.status;
     const customerId = after.customerId;
-    const providerId = after.providerId;
+    const providerId = after.acceptedProviderId ?? after.providerId;
 
-    if (customerId) {
-      await notifyJobStatusChanged({ userId: customerId, jobId }).catch((error) =>
-        console.error('notifyJobStatusChanged customer failed', error),
-      );
+    // Provider clicked "İşi Bitirdim": arm the OTP gate server-side so the
+    // test code and audit timestamps are authoritative (not client-forgeable).
+    if (newStatus === 'otp_pending' && before.status !== 'otp_pending') {
+      const isMock =
+        after.isMockPayment === true ||
+        String(after.paymentStatus ?? '') === 'mock_paid' ||
+        String(after.paymentProvider ?? '') === 'mock';
+      const existingWorkflow =
+        (after.workflow as Record<string, unknown> | undefined) ?? {};
+      const serverTs = admin.firestore.FieldValue.serverTimestamp();
+      const workflowPayload: Record<string, unknown> = {
+        ...existingWorkflow,
+        otpRequired: true,
+        otpConfirmed: false,
+        otpPendingAt: existingWorkflow.otpPendingAt ?? serverTs,
+        providerCompletedAt: existingWorkflow.providerCompletedAt ?? serverTs,
+      };
+      if (isMock) {
+        workflowPayload.testOtp = existingWorkflow.testOtp ?? '123456';
+      }
+      await event.data?.after.ref
+        .set(
+          {
+            workflow: workflowPayload,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          },
+          { merge: true },
+        )
+        .catch((error) => console.error('OTP_STATE_ARM_FAILED', { jobId, error }));
     }
-    if (providerId) {
-      await notifyJobStatusChanged({ userId: providerId, jobId }).catch((error) =>
-        console.error('notifyJobStatusChanged provider failed', error),
-      );
-    }
+
+    // Generic jobStatusChanged spam suppressed — dedicated events handle key transitions.
 
     if (
       providerId &&

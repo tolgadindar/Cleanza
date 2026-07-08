@@ -15,6 +15,7 @@ import 'core/routing/auth_route_guard.dart';
 import 'core/routing/web_admin_route_listener.dart';
 
 import 'screens/app_startup_router.dart';
+import 'screens/payment_pending_screen.dart';
 import 'screens/job_detail_screen.dart';
 import 'screens/chat_detail_screen.dart';
 import 'services/push_notification_service.dart';
@@ -162,6 +163,26 @@ class _CleanzaAppState extends State<CleanzaApp> {
           settings: settings,
           builder: (context) => JobDetailScreen(jobId: jobId),
         );
+      case '/payment_pending':
+        final args = settings.arguments;
+        if (args is String) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (context) => PaymentPendingScreen(jobId: args),
+          );
+        }
+        if (args is Map<String, dynamic>) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (context) => PaymentPendingScreen(
+              jobId: args['jobId'] as String,
+              acceptedOfferId: args['acceptedOfferId'] as String?,
+              acceptedProviderId: args['acceptedProviderId'] as String?,
+              customerTotal: (args['customerTotal'] as num?)?.toDouble(),
+            ),
+          );
+        }
+        return _defaultStartupRoute(settings);
       case '/chat_detail':
         final receiverId = settings.arguments as String;
         return MaterialPageRoute<void>(

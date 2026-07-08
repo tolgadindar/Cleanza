@@ -9,16 +9,9 @@ exports.notifyProviderApplicationStatus = notifyProviderApplicationStatus;
 exports.notifyPaymentStatus = notifyPaymentStatus;
 const notification_engine_1 = require("./notification_engine");
 const event_catalog_1 = require("./event_catalog");
+/** Customer job-created notifications are suppressed (noise reduction). */
 async function notifyJobCreated(params) {
-    const copy = event_catalog_1.EVENT_COPY.jobCreated;
-    await (0, notification_engine_1.createNotificationForUser)(params.customerId, 'jobCreated', {
-        title: copy.title,
-        body: copy.body,
-        relatedJobId: params.jobId,
-        actionRoute: copy.actionRoute,
-    }, {
-        notificationId: `${params.customerId}_jobCreated_${params.jobId}`,
-    });
+    console.log('NOTIFY_JOB_CREATED_SUPPRESSED', params);
 }
 async function notifyOfferReceived(params) {
     const copy = event_catalog_1.EVENT_COPY.offerReceived;
@@ -43,13 +36,7 @@ async function notifyOfferAccepted(params) {
     });
 }
 async function notifyJobStatusChanged(params) {
-    const copy = event_catalog_1.EVENT_COPY.jobStatusChanged;
-    await (0, notification_engine_1.createNotificationForUser)(params.userId, 'jobStatusChanged', {
-        title: copy.title,
-        body: copy.body,
-        relatedJobId: params.jobId,
-        actionRoute: copy.actionRoute,
-    });
+    console.log('NOTIFY_JOB_STATUS_CHANGED_SUPPRESSED', params);
 }
 async function notifyMessageReceived(params) {
     const copy = event_catalog_1.EVENT_COPY.messageReceived;

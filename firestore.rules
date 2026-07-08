@@ -83,6 +83,28 @@ service cloud.firestore {
       return canStaffApproveProviders();
     }
 
+    function isStaffAdmin() {
+      return isActiveStaff()
+        && staffDoc().data.role in ['owner', 'admin', 'super_admin'];
+    }
+
+    function staffCanManageJobs() {
+      return isStaffAdmin() || staffHasPermission('canManageJobs');
+    }
+
+    function staffCanAssignTasks() {
+      return isStaffAdmin() || staffHasPermission('canAssignTasks');
+    }
+
+    function staffCanReadCrmTask(taskData) {
+      return isActiveStaff() && (
+        isStaffAdmin()
+        || staffCanAssignTasks()
+        || taskData.assignedAgentId == request.auth.uid
+        || taskData.createdByAdminId == request.auth.uid
+      );
+    }
+
     function hasValidUserPhoneOnCreate() {
       return request.resource.data.phoneNumber is string
         && request.resource.data.phoneNumber.matches('^\\+90[5][0-9]{9}$');
@@ -330,6 +352,7 @@ service cloud.firestore {
     function isPaymentSuccessful(jobData) {
       return jobData.paymentStatus == 'odemeAlindi'
         || jobData.paymentStatus == 'paid'
+        || jobData.paymentStatus == 'mock_paid'
         || jobData.paymentStatus == 'isTamamlandi'
         || jobData.paymentStatus == 'authorized'
         || jobData.paymentStatus == 'succeeded';
@@ -381,6 +404,7 @@ service cloud.firestore {
         && nextStatus in providerLifecycleTargets()
         && (
           (currentStatus == 'offer_accepted' && nextStatus == 'provider_on_the_way')
+          || (currentStatus == 'payment_received' && nextStatus == 'provider_on_the_way')
           || (currentStatus == 'active' && nextStatus == 'provider_on_the_way')
           ||           (currentStatus == 'provider_on_the_way' && nextStatus == 'work_started')
           || (currentStatus == 'work_started' && nextStatus == 'work_completed')
@@ -395,6 +419,75 @@ service cloud.firestore {
           'lastStatusAt',
           'updatedAt'
         ]);
+    }
+
+    function providerWorkflowActiveStatuses() {
+      return [
+        'payment_received',
+        'provider_on_the_way',
+        'provider_arrived',
+        'before_media_required',
+        'in_progress',
+        'after_media_required',
+        'otp_pending',
+        'work_started',
+        'offer_accepted',
+        'active'
+      ];
+    }
+
+    function providerDocData(providerId) {
+      return get(/databases/$(database)/documents/providers/$(providerId)).data;
+    }
+
+    function isLockedActiveProviderForJob(jobId) {
+      return (
+        exists(/databases/$(database)/documents/providers/$(request.auth.uid))
+        && providerDocData(request.auth.uid).activeJobId == jobId
+        && providerDocData(request.auth.uid).isLockedByActiveJob == true
+      ) || (
+        exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.activeJobId == jobId
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isLockedByActiveJob == true
+      );
+    }
+
+    function workflowListSize(workflow, key) {
+      return key in workflow && workflow[key] is list ? workflow[key].size() : 0;
+    }
+
+    function workflowBool(workflow, key) {
+      return key in workflow && workflow[key] == true;
+    }
+
+    function isValidWorkflowMediaTransition(oldWorkflow, newWorkflow) {
+      let oldWf = oldWorkflow is map ? oldWorkflow : {};
+      let newWf = newWorkflow is map ? newWorkflow : {};
+      let beforeDelta = workflowListSize(newWf, 'beforeMedia') - workflowListSize(oldWf, 'beforeMedia');
+      let duringDelta = workflowListSize(newWf, 'duringMedia') - workflowListSize(oldWf, 'duringMedia');
+      let afterDelta = workflowListSize(newWf, 'afterMedia') - workflowListSize(oldWf, 'afterMedia');
+      let growthCount = (beforeDelta > 0 ? 1 : 0) + (duringDelta > 0 ? 1 : 0) + (afterDelta > 0 ? 1 : 0);
+      return growthCount <= 1
+        && beforeDelta >= 0 && beforeDelta <= 1
+        && duringDelta >= 0 && duringDelta <= 1
+        && afterDelta >= 0 && afterDelta <= 1
+        && (!workflowBool(oldWf, 'beforeMediaCompleted') || workflowBool(newWf, 'beforeMediaCompleted'))
+        && (!workflowBool(oldWf, 'afterMediaCompleted') || workflowBool(newWf, 'afterMediaCompleted'))
+        && (!workflowBool(newWf, 'beforeMediaCompleted') || workflowListSize(newWf, 'beforeMedia') > 0)
+        && (!workflowBool(newWf, 'afterMediaCompleted') || workflowListSize(newWf, 'afterMedia') > 0);
+    }
+
+    function isValidProviderWorkflowMediaUpdate(jobId, jobData) {
+      let diff = request.resource.data.diff(jobData);
+      let newWorkflow = request.resource.data.workflow;
+      let oldWorkflow = jobData.workflow;
+      return isAcceptedProviderForJob(jobData)
+        && isPaymentSuccessful(jobData)
+        && jobData.status in providerWorkflowActiveStatuses()
+        && isLockedActiveProviderForJob(jobId)
+        && newWorkflow is map
+        && diff.affectedKeys().hasOnly(['workflow', 'updatedAt', 'lastStatusAt'])
+        && isValidWorkflowMediaTransition(oldWorkflow, newWorkflow);
     }
 
     function isValidCustomerOfferAcceptUpdate(jobData) {
@@ -492,6 +585,28 @@ service cloud.firestore {
         ]);
     }
 
+    function isValidStaffAdminJobUpdate(jobData) {
+      return staffCanManageJobs()
+        && request.resource.data.diff(jobData).affectedKeys().hasOnly([
+          'status',
+          'offerStatus',
+          'updatedAt',
+          'lastStatusAt',
+          'cancelledAt',
+          'cancelledBy',
+          'cancelReason',
+          'adminNote',
+          'accountingNote',
+          'payoutStatus',
+          'assignedAgentId',
+          'description',
+          'city',
+          'district',
+          'neighborhood',
+          'disputeReason'
+        ]);
+    }
+
     function hasValidEmergencyNotificationCreateFields() {
       let data = request.resource.data;
       let jobId = data.jobId;
@@ -515,21 +630,45 @@ service cloud.firestore {
         request.auth.uid == staffId
         || resource.data.email == request.auth.token.email
       );
-      allow list: if request.auth != null
-        && resource.data.email == request.auth.token.email;
+      allow list: if request.auth != null && (
+        resource.data.email == request.auth.token.email
+        || isStaffAdmin()
+      );
       allow create: if isOwner(staffId)
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.migratedFromStaffId is string
         && exists(/databases/$(database)/documents/staff/$(request.resource.data.migratedFromStaffId))
         && get(/databases/$(database)/documents/staff/$(request.resource.data.migratedFromStaffId)).data.email == request.auth.token.email
         && staffRoleAllowed(request.resource.data.role);
-      allow update: if isOwner(staffId) && staffDocExists();
+      allow update: if (isOwner(staffId) && staffDocExists())
+        || (
+          isStaffAdmin()
+          && staffRoleAllowed(request.resource.data.role)
+          && request.resource.data.diff(resource.data).changedKeys().hasOnly([
+            'permissions',
+            'role',
+            'isActive',
+            'active',
+            'canAccessCrm',
+            'canApproveProviders',
+            'displayName',
+            'updatedAt',
+            'status'
+          ])
+        );
       allow delete: if false;
     }
 
     // --- LEGACY ADMINS (read-only self access during migration) ---
     match /admins/{adminId} {
       allow get: if isOwner(adminId);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // --- PROVIDERS (self-read for lock/active job merge) ---
+    match /providers/{providerId} {
+      allow get: if isSignedIn() && request.auth.uid == providerId;
       allow list: if false;
       allow create, update, delete: if false;
     }
@@ -604,7 +743,9 @@ service cloud.firestore {
           || isValidCustomerPhonePublishUpdate(resource.data)
         )) ||
         isValidStaffCancelUpdate(resource.data) ||
+        isValidStaffAdminJobUpdate(resource.data) ||
         isValidProviderLifecycleUpdate(resource.data) ||
+        isValidProviderWorkflowMediaUpdate(jobId, resource.data) ||
         resource.data.providerId == request.auth.uid ||
         (
           isApprovedProviderUser()
@@ -637,13 +778,15 @@ service cloud.firestore {
         allow read: if isSignedIn() && (
           isActiveStaff()
           || get(/databases/$(database)/documents/jobs/$(jobId)).data.customerId == request.auth.uid
+          || get(/databases/$(database)/documents/jobs/$(jobId)).data.acceptedProviderId == request.auth.uid
           || get(/databases/$(database)/documents/jobs/$(jobId)).data.providerId == request.auth.uid
         );
         allow create: if isSignedIn()
           && request.resource.data.uploadedBy == request.auth.uid
           && request.resource.data.jobId == jobId
           && (
-            get(/databases/$(database)/documents/jobs/$(jobId)).data.providerId == request.auth.uid
+            get(/databases/$(database)/documents/jobs/$(jobId)).data.acceptedProviderId == request.auth.uid
+            || get(/databases/$(database)/documents/jobs/$(jobId)).data.providerId == request.auth.uid
             || get(/databases/$(database)/documents/jobs/$(jobId)).data.customerId == request.auth.uid
           );
         allow update, delete: if false;
@@ -723,7 +866,7 @@ service cloud.firestore {
         && resource.data.status == 'pending'
         && request.resource.data.status == 'withdrawn'
         && (job.providerId == null || job.providerId == '')
-        && (!('paymentStatus' in job) || job.paymentStatus in ['not_paid', 'odeme_alinmadi']);
+        && (!('paymentStatus' in job) || job.paymentStatus in ['not_paid', 'odeme_alinmadi', 'pending']);
     }
 
     function isValidProviderOfferPriceUpdate() {
@@ -739,7 +882,7 @@ service cloud.firestore {
         && (!('pricing' in request.resource.data)
           || offerPricingMapIsProviderSafe(request.resource.data.pricing))
         && (job.providerId == null || job.providerId == '')
-        && (!('paymentStatus' in job) || job.paymentStatus in ['not_paid', 'odeme_alinmadi'])
+        && (!('paymentStatus' in job) || job.paymentStatus in ['not_paid', 'odeme_alinmadi', 'pending'])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'price', 'providerAmount', 'customerTotal', 'note', 'pricing', 'updatedAt', 'editHistory'
         ]);
@@ -824,7 +967,10 @@ service cloud.firestore {
     // --- NOTIFICATIONS ---
     match /notifications/{notificationId} {
       allow read: if isSignedIn()
-        && resource.data.userId == request.auth.uid;
+        && (
+          resource.data.userId == request.auth.uid
+          || (isActiveStaff() && resource.data.relatedJobId is string)
+        );
 
       allow create: if isSignedIn()
         && request.resource.data.userId == request.auth.uid
@@ -881,6 +1027,46 @@ service cloud.firestore {
           'updatedAt'
         ]);
       allow delete: if false;
+    }
+
+    // --- CRM AUDIT LOGS ---
+    match /auditLogs/{logId} {
+      allow read: if isActiveStaff();
+      allow create: if isActiveStaff()
+        && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.action is string
+        && request.resource.data.entityType is string
+        && request.resource.data.entityId is string
+        && request.resource.data.createdAt != null;
+      allow update, delete: if false;
+    }
+
+    // --- CRM TASK QUEUE ---
+    match /tasks/{taskId} {
+      allow read: if staffCanReadCrmTask(resource.data);
+      allow create: if isActiveStaff()
+        && (isStaffAdmin() || staffCanAssignTasks())
+        && request.resource.data.createdByAdminId == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.status is string
+        && request.resource.data.createdAt != null;
+      allow update: if staffCanReadCrmTask(resource.data)
+        && (isStaffAdmin() || staffCanAssignTasks()
+          || resource.data.assignedAgentId == request.auth.uid);
+      allow delete: if false;
+    }
+
+    // --- SERVICE LOCATIONS (CRM) ---
+    match /service_locations/{locationId} {
+      allow read: if isSignedIn();
+      allow create, update: if isStaffAdmin();
+      allow delete: if false;
+    }
+
+    // --- JOB TASK LOGS (read-only for staff) ---
+    match /job_task_logs/{logId} {
+      allow read: if isActiveStaff();
+      allow create, update, delete: if false;
     }
   }
 }

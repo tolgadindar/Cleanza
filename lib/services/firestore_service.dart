@@ -25,6 +25,8 @@ import '../core/marketplace/job_private_data.dart';
 import '../core/marketplace/address_visibility_policy.dart';
 import '../core/marketplace/safe_job_mapper.dart';
 import '../core/marketplace/job_lifecycle.dart';
+import '../core/payment/mock_payment_completion_policy.dart';
+import '../core/payment/mock_payment_completion_service.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/provider_job_match_diagnostic.dart';
 import '../core/marketplace/provider_job_matcher.dart';
@@ -33,6 +35,8 @@ import '../core/marketplace/provider_offer_eligibility.dart';
 import '../core/marketplace/customer_job_create_failure.dart';
 import '../core/marketplace/service_coverage_service.dart';
 import '../core/test_accounts/test_account_constants.dart';
+import '../core/payment/accept_offer_service.dart';
+import '../core/payment/mock_payment_service.dart';
 import '../core/auth/provider_phone_verification_resolver.dart';
 import 'notification_dispatch_service.dart';
 import 'notification_reminder_service.dart';
@@ -570,10 +574,6 @@ class FirestoreService {
         );
       }
       debugPrint('[JOB_CREATE] Firestore create success jobId=${docRef.id}');
-      await NotificationDispatchService().dispatchJobCreated(
-        jobId: docRef.id,
-        customerId: customerId,
-      );
       return;
     } catch (e, st) {
       JobCreateDiagnostics.logFailure(flow: '$flow/split', error: e, stack: st);
@@ -605,10 +605,6 @@ class FirestoreService {
     try {
       await docRef.set(originalPayload);
       debugPrint('[JOB_CREATE] Firestore create success (fallback) jobId=${docRef.id}');
-      await NotificationDispatchService().dispatchJobCreated(
-        jobId: docRef.id,
-        customerId: customerId,
-      );
     } catch (e, st) {
       JobCreateDiagnostics.logFailure(flow: '$flow/fallback', error: e, stack: st);
       debugPrint('[JOB_CREATE] Firestore create failed jobId=${docRef.id}: $e\n$st');
@@ -2074,6 +2070,25 @@ class FirestoreService {
   }
 
   Future<void> markWorkFinished(String jobId) async {
+    final job = await getJobById(jobId);
+    if (job == null) {
+      throw Exception('İş bulunamadı');
+    }
+
+    MockPaymentCompletionPolicy.log('JOB_COMPLETE_JOB_BEFORE jobId=$jobId status=${job.firestoreStatus}');
+    MockPaymentCompletionPolicy.log(
+      'JOB_COMPLETE_IS_MOCK_PAYMENT=${MockPaymentCompletionPolicy.isMockPaymentJob(job)}',
+    );
+
+    if (MockPaymentCompletionPolicy.isMockPaymentJob(job)) {
+      await _firestore.collection('jobs').doc(jobId).update({
+        'status': JobStatusValue.otpPending,
+        'lastStatusAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      return;
+    }
+
     await updatePaymentStage(
       jobId: jobId,
       stage: PaymentStage.releaseable,
@@ -2113,11 +2128,36 @@ class FirestoreService {
   }
 
   Future<void> releasePayment(String jobId) async {
+    final job = await getJobById(jobId);
+    if (job == null) {
+      throw Exception('İş bulunamadı');
+    }
+
+    MockPaymentCompletionPolicy.log('JOB_COMPLETE_CLICKED jobId=$jobId via=releasePayment');
+    MockPaymentCompletionPolicy.log('JOB_COMPLETE_PAYMENT_STATUS=${job.paymentStatus.name}');
+    MockPaymentCompletionPolicy.log('JOB_COMPLETE_PAYMENT_PROVIDER=${job.paymentProvider}');
+    MockPaymentCompletionPolicy.log(
+      'JOB_COMPLETE_IS_MOCK_PAYMENT=${MockPaymentCompletionPolicy.isMockPaymentJob(job)}',
+    );
+
+    if (MockPaymentCompletionPolicy.isMockPaymentJob(job)) {
+      MockPaymentCompletionPolicy.log('JOB_COMPLETE_RELEASE_PAYMENT_SKIPPED_MOCK jobId=$jobId');
+      await MockPaymentCompletionService().completeMockJob(job);
+      return;
+    }
+
+    if (!MockPaymentCompletionPolicy.canCallRealPaymentRelease(job)) {
+      throw Exception(MockPaymentCompletionPolicy.realPaymentMissingMessage());
+    }
+
+    MockPaymentCompletionPolicy.log('JOB_COMPLETE_RELEASE_PAYMENT_STARTED jobId=$jobId real=true');
     try {
       await FirebaseFunctions.instance.httpsCallable('approvePayment').call({
         'jobId': jobId,
       });
+      MockPaymentCompletionPolicy.log('JOB_COMPLETE_SUCCESS jobId=$jobId real=true');
     } catch (e) {
+      MockPaymentCompletionPolicy.log('JOB_COMPLETE_RELEASE_PAYMENT_FAILED jobId=$jobId error=$e');
       throw Exception('Ödeme serbest bırakılamadı: $e');
     }
   }
@@ -3198,72 +3238,21 @@ class FirestoreService {
     required String providerId,
     bool paymentReceived = false,
   }) async {
-    final WriteBatch batch = _firestore.batch();
-    try {
-      final offerDoc = await _firestore.collection('offers').doc(offerId).get();
-      if (!offerDoc.exists) {
-        throw Exception('Teklif bulunamadı');
-      }
-      final agreedPrice = (offerDoc.data()?['price'] as num?)?.toDouble();
-
-      final offersSnapshot = await _firestore
-          .collection('offers')
-          .where('jobId', isEqualTo: jobId)
-          .get();
-
-      for (final doc in offersSnapshot.docs) {
-        if (doc.id == offerId) {
-          batch.update(doc.reference, {
-            'status': 'accepted',
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-        } else {
-          batch.update(doc.reference, {
-            'status': 'rejected',
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-        }
-      }
-
-      batch.update(_firestore.collection('jobs').doc(jobId), {
-        'providerId': providerId,
-        'acceptedProviderId': providerId,
-        'acceptedOfferId': offerId,
-        'status': paymentReceived
-            ? JobStatusValue.offerAccepted
-            : JobStatusValue.paymentPending,
-        'offerStatus': JobOfferStatus.offerAccepted,
-        'paymentStage': PaymentStage.cleanzaEscrow.name,
-        'paymentStatus': paymentReceived
-            ? PaymentStatus.odemeAlindi.name
-            : PaymentStatus.odemeAlinmadi.name,
-        if (agreedPrice != null) 'agreedPrice': agreedPrice,
-        'addressLocked': !paymentReceived,
-        'fullAddressHidden': !paymentReceived,
-        'addressHiddenUntilPayment': !paymentReceived,
-        'lastStatusAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-
-      final lockPayload = <String, dynamic>{
-        'activeJobId': jobId,
-        'isLockedByActiveJob': true,
-        'updatedAt': FieldValue.serverTimestamp(),
-      };
-      batch.set(_firestore.collection('providers').doc(providerId), lockPayload, SetOptions(merge: true));
-      batch.set(_firestore.collection('users').doc(providerId), lockPayload, SetOptions(merge: true));
-
-      await batch.commit();
-      debugPrint('PROVIDER_LOCK_APPLIED providerId=$providerId jobId=$jobId');
-
-      await NotificationDispatchService().dispatchOfferAccepted(
+    if (paymentReceived) {
+      await AcceptOfferService.instance.acceptOfferForJob(
         jobId: jobId,
         offerId: offerId,
         providerId: providerId,
       );
-    } catch (e) {
-      throw Exception('Teklif kabul edilemedi: $e');
+      await MockPaymentService.instance.markMockPaymentReceived(jobId: jobId);
+      return;
     }
+
+    await AcceptOfferService.instance.acceptOfferForJob(
+      jobId: jobId,
+      offerId: offerId,
+      providerId: providerId,
+    );
   }
 
   Future<void> advanceJobLifecycle({
@@ -3326,6 +3315,7 @@ class FirestoreService {
   Future<void> confirmJobOtp({
     required String jobId,
     required String customerId,
+    String? otpCode,
   }) async {
     final job = await getJobById(jobId, viewerUid: customerId);
     if (job == null) {
@@ -3338,6 +3328,23 @@ class FirestoreService {
       throw Exception('OTP onayı bu aşamada yapılamaz');
     }
 
+    MockPaymentCompletionPolicy.log('JOB_COMPLETE_CLICKED jobId=$jobId via=confirmOtp');
+    MockPaymentCompletionPolicy.log('JOB_COMPLETE_PAYMENT_STATUS=${job.paymentStatus.name}');
+    MockPaymentCompletionPolicy.log(
+      'JOB_COMPLETE_IS_MOCK_PAYMENT=${MockPaymentCompletionPolicy.isMockPaymentJob(job)}',
+    );
+
+    if (otpCode != null &&
+        otpCode.trim().isNotEmpty &&
+        otpCode.trim() != MockPaymentCompletionPolicy.testOtpCode) {
+      throw Exception('OTP kodu hatalı');
+    }
+
+    if (MockPaymentCompletionPolicy.isMockPaymentJob(job)) {
+      await MockPaymentCompletionService().completeMockJob(job);
+      return;
+    }
+
     await _firestore.collection('jobs').doc(jobId).update({
       'status': JobStatusValue.completed,
       'completedDate': FieldValue.serverTimestamp(),
@@ -3345,23 +3352,56 @@ class FirestoreService {
       'updatedAt': FieldValue.serverTimestamp(),
     });
 
-    final providerId = job.providerId ?? job.acceptedProviderId;
+    final providerId = job.acceptedProviderId ?? job.providerId;
     if (providerId != null && providerId.trim().isNotEmpty) {
       await releaseProviderJobLock(providerId);
+    }
+    MockPaymentCompletionPolicy.log('JOB_COMPLETE_SUCCESS jobId=$jobId mock=false');
+  }
+
+  /// Provider-driven OTP completion. The accepted provider enters the code the
+  /// customer received; a correct code completes the job and releases the lock.
+  /// All authority lives in the [confirmJobOtp] Cloud Function (admin SDK).
+  Future<void> confirmJobOtpAsProvider({
+    required String jobId,
+    required String otp,
+  }) async {
+    MockPaymentCompletionPolicy.log('JOB_OTP_CONFIRM_CLICKED jobId=$jobId via=providerOtp');
+    try {
+      await FirebaseFunctions.instance.httpsCallable('confirmJobOtp').call({
+        'jobId': jobId,
+        'otp': otp.trim(),
+      });
+      MockPaymentCompletionPolicy.log('JOB_OTP_CONFIRM_SUCCESS jobId=$jobId');
+    } on FirebaseFunctionsException catch (error) {
+      MockPaymentCompletionPolicy.log(
+        'JOB_OTP_CONFIRM_FAILED jobId=$jobId code=${error.code} message=${error.message}',
+      );
+      throw Exception(error.message ?? 'Onay kodu doğrulanamadı.');
     }
   }
 
   Future<void> releaseProviderJobLock(String providerId) async {
+    MockPaymentCompletionPolicy.log('PROVIDER_LOCK_RELEASE_STARTED providerId=$providerId');
     final payload = <String, dynamic>{
       'activeJobId': FieldValue.delete(),
       'isLockedByActiveJob': false,
+      'lockReason': FieldValue.delete(),
       'updatedAt': FieldValue.serverTimestamp(),
     };
-    final batch = _firestore.batch();
-    batch.set(_firestore.collection('providers').doc(providerId), payload, SetOptions(merge: true));
-    batch.set(_firestore.collection('users').doc(providerId), payload, SetOptions(merge: true));
-    await batch.commit();
-    debugPrint('PROVIDER_LOCK_RELEASED providerId=$providerId');
+    try {
+      final batch = _firestore.batch();
+      batch.set(_firestore.collection('providers').doc(providerId), payload, SetOptions(merge: true));
+      batch.set(_firestore.collection('users').doc(providerId), payload, SetOptions(merge: true));
+      await batch.commit();
+      MockPaymentCompletionPolicy.log('PROVIDER_LOCK_RELEASE_SUCCESS providerId=$providerId');
+      debugPrint('PROVIDER_LOCK_RELEASED providerId=$providerId');
+    } catch (error) {
+      MockPaymentCompletionPolicy.log(
+        'PROVIDER_LOCK_RELEASE_FAILED providerId=$providerId error=$error',
+      );
+      rethrow;
+    }
   }
 
 
