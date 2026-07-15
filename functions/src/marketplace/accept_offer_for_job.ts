@@ -2,6 +2,10 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import { notifyOfferAccepted } from '../notifications/notification_triggers_helpers';
+import {
+  assertLegalRequirements,
+  LegalProtectedAction,
+} from '../legal/legal_acceptance_assert';
 
 const db = () => adminFirestore();
 
@@ -27,9 +31,40 @@ export const acceptOfferForJob = onCall(async (request) => {
 
   const job = jobSnap.data() as Record<string, unknown>;
   const customerId = String(job.customerId ?? job.userId ?? '');
-  if (customerId !== uid) {
+  const organizationId = String(job.organizationId ?? '').trim();
+
+  // Corporate jobs: allow org members with approve rights, else owner customerId.
+  if (organizationId) {
+    const membershipId = `${uid}_${organizationId}`;
+    const memSnap = await db().collection('organizationMembers').doc(membershipId).get();
+    if (!memSnap.exists && customerId !== uid) {
+      throw new HttpsError('permission-denied', 'Bu teklifi yalnızca kurum üyesi kabul edebilir');
+    }
+    const approvalStatus = String(job.approvalStatus ?? 'not_required');
+    if (approvalStatus === 'pending') {
+      throw new HttpsError(
+        'failed-precondition',
+        'Kurumsal onay tamamlanmadan teklif kabul edilemez',
+      );
+    }
+    if (approvalStatus === 'rejected') {
+      throw new HttpsError('failed-precondition', 'Talep reddedilmiş');
+    }
+  } else if (customerId !== uid) {
     throw new HttpsError('permission-denied', 'Bu teklifi yalnızca iş sahibi kabul edebilir');
   }
+
+  const isTestData =
+    job.isTestData === true ||
+    job.isMockPayment === true ||
+    String(job.testRunId ?? '').trim().length > 0;
+
+  await assertLegalRequirements({
+    uid,
+    actionKey: LegalProtectedAction.customerOfferAccept,
+    isTestData,
+    scope: { jobId, offerId, providerId },
+  });
 
   const offerRef = db().collection('offers').doc(offerId);
   const offerSnap = await offerRef.get();
@@ -46,7 +81,20 @@ export const acceptOfferForJob = onCall(async (request) => {
   }
 
   const currentStatus = String(job.status ?? '').trim();
-  if (
+  const offerType = String(offer.offerType ?? '').trim();
+  const isDiscoveryOffer = offerType === 'discovery';
+
+  if (isDiscoveryOffer) {
+    if (
+      currentStatus !== 'discovery_required' &&
+      currentStatus !== 'kesif_bekliyor'
+    ) {
+      throw new HttpsError(
+        'failed-precondition',
+        'Bu keşif teklifi artık kabul edilemez',
+      );
+    }
+  } else if (
     currentStatus !== 'waiting_offers' &&
     currentStatus !== 'offer_received' &&
     currentStatus !== 'offer_submitted' &&
@@ -70,22 +118,43 @@ export const acceptOfferForJob = onCall(async (request) => {
     });
   }
 
-  batch.update(jobRef, {
-    providerId,
-    acceptedProviderId: providerId,
-    acceptedOfferId: offerId,
-    status: 'payment_pending',
-    offerStatus: 'accepted',
-    paymentStage: 'cleanzaEscrow',
-    paymentStatus: 'pending',
-    isMockPayment: false,
-    ...(agreedPrice != null ? { agreedPrice } : {}),
-    addressLocked: true,
-    fullAddressHidden: true,
-    addressHiddenUntilPayment: true,
-    lastStatusAt: adminFieldValue().serverTimestamp(),
-    updatedAt: adminFieldValue().serverTimestamp(),
-  });
+  if (isDiscoveryOffer) {
+    batch.update(jobRef, {
+      acceptedProviderId: providerId,
+      acceptedDiscoveryProviderId: providerId,
+      acceptedOfferId: offerId,
+      acceptedDiscoveryOfferId: offerId,
+      status: 'discovery_payment_pending',
+      offerStatus: 'accepted',
+      discoveryStatus: 'offer_accepted',
+      paymentStage: 'cleanzaEscrow',
+      paymentStatus: 'pending',
+      isMockPayment: false,
+      ...(agreedPrice != null ? { agreedPrice } : {}),
+      addressLocked: true,
+      fullAddressHidden: true,
+      addressHiddenUntilPayment: true,
+      lastStatusAt: adminFieldValue().serverTimestamp(),
+      updatedAt: adminFieldValue().serverTimestamp(),
+    });
+  } else {
+    batch.update(jobRef, {
+      providerId,
+      acceptedProviderId: providerId,
+      acceptedOfferId: offerId,
+      status: 'payment_pending',
+      offerStatus: 'accepted',
+      paymentStage: 'cleanzaEscrow',
+      paymentStatus: 'pending',
+      isMockPayment: false,
+      ...(agreedPrice != null ? { agreedPrice } : {}),
+      addressLocked: true,
+      fullAddressHidden: true,
+      addressHiddenUntilPayment: true,
+      lastStatusAt: adminFieldValue().serverTimestamp(),
+      updatedAt: adminFieldValue().serverTimestamp(),
+    });
+  }
 
   const lockPayload = {
     activeJobId: jobId,

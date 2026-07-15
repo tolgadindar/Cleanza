@@ -16,6 +16,7 @@ import '../../screens/provider_job_detail_screen.dart';
 import '../../screens/teams/team_workspace_screen.dart';
 import '../../services/team_service.dart';
 import '../auth/app_mode.dart';
+import '../legal/legal_action_gate.dart';
 import '../routing/app_routes.dart';
 import '../services/pest_control_catalog.dart';
 import '../services/periodic_maintenance_catalog.dart';
@@ -725,6 +726,39 @@ class SuperTestPersonaService {
         'SUPER_TEST_ROUTE_PERSONA_FAILED persona=${p.storageValue} $e',
       );
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      return;
+    }
+    if (!context.mounted) return;
+
+    final activationAction = LegalActionGate.activationActionForPersona(p);
+    final legalOk = await LegalActionGate.ensureAllowed(
+      context,
+      ref,
+      actionKey: activationAction,
+      personaRole: p.storageValue,
+      workspace: SuperTestPersonaRegistry.workspaceFor(p),
+      placeholderData: {
+        'user.fullName':
+            ref.read(currentUserModelProvider).value?.legalFullName ??
+            'Süper Test',
+        'customer.fullName':
+            ref.read(currentUserModelProvider).value?.legalFullName ??
+            'Süper Test',
+        'provider.fullName':
+            ref.read(currentUserModelProvider).value?.legalFullName ??
+            'Süper Test',
+        'team.legalPartyName': 'Cleanza Süper Test Ekibi',
+      },
+    );
+    if (!legalOk) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Workspace aktivasyonu için gerekli sözleşmeleri kabul edin.',
+          ),
+        ),
+      );
       return;
     }
     if (!context.mounted) return;

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geolocator/geolocator.dart';
 import '../core/jobs/job_display_formatter.dart';
+import '../core/legal/legal_acceptance_matrix.dart';
+import '../core/legal/legal_action_gate.dart';
 import '../core/marketplace/provider_job_privacy_view_model.dart';
 import '../core/marketplace/job_address_privacy.dart';
 import '../widgets/marketplace/authorized_address_navigation_card.dart';
@@ -311,6 +313,30 @@ class _ProviderJobDetailScreenState
         eligibility.userMessage ?? 'Bu iş için teklif veremezsiniz.',
         type: FeedbackType.warning,
       );
+      return;
+    }
+
+    final legalOk = await LegalActionGate.ensureAllowed(
+      context,
+      ref,
+      actionKey: LegalProtectedAction.providerOfferSubmit,
+      personaRole: 'provider',
+      workspace: 'provider',
+      scope: {'jobId': widget.jobId},
+      placeholderData: {
+        'provider.fullName': provider.legalFullName,
+        'offer.customerTotal': _priceController.text.trim(),
+        'workPackage.title': job.title,
+      },
+    );
+    if (!legalOk) {
+      if (mounted) {
+        showThemedSnackBar(
+          context,
+          'Teklif göndermek için gerekli sözleşmeleri kabul edin.',
+          type: FeedbackType.warning,
+        );
+      }
       return;
     }
 

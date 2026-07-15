@@ -7,8 +7,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/layout/customer_flow_layout.dart';
+import '../../core/legal/legal_acceptance_matrix.dart';
+import '../../core/legal/legal_action_gate.dart';
 import '../../core/marketplace/category_availability_service.dart';
+import '../../core/marketplace/category_marketplace_rules.dart';
+import '../../core/marketplace/customer_active_flow.dart';
 import '../../core/marketplace/customer_job_create_failure.dart';
+import '../../core/marketplace/discovery_flow_constants.dart';
+import '../../core/marketplace/discovery_pre_create_confirm.dart';
+import '../../core/marketplace/job_flow_decision_service.dart';
+import '../../core/services/service_catalog.dart';
+import '../../core/services/service_routing_engine.dart';
 import '../../core/test_accounts/test_account_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/trust/trust_validation.dart';
@@ -34,7 +43,8 @@ class JobIntakeWizardScreen extends ConsumerStatefulWidget {
   final String categoryName;
 
   @override
-  ConsumerState<JobIntakeWizardScreen> createState() => _JobIntakeWizardScreenState();
+  ConsumerState<JobIntakeWizardScreen> createState() =>
+      _JobIntakeWizardScreenState();
 }
 
 class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
@@ -98,7 +108,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     final availability = await _checkAvailabilityForCurrentLocation();
     if (!mounted) return;
     if (!availability.available) {
-      debugPrint('CUSTOMER_JOB_FORM_ENTRY_BLOCKED category=${widget.categoryName}');
+      debugPrint(
+        'CUSTOMER_JOB_FORM_ENTRY_BLOCKED category=${widget.categoryName}',
+      );
       setState(() {
         _checkingEntry = false;
         _entryBlocked = true;
@@ -109,7 +121,8 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     setState(() => _checkingEntry = false);
   }
 
-  Future<CategoryAvailabilityInfo> _checkAvailabilityForCurrentLocation() async {
+  Future<CategoryAvailabilityInfo>
+  _checkAvailabilityForCurrentLocation() async {
     final city = _state.city?.trim();
     final district = _state.district?.trim();
     return CategoryAvailabilityService().checkCategoryAvailability(
@@ -170,7 +183,11 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
               Text(
                 _entryBlockMessage ??
                     CategoryAvailabilityInfo.normalUnavailableMessage,
-                style: const TextStyle(color: AppTheme.textCream, fontSize: 16, height: 1.45),
+                style: const TextStyle(
+                  color: AppTheme.textCream,
+                  fontSize: 16,
+                  height: 1.45,
+                ),
               ),
               const SizedBox(height: 24),
               ElevatedButton(
@@ -250,7 +267,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
                                 ? const SizedBox(
                                     height: 18,
                                     width: 18,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
                                   )
                                 : const Text('İş Talebini Oluştur'),
                           ),
@@ -280,7 +299,10 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         children: [
           Text(
             'Adım ${_state.stepIndex + 1} / ${_state.totalSteps}',
-            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7), fontSize: 12),
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.7),
+              fontSize: 12,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
@@ -295,14 +317,21 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
             const SizedBox(height: 6),
             Text(
               step.helperText!,
-              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.75), fontSize: 13, height: 1.35),
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.75),
+                fontSize: 13,
+                height: 1.35,
+              ),
             ),
           ],
           if (_state.selectedServiceType != null) ...[
             const SizedBox(height: 4),
             Text(
               '${_state.categoryConfig.label} · ${_state.selectedServiceType}',
-              style: TextStyle(color: AppTheme.accentMustard.withValues(alpha: 0.95), fontSize: 13),
+              style: TextStyle(
+                color: AppTheme.accentMustard.withValues(alpha: 0.95),
+                fontSize: 13,
+              ),
             ),
           ],
           const SizedBox(height: 8),
@@ -325,7 +354,8 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         return IntakeServiceTypePicker(
           serviceTypes: _state.categoryConfig.serviceTypes,
           selected: _state.selectedServiceType,
-          onSelected: (value) => setState(() => _state.selectedServiceType = value),
+          onSelected: (value) =>
+              setState(() => _state.selectedServiceType = value),
         );
       case WizardStepKind.detailsChunk:
         return Column(
@@ -334,7 +364,8 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
                 (q) => IntakeQuestionField(
                   question: q,
                   value: _state.answers[q.id],
-                  onChanged: (val) => setState(() => _state.answers[q.id] = val),
+                  onChanged: (val) =>
+                      setState(() => _state.answers[q.id] = val),
                 ),
               )
               .toList(),
@@ -409,7 +440,8 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
               label: 'Tercih edilen saat aralığı',
               options: _timeOptions,
               selectedId: _state.preferredTimeRange,
-              onSelected: (id) => setState(() => _state.preferredTimeRange = id),
+              onSelected: (id) =>
+                  setState(() => _state.preferredTimeRange = id),
             ),
           ],
         );
@@ -438,7 +470,10 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
             const SizedBox(height: 8),
             Text(
               'Tam adres ustalara ödeme/kabul sonrası paylaşılır.',
-              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.75), fontSize: 12),
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.75),
+                fontSize: 12,
+              ),
             ),
           ],
         );
@@ -461,8 +496,13 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
                     : AppTheme.secondaryGrey.withValues(alpha: 0.3),
               ),
             ),
-            title: Text(label, style: const TextStyle(color: AppTheme.textCream)),
-            trailing: selected ? const Icon(Icons.check_circle, color: AppTheme.accentMustard) : null,
+            title: Text(
+              label,
+              style: const TextStyle(color: AppTheme.textCream),
+            ),
+            trailing: selected
+                ? const Icon(Icons.check_circle, color: AppTheme.accentMustard)
+                : null,
             onTap: () => setState(() {
               _state.setCategory(JobIntakeConfig.resolveCategory(label));
             }),
@@ -525,10 +565,13 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     final availability = await _checkAvailabilityForCurrentLocation();
     if (!mounted) return;
     if (!availability.available) {
-      debugPrint('CUSTOMER_JOB_FORM_ENTRY_BLOCKED category=${widget.categoryName} step=location');
+      debugPrint(
+        'CUSTOMER_JOB_FORM_ENTRY_BLOCKED category=${widget.categoryName} step=location',
+      );
       showThemedSnackBar(
         context,
-        availability.message ?? CategoryAvailabilityInfo.normalUnavailableMessage,
+        availability.message ??
+            CategoryAvailabilityInfo.normalUnavailableMessage,
         type: FeedbackType.error,
       );
       return;
@@ -571,7 +614,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         SnackBar(
           backgroundColor: const Color(0xFFC62828),
           behavior: SnackBarBehavior.floating,
-          duration: Duration(seconds: _shouldShowTechnicalSubmitDetails() ? 12 : 5),
+          duration: Duration(
+            seconds: _shouldShowTechnicalSubmitDetails() ? 12 : 5,
+          ),
           content: Text(
             message,
             style: const TextStyle(
@@ -603,8 +648,12 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
 
   String _formatSubmitFailure(Object error) {
     if (error is CustomerJobCreateFailure) {
-      debugPrint('CUSTOMER_JOB_CREATE_FAILURE ${error.displayMessage(includeTechnical: true)}');
-      return error.displayMessage(includeTechnical: _shouldShowTechnicalSubmitDetails());
+      debugPrint(
+        'CUSTOMER_JOB_CREATE_FAILURE ${error.displayMessage(includeTechnical: true)}',
+      );
+      return error.displayMessage(
+        includeTechnical: _shouldShowTechnicalSubmitDetails(),
+      );
     }
     if (error is FirebaseException && error.code == 'permission-denied') {
       debugPrint('CUSTOMER_JOB_CREATE_PERMISSION_DENIED_HANDLED');
@@ -627,7 +676,10 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     return 'İş talebi oluşturulamadı: $raw';
   }
 
-  void _logSubmitContext({String? validationError, Map<String, dynamic>? payloadKeys}) {
+  void _logSubmitContext({
+    String? validationError,
+    Map<String, dynamic>? payloadKeys,
+  }) {
     final user = ref.read(currentUserModelProvider).value;
     final authUser = FirebaseAuth.instance.currentUser;
     final snapshot = _state.submitDebugSnapshot();
@@ -664,7 +716,41 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       return;
     }
     if (user == null) {
-      _showSubmitError('İş talebi oluşturulamadı: Müşteri profili yüklenemedi.');
+      _showSubmitError(
+        'İş talebi oluşturulamadı: Müşteri profili yüklenemedi.',
+      );
+      return;
+    }
+
+    if (CustomerActiveFlow.hasActiveFlow(user)) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppTheme.surfaceOlive,
+          title: const Text(
+            'Devam Eden İş',
+            style: TextStyle(color: AppTheme.textCream),
+          ),
+          content: const Text(
+            CustomerActiveFlow.activeFlowBlockedMessage,
+            style: TextStyle(color: AppTheme.textCream, height: 1.4),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Kapat'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                Navigator.pop(context);
+              },
+              child: const Text('Devam Eden İşe Git'),
+            ),
+          ],
+        ),
+      );
       return;
     }
 
@@ -675,6 +761,23 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       return;
     }
 
+    final flowDecision = JobFlowDecisionService.resolve(
+      categoryId: _state.categoryConfig.id,
+      categoryName: widget.categoryName,
+      serviceId: CategoryMarketplaceRules.deriveServiceId(
+        (_state.selectedServiceType ?? '').trim(),
+      ),
+      serviceName: _state.selectedServiceType,
+      answers: _state.buildAnswersPayload(),
+    );
+    if (flowDecision.requiresDiscovery) {
+      final confirmed = await DiscoveryPreCreateConfirm.show(
+        context,
+        decision: flowDecision,
+      );
+      if (!confirmed || !mounted) return;
+    }
+
     if (!user.isProfileComplete) {
       final completed = await ensureProfileCompleteForJobCreate(
         context: context,
@@ -682,9 +785,34 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         user: user,
       );
       if (!completed || !mounted) {
-        _showSubmitError('Devam etmek için ad ve soyad bilgilerinizi tamamlayın.');
+        _showSubmitError(
+          'Devam etmek için ad ve soyad bilgilerinizi tamamlayın.',
+        );
         return;
       }
+    }
+
+    final legalOk = await LegalActionGate.ensureAllowed(
+      context,
+      ref,
+      actionKey: LegalProtectedAction.customerRequestSubmit,
+      personaRole: 'customer',
+      workspace: 'customer',
+      scope: {
+        'categoryId': _state.categoryConfig.id,
+        'serviceId': CategoryMarketplaceRules.deriveServiceId(
+          (_state.selectedServiceType ?? '').trim(),
+        ),
+      },
+      placeholderData: {
+        'customer.fullName': user.legalFullName,
+        'workPackage.title': (_state.selectedServiceType ?? widget.categoryName)
+            .trim(),
+      },
+    );
+    if (!legalOk || !mounted) {
+      _showSubmitError('Hizmet talebi için gerekli sözleşmeleri kabul edin.');
+      return;
     }
 
     setState(() {
@@ -700,7 +828,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       debugPrint('[JOB_CREATE] Firestore create started');
       _logSubmitContext(payloadKeys: _state.submitDebugSnapshot());
 
-      final result = await ref.read(firestoreServiceProvider).createJobWithMedia(
+      final result = await ref
+          .read(firestoreServiceProvider)
+          .createJobWithMedia(
             intakeState: _state,
             customerId: refreshedUser.uid,
             customerName: refreshedUser.abbreviatedPublicName,
@@ -714,7 +844,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       debugPrint('[JOB_CREATE] Firestore create success jobId=${result.jobId}');
 
       if (result.needsPhoneVerification) {
-        debugPrint('JOB_CREATE_REQUIRES_PHONE_VERIFICATION jobId=${result.jobId}');
+        debugPrint(
+          'JOB_CREATE_REQUIRES_PHONE_VERIFICATION jobId=${result.jobId}',
+        );
         setState(() => _isCheckingSubmit = true);
         var phoneOk = false;
         try {
@@ -746,9 +878,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         }
 
         try {
-          await ref.read(firestoreServiceProvider).publishJobAfterPhoneVerification(
-                result.jobId,
-              );
+          await ref
+              .read(firestoreServiceProvider)
+              .publishJobAfterPhoneVerification(result.jobId);
         } catch (e, st) {
           debugPrint('JOB_PUBLISH_FAILED jobId=${result.jobId} error=$e\n$st');
           if (mounted) {
@@ -759,14 +891,15 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       }
 
       ref.invalidate(currentUserModelProvider);
-      final successMessage = result.requiresDiscovery
-          ? 'İş talebiniz oluşturuldu. Bu iş için önce keşif yapılacak, ardından uygun ustalardan teklif alınacaktır.'
-          : 'İş talebiniz başarıyla oluşturuldu.';
-      showThemedSnackBar(
-        context,
-        successMessage,
-        type: FeedbackType.success,
+      // Servis kataloğuna göre müşteriye sade, servis-farkında mesaj göster.
+      final routing = ServiceRoutingEngine.resolve(
+        categoryName: widget.categoryName,
+        serviceName: _state.selectedServiceType,
       );
+      final successMessage = result.requiresDiscovery
+          ? DiscoveryFlowConstants.customerCreateMessage
+          : 'İş talebiniz oluşturuldu. ${routing.fulfillmentModel.customerMessage}';
+      showThemedSnackBar(context, successMessage, type: FeedbackType.success);
       Navigator.of(context).pop();
       if (!mounted) return;
       Navigator.of(context).push(
@@ -789,7 +922,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         _showSubmitError(message);
       }
     } on FirebaseException catch (e, st) {
-      debugPrint('[JOB_CREATE] Firestore create failed: ${e.code} ${e.message}\n$st');
+      debugPrint(
+        '[JOB_CREATE] Firestore create failed: ${e.code} ${e.message}\n$st',
+      );
       if (mounted) {
         _showSubmitError(_formatSubmitFailure(e));
       }

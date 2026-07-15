@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -9,6 +10,8 @@ import '../models/job_card.dart';
 import '../models/user_model.dart';
 import 'payment_methods_screen.dart';
 import '../core/payment/payment_messages.dart';
+import '../core/legal/legal_acceptance_matrix.dart';
+import '../core/legal/legal_action_gate.dart';
 import '../core/theme/app_theme.dart';
 import '../core/marketplace/customer_job_status_banner.dart';
 import '../core/marketplace/job_address_privacy.dart';
@@ -31,8 +34,13 @@ import '../core/marketplace/provider_permission_resolver.dart';
 import 'crm/crm_dashboard_data.dart';
 import 'crm/widgets/crm_dashboard_widgets.dart';
 import '../widgets/customer/customer_job_actions_bar.dart';
+import '../widgets/customer/customer_workplan_approval_section.dart';
 import '../widgets/marketplace/job_status_chip.dart';
 import '../widgets/marketplace/job_workflow_media_gallery.dart';
+import '../services/discovery_flow_service.dart';
+import '../core/marketplace/customer_job_matcher.dart';
+import '../core/marketplace/discovery_flow_constants.dart';
+import '../core/pricing/discovery_pricing.dart';
 import 'contract_screen.dart';
 import 'payment_pending_screen.dart';
 
@@ -61,9 +69,8 @@ class JobDetailScreen extends ConsumerWidget {
           }
           return _buildJobDetail(context, ref, job);
         },
-        loading: () => const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
-        ),
+        loading: () =>
+            const Scaffold(body: Center(child: CircularProgressIndicator())),
         error: (err, stack) => Scaffold(
           appBar: AppBar(title: const Text("Hata")),
           body: Center(child: Text('Hata: $err')),
@@ -79,7 +86,8 @@ class JobDetailScreen extends ConsumerWidget {
   }
 
   Widget _buildJobDetail(BuildContext context, WidgetRef ref, JobCard job) {
-    final isPaid = job.paymentStatus == PaymentStatus.odemeAlindi ||
+    final isPaid =
+        job.paymentStatus == PaymentStatus.odemeAlindi ||
         job.paymentStatus == PaymentStatus.mockPaid ||
         job.paymentStatus == PaymentStatus.isTamamlandi;
     final locationText = JobAddressPrivacy.providerLocationLabel(
@@ -117,11 +125,16 @@ class JobDetailScreen extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: AppTheme.surfaceOlive,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+                border: Border.all(
+                  color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+                ),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.location_on_outlined, color: AppTheme.accentMustard),
+                  const Icon(
+                    Icons.location_on_outlined,
+                    color: AppTheme.accentMustard,
+                  ),
                   SizedBox(width: 12.w),
                   Expanded(
                     child: Text(
@@ -144,7 +157,10 @@ class JobDetailScreen extends ConsumerWidget {
                 _detailChip(Icons.attach_money, job.budgetText),
                 JobStatusChip(job: job),
                 if (JobKind.isEmergency(job))
-                  _detailChip(Icons.flash_on_rounded, JobStatusMapper.urgencyLabel(job)),
+                  _detailChip(
+                    Icons.flash_on_rounded,
+                    JobStatusMapper.urgencyLabel(job),
+                  ),
               ],
             ),
 
@@ -167,7 +183,9 @@ class JobDetailScreen extends ConsumerWidget {
                 decoration: BoxDecoration(
                   color: AppTheme.surfaceOlive,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+                  border: Border.all(
+                    color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -190,7 +208,9 @@ class JobDetailScreen extends ConsumerWidget {
                               child: Text(
                                 '${job.requiredCrew}+ usta veya ekip gerekebilir.',
                                 style: TextStyle(
-                                  color: AppTheme.textCream.withValues(alpha: 0.8),
+                                  color: AppTheme.textCream.withValues(
+                                    alpha: 0.8,
+                                  ),
                                   fontSize: 12.5,
                                 ),
                               ),
@@ -210,6 +230,8 @@ class JobDetailScreen extends ConsumerWidget {
             SizedBox(height: 12.h),
             CustomerJobStatusPanel(job: job),
             SizedBox(height: 12.h),
+            _DiscoveryOperatorRequestsSection(job: job),
+            _DiscoveryFixedPaymentSection(job: job),
             _buildPaymentStage(context, job),
             if (job.workflow != null &&
                 (job.workflow!.beforeMedia.isNotEmpty ||
@@ -225,7 +247,9 @@ class JobDetailScreen extends ConsumerWidget {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () {
-                    debugPrint('PAYMENT_FLOW_ROUTE_TO_PAYMENT_PENDING jobId=${job.id}');
+                    debugPrint(
+                      'PAYMENT_FLOW_ROUTE_TO_PAYMENT_PENDING jobId=${job.id}',
+                    );
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -256,17 +280,30 @@ class JobDetailScreen extends ConsumerWidget {
                     MaterialPageRoute(builder: (_) => const ContractScreen()),
                   );
                 },
-                icon: const Icon(Icons.description_outlined, color: AppTheme.accentMustard),
-                label: const Text('Sözleşme / Haklar', style: TextStyle(color: AppTheme.textCream)),
+                icon: const Icon(
+                  Icons.description_outlined,
+                  color: AppTheme.accentMustard,
+                ),
+                label: const Text(
+                  'Sözleşme / Haklar',
+                  style: TextStyle(color: AppTheme.textCream),
+                ),
               ),
             ),
             _buildDiscoveryProposalSection(context, ref, job, isPaid),
             _buildPaymentActions(context, ref, job),
             _MockPaymentSection(job: job),
 
-            if (job.providerId != null && job.providerId!.isNotEmpty && isPaid) ...[
+            if (job.providerId != null &&
+                job.providerId!.isNotEmpty &&
+                isPaid) ...[
               SizedBox(height: 28.h),
               _buildAssignedProviderSection(context, ref, job.providerId!),
+            ],
+
+            if (job.discoveryReport != null) ...[
+              SizedBox(height: 28.h),
+              CustomerWorkPlanApprovalSection(parentJob: job),
             ],
 
             SizedBox(height: 28.h),
@@ -290,13 +327,19 @@ class JobDetailScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildJobDetailWithServiceName(BuildContext context, String serviceName) {
+  Widget _buildJobDetailWithServiceName(
+    BuildContext context,
+    String serviceName,
+  ) {
     const Color kNavyBlue = AppTheme.textCream;
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
       appBar: AppBar(
-        title: const Text("Sipariş Detayı", style: TextStyle(color: AppTheme.textCream)),
+        title: const Text(
+          "Sipariş Detayı",
+          style: TextStyle(color: AppTheme.textCream),
+        ),
         backgroundColor: AppTheme.backgroundOlive,
         elevation: 0,
         iconTheme: const IconThemeData(color: AppTheme.textCream),
@@ -310,7 +353,12 @@ class JobDetailScreen extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: AppTheme.surfaceOlive,
                 borderRadius: BorderRadius.circular(16),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 10)],
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.12),
+                    blurRadius: 10,
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -318,26 +366,57 @@ class JobDetailScreen extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text("Sipariş #29381", style: TextStyle(color: Colors.grey[400])),
+                      Text(
+                        "Sipariş #29381",
+                        style: TextStyle(color: Colors.grey[400]),
+                      ),
                       Container(
-                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(color: Colors.green.shade50, borderRadius: BorderRadius.circular(8)),
-                        child: Text("Aktif", style: TextStyle(color: Colors.green.shade700, fontWeight: FontWeight.bold, fontSize: 12)),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.green.shade50,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          "Aktif",
+                          style: TextStyle(
+                            color: Colors.green.shade700,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
                       ),
                     ],
                   ),
                   SizedBox(height: 20.h),
 
-                  Text(serviceName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: kNavyBlue)),
+                  Text(
+                    serviceName,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: kNavyBlue,
+                    ),
+                  ),
                   SizedBox(height: 20.h),
                   Divider(color: AppTheme.secondaryGrey.withOpacity(0.5)),
                   SizedBox(height: 20.h),
 
                   _infoRow(Icons.calendar_today, "Tarih", "Bugün, 14:30"),
                   SizedBox(height: 16.h),
-                  _infoRow(Icons.location_on_outlined, "Adres", "Karşıyaka, Bostanlı Mah. 123. Sok"),
+                  _infoRow(
+                    Icons.location_on_outlined,
+                    "Adres",
+                    "Karşıyaka, Bostanlı Mah. 123. Sok",
+                  ),
                   SizedBox(height: 16.h),
-                  _infoRow(Icons.notes, "Not", "Musluk altından su sızdırıyor, acil."),
+                  _infoRow(
+                    Icons.notes,
+                    "Not",
+                    "Musluk altından su sızdırıyor, acil.",
+                  ),
 
                   SizedBox(height: 20.h),
                   Divider(color: AppTheme.secondaryGrey.withOpacity(0.5)),
@@ -346,8 +425,21 @@ class JobDetailScreen extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text("Toplam Tutar", style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textCream)),
-                      const Text("₺750", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppTheme.accentMustard)),
+                      const Text(
+                        "Toplam Tutar",
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.textCream,
+                        ),
+                      ),
+                      const Text(
+                        "₺750",
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.accentMustard,
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -377,7 +469,8 @@ class JobDetailScreen extends ConsumerWidget {
     final desc = switch (job.paymentStage) {
       PaymentStage.cleanzaEscrow => PaymentMessages.checkoutPreparing,
       PaymentStage.inProgress => '${PaymentMessages.received}. İş sürüyor.',
-      PaymentStage.releaseable => 'İş tamamlandı. Onay vererek ödemeyi serbest bırakabilirsiniz.',
+      PaymentStage.releaseable =>
+        'İş tamamlandı. Onay vererek ödemeyi serbest bırakabilirsiniz.',
       PaymentStage.released => 'İş kapandı, ödeme ustaya aktarıldı.',
       PaymentStage.dispute => 'Fiziki keşif veya inceleme süreci devam ediyor.',
     };
@@ -388,7 +481,9 @@ class JobDetailScreen extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -399,7 +494,10 @@ class JobDetailScreen extends ConsumerWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: badgeColor.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(10),
@@ -443,7 +541,11 @@ class JobDetailScreen extends ConsumerWidget {
     }
   }
 
-  Widget _buildPaymentActions(BuildContext context, WidgetRef ref, JobCard job) {
+  Widget _buildPaymentActions(
+    BuildContext context,
+    WidgetRef ref,
+    JobCard job,
+  ) {
     final currentUser = ref.watch(currentUserModelProvider).value;
     final isOwner = currentUser?.uid == job.customerId;
     if (!isOwner) return const SizedBox.shrink();
@@ -458,11 +560,15 @@ class JobDetailScreen extends ConsumerWidget {
             child: ElevatedButton.icon(
               onPressed: () async {
                 try {
-                  await ref.read(firestoreServiceProvider).releasePayment(job.id);
+                  await ref
+                      .read(firestoreServiceProvider)
+                      .releasePayment(job.id);
                   if (context.mounted) {
                     showThemedSnackBar(
                       context,
-                      isMock ? 'Test ödemesi tamamlandı. İş kapatıldı.' : 'Ödeme ustaya aktarıldı.',
+                      isMock
+                          ? 'Test ödemesi tamamlandı. İş kapatıldı.'
+                          : 'Ödeme ustaya aktarıldı.',
                       type: FeedbackType.success,
                     );
                     _showSuccessAnimation(context);
@@ -471,7 +577,9 @@ class JobDetailScreen extends ConsumerWidget {
                   if (context.mounted) {
                     showThemedSnackBar(
                       context,
-                      isMock ? 'İş tamamlanamadı: $e' : 'Ödeme serbest bırakılamadı: $e',
+                      isMock
+                          ? 'İş tamamlanamadı: $e'
+                          : 'Ödeme serbest bırakılamadı: $e',
                       type: FeedbackType.error,
                     );
                   }
@@ -483,7 +591,9 @@ class JobDetailScreen extends ConsumerWidget {
                 backgroundColor: colorScheme.primary,
                 foregroundColor: colorScheme.onPrimary,
                 padding: EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
           ),
@@ -494,11 +604,19 @@ class JobDetailScreen extends ConsumerWidget {
                 try {
                   await ref.read(firestoreServiceProvider).openDispute(job.id);
                   if (context.mounted) {
-                    showThemedSnackBar(context, "İtiraz açıldı, fiziki keşif yönlendirilecek.", type: FeedbackType.info);
+                    showThemedSnackBar(
+                      context,
+                      "İtiraz açıldı, fiziki keşif yönlendirilecek.",
+                      type: FeedbackType.info,
+                    );
                   }
                 } catch (e) {
                   if (context.mounted) {
-                    showThemedSnackBar(context, "İtiraz açılamadı: $e", type: FeedbackType.error);
+                    showThemedSnackBar(
+                      context,
+                      "İtiraz açılamadı: $e",
+                      type: FeedbackType.error,
+                    );
                   }
                 }
               },
@@ -508,7 +626,9 @@ class JobDetailScreen extends ConsumerWidget {
                 side: BorderSide(color: colorScheme.error.withOpacity(0.5)),
                 foregroundColor: colorScheme.error,
                 padding: EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
           ),
@@ -532,7 +652,9 @@ class JobDetailScreen extends ConsumerWidget {
             Expanded(
               child: Text(
                 "İtiraz sürecindesiniz. Fiziki keşif sonrası ödeme güncellenecek.",
-                style: TextStyle(color: colorScheme.onBackground.withOpacity(0.85)),
+                style: TextStyle(
+                  color: colorScheme.onBackground.withOpacity(0.85),
+                ),
               ),
             ),
           ],
@@ -553,9 +675,75 @@ class JobDetailScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: TextStyle(color: Colors.grey[500], fontSize: 12)),
+              Text(
+                label,
+                style: TextStyle(color: Colors.grey[500], fontSize: 12),
+              ),
               SizedBox(height: 2.h),
-              Text(value, style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.w500)),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: Colors.black87,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDiscoveryReportSection(JobCard job) {
+    final report = job.discoveryReport;
+    if (report == null) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle('Keşif Raporu'),
+        SizedBox(height: 12.h),
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(16.w),
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceOlive,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (report['summary'] != null)
+                Text(
+                  report['summary'].toString(),
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.9),
+                    height: 1.45,
+                  ),
+                ),
+              if (report['riskNotes'] != null) ...[
+                SizedBox(height: 10.h),
+                Text(
+                  'Risk: ${report['riskNotes']}',
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.8),
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+              if (report['estimatedDuration'] != null) ...[
+                SizedBox(height: 6.h),
+                Text(
+                  'Tahmini süre: ${report['estimatedDuration']}',
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.8),
+                    fontSize: 13,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -612,7 +800,9 @@ class JobDetailScreen extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: AppTheme.surfaceOlive,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+                border: Border.all(
+                  color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -650,11 +840,19 @@ class JobDetailScreen extends ConsumerWidget {
           ],
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
+      loading: () => const Center(
+        child: CircularProgressIndicator(color: AppTheme.accentMustard),
+      ),
       error: (_, __) => const SizedBox.shrink(),
     );
   }
-  Widget _buildDiscoveryProposalSection(BuildContext context, WidgetRef ref, JobCard job, bool isPaid) {
+
+  Widget _buildDiscoveryProposalSection(
+    BuildContext context,
+    WidgetRef ref,
+    JobCard job,
+    bool isPaid,
+  ) {
     final currentUser = ref.watch(currentUserModelProvider).value;
     final isOwner = currentUser?.uid == job.customerId;
     if (!isOwner) return const SizedBox.shrink();
@@ -664,27 +862,34 @@ class JobDetailScreen extends ConsumerWidget {
     }
 
     if (isPaid && job.paymentStage == PaymentStage.dispute) {
-       return Container(
-         margin: EdgeInsets.only(bottom: 16.w),
-         padding: EdgeInsets.all(16.w),
-         decoration: BoxDecoration(
-           color: AppTheme.surfaceOlive,
-           borderRadius: BorderRadius.circular(12),
-           border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
-         ),
-         child: Row(
-           children: [
-             const Icon(Icons.check_circle_outline, color: AppTheme.accentMustard),
-             SizedBox(width: 12.w),
-             Expanded(
-               child: Text(
-                 'Fiziki keşif ücreti (${job.physicalDiscoveryPrice} TL) ödendi. Usta yönlendirilecek.',
-                 style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.9)),
-               ),
-             ),
-           ],
-         ),
-       );
+      return Container(
+        margin: EdgeInsets.only(bottom: 16.w),
+        padding: EdgeInsets.all(16.w),
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceOlive,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+          ),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.check_circle_outline,
+              color: AppTheme.accentMustard,
+            ),
+            SizedBox(width: 12.w),
+            Expanded(
+              child: Text(
+                'Fiziki keşif ücreti (${job.physicalDiscoveryPrice} TL) ödendi. Usta yönlendirilecek.',
+                style: TextStyle(
+                  color: AppTheme.textCream.withValues(alpha: 0.9),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     }
 
     if (isPaid) return const SizedBox.shrink();
@@ -696,7 +901,13 @@ class JobDetailScreen extends ConsumerWidget {
         color: AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.accentMustard),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8, offset: const Offset(0, 4))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -705,7 +916,14 @@ class JobDetailScreen extends ConsumerWidget {
             children: [
               const Icon(Icons.radar, color: AppTheme.accentMustard),
               SizedBox(width: 8.w),
-              const Text("Fiziki Keşif Önerisi", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.textCream)),
+              const Text(
+                "Fiziki Keşif Önerisi",
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                  color: AppTheme.textCream,
+                ),
+              ),
             ],
           ),
           SizedBox(height: 12.h),
@@ -716,28 +934,42 @@ class JobDetailScreen extends ConsumerWidget {
           SizedBox(height: 8.h),
           Text(
             "Keşif Bedeli: ₺${job.physicalDiscoveryPrice!.toStringAsFixed(2)}",
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.accentMustard),
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.accentMustard,
+            ),
           ),
           SizedBox(height: 16.h),
           ElevatedButton(
             onPressed: () async {
-               if (currentUser == null) return;
-               await _handleDiscoveryPayment(context, ref, job, currentUser);
+              if (currentUser == null) return;
+              await _handleDiscoveryPayment(context, ref, job, currentUser);
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.accentMustard,
               foregroundColor: AppTheme.primaryOlive,
               minimumSize: const Size(double.infinity, 48),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-            child: const Text("Keşfi Onayla ve Öde", style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text(
+              "Keşfi Onayla ve Öde",
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Future<void> _handleDiscoveryPayment(BuildContext context, WidgetRef ref, JobCard job, UserModel currentUser) async {
+  Future<void> _handleDiscoveryPayment(
+    BuildContext context,
+    WidgetRef ref,
+    JobCard job,
+    UserModel currentUser,
+  ) async {
     await PaymentService.instance.tryStartCheckout(
       context,
       jobId: job.id,
@@ -775,10 +1007,22 @@ class PaymentCheckoutScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("Toplam ödenecek tutar", style: TextStyle(color: colorScheme.onBackground.withOpacity(0.8), fontSize: 14)),
+            Text(
+              "Toplam ödenecek tutar",
+              style: TextStyle(
+                color: colorScheme.onBackground.withOpacity(0.8),
+                fontSize: 14,
+              ),
+            ),
             SizedBox(height: 8.h),
-            Text("₺${price.toStringAsFixed(2)}",
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: colorScheme.onBackground)),
+            Text(
+              "₺${price.toStringAsFixed(2)}",
+              style: TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onBackground,
+              ),
+            ),
             SizedBox(height: 16.h),
             const Text(
               "Bu tutara hizmet bedeli ve yasal vergiler dahildir.",
@@ -791,16 +1035,24 @@ class PaymentCheckoutScreen extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: AppTheme.surfaceOlive,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.35)),
+                border: Border.all(
+                  color: AppTheme.secondaryGrey.withOpacity(0.35),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text("Kart Bilgisi", style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Text(
+                    "Kart Bilgisi",
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   SizedBox(height: 8.h),
                   Text(
                     "Kayıtlı kartınız yoksa aşağıdan ekleyin, sonra ödemeyi tamamlayın.",
-                    style: TextStyle(color: colorScheme.onSurface.withOpacity(0.8), fontSize: 12),
+                    style: TextStyle(
+                      color: colorScheme.onSurface.withOpacity(0.8),
+                      fontSize: 12,
+                    ),
                   ),
                   SizedBox(height: 12.h),
                   Row(
@@ -810,7 +1062,9 @@ class PaymentCheckoutScreen extends ConsumerWidget {
                           onPressed: () {
                             Navigator.push(
                               context,
-                              MaterialPageRoute(builder: (_) => const PaymentMethodsScreen()),
+                              MaterialPageRoute(
+                                builder: (_) => const PaymentMethodsScreen(),
+                              ),
                             );
                           },
                           icon: const Icon(Icons.credit_card),
@@ -838,7 +1092,9 @@ class PaymentCheckoutScreen extends ConsumerWidget {
                   backgroundColor: colorScheme.primary,
                   foregroundColor: colorScheme.onPrimary,
                   padding: EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: Text(PaymentMessages.payButton),
               ),
@@ -857,10 +1113,7 @@ class PaymentCheckoutScreen extends ConsumerWidget {
 }
 
 class _CustomerOffersSection extends ConsumerStatefulWidget {
-  const _CustomerOffersSection({
-    required this.job,
-    this.currentUserId,
-  });
+  const _CustomerOffersSection({required this.job, this.currentUserId});
 
   final JobCard job;
   final String? currentUserId;
@@ -870,12 +1123,23 @@ class _CustomerOffersSection extends ConsumerStatefulWidget {
       _CustomerOffersSectionState();
 }
 
-class _CustomerOffersSectionState extends ConsumerState<_CustomerOffersSection> {
+class _CustomerOffersSectionState
+    extends ConsumerState<_CustomerOffersSection> {
   bool _markedViewed = false;
 
   @override
   Widget build(BuildContext context) {
     final offersAsync = ref.watch(jobOffersProvider(widget.job.id));
+    final isDiscoveryFlow =
+        widget.job.requiresDiscovery || widget.job.discoveryRequired;
+    final notConverted =
+        widget.job.convertedJobIds == null ||
+        widget.job.convertedJobIds!.isEmpty;
+
+    // Sabit fiyatlı keşif: dönüştürülene kadar teklif yoktur, teklif listesi gizlenir.
+    if (isDiscoveryFlow && notConverted) {
+      return const SizedBox.shrink();
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -891,100 +1155,10 @@ class _CustomerOffersSectionState extends ConsumerState<_CustomerOffersSection> 
         SizedBox(height: 12.h),
         offersAsync.when(
           data: (offers) {
-            if (!_markedViewed && offers.isNotEmpty) {
-              _markedViewed = true;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                final offerIds = offers
-                    .map((offer) => offer['id'] as String? ?? '')
-                    .where((id) => id.isNotEmpty)
-                    .toList();
-                ref.read(firestoreServiceProvider).markCustomerViewedOffers(
-                      jobId: widget.job.id,
-                      offerIds: offerIds,
-                    );
-              });
-            }
-
-            if (offers.isEmpty) {
-              return Container(
-                width: double.infinity,
-                padding: EdgeInsets.all(16.w),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceOlive,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
-                ),
-                child: Text(
-                  'Henüz teklif bulunmuyor. Ustalar teklif verdikçe burada görünecek.',
-                  style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85)),
-                ),
-              );
-            }
-
-            return ListView.separated(
-              separatorBuilder: (_, __) => SizedBox(height: 16.h),
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: offers.length,
-              itemBuilder: (context, index) {
-                final offer = offers[index];
-                final offerId = offer['id'] as String? ?? '';
-                final providerId = offer['providerId'] as String? ?? '';
-                final customerPricing = CustomerOfferPricing.fromOfferMap(offer);
-                final note = offer['note'] as String?;
-                final status = offer['status'] as String? ?? 'pending';
-
-                return IncomingProviderOfferCard(
-                  providerId: providerId,
-                  customerTotal: customerPricing.customerTotal,
-                  note: note,
-                  status: status,
-                  onAccept: () async {
-                    final currentUserId = widget.currentUserId;
-                    if (currentUserId == null || currentUserId != widget.job.customerId) {
-                      showThemedSnackBar(
-                        context,
-                        'Bu teklifi sadece iş sahibi onaylayabilir.',
-                        type: FeedbackType.error,
-                      );
-                      return;
-                    }
-
-                    try {
-                      await ref.read(firestoreServiceProvider).acceptOffer(
-                            offerId: offerId,
-                            jobId: widget.job.id,
-                            providerId: providerId,
-                            paymentReceived: false,
-                          );
-                      if (!context.mounted) return;
-                      ref.invalidate(jobByIdProvider(widget.job.id));
-                      debugPrint(
-                        'PAYMENT_FLOW_ROUTE_TO_PAYMENT_PENDING jobId=${widget.job.id}',
-                      );
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PaymentPendingScreen(
-                            jobId: widget.job.id,
-                            acceptedOfferId: offerId,
-                            acceptedProviderId: providerId,
-                            customerTotal: customerPricing.customerTotal,
-                          ),
-                        ),
-                      );
-                    } catch (e) {
-                      if (!context.mounted) return;
-                      showThemedSnackBar(
-                        context,
-                        e.toString().replaceFirst('Exception: ', ''),
-                        type: FeedbackType.error,
-                      );
-                    }
-                  },
-                );
-              },
-            );
+            final visibleOffers = offers
+                .where((o) => !DiscoveryFlowService.isDiscoveryOffer(o))
+                .toList();
+            return _buildOffersList(context, visibleOffers, false);
           },
           loading: () => const Center(
             child: CircularProgressIndicator(color: AppTheme.accentMustard),
@@ -997,6 +1171,387 @@ class _CustomerOffersSectionState extends ConsumerState<_CustomerOffersSection> 
       ],
     );
   }
+
+  Widget _buildOffersList(
+    BuildContext context,
+    List<Map<String, dynamic>> offers,
+    bool isDiscoveryOffer,
+  ) {
+    if (!_markedViewed && offers.isNotEmpty) {
+      _markedViewed = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final offerIds = offers
+            .map((offer) => offer['id'] as String? ?? '')
+            .where((id) => id.isNotEmpty)
+            .toList();
+        ref
+            .read(firestoreServiceProvider)
+            .markCustomerViewedOffers(jobId: widget.job.id, offerIds: offerIds);
+      });
+    }
+
+    if (offers.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: EdgeInsets.all(16.w),
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceOlive,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+          ),
+        ),
+        child: Text(
+          isDiscoveryOffer
+              ? 'Henüz keşif teklifi bulunmuyor. Keşif ustaları teklif verdikçe burada görünecek.'
+              : 'Henüz teklif bulunmuyor. Ustalar teklif verdikçe burada görünecek.',
+          style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85)),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      separatorBuilder: (_, __) => SizedBox(height: 16.h),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: offers.length,
+      itemBuilder: (context, index) {
+        final offer = offers[index];
+        final offerId = offer['id'] as String? ?? '';
+        final providerId = offer['providerId'] as String? ?? '';
+        final customerPricing = CustomerOfferPricing.fromOfferMap(offer);
+        final note = offer['note'] as String?;
+        final status = offer['status'] as String? ?? 'pending';
+
+        return IncomingProviderOfferCard(
+          providerId: providerId,
+          customerTotal: customerPricing.customerTotal,
+          note: note,
+          status: status,
+          onAccept: () async {
+            final currentUserId = widget.currentUserId;
+            if (currentUserId == null ||
+                currentUserId != widget.job.customerId) {
+              showThemedSnackBar(
+                context,
+                'Bu teklifi sadece iş sahibi onaylayabilir.',
+                type: FeedbackType.error,
+              );
+              return;
+            }
+
+            try {
+              final legalOk = await LegalActionGate.ensureAllowed(
+                context,
+                ref,
+                actionKey: LegalProtectedAction.customerOfferAccept,
+                personaRole: 'customer',
+                workspace: 'customer',
+                scope: {
+                  'jobId': widget.job.id,
+                  'offerId': offerId,
+                  'providerId': providerId,
+                },
+                placeholderData: {
+                  'customer.fullName':
+                      ref.read(currentUserModelProvider).value?.legalFullName ??
+                      'Müşteri',
+                  'provider.fullName': providerId,
+                  'offer.customerTotal': customerPricing.customerTotal
+                      .toStringAsFixed(2),
+                  'workPackage.title': widget.job.title,
+                },
+              );
+              if (!legalOk) {
+                if (!context.mounted) return;
+                showThemedSnackBar(
+                  context,
+                  'Teklif kabulü için gerekli sözleşmeleri onaylayın.',
+                  type: FeedbackType.warning,
+                );
+                return;
+              }
+              await ref
+                  .read(firestoreServiceProvider)
+                  .acceptOffer(
+                    offerId: offerId,
+                    jobId: widget.job.id,
+                    providerId: providerId,
+                    paymentReceived: false,
+                  );
+              if (!context.mounted) return;
+              ref.invalidate(jobByIdProvider(widget.job.id));
+              debugPrint(
+                'PAYMENT_FLOW_ROUTE_TO_PAYMENT_PENDING jobId=${widget.job.id}',
+              );
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PaymentPendingScreen(
+                    jobId: widget.job.id,
+                    acceptedOfferId: offerId,
+                    acceptedProviderId: providerId,
+                    customerTotal: customerPricing.customerTotal,
+                  ),
+                ),
+              );
+            } catch (e) {
+              if (!context.mounted) return;
+              showThemedSnackBar(
+                context,
+                e.toString().replaceFirst('Exception: ', ''),
+                type: FeedbackType.error,
+              );
+            }
+          },
+        );
+      },
+    );
+  }
+}
+
+/// Müşteri sabit keşif bedeli ödeme kartı (teklif yok, sistem fiyatı).
+class _DiscoveryFixedPaymentSection extends ConsumerStatefulWidget {
+  const _DiscoveryFixedPaymentSection({required this.job});
+
+  final JobCard job;
+
+  @override
+  ConsumerState<_DiscoveryFixedPaymentSection> createState() =>
+      _DiscoveryFixedPaymentSectionState();
+}
+
+class _DiscoveryFixedPaymentSectionState
+    extends ConsumerState<_DiscoveryFixedPaymentSection> {
+  bool _submitting = false;
+
+  bool get _isPaymentPending =>
+      DiscoveryFlowService.canPayDiscovery(widget.job) &&
+      widget.job.paymentStatus != PaymentStatus.mockPaid;
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedOp = widget.job.selectedDiscoveryOperatorId?.trim();
+    if (selectedOp == null || selectedOp.isEmpty) {
+      return Container(
+        width: double.infinity,
+        margin: EdgeInsets.only(bottom: 12.h),
+        padding: EdgeInsets.all(16.w),
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceOlive,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+          ),
+        ),
+        child: Text(
+          DiscoveryFlowConstants.customerPaymentRequiresOperator,
+          style: TextStyle(
+            color: AppTheme.textCream.withValues(alpha: 0.9),
+            fontSize: 13,
+          ),
+        ),
+      );
+    }
+
+    if (!_isPaymentPending) return const SizedBox.shrink();
+
+    final customer = ref.watch(currentUserModelProvider).value;
+    final staff = ref.watch(currentStaffProvider).valueOrNull;
+    final isOwner = customer?.uid == widget.job.customerId;
+    final canMock = MockPaymentPolicy.canUseMockPayment(
+      customer: customer,
+      staff: staff,
+    );
+
+    final pricing = DiscoveryPricing.fromMap(widget.job.discoveryPricing);
+    final tierLabel =
+        pricing?.label ??
+        (widget.job.discoveryTier != null
+            ? (CleanzaDiscoveryPricing
+                      .tiers[widget.job.discoveryTier!]
+                      ?.label ??
+                  'Keşif')
+            : 'Keşif');
+    final customerTotal = pricing?.customerTotal ?? 0;
+
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(bottom: 12.h),
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppTheme.accentMustard.withValues(alpha: 0.5),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Bu iş için keşif gerekiyor',
+            style: TextStyle(
+              color: AppTheme.textCream,
+              fontWeight: FontWeight.w700,
+              fontSize: 16,
+            ),
+          ),
+          SizedBox(height: 8.h),
+          Text(
+            'İşinizin doğru ustalara yönlendirilmesi için önce saha keşfi yapılacaktır.',
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.85),
+              fontSize: 13,
+            ),
+          ),
+          SizedBox(height: 12.h),
+          _row('Keşif paketi', tierLabel),
+          _row(
+            'Keşif bedeli toplamı',
+            '₺${customerTotal.toStringAsFixed(2)}',
+            highlight: true,
+          ),
+          SizedBox(height: 12.h),
+          Text(
+            'Keşif kapsamı:',
+            style: TextStyle(
+              color: AppTheme.textCream,
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
+          ),
+          SizedBox(height: 4.h),
+          ...const [
+            'Yerinde kontrol',
+            'Foto/video kayıt',
+            'Ölçüm',
+            'İş kalemlerine ayırma',
+            'Keşif raporu',
+          ].map(
+            (e) => Padding(
+              padding: EdgeInsets.symmetric(vertical: 2.h),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.check_circle_outline,
+                    size: 16,
+                    color: AppTheme.accentMustard,
+                  ),
+                  SizedBox(width: 8.w),
+                  Text(
+                    e,
+                    style: TextStyle(
+                      color: AppTheme.textCream.withValues(alpha: 0.9),
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(height: 14.h),
+          if (isOwner || (staff?.isAdminRole ?? false))
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _submitting ? null : () => _showInfo(context),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.accentMustard,
+                  foregroundColor: AppTheme.primaryOlive,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                child: const Text(
+                  'Keşif Ödemesine Geç',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          if (canMock) ...[
+            SizedBox(height: 8.h),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: _submitting ? null : _payMock,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.textCream,
+                  side: BorderSide(
+                    color: AppTheme.accentMustard.withValues(alpha: 0.7),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                child: Text(
+                  _submitting
+                      ? 'İşleniyor...'
+                      : 'Test Keşif Ödemesini Başarılı Say',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _row(String label, String value, {bool highlight = false}) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 3.h),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.8),
+              fontSize: 13,
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              color: highlight ? AppTheme.accentMustard : AppTheme.textCream,
+              fontWeight: highlight ? FontWeight.w700 : FontWeight.w600,
+              fontSize: highlight ? 15 : 13,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showInfo(BuildContext context) {
+    showThemedSnackBar(
+      context,
+      'Gerçek ödeme entegrasyonu yakında. Test için alttaki butonu kullanın.',
+      type: FeedbackType.info,
+    );
+  }
+
+  Future<void> _payMock() async {
+    setState(() => _submitting = true);
+    try {
+      await MockPaymentService.instance.markMockPaymentReceived(
+        jobId: widget.job.id,
+      );
+      if (!mounted) return;
+      ref.invalidate(jobByIdProvider(widget.job.id));
+      showThemedSnackBar(
+        context,
+        'Keşif ödemesi alındı. Operatör ataması bekleniyor.',
+        type: FeedbackType.success,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showThemedSnackBar(
+        context,
+        e.toString().replaceFirst('Exception: ', ''),
+        type: FeedbackType.error,
+      );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
 }
 
 class _MockPaymentSection extends ConsumerStatefulWidget {
@@ -1005,7 +1560,8 @@ class _MockPaymentSection extends ConsumerStatefulWidget {
   final JobCard job;
 
   @override
-  ConsumerState<_MockPaymentSection> createState() => _MockPaymentSectionState();
+  ConsumerState<_MockPaymentSection> createState() =>
+      _MockPaymentSectionState();
 }
 
 class _MockPaymentSectionState extends ConsumerState<_MockPaymentSection> {
@@ -1025,7 +1581,9 @@ class _MockPaymentSectionState extends ConsumerState<_MockPaymentSection> {
 
     if (!visibility.visible) {
       if (MockPaymentPolicy.isAwaitingPayment(widget.job)) {
-        debugPrint('MOCK_PAYMENT_BUTTON_HIDDEN_REASON ${visibility.hiddenReason}');
+        debugPrint(
+          'MOCK_PAYMENT_BUTTON_HIDDEN_REASON ${visibility.hiddenReason}',
+        );
       }
       return const SizedBox.shrink();
     }
@@ -1040,7 +1598,9 @@ class _MockPaymentSectionState extends ConsumerState<_MockPaymentSection> {
         decoration: BoxDecoration(
           color: AppTheme.accentMustard.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.55)),
+          border: Border.all(
+            color: AppTheme.accentMustard.withValues(alpha: 0.55),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1065,9 +1625,45 @@ class _MockPaymentSectionState extends ConsumerState<_MockPaymentSection> {
                   : () async {
                       setState(() => _submitting = true);
                       try {
-                        await MockPaymentService.instance.markMockPaymentReceived(
-                          jobId: widget.job.id,
+                        final legalOk = await LegalActionGate.ensureAllowed(
+                          context,
+                          ref,
+                          actionKey:
+                              LegalProtectedAction.customerPaymentInitiate,
+                          personaRole: 'customer',
+                          workspace: 'customer',
+                          scope: {
+                            'jobId': widget.job.id,
+                            'offerId': widget.job.acceptedOfferId,
+                            'paymentId': widget.job.id,
+                          },
+                          placeholderData: {
+                            'customer.fullName':
+                                ref
+                                    .read(currentUserModelProvider)
+                                    .value
+                                    ?.legalFullName ??
+                                'Müşteri',
+                            'provider.fullName':
+                                widget.job.acceptedProviderId ?? 'Usta',
+                            'workPackage.title': widget.job.title,
+                            'offer.customerTotal': (widget.job.agreedPrice ?? 0)
+                                .toStringAsFixed(2),
+                            'materialResponsibility': 'Müşteri',
+                            'estimatedDuration': '—',
+                          },
                         );
+                        if (!legalOk) {
+                          if (!context.mounted) return;
+                          showThemedSnackBar(
+                            context,
+                            'Ödeme için gerekli sözleşmeleri kabul edin.',
+                            type: FeedbackType.warning,
+                          );
+                          return;
+                        }
+                        await MockPaymentService.instance
+                            .markMockPaymentReceived(jobId: widget.job.id);
                         if (!context.mounted) return;
                         ref.invalidate(jobByIdProvider(widget.job.id));
                         await PaymentSuccessDialog.show(context);
@@ -1123,7 +1719,9 @@ class _CrmAdminJobMetaSection extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1140,8 +1738,12 @@ class _CrmAdminJobMetaSection extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (job.isMockPayment || job.paymentStatus == PaymentStatus.mockPaid)
-                const CrmStatusChip(label: 'Test Ödemesi', color: Colors.orange),
+              if (job.isMockPayment ||
+                  job.paymentStatus == PaymentStatus.mockPaid)
+                const CrmStatusChip(
+                  label: 'Test Ödemesi',
+                  color: Colors.orange,
+                ),
             ],
           ),
           SizedBox(height: 10.h),
@@ -1153,11 +1755,15 @@ class _CrmAdminJobMetaSection extends ConsumerWidget {
             'Ödeme: ${job.paymentStatus.name} • Sağlayıcı: ${job.paymentProvider ?? '—'}',
             style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
           ),
-          if (job.isMockPayment || job.paymentStatus == PaymentStatus.mockPaid) ...[
+          if (job.isMockPayment ||
+              job.paymentStatus == PaymentStatus.mockPaid) ...[
             Text(
               'Serbest bırakma: ${job.paymentReleaseStatus ?? '—'} • '
               'Payout: ${job.payoutStatus ?? '—'}',
-              style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+              style: const TextStyle(
+                color: AppTheme.secondaryGrey,
+                fontSize: 11,
+              ),
             ),
           ],
           Text(
@@ -1171,19 +1777,28 @@ class _CrmAdminJobMetaSection extends ConsumerWidget {
             ),
             error: (_, __) => Text(
               'Usta: $providerId',
-              style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+              style: const TextStyle(
+                color: AppTheme.secondaryGrey,
+                fontSize: 11,
+              ),
             ),
             data: (provider) => Text(
               'Usta: ${provider?.displayName ?? providerId ?? '—'} • '
               'Kilit: ${UserModel.parseBool(provider?.isLockedByActiveJob) == true ? 'aktif' : 'yok'} • '
               'activeJobId: ${provider?.activeJobId ?? '—'}',
-              style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+              style: const TextStyle(
+                color: AppTheme.secondaryGrey,
+                fontSize: 11,
+              ),
             ),
           ),
           if (job.mockPaymentConfirmedAt != null)
             Text(
               'Mock ödeme: ${formatDateTime(job.mockPaymentConfirmedAt)}',
-              style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+              style: const TextStyle(
+                color: AppTheme.secondaryGrey,
+                fontSize: 11,
+              ),
             ),
         ],
       ),
@@ -1231,19 +1846,22 @@ class _CrmAdminOffersSection extends ConsumerWidget {
                 decoration: BoxDecoration(
                   color: AppTheme.surfaceOlive,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+                  border: Border.all(
+                    color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+                  ),
                 ),
                 child: Text(
                   'Henüz teklif yok.',
-                  style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85)),
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.85),
+                  ),
                 ),
               );
             }
 
             return Column(
               children: [
-                for (final offer in offers)
-                  _CrmAdminOfferRow(offer: offer),
+                for (final offer in offers) _CrmAdminOfferRow(offer: offer),
               ],
             );
           },
@@ -1265,7 +1883,8 @@ class _CrmAdminOfferRow extends ConsumerWidget {
         ? const AsyncValue<UserModel?>.data(null)
         : ref.watch(userByIdProvider(providerId));
     final pricing = offer['pricing'] as Map<String, dynamic>?;
-    final pricingSnapshot = offer['pricingSnapshot'] as Map<String, dynamic>? ?? pricing;
+    final pricingSnapshot =
+        offer['pricingSnapshot'] as Map<String, dynamic>? ?? pricing;
     final providerAmount = (offer['providerAmount'] as num?)?.toDouble();
     final customerTotal = (offer['customerTotal'] as num?)?.toDouble();
     final status = offer['status'] as String? ?? 'pending';
@@ -1279,7 +1898,9 @@ class _CrmAdminOfferRow extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+        ),
       ),
       child: providerAsync.when(
         loading: () => const Text(
@@ -1301,7 +1922,9 @@ class _CrmAdminOfferRow extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      provider?.displayName ?? offer['providerName'] as String? ?? providerId,
+                      provider?.displayName ??
+                          offer['providerName'] as String? ??
+                          providerId,
                       style: const TextStyle(
                         color: AppTheme.textCream,
                         fontWeight: FontWeight.w600,
@@ -1317,7 +1940,10 @@ class _CrmAdminOfferRow extends ConsumerWidget {
               const SizedBox(height: 6),
               Text(
                 provider?.email ?? '—',
-                style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+                style: const TextStyle(
+                  color: AppTheme.secondaryGrey,
+                  fontSize: 12,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -1331,15 +1957,296 @@ class _CrmAdminOfferRow extends ConsumerWidget {
               if (pricingSnapshot != null && pricingSnapshot.isNotEmpty)
                 Text(
                   'Fiyat snapshot: $pricingSnapshot',
-                  style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+                  style: const TextStyle(
+                    color: AppTheme.secondaryGrey,
+                    fontSize: 11,
+                  ),
                 ),
               Text(
                 'Oluşturma: ${formatDateTime(createdAt)} • Güncelleme: ${formatDateTime(updatedAt)}',
-                style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+                style: const TextStyle(
+                  color: AppTheme.secondaryGrey,
+                  fontSize: 11,
+                ),
               ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Müşteri keşif operatörü kabul isteklerini görür ve seçer.
+class _DiscoveryOperatorRequestsSection extends ConsumerStatefulWidget {
+  const _DiscoveryOperatorRequestsSection({required this.job});
+
+  final JobCard job;
+
+  @override
+  ConsumerState<_DiscoveryOperatorRequestsSection> createState() =>
+      _DiscoveryOperatorRequestsSectionState();
+}
+
+class _DiscoveryOperatorRequestsSectionState
+    extends ConsumerState<_DiscoveryOperatorRequestsSection> {
+  bool _selecting = false;
+  bool _retryStream = false;
+
+  bool get _showSection {
+    if (!DiscoveryFlowService.isDiscoveryJob(widget.job)) return false;
+    final status = widget.job.firestoreStatus;
+    return status == DiscoveryFlowConstants.statusDiscoveryRequestOpen ||
+        (status == DiscoveryFlowConstants.statusDiscoveryPaymentPending &&
+            widget.job.selectedDiscoveryOperatorId == null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_showSection) return const SizedBox.shrink();
+
+    final customer = ref.watch(currentUserModelProvider).value;
+    final isOwner = customer?.uid == widget.job.customerId;
+    if (!isOwner) return const SizedBox.shrink();
+
+    final streamKey = _retryStream;
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      key: ValueKey(streamKey),
+      stream: DiscoveryFlowService().watchOperatorRequests(widget.job.id),
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return Container(
+            width: double.infinity,
+            margin: EdgeInsets.only(bottom: 12.h),
+            padding: EdgeInsets.all(16.w),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceOlive,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: Colors.redAccent.withValues(alpha: 0.4),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  DiscoveryFlowConstants.customerSelectOperatorTitle,
+                  style: const TextStyle(
+                    color: AppTheme.textCream,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                  ),
+                ),
+                SizedBox(height: 8.h),
+                Text(
+                  DiscoveryFlowConstants.customerRequestsLoadError,
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.85),
+                    fontSize: 13,
+                  ),
+                ),
+                SizedBox(height: 10.h),
+                OutlinedButton(
+                  onPressed: () => setState(() => _retryStream = !_retryStream),
+                  child: const Text('Tekrar Dene'),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final requests = (snap.data ?? [])
+            .where((r) => r['status'] == 'pending_customer_selection')
+            .toList();
+
+        return Container(
+          width: double.infinity,
+          margin: EdgeInsets.only(bottom: 12.h),
+          padding: EdgeInsets.all(16.w),
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceOlive,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: AppTheme.accentMustard.withValues(alpha: 0.4),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                DiscoveryFlowConstants.customerSelectOperatorTitle,
+                style: const TextStyle(
+                  color: AppTheme.textCream,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                ),
+              ),
+              SizedBox(height: 8.h),
+              Text(
+                DiscoveryFlowConstants.customerSelectOperatorBody,
+                style: TextStyle(
+                  color: AppTheme.textCream.withValues(alpha: 0.85),
+                  fontSize: 13,
+                ),
+              ),
+              SizedBox(height: 10.h),
+              if (snap.connectionState == ConnectionState.waiting &&
+                  !snap.hasData)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(12),
+                    child: CircularProgressIndicator(
+                      color: AppTheme.accentMustard,
+                    ),
+                  ),
+                )
+              else if (requests.isEmpty)
+                Text(
+                  DiscoveryFlowConstants.customerNoOperatorRequests,
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.85),
+                    fontSize: 13,
+                  ),
+                )
+              else
+                ...requests.map((req) => _requestCard(req)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _requestCard(Map<String, dynamic> req) {
+    final operatorId =
+        req['operatorId']?.toString() ?? req['id']?.toString() ?? '';
+    final name = req['operatorName']?.toString() ?? 'Operatör';
+    final city = req['operatorCity']?.toString();
+    final rating = (req['operatorRating'] as num?)?.toDouble();
+    final completed =
+        (req['operatorCompletedDiscoveryCount'] as num?)?.toInt() ?? 0;
+    final tierLabel =
+        req['discoveryTierLabel']?.toString() ??
+        widget.job.discoveryTier ??
+        'Keşif';
+    final customerTotal =
+        (req['customerTotal'] as num?)?.toDouble() ??
+        (widget.job.discoveryPricing?['customerTotal'] as num?)?.toDouble();
+    final createdAt = req['createdAt'];
+    String? requestTime;
+    if (createdAt is Timestamp) {
+      requestTime = CustomerJobMatcher.formatTimeAgo(createdAt.toDate());
+    }
+
+    return Container(
+      margin: EdgeInsets.only(bottom: 10.h),
+      padding: EdgeInsets.all(12.w),
+      decoration: BoxDecoration(
+        color: AppTheme.primaryOlive.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: AppTheme.secondaryGrey.withValues(alpha: 0.3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            name,
+            style: const TextStyle(
+              color: AppTheme.textCream,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (city != null && city.isNotEmpty)
+            Text(
+              'Bölge: $city',
+              style: const TextStyle(
+                color: AppTheme.secondaryGrey,
+                fontSize: 12,
+              ),
+            ),
+          if (rating != null)
+            Text(
+              'Puan: ${rating.toStringAsFixed(1)}',
+              style: const TextStyle(
+                color: AppTheme.secondaryGrey,
+                fontSize: 12,
+              ),
+            ),
+          if (completed > 0)
+            Text(
+              'Tamamlanan keşif: $completed',
+              style: const TextStyle(
+                color: AppTheme.secondaryGrey,
+                fontSize: 12,
+              ),
+            ),
+          Text(
+            'Paket: $tierLabel',
+            style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+          ),
+          if (customerTotal != null)
+            Text(
+              'Keşif bedeli: ₺${customerTotal.toStringAsFixed(2)}',
+              style: const TextStyle(
+                color: AppTheme.accentMustard,
+                fontSize: 13,
+              ),
+            ),
+          if (requestTime != null)
+            Text(
+              'İstek zamanı: $requestTime',
+              style: const TextStyle(
+                color: AppTheme.secondaryGrey,
+                fontSize: 12,
+              ),
+            ),
+          SizedBox(height: 8.h),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _selecting
+                  ? null
+                  : () async {
+                      setState(() => _selecting = true);
+                      try {
+                        await DiscoveryFlowService().selectOperator(
+                          jobId: widget.job.id,
+                          operatorId: operatorId,
+                        );
+                        if (!mounted) return;
+                        showThemedSnackBar(
+                          context,
+                          DiscoveryFlowConstants
+                              .customerOperatorSelectedMessage,
+                          type: FeedbackType.success,
+                        );
+                      } catch (e) {
+                        if (!mounted) return;
+                        showThemedSnackBar(
+                          context,
+                          e.toString().replaceFirst('Exception: ', ''),
+                          type: FeedbackType.error,
+                        );
+                      } finally {
+                        if (mounted) setState(() => _selecting = false);
+                      }
+                    },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.accentMustard,
+                foregroundColor: AppTheme.primaryOlive,
+              ),
+              child: _selecting
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Bu Operatörü Seç'),
+            ),
+          ),
+        ],
       ),
     );
   }

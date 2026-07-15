@@ -1,0 +1,138 @@
+/**
+ * Server-side legal acceptance assert — mirrors Flutter LegalAcceptanceMatrix
+ * for acceptOfferForJob / markMockPaymentReceived (and related write authorities).
+ *
+ * Never invents acceptances. Missing acceptance → failed-precondition.
+ */
+import { HttpsError } from 'firebase-functions/v2/https';
+import { adminFirestore } from '../test_accounts/admin_sdk';
+
+const db = () => adminFirestore();
+
+/** Stable action keys (keep in sync with lib/core/legal/legal_acceptance_matrix.dart). */
+export const LegalProtectedAction = {
+  customerOfferAccept: 'customer_offer_accept',
+  customerPaymentInitiate: 'customer_payment_initiate',
+  providerOfferSubmit: 'provider_offer_submit',
+} as const;
+
+type ActionKey = (typeof LegalProtectedAction)[keyof typeof LegalProtectedAction];
+
+const MATRIX: Record<
+  ActionKey,
+  { requiredDocumentTypes: string[]; blocking: boolean }
+> = {
+  [LegalProtectedAction.customerOfferAccept]: {
+    requiredDocumentTypes: [
+      'customer_framework_agreement',
+      'accepted_offer_record',
+    ],
+    blocking: true,
+  },
+  [LegalProtectedAction.customerPaymentInitiate]: {
+    requiredDocumentTypes: [
+      'customer_framework_agreement',
+      'payment_terms',
+      'direct_service_agreement',
+    ],
+    blocking: true,
+  },
+  [LegalProtectedAction.providerOfferSubmit]: {
+    requiredDocumentTypes: ['provider_framework_agreement', 'offer_record'],
+    blocking: true,
+  },
+};
+
+export interface AssertLegalRequirementsInput {
+  uid: string;
+  actionKey: string;
+  isTestData?: boolean;
+  scope?: Record<string, string | null | undefined>;
+}
+
+export interface AssertLegalRequirementsResult {
+  ok: true;
+  actionKey: string;
+  acceptedDocumentTypes: string[];
+}
+
+function scopeMatches(
+  acceptance: Record<string, unknown>,
+  scope: Record<string, string | null | undefined> | undefined,
+): boolean {
+  if (!scope) return true;
+  for (const [field, expectedRaw] of Object.entries(scope)) {
+    const expected = (expectedRaw ?? '').toString().trim();
+    if (!expected) continue;
+    const key = field === 'jobId' ? 'projectId' : field;
+    const actualRaw = acceptance[key] ?? acceptance[field];
+    if (actualRaw == null) continue;
+    const actual = String(actualRaw).trim();
+    if (actual && actual !== expected) return false;
+  }
+  return true;
+}
+
+/**
+ * Reads legalAcceptances for uid and throws if matrix requirements are unmet.
+ */
+export async function assertLegalRequirements(
+  input: AssertLegalRequirementsInput,
+): Promise<AssertLegalRequirementsResult> {
+  const uid = (input.uid ?? '').trim();
+  const actionKey = (input.actionKey ?? '').trim();
+  if (!uid) {
+    throw new HttpsError('unauthenticated', 'Oturum gerekli.');
+  }
+  const row = MATRIX[actionKey as ActionKey];
+  if (!row) {
+    // Unknown action keys are not enforced here (client matrix may be wider).
+    return { ok: true, actionKey, acceptedDocumentTypes: [] };
+  }
+  if (!row.blocking) {
+    return { ok: true, actionKey, acceptedDocumentTypes: [] };
+  }
+
+  const snap = await db()
+    .collection('legalAcceptances')
+    .where('userId', '==', uid)
+    .where('acceptanceStatus', '==', 'accepted')
+    .limit(250)
+    .get();
+
+  const accepted = new Set<string>();
+  for (const doc of snap.docs) {
+    const data = doc.data() as Record<string, unknown>;
+    if (!scopeMatches(data, input.scope)) continue;
+    const type = String(data.documentType ?? '').trim();
+    if (type) accepted.add(type);
+  }
+
+  const missing = row.requiredDocumentTypes.filter((t) => !accepted.has(t));
+  if (missing.length > 0) {
+    throw new HttpsError(
+      'failed-precondition',
+      `LEGAL_ACCEPTANCE_REQUIRED: Eksik belgeler: ${missing.join(', ')}. ` +
+        'İşleme devam etmek için sözleşmeleri inceleyip kabul edin.',
+      {
+        code: 'LEGAL_ACCEPTANCE_REQUIRED',
+        actionKey,
+        missingDocumentTypes: missing,
+        isTestData: input.isTestData === true,
+      },
+    );
+  }
+
+  return {
+    ok: true,
+    actionKey,
+    acceptedDocumentTypes: [...accepted],
+  };
+}
+
+/** Pure helpers for unit tests. */
+export const __assertLegalTestHelpers = {
+  MATRIX,
+  LegalProtectedAction,
+  scopeMatches,
+};

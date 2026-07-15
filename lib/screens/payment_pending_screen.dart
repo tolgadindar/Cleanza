@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../core/marketplace/job_status_mapper.dart';
+import '../core/legal/legal_acceptance_matrix.dart';
+import '../core/legal/legal_action_gate.dart';
 import '../core/payment/mock_payment_policy.dart';
 import '../core/payment/mock_payment_service.dart';
 import '../core/pricing/customer_offer_pricing.dart';
@@ -32,7 +34,8 @@ class PaymentPendingScreen extends ConsumerStatefulWidget {
   final double? customerTotal;
 
   @override
-  ConsumerState<PaymentPendingScreen> createState() => _PaymentPendingScreenState();
+  ConsumerState<PaymentPendingScreen> createState() =>
+      _PaymentPendingScreenState();
 }
 
 class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
@@ -43,9 +46,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      debugPrint(
-        'PAYMENT_FLOW_PAYMENT_SCREEN_OPENED jobId=${widget.jobId}',
-      );
+      debugPrint('PAYMENT_FLOW_PAYMENT_SCREEN_OPENED jobId=${widget.jobId}');
     });
   }
 
@@ -60,7 +61,10 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
         appBar: AppBar(
           title: const Text(
             'Ödeme Bekleniyor',
-            style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: AppTheme.textCream,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           backgroundColor: AppTheme.backgroundOlive,
           elevation: 0,
@@ -99,9 +103,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
         'reason=job_not_payment_pending status=${job.firestoreStatus} '
         'paymentStatus=${job.paymentStatus.name}',
       );
-      debugPrint(
-        'PAYMENT_FLOW_REDIRECT_REASON job_not_awaiting_payment',
-      );
+      debugPrint('PAYMENT_FLOW_REDIRECT_REASON job_not_awaiting_payment');
       return _messageState(
         'Bu iş ödeme bekleyen durumda değil.',
         actionLabel: 'İş Detayına Git',
@@ -109,7 +111,8 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
       );
     }
 
-    final providerId = job.acceptedProviderId ?? widget.acceptedProviderId ?? job.providerId;
+    final providerId =
+        job.acceptedProviderId ?? widget.acceptedProviderId ?? job.providerId;
     final offerId = job.acceptedOfferId ?? widget.acceptedOfferId;
     final providerAsync = providerId == null || providerId.isEmpty
         ? const AsyncValue<UserModel?>.data(null)
@@ -146,7 +149,9 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
         'mockVisible=${mockVisible.visible}',
       );
       if (!mockVisible.visible) {
-        debugPrint('MOCK_PAYMENT_BUTTON_HIDDEN_REASON ${mockVisible.hiddenReason}');
+        debugPrint(
+          'MOCK_PAYMENT_BUTTON_HIDDEN_REASON ${mockVisible.hiddenReason}',
+        );
       } else {
         debugPrint('MOCK_PAYMENT_BUTTON_VISIBLE jobId=${job.id}');
       }
@@ -162,7 +167,9 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
             decoration: BoxDecoration(
               color: AppTheme.surfaceOlive,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.45)),
+              border: Border.all(
+                color: AppTheme.accentMustard.withValues(alpha: 0.45),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,7 +203,9 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
           providerAsync.when(
             loading: () => const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
-              child: Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
+              child: Center(
+                child: CircularProgressIndicator(color: AppTheme.accentMustard),
+              ),
             ),
             error: (_, __) => _infoTile('Seçilen usta', providerId ?? '—'),
             data: (provider) => _infoTile(
@@ -214,11 +223,17 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
               decoration: BoxDecoration(
                 color: AppTheme.surfaceOlive,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+                border: Border.all(
+                  color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+                ),
               ),
               child: const Text(
                 'Gerçek ödeme altyapısı henüz aktif değil. Test hesabı ile giriş yaparak iş akışını test edebilirsiniz.',
-                style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12.5, height: 1.45),
+                style: TextStyle(
+                  color: AppTheme.secondaryGrey,
+                  fontSize: 12.5,
+                  height: 1.45,
+                ),
               ),
             ),
           SizedBox(height: 16.h),
@@ -226,7 +241,9 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
             onPressed: () => _openJobDetail(context),
             style: OutlinedButton.styleFrom(
               foregroundColor: AppTheme.textCream,
-              side: BorderSide(color: AppTheme.secondaryGrey.withValues(alpha: 0.45)),
+              side: BorderSide(
+                color: AppTheme.secondaryGrey.withValues(alpha: 0.45),
+              ),
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
             child: const Text('İş Detayına Dön'),
@@ -242,7 +259,9 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
       decoration: BoxDecoration(
         color: AppTheme.accentMustard.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.55)),
+        border: Border.all(
+          color: AppTheme.accentMustard.withValues(alpha: 0.55),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -289,6 +308,38 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
   Future<void> _confirmMockPayment(JobCard job) async {
     setState(() => _submittingMockPayment = true);
     try {
+      final customer = ref.read(currentUserModelProvider).value;
+      final legalOk = await LegalActionGate.ensureAllowed(
+        context,
+        ref,
+        actionKey: LegalProtectedAction.customerPaymentInitiate,
+        personaRole: 'customer',
+        workspace: 'customer',
+        scope: {
+          'jobId': job.id,
+          'offerId': job.acceptedOfferId ?? widget.acceptedOfferId,
+          'paymentId': job.id,
+        },
+        placeholderData: {
+          'customer.fullName': customer?.legalFullName ?? 'Müşteri',
+          'provider.fullName': job.acceptedProviderId ?? 'Usta',
+          'workPackage.title': job.title,
+          'offer.customerTotal': (widget.customerTotal ?? job.agreedPrice ?? 0)
+              .toStringAsFixed(2),
+          'materialResponsibility': 'Müşteri',
+          'estimatedDuration': '—',
+        },
+      );
+      if (!legalOk) {
+        if (mounted) {
+          showThemedSnackBar(
+            context,
+            'Ödeme için gerekli sözleşmeleri kabul edin.',
+            type: FeedbackType.warning,
+          );
+        }
+        return;
+      }
       await MockPaymentService.instance.markMockPaymentReceived(jobId: job.id);
       if (!mounted) return;
       ref.invalidate(jobByIdProvider(job.id));
@@ -303,9 +354,9 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
       if (!mounted) return;
       final message = MockPaymentPolicy.isLocalhostOrDebug()
           ? 'Test ödemesi başarısız: $e\n'
-              'jobId=${job.id}\n'
-              'status=${job.firestoreStatus}\n'
-              'paymentStatus=${job.paymentStatus.name}'
+                'jobId=${job.id}\n'
+                'status=${job.firestoreStatus}\n'
+                'paymentStatus=${job.paymentStatus.name}'
           : 'Ödeme işlemi tamamlanamadı. Lütfen tekrar deneyin.';
       showThemedSnackBar(context, message, type: FeedbackType.error);
     } finally {
@@ -320,7 +371,11 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.check_circle_outline, color: AppTheme.accentMustard, size: 56),
+            const Icon(
+              Icons.check_circle_outline,
+              color: AppTheme.accentMustard,
+              size: 56,
+            ),
             SizedBox(height: 16.h),
             const Text(
               'Ödeme alındı',
@@ -332,9 +387,13 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
             ),
             SizedBox(height: 8.h),
             Text(
-              job.isMockPayment ? 'Test ödemesi tamamlandı.' : 'Ödeme tamamlandı.',
+              job.isMockPayment
+                  ? 'Test ödemesi tamamlandı.'
+                  : 'Ödeme tamamlandı.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.82)),
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.82),
+              ),
             ),
             SizedBox(height: 24.h),
             ElevatedButton(
@@ -342,7 +401,10 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.accentMustard,
                 foregroundColor: AppTheme.backgroundOlive,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 14,
+                ),
               ),
               child: const Text('İş Detayına Git'),
             ),
@@ -403,8 +465,13 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
               SizedBox(height: 20.h),
               ElevatedButton(
                 onPressed: onAction,
-                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentMustard),
-                child: Text(actionLabel, style: const TextStyle(color: AppTheme.backgroundOlive)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.accentMustard,
+                ),
+                child: Text(
+                  actionLabel,
+                  style: const TextStyle(color: AppTheme.backgroundOlive),
+                ),
               ),
             ],
           ],

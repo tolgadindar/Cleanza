@@ -1,0 +1,200 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:cleanza/core/legal/contract_requirement_service.dart';
+import 'package:cleanza/core/legal/legal_acceptance_matrix.dart';
+import 'package:cleanza/core/legal/legal_document_types.dart';
+import 'package:cleanza/core/legal/legal_template_catalog.dart';
+import 'package:cleanza/core/legal/transaction_contract_gate.dart';
+
+void main() {
+  group('LegalAcceptanceMatrix completeness', () {
+    test('every protected action key has a row', () {
+      for (final key in LegalProtectedAction.all) {
+        final row = LegalAcceptanceMatrix.forAction(key);
+        expect(row, isNotNull, reason: 'missing matrix row for $key');
+        expect(row!.actionKey, key);
+      }
+    });
+
+    test('every required document type is in LegalDocumentType.allTypes', () {
+      final known = LegalDocumentType.allTypes.toSet();
+      for (final row in LegalAcceptanceMatrix.rows) {
+        for (final type in row.requiredDocumentTypes) {
+          expect(
+            known.contains(type),
+            isTrue,
+            reason: '${row.actionKey} references unknown type $type',
+          );
+        }
+      }
+    });
+
+    test('new Step 3 types exist in catalog as approved_for_test', () {
+      const needed = [
+        LegalDocumentType.termsOfUse,
+        LegalDocumentType.serviceRequestSummary,
+        LegalDocumentType.offerRecord,
+        LegalDocumentType.acceptedOfferRecord,
+        LegalDocumentType.paymentTerms,
+        LegalDocumentType.workOrder,
+        LegalDocumentType.corporateCustomerAgreement,
+        LegalDocumentType.pestProviderAgreement,
+        LegalDocumentType.periodicMaintenancePlan,
+      ];
+      for (final type in needed) {
+        final t = LegalTemplateCatalog.byDocumentType(type);
+        expect(t, isNotNull, reason: 'missing catalog template for $type');
+        expect(t!.legalReviewStatus, LegalReviewStatus.approvedForTest);
+        expect(t.allowsUse(isTestData: true), isTrue);
+        expect(t.allowsUse(isTestData: false), isFalse);
+      }
+    });
+  });
+
+  group('role and scope mapping', () {
+    test('onboarding alias is role-aware', () {
+      expect(
+        LegalAcceptanceMatrix.actionKeyForTransactionType(
+          'onboarding',
+          role: 'customer',
+        ),
+        LegalProtectedAction.customerWorkspaceActivate,
+      );
+      expect(
+        LegalAcceptanceMatrix.actionKeyForTransactionType(
+          'onboarding',
+          role: 'provider',
+        ),
+        LegalProtectedAction.providerWorkspaceActivate,
+      );
+      expect(
+        LegalAcceptanceMatrix.actionKeyForTransactionType(
+          'onboarding',
+          role: 'discovery_operator',
+        ),
+        LegalProtectedAction.discoveryActivate,
+      );
+    });
+
+    test('customer payment is transaction-scoped', () {
+      final row = LegalAcceptanceMatrix.forAction(
+        LegalProtectedAction.customerPaymentInitiate,
+      )!;
+      expect(row.acceptanceScope, LegalAcceptanceScope.transaction);
+      expect(row.scopeFields, contains('jobId'));
+      expect(row.blocking, isTrue);
+    });
+
+    test('workspace activate is one-time', () {
+      final row = LegalAcceptanceMatrix.forAction(
+        LegalProtectedAction.customerWorkspaceActivate,
+      )!;
+      expect(row.acceptanceScope, LegalAcceptanceScope.oneTime);
+    });
+  });
+
+  group('matrix-driven ContractRequirementService', () {
+    test('payment initiate blocks without payment_terms', () {
+      final d = TransactionContractGate.evaluateAction(
+        userId: 'u1',
+        personaRole: 'customer',
+        actionKey: LegalProtectedAction.customerPaymentInitiate,
+        isTestData: true,
+        acceptedDocumentTypes: {
+          LegalDocumentType.customerFrameworkAgreement,
+          LegalDocumentType.directServiceAgreement,
+        },
+      );
+      expect(d.canContinue, isFalse);
+      expect(d.blockingDocuments, contains(LegalDocumentType.paymentTerms));
+      expect(d.actionKey, LegalProtectedAction.customerPaymentInitiate);
+    });
+
+    test('valid acceptances allow continue in Super Test', () {
+      final d = TransactionContractGate.evaluateAction(
+        userId: 'u1',
+        personaRole: 'customer',
+        actionKey: LegalProtectedAction.customerOfferAccept,
+        isTestData: true,
+        acceptedDocumentTypes: {
+          LegalDocumentType.customerFrameworkAgreement,
+          LegalDocumentType.acceptedOfferRecord,
+        },
+      );
+      expect(d.canContinue, isTrue);
+      expect(d.blockingDocuments, isEmpty);
+    });
+
+    test('production real data blocked without production templates', () {
+      final d = ContractRequirementService.evaluate(
+        const ContractRequirementRequest(
+          userId: 'u1',
+          personaRole: 'customer',
+          transactionType: 'direct_service_payment',
+          actionKey: LegalProtectedAction.customerPaymentInitiate,
+          isTestData: false,
+          useProductionTemplates: false,
+          acceptedDocumentTypes: {
+            LegalDocumentType.customerFrameworkAgreement,
+            LegalDocumentType.paymentTerms,
+            LegalDocumentType.directServiceAgreement,
+          },
+        ),
+      );
+      expect(d.canContinue, isFalse);
+      expect(
+        d.reasonCodes,
+        contains(LegalContractReason.templateNotProductionApproved),
+      );
+    });
+
+    test('duplicates not required when already accepted', () {
+      final d = TransactionContractGate.evaluateAction(
+        userId: 'u1',
+        personaRole: 'customer',
+        actionKey: LegalProtectedAction.customerWorkspaceActivate,
+        isTestData: true,
+        acceptedDocumentTypes: {
+          LegalDocumentType.platformMembershipAgreement,
+          LegalDocumentType.customerFrameworkAgreement,
+          LegalDocumentType.trustAndSafetyPolicy,
+          LegalDocumentType.complaintAndAppealPolicy,
+          LegalDocumentType.kvkkInformationNotice,
+        },
+      );
+      expect(d.canContinue, isTrue);
+      expect(d.alreadyAcceptedDocuments, isNotEmpty);
+      expect(d.blockingDocuments, isEmpty);
+    });
+
+    test('wrong version requires reacceptance', () {
+      final d = ContractRequirementService.evaluate(
+        const ContractRequirementRequest(
+          userId: 'u1',
+          personaRole: 'customer',
+          transactionType: 'onboarding',
+          actionKey: LegalProtectedAction.customerWorkspaceActivate,
+          isTestData: true,
+          acceptedDocumentTypes: {
+            LegalDocumentType.platformMembershipAgreement,
+            LegalDocumentType.customerFrameworkAgreement,
+            LegalDocumentType.trustAndSafetyPolicy,
+            LegalDocumentType.complaintAndAppealPolicy,
+            LegalDocumentType.kvkkInformationNotice,
+          },
+          acceptedTemplateVersions: {
+            LegalDocumentType.platformMembershipAgreement: '1.0.0',
+          },
+          requiredTemplateVersions: {
+            LegalDocumentType.platformMembershipAgreement: '2.0.0',
+          },
+        ),
+      );
+      expect(d.canContinue, isFalse);
+      expect(
+        d.reasonCodes,
+        contains(LegalContractReason.documentVersionSuperseded),
+      );
+    });
+  });
+}
