@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import '../core/jobs/job_display_formatter.dart';
 import '../core/marketplace/provider_job_privacy_view_model.dart';
 import '../core/marketplace/job_address_privacy.dart';
+import '../widgets/marketplace/authorized_address_navigation_card.dart';
 import '../core/marketplace/job_lifecycle.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/job_kind.dart';
@@ -19,6 +20,10 @@ import '../core/marketplace/provider_job_matcher.dart';
 import '../core/marketplace/provider_offer_eligibility.dart';
 import '../core/marketplace/provider_permission_resolver.dart';
 import '../core/marketplace/category_marketplace_rules.dart';
+import '../core/super_test/super_test_eligible_child.dart';
+import '../core/super_test/super_test_gate.dart';
+import '../core/super_test/super_test_persona.dart';
+import '../core/super_test/super_test_persona_service.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
@@ -32,7 +37,10 @@ import '../widgets/marketplace/job_status_chip.dart';
 import '../widgets/marketplace/job_proof_media_capture.dart';
 import '../widgets/marketplace/provider_active_job_workflow.dart';
 import '../services/job_proof_media_service.dart';
+import '../services/discovery_flow_service.dart';
+import '../core/marketplace/discovery_flow_constants.dart';
 import '../widgets/provider/job_media_thumbnail.dart';
+import 'provider_discovery_active_screen.dart';
 import 'contract_screen.dart';
 
 class ProviderJobDetailScreen extends ConsumerStatefulWidget {
@@ -46,10 +54,12 @@ class ProviderJobDetailScreen extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<ProviderJobDetailScreen> createState() => _ProviderJobDetailScreenState();
+  ConsumerState<ProviderJobDetailScreen> createState() =>
+      _ProviderJobDetailScreenState();
 }
 
-class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScreen> {
+class _ProviderJobDetailScreenState
+    extends ConsumerState<ProviderJobDetailScreen> {
   final TextEditingController _priceController = TextEditingController();
   final TextEditingController _noteController = TextEditingController();
   final TextEditingController _otpController = TextEditingController();
@@ -64,6 +74,46 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
   bool _isSharingLocation = false;
   bool _beforeStartProofMet = false;
   bool _afterCompletionProofMet = false;
+
+  UserModel? _effectiveProviderForOffer(UserModel? profile) {
+    if (profile == null) return null;
+    return SuperTestPersonaService.resolveActiveActor(profile);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _redirectIfWrongSuperTestJob();
+    });
+  }
+
+  Future<void> _redirectIfWrongSuperTestJob() async {
+    final provider = ref.read(currentUserModelProvider).value;
+    if (!SuperTestGate.isEligibleUser(provider)) return;
+    final persona =
+        SuperTestSession.activePersona ??
+        SuperTestPersonaX.tryParse(provider?.activeTestPersona);
+    if (persona != SuperTestPersona.providerNormal) return;
+
+    final expected = await SuperTestEligibleChild.resolveId();
+    if (!mounted || expected == null || expected.isEmpty) return;
+    if (expected == widget.jobId) return;
+
+    debugPrint(
+      'SUPER_TEST_DETAIL_REDIRECT expectedChildJobId=$expected '
+      'openedChildJobId=${widget.jobId} idsMatch=false',
+    );
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => ProviderJobDetailScreen(
+          key: ValueKey('super_test_child_$expected'),
+          jobId: expected,
+          activeJobMode: widget.activeJobMode,
+        ),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -82,7 +132,8 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
-    if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
       return false;
     }
     return true;
@@ -93,8 +144,12 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     if (!hasPermission) return;
 
     try {
-      final position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
-      await ref.read(firestoreServiceProvider).updateJobProviderLocation(
+      final position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+      await ref
+          .read(firestoreServiceProvider)
+          .updateJobProviderLocation(
             jobId: jobId,
             providerId: providerId,
             lat: position.latitude,
@@ -127,9 +182,13 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) return;
 
-    final isAcceptedProvider = JobAddressPrivacy.isAcceptedProvider(job, currentUser.uid);
+    final isAcceptedProvider = JobAddressPrivacy.isAcceptedProvider(
+      job,
+      currentUser.uid,
+    );
     final resolvedStatus = JobStatusMapper.resolveStatus(job);
-    final lifecycleAllowsShare = resolvedStatus == JobStatusValue.providerOnTheWay ||
+    final lifecycleAllowsShare =
+        resolvedStatus == JobStatusValue.providerOnTheWay ||
         resolvedStatus == JobStatusValue.workStarted ||
         job.status == JobStatus.active ||
         job.status == JobStatus.inProgress;
@@ -156,11 +215,20 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
 
     setState(() => _isStageUpdating = true);
     try {
-      final target = JobLifecycle.providerActionTargetStatus(job.firestoreStatus, job: job);
+      final target = JobLifecycle.providerActionTargetStatus(
+        job.firestoreStatus,
+        job: job,
+      );
       if (target == JobStatusValue.workCompleted) {
-        MockPaymentCompletionPolicy.log('JOB_COMPLETE_CLICKED jobId=${job.id} via=providerLifecycle');
-        MockPaymentCompletionPolicy.log('JOB_COMPLETE_JOB_BEFORE status=${job.firestoreStatus}');
-        MockPaymentCompletionPolicy.log('JOB_COMPLETE_PAYMENT_STATUS=${job.paymentStatus.name}');
+        MockPaymentCompletionPolicy.log(
+          'JOB_COMPLETE_CLICKED jobId=${job.id} via=providerLifecycle',
+        );
+        MockPaymentCompletionPolicy.log(
+          'JOB_COMPLETE_JOB_BEFORE status=${job.firestoreStatus}',
+        );
+        MockPaymentCompletionPolicy.log(
+          'JOB_COMPLETE_PAYMENT_STATUS=${job.paymentStatus.name}',
+        );
         MockPaymentCompletionPolicy.log(
           'JOB_COMPLETE_IS_MOCK_PAYMENT=${MockPaymentCompletionPolicy.isMockPaymentJob(job)}',
         );
@@ -168,7 +236,10 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
 
       double? lat;
       double? lng;
-      if (JobLifecycle.providerActionTargetStatus(job.firestoreStatus, job: job) ==
+      if (JobLifecycle.providerActionTargetStatus(
+            job.firestoreStatus,
+            job: job,
+          ) ==
           JobStatusValue.providerOnTheWay) {
         final hasPermission = await _ensureLocationPermission();
         if (hasPermission) {
@@ -178,7 +249,9 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
         }
       }
 
-      await ref.read(firestoreServiceProvider).advanceJobLifecycle(
+      await ref
+          .read(firestoreServiceProvider)
+          .advanceJobLifecycle(
             jobId: job.id,
             providerId: currentUser.uid,
             etaMinutes: 30,
@@ -187,10 +260,18 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
           );
 
       if (!mounted) return;
-      showThemedSnackBar(context, 'Durum güncellendi', type: FeedbackType.success);
+      showThemedSnackBar(
+        context,
+        'Durum güncellendi',
+        type: FeedbackType.success,
+      );
     } catch (e) {
       if (!mounted) return;
-      showThemedSnackBar(context, 'Durum güncellenemedi', type: FeedbackType.error);
+      showThemedSnackBar(
+        context,
+        'Durum güncellenemedi',
+        type: FeedbackType.error,
+      );
     } finally {
       if (mounted) setState(() => _isStageUpdating = false);
     }
@@ -199,18 +280,31 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
   Future<void> _submitOffer() async {
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) {
-      showThemedSnackBar(context, 'Giriş yapmalısınız', type: FeedbackType.error);
+      showThemedSnackBar(
+        context,
+        'Giriş yapmalısınız',
+        type: FeedbackType.error,
+      );
       return;
     }
 
-    final provider = ref.read(currentUserModelProvider).value;
+    final provider = _effectiveProviderForOffer(
+      ref.read(currentUserModelProvider).value,
+    );
     final job = ref.read(jobByIdProvider(widget.jobId)).value;
     if (provider == null || job == null) {
-      showThemedSnackBar(context, 'Profil veya iş bilgisi yüklenemedi', type: FeedbackType.error);
+      showThemedSnackBar(
+        context,
+        'Profil veya iş bilgisi yüklenemedi',
+        type: FeedbackType.error,
+      );
       return;
     }
 
-    final eligibility = ProviderOfferEligibility.evaluate(provider: provider, job: job);
+    final eligibility = ProviderOfferEligibility.evaluate(
+      provider: provider,
+      job: job,
+    );
     if (!eligibility.allowed) {
       showThemedSnackBar(
         context,
@@ -222,13 +316,21 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
 
     final priceText = _priceController.text.trim();
     if (priceText.isEmpty) {
-      showThemedSnackBar(context, 'Lütfen fiyat giriniz', type: FeedbackType.error);
+      showThemedSnackBar(
+        context,
+        'Lütfen fiyat giriniz',
+        type: FeedbackType.error,
+      );
       return;
     }
 
     final price = double.tryParse(priceText);
     if (price == null || price <= 0) {
-      showThemedSnackBar(context, 'Geçerli bir fiyat giriniz', type: FeedbackType.error);
+      showThemedSnackBar(
+        context,
+        'Geçerli bir fiyat giriniz',
+        type: FeedbackType.error,
+      );
       return;
     }
 
@@ -253,7 +355,9 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
         jobId: widget.jobId,
         providerId: currentUser.uid,
         price: price,
-        note: _noteController.text.trim().isEmpty ? null : _noteController.text.trim(),
+        note: _noteController.text.trim().isEmpty
+            ? null
+            : _noteController.text.trim(),
       );
 
       ref.invalidate(jobOffersProvider(widget.jobId));
@@ -265,11 +369,42 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       ref.invalidate(providerOffersProvider(currentUser.uid));
 
       if (mounted) {
-        showThemedSnackBar(context, 'Teklifiniz başarıyla gönderildi!', type: FeedbackType.success);
+        showThemedSnackBar(
+          context,
+          'Teklifiniz müşteriye gönderildi.',
+          type: FeedbackType.success,
+        );
       }
     } catch (e) {
       if (mounted) {
-        showThemedSnackBar(context, 'Teklif gönderilemedi: $e', type: FeedbackType.error);
+        final raw = e.toString().replaceFirst('Exception: ', '');
+        var message = 'Teklif gönderilemedi. Lütfen tekrar deneyin.';
+        if (raw.contains('akış kimliği eksik') || raw.contains('testRunId')) {
+          message =
+              'Bu test işinin akış kimliği eksik. Test işini onarın ve tekrar deneyin.';
+        } else if (raw.contains('bekleyen bir teklif')) {
+          message = raw;
+        } else if (raw.contains('teklif veremezsiniz') ||
+            raw.contains('Teklif gönderilemedi')) {
+          // Keep user-facing known messages; hide raw Firestore codes.
+          if (!raw.contains('cloud_firestore') &&
+              !raw.contains('invalid-argument') &&
+              !raw.contains('arrayUnion')) {
+            message = raw.startsWith('Teklif')
+                ? raw
+                : 'Teklif gönderilemedi. Lütfen tekrar deneyin.';
+          }
+        }
+        if (MockPaymentPolicy.isLocalhostOrDebug()) {
+          final child = ref.read(jobByIdProvider(widget.jobId)).value;
+          message =
+              '$message\n\n[debug]\n'
+              'error: $raw\n'
+              'activeSuperTestRunId: ${SuperTestSession.activeSuperTestRunId}\n'
+              'child.testRunId: ${child?.testRunId}\n'
+              'childJobId: ${widget.jobId}';
+        }
+        showThemedSnackBar(context, message, type: FeedbackType.error);
       }
     } finally {
       if (mounted) {
@@ -287,17 +422,25 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     final priceText = _priceController.text.trim();
     final price = double.tryParse(priceText);
     if (price == null || price <= 0) {
-      showThemedSnackBar(context, 'Geçerli bir fiyat giriniz', type: FeedbackType.error);
+      showThemedSnackBar(
+        context,
+        'Geçerli bir fiyat giriniz',
+        type: FeedbackType.error,
+      );
       return;
     }
 
     setState(() => _isUpdatingOffer = true);
     try {
-      await ref.read(firestoreServiceProvider).updateProviderOffer(
+      await ref
+          .read(firestoreServiceProvider)
+          .updateProviderOffer(
             offerId: offerId,
             providerId: currentUser.uid,
             newPrice: price,
-            note: _noteController.text.trim().isEmpty ? null : _noteController.text.trim(),
+            note: _noteController.text.trim().isEmpty
+                ? null
+                : _noteController.text.trim(),
           );
       ref.invalidate(jobOffersProvider(widget.jobId));
       ref.invalidate(
@@ -306,11 +449,24 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
         ),
       );
       if (mounted) {
-        showThemedSnackBar(context, 'Teklifiniz güncellendi', type: FeedbackType.success);
+        showThemedSnackBar(
+          context,
+          'Teklifiniz güncellendi',
+          type: FeedbackType.success,
+        );
       }
     } catch (e) {
       if (mounted) {
-        final message = e.toString().replaceFirst('Exception: ', '');
+        final raw = e.toString().replaceFirst('Exception: ', '');
+        var message = 'Teklif gönderilemedi. Lütfen tekrar deneyin.';
+        if (!raw.contains('cloud_firestore') &&
+            !raw.contains('arrayUnion') &&
+            !raw.contains('invalid-argument')) {
+          message = raw;
+        }
+        if (MockPaymentPolicy.isLocalhostOrDebug()) {
+          message = '$message\n\n[debug]\nerror: $raw';
+        }
         showThemedSnackBar(context, message, type: FeedbackType.error);
       }
     } finally {
@@ -324,18 +480,25 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
 
     setState(() => _isWithdrawingOffer = true);
     try {
-      await ref.read(firestoreServiceProvider).withdrawProviderOffer(
-            jobId: jobId,
-            providerId: currentUser.uid,
-          );
+      await ref
+          .read(firestoreServiceProvider)
+          .withdrawProviderOffer(jobId: jobId, providerId: currentUser.uid);
       if (mounted) {
-        showThemedSnackBar(context, 'Teklifiniz geri çekildi', type: FeedbackType.success);
+        showThemedSnackBar(
+          context,
+          'Teklifiniz geri çekildi',
+          type: FeedbackType.success,
+        );
         _priceController.clear();
         _noteController.clear();
       }
     } catch (e) {
       if (mounted) {
-        showThemedSnackBar(context, 'Teklif geri çekilemedi: $e', type: FeedbackType.error);
+        showThemedSnackBar(
+          context,
+          'Teklif geri çekilemedi: $e',
+          type: FeedbackType.error,
+        );
       }
     } finally {
       if (mounted) setState(() => _isWithdrawingOffer = false);
@@ -357,7 +520,9 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
         return _buildJobDetail(context, ref, job);
       },
       loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator(color: AppTheme.textCream)),
+        body: Center(
+          child: CircularProgressIndicator(color: AppTheme.textCream),
+        ),
       ),
       error: (err, stack) => Scaffold(
         appBar: AppBar(title: const Text("Hata")),
@@ -370,11 +535,14 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final workflow = job.workflow;
-      final beforeMet = workflow?.beforeMediaCompleted == true ||
+      final beforeMet =
+          workflow?.beforeMediaCompleted == true ||
           (workflow?.beforeMedia.isNotEmpty ?? false);
-      final afterMet = workflow?.afterMediaCompleted == true ||
+      final afterMet =
+          workflow?.afterMediaCompleted == true ||
           (workflow?.afterMedia.isNotEmpty ?? false);
-      if (_beforeStartProofMet != beforeMet || _afterCompletionProofMet != afterMet) {
+      if (_beforeStartProofMet != beforeMet ||
+          _afterCompletionProofMet != afterMet) {
         setState(() {
           _beforeStartProofMet = beforeMet;
           _afterCompletionProofMet = afterMet;
@@ -382,29 +550,41 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       }
       _ensureLocationSharing(job);
     });
-    final provider = ref.watch(currentUserModelProvider).value;
+    final rawProvider = ref.watch(currentUserModelProvider).value;
+    final provider = _effectiveProviderForOffer(rawProvider);
     final eligibility = provider == null
         ? null
         : ProviderOfferEligibility.evaluate(provider: provider, job: job);
-    final canSubmitOffer = eligibility?.allowed == true &&
-        (job.isOpenForOffers || ProviderJobDetailUx.showsProviderOfferPanel(job, provider));
+    final canSubmitOffer =
+        eligibility?.allowed == true &&
+        (job.isOpenForOffers ||
+            ProviderJobDetailUx.showsProviderOfferPanel(job, provider));
     final canProposeDiscovery =
-        provider != null && ProviderPermissionResolver.canProposeDiscovery(provider);
+        provider != null &&
+        ProviderPermissionResolver.canProposeDiscovery(provider);
     final isEmergency = JobKind.isEmergency(job);
-    final showOfferPanel = ProviderJobDetailUx.showsProviderOfferPanel(job, provider);
-    final assignedToCurrentProvider = provider != null &&
+    final showOfferPanel = ProviderJobDetailUx.showsProviderOfferPanel(
+      job,
+      provider,
+    );
+    final assignedToCurrentProvider =
+        provider != null &&
         JobAddressPrivacy.isAcceptedProvider(job, provider.uid);
     final workflowUnlocked = MockPaymentPolicy.providerWorkflowUnlocked(job);
     final showPaymentStage = assignedToCurrentProvider && workflowUnlocked;
-    final offerBlockedMessage =
-        provider == null ? null : ProviderJobDetailUx.offerBlockedMessage(provider, job);
+    final offerBlockedMessage = provider == null
+        ? null
+        : ProviderJobDetailUx.offerBlockedMessage(provider, job);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
       appBar: AppBar(
         title: Text(
           widget.activeJobMode ? 'Aktif İş' : 'İş Detayı',
-          style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            color: AppTheme.textCream,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         backgroundColor: AppTheme.backgroundOlive,
         elevation: 0,
@@ -413,11 +593,19 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
         actions: [
           if (widget.activeJobMode)
             TextButton.icon(
-              onPressed: () => AuthSessionService.confirmSignOut(context: context, ref: ref),
-              icon: const Icon(Icons.logout, color: AppTheme.textCream, size: 20),
+              onPressed: () =>
+                  AuthSessionService.confirmSignOut(context: context, ref: ref),
+              icon: const Icon(
+                Icons.logout,
+                color: AppTheme.textCream,
+                size: 20,
+              ),
               label: const Text(
                 'Çıkış Yap',
-                style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: AppTheme.textCream,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
         ],
@@ -436,17 +624,24 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
             assignedToCurrentProvider: assignedToCurrentProvider,
             workflowUnlocked: workflowUnlocked,
           );
-          final offerPanel = showOfferPanel
-              ? _buildOfferPanel(
-                  context,
-                  ref,
-                  job,
-                  providerId: provider?.uid,
-                  canProposeDiscovery: canProposeDiscovery,
-                  enabled: canSubmitOffer,
-                  blockedMessage: canSubmitOffer ? null : offerBlockedMessage,
-                )
-              : _buildOfferBlocked(context, provider, job);
+          final isDiscoveryOperatorTask =
+              (provider?.isDiscoveryOperatorRole ?? false) &&
+              DiscoveryFlowService.isDiscoveryJob(job);
+          final offerPanel = isDiscoveryOperatorTask
+              ? _buildDiscoveryOperatorPanel(context, job, provider!)
+              : (showOfferPanel
+                    ? _buildOfferPanel(
+                        context,
+                        ref,
+                        job,
+                        providerId: provider?.uid,
+                        canProposeDiscovery: canProposeDiscovery,
+                        enabled: canSubmitOffer,
+                        blockedMessage: canSubmitOffer
+                            ? null
+                            : offerBlockedMessage,
+                      )
+                    : _buildOfferBlocked(context, provider, job));
 
           if (wide) {
             return SingleChildScrollView(
@@ -472,11 +667,7 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                mainContent,
-                const SizedBox(height: 16),
-                offerPanel,
-              ],
+              children: [mainContent, const SizedBox(height: 16), offerPanel],
             ),
           );
         },
@@ -526,7 +717,10 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
               _detailChip(Icons.event, ProviderJobDetailUx.plannedChipLabel),
             JobStatusChip(job: job, compact: true),
             if (job.resolvedMediaCount > 0)
-              _detailChip(Icons.photo_library_outlined, '${job.resolvedMediaCount} foto/video'),
+              _detailChip(
+                Icons.photo_library_outlined,
+                '${job.resolvedMediaCount} foto/video',
+              ),
           ],
         ),
         if (ProviderJobDetailUx.shouldShowEmergencyInfoBox(job)) ...[
@@ -551,11 +745,21 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
               workflowUnlocked: workflowUnlocked,
               proofMediaSection: _buildProofMediaSection(job),
               otpSection: _buildOtpConfirmSection(job),
-              lifecycleLabel: JobLifecycle.providerActionButtonLabel(job.firestoreStatus, job: job),
+              lifecycleLabel: JobLifecycle.providerActionButtonLabel(
+                job.firestoreStatus,
+                job: job,
+              ),
               lifecycleEnabled: _canAdvanceLifecycle(job),
               lifecycleLoading: _isStageUpdating,
               lifecycleDisabledReason: _lifecycleDisabledReason(job),
               onLifecyclePressed: () => _handleLifecycleAction(job),
+              addressNavigation: AuthorizedAddressNavigationCard(
+                job: job,
+                viewerUid: providerUid,
+                title: 'Servis Adresi',
+                showPhone: false,
+                showNavigationActions: true,
+              ),
             )
           else ...[
             _buildProofMediaSection(job),
@@ -584,7 +788,10 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
         const SizedBox(height: 8),
         Text(
           cleanDescription(job.description),
-          style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.9), height: 1.5),
+          style: TextStyle(
+            color: AppTheme.textCream.withValues(alpha: 0.9),
+            height: 1.5,
+          ),
         ),
         const SizedBox(height: 18),
         _buildIntakeDetails(context, job, providerUid: providerUid),
@@ -610,8 +817,14 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                 MaterialPageRoute(builder: (_) => const ContractScreen()),
               );
             },
-            icon: const Icon(Icons.description_outlined, color: AppTheme.accentMustard),
-            label: const Text('Sözleşme / Haklar', style: TextStyle(color: AppTheme.accentMustard)),
+            icon: const Icon(
+              Icons.description_outlined,
+              color: AppTheme.accentMustard,
+            ),
+            label: const Text(
+              'Sözleşme / Haklar',
+              style: TextStyle(color: AppTheme.accentMustard),
+            ),
           ),
         ),
       ],
@@ -622,58 +835,19 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     WidgetRef ref,
     ProviderJobPrivacyViewModel privacy,
   ) {
-    if (privacy.canProviderSeeCustomerCard) {
-      return const SizedBox.shrink();
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceOlive,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            privacy.safeLocationText,
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              color: AppTheme.textCream,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            privacy.lockedAddressText,
-            style: TextStyle(
-              fontSize: 13,
-              color: AppTheme.textCream.withValues(alpha: 0.88),
-              height: 1.35,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            privacy.lockedPhoneText,
-            style: TextStyle(
-              fontSize: 13,
-              color: AppTheme.textCream.withValues(alpha: 0.88),
-              height: 1.35,
-            ),
-          ),
-        ],
-      ),
-    );
+    // Canonical address UI lives in [_buildCustomerSection].
+    return const SizedBox.shrink();
   }
 
   bool _canAdvanceLifecycle(JobCard job) {
     final status = JobStatusMapper.resolveStatus(job);
     final workflow = job.workflow;
-    final beforeMet = _beforeStartProofMet ||
+    final beforeMet =
+        _beforeStartProofMet ||
         workflow?.beforeMediaCompleted == true ||
         (workflow?.beforeMedia.isNotEmpty ?? false);
-    final afterMet = _afterCompletionProofMet ||
+    final afterMet =
+        _afterCompletionProofMet ||
         workflow?.afterMediaCompleted == true ||
         (workflow?.afterMedia.isNotEmpty ?? false);
 
@@ -731,7 +905,8 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     final status = JobStatusMapper.resolveStatus(job);
     if (status != JobStatusValue.otpPending) return null;
 
-    final showTestHelper = MockPaymentPolicy.isLocalhostOrDebug() ||
+    final showTestHelper =
+        MockPaymentPolicy.isLocalhostOrDebug() ||
         MockPaymentCompletionPolicy.isMockPaymentJob(job);
 
     return Container(
@@ -740,7 +915,9 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       decoration: BoxDecoration(
         color: AppTheme.primaryOlive.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.45)),
+        border: Border.all(
+          color: AppTheme.accentMustard.withValues(alpha: 0.45),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -777,18 +954,27 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
             decoration: InputDecoration(
               counterText: '',
               hintText: '______',
-              hintStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.4)),
+              hintStyle: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.4),
+              ),
               errorText: _otpError,
               filled: true,
               fillColor: AppTheme.surfaceOlive,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: AppTheme.secondaryGrey.withValues(alpha: 0.45)),
+                borderSide: BorderSide(
+                  color: AppTheme.secondaryGrey.withValues(alpha: 0.45),
+                ),
               ),
               focusedBorder: const OutlineInputBorder(
                 borderRadius: BorderRadius.all(Radius.circular(10)),
-                borderSide: BorderSide(color: AppTheme.accentMustard, width: 1.5),
+                borderSide: BorderSide(
+                  color: AppTheme.accentMustard,
+                  width: 1.5,
+                ),
               ),
             ),
             onChanged: (_) {
@@ -806,7 +992,9 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                 backgroundColor: AppTheme.accentMustard,
                 foregroundColor: AppTheme.backgroundOlive,
                 padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               child: _isConfirmingOtp
                   ? const SizedBox(
@@ -817,7 +1005,10 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                         color: AppTheme.backgroundOlive,
                       ),
                     )
-                  : const Text('OTP Onayla', style: TextStyle(fontWeight: FontWeight.bold)),
+                  : const Text(
+                      'OTP Onayla',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
             ),
           ),
           if (showTestHelper) ...[
@@ -848,10 +1039,9 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       _otpError = null;
     });
     try {
-      await ref.read(firestoreServiceProvider).confirmJobOtpAsProvider(
-            jobId: job.id,
-            otp: otp,
-          );
+      await ref
+          .read(firestoreServiceProvider)
+          .confirmJobOtpAsProvider(jobId: job.id, otp: otp);
       ref.invalidate(jobByIdProvider(job.id));
       if (!mounted) return;
       _otpController.clear();
@@ -871,7 +1061,10 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
   }
 
   Widget _buildLifecycleActions(JobCard job) {
-    final actionLabel = JobLifecycle.providerActionButtonLabel(job.firestoreStatus, job: job);
+    final actionLabel = JobLifecycle.providerActionButtonLabel(
+      job.firestoreStatus,
+      job: job,
+    );
     if (actionLabel == null) {
       final resolved = JobStatusMapper.resolveStatus(job);
       if (resolved == JobStatusValue.otpPending) {
@@ -888,20 +1081,30 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton(
-        onPressed: _isStageUpdating || !canAdvance ? null : () => _handleLifecycleAction(job),
+        onPressed: _isStageUpdating || !canAdvance
+            ? null
+            : () => _handleLifecycleAction(job),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppTheme.accentMustard,
           foregroundColor: AppTheme.backgroundOlive,
           padding: const EdgeInsets.symmetric(vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
         child: _isStageUpdating
             ? const SizedBox(
                 width: 20,
                 height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.backgroundOlive),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppTheme.backgroundOlive,
+                ),
               )
-            : Text(actionLabel, style: const TextStyle(fontWeight: FontWeight.bold)),
+            : Text(
+                actionLabel,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
       ),
     );
   }
@@ -913,11 +1116,16 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       decoration: BoxDecoration(
         color: AppTheme.accentMustard.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.3)),
+        border: Border.all(
+          color: AppTheme.accentMustard.withValues(alpha: 0.3),
+        ),
       ),
       child: Text(
         message,
-        style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.9), fontSize: 12),
+        style: TextStyle(
+          color: AppTheme.textCream.withValues(alpha: 0.9),
+          fontSize: 12,
+        ),
       ),
     );
   }
@@ -947,7 +1155,8 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
           orElse: () {
             if (providerId == null) return null;
             for (final offer in offers) {
-              if (offer['providerId'] == providerId && offer['status'] == 'pending') {
+              if (offer['providerId'] == providerId &&
+                  offer['status'] == 'pending') {
                 return offer;
               }
             }
@@ -970,7 +1179,8 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
 
         final otherOffers = offers.where((offer) {
           if (offer['status'] == 'withdrawn') return false;
-          if (providerId != null && offer['providerId'] == providerId) return false;
+          if (providerId != null && offer['providerId'] == providerId)
+            return false;
           return true;
         }).toList();
 
@@ -979,7 +1189,9 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
           decoration: BoxDecoration(
             color: AppTheme.surfaceOlive,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+            border: Border.all(
+              color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -988,10 +1200,14 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
               if (job.requiresDiscovery && !job.discoveryReportCompleted)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: _infoBanner(CategoryMarketplaceRules.discoveryDiscoveryMessage),
+                  child: _infoBanner(
+                    CategoryMarketplaceRules.discoveryDiscoveryMessage,
+                  ),
                 ),
               Text(
-                ownPendingOffer != null ? 'Teklifiniz Gönderildi' : 'Teklif Ver',
+                ownPendingOffer != null
+                    ? 'Teklifiniz Gönderildi'
+                    : 'Teklif Ver',
                 style: const TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w700,
@@ -1006,15 +1222,24 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                 style: const TextStyle(color: AppTheme.textCream),
                 decoration: InputDecoration(
                   labelText: 'Fiyat (TL)',
-                  labelStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7)),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  labelStyle: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.7),
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: AppTheme.secondaryGrey.withValues(alpha: 0.45)),
+                    borderSide: BorderSide(
+                      color: AppTheme.secondaryGrey.withValues(alpha: 0.45),
+                    ),
                   ),
                   focusedBorder: const OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(10)),
-                    borderSide: BorderSide(color: AppTheme.accentMustard, width: 1.5),
+                    borderSide: BorderSide(
+                      color: AppTheme.accentMustard,
+                      width: 1.5,
+                    ),
                   ),
                   filled: true,
                   fillColor: AppTheme.primaryOlive.withValues(alpha: 0.45),
@@ -1028,15 +1253,24 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                 style: const TextStyle(color: AppTheme.textCream),
                 decoration: InputDecoration(
                   labelText: 'Mesajınız (Opsiyonel)',
-                  labelStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7)),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  labelStyle: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.7),
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: AppTheme.secondaryGrey.withValues(alpha: 0.45)),
+                    borderSide: BorderSide(
+                      color: AppTheme.secondaryGrey.withValues(alpha: 0.45),
+                    ),
                   ),
                   focusedBorder: const OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(10)),
-                    borderSide: BorderSide(color: AppTheme.accentMustard, width: 1.5),
+                    borderSide: BorderSide(
+                      color: AppTheme.accentMustard,
+                      width: 1.5,
+                    ),
                   ),
                   filled: true,
                   fillColor: AppTheme.primaryOlive.withValues(alpha: 0.45),
@@ -1045,7 +1279,11 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
               const SizedBox(height: 10),
               Text(
                 'Fiyat yaklaşık olabilir. Keşif sonrası netleştirebilirsin.',
-                style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.65), fontSize: 11, height: 1.35),
+                style: TextStyle(
+                  color: AppTheme.textCream.withValues(alpha: 0.65),
+                  fontSize: 11,
+                  height: 1.35,
+                ),
               ),
               const SizedBox(height: 12),
               if (ownPendingOffer != null) ...[
@@ -1057,34 +1295,47 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                     backgroundColor: AppTheme.accentMustard,
                     foregroundColor: AppTheme.primaryOlive,
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                   child: _isUpdatingOffer
                       ? const SizedBox(
                           height: 18,
                           width: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primaryOlive),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppTheme.primaryOlive,
+                          ),
                         )
-                      : const Text('Teklifi Güncelle', style: TextStyle(fontWeight: FontWeight.w700)),
+                      : const Text(
+                          'Teklifi Güncelle',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: enabled && !_isWithdrawingOffer
                       ? () => _withdrawOffer(
-                            ownPendingOffer!['id'] as String,
-                            job.id,
-                          )
+                          ownPendingOffer!['id'] as String,
+                          job.id,
+                        )
                       : null,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.textCream,
-                    side: BorderSide(color: AppTheme.secondaryGrey.withValues(alpha: 0.5)),
+                    side: BorderSide(
+                      color: AppTheme.secondaryGrey.withValues(alpha: 0.5),
+                    ),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                   child: _isWithdrawingOffer
                       ? const SizedBox(
                           height: 18,
                           width: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.textCream),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppTheme.textCream,
+                          ),
                         )
                       : const Text('Teklifi Geri Çek'),
                 ),
@@ -1095,15 +1346,23 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                     backgroundColor: AppTheme.accentMustard,
                     foregroundColor: AppTheme.primaryOlive,
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                   child: _isSubmitting
                       ? const SizedBox(
                           height: 18,
                           width: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primaryOlive),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppTheme.primaryOlive,
+                          ),
                         )
-                      : const Text('Teklif Gönder', style: TextStyle(fontWeight: FontWeight.w700)),
+                      : const Text(
+                          'Teklif Gönder',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
                 ),
               if (blockedMessage != null) ...[
                 const SizedBox(height: 10),
@@ -1155,7 +1414,10 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                           Expanded(
                             child: Text(
                               'Usta ${entry.key + 1}',
-                              style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+                              style: const TextStyle(
+                                color: AppTheme.textCream,
+                                fontSize: 12,
+                              ),
                             ),
                           ),
                           Text(
@@ -1179,7 +1441,9 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                             Text(
                               dateLabel,
                               style: TextStyle(
-                                color: AppTheme.textCream.withValues(alpha: 0.6),
+                                color: AppTheme.textCream.withValues(
+                                  alpha: 0.6,
+                                ),
                                 fontSize: 11,
                               ),
                             ),
@@ -1198,12 +1462,20 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                       : () {
                           final currentUser = FirebaseAuth.instance.currentUser;
                           if (currentUser == null) {
-                            showThemedSnackBar(context, 'Giriş yapmalısınız', type: FeedbackType.error);
+                            showThemedSnackBar(
+                              context,
+                              'Giriş yapmalısınız',
+                              type: FeedbackType.error,
+                            );
                             return;
                           }
-                          final provider = ref.read(currentUserModelProvider).value;
+                          final provider = ref
+                              .read(currentUserModelProvider)
+                              .value;
                           if (provider == null ||
-                              !ProviderPermissionResolver.canProposeDiscovery(provider)) {
+                              !ProviderPermissionResolver.canProposeDiscovery(
+                                provider,
+                              )) {
                             showThemedSnackBar(
                               context,
                               'Bu işlem yalnızca keşif yetkisi olan ustalar tarafından yapılabilir.',
@@ -1211,12 +1483,25 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                             );
                             return;
                           }
-                          _showDiscoveryFeeDialog(job.id, job.customerId, currentUser.uid);
+                          _showDiscoveryFeeDialog(
+                            job.id,
+                            job.customerId,
+                            currentUser.uid,
+                          );
                         },
-                  icon: const Icon(Icons.map_outlined, color: AppTheme.accentMustard, size: 18),
-                  label: const Text('Fiziki Keşif Öner', style: TextStyle(color: AppTheme.accentMustard)),
+                  icon: const Icon(
+                    Icons.map_outlined,
+                    color: AppTheme.accentMustard,
+                    size: 18,
+                  ),
+                  label: const Text(
+                    'Fiziki Keşif Öner',
+                    style: TextStyle(color: AppTheme.accentMustard),
+                  ),
                   style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: AppTheme.accentMustard.withValues(alpha: 0.5)),
+                    side: BorderSide(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.5),
+                    ),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                 ),
@@ -1236,7 +1521,10 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
         children: [
           Text(
             'Teklif bilgisi yüklenemedi. Tekrar deneyin.',
-            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85), fontSize: 12),
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.85),
+              fontSize: 12,
+            ),
           ),
           const SizedBox(height: 8),
           OutlinedButton(
@@ -1248,7 +1536,171 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     );
   }
 
-  Widget _buildOfferBlocked(BuildContext context, UserModel? provider, JobCard job) {
+  /// Saha Keşif Operatörü paneli — teklif/fiyat yok, sabit kazanç + görev aksiyonları.
+  Widget _buildDiscoveryOperatorPanel(
+    BuildContext context,
+    JobCard job,
+    UserModel operator,
+  ) {
+    final pricing = job.discoveryPricing;
+    final earning = (pricing?['operatorBaseAmount'] as num?)?.toDouble();
+    final tierLabel =
+        pricing?['label']?.toString() ?? job.discoveryTier ?? 'Keşif';
+    final assignedToMe = job.assignedDiscoveryOperatorId == operator.uid;
+    final status = job.firestoreStatus;
+    final canStart =
+        assignedToMe &&
+        (status == DiscoveryFlowConstants.statusDiscoveryPaidAssigned ||
+            status == DiscoveryFlowConstants.statusDiscoveryScheduled ||
+            status == DiscoveryFlowConstants.statusDiscoveryInProgress ||
+            status == DiscoveryFlowConstants.statusDiscoveryOperatorOnTheWay ||
+            status == DiscoveryFlowConstants.statusDiscoveryOperatorArrived);
+    final isRequestOpen =
+        status == DiscoveryFlowConstants.statusDiscoveryRequestOpen;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppTheme.accentMustard.withValues(alpha: 0.5),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Saha Keşif Görevi',
+            style: TextStyle(
+              color: AppTheme.textCream,
+              fontWeight: FontWeight.w700,
+              fontSize: 16,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Keşif görevlerinde teklif verilmez. Keşif bedeli sistem tarafından belirlenir.',
+            style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Keşif paketi',
+                style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 13),
+              ),
+              Text(
+                tierLabel,
+                style: const TextStyle(
+                  color: AppTheme.textCream,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Keşif kazancı',
+                style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 13),
+              ),
+              Text(
+                earning != null ? '₺${earning.toStringAsFixed(2)}' : '—',
+                style: const TextStyle(
+                  color: AppTheme.accentMustard,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (canStart)
+            ElevatedButton(
+              onPressed: () => Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ProviderDiscoveryActiveScreen(jobId: job.id),
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.accentMustard,
+                foregroundColor: AppTheme.primaryOlive,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: const Text(
+                'Görevi Aç / Keşfe Başla',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            )
+          else if (assignedToMe && !canStart)
+            const Text(
+              'Keşif göreviniz hazırlanıyor.',
+              style: TextStyle(color: AppTheme.textCream, fontSize: 13),
+            )
+          else if (isRequestOpen)
+            FutureBuilder<bool>(
+              future: DiscoveryFlowService().hasOperatorRequest(
+                job.id,
+                operator.uid,
+              ),
+              builder: (context, snap) {
+                final sent = snap.data == true;
+                return ElevatedButton(
+                  onPressed: sent
+                      ? null
+                      : () async {
+                          try {
+                            await DiscoveryFlowService().submitOperatorRequest(
+                              jobId: job.id,
+                              operator: operator,
+                            );
+                            if (!context.mounted) return;
+                            showThemedSnackBar(
+                              context,
+                              DiscoveryFlowConstants.operatorRequestSent,
+                              type: FeedbackType.success,
+                            );
+                            setState(() {});
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            showThemedSnackBar(
+                              context,
+                              e.toString().replaceFirst('Exception: ', ''),
+                              type: FeedbackType.error,
+                            );
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.accentMustard,
+                    foregroundColor: AppTheme.primaryOlive,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  child: Text(
+                    sent
+                        ? DiscoveryFlowConstants.operatorRequestAlreadySent
+                        : 'Kabul İsteği Gönder',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                );
+              },
+            )
+          else
+            const SizedBox.shrink(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOfferBlocked(
+    BuildContext context,
+    UserModel? provider,
+    JobCard job,
+  ) {
     final acceptedId = JobAddressPrivacy.acceptedProviderId(job);
     if (acceptedId != null &&
         provider != null &&
@@ -1259,7 +1711,9 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
         decoration: BoxDecoration(
           color: AppTheme.surfaceOlive,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+          border: Border.all(
+            color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+          ),
         ),
         child: const Text(
           'Bu iş için başka bir usta seçildi.',
@@ -1281,13 +1735,22 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       decoration: BoxDecoration(
         color: AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+        ),
       ),
-      child: Text(message, style: const TextStyle(color: AppTheme.textCream, fontSize: 13)),
+      child: Text(
+        message,
+        style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+      ),
     );
   }
 
-  Widget _buildIntakeDetails(BuildContext context, JobCard job, {String? providerUid}) {
+  Widget _buildIntakeDetails(
+    BuildContext context,
+    JobCard job, {
+    String? providerUid,
+  }) {
     final textTheme = Theme.of(context).textTheme;
     final rows = JobDisplayFormatter.formatJobDetailRows(
       job,
@@ -1321,7 +1784,10 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
             padding: EdgeInsets.only(bottom: 6.h),
             child: Text(
               '${row.label}: ${row.value}',
-              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.9), height: 1.35),
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.9),
+                height: 1.35,
+              ),
             ),
           ),
         ),
@@ -1332,7 +1798,10 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
   Widget _detailChip(IconData icon, String label) {
     return Chip(
       avatar: Icon(icon, size: 16, color: AppTheme.accentMustard),
-      label: Text(label, style: const TextStyle(color: AppTheme.textCream, fontSize: 12)),
+      label: Text(
+        label,
+        style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+      ),
       backgroundColor: AppTheme.surfaceOlive,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
@@ -1342,7 +1811,11 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
     );
   }
 
-  Widget _buildPaymentStage(BuildContext context, JobCard job, Color badgeColor) {
+  Widget _buildPaymentStage(
+    BuildContext context,
+    JobCard job,
+    Color badgeColor,
+  ) {
     final colorScheme = Theme.of(context).colorScheme;
     final text = switch (job.paymentStage) {
       PaymentStage.cleanzaEscrow => 'Ödeme bekleniyor',
@@ -1433,12 +1906,20 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
               children: [
                 Text(
                   "Proje işi: ekip gerekli",
-                  style: TextStyle(fontWeight: FontWeight.bold, color: colorScheme.onBackground),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onBackground,
+                  ),
                 ),
                 SizedBox(height: 4.h),
                 Text(
-                  job.requiredCrew != null ? "Tahmini ekip: ${job.requiredCrew}+ usta" : "Birden fazla usta bekleniyor.",
-                  style: TextStyle(color: colorScheme.onBackground.withOpacity(0.75), fontSize: 12),
+                  job.requiredCrew != null
+                      ? "Tahmini ekip: ${job.requiredCrew}+ usta"
+                      : "Birden fazla usta bekleniyor.",
+                  style: TextStyle(
+                    color: colorScheme.onBackground.withOpacity(0.75),
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ),
@@ -1449,7 +1930,10 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
   }
 
   Widget _buildProviderPaymentActions(
-      BuildContext context, WidgetRef ref, JobCard job) {
+    BuildContext context,
+    WidgetRef ref,
+    JobCard job,
+  ) {
     final currentUser = FirebaseAuth.instance.currentUser;
     final providerId = job.acceptedProviderId ?? job.providerId;
     if (currentUser == null || providerId != currentUser.uid) {
@@ -1484,13 +1968,23 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
                     _isStageUpdating = true;
                   });
                   try {
-                    await ref.read(firestoreServiceProvider).markWorkFinished(job.id);
+                    await ref
+                        .read(firestoreServiceProvider)
+                        .markWorkFinished(job.id);
                     if (context.mounted) {
-                      showThemedSnackBar(context, "İş tamamlandı, müşteri onayına gönderildi.", type: FeedbackType.success);
+                      showThemedSnackBar(
+                        context,
+                        "İş tamamlandı, müşteri onayına gönderildi.",
+                        type: FeedbackType.success,
+                      );
                     }
                   } catch (e) {
                     if (context.mounted) {
-                      showThemedSnackBar(context, "Aşama güncellenemedi: $e", type: FeedbackType.error);
+                      showThemedSnackBar(
+                        context,
+                        "Aşama güncellenemedi: $e",
+                        type: FeedbackType.error,
+                      );
                     }
                   } finally {
                     if (mounted) {
@@ -1504,101 +1998,89 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
               ? const SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(AppTheme.textCream)),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      AppTheme.textCream,
+                    ),
+                  ),
                 )
               : const Icon(Icons.flag_circle_outlined),
           label: Text(
-            _isStageUpdating ? "Gönderiliyor..." : "İşi tamamladım (onaya gönder)",
+            _isStageUpdating
+                ? "Gönderiliyor..."
+                : "İşi tamamladım (onaya gönder)",
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           style: ElevatedButton.styleFrom(
             backgroundColor: colorScheme.primary,
             foregroundColor: colorScheme.onPrimary,
             padding: EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildCustomerSection(WidgetRef ref, ProviderJobPrivacyViewModel privacy) {
-    if (!privacy.canProviderSeeCustomerCard) {
-      return const SizedBox.shrink();
+  Widget _buildCustomerSection(
+    WidgetRef ref,
+    ProviderJobPrivacyViewModel privacy,
+  ) {
+    final viewerUid = privacy.currentProviderId;
+    final canSee = privacy.canProviderSeeCustomerCard;
+
+    // Always render canonical address card: masked before selection/auth,
+    // full address + Google/Yandex after authorization.
+    if (!canSee) {
+      return AuthorizedAddressNavigationCard(
+        job: privacy.job,
+        viewerUid: viewerUid,
+        title: 'Servis Adresi',
+        showPhone: false,
+        showNavigationActions: false,
+      );
     }
 
     final customerAsync = ref.watch(userByIdProvider(privacy.job.customerId));
 
     return customerAsync.when(
       data: (customerUser) {
-        final card = privacy.customerCard(
-          customerName: customerUser?.abbreviatedPublicName,
-        );
-        if (card == null) return const SizedBox.shrink();
-
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppTheme.surfaceOlive,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Müşteri Kartı',
-                style: TextStyle(
-                  color: AppTheme.textCream,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
-                ),
-              ),
-              const SizedBox(height: 10),
-              _customerCardRow('Ad', card.fullName),
-              _customerCardRow('İl', card.city),
-              _customerCardRow('İlçe', card.district),
-              _customerCardRow('Mahalle', card.neighborhood),
-              _customerCardRow('Açık Adres', card.fullAddress),
-              _customerCardRow('Telefon', card.phone),
-            ],
-          ),
+        return AuthorizedAddressNavigationCard(
+          job: privacy.job,
+          viewerUid: viewerUid,
+          customerName:
+              customerUser?.abbreviatedPublicName ??
+              privacy.job.customerPublicName ??
+              privacy.job.customerName,
+          title: 'Müşteri Kartı',
+          showPhone: true,
+          showNavigationActions: true,
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
-      error: (_, __) => const Text(
-        'Müşteri bilgisi alınamadı',
-        style: TextStyle(color: AppTheme.textCream),
+      loading: () => const Center(
+        child: CircularProgressIndicator(color: AppTheme.accentMustard),
+      ),
+      error: (_, __) => AuthorizedAddressNavigationCard(
+        job: privacy.job,
+        viewerUid: viewerUid,
+        title: 'Müşteri Kartı',
+        showPhone: true,
+        showNavigationActions: true,
       ),
     );
   }
 
-  Widget _customerCardRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: RichText(
-        text: TextSpan(
-          style: TextStyle(
-            color: AppTheme.textCream.withValues(alpha: 0.88),
-            fontSize: 13,
-            height: 1.4,
-          ),
-          children: [
-            TextSpan(
-              text: '$label: ',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            TextSpan(text: value),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _showDiscoveryFeeDialog(String jobId, String customerId, String providerId) async {
+  Future<void> _showDiscoveryFeeDialog(
+    String jobId,
+    String customerId,
+    String providerId,
+  ) async {
     final provider = ref.read(currentUserModelProvider).value;
-    if (provider == null || !ProviderPermissionResolver.canProposeDiscovery(provider)) {
+    if (provider == null ||
+        !ProviderPermissionResolver.canProposeDiscovery(provider)) {
       if (mounted) {
         showThemedSnackBar(
           context,
@@ -1615,7 +2097,10 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text("Fiziki Keşif Öner", style: TextStyle(color: AppTheme.textCream)),
+        title: const Text(
+          "Fiziki Keşif Öner",
+          style: TextStyle(color: AppTheme.textCream),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1631,10 +2116,18 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
               decoration: InputDecoration(
                 labelText: "Keşif Bedeli (TL)",
                 suffixText: "TL",
-                labelStyle: TextStyle(color: AppTheme.textCream.withOpacity(0.7)),
+                labelStyle: TextStyle(
+                  color: AppTheme.textCream.withOpacity(0.7),
+                ),
                 suffixStyle: const TextStyle(color: AppTheme.textCream),
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.textCream.withOpacity(0.3))),
-                focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: AppTheme.accentMustard)),
+                enabledBorder: OutlineInputBorder(
+                  borderSide: BorderSide(
+                    color: AppTheme.textCream.withOpacity(0.3),
+                  ),
+                ),
+                focusedBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: AppTheme.accentMustard),
+                ),
               ),
             ),
           ],
@@ -1642,38 +2135,60 @@ class _ProviderJobDetailScreenState extends ConsumerState<ProviderJobDetailScree
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text("İptal", style: TextStyle(color: AppTheme.textCream.withOpacity(0.7))),
+            child: Text(
+              "İptal",
+              style: TextStyle(color: AppTheme.textCream.withOpacity(0.7)),
+            ),
           ),
           ElevatedButton(
             onPressed: () async {
               final price = double.tryParse(priceController.text.trim());
               if (price == null || price <= 0) {
-                 showThemedSnackBar(context, 'Lütfen geçerli bir fiyat giriniz.', type: FeedbackType.warning);
-                 return;
+                showThemedSnackBar(
+                  context,
+                  'Lütfen geçerli bir fiyat giriniz.',
+                  type: FeedbackType.warning,
+                );
+                return;
               }
               Navigator.pop(context);
 
               setState(() => _isRequestingDiscovery = true);
               try {
-                await ref.read(firestoreServiceProvider).requestPhysicalDiscovery(
+                await ref
+                    .read(firestoreServiceProvider)
+                    .requestPhysicalDiscovery(
                       jobId: jobId,
                       customerId: customerId,
                       providerId: providerId,
                       price: price,
                     );
                 if (mounted) {
-                  showThemedSnackBar(context, "Fiziki keşif talebi iletildi.", type: FeedbackType.info);
+                  showThemedSnackBar(
+                    context,
+                    "Fiziki keşif talebi iletildi.",
+                    type: FeedbackType.info,
+                  );
                 }
               } catch (e) {
                 if (mounted) {
-                  showThemedSnackBar(context, "Hata: $e", type: FeedbackType.error);
+                  showThemedSnackBar(
+                    context,
+                    "Hata: $e",
+                    type: FeedbackType.error,
+                  );
                 }
               } finally {
                 if (mounted) setState(() => _isRequestingDiscovery = false);
               }
             },
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentMustard),
-            child: const Text("Öner", style: TextStyle(color: AppTheme.primaryOlive)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.accentMustard,
+            ),
+            child: const Text(
+              "Öner",
+              style: TextStyle(color: AppTheme.primaryOlive),
+            ),
           ),
         ],
       ),

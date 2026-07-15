@@ -21,6 +21,7 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
     required this.proofMediaSection,
     this.otpSection,
     this.lifecycleDisabledReason,
+    this.addressNavigation,
   });
 
   final JobCard job;
@@ -35,6 +36,9 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
   final String? lifecycleDisabledReason;
   final VoidCallback? onLifecyclePressed;
 
+  /// Authorized address + Google/Yandex above the primary lifecycle action.
+  final Widget? addressNavigation;
+
   @override
   Widget build(BuildContext context) {
     final status = JobStatusMapper.resolveStatus(job);
@@ -42,14 +46,17 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
 
     final departed = _hasPassed(status, JobStatusValue.providerOnTheWay);
     final arrived = departed;
-    final beforeDone = beforeProofMet ||
+    final beforeDone =
+        beforeProofMet ||
         workflow.beforeMediaCompleted ||
         workflow.beforeMedia.isNotEmpty;
     final started = _hasPassed(status, JobStatusValue.workStarted);
-    final afterDone = afterProofMet ||
+    final afterDone =
+        afterProofMet ||
         workflow.afterMediaCompleted ||
         workflow.afterMedia.isNotEmpty;
-    final finished = _hasPassed(status, JobStatusValue.otpPending) ||
+    final finished =
+        _hasPassed(status, JobStatusValue.otpPending) ||
         status == JobStatusValue.completed;
 
     final steps = <_Step>[
@@ -57,14 +64,16 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
         title: 'Yola Çıktım',
         state: _stepState(
           isDone: departed,
-          isActive: workflowUnlocked && status == JobStatusValue.paymentReceived,
+          isActive:
+              workflowUnlocked && status == JobStatusValue.paymentReceived,
         ),
       ),
       _Step(
         title: 'Adresteyim',
         state: _stepState(
           isDone: arrived && status != JobStatusValue.paymentReceived,
-          isActive: workflowUnlocked && status == JobStatusValue.paymentReceived,
+          isActive:
+              workflowUnlocked && status == JobStatusValue.paymentReceived,
           lockedReason: !workflowUnlocked ? 'Önce ödeme tamamlanmalı.' : null,
         ),
       ),
@@ -72,8 +81,12 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
         title: 'İşe başlamadan önce foto/video',
         state: _stepState(
           isDone: beforeDone,
-          isActive: workflowUnlocked && status == JobStatusValue.providerOnTheWay && !beforeDone,
-          lockedReason: _statusRank(status) < _statusRank(JobStatusValue.providerOnTheWay)
+          isActive:
+              workflowUnlocked &&
+              status == JobStatusValue.providerOnTheWay &&
+              !beforeDone,
+          lockedReason:
+              _statusRank(status) < _statusRank(JobStatusValue.providerOnTheWay)
               ? 'Önce yola çıkın.'
               : null,
         ),
@@ -82,7 +95,8 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
         title: 'İşe Başladım',
         state: _stepState(
           isDone: started,
-          isActive: workflowUnlocked &&
+          isActive:
+              workflowUnlocked &&
               status == JobStatusValue.providerOnTheWay &&
               beforeDone,
           lockedReason: !beforeDone ? 'Önce before foto/video yükleyin.' : null,
@@ -92,7 +106,10 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
         title: 'İş sonrası foto/video',
         state: _stepState(
           isDone: afterDone,
-          isActive: workflowUnlocked && status == JobStatusValue.workStarted && !afterDone,
+          isActive:
+              workflowUnlocked &&
+              status == JobStatusValue.workStarted &&
+              !afterDone,
           lockedReason: !started ? 'Önce işe başlayın.' : null,
         ),
       ),
@@ -100,7 +117,10 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
         title: 'İşi Tamamladım',
         state: _stepState(
           isDone: finished,
-          isActive: workflowUnlocked && status == JobStatusValue.workStarted && afterDone,
+          isActive:
+              workflowUnlocked &&
+              status == JobStatusValue.workStarted &&
+              afterDone,
           lockedReason: !afterDone ? 'Önce after foto/video yükleyin.' : null,
         ),
       ),
@@ -109,9 +129,10 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
         state: finished
             ? _WorkflowStepState.completed
             : (status == JobStatusValue.otpPending
-                ? _WorkflowStepState.active
-                : _WorkflowStepState.locked),
-        lockedReason: _statusRank(status) < _statusRank(JobStatusValue.workStarted)
+                  ? _WorkflowStepState.active
+                  : _WorkflowStepState.locked),
+        lockedReason:
+            _statusRank(status) < _statusRank(JobStatusValue.workStarted)
             ? 'Önce işi tamamlayın.'
             : null,
       ),
@@ -123,7 +144,9 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -144,18 +167,28 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
             const SizedBox(height: 16),
             otpSection!,
           ],
+          if (addressNavigation != null && workflowUnlocked) ...[
+            const SizedBox(height: 16),
+            addressNavigation!,
+          ],
           if (lifecycleLabel != null) ...[
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: lifecycleEnabled && !lifecycleLoading ? onLifecyclePressed : null,
+                onPressed: lifecycleEnabled && !lifecycleLoading
+                    ? onLifecyclePressed
+                    : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.accentMustard,
                   foregroundColor: AppTheme.backgroundOlive,
-                  disabledBackgroundColor: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+                  disabledBackgroundColor: AppTheme.secondaryGrey.withValues(
+                    alpha: 0.35,
+                  ),
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: lifecycleLoading
                     ? const SizedBox(
@@ -168,7 +201,10 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
                       )
                     : Text(
                         lifecycleLabel!,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
                       ),
               ),
             ),
@@ -176,7 +212,10 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 lifecycleDisabledReason!,
-                style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
+                style: const TextStyle(
+                  color: Colors.orangeAccent,
+                  fontSize: 12,
+                ),
               ),
             ],
           ],
@@ -217,11 +256,7 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
 }
 
 class _Step {
-  const _Step({
-    required this.title,
-    required this.state,
-    this.lockedReason,
-  });
+  const _Step({required this.title, required this.state, this.lockedReason});
 
   final String title;
   final _WorkflowStepState state;

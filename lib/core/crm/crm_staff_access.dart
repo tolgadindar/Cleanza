@@ -13,10 +13,15 @@ class CrmStaffAccessService {
 
   static const _serverGet = GetOptions(source: Source.server);
 
-  static FirebaseFirestore get _firestore => FirestoreBootstrap.productionFirestore;
+  static FirebaseFirestore get _firestore =>
+      FirestoreBootstrap.productionFirestore;
 
   static Future<CrmStaffAccessResult> resolveAccess(User authUser) async {
-    await authUser.getIdToken(true);
+    try {
+      await authUser.getIdToken(true);
+    } catch (e) {
+      debugPrint('[CrmStaffAccess] getIdToken failed (continuing): $e');
+    }
     final diagnostics = await runDiagnostics(authUser);
     diagnostics.logToConsole();
 
@@ -108,14 +113,18 @@ class CrmStaffAccessService {
     String uid, {
     bool useDefaultInstance = false,
   }) async {
-    final firestore = useDefaultInstance ? FirebaseFirestore.instance : _firestore;
+    final firestore = useDefaultInstance
+        ? FirebaseFirestore.instance
+        : _firestore;
     final staffPath = 'staff/$uid';
 
     try {
       final doc = await firestore.collection('staff').doc(uid).get(_serverGet);
       final data = doc.data();
       return CrmUidStaffReadResult(
-        label: useDefaultInstance ? 'FirebaseFirestore.instance' : 'productionFirestore',
+        label: useDefaultInstance
+            ? 'FirebaseFirestore.instance'
+            : 'productionFirestore',
         uid: uid,
         staffPath: staffPath,
         exists: doc.exists,
@@ -124,7 +133,9 @@ class CrmStaffAccessService {
       );
     } on FirebaseException catch (e) {
       return CrmUidStaffReadResult(
-        label: useDefaultInstance ? 'FirebaseFirestore.instance' : 'productionFirestore',
+        label: useDefaultInstance
+            ? 'FirebaseFirestore.instance'
+            : 'productionFirestore',
         uid: uid,
         staffPath: staffPath,
         exists: false,
@@ -186,8 +197,10 @@ class CrmStaffAccessService {
 
   static Future<CrmStaffCollectionProbeResult> _probeStaffCollection() async {
     try {
-      final snapshot =
-          await _firestore.collection('staff').limit(10).get(_serverGet);
+      final snapshot = await _firestore
+          .collection('staff')
+          .limit(10)
+          .get(_serverGet);
 
       final docs = snapshot.docs
           .map(
@@ -223,7 +236,8 @@ class CrmStaffAccessService {
       'displayName': sourceData['displayName'] ?? 'Tolga Dindar',
       'role': sourceData['role'] ?? 'super_admin',
       'status': status,
-      'isActive': sourceData['isActive'] ??
+      'isActive':
+          sourceData['isActive'] ??
           sourceData['active'] ??
           (status.toLowerCase() == 'active'),
       'canAccessCrm': sourceData['canAccessCrm'] ?? true,
@@ -257,17 +271,14 @@ class CrmStaffAccessService {
     }
 
     try {
-      await _firestore.collection('staff').doc(authUser.uid).set(
-        {
-          'email': authUser.email,
-          'displayName': 'Tolga Dindar',
-          'role': 'admin',
-          'isActive': true,
-          'createdAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
+      await _firestore.collection('staff').doc(authUser.uid).set({
+        'email': authUser.email,
+        'displayName': 'Tolga Dindar',
+        'role': 'admin',
+        'isActive': true,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
     } on FirebaseException catch (e) {
       final diagnostics = await runDiagnostics(authUser);
       return CrmStaffAccessResult.denied(
@@ -392,7 +403,10 @@ class CrmStaffDiagnostics {
   void logToConsole() {
     print('[CrmStaffDiagnostics] TEMP DEV DEBUG - REMOVE BEFORE PRODUCTION');
     _logUidRead('1. productionFirestore UID read', uidRead);
-    _logUidRead('1b. FirebaseFirestore.instance UID read', defaultInstanceUidRead);
+    _logUidRead(
+      '1b. FirebaseFirestore.instance UID read',
+      defaultInstanceUidRead,
+    );
     _logEmailQuery();
     _logCollectionProbe();
   }
@@ -420,9 +434,13 @@ class CrmStaffDiagnostics {
     for (final match in emailQuery.matches) {
       print('[CrmStaffDiagnostics] match doc.id: ${match.docId}');
       print('[CrmStaffDiagnostics] match doc.id length: ${match.docIdLength}');
-      print('[CrmStaffDiagnostics] match doc.id codeUnits: ${match.docIdCodeUnits}');
+      print(
+        '[CrmStaffDiagnostics] match doc.id codeUnits: ${match.docIdCodeUnits}',
+      );
       print('[CrmStaffDiagnostics] match doc.data: ${match.data}');
-      print('[CrmStaffDiagnostics] doc.id == currentUser.uid: ${match.docIdEqualsAuthUid}');
+      print(
+        '[CrmStaffDiagnostics] doc.id == currentUser.uid: ${match.docIdEqualsAuthUid}',
+      );
     }
   }
 
@@ -432,9 +450,13 @@ class CrmStaffDiagnostics {
     print(
       '[CrmStaffDiagnostics] FirebaseException: ${collectionProbe.errorCode ?? 'none'} ${collectionProbe.errorMessage ?? ''}',
     );
-    print('[CrmStaffDiagnostics] document ids: ${collectionProbe.docs.map((d) => d.docId).toList()}');
+    print(
+      '[CrmStaffDiagnostics] document ids: ${collectionProbe.docs.map((d) => d.docId).toList()}',
+    );
     for (final doc in collectionProbe.docs) {
-      print('[CrmStaffDiagnostics] id=${doc.docId} len=${doc.docIdLength} codeUnits=${doc.docIdCodeUnits} data=${doc.data}');
+      print(
+        '[CrmStaffDiagnostics] id=${doc.docId} len=${doc.docIdLength} codeUnits=${doc.docIdCodeUnits} data=${doc.data}',
+      );
     }
   }
 }
