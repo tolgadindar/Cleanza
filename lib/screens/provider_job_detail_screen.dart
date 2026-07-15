@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geolocator/geolocator.dart';
 import '../core/jobs/job_display_formatter.dart';
+import '../core/conduct/contextual_conduct_warning_banner.dart';
+import '../core/conduct/contextual_warning_catalog.dart';
 import '../core/legal/legal_acceptance_matrix.dart';
 import '../core/legal/legal_action_gate.dart';
 import '../core/marketplace/provider_job_privacy_view_model.dart';
@@ -1156,6 +1158,26 @@ class _ProviderJobDetailScreenState
     );
   }
 
+  bool _isPestOrPeriodic(JobCard job) {
+    final blob =
+        '${job.categoryName ?? ''} ${job.serviceName ?? ''} ${job.categoryId ?? ''} ${job.serviceId ?? ''}'
+            .toLowerCase();
+    return blob.contains('pest') ||
+        blob.contains('ilaç') ||
+        blob.contains('ilac') ||
+        blob.contains('haşere') ||
+        blob.contains('hasere');
+  }
+
+  bool _isPeriodic(JobCard job) {
+    final blob =
+        '${job.categoryName ?? ''} ${job.serviceName ?? ''} ${job.categoryId ?? ''} ${job.serviceId ?? ''}'
+            .toLowerCase();
+    return blob.contains('periodic') ||
+        blob.contains('periyodik') ||
+        blob.contains('muayene');
+  }
+
   Widget _buildOfferPanel(
     BuildContext context,
     WidgetRef ref,
@@ -1223,6 +1245,20 @@ class _ProviderJobDetailScreenState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
+              const ContextualConductWarningBanner(
+                placement: ConductWarningPlacement.offerSubmission,
+                dense: true,
+              ),
+              if (_isPestOrPeriodic(job))
+                const ContextualConductWarningBanner(
+                  placement: ConductWarningPlacement.pestControl,
+                  dense: true,
+                ),
+              if (_isPeriodic(job))
+                const ContextualConductWarningBanner(
+                  placement: ConductWarningPlacement.periodicControl,
+                  dense: true,
+                ),
               if (job.requiresDiscovery && !job.discoveryReportCompleted)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),

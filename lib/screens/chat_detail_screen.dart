@@ -11,6 +11,8 @@ import '../core/users/public_display_name.dart';
 import '../models/job_card.dart';
 import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
+import '../core/conduct/contextual_conduct_warning_banner.dart';
+import '../core/conduct/contextual_warning_catalog.dart';
 import '../utils/feedback_utils.dart'; // Snackbar için
 
 class ChatDetailScreen extends ConsumerStatefulWidget {
@@ -522,6 +524,13 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
           ),
 
           // MESAJ YAZMA ALANI
+          const Padding(
+            padding: EdgeInsets.fromLTRB(12, 0, 12, 4),
+            child: ContextualConductWarningBanner(
+              placement: ConductWarningPlacement.chatMessages,
+              dense: true,
+            ),
+          ),
           Container(
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             color: AppTheme.surfaceOlive,

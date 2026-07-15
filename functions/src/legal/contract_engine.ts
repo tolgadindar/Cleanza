@@ -157,6 +157,8 @@ function seedTemplates(): Array<Record<string, unknown>> {
     mk('tpl_otp_acceptance_v1', 'otp_acceptance_record', 'OTP Kabul Kaydı', ['customer'], ['customer.fullName', 'project.projectId', 'workPackage.title', 'otpTransactionId', 'contractDate']),
     mk('tpl_final_delivery_v1', 'final_delivery_record', 'Final Teslim Belgesi', ['customer'], ['customer.fullName', 'project.projectId', 'offer.customerTotal', 'contractDate']),
     mk('tpl_terms_of_use_v1', 'terms_of_use', 'Kullanım Koşulları', ['public'], ['contractDate']),
+    mk('tpl_prohibited_conduct_v1', 'prohibited_conduct_policy', 'Yasaklı Davranış Politikası', ['public'], ['contractDate']),
+    mk('tpl_sanctions_policy_v1', 'sanctions_policy', 'Yaptırım Politikası', ['public'], ['contractDate']),
     mk('tpl_privacy_policy_v1', 'privacy_policy', 'Gizlilik Politikası', ['public'], ['contractDate']),
     mk('tpl_cookie_policy_v1', 'cookie_policy', 'Çerez Politikası', ['public'], ['contractDate']),
     mk('tpl_trust_and_safety_v1', 'trust_and_safety_policy', 'Güven ve Güvenlik İlkeleri', ['public'], ['contractDate']),

@@ -32,6 +32,8 @@
 | otp_acceptance_record | customer | OTP verify | customer | milestone/WP | authenticated_click_and_otp | scoped | required for prod | test seed | per OTP event |
 | final_delivery_record | customer | project completion | customer | project | authenticated_click | no | required for prod | test seed | per completion |
 | terms_of_use | public | account create / first use | user | account | authenticated_click | no | required for prod | test seed | on version change |
+| prohibited_conduct_policy | public + roles | profiles, contextual warnings | display | conduct | display / authenticated_click | no | required for prod | test seed | on version change |
+| sanctions_policy | public + roles | profiles, appeals | display | sanctions | display / authenticated_click | no | required for prod | test seed | on version change |
 | service_request_summary | customer | request submit | customer | job | authenticated_click | no | required for prod | test seed | per request |
 | offer_record | provider | offer submit | provider | offer | authenticated_click | no | required for prod | test seed | per offer |
 | accepted_offer_record | customer | offer accept | customer | offer | authenticated_click | no | required for prod | test seed | per accept |

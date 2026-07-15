@@ -16,12 +16,19 @@ import 'provider_service_areas_screen.dart'; // Hizmet Alanlarım
 import 'provider_work_areas_screen.dart'; // Çalışma Bölgeleri
 import 'provider_portfolio_screen.dart'; // Portfolyo Yönetimi
 import 'contract_screen.dart';
+import 'legal/public_legal_documents_screen.dart';
+import 'legal/my_legal_documents_screen.dart';
+import 'legal/prohibited_conduct_policy_screen.dart';
 import '../widgets/account/account_mode_switcher.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../core/auth/auth_session_service.dart';
 import '../widgets/profile_edit_sheet.dart';
 import '../core/theme/app_theme.dart';
+import 'teams/team_create_wizard_screen.dart';
+import 'teams/team_invitations_screen.dart';
+import 'teams/team_workspace_screen.dart';
+import '../widgets/account/super_test_persona_section.dart';
 
 class ProviderProfileScreen extends ConsumerWidget {
   const ProviderProfileScreen({super.key});
@@ -32,7 +39,7 @@ class ProviderProfileScreen extends ConsumerWidget {
     const Color kRed = Color(0xFFEF4444);
     const footerColor = Color(0xFF6B705C);
     final Uri footerUri = Uri.parse("https://birtakimyazilim.com/");
-    
+
     final currentUserAsync = ref.watch(currentUserModelProvider);
 
     return Scaffold(
@@ -44,12 +51,24 @@ class ProviderProfileScreen extends ConsumerWidget {
         automaticallyImplyLeading: false,
         title: const Text(
           "Profilim",
-          style: TextStyle(color: kNavyBlue, fontWeight: FontWeight.bold, fontSize: 24),
+          style: TextStyle(
+            color: kNavyBlue,
+            fontWeight: FontWeight.bold,
+            fontSize: 24,
+          ),
         ),
         actions: [
           IconButton(
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const NotificationSettingsScreen())),
-            icon: const Icon(Icons.settings_outlined, color: AppTheme.textCream),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const NotificationSettingsScreen(),
+              ),
+            ),
+            icon: const Icon(
+              Icons.settings_outlined,
+              color: AppTheme.textCream,
+            ),
           ),
         ],
       ),
@@ -64,7 +83,9 @@ class ProviderProfileScreen extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: AppTheme.surfaceOlive,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.35)),
+                border: Border.all(
+                  color: AppTheme.secondaryGrey.withOpacity(0.35),
+                ),
               ),
               child: Row(
                 children: [
@@ -75,11 +96,16 @@ class ProviderProfileScreen extends ConsumerWidget {
                         CircleAvatar(
                           radius: 35,
                           backgroundColor: AppTheme.backgroundOlive,
-                          backgroundImage: currentUserAsync.value?.photoUrl != null
+                          backgroundImage:
+                              currentUserAsync.value?.photoUrl != null
                               ? NetworkImage(currentUserAsync.value!.photoUrl!)
                               : null,
                           child: currentUserAsync.value?.photoUrl == null
-                              ? const Icon(Icons.person, size: 40, color: AppTheme.textCream)
+                              ? const Icon(
+                                  Icons.person,
+                                  size: 40,
+                                  color: AppTheme.textCream,
+                                )
                               : null,
                         ),
                         Positioned(
@@ -91,7 +117,11 @@ class ProviderProfileScreen extends ConsumerWidget {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             padding: EdgeInsets.all(4.w),
-                            child: const Icon(Icons.camera_alt, size: 14, color: AppTheme.textCream),
+                            child: const Icon(
+                              Icons.camera_alt,
+                              size: 14,
+                              color: AppTheme.textCream,
+                            ),
                           ),
                         ),
                       ],
@@ -104,12 +134,22 @@ class ProviderProfileScreen extends ConsumerWidget {
                       children: [
                         Text(
                           currentUserAsync.value?.legalFullName ?? "Usta",
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textCream),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textCream,
+                          ),
                         ),
                         SizedBox(height: 4.h),
                         Text(
-                          currentUserAsync.value?.serviceCategories?.join(", ") ?? "Hizmet alanı seçilmedi",
-                          style: TextStyle(color: AppTheme.textCream.withOpacity(0.8), fontSize: 14),
+                          currentUserAsync.value?.serviceCategories?.join(
+                                ", ",
+                              ) ??
+                              "Hizmet alanı seçilmedi",
+                          style: TextStyle(
+                            color: AppTheme.textCream.withOpacity(0.8),
+                            fontSize: 14,
+                          ),
                         ),
                       ],
                     ),
@@ -127,7 +167,10 @@ class ProviderProfileScreen extends ConsumerWidget {
                         showLocation: false,
                       );
                     },
-                    child: const Icon(Icons.edit_outlined, color: AppTheme.textCream),
+                    child: const Icon(
+                      Icons.edit_outlined,
+                      color: AppTheme.textCream,
+                    ),
                   ),
                 ],
               ),
@@ -146,18 +189,31 @@ class ProviderProfileScreen extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: AppTheme.surfaceOlive,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.35)),
+                border: Border.all(
+                  color: AppTheme.secondaryGrey.withOpacity(0.35),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text("Hakkımda", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppTheme.textCream)),
+                  const Text(
+                    "Hakkımda",
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: AppTheme.textCream,
+                    ),
+                  ),
                   SizedBox(height: 8.h),
                   Text(
                     (currentUserAsync.value?.bio ?? "").isNotEmpty
                         ? currentUserAsync.value!.bio!
                         : "Henüz kendinizi tanıtmadınız.",
-                    style: const TextStyle(color: AppTheme.textCream, fontSize: 13, height: 1.4),
+                    style: const TextStyle(
+                      color: AppTheme.textCream,
+                      fontSize: 13,
+                      height: 1.4,
+                    ),
                   ),
                 ],
               ),
@@ -172,12 +228,19 @@ class ProviderProfileScreen extends ConsumerWidget {
                 if (currentUser == null) {
                   return const SizedBox.shrink();
                 }
-                
-                final reviewsAsync = ref.watch(providerReviewsProvider(currentUser.uid));
-                
+
+                final reviewsAsync = ref.watch(
+                  providerReviewsProvider(currentUser.uid),
+                );
+
                 return InkWell(
                   onTap: () {
-                    Navigator.push(context, MaterialPageRoute(builder: (context) => const ProviderReviewsScreen()));
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const ProviderReviewsScreen(),
+                      ),
+                    );
                   },
                   borderRadius: BorderRadius.circular(16),
                   child: Container(
@@ -185,14 +248,20 @@ class ProviderProfileScreen extends ConsumerWidget {
                     decoration: BoxDecoration(
                       color: AppTheme.surfaceOlive,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
+                      border: Border.all(
+                        color: AppTheme.secondaryGrey.withOpacity(0.3),
+                      ),
                     ),
                     child: reviewsAsync.when(
                       data: (reviews) {
                         if (reviews.isEmpty) {
                           return Row(
                             children: [
-                              Icon(Icons.star_border, color: AppTheme.accentMustard, size: 32),
+                              Icon(
+                                Icons.star_border,
+                                color: AppTheme.accentMustard,
+                                size: 32,
+                              ),
                               SizedBox(width: 12.w),
                               Expanded(
                                 child: Column(
@@ -200,29 +269,49 @@ class ProviderProfileScreen extends ConsumerWidget {
                                   children: [
                                     const Text(
                                       "Henüz puanın yok",
-                                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.textCream),
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                        color: AppTheme.textCream,
+                                      ),
                                     ),
                                     Text(
                                       "İlk işini tamamla, harika puanlarla öne çık! ⭐",
-                                      style: TextStyle(color: AppTheme.textCream.withOpacity(0.8), fontSize: 11),
+                                      style: TextStyle(
+                                        color: AppTheme.textCream.withOpacity(
+                                          0.8,
+                                        ),
+                                        fontSize: 11,
+                                      ),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ],
                                 ),
                               ),
-                              const Icon(Icons.arrow_forward_ios, size: 16, color: AppTheme.accentMustard),
+                              const Icon(
+                                Icons.arrow_forward_ios,
+                                size: 16,
+                                color: AppTheme.accentMustard,
+                              ),
                             ],
                           );
                         }
 
                         // Ortalama puanı reviews içinden hesapla
-                        final total = reviews.fold<double>(0, (sum, r) => sum + r.rating);
+                        final total = reviews.fold<double>(
+                          0,
+                          (sum, r) => sum + r.rating,
+                        );
                         final avg = total / reviews.length;
 
                         return Row(
                           children: [
-                            const Icon(Icons.star_rounded, color: AppTheme.accentMustard, size: 32),
+                            const Icon(
+                              Icons.star_rounded,
+                              color: AppTheme.accentMustard,
+                              size: 32,
+                            ),
                             SizedBox(width: 12.w),
                             Expanded(
                               child: Column(
@@ -230,16 +319,29 @@ class ProviderProfileScreen extends ConsumerWidget {
                                 children: [
                                   Text(
                                     "Güncel Puanın: ${avg.toStringAsFixed(1)}",
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.textCream),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                      color: AppTheme.textCream,
+                                    ),
                                   ),
                                   Text(
                                     "${reviews.length} Yorumu Gör",
-                                    style: TextStyle(color: AppTheme.textCream.withOpacity(0.75), fontSize: 12),
+                                    style: TextStyle(
+                                      color: AppTheme.textCream.withOpacity(
+                                        0.75,
+                                      ),
+                                      fontSize: 12,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                            const Icon(Icons.arrow_forward_ios, size: 16, color: AppTheme.accentMustard),
+                            const Icon(
+                              Icons.arrow_forward_ios,
+                              size: 16,
+                              color: AppTheme.accentMustard,
+                            ),
                           ],
                         );
                       },
@@ -247,12 +349,19 @@ class ProviderProfileScreen extends ConsumerWidget {
                         children: const [
                           CircularProgressIndicator(color: AppTheme.textCream),
                           SizedBox(width: 12),
-                          Text("Yükleniyor...", style: TextStyle(color: AppTheme.textCream)),
+                          Text(
+                            "Yükleniyor...",
+                            style: TextStyle(color: AppTheme.textCream),
+                          ),
                         ],
                       ),
                       error: (err, _) => Row(
                         children: [
-                          const Icon(Icons.star_border, color: AppTheme.accentMustard, size: 32),
+                          const Icon(
+                            Icons.star_border,
+                            color: AppTheme.accentMustard,
+                            size: 32,
+                          ),
                           SizedBox(width: 12.w),
                           Expanded(
                             child: Column(
@@ -260,11 +369,18 @@ class ProviderProfileScreen extends ConsumerWidget {
                               children: [
                                 const Text(
                                   "Henüz Değerlendirme Yok",
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.textCream),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                    color: AppTheme.textCream,
+                                  ),
                                 ),
                                 Text(
                                   "Yorumlar yüklenemedi: $err",
-                                  style: TextStyle(color: AppTheme.textCream.withOpacity(0.8), fontSize: 11),
+                                  style: TextStyle(
+                                    color: AppTheme.textCream.withOpacity(0.8),
+                                    fontSize: 11,
+                                  ),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -283,55 +399,181 @@ class ProviderProfileScreen extends ConsumerWidget {
 
             // 2. MENÜLER
             _buildSectionHeader("Hizmet Ayarları"),
-            
-            _buildMenuItem(context, icon: Icons.work_outline, title: "Hizmet Alanlarım", subtitle: "Uzmanlık alanlarınızı seçin", color: AppTheme.textCream, destination: const ProviderServiceAreasScreen()), 
-            _buildMenuItem(context, icon: Icons.location_on_outlined, title: "Çalışma Bölgeleri", subtitle: "Hizmet verdiğiniz bölgeler", color: AppTheme.textCream, destination: const ProviderWorkAreasScreen()),
-            _buildMenuItem(context, icon: Icons.photo_library_outlined, title: "Portfolyo Yönetimi", subtitle: "Çalışmalarınızı paylaşın", color: AppTheme.textCream, destination: const ProviderPortfolioScreen()),
-            
+
+            _buildMenuItem(
+              context,
+              icon: Icons.work_outline,
+              title: "Hizmet Alanlarım",
+              subtitle: "Uzmanlık alanlarınızı seçin",
+              color: AppTheme.textCream,
+              destination: const ProviderServiceAreasScreen(),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.location_on_outlined,
+              title: "Çalışma Bölgeleri",
+              subtitle: "Hizmet verdiğiniz bölgeler",
+              color: AppTheme.textCream,
+              destination: const ProviderWorkAreasScreen(),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.photo_library_outlined,
+              title: "Portfolyo Yönetimi",
+              subtitle: "Çalışmalarınızı paylaşın",
+              color: AppTheme.textCream,
+              destination: const ProviderPortfolioScreen(),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.groups_outlined,
+              title: "Ekip Oluştur",
+              subtitle: "Onaylı ekip kaydı ve çalışma alanı",
+              color: AppTheme.textCream,
+              destination: const TeamCreateWizardScreen(),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.handshake_outlined,
+              title: "Ekip Çalışma Alanı",
+              subtitle: "Projeler, teklifler, üyeler",
+              color: AppTheme.textCream,
+              destination: const TeamWorkspaceScreen(),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.mail_outline,
+              title: "Ekip Davetlerim",
+              subtitle: "Gelen ekip davetlerini yanıtla",
+              color: AppTheme.textCream,
+              destination: const TeamInvitationsScreen(),
+            ),
+
+            SizedBox(height: 24.h),
+
+            const SuperTestPersonaSection(),
+
             SizedBox(height: 24.h),
 
             _buildSectionHeader("Hesap & Ödeme"),
-            
+
             // --- YENİ EKLENEN KRİTİK BUTON: VERGİ AYARLARI ---
             _buildMenuItem(
-              context, 
-              icon: Icons.account_balance, 
-              title: "Vergi & Ödeme Bilgileri", 
-              subtitle: "IBAN, Vergi Levhası", 
-              color: AppTheme.textCream, 
-              destination: const TaxSettingsScreen() // Yeni sayfaya gider
+              context,
+              icon: Icons.account_balance,
+              title: "Vergi & Ödeme Bilgileri",
+              subtitle: "IBAN, Vergi Levhası",
+              color: AppTheme.textCream,
+              destination: const TaxSettingsScreen(), // Yeni sayfaya gider
             ),
-            // -------------------------------------------------
 
-            _buildMenuItem(context, icon: Icons.notifications_outlined, title: "Bildirim Ayarları", subtitle: "Tercihlerinizi yönetin", color: AppTheme.textCream, destination: const NotificationSettingsScreen()),
-            _buildMenuItem(context, icon: Icons.lock_outline, title: "Gizlilik Politikası", subtitle: "", color: AppTheme.textCream, destination: const PrivacyPolicyScreen()),
-            _buildMenuItem(context, icon: Icons.description_outlined, title: "Sözleşme / Haklar", subtitle: "", color: AppTheme.textCream, destination: const ContractScreen()),
-            _buildMenuItem(context, icon: Icons.headset_mic_outlined, title: "Canlı Destek", subtitle: "", color: AppTheme.textCream, destination: const SupportScreen()),
+            // -------------------------------------------------
+            _buildMenuItem(
+              context,
+              icon: Icons.notifications_outlined,
+              title: "Bildirim Ayarları",
+              subtitle: "Tercihlerinizi yönetin",
+              color: AppTheme.textCream,
+              destination: const NotificationSettingsScreen(),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.lock_outline,
+              title: "Gizlilik Politikası",
+              subtitle: "",
+              color: AppTheme.textCream,
+              destination: const PrivacyPolicyScreen(),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.account_balance_outlined,
+              title: "Cleanza Anayasası",
+              subtitle: "Kamuya açık ilkeler",
+              color: AppTheme.textCream,
+              destination: const CleanzaConstitutionScreen(),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.gavel_outlined,
+              title: "Yasaklı Davranış ve Yaptırımlar",
+              subtitle: "Rolünüze uygulanan kurallar",
+              color: AppTheme.textCream,
+              destination: const ProhibitedConductPolicyScreen(
+                initialRoleHint: 'provider',
+              ),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.policy_outlined,
+              title: "Kamuya Açık Hukuki Belgeler",
+              subtitle: "",
+              color: AppTheme.textCream,
+              destination: const PublicLegalDocumentsScreen(),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.folder_shared_outlined,
+              title: "Sözleşmelerim ve Belgelerim",
+              subtitle: "",
+              color: AppTheme.textCream,
+              destination: const MyLegalDocumentsScreen(),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.description_outlined,
+              title: "Sözleşme / Haklar",
+              subtitle: "",
+              color: AppTheme.textCream,
+              destination: const ContractScreen(),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.headset_mic_outlined,
+              title: "Canlı Destek",
+              subtitle: "",
+              color: AppTheme.textCream,
+              destination: const SupportScreen(),
+            ),
 
             SizedBox(height: 24.h),
 
             // Çıkış Yap
             ListTile(
-              onTap: () => AuthSessionService.confirmSignOut(
-                context: context,
-                ref: ref,
-              ),
+              onTap: () =>
+                  AuthSessionService.confirmSignOut(context: context, ref: ref),
               contentPadding: EdgeInsets.zero,
               leading: Container(
                 padding: EdgeInsets.all(10.w),
-                decoration: BoxDecoration(color: kRed.withOpacity(0.1), shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: kRed.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
                 child: Icon(Icons.logout_rounded, color: kRed),
               ),
-              title: Text("Çıkış Yap", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: kRed)),
+              title: Text(
+                "Çıkış Yap",
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 16,
+                  color: kRed,
+                ),
+              ),
             ),
             SizedBox(height: 20.h),
             TextButton(
               onPressed: () async {
                 try {
-                  await launchUrl(footerUri, mode: LaunchMode.externalApplication);
+                  await launchUrl(
+                    footerUri,
+                    mode: LaunchMode.externalApplication,
+                  );
                 } catch (_) {
                   if (context.mounted) {
-                    showThemedSnackBar(context, "Bağlantı açılamadı", type: FeedbackType.error);
+                    showThemedSnackBar(
+                      context,
+                      "Bağlantı açılamadı",
+                      type: FeedbackType.error,
+                    );
                   }
                 }
               },
@@ -363,24 +605,44 @@ class ProviderProfileScreen extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 16),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: Text(title, style: TextStyle(color: Colors.grey[400], fontWeight: FontWeight.bold, fontSize: 12)),
+        child: Text(
+          title,
+          style: TextStyle(
+            color: Colors.grey[400],
+            fontWeight: FontWeight.bold,
+            fontSize: 12,
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildMenuItem(BuildContext context, {required IconData icon, required String title, required String subtitle, required Color color, required Widget destination}) {
+  Widget _buildMenuItem(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color color,
+    required Widget destination,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: InkWell(
         onTap: () {
-          Navigator.push(context, MaterialPageRoute(builder: (context) => destination));
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => destination),
+          );
         },
         borderRadius: BorderRadius.circular(16),
         child: Row(
           children: [
             Container(
               padding: EdgeInsets.all(12.w),
-              decoration: BoxDecoration(color: AppTheme.accentMustard.withOpacity(0.18), shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: AppTheme.accentMustard.withOpacity(0.18),
+                shape: BoxShape.circle,
+              ),
               child: Icon(icon, color: color, size: 22),
             ),
             SizedBox(width: 16.w),
@@ -388,12 +650,30 @@ class ProviderProfileScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: AppTheme.textCream)),
-                  if (subtitle.isNotEmpty) Text(subtitle, style: TextStyle(color: AppTheme.textCream.withOpacity(0.8), fontSize: 12)),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                      color: AppTheme.textCream,
+                    ),
+                  ),
+                  if (subtitle.isNotEmpty)
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        color: AppTheme.textCream.withOpacity(0.8),
+                        fontSize: 12,
+                      ),
+                    ),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppTheme.textCream),
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 16,
+              color: AppTheme.textCream,
+            ),
           ],
         ),
       ),
@@ -404,17 +684,26 @@ class ProviderProfileScreen extends ConsumerWidget {
   Future<void> _pickAndUploadPhoto(BuildContext context, WidgetRef ref) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      showThemedSnackBar(context, "Giriş yapmalısınız", type: FeedbackType.error);
+      showThemedSnackBar(
+        context,
+        "Giriş yapmalısınız",
+        type: FeedbackType.error,
+      );
       return;
     }
 
     final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 80,
+    );
     if (picked == null) return;
 
     try {
       final file = File(picked.path);
-      final storageRef = FirebaseStorage.instance.ref().child('users/${user.uid}/profile.jpg');
+      final storageRef = FirebaseStorage.instance.ref().child(
+        'users/${user.uid}/profile.jpg',
+      );
       final uploadTask = storageRef.putFile(
         file,
         SettableMetadata(contentType: 'image/jpeg'),
@@ -426,21 +715,36 @@ class ProviderProfileScreen extends ConsumerWidget {
 
       final current = await ref.read(currentUserModelProvider.future);
       if (current != null) {
-        final updated = current.copyWith(photoUrl: url, updatedAt: DateTime.now());
+        final updated = current.copyWith(
+          photoUrl: url,
+          updatedAt: DateTime.now(),
+        );
         await ref.read(firestoreServiceProvider).updateUser(updated);
         ref.invalidate(currentUserModelProvider);
       }
 
       if (context.mounted) {
-        showThemedSnackBar(context, "Profil fotoğrafı güncellendi", type: FeedbackType.success);
+        showThemedSnackBar(
+          context,
+          "Profil fotoğrafı güncellendi",
+          type: FeedbackType.success,
+        );
       }
     } on FirebaseException catch (e) {
       if (context.mounted) {
-        showThemedSnackBar(context, "Yükleme hatası: ${e.code} ${e.message}", type: FeedbackType.error);
+        showThemedSnackBar(
+          context,
+          "Yükleme hatası: ${e.code} ${e.message}",
+          type: FeedbackType.error,
+        );
       }
     } catch (e) {
       if (context.mounted) {
-        showThemedSnackBar(context, "Yükleme hatası: $e", type: FeedbackType.error);
+        showThemedSnackBar(
+          context,
+          "Yükleme hatası: $e",
+          type: FeedbackType.error,
+        );
       }
     }
   }

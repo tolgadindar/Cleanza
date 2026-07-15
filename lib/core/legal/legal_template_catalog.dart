@@ -22,6 +22,16 @@ class LegalTemplateCatalog {
         'Platform kullanım koşulları ve hesap kuralları.',
       ),
       _public(
+        LegalDocumentType.prohibitedConductPolicy,
+        'Yasaklı Davranış Politikası',
+        'Yasaklı davranışlar, kanıt ilkeleri ve rol bazlı yükümlülükler.',
+      ),
+      _public(
+        LegalDocumentType.sanctionsPolicy,
+        'Yaptırım Politikası',
+        'Yaptırım seviyeleri, düzeltme, itiraz ve insan incelemesi kuralları.',
+      ),
+      _public(
         LegalDocumentType.trustAndSafetyPolicy,
         'Güven ve Güvenlik İlkeleri',
         'Platform güvenliği ve yaptırımlar.',

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/media/workflow_media_policy.dart';
 import '../../core/payment/mock_payment_policy.dart';
+import '../../core/conduct/contextual_conduct_warning_banner.dart';
+import '../../core/conduct/contextual_warning_catalog.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../../features/auth/controller/firestore_provider.dart';
@@ -107,6 +109,12 @@ class _JobProofMediaCaptureState extends ConsumerState<JobProofMediaCapture> {
                 ),
               ),
               const SizedBox(height: 8),
+              ContextualConductWarningBanner(
+                placement: widget.stage == JobProofMediaStage.beforeStart
+                    ? ConductWarningPlacement.evidenceUpload
+                    : ConductWarningPlacement.completion,
+                dense: true,
+              ),
               if (_uploading) ...[
                 LinearProgressIndicator(
                   value: _progress > 0 ? _progress : null,

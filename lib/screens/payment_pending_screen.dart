@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../core/marketplace/job_status_mapper.dart';
+import '../core/conduct/contextual_conduct_warning_banner.dart';
+import '../core/conduct/contextual_warning_catalog.dart';
 import '../core/legal/legal_acceptance_matrix.dart';
 import '../core/legal/legal_action_gate.dart';
 import '../core/payment/mock_payment_policy.dart';
@@ -266,6 +268,10 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const ContextualConductWarningBanner(
+            placement: ConductWarningPlacement.payment,
+            dense: true,
+          ),
           const Text(
             'Test Ödeme Modu',
             style: TextStyle(

@@ -22,6 +22,16 @@ class PublicLegalDocumentsScreen extends StatelessWidget {
       'Hesap ve platform kullanımı',
     ),
     (
+      LegalDocumentType.prohibitedConductPolicy,
+      'Yasaklı Davranış Politikası',
+      'Yasaklı davranışlar ve yaptırımlar',
+    ),
+    (
+      LegalDocumentType.sanctionsPolicy,
+      'Yaptırım Politikası',
+      'Yaptırım seviyeleri ve itiraz',
+    ),
+    (
       LegalDocumentType.trustAndSafetyPolicy,
       'Güven ve Güvenlik İlkeleri',
       'Güvenlik ve yaptırımlar',

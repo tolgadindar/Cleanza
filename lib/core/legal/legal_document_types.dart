@@ -93,6 +93,8 @@ class LegalDocumentType {
   static const complaintAndAppealPolicy = 'complaint_and_appeal_policy';
   static const privacyPolicy = 'privacy_policy';
   static const cookiePolicy = 'cookie_policy';
+  static const prohibitedConductPolicy = 'prohibited_conduct_policy';
+  static const sanctionsPolicy = 'sanctions_policy';
 
   // Platform / role
   static const platformMembershipAgreement = 'platform_membership_agreement';
@@ -152,6 +154,8 @@ class LegalDocumentType {
     complaintAndAppealPolicy,
     privacyPolicy,
     cookiePolicy,
+    prohibitedConductPolicy,
+    sanctionsPolicy,
   ];
 
   /// All known document type keys (matrix completeness).
