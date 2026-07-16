@@ -170,7 +170,7 @@ void main() {
           _legacyPublicJob(),
           viewerUid: 'provider-1',
         ),
-        'Telefon, teklif kabul edildikten sonra açılır.',
+        'Telefon, ödeme tamamlandıktan sonra açılır.',
       );
     });
 
@@ -188,6 +188,7 @@ void main() {
       final job = _legacyPublicJob().copyWith(
         acceptedProviderId: 'provider-1',
         paymentStatus: PaymentStatus.odemeAlindi,
+        firestoreStatus: JobLifecycleStatus.offerAccepted,
       );
       expect(
         AddressVisibilityPolicy.locationLabel(job, viewerUid: 'provider-1'),
@@ -199,6 +200,7 @@ void main() {
       final job = _legacyPublicJob().copyWith(
         acceptedProviderId: 'provider-1',
         paymentStatus: PaymentStatus.odemeAlindi,
+        firestoreStatus: JobLifecycleStatus.offerAccepted,
       );
       final safe = SafeJobMapper.forViewer(job, viewerUid: 'provider-2');
       expect(safe.fullAddress, isNull);
@@ -214,7 +216,7 @@ void main() {
       final job = JobCard.fromMap(public, allowLocationAsFullAddress: false);
       expect(
         AddressVisibilityPolicy.providerLockedAddressCardText(job),
-        'Adres, teklif kabul edildikten sonra açılır.',
+        'Adres, ödeme tamamlandıktan sonra açılır.',
       );
       expect(
         AddressVisibilityPolicy.providerLocationChipLabel(job),

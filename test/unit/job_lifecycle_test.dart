@@ -6,11 +6,26 @@ import 'package:cleanza/models/job_card.dart';
 void main() {
   group('JobLifecycle', () {
     test('returns Turkish labels', () {
-      expect(JobLifecycle.turkishLabel(JobLifecycleStatus.waitingOffers), 'Teklif Bekliyor');
-      expect(JobLifecycle.turkishLabel(JobLifecycleStatus.offerSubmitted), 'Teklif Geldi');
-      expect(JobLifecycle.turkishLabel(JobLifecycleStatus.providerOnTheWay), 'Usta Yola Çıktı');
-      expect(JobLifecycle.turkishLabel(JobLifecycleStatus.workStarted), 'İşe Başlandı');
-      expect(JobLifecycle.turkishLabel(JobLifecycleStatus.workCompletedWaitingOtp), 'OTP Onayı Bekliyor');
+      expect(
+        JobLifecycle.turkishLabel(JobLifecycleStatus.waitingOffers),
+        'Ustalardan teklif bekleniyor',
+      );
+      expect(
+        JobLifecycle.turkishLabel(JobLifecycleStatus.offerSubmitted),
+        'Teklifleri incelemeniz gerekiyor',
+      );
+      expect(
+        JobLifecycle.turkishLabel(JobLifecycleStatus.providerOnTheWay),
+        'Ustanız yola çıktı',
+      );
+      expect(
+        JobLifecycle.turkishLabel(JobLifecycleStatus.workStarted),
+        'Usta çalışıyor',
+      );
+      expect(
+        JobLifecycle.turkishLabel(JobLifecycleStatus.workCompletedWaitingOtp),
+        'Tamamlama kodu bekleniyor',
+      );
       expect(JobLifecycle.turkishLabel(JobLifecycleStatus.completed), 'Tamamlandı');
       expect(JobLifecycle.turkishLabel(JobLifecycleStatus.cancelled), 'İptal Edildi');
     });
@@ -29,7 +44,7 @@ void main() {
       );
       expect(
         JobLifecycle.turkishLabel(JobLifecycleStatus.offerAccepted, job: job),
-        'Ödeme Bekliyor',
+        'Ödeme bekleniyor',
       );
     });
 

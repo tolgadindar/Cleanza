@@ -95,7 +95,10 @@ void main() {
     });
 
     test('status chip uses Turkish lifecycle label', () {
-      expect(ProviderJobDetailUx.statusChipLabel(_emergencyJob()), 'Teklif Bekliyor');
+      expect(
+        ProviderJobDetailUx.statusChipLabel(_emergencyJob()),
+        'Ustalardan teklif bekleniyor',
+      );
     });
 
     test('detail rows include category service city district urgency', () {

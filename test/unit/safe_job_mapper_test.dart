@@ -81,19 +81,19 @@ void main() {
       );
     });
 
-    test('4 provider before payment sees Adres, teklif kabul edildikten sonra açılır. on locked card', () {
+    test('4 provider before payment sees Adres, ödeme tamamlandıktan sonra açılır. on locked card', () {
       final job = _legacyJob();
       expect(
         AddressVisibilityPolicy.providerLockedAddressCardText(job),
-        'Adres, teklif kabul edildikten sonra açılır.',
+        'Adres, ödeme tamamlandıktan sonra açılır.',
       );
     });
 
-    test('5 provider before payment sees Telefon, teklif kabul edildikten sonra açılır.', () {
+    test('5 provider before payment sees Telefon, ödeme tamamlandıktan sonra açılır.', () {
       final job = _legacyJob();
       expect(
         AddressVisibilityPolicy.providerPhoneLabel(job, viewerUid: 'provider-1'),
-        'Telefon, teklif kabul edildikten sonra açılır.',
+        'Telefon, ödeme tamamlandıktan sonra açılır.',
       );
     });
 
@@ -101,6 +101,7 @@ void main() {
       final job = _legacyJob().copyWith(
         acceptedProviderId: 'provider-1',
         paymentStatus: PaymentStatus.odemeAlindi,
+        firestoreStatus: 'offer_accepted',
       );
       expect(
         AddressVisibilityPolicy.canViewFullAddress(job, viewerUid: 'provider-1'),
@@ -116,6 +117,7 @@ void main() {
       final job = _legacyJob().copyWith(
         acceptedProviderId: 'provider-1',
         paymentStatus: PaymentStatus.odemeAlindi,
+        firestoreStatus: 'offer_accepted',
       );
       expect(
         AddressVisibilityPolicy.providerPhoneLabel(job, viewerUid: 'provider-1'),

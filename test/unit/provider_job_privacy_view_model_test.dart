@@ -45,7 +45,7 @@ void main() {
       expect(privacy.customerCard(), isNull);
     });
 
-    test('2 provider before accepted offer sees locked address text', () {
+    test('2 provider before payment sees locked address text', () {
       final privacy = ProviderJobPrivacyViewModel.forJob(
         _legacyJob(),
         currentProviderId: 'provider-1',
@@ -53,7 +53,7 @@ void main() {
 
       expect(
         privacy.lockedAddressText,
-        'Adres, teklif kabul edildikten sonra açılır.',
+        'Adres, ödeme tamamlandıktan sonra açılır.',
       );
     });
 
@@ -66,7 +66,7 @@ void main() {
       expect(privacy.safeLocationText, 'Murat, Konak, İzmir');
     });
 
-    test('4 provider before accepted offer does not see phone', () {
+    test('4 provider before payment does not see phone', () {
       final privacy = ProviderJobPrivacyViewModel.forJob(
         _legacyJob(),
         currentProviderId: 'provider-1',
@@ -74,7 +74,7 @@ void main() {
 
       expect(
         privacy.lockedPhoneText,
-        'Telefon, teklif kabul edildikten sonra açılır.',
+        'Telefon, ödeme tamamlandıktan sonra açılır.',
       );
       expect(privacy.customerCard()?.phone, isNull);
     });
@@ -93,11 +93,21 @@ void main() {
       expect(privacy.safeLocationText, isNot(contains('2510')));
     });
 
-    test('6 accepted provider sees customer card after offer acceptance', () {
+    test('6 accepted provider sees customer card only after payment', () {
+      final locked = ProviderJobPrivacyViewModel.forJob(
+        _legacyJob(
+          status: JobLifecycleStatus.offerAccepted,
+          acceptedProviderId: 'provider-1',
+        ),
+        currentProviderId: 'provider-1',
+      );
+      expect(locked.canProviderSeeCustomerCard, isFalse);
+
       final privacy = ProviderJobPrivacyViewModel.forJob(
         _legacyJob(
           status: JobLifecycleStatus.offerAccepted,
           acceptedProviderId: 'provider-1',
+          paymentStatus: PaymentStatus.odemeAlindi,
         ),
         currentProviderId: 'provider-1',
       );
@@ -108,11 +118,12 @@ void main() {
       expect(card!.fullName, 'Ayşe Yılmaz');
     });
 
-    test('7 accepted provider sees full address and phone', () {
+    test('7 accepted provider sees full address and phone after payment', () {
       final privacy = ProviderJobPrivacyViewModel.forJob(
         _legacyJob(
           status: JobLifecycleStatus.offerAccepted,
           acceptedProviderId: 'provider-1',
+          paymentStatus: PaymentStatus.odemeAlindi,
         ),
         currentProviderId: 'provider-1',
       );

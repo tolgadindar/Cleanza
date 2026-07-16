@@ -1,21 +1,31 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/app_mode.dart';
 import '../../core/marketplace/provider_job_match_diagnostic.dart';
+import '../../core/super_test/super_test_persona_service.dart';
 import '../../core/test_accounts/test_account_routing.dart';
 import '../../core/test_accounts/test_account_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/staff_model.dart';
+import '../super_test_flow_screen.dart';
+import '../teams/team_system_test_center_screen.dart';
+import '../project_architecture_test_center_screen.dart';
+import '../contract_engine_test_center_screen.dart';
+import '../provider_auth_test_center_screen.dart';
 import 'crm_access_gate.dart';
+import 'crm_project_trades_section.dart';
 
 bool canManageCrmTestAccounts(StaffModel staff) {
   if (staff.isAdminRole) return true;
   final email = staff.email.trim().toLowerCase();
-  return email == 'tolgaadindaar3535@gmail.com' || email == 'cleanza.app@gmail.com';
+  return email == 'tolgaadindaar3535@gmail.com' ||
+      email == 'cleanza.app@gmail.com';
 }
 
 class CrmTestToolsScreen extends StatelessWidget {
@@ -58,9 +68,83 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
   static const _testEmails = TestAccountConstants.allEmails;
 
   bool _loading = false;
+  bool _showTechnicalDetails = false;
   String? _error;
   List<Map<String, dynamic>> _results = const [];
   String? _matchDiagnosticText;
+
+  Future<void> _repairStuckDiscovery() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      var jobId = SuperTestSession.activeSuperTestParentJobId?.trim() ?? '';
+      if (jobId.isEmpty) {
+        final runId = SuperTestSession.activeSuperTestRunId?.trim() ?? '';
+        if (runId.isNotEmpty) {
+          final snap = await FirebaseFirestore.instance
+              .collection('jobs')
+              .where('testRunId', isEqualTo: runId)
+              .where('isTestData', isEqualTo: true)
+              .limit(5)
+              .get();
+          for (final doc in snap.docs) {
+            final d = doc.data();
+            final requires =
+                d['requiresDiscovery'] == true ||
+                d['discoveryRequired'] == true;
+            final parentRef = (d['parentDiscoveryJobId']?.toString() ?? '')
+                .trim();
+            final isParent =
+                d['isProjectParent'] == true ||
+                d['parentDiscoveryJobId'] == null ||
+                parentRef.isEmpty;
+            if (requires && isParent) {
+              jobId = doc.id;
+              break;
+            }
+            jobId = doc.id;
+          }
+        }
+      }
+      if (jobId.isEmpty) {
+        if (!mounted) return;
+        setState(() {
+          _error =
+              'Onarılacak test keşif işi bulunamadı. Önce Süper Test müşteri ile keşif işi oluşturun.';
+        });
+        return;
+      }
+
+      final callable = FirebaseFunctions.instanceFor(
+        region: 'us-central1',
+      ).httpsCallable('repairStuckDiscoveryJobs');
+      final response = await callable.call({'jobId': jobId});
+      final data = Map<String, dynamic>.from(response.data as Map);
+      final repairs =
+          (data['repairs'] as List?)?.map((e) => '$e').toList() ?? [];
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            repairs.isEmpty
+                ? 'Keşif talebi zaten tutarlı (jobId=$jobId).'
+                : 'Onarıldı ($jobId): ${repairs.join(', ')}',
+          ),
+          backgroundColor: AppTheme.accentMustard,
+        ),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message ?? 'Keşif onarımı başarısız');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = 'Keşif onarımı başarısız: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   Future<void> _runMatchDiagnostic() async {
     setState(() {
@@ -83,7 +167,9 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
         return;
       }
       setState(() {
-        _matchDiagnosticText = ProviderJobMatchDiagnostic.formatForDisplay(result);
+        _matchDiagnosticText = ProviderJobMatchDiagnostic.formatForDisplay(
+          result,
+        );
       });
     } catch (e) {
       if (!mounted) return;
@@ -99,21 +185,27 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
       _error = null;
     });
     try {
-      final callable = FirebaseFunctions.instanceFor(region: 'us-central1')
-          .httpsCallable(name);
+      final callable = FirebaseFunctions.instanceFor(
+        region: 'us-central1',
+      ).httpsCallable(name);
       final response = await callable.call();
       final data = Map<String, dynamic>.from(response.data as Map);
-      final accounts = (data['accounts'] as List?)
+      final accounts =
+          (data['accounts'] as List?)
               ?.map((e) => Map<String, dynamic>.from(e as Map))
               .toList() ??
           [];
       if (!mounted) return;
       setState(() => _results = accounts);
       if (showSnackBar) {
-        final label = _isHealthCheckCallable(name) ? 'kontrol edildi' : 'onarıldı';
+        final label = _isHealthCheckCallable(name)
+            ? 'kontrol edildi'
+            : 'onarıldı';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Test hesapları $label (${data['count'] ?? accounts.length})'),
+            content: Text(
+              'Test hesapları $label (${data['count'] ?? accounts.length})',
+            ),
             backgroundColor: AppTheme.accentMustard,
           ),
         );
@@ -147,10 +239,12 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
       await functions.httpsCallable('seedSimpleTestAccounts').call();
       if (!mounted) return;
 
-      final healthResponse =
-          await functions.httpsCallable('checkSimpleTestAccountsHealth').call();
+      final healthResponse = await functions
+          .httpsCallable('checkSimpleTestAccountsHealth')
+          .call();
       final data = Map<String, dynamic>.from(healthResponse.data as Map);
-      final accounts = (data['accounts'] as List?)
+      final accounts =
+          (data['accounts'] as List?)
               ?.map((e) => Map<String, dynamic>.from(e as Map))
               .toList() ??
           [];
@@ -185,7 +279,10 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text('Test hesabına geç', style: TextStyle(color: AppTheme.textCream)),
+        title: const Text(
+          'Test hesabına geç',
+          style: TextStyle(color: AppTheme.textCream),
+        ),
         content: Text(
           'Test hesabına geçilecek. Admin hesabına dönmek için çıkış yapıp '
           'tekrar admin hesabınızla giriş yapın.',
@@ -198,7 +295,9 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: AppTheme.accentMustard),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.accentMustard,
+            ),
             child: const Text('Devam Et'),
           ),
         ],
@@ -282,7 +381,10 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                 width: 96,
                 child: Text(
                   '$label:',
-                  style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7), fontSize: 12),
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.7),
+                    fontSize: 12,
+                  ),
                 ),
               ),
               Text(
@@ -295,7 +397,10 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
               ),
             ],
           ),
-          if (detail != null && detail.trim().isNotEmpty && status != 'ok' && status != 'n/a')
+          if (detail != null &&
+              detail.trim().isNotEmpty &&
+              status != 'ok' &&
+              status != 'n/a')
             Padding(
               padding: const EdgeInsets.only(left: 96, top: 2),
               child: Text(
@@ -323,7 +428,10 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                 width: 96,
                 child: Text(
                   'Otomatik giriş:',
-                  style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7), fontSize: 12),
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.7),
+                    fontSize: 12,
+                  ),
                 ),
               ),
               Text(
@@ -370,6 +478,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          const CrmProjectTradesSection(),
           _sectionCard(
             title: 'Test Hesapları',
             child: Column(
@@ -394,7 +503,9 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                   onPressed: _loading ? null : _runVerify,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.textCream,
-                    side: BorderSide(color: AppTheme.accentMustard.withValues(alpha: 0.6)),
+                    side: BorderSide(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                    ),
                   ),
                   child: const Text('Test Hesaplarını Kontrol Et'),
                 ),
@@ -403,7 +514,9 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                   onPressed: _loading ? null : _runMatchDiagnostic,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.textCream,
-                    side: BorderSide(color: AppTheme.accentMustard.withValues(alpha: 0.6)),
+                    side: BorderSide(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                    ),
                   ),
                   child: const Text('Son İş İçin Usta Eşleşmesini Kontrol Et'),
                 ),
@@ -412,12 +525,14 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                   onPressed: _loading
                       ? null
                       : () => _loginAsTest(
-                            targetEmail: TestAccountConstants.customerEmail,
-                            selectedMode: AppUserMode.customer,
-                          ),
+                          targetEmail: TestAccountConstants.customerEmail,
+                          selectedMode: AppUserMode.customer,
+                        ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.textCream,
-                    side: BorderSide(color: AppTheme.accentMustard.withValues(alpha: 0.6)),
+                    side: BorderSide(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                    ),
                   ),
                   child: const Text('Müşteri Olarak Test Et'),
                 ),
@@ -426,12 +541,14 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                   onPressed: _loading
                       ? null
                       : () => _loginAsTest(
-                            targetEmail: TestAccountConstants.providerEmail,
-                            selectedMode: AppUserMode.provider,
-                          ),
+                          targetEmail: TestAccountConstants.providerEmail,
+                          selectedMode: AppUserMode.provider,
+                        ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.textCream,
-                    side: BorderSide(color: AppTheme.accentMustard.withValues(alpha: 0.6)),
+                    side: BorderSide(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                    ),
                   ),
                   child: const Text('Normal Usta Olarak Test Et'),
                 ),
@@ -440,18 +557,23 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                   onPressed: _loading
                       ? null
                       : () => _loginAsTest(
-                            targetEmail: TestAccountConstants.discoveryEmail,
-                            selectedMode: AppUserMode.provider,
-                          ),
+                          targetEmail: TestAccountConstants.discoveryEmail,
+                          selectedMode: AppUserMode.provider,
+                        ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.textCream,
-                    side: BorderSide(color: AppTheme.accentMustard.withValues(alpha: 0.6)),
+                    side: BorderSide(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                    ),
                   ),
                   child: const Text('Keşif Ustası Olarak Test Et'),
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
-                  Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+                  Text(
+                    _error!,
+                    style: const TextStyle(color: Colors.redAccent),
+                  ),
                 ],
                 if (_matchDiagnosticText != null) ...[
                   const SizedBox(height: 16),
@@ -496,8 +618,10 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                   const SizedBox(height: 8),
                   ..._testEmails.map((email) {
                     final result = resultByEmail[email];
-                    final verification = result?['verification'] as Map<String, dynamic>?;
-                    final finalStatus = verification?['finalStatus']?.toString();
+                    final verification =
+                        result?['verification'] as Map<String, dynamic>?;
+                    final finalStatus = verification?['finalStatus']
+                        ?.toString();
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Column(
@@ -512,25 +636,41 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                           ),
                           if (verification != null) ...[
                             const SizedBox(height: 4),
-                            _statusLine('Auth', verification['auth']?.toString(),
-                                detail: verification['authError']?.toString()),
-                            _statusLine('users', verification['usersDoc']?.toString(),
-                                detail: verification['usersDocError']?.toString()),
-                            _statusLine('providers', verification['providerDoc']?.toString(),
-                                detail: verification['providerDocError']?.toString()),
-                            _autoLoginStatusLine(
-                              (verification['autoLogin'] ?? verification['loginToken'])?.toString(),
-                              detail: (verification['autoLoginError'] ??
-                                      verification['loginTokenError'])
+                            _statusLine(
+                              'Auth',
+                              verification['auth']?.toString(),
+                              detail: verification['authError']?.toString(),
+                            ),
+                            _statusLine(
+                              'users',
+                              verification['usersDoc']?.toString(),
+                              detail: verification['usersDocError']?.toString(),
+                            ),
+                            _statusLine(
+                              'providers',
+                              verification['providerDoc']?.toString(),
+                              detail: verification['providerDocError']
                                   ?.toString(),
                             ),
-                            if ((result?['errorMessage']?.toString() ?? '').isNotEmpty)
+                            _autoLoginStatusLine(
+                              (verification['autoLogin'] ??
+                                      verification['loginToken'])
+                                  ?.toString(),
+                              detail:
+                                  (verification['autoLoginError'] ??
+                                          verification['loginTokenError'])
+                                      ?.toString(),
+                            ),
+                            if ((result?['errorMessage']?.toString() ?? '')
+                                .isNotEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
                                 child: Text(
                                   result!['errorMessage'].toString(),
                                   style: TextStyle(
-                                    color: AppTheme.textCream.withValues(alpha: 0.55),
+                                    color: AppTheme.textCream.withValues(
+                                      alpha: 0.55,
+                                    ),
                                     fontSize: 11,
                                   ),
                                 ),
@@ -560,11 +700,238 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
           ),
           const SizedBox(height: 16),
           _sectionCard(
+            title: 'Süper Test Hesabı',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FilledButton(
+                  onPressed: _loading
+                      ? null
+                      : () => _runCallable('createOrRepairSuperTestAccount'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.accentMustard,
+                    foregroundColor: AppTheme.backgroundOlive,
+                  ),
+                  child: const Text('Süper Test Hesabını Oluştur / Onar'),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Tek girişle müşteri, normal usta ve saha keşif operatörü '
+                  'test hesabını hazırlar.\n'
+                  'Süper Test: ${TestAccountConstants.superTestEmail}',
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.75),
+                    fontSize: 12.5,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: _loading
+                      ? null
+                      : () => _loginAsTest(
+                          targetEmail: TestAccountConstants.superTestEmail,
+                          selectedMode: AppUserMode.customer,
+                        ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.textCream,
+                    side: BorderSide(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: const Text('Süper Test Hesabına Geç'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _loading
+                      ? null
+                      : () => _runCallable('removeLegacyTestAccounts'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.textCream,
+                    side: BorderSide(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: const Text('Eski Test Hesaplarını Kaldır'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _loading
+                      ? null
+                      : () => _runCallable('cleanupSuperTestData'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.orangeAccent,
+                    side: const BorderSide(color: Colors.orangeAccent),
+                  ),
+                  child: const Text('Tüm Test Verilerini Temizle'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _loading ? null : _repairStuckDiscovery,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.textCream,
+                    side: BorderSide(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: const Text('Takılmış Keşif Talebini Onar'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _sectionCard(
+            title: 'Gelişmiş Teknik Araçlar',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Basit Akış Testi ekranı: persona, beklenen işlem, teşhis ve aktif işe git.',
+                  style: TextStyle(color: AppTheme.textCream, height: 1.35),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: _loading
+                      ? null
+                      : () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const SuperTestFlowScreen(),
+                            ),
+                          );
+                        },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.textCream,
+                    side: BorderSide(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: const Text('Süper Test Durumunu Kontrol Et'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _loading
+                      ? null
+                      : () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const TeamSystemTestCenterScreen(),
+                            ),
+                          );
+                        },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.textCream,
+                    side: BorderSide(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: const Text('Ekip Sistemi Test Merkezi'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _loading
+                      ? null
+                      : () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const ProjectArchitectureTestCenterScreen(),
+                            ),
+                          );
+                        },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.textCream,
+                    side: BorderSide(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: const Text('Proje Mimarisi Test Merkezi'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _loading
+                      ? null
+                      : () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const ProviderAuthTestCenterScreen(),
+                            ),
+                          );
+                        },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.textCream,
+                    side: BorderSide(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: const Text('Usta Yetki ve Çoklu Ekip Test Merkezi'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _loading
+                      ? null
+                      : () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const ContractEngineTestCenterScreen(),
+                            ),
+                          );
+                        },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.textCream,
+                    side: BorderSide(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: const Text('Sözleşme ve Hukuki Kayıt Test Merkezi'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _loading
+                      ? null
+                      : () => setState(
+                          () => _showTechnicalDetails = !_showTechnicalDetails,
+                        ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.textCream,
+                    side: BorderSide(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: Text(
+                    _showTechnicalDetails
+                        ? 'Teknik Ayrıntıları Gizle'
+                        : 'Teknik Ayrıntıları Göster',
+                  ),
+                ),
+                if (_showTechnicalDetails) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'UID: ${FirebaseAuth.instance.currentUser?.uid ?? "—"}\n'
+                    'Son hata: ${_error ?? "—"}',
+                    style: TextStyle(
+                      color: AppTheme.textCream.withValues(alpha: 0.8),
+                      fontSize: 12,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _sectionCard(
             title: 'Test Bilgileri',
-            child: const Text(
-              'Test şifresi: CleanzaTest123!\n'
-              'Test verileri muhasebe toplamlarına varsayılan olarak dahil edilmez.',
-              style: TextStyle(color: AppTheme.textCream, height: 1.5),
+            child: Text(
+              kReleaseMode
+                  ? 'Release derlemesinde test şifresi gösterilmez.\n'
+                      'Test verileri muhasebe toplamlarına varsayılan olarak dahil edilmez.'
+                  : 'Test şifresi yalnızca debug/profile derlemelerinde kullanılabilir.\n'
+                      'Test verileri muhasebe toplamlarına varsayılan olarak dahil edilmez.',
+              style: const TextStyle(color: AppTheme.textCream, height: 1.5),
             ),
           ),
         ],
@@ -578,7 +945,9 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
       decoration: BoxDecoration(
         color: AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: AppTheme.accentMustard.withValues(alpha: 0.35),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

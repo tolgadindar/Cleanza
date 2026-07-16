@@ -36,7 +36,7 @@ void main() {
           TrustValidation.validateServiceAddress(
             city: 'İzmir',
             district: 'Konak',
-            fullAddress: 'asdasd',
+            fullAddress: 'asdasd asdasd',
           ),
           'Gerçek hizmet adresi zorunludur.',
         );

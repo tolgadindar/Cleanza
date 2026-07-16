@@ -29,10 +29,10 @@ class _RecordingFirestoreService extends FirestoreService {
   String? cancelledJobId;
 
   @override
-  Future<void> cancelCustomerJob({
+  Future<void> customerCancelJob({
     required String jobId,
     required String customerId,
-    String? cancelReason,
+    required String reason,
   }) async {
     cancelCalled = true;
     cancelledJobId = jobId;
@@ -92,12 +92,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(EmergencyJobUx.waitingTitle), findsWidgets);
-    expect(find.text('Teklif Bekliyor'), findsOneWidget);
+    expect(find.text('Ustalardan teklif bekleniyor'), findsOneWidget);
     expect(find.text('Acil İş'), findsWidgets);
     expect(find.text(EmergencyJobUx.waitingPrimaryText), findsOneWidget);
     expect(find.text(EmergencyJobUx.waitingSecondaryText), findsOneWidget);
     expect(find.text(EmergencyJobUx.noOffersYetText), findsOneWidget);
-    expect(find.text(EmergencyJobUx.cancelButtonLabel), findsOneWidget);
+    // waiting_offers uses JobActionPolicy.cancelLabelFor → 'İşi İptal Et'
+    expect(find.text('İşi İptal Et'), findsOneWidget);
   });
 
   testWidgets('back button does not cancel emergency request', (tester) async {
@@ -157,13 +158,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(JobCancellation.buttonLabel));
+    await tester.tap(find.text('İşi İptal Et'));
     await tester.pumpAndSettle();
 
     expect(find.text(JobCancellation.dialogTitle), findsOneWidget);
-      expect(find.text(JobCancellation.dialogBody), findsOneWidget);
+    expect(find.text(JobCancellation.dialogBody), findsOneWidget);
     expect(find.text(JobCancellation.dialogDismiss), findsOneWidget);
     expect(find.text(JobCancellation.dialogConfirm), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Test iptal nedeni');
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text(JobCancellation.dialogConfirm));
     await tester.pumpAndSettle();

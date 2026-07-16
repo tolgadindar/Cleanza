@@ -7,7 +7,7 @@ UserModel _provider({
   required String category,
   String serviceCity = 'İzmir',
   List<String> districts = const ['Konak'],
-  bool emergency = false,
+  bool emergency = true,
   bool canReceiveJobs = true,
   String providerStatus = 'approved',
 }) {
@@ -25,6 +25,7 @@ UserModel _provider({
     serviceCity: serviceCity,
     serviceDistricts: districts,
     canReceiveEmergencyJobs: emergency,
+    canHandleEmergency: emergency,
     providerTier: emergency ? ProviderTier.emergency : ProviderTier.approved,
     createdAt: DateTime(2024),
   );
@@ -66,7 +67,7 @@ void main() {
     test('prioritizes category-matching providers first', () {
       final targets = EmergencyProviderMatcher.selectEmergencyTargets(
         [
-          _provider(uid: 'other', category: 'Tesisat', emergency: true),
+          _provider(uid: 'other', category: 'Tesisat'),
           _provider(uid: 'match', category: 'Elektrik'),
         ],
         category: 'Elektrik',
@@ -81,7 +82,7 @@ void main() {
     test('prioritizes emergency-capable providers within category matches', () {
       final targets = EmergencyProviderMatcher.selectEmergencyTargets(
         [
-          _provider(uid: 'normal', category: 'Elektrik'),
+          _provider(uid: 'normal', category: 'Elektrik', emergency: false),
           _provider(uid: 'emergency', category: 'Elektrik', emergency: true),
         ],
         category: 'Elektrik',
@@ -105,7 +106,7 @@ void main() {
       expect(targets, isEmpty);
     });
 
-    test('returns empty when location mismatches without fallback pool', () {
+    test('falls back to eligible providers when location mismatches', () {
       final targets = EmergencyProviderMatcher.selectEmergencyTargets(
         [_provider(uid: 'p1', category: 'Elektrik', districts: ['Bornova'])],
         category: 'Elektrik',
@@ -117,7 +118,7 @@ void main() {
       expect(targets.first.provider.uid, 'p1');
     });
 
-    test('falls back to all approved active providers when area is empty', () {
+    test('falls back to all approved active emergency providers when area is empty', () {
       final targets = EmergencyProviderMatcher.selectEmergencyTargets(
         [
           _provider(uid: 'area', category: 'Tesisat', districts: ['Bornova']),

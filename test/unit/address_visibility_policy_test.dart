@@ -76,7 +76,7 @@ void main() {
       );
     });
 
-    test('3 provider before payment sees Adres, teklif kabul edildikten sonra açılır. when locality missing', () {
+    test('3 provider before payment sees Adres, ödeme tamamlandıktan sonra açılır. when locality missing', () {
       final job = _job(
         location: '2510 SK no 4',
         publicLocationText: '2510 SK no 4',
@@ -92,10 +92,10 @@ void main() {
 
     test('4 accepted provider after successful payment sees full address', () {
       final job = _job(
-        status: 'waiting_offers',
+        status: 'payment_received',
         payment: PaymentStatus.odemeAlindi,
         acceptedProviderId: 'provider-1',
-        addressLocked: true,
+        addressLocked: false,
       );
       expect(
         AddressVisibilityPolicy.canViewFullAddress(job, viewerUid: 'provider-1'),

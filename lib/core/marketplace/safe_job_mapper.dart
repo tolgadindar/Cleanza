@@ -52,13 +52,15 @@ class SafeJobMapper {
       customerPhone: null,
       floor: null,
       addressNote: null,
+      coordinates: null,
     );
   }
 
   static Map<String, dynamic> redactRawMap(Map<String, dynamic> raw) {
     final map = Map<String, dynamic>.from(raw);
-    final safeLocation =
-        AddressVisibilityPolicy.approximateLocationText(_previewJobFromRaw(map));
+    final safeLocation = AddressVisibilityPolicy.approximateLocationText(
+      _previewJobFromRaw(map),
+    );
 
     for (final key in sensitiveMapKeys) {
       map.remove(key);
@@ -97,7 +99,8 @@ class SafeJobMapper {
       'paymentStatus': job.paymentStatus.name,
       'addressLocked': job.addressLocked,
       'addressHiddenUntilPayment': job.addressHiddenUntilPayment,
-      if (job.acceptedProviderId != null) 'acceptedProviderId': job.acceptedProviderId,
+      if (job.acceptedProviderId != null)
+        'acceptedProviderId': job.acceptedProviderId,
       if (job.media != null) 'media': job.media,
       if (job.mediaCount != null) 'mediaCount': job.mediaCount,
       'hasMedia': job.hasMedia,
@@ -110,11 +113,15 @@ class SafeJobMapper {
       'createdAt': job.createdAt,
       if (job.urgency == JobUrgency.hemen) 'urgency': 'emergency',
       if (job.urgency == JobUrgency.hemen) 'isEmergency': true,
-      if (job.preferredDateType != null) 'preferredDateType': job.preferredDateType,
-      if (job.preferredTimeRange != null) 'preferredTimeRange': job.preferredTimeRange,
+      if (job.preferredDateType != null)
+        'preferredDateType': job.preferredDateType,
+      if (job.preferredTimeRange != null)
+        'preferredTimeRange': job.preferredTimeRange,
       if (job.propertyType != null) 'propertyType': job.propertyType,
-      if (job.elevatorAvailable != null) 'elevatorAvailable': job.elevatorAvailable,
-      if (job.parkingAvailable != null) 'parkingAvailable': job.parkingAvailable,
+      if (job.elevatorAvailable != null)
+        'elevatorAvailable': job.elevatorAvailable,
+      if (job.parkingAvailable != null)
+        'parkingAvailable': job.parkingAvailable,
       if (job.customerNote != null) 'customerNote': job.customerNote,
     };
   }
@@ -140,7 +147,9 @@ class SafeJobMapper {
     );
   }
 
-  static Map<String, dynamic>? _sanitizeSiteConditions(Map<String, dynamic>? siteConditions) {
+  static Map<String, dynamic>? _sanitizeSiteConditions(
+    Map<String, dynamic>? siteConditions,
+  ) {
     if (siteConditions == null || siteConditions.isEmpty) return siteConditions;
     final sanitized = Map<String, dynamic>.from(siteConditions);
     sanitized.remove('accessNote');

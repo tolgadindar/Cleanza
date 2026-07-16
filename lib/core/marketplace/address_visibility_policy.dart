@@ -83,7 +83,8 @@ class AddressVisibilityPolicy {
   static bool canProviderSeeCustomerCard(JobCard job, String? viewerUid) {
     if (!isAcceptedProvider(job, viewerUid)) return false;
     if (!_isPaymentSuccessful(job)) return false;
-    final status = JobStatusMapper.normalize(job.firestoreStatus);
+    // Prefer resolved status so payment_pending + paid unlocks correctly.
+    final status = JobStatusMapper.resolveStatus(job);
     return _customerCardUnlockStatuses.contains(status) ||
         status == JobStatusValue.paymentReceived;
   }
@@ -122,12 +123,15 @@ class AddressVisibilityPolicy {
   }
 
   /// Location chip for provider UI — mahalle, ilçe, il only.
-  static String providerLocationChipLabel(JobCard job) => approximateLocationText(job);
+  static String providerLocationChipLabel(JobCard job) =>
+      approximateLocationText(job);
 
   /// Locked address card headline before offer acceptance.
-  static String providerLockedAddressCardText(JobCard job) => providerLockedAddressText;
+  static String providerLockedAddressCardText(JobCard job) =>
+      providerLockedAddressText;
 
-  static String fullAddressForAcceptedProvider(JobCard job) => _resolveFullAddress(job);
+  static String fullAddressForAcceptedProvider(JobCard job) =>
+      _resolveFullAddress(job);
 
   static String? safeNeighborhoodLabel(String? neighborhood) {
     final value = neighborhood?.trim();
@@ -136,7 +140,8 @@ class AddressVisibilityPolicy {
     return value;
   }
 
-  static bool looksLikeStreetAddress(String value) => _looksLikeStreetAddress(value);
+  static bool looksLikeStreetAddress(String value) =>
+      _looksLikeStreetAddress(value);
 
   static String providerPhoneLabel(
     JobCard job, {
@@ -165,7 +170,8 @@ class AddressVisibilityPolicy {
   }
 
   /// İl / İlçe / Mahalle only — never reads location, fullAddress, or publicLocationText.
-  static String approximateLocationText(JobCard job) => _structuredLocalityText(job);
+  static String approximateLocationText(JobCard job) =>
+      _structuredLocalityText(job);
 
   /// Provider-facing label while address is locked (no street-level data).
   static String providerLockedLocationLabel(JobCard job) {
@@ -196,7 +202,10 @@ class AddressVisibilityPolicy {
     return _resolveFullAddress(job);
   }
 
-  static Map<String, dynamic> safeJobForProvider(JobCard job, String? providerId) {
+  static Map<String, dynamic> safeJobForProvider(
+    JobCard job,
+    String? providerId,
+  ) {
     final canSeeFull = canViewFullAddress(job, viewerUid: providerId);
     return {
       'id': job.id,
@@ -243,7 +252,8 @@ class AddressVisibilityPolicy {
     return !canViewFullAddress(job, viewerUid: viewerUid);
   }
 
-  static bool isSensitiveFieldKey(String key) => _sensitiveFieldKeys.contains(key);
+  static bool isSensitiveFieldKey(String key) =>
+      _sensitiveFieldKeys.contains(key);
 
   static String _resolveFullAddress(JobCard job) {
     for (final candidate in [job.fullAddress, job.privateLocation]) {

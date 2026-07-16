@@ -26,18 +26,19 @@ enum JobType {
   kesif, // fiziki keşif gerektiren işler
 }
 
-enum JobUrgency {
-  hemen,
-  bugun,
-  saat24_48,
-  planli,
-}
+enum JobUrgency { hemen, bugun, saat24_48, planli }
 
 enum MaterialStatus { malzemeli, malzemesiz }
 
 enum EquipmentNeed { gerekli, gereksiz }
 
-enum PaymentStatus { odemeAlinmadi, pending, odemeAlindi, mockPaid, isTamamlandi }
+enum PaymentStatus {
+  odemeAlinmadi,
+  pending,
+  odemeAlindi,
+  mockPaid,
+  isTamamlandi,
+}
 
 enum PaymentStage {
   cleanzaEscrow, // ödeme Cleanza'da bekliyor
@@ -57,11 +58,19 @@ class JobOfferStatus {
   static const accepted = 'accepted';
   static const closed = 'closed';
   static const lockedUntilDiscovery = 'locked_until_discovery';
+  static const discoveryOfferPending = 'discovery_offer_pending';
 }
 
 class JobCard {
   final String id;
   final String customerId; // İşi oluşturan müşteri ID
+  /// individual_customer | organization — omitted on legacy individual jobs.
+  final String? requesterType;
+
+  /// Acting requester user id (defaults to customerId when omitted).
+  final String? requesterId;
+  final String? organizationId;
+  final String? serviceLocationId;
   final String? customerName;
   final String? customerPublicName;
   final String? providerId; // İşi alan usta ID (henüz seçilmediyse null)
@@ -97,11 +106,17 @@ class JobCard {
   final PaymentStatus paymentStatus;
   final PaymentStage paymentStage;
   final bool isMockPayment;
+  final bool? isTestData;
+  final String? testRunId;
+  final String? customerActorKey;
+  final String? requesterActorKey;
+  final String? createdByActorKey;
   final String? paymentProvider;
   final String? paymentReleaseStatus;
   final String? payoutStatus;
   final DateTime? mockPaymentConfirmedAt;
-  final List<String> riskTags; // örn: altKataSu, yanikKokusu, kirmaGerekir, elektrikCarpmaRiski
+  final List<String>
+  riskTags; // örn: altKataSu, yanikKokusu, kirmaGerekir, elektrikCarpmaRiski
   final String location; // "Karşıyaka, İzmir"
   final String? fullAddress;
   final String? customerPhone;
@@ -125,6 +140,7 @@ class JobCard {
   final bool isProject;
   final int? requiredCrew;
   final DateTime createdAt;
+  final DateTime? publishedAt;
   final DateTime? updatedAt;
   final DateTime? scheduledDate; // Planlanan tarih
   final DateTime? completedDate; // Tamamlanma tarihi
@@ -135,7 +151,8 @@ class JobCard {
   final String? customerNote; // Müşteri notu
   final String? providerNote; // Usta notu
   final double? rating; // İş tamamlandıktan sonra verilen puan
-  final Map<String, dynamic>? discoveryData; // Keşif formundan gelen yapılandırılmış veri
+  final Map<String, dynamic>?
+  discoveryData; // Keşif formundan gelen yapılandırılmış veri
   final String offerStatus;
   final bool addressHiddenUntilPayment;
   final String firestoreStatus;
@@ -146,15 +163,70 @@ class JobCard {
   final bool fullAddressHidden;
   final String? acceptedProviderId;
   final String? acceptedOfferId;
+  final String? acceptedDiscoveryOfferId;
+  final String? acceptedDiscoveryProviderId;
+  final List<String>? discoveryReasonCodes;
+  final Map<String, dynamic>? discoveryReport;
+  final String? parentDiscoveryJobId;
+  final bool createdFromDiscoveryReport;
+  final List<String>? convertedJobIds;
+  final String? discoveryOperatorId;
+  final Map<String, dynamic>? discoveryPricing;
+  final String? discoveryTier;
+  final String? assignedDiscoveryOperatorId;
+  final String? assignedDiscoveryOperatorName;
+  final String? selectedDiscoveryOperatorId;
+  final String? selectedDiscoveryOperatorName;
+  final List<String>? childJobIds;
+  final String? workPlanStatus;
+  final bool customerActionRequired;
+  final String? customerActionType;
+  final String? customerExecutionModel;
+  final String? executionModelStatus;
+  final String? executionOwnerType;
+  final String? selectedTeamId;
+  final String? selectedTeamOfferId;
+  final String? selectedTeamProjectId;
+  final String? teamProjectPackageId;
+  final String? activeTeamPackageId;
+  final String? teamDelegationStatus;
+  final List<String>? dependencyJobIds;
+  final bool canStartInParallel;
+  final int? phaseIndex;
+  final int? sequenceIndex;
+  final String? requiredTrade;
+  final String? requiredTradeId;
+  final String? requiredTradeName;
+  final bool isProjectChild;
+  final bool catalogMappingRequired;
+  final bool isDraftFromDiscovery;
+  final bool customerApprovedForPublishing;
+  final bool readyForCustomerApproval;
+  final List<String>? excludedProviderIds;
   final JobWorkflowState? workflow;
   final int offerCount;
   final int? etaMinutes;
   final DateTime? lastStatusAt;
   final Map<String, dynamic>? providerLocation;
 
+  /// Yapılandırılmış alt iş kapsamı (müşteri okunabilir).
+  final Map<String, dynamic>? scope;
+  final String? scopeSummary;
+  final bool scopeApprovedByCustomer;
+  final String? activeChildJobId;
+  final List<String>? activeParallelGroupIds;
+  final String? nextChildJobId;
+  final int? completedChildCount;
+  final int? totalRequiredChildCount;
+  final int? progressPercent;
+
   JobCard({
     required this.id,
     required this.customerId,
+    this.requesterType,
+    this.requesterId,
+    this.organizationId,
+    this.serviceLocationId,
     this.customerName,
     this.customerPublicName,
     this.providerId,
@@ -190,6 +262,11 @@ class JobCard {
     this.paymentStatus = PaymentStatus.odemeAlinmadi,
     this.paymentStage = PaymentStage.cleanzaEscrow,
     this.isMockPayment = false,
+    this.isTestData,
+    this.testRunId,
+    this.customerActorKey,
+    this.requesterActorKey,
+    this.createdByActorKey,
     this.paymentProvider,
     this.paymentReleaseStatus,
     this.payoutStatus,
@@ -218,6 +295,7 @@ class JobCard {
     this.isProject = false,
     this.requiredCrew,
     required this.createdAt,
+    this.publishedAt,
     this.updatedAt,
     this.scheduledDate,
     this.completedDate,
@@ -239,11 +317,60 @@ class JobCard {
     this.fullAddressHidden = true,
     this.acceptedProviderId,
     this.acceptedOfferId,
+    this.acceptedDiscoveryOfferId,
+    this.acceptedDiscoveryProviderId,
+    this.discoveryReasonCodes,
+    this.discoveryReport,
+    this.parentDiscoveryJobId,
+    this.createdFromDiscoveryReport = false,
+    this.convertedJobIds,
+    this.discoveryOperatorId,
+    this.discoveryPricing,
+    this.discoveryTier,
+    this.assignedDiscoveryOperatorId,
+    this.assignedDiscoveryOperatorName,
+    this.selectedDiscoveryOperatorId,
+    this.selectedDiscoveryOperatorName,
+    this.childJobIds,
+    this.workPlanStatus,
+    this.customerActionRequired = false,
+    this.customerActionType,
+    this.customerExecutionModel,
+    this.executionModelStatus,
+    this.executionOwnerType,
+    this.selectedTeamId,
+    this.selectedTeamOfferId,
+    this.selectedTeamProjectId,
+    this.teamProjectPackageId,
+    this.activeTeamPackageId,
+    this.teamDelegationStatus,
+    this.dependencyJobIds,
+    this.canStartInParallel = false,
+    this.phaseIndex,
+    this.sequenceIndex,
+    this.requiredTrade,
+    this.requiredTradeId,
+    this.requiredTradeName,
+    this.isProjectChild = false,
+    this.catalogMappingRequired = false,
+    this.isDraftFromDiscovery = false,
+    this.customerApprovedForPublishing = false,
+    this.readyForCustomerApproval = false,
+    this.excludedProviderIds,
     this.workflow,
     this.offerCount = 0,
     this.etaMinutes,
     this.lastStatusAt,
     this.providerLocation,
+    this.scope,
+    this.scopeSummary,
+    this.scopeApprovedByCustomer = false,
+    this.activeChildJobId,
+    this.activeParallelGroupIds,
+    this.nextChildJobId,
+    this.completedChildCount,
+    this.totalRequiredChildCount,
+    this.progressPercent,
   });
 
   static const unspecifiedLocationText = 'Konum belirtilmedi';
@@ -381,7 +508,9 @@ class JobCard {
     );
   }
 
-  static List<Map<String, dynamic>>? _parseMediaFromMap(Map<String, dynamic> map) {
+  static List<Map<String, dynamic>>? _parseMediaFromMap(
+    Map<String, dynamic> map,
+  ) {
     if (map['media'] is List) {
       final parsed = (map['media'] as List)
           .whereType<Map>()
@@ -400,9 +529,12 @@ class JobCard {
       final raw = map[key];
       if (raw is List) {
         for (final item in raw) {
-          if (item is String && item.trim().isNotEmpty) legacyUrls.add(item.trim());
+          if (item is String && item.trim().isNotEmpty)
+            legacyUrls.add(item.trim());
           if (item is Map) {
-            final normalized = _normalizeMediaMap(Map<String, dynamic>.from(item));
+            final normalized = _normalizeMediaMap(
+              Map<String, dynamic>.from(item),
+            );
             final url = JobMediaDisplayItem.extractUrl(normalized);
             if (url.isNotEmpty) legacyUrls.add(url);
           }
@@ -453,20 +585,26 @@ class JobCard {
     return JobCard(
       id: map['id'] ?? '',
       customerId: map['customerId'] ?? '',
+      requesterType: map['requesterType']?.toString(),
+      requesterId: map['requesterId']?.toString(),
+      organizationId: map['organizationId']?.toString(),
+      serviceLocationId: map['serviceLocationId']?.toString(),
       customerName: map['customerName'],
-      customerPublicName: map['customerPublicName'] as String? ?? map['customerName'] as String?,
+      customerPublicName:
+          map['customerPublicName'] as String? ??
+          map['customerName'] as String?,
       providerId: map['providerId'],
       title: map['title'] ?? '',
       description: map['description'] ?? '',
-      category: map['categoryName']?.toString() ??
-          map['category']?.toString() ??
-          '',
+      category:
+          map['categoryName']?.toString() ?? map['category']?.toString() ?? '',
       categoryId: map['categoryId'] as String?,
       categoryName: map['categoryName'] as String?,
       serviceId: map['serviceId'] as String?,
       serviceName: map['serviceName'] as String?,
       subCategory: map['subCategory'],
-      serviceType: map['serviceType'] as String? ?? map['subCategory'] as String?,
+      serviceType:
+          map['serviceType'] as String? ?? map['subCategory'] as String?,
       preferredDateType: map['preferredDateType'] as String?,
       preferredTimeRange: map['preferredTimeRange'] as String?,
       propertyType: map['propertyType'] as String?,
@@ -479,8 +617,12 @@ class JobCard {
       addressNote: map['addressNote'] as String?,
       siteAccessType: map['siteAccessType'] as String?,
       photosRequiredStatus: map['photosRequiredStatus'] as String?,
-      answers: map['answers'] is Map ? Map<String, dynamic>.from(map['answers']) : null,
-      siteConditions: map['siteConditions'] is Map ? Map<String, dynamic>.from(map['siteConditions']) : null,
+      answers: map['answers'] is Map
+          ? Map<String, dynamic>.from(map['answers'])
+          : null,
+      siteConditions: map['siteConditions'] is Map
+          ? Map<String, dynamic>.from(map['siteConditions'])
+          : null,
       status: parseJobStatus(map['status'] as String?),
       priority: JobPriority.values.firstWhere(
         (e) => e.toString() == 'JobPriority.${map['priority']}',
@@ -510,13 +652,30 @@ class JobCard {
       ),
       paymentStatus: _parsePaymentStatus(map['paymentStatus'] as String?),
       isMockPayment: map['isMockPayment'] as bool? ?? false,
+      isTestData: map['isTestData'] == true
+          ? true
+          : (map['isTestData'] as bool?),
+      testRunId: () {
+        final raw = map['testRunId'];
+        if (raw == null) return null;
+        final s = raw.toString().trim();
+        return s.isEmpty ? null : s;
+      }(),
+      customerActorKey: map['customerActorKey'] as String?,
+      requesterActorKey:
+          map['requesterActorKey'] as String? ??
+          map['customerActorKey'] as String?,
+      createdByActorKey: map['createdByActorKey'] as String?,
       paymentProvider: map['paymentProvider'] as String?,
       paymentReleaseStatus: map['paymentReleaseStatus'] as String?,
       payoutStatus: map['payoutStatus'] as String?,
       mockPaymentConfirmedAt: _readDate(map['mockPaymentConfirmedAt']),
-      riskTags: map['riskTags'] != null ? List<String>.from(map['riskTags']) : <String>[],
+      riskTags: map['riskTags'] != null
+          ? List<String>.from(map['riskTags'])
+          : <String>[],
       location: _readLocationFromMap(map),
-      fullAddress: map['fullAddress'] ??
+      fullAddress:
+          map['fullAddress'] ??
           (allowLocationAsFullAddress ? map['location'] : null),
       customerPhone: map['customerPhone'],
       city: map['city'],
@@ -531,50 +690,156 @@ class JobCard {
       budgetMin: map['budgetMin']?.toDouble(),
       budgetMax: map['budgetMax']?.toDouble(),
       agreedPrice: map['agreedPrice']?.toDouble(),
-      physicalDiscoveryRequested: map['physicalDiscoveryRequested'] as bool? ?? false,
+      physicalDiscoveryRequested:
+          map['physicalDiscoveryRequested'] as bool? ?? false,
       physicalDiscoveryPrice: map['physicalDiscoveryPrice']?.toDouble(),
       requiresDiscovery: map['requiresDiscovery'] as bool? ?? false,
-      discoveryRequired: map['discoveryRequired'] as bool? ??
+      discoveryRequired:
+          map['discoveryRequired'] as bool? ??
           map['requiresDiscovery'] as bool? ??
           false,
-      discoveryReportCompleted: map['discoveryReportCompleted'] as bool? ?? false,
+      discoveryReportCompleted:
+          map['discoveryReportCompleted'] as bool? ?? false,
       discoveryStatus: map['discoveryStatus'] as String?,
       visibleToDiscoveryProviders:
-          map['visibleToDiscoveryProviders'] as bool? ?? false,
-      visibleToNormalProviders: map['visibleToNormalProviders'] as bool? ?? true,
+          map['visibleToDiscoveryProviders'] as bool? ??
+          map['visibleToDiscoveryOperators'] as bool? ??
+          false,
+      visibleToNormalProviders:
+          map['visibleToNormalProviders'] as bool? ?? true,
       createdByAdminId: map['createdByAdminId'],
       impersonatedProviderId: map['impersonatedProviderId'],
       isProject: map['isProject'] as bool? ?? false,
       requiredCrew: (map['requiredCrew'] as num?)?.toInt(),
       createdAt: _readDate(map['createdAt']) ?? DateTime.now(),
+      publishedAt: _readDate(map['publishedAt']),
       updatedAt: _readDate(map['updatedAt']),
       scheduledDate: _readDate(map['scheduledDate']),
       completedDate: _readDate(map['completedDate']),
       imageUrls: _parseStringList(map['imageUrls']),
       media: _parseMediaFromMap(map),
       mediaCount: (map['mediaCount'] as num?)?.toInt(),
-      hasMedia: map['hasMedia'] as bool? ?? _parseMediaFromMap(map)?.isNotEmpty == true,
+      hasMedia:
+          map['hasMedia'] as bool? ??
+          _parseMediaFromMap(map)?.isNotEmpty == true,
       customerNote: map['customerNote'],
       providerNote: map['providerNote'],
       rating: map['rating']?.toDouble(),
       discoveryData: map['discoveryData'],
-      offerStatus: map['offerStatus'] as String? ?? JobOfferStatus.waitingOffers,
-      addressHiddenUntilPayment: map['addressHiddenUntilPayment'] as bool? ?? true,
+      offerStatus:
+          map['offerStatus'] as String? ?? JobOfferStatus.waitingOffers,
+      addressHiddenUntilPayment:
+          map['addressHiddenUntilPayment'] as bool? ?? true,
       firestoreStatus: map['status']?.toString() ?? 'pending',
       locationText: map['locationText'] as String?,
       publicLocationText: map['publicLocationText'] as String?,
       privateLocation: map['privateLocation'] as String?,
-      addressLocked: map['addressLocked'] as bool? ?? map['addressHiddenUntilPayment'] as bool? ?? true,
+      addressLocked:
+          map['addressLocked'] as bool? ??
+          map['addressHiddenUntilPayment'] as bool? ??
+          true,
       fullAddressHidden: map['fullAddressHidden'] as bool? ?? true,
       acceptedProviderId: map['acceptedProviderId'] as String?,
       acceptedOfferId: map['acceptedOfferId'] as String?,
-      workflow: JobWorkflowState.fromMap(map['workflow'] as Map<String, dynamic>?),
+      acceptedDiscoveryOfferId: map['acceptedDiscoveryOfferId'] as String?,
+      acceptedDiscoveryProviderId:
+          map['acceptedDiscoveryProviderId'] as String?,
+      discoveryReasonCodes: map['discoveryReasonCodes'] is List
+          ? (map['discoveryReasonCodes'] as List)
+                .map((e) => e.toString())
+                .toList()
+          : null,
+      discoveryReport: map['discoveryReport'] is Map
+          ? Map<String, dynamic>.from(map['discoveryReport'] as Map)
+          : null,
+      parentDiscoveryJobId: map['parentDiscoveryJobId'] as String?,
+      createdFromDiscoveryReport: map['createdFromDiscoveryReport'] == true,
+      convertedJobIds: map['convertedJobIds'] is List
+          ? (map['convertedJobIds'] as List).map((e) => e.toString()).toList()
+          : null,
+      discoveryOperatorId: map['discoveryOperatorId'] as String?,
+      discoveryPricing: map['discoveryPricing'] is Map
+          ? Map<String, dynamic>.from(map['discoveryPricing'] as Map)
+          : null,
+      discoveryTier: map['discoveryTier'] as String?,
+      assignedDiscoveryOperatorId:
+          map['assignedDiscoveryOperatorId'] as String?,
+      assignedDiscoveryOperatorName:
+          map['assignedDiscoveryOperatorName'] as String?,
+      selectedDiscoveryOperatorId:
+          map['selectedDiscoveryOperatorId'] as String?,
+      selectedDiscoveryOperatorName:
+          map['selectedDiscoveryOperatorName'] as String?,
+      childJobIds: map['childJobIds'] is List
+          ? (map['childJobIds'] as List).map((e) => e.toString()).toList()
+          : null,
+      workPlanStatus: map['workPlanStatus'] as String?,
+      customerActionRequired: map['customerActionRequired'] == true,
+      customerActionType: map['customerActionType'] as String?,
+      customerExecutionModel: map['customerExecutionModel']?.toString(),
+      executionModelStatus: map['executionModelStatus']?.toString(),
+      executionOwnerType: map['executionOwnerType']?.toString(),
+      selectedTeamId: map['selectedTeamId']?.toString(),
+      selectedTeamOfferId: map['selectedTeamOfferId']?.toString(),
+      selectedTeamProjectId:
+          map['selectedTeamProjectId']?.toString() ??
+          map['teamProjectId']?.toString(),
+      teamProjectPackageId: map['teamProjectPackageId']?.toString(),
+      activeTeamPackageId:
+          map['activeTeamPackageId']?.toString() ??
+          map['teamProjectPackageId']?.toString(),
+      teamDelegationStatus: map['teamDelegationStatus']?.toString(),
+      dependencyJobIds: map['dependencyJobIds'] is List
+          ? (map['dependencyJobIds'] as List).map((e) => e.toString()).toList()
+          : null,
+      canStartInParallel: map['canStartInParallel'] == true,
+      phaseIndex: (map['phaseIndex'] as num?)?.toInt(),
+      sequenceIndex: (map['sequenceIndex'] as num?)?.toInt(),
+      requiredTrade:
+          map['requiredTrade']?.toString() ?? map['tradeKey']?.toString(),
+      requiredTradeId:
+          map['requiredTradeId']?.toString() ??
+          map['requiredTrade']?.toString() ??
+          map['tradeKey']?.toString(),
+      requiredTradeName: map['requiredTradeName']?.toString(),
+      isProjectChild: map['isProjectChild'] == true,
+      catalogMappingRequired:
+          map['catalogMappingRequired'] == true ||
+          map['status']?.toString() == 'catalog_mapping_required',
+      isDraftFromDiscovery: map['isDraftFromDiscovery'] == true,
+      customerApprovedForPublishing:
+          map['customerApprovedForPublishing'] == true,
+      readyForCustomerApproval: map['readyForCustomerApproval'] == true,
+      excludedProviderIds: map['excludedProviderIds'] is List
+          ? (map['excludedProviderIds'] as List)
+                .map((e) => e.toString())
+                .toList()
+          : null,
+      workflow: JobWorkflowState.fromMap(
+        map['workflow'] as Map<String, dynamic>?,
+      ),
       offerCount: (map['offerCount'] as num?)?.toInt() ?? 0,
       etaMinutes: (map['etaMinutes'] as num?)?.toInt(),
       lastStatusAt: _readDate(map['lastStatusAt']),
       providerLocation: map['providerLocation'] is Map
           ? Map<String, dynamic>.from(map['providerLocation'] as Map)
           : null,
+      scope: map['scope'] is Map
+          ? Map<String, dynamic>.from(map['scope'] as Map)
+          : null,
+      scopeSummary: map['scopeSummary']?.toString(),
+      scopeApprovedByCustomer: map['scopeApprovedByCustomer'] == true,
+      activeChildJobId: map['activeChildJobId']?.toString(),
+      activeParallelGroupIds: map['activeParallelGroupIds'] is List
+          ? (map['activeParallelGroupIds'] as List)
+                .map((e) => e.toString())
+                .toList()
+          : null,
+      nextChildJobId: map['nextChildJobId']?.toString(),
+      completedChildCount: (map['completedChildCount'] as num?)?.toInt(),
+      totalRequiredChildCount: (map['totalRequiredChildCount'] as num?)
+          ?.toInt(),
+      progressPercent: (map['progressPercent'] as num?)?.toInt(),
     );
   }
 
@@ -583,6 +848,10 @@ class JobCard {
     return {
       'id': id,
       'customerId': customerId,
+      if (requesterType != null) 'requesterType': requesterType,
+      if (requesterId != null) 'requesterId': requesterId,
+      if (organizationId != null) 'organizationId': organizationId,
+      if (serviceLocationId != null) 'serviceLocationId': serviceLocationId,
       if (customerName != null) 'customerName': customerName,
       if (customerPublicName != null) 'customerPublicName': customerPublicName,
       if (providerId != null) 'providerId': providerId,
@@ -606,7 +875,8 @@ class JobCard {
       if (invoiceNeeded != null) 'invoiceNeeded': invoiceNeeded,
       if (addressNote != null) 'addressNote': addressNote,
       if (siteAccessType != null) 'siteAccessType': siteAccessType,
-      if (photosRequiredStatus != null) 'photosRequiredStatus': photosRequiredStatus,
+      if (photosRequiredStatus != null)
+        'photosRequiredStatus': photosRequiredStatus,
       if (answers != null) 'answers': answers,
       if (siteConditions != null) 'siteConditions': siteConditions,
       'status': status.toString().split('.').last, // "pending", "active", vb.
@@ -618,8 +888,14 @@ class JobCard {
       'paymentStatus': _paymentStatusToFirestore(paymentStatus),
       'paymentStage': paymentStage.toString().split('.').last,
       'isMockPayment': isMockPayment,
+      if (isTestData != null) 'isTestData': isTestData,
+      if (testRunId != null) 'testRunId': testRunId,
+      if (customerActorKey != null) 'customerActorKey': customerActorKey,
+      if (requesterActorKey != null) 'requesterActorKey': requesterActorKey,
+      if (createdByActorKey != null) 'createdByActorKey': createdByActorKey,
       if (paymentProvider != null) 'paymentProvider': paymentProvider,
-      if (paymentReleaseStatus != null) 'paymentReleaseStatus': paymentReleaseStatus,
+      if (paymentReleaseStatus != null)
+        'paymentReleaseStatus': paymentReleaseStatus,
       if (payoutStatus != null) 'payoutStatus': payoutStatus,
       if (mockPaymentConfirmedAt != null)
         'mockPaymentConfirmedAt': mockPaymentConfirmedAt,
@@ -647,6 +923,7 @@ class JobCard {
       'isProject': isProject,
       'requiredCrew': requiredCrew,
       'createdAt': createdAt,
+      if (publishedAt != null) 'publishedAt': publishedAt,
       'updatedAt': updatedAt ?? DateTime.now(),
       'scheduledDate': scheduledDate,
       'completedDate': completedDate,
@@ -667,10 +944,79 @@ class JobCard {
       'fullAddressHidden': fullAddressHidden,
       if (acceptedProviderId != null) 'acceptedProviderId': acceptedProviderId,
       if (acceptedOfferId != null) 'acceptedOfferId': acceptedOfferId,
+      if (acceptedDiscoveryOfferId != null)
+        'acceptedDiscoveryOfferId': acceptedDiscoveryOfferId,
+      if (acceptedDiscoveryProviderId != null)
+        'acceptedDiscoveryProviderId': acceptedDiscoveryProviderId,
+      if (discoveryReasonCodes != null)
+        'discoveryReasonCodes': discoveryReasonCodes,
+      if (discoveryReport != null) 'discoveryReport': discoveryReport,
+      if (parentDiscoveryJobId != null)
+        'parentDiscoveryJobId': parentDiscoveryJobId,
+      if (createdFromDiscoveryReport) 'createdFromDiscoveryReport': true,
+      if (convertedJobIds != null) 'convertedJobIds': convertedJobIds,
+      if (discoveryOperatorId != null)
+        'discoveryOperatorId': discoveryOperatorId,
+      if (discoveryPricing != null) 'discoveryPricing': discoveryPricing,
+      if (discoveryTier != null) 'discoveryTier': discoveryTier,
+      if (assignedDiscoveryOperatorId != null)
+        'assignedDiscoveryOperatorId': assignedDiscoveryOperatorId,
+      if (assignedDiscoveryOperatorName != null)
+        'assignedDiscoveryOperatorName': assignedDiscoveryOperatorName,
+      if (selectedDiscoveryOperatorId != null)
+        'selectedDiscoveryOperatorId': selectedDiscoveryOperatorId,
+      if (selectedDiscoveryOperatorName != null)
+        'selectedDiscoveryOperatorName': selectedDiscoveryOperatorName,
+      if (childJobIds != null) 'childJobIds': childJobIds,
+      if (workPlanStatus != null) 'workPlanStatus': workPlanStatus,
+      'customerActionRequired': customerActionRequired,
+      if (customerActionType != null) 'customerActionType': customerActionType,
+      if (customerExecutionModel != null)
+        'customerExecutionModel': customerExecutionModel,
+      if (executionModelStatus != null)
+        'executionModelStatus': executionModelStatus,
+      if (executionOwnerType != null) 'executionOwnerType': executionOwnerType,
+      if (selectedTeamId != null) 'selectedTeamId': selectedTeamId,
+      if (selectedTeamOfferId != null)
+        'selectedTeamOfferId': selectedTeamOfferId,
+      if (selectedTeamProjectId != null)
+        'selectedTeamProjectId': selectedTeamProjectId,
+      if (teamProjectPackageId != null)
+        'teamProjectPackageId': teamProjectPackageId,
+      if (activeTeamPackageId != null)
+        'activeTeamPackageId': activeTeamPackageId,
+      if (teamDelegationStatus != null)
+        'teamDelegationStatus': teamDelegationStatus,
+      if (dependencyJobIds != null) 'dependencyJobIds': dependencyJobIds,
+      'canStartInParallel': canStartInParallel,
+      if (phaseIndex != null) 'phaseIndex': phaseIndex,
+      if (sequenceIndex != null) 'sequenceIndex': sequenceIndex,
+      if (requiredTrade != null) 'requiredTrade': requiredTrade,
+      if (requiredTradeId != null) 'requiredTradeId': requiredTradeId,
+      if (requiredTradeName != null) 'requiredTradeName': requiredTradeName,
+      'isProjectChild': isProjectChild,
+      'catalogMappingRequired': catalogMappingRequired,
+      'isDraftFromDiscovery': isDraftFromDiscovery,
+      'customerApprovedForPublishing': customerApprovedForPublishing,
+      'readyForCustomerApproval': readyForCustomerApproval,
+      if (excludedProviderIds != null)
+        'excludedProviderIds': excludedProviderIds,
       'offerCount': offerCount,
       if (etaMinutes != null) 'etaMinutes': etaMinutes,
       if (lastStatusAt != null) 'lastStatusAt': lastStatusAt,
       if (providerLocation != null) 'providerLocation': providerLocation,
+      if (scope != null) 'scope': scope,
+      if (scopeSummary != null) 'scopeSummary': scopeSummary,
+      'scopeApprovedByCustomer': scopeApprovedByCustomer,
+      if (activeChildJobId != null) 'activeChildJobId': activeChildJobId,
+      if (activeParallelGroupIds != null)
+        'activeParallelGroupIds': activeParallelGroupIds,
+      if (nextChildJobId != null) 'nextChildJobId': nextChildJobId,
+      if (completedChildCount != null)
+        'completedChildCount': completedChildCount,
+      if (totalRequiredChildCount != null)
+        'totalRequiredChildCount': totalRequiredChildCount,
+      if (progressPercent != null) 'progressPercent': progressPercent,
     };
   }
 
@@ -689,10 +1035,17 @@ class JobCard {
     }
   }
 
+  /// Sentinel so [copyWith] can clear nullable privacy fields (null != keep).
+  static const Object _copyKeep = Object();
+
   // CopyWith metodu
   JobCard copyWith({
     String? id,
     String? customerId,
+    String? requesterType,
+    String? requesterId,
+    String? organizationId,
+    String? serviceLocationId,
     String? customerName,
     String? customerPublicName,
     String? providerId,
@@ -708,13 +1061,13 @@ class JobCard {
     String? preferredDateType,
     String? preferredTimeRange,
     String? propertyType,
-    String? floor,
+    Object? floor = _copyKeep,
     String? elevatorAvailable,
     String? parkingAvailable,
     String? buildingAge,
     String? materialProvidedBy,
     String? invoiceNeeded,
-    String? addressNote,
+    Object? addressNote = _copyKeep,
     String? siteAccessType,
     String? photosRequiredStatus,
     Map<String, dynamic>? answers,
@@ -728,18 +1081,23 @@ class JobCard {
     PaymentStatus? paymentStatus,
     PaymentStage? paymentStage,
     bool? isMockPayment,
+    bool? isTestData,
+    String? testRunId,
+    String? customerActorKey,
+    String? requesterActorKey,
+    String? createdByActorKey,
     String? paymentProvider,
     String? paymentReleaseStatus,
     String? payoutStatus,
     DateTime? mockPaymentConfirmedAt,
     List<String>? riskTags,
     String? location,
-    String? fullAddress,
-    String? customerPhone,
+    Object? fullAddress = _copyKeep,
+    Object? customerPhone = _copyKeep,
     String? city,
     String? district,
     String? neighborhood,
-    Map<String, double>? coordinates,
+    Object? coordinates = _copyKeep,
     double? budgetMin,
     double? budgetMax,
     double? agreedPrice,
@@ -756,6 +1114,7 @@ class JobCard {
     bool? isProject,
     int? requiredCrew,
     DateTime? createdAt,
+    DateTime? publishedAt,
     DateTime? updatedAt,
     DateTime? scheduledDate,
     DateTime? completedDate,
@@ -772,20 +1131,73 @@ class JobCard {
     String? firestoreStatus,
     String? locationText,
     String? publicLocationText,
-    String? privateLocation,
+    Object? privateLocation = _copyKeep,
     bool? addressLocked,
     bool? fullAddressHidden,
     String? acceptedProviderId,
     String? acceptedOfferId,
+    String? acceptedDiscoveryOfferId,
+    String? acceptedDiscoveryProviderId,
+    List<String>? discoveryReasonCodes,
+    Map<String, dynamic>? discoveryReport,
+    String? parentDiscoveryJobId,
+    bool? createdFromDiscoveryReport,
+    List<String>? convertedJobIds,
+    String? discoveryOperatorId,
+    Map<String, dynamic>? discoveryPricing,
+    String? discoveryTier,
+    String? assignedDiscoveryOperatorId,
+    String? assignedDiscoveryOperatorName,
+    String? selectedDiscoveryOperatorId,
+    String? selectedDiscoveryOperatorName,
+    List<String>? childJobIds,
+    String? workPlanStatus,
+    bool? customerActionRequired,
+    String? customerActionType,
+    String? customerExecutionModel,
+    String? executionModelStatus,
+    String? executionOwnerType,
+    String? selectedTeamId,
+    String? selectedTeamOfferId,
+    String? selectedTeamProjectId,
+    String? teamProjectPackageId,
+    String? activeTeamPackageId,
+    String? teamDelegationStatus,
+    List<String>? dependencyJobIds,
+    bool? canStartInParallel,
+    int? phaseIndex,
+    int? sequenceIndex,
+    String? requiredTrade,
+    String? requiredTradeId,
+    String? requiredTradeName,
+    bool? isProjectChild,
+    bool? catalogMappingRequired,
+    bool? isDraftFromDiscovery,
+    bool? customerApprovedForPublishing,
+    bool? readyForCustomerApproval,
+    List<String>? excludedProviderIds,
     JobWorkflowState? workflow,
     int? offerCount,
     int? etaMinutes,
     DateTime? lastStatusAt,
     Map<String, dynamic>? providerLocation,
+    Map<String, dynamic>? scope,
+    String? scopeSummary,
+    bool? scopeApprovedByCustomer,
+    String? activeChildJobId,
+    List<String>? activeParallelGroupIds,
+    String? nextChildJobId,
+    int? completedChildCount,
+    int? totalRequiredChildCount,
+    int? progressPercent,
   }) {
     return JobCard(
       id: id ?? this.id,
       customerId: customerId ?? this.customerId,
+      requesterType: requesterType ?? this.requesterType,
+      requesterId: requesterId ?? this.requesterId,
+      organizationId: organizationId ?? this.organizationId,
+      serviceLocationId: serviceLocationId ?? this.serviceLocationId,
       customerName: customerName ?? this.customerName,
       customerPublicName: customerPublicName ?? this.customerPublicName,
       providerId: providerId ?? this.providerId,
@@ -801,13 +1213,15 @@ class JobCard {
       preferredDateType: preferredDateType ?? this.preferredDateType,
       preferredTimeRange: preferredTimeRange ?? this.preferredTimeRange,
       propertyType: propertyType ?? this.propertyType,
-      floor: floor ?? this.floor,
+      floor: identical(floor, _copyKeep) ? this.floor : floor as String?,
       elevatorAvailable: elevatorAvailable ?? this.elevatorAvailable,
       parkingAvailable: parkingAvailable ?? this.parkingAvailable,
       buildingAge: buildingAge ?? this.buildingAge,
       materialProvidedBy: materialProvidedBy ?? this.materialProvidedBy,
       invoiceNeeded: invoiceNeeded ?? this.invoiceNeeded,
-      addressNote: addressNote ?? this.addressNote,
+      addressNote: identical(addressNote, _copyKeep)
+          ? this.addressNote
+          : addressNote as String?,
       siteAccessType: siteAccessType ?? this.siteAccessType,
       photosRequiredStatus: photosRequiredStatus ?? this.photosRequiredStatus,
       answers: answers ?? this.answers,
@@ -821,36 +1235,53 @@ class JobCard {
       paymentStatus: paymentStatus ?? this.paymentStatus,
       paymentStage: paymentStage ?? this.paymentStage,
       isMockPayment: isMockPayment ?? this.isMockPayment,
+      isTestData: isTestData ?? this.isTestData,
+      testRunId: testRunId ?? this.testRunId,
+      customerActorKey: customerActorKey ?? this.customerActorKey,
+      requesterActorKey: requesterActorKey ?? this.requesterActorKey,
+      createdByActorKey: createdByActorKey ?? this.createdByActorKey,
       paymentProvider: paymentProvider ?? this.paymentProvider,
       paymentReleaseStatus: paymentReleaseStatus ?? this.paymentReleaseStatus,
       payoutStatus: payoutStatus ?? this.payoutStatus,
-      mockPaymentConfirmedAt: mockPaymentConfirmedAt ?? this.mockPaymentConfirmedAt,
+      mockPaymentConfirmedAt:
+          mockPaymentConfirmedAt ?? this.mockPaymentConfirmedAt,
       riskTags: riskTags ?? this.riskTags,
       location: location ?? this.location,
-      fullAddress: fullAddress ?? this.fullAddress,
-      customerPhone: customerPhone ?? this.customerPhone,
+      fullAddress: identical(fullAddress, _copyKeep)
+          ? this.fullAddress
+          : fullAddress as String?,
+      customerPhone: identical(customerPhone, _copyKeep)
+          ? this.customerPhone
+          : customerPhone as String?,
       city: city ?? this.city,
       district: district ?? this.district,
       neighborhood: neighborhood ?? this.neighborhood,
-      coordinates: coordinates ?? this.coordinates,
+      coordinates: identical(coordinates, _copyKeep)
+          ? this.coordinates
+          : coordinates as Map<String, double>?,
       budgetMin: budgetMin ?? this.budgetMin,
       budgetMax: budgetMax ?? this.budgetMax,
       agreedPrice: agreedPrice ?? this.agreedPrice,
-      physicalDiscoveryRequested: physicalDiscoveryRequested ?? this.physicalDiscoveryRequested,
-      physicalDiscoveryPrice: physicalDiscoveryPrice ?? this.physicalDiscoveryPrice,
+      physicalDiscoveryRequested:
+          physicalDiscoveryRequested ?? this.physicalDiscoveryRequested,
+      physicalDiscoveryPrice:
+          physicalDiscoveryPrice ?? this.physicalDiscoveryPrice,
       requiresDiscovery: requiresDiscovery ?? this.requiresDiscovery,
       discoveryRequired: discoveryRequired ?? this.discoveryRequired,
-      discoveryReportCompleted: discoveryReportCompleted ?? this.discoveryReportCompleted,
+      discoveryReportCompleted:
+          discoveryReportCompleted ?? this.discoveryReportCompleted,
       discoveryStatus: discoveryStatus ?? this.discoveryStatus,
       visibleToDiscoveryProviders:
           visibleToDiscoveryProviders ?? this.visibleToDiscoveryProviders,
       visibleToNormalProviders:
           visibleToNormalProviders ?? this.visibleToNormalProviders,
       createdByAdminId: createdByAdminId ?? this.createdByAdminId,
-      impersonatedProviderId: impersonatedProviderId ?? this.impersonatedProviderId,
+      impersonatedProviderId:
+          impersonatedProviderId ?? this.impersonatedProviderId,
       isProject: isProject ?? this.isProject,
       requiredCrew: requiredCrew ?? this.requiredCrew,
       createdAt: createdAt ?? this.createdAt,
+      publishedAt: publishedAt ?? this.publishedAt,
       updatedAt: updatedAt ?? this.updatedAt,
       scheduledDate: scheduledDate ?? this.scheduledDate,
       completedDate: completedDate ?? this.completedDate,
@@ -868,16 +1299,83 @@ class JobCard {
       firestoreStatus: firestoreStatus ?? this.firestoreStatus,
       locationText: locationText ?? this.locationText,
       publicLocationText: publicLocationText ?? this.publicLocationText,
-      privateLocation: privateLocation ?? this.privateLocation,
+      privateLocation: identical(privateLocation, _copyKeep)
+          ? this.privateLocation
+          : privateLocation as String?,
       addressLocked: addressLocked ?? this.addressLocked,
       fullAddressHidden: fullAddressHidden ?? this.fullAddressHidden,
       acceptedProviderId: acceptedProviderId ?? this.acceptedProviderId,
       acceptedOfferId: acceptedOfferId ?? this.acceptedOfferId,
+      acceptedDiscoveryOfferId:
+          acceptedDiscoveryOfferId ?? this.acceptedDiscoveryOfferId,
+      acceptedDiscoveryProviderId:
+          acceptedDiscoveryProviderId ?? this.acceptedDiscoveryProviderId,
+      discoveryReasonCodes: discoveryReasonCodes ?? this.discoveryReasonCodes,
+      discoveryReport: discoveryReport ?? this.discoveryReport,
+      parentDiscoveryJobId: parentDiscoveryJobId ?? this.parentDiscoveryJobId,
+      createdFromDiscoveryReport:
+          createdFromDiscoveryReport ?? this.createdFromDiscoveryReport,
+      convertedJobIds: convertedJobIds ?? this.convertedJobIds,
+      discoveryOperatorId: discoveryOperatorId ?? this.discoveryOperatorId,
+      discoveryPricing: discoveryPricing ?? this.discoveryPricing,
+      discoveryTier: discoveryTier ?? this.discoveryTier,
+      assignedDiscoveryOperatorId:
+          assignedDiscoveryOperatorId ?? this.assignedDiscoveryOperatorId,
+      assignedDiscoveryOperatorName:
+          assignedDiscoveryOperatorName ?? this.assignedDiscoveryOperatorName,
+      selectedDiscoveryOperatorId:
+          selectedDiscoveryOperatorId ?? this.selectedDiscoveryOperatorId,
+      selectedDiscoveryOperatorName:
+          selectedDiscoveryOperatorName ?? this.selectedDiscoveryOperatorName,
+      childJobIds: childJobIds ?? this.childJobIds,
+      workPlanStatus: workPlanStatus ?? this.workPlanStatus,
+      customerActionRequired:
+          customerActionRequired ?? this.customerActionRequired,
+      customerActionType: customerActionType ?? this.customerActionType,
+      customerExecutionModel:
+          customerExecutionModel ?? this.customerExecutionModel,
+      executionModelStatus: executionModelStatus ?? this.executionModelStatus,
+      executionOwnerType: executionOwnerType ?? this.executionOwnerType,
+      selectedTeamId: selectedTeamId ?? this.selectedTeamId,
+      selectedTeamOfferId: selectedTeamOfferId ?? this.selectedTeamOfferId,
+      selectedTeamProjectId:
+          selectedTeamProjectId ?? this.selectedTeamProjectId,
+      teamProjectPackageId: teamProjectPackageId ?? this.teamProjectPackageId,
+      activeTeamPackageId: activeTeamPackageId ?? this.activeTeamPackageId,
+      teamDelegationStatus: teamDelegationStatus ?? this.teamDelegationStatus,
+      dependencyJobIds: dependencyJobIds ?? this.dependencyJobIds,
+      canStartInParallel: canStartInParallel ?? this.canStartInParallel,
+      phaseIndex: phaseIndex ?? this.phaseIndex,
+      sequenceIndex: sequenceIndex ?? this.sequenceIndex,
+      requiredTrade: requiredTrade ?? this.requiredTrade,
+      requiredTradeId: requiredTradeId ?? this.requiredTradeId,
+      requiredTradeName: requiredTradeName ?? this.requiredTradeName,
+      isProjectChild: isProjectChild ?? this.isProjectChild,
+      catalogMappingRequired:
+          catalogMappingRequired ?? this.catalogMappingRequired,
+      isDraftFromDiscovery: isDraftFromDiscovery ?? this.isDraftFromDiscovery,
+      customerApprovedForPublishing:
+          customerApprovedForPublishing ?? this.customerApprovedForPublishing,
+      readyForCustomerApproval:
+          readyForCustomerApproval ?? this.readyForCustomerApproval,
+      excludedProviderIds: excludedProviderIds ?? this.excludedProviderIds,
       workflow: workflow ?? this.workflow,
       offerCount: offerCount ?? this.offerCount,
       etaMinutes: etaMinutes ?? this.etaMinutes,
       lastStatusAt: lastStatusAt ?? this.lastStatusAt,
       providerLocation: providerLocation ?? this.providerLocation,
+      scope: scope ?? this.scope,
+      scopeSummary: scopeSummary ?? this.scopeSummary,
+      scopeApprovedByCustomer:
+          scopeApprovedByCustomer ?? this.scopeApprovedByCustomer,
+      activeChildJobId: activeChildJobId ?? this.activeChildJobId,
+      activeParallelGroupIds:
+          activeParallelGroupIds ?? this.activeParallelGroupIds,
+      nextChildJobId: nextChildJobId ?? this.nextChildJobId,
+      completedChildCount: completedChildCount ?? this.completedChildCount,
+      totalRequiredChildCount:
+          totalRequiredChildCount ?? this.totalRequiredChildCount,
+      progressPercent: progressPercent ?? this.progressPercent,
     );
   }
 
@@ -897,15 +1395,22 @@ class JobCard {
 
   bool get isUrgent => priority == JobPriority.urgent;
   bool get isPending => status == JobStatus.pending;
-  bool get isActive => status == JobStatus.active || status == JobStatus.inProgress;
+  bool get isActive =>
+      status == JobStatus.active || status == JobStatus.inProgress;
   bool get isCompleted => status == JobStatus.completed;
 
   /// Firestore open statuses accept offers until assigned/closed.
   bool get isOpenForOffers => JobStatusMapper.isOpenForOffersJob(this);
 
-  String providerVisibleLocation({required bool revealFullAddress, String? viewerUid}) {
+  String providerVisibleLocation({
+    required bool revealFullAddress,
+    String? viewerUid,
+  }) {
     if (viewerUid != null) {
-      return JobAddressPrivacy.providerLocationLabel(this, viewerUid: viewerUid);
+      return JobAddressPrivacy.providerLocationLabel(
+        this,
+        viewerUid: viewerUid,
+      );
     }
     return JobAddressPrivacy.providerLockedLocationLabel(this);
   }
@@ -925,12 +1430,11 @@ class JobCard {
         .toList();
   }
 
-  List<JobMediaDisplayItem> get displayMedia => JobMediaDisplayItem.fromSources(
-        media: media,
-        imageUrls: imageUrls,
-      );
+  List<JobMediaDisplayItem> get displayMedia =>
+      JobMediaDisplayItem.fromSources(media: media, imageUrls: imageUrls);
 
-  Future<List<JobMediaDisplayItem>> resolveMedia() => JobMediaResolver.resolve(this);
+  Future<List<JobMediaDisplayItem>> resolveMedia() =>
+      JobMediaResolver.resolve(this);
 
   int get resolvedMediaCount {
     if (mediaCount != null && mediaCount! > 0) return mediaCount!;
@@ -948,12 +1452,19 @@ class JobCard {
       'Hizmet: ${JobDisplayFormatter.formatServiceLine(this)}',
     ];
     if (preferredDateType != null) {
-      lines.add('Tarih: ${JobDisplayFormatter.formatDatePreference(preferredDateType)}');
+      lines.add(
+        'Tarih: ${JobDisplayFormatter.formatDatePreference(preferredDateType)}',
+      );
     }
     if (preferredTimeRange != null) {
-      lines.add('Saat: ${JobDisplayFormatter.formatTimePreference(preferredTimeRange)}');
+      lines.add(
+        'Saat: ${JobDisplayFormatter.formatTimePreference(preferredTimeRange)}',
+      );
     }
-    final area = JobDisplayFormatter.formatLocationSummary(this, viewerUid: viewerUid);
+    final area = JobDisplayFormatter.formatLocationSummary(
+      this,
+      viewerUid: viewerUid,
+    );
     if (area.isNotEmpty) lines.add('Konum: $area');
     if (hasResolvedMedia) lines.add('${resolvedMediaCount} foto/video');
     lines.add('Durum: ${JobDisplayFormatter.formatOfferStatus(offerStatus)}');

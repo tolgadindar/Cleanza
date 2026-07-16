@@ -41,7 +41,7 @@ void main() {
       );
     });
 
-    test('accepted provider can see full address after offer acceptance', () {
+    test('accepted provider without payment cannot see full address', () {
       final job = _job(
         status: JobLifecycleStatus.offerAccepted,
         addressLocked: false,
@@ -50,11 +50,11 @@ void main() {
       );
       expect(
         JobAddressPrivacy.canViewFullAddress(job, viewerUid: 'provider-1'),
-        isTrue,
+        isFalse,
       );
       expect(
         JobAddressPrivacy.providerLocationLabel(job, viewerUid: 'provider-1'),
-        contains('Atatürk'),
+        isNot(contains('Atatürk')),
       );
     });
 

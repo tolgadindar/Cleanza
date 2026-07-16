@@ -59,8 +59,8 @@ void main() {
     });
 
     test('cancel dialog copy is Turkish', () {
-      expect(JobCancellation.buttonLabel, 'Talebi İptal Et');
-      expect(JobCancellation.dialogBody, contains('teklif verilemez'));
+      expect(JobCancellation.buttonLabel, 'İşi Kapat / İptal Et');
+      expect(JobCancellation.dialogBody, contains('talep kapatılır'));
     });
   });
 }

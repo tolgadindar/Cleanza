@@ -74,7 +74,7 @@ void main() {
       final ownJob = _job(customerId: 'mixed-user');
       expect(
         ProviderJobMatcher.explainHiddenReason(provider, ownJob),
-        'self job offer blocked',
+        'own_job',
       );
     });
 
@@ -107,7 +107,10 @@ void main() {
         canHandleEmergency: true,
       );
       expect(ProviderPermissionResolver.canHandleEmergency(provider), isTrue);
-      expect(ProviderPermissionResolver.readableTierLabel(provider), 'Acil Durum Ustası');
+      expect(
+        ProviderPermissionResolver.readableTierLabel(provider),
+        'Rozetli Usta · Acil Müdahale Yetkili',
+      );
     });
   });
 

@@ -24,22 +24,87 @@ class JobStatusValue {
   static const expired = 'expired';
   static const disputed = 'disputed';
   static const discoveryRequired = 'discovery_required';
+  static const discoveryRequestOpen = 'discovery_request_open';
+  static const discoveryPaymentPending = 'discovery_payment_pending';
+  static const discoveryPaidAssigned = 'discovery_paid_assigned';
+  static const discoveryOperatorOnTheWay = 'discovery_operator_on_the_way';
+  static const discoveryOperatorArrived = 'discovery_operator_arrived';
+  static const discoveryAssignmentPending = 'discovery_assignment_pending';
+  static const discoveryScheduled = 'discovery_scheduled';
+  static const discoveryInProgress = 'discovery_in_progress';
+  static const discoveryReportSubmitted = 'discovery_report_submitted';
+  static const discoveryReportApproved = 'discovery_report_approved';
+  static const discoveryCancelled = 'discovery_cancelled';
+  static const convertedToNormalJobs = 'converted_to_normal_jobs';
+  static const readyForOffers = 'ready_for_offers';
+  static const waitingDependency = 'waiting_dependency';
+  static const offerWaiting = 'offer_waiting';
+  static const implementationWorkplanActive = 'implementation_workplan_active';
+  static const workplanWaitingCustomerApproval =
+      'workplan_waiting_customer_approval';
+  static const workplanWaitingFirstJobApproval =
+      'workplan_waiting_first_job_approval';
+  static const executionModelSelectionPending =
+      'execution_model_selection_pending';
+  static const teamOfferWaiting = 'team_offer_waiting';
+  static const teamOfferAcceptedPaymentPending =
+      'team_offer_accepted_payment_pending';
+  static const workplanRevisionRequested = 'workplan_revision_requested';
+  static const draftWaitingCustomerApproval = 'draft_waiting_customer_approval';
+  static const draftWaitingExecutionModel = 'draft_waiting_execution_model';
+  static const waitingCustomerPublishApproval =
+      'waiting_customer_publish_approval';
+  static const catalogMappingRequired = 'catalog_mapping_required';
+  static const projectCompleted = 'project_completed';
+  static const customerCancelled = 'customer_cancelled';
+  static const customerCancelRequested = 'customer_cancel_requested';
 
   static const unknownLabel = 'Durum Bilinmiyor';
 
-  static const terminal = {completed, cancelled, expired};
-  static const openForOffers = {waitingOffers, offerReceived};
+  static const terminal = {
+    completed,
+    cancelled,
+    expired,
+    discoveryCancelled,
+    convertedToNormalJobs,
+    customerCancelled,
+    projectCompleted,
+  };
+  static const openForOffers = {
+    waitingOffers,
+    offerReceived,
+    readyForOffers,
+    offerWaiting,
+  };
   static const customerCancellable = {
     waitingOffers,
     offerReceived,
     paymentPending,
     offerAccepted,
+    discoveryRequestOpen,
+    discoveryPaymentPending,
+    readyForOffers,
+    offerWaiting,
+  };
+  static const customerCancelReviewable = {
+    discoveryPaidAssigned,
+    discoveryScheduled,
+    discoveryOperatorOnTheWay,
+    discoveryOperatorArrived,
+    discoveryInProgress,
+    providerOnTheWay,
+    workStarted,
   };
   static const customerNotCancellable = {
     providerOnTheWay,
     workStarted,
     workCompleted,
     otpPending,
+    discoveryPaidAssigned,
+    discoveryScheduled,
+    discoveryOperatorOnTheWay,
+    discoveryOperatorArrived,
+    discoveryInProgress,
   };
   static const postPaymentActive = {
     paymentReceived,
@@ -131,6 +196,64 @@ class JobStatusMapper {
       case 'kesif_bekliyor':
       case 'discovery_required':
         return JobStatusValue.discoveryRequired;
+      case 'discovery_request_open':
+        return JobStatusValue.discoveryRequestOpen;
+      case 'discovery_payment_pending':
+        return JobStatusValue.discoveryPaymentPending;
+      case 'discovery_paid_assigned':
+        return JobStatusValue.discoveryPaidAssigned;
+      case 'discovery_operator_on_the_way':
+        return JobStatusValue.discoveryOperatorOnTheWay;
+      case 'discovery_operator_arrived':
+        return JobStatusValue.discoveryOperatorArrived;
+      case 'discovery_assignment_pending':
+        return JobStatusValue.discoveryAssignmentPending;
+      case 'discovery_scheduled':
+        return JobStatusValue.discoveryScheduled;
+      case 'discovery_in_progress':
+        return JobStatusValue.discoveryInProgress;
+      case 'discovery_report_submitted':
+        return JobStatusValue.discoveryReportSubmitted;
+      case 'discovery_report_approved':
+        return JobStatusValue.discoveryReportApproved;
+      case 'discovery_cancelled':
+        return JobStatusValue.discoveryCancelled;
+      case 'converted_to_normal_jobs':
+        return JobStatusValue.convertedToNormalJobs;
+      case 'ready_for_offers':
+        return JobStatusValue.readyForOffers;
+      case 'waiting_dependency':
+        return JobStatusValue.waitingDependency;
+      case 'offer_waiting':
+        return JobStatusValue.offerWaiting;
+      case 'implementation_workplan_active':
+        return JobStatusValue.implementationWorkplanActive;
+      case 'workplan_waiting_customer_approval':
+        return JobStatusValue.workplanWaitingCustomerApproval;
+      case 'workplan_waiting_first_job_approval':
+        return JobStatusValue.workplanWaitingFirstJobApproval;
+      case 'execution_model_selection_pending':
+        return JobStatusValue.executionModelSelectionPending;
+      case 'team_offer_waiting':
+        return JobStatusValue.teamOfferWaiting;
+      case 'team_offer_accepted_payment_pending':
+        return JobStatusValue.teamOfferAcceptedPaymentPending;
+      case 'workplan_revision_requested':
+        return JobStatusValue.workplanRevisionRequested;
+      case 'draft_waiting_customer_approval':
+        return JobStatusValue.draftWaitingCustomerApproval;
+      case 'draft_waiting_execution_model':
+        return JobStatusValue.draftWaitingExecutionModel;
+      case 'waiting_customer_publish_approval':
+        return JobStatusValue.waitingCustomerPublishApproval;
+      case 'catalog_mapping_required':
+        return JobStatusValue.catalogMappingRequired;
+      case 'project_completed':
+        return JobStatusValue.projectCompleted;
+      case 'customer_cancelled':
+        return JobStatusValue.customerCancelled;
+      case 'customer_cancel_requested':
+        return JobStatusValue.customerCancelRequested;
       default:
         return value;
     }
@@ -153,6 +276,37 @@ class JobStatusMapper {
   }
 
   static String turkishLabel(String? raw, {JobCard? job}) {
+    // Parent keşif işi: iş planı onay bekliyorsa net mesaj.
+    if (job != null) {
+      final wp = job.workPlanStatus;
+      if (job.firestoreStatus ==
+              JobStatusValue.executionModelSelectionPending ||
+          job.executionModelStatus == 'waiting_customer_selection' ||
+          job.customerActionType == 'select_execution_model') {
+        return 'Nasıl ilerleyeceğinizi seçin';
+      }
+      if (job.firestoreStatus ==
+          JobStatusValue.workplanWaitingFirstJobApproval) {
+        return 'İlk iş adımı onayınızı bekliyor';
+      }
+      if (job.firestoreStatus == JobStatusValue.teamOfferWaiting ||
+          wp == 'team_mode_waiting') {
+        return 'Uygun ekipler hazırlanıyor';
+      }
+      if (wp == 'waiting_customer_approval' ||
+          job.firestoreStatus ==
+              JobStatusValue.workplanWaitingCustomerApproval) {
+        return 'Müşteri onayı bekleniyor';
+      }
+      if (wp == 'next_step_waiting_customer_approval' ||
+          job.customerActionType == 'approve_next_workplan_jobs') {
+        return 'Sıradaki iş adımı hazır';
+      }
+      if (wp == 'revision_requested' ||
+          job.firestoreStatus == JobStatusValue.workplanRevisionRequested) {
+        return 'İş planı düzeltme talebi';
+      }
+    }
     final status = job != null ? resolveStatus(job) : normalize(raw);
     switch (status) {
       case JobStatusValue.draft:
@@ -160,23 +314,23 @@ class JobStatusMapper {
       case JobStatusValue.pendingPhoneVerification:
         return 'Telefon Doğrulaması Bekleniyor';
       case JobStatusValue.waitingOffers:
-        return 'Teklif Bekliyor';
+        return 'Ustalardan teklif bekleniyor';
       case JobStatusValue.offerReceived:
-        return 'Teklif Geldi';
+        return 'Teklifleri incelemeniz gerekiyor';
       case JobStatusValue.paymentPending:
-        return 'Ödeme Bekliyor';
+        return 'Ödeme bekleniyor';
       case JobStatusValue.paymentReceived:
-        return 'Ödeme Alındı';
+        return 'Ödeme alındı';
       case JobStatusValue.offerAccepted:
-        return 'Teklif Onaylandı';
+        return 'Ustanız işe hazırlanıyor';
       case JobStatusValue.providerOnTheWay:
-        return 'Usta Yola Çıktı';
+        return 'Ustanız yola çıktı';
       case JobStatusValue.workStarted:
-        return 'İşe Başlandı';
+        return 'Usta çalışıyor';
       case JobStatusValue.workCompleted:
-        return 'İş Tamamlandı';
+        return 'İş tamamlandı';
       case JobStatusValue.otpPending:
-        return 'OTP Onayı Bekliyor';
+        return 'Tamamlama kodu bekleniyor';
       case JobStatusValue.completed:
         return 'Tamamlandı';
       case JobStatusValue.cancelled:
@@ -187,12 +341,71 @@ class JobStatusMapper {
         return 'İtiraz / İnceleme';
       case JobStatusValue.discoveryRequired:
         return 'Keşif Bekliyor';
+      case JobStatusValue.discoveryRequestOpen:
+        return 'Keşif Operatörü İsteği Bekleniyor';
+      case JobStatusValue.discoveryPaymentPending:
+        return 'Keşif Ödemesi Bekliyor';
+      case JobStatusValue.discoveryPaidAssigned:
+        return 'Keşif Operatörü Atandı';
+      case JobStatusValue.discoveryOperatorOnTheWay:
+        return 'Keşif Operatörü Yolda';
+      case JobStatusValue.discoveryOperatorArrived:
+        return 'Keşif Operatörü Alanda';
+      case JobStatusValue.discoveryAssignmentPending:
+        return 'Keşif Operatörü Atanıyor';
+      case JobStatusValue.discoveryScheduled:
+        return 'Keşif Planlandı';
+      case JobStatusValue.discoveryInProgress:
+        return 'Keşif Yapılıyor';
+      case JobStatusValue.discoveryReportSubmitted:
+        return 'Keşif raporu hazır';
+      case JobStatusValue.discoveryReportApproved:
+        return 'Keşif Raporu Onaylandı';
+      case JobStatusValue.discoveryCancelled:
+        return 'Keşif İptal Edildi';
+      case JobStatusValue.convertedToNormalJobs:
+        return 'Normal İşlere Dönüştürüldü';
+      case JobStatusValue.readyForOffers:
+        return 'Ustalardan teklif bekleniyor';
+      case JobStatusValue.waitingDependency:
+        return 'Önceki iş adımının tamamlanması bekleniyor';
+      case JobStatusValue.offerWaiting:
+        return 'Ustalardan teklif bekleniyor';
+      case JobStatusValue.implementationWorkplanActive:
+        return 'Proje uygulaması devam ediyor';
+      case JobStatusValue.executionModelSelectionPending:
+        return 'Nasıl ilerleyeceğinizi seçin';
+      case JobStatusValue.workplanWaitingFirstJobApproval:
+        return 'İş kapsamı onayınızı bekliyor';
+      case JobStatusValue.teamOfferWaiting:
+        return 'Uygun ekipler hazırlanıyor';
+      case JobStatusValue.teamOfferAcceptedPaymentPending:
+        return 'Ekip seçildi — ödeme bekleniyor';
+      case JobStatusValue.workplanWaitingCustomerApproval:
+        return 'İş kapsamı onayınızı bekliyor';
+      case JobStatusValue.draftWaitingExecutionModel:
+        return 'Çalışma modeli seçimi bekleniyor';
+      case JobStatusValue.workplanRevisionRequested:
+        return 'İş planı düzeltme talebi';
+      case JobStatusValue.draftWaitingCustomerApproval:
+        return 'İş kapsamı onayınızı bekliyor';
+      case JobStatusValue.waitingCustomerPublishApproval:
+        return 'İş kapsamı onayınızı bekliyor';
+      case JobStatusValue.catalogMappingRequired:
+        return 'Hizmet tanımı kontrol ediliyor';
+      case JobStatusValue.projectCompleted:
+        return 'Tüm iş adımları tamamlandı';
+      case JobStatusValue.customerCancelled:
+        return 'Müşteri Tarafından İptal';
+      case JobStatusValue.customerCancelRequested:
+        return 'İptal Talebi İncelemede';
       default:
         return JobStatusValue.unknownLabel;
     }
   }
 
-  static String turkishLabelForJob(JobCard job) => turkishLabel(job.firestoreStatus, job: job);
+  static String turkishLabelForJob(JobCard job) =>
+      turkishLabel(job.firestoreStatus, job: job);
 
   static String urgencyLabel(JobCard job) {
     if (JobKind.isEmergency(job)) {
@@ -270,10 +483,12 @@ class JobStatusMapper {
         status != JobStatusValue.discoveryRequired) {
       return false;
     }
-    if (job.acceptedProviderId != null && job.acceptedProviderId!.trim().isNotEmpty) {
+    if (job.acceptedProviderId != null &&
+        job.acceptedProviderId!.trim().isNotEmpty) {
       return false;
     }
-    if (job.providerId != null && job.providerId!.trim().isNotEmpty) return false;
+    if (job.providerId != null && job.providerId!.trim().isNotEmpty)
+      return false;
     return true;
   }
 
@@ -284,7 +499,9 @@ class JobStatusMapper {
 
   static bool isTerminal(String? raw, {JobCard? job}) {
     final status = job != null ? resolveStatus(job) : normalize(raw);
-    return JobStatusValue.terminal.contains(status) || status == JobStatusValue.cancelled;
+    return JobStatusValue.terminal.contains(status) ||
+        status == JobStatusValue.cancelled ||
+        status == JobStatusValue.customerCancelRequested;
   }
 
   static bool isWithinListingWindow(JobCard job, {DateTime? now}) {
@@ -300,13 +517,27 @@ class JobStatusMapper {
   }
 
   static bool canCustomerCancel(JobCard job) {
-    final status = resolveStatus(job);
-    if (JobStatusValue.terminal.contains(status) || status == JobStatusValue.cancelled) {
+    final status = normalize(job.firestoreStatus);
+    if (JobStatusValue.terminal.contains(status) ||
+        status == JobStatusValue.cancelled ||
+        status == JobStatusValue.customerCancelRequested) {
       return false;
     }
-    if (JobStatusValue.customerNotCancellable.contains(status)) return false;
+    // Once the provider has started the route (or location telemetry exists),
+    // cancellation moves to review — not free cancel.
     if (_providerRouteStarted(job)) return false;
+    if (JobStatusValue.customerCancelReviewable.contains(status)) return false;
     return JobStatusValue.customerCancellable.contains(status);
+  }
+
+  static bool canCustomerRequestCancelReview(JobCard job) {
+    final status = normalize(job.firestoreStatus);
+    if (JobStatusValue.terminal.contains(status) ||
+        status == JobStatusValue.cancelled ||
+        status == JobStatusValue.customerCancelRequested) {
+      return false;
+    }
+    return JobStatusValue.customerCancelReviewable.contains(status);
   }
 
   static bool _providerRouteStarted(JobCard job) {
@@ -366,7 +597,10 @@ class JobStatusMapper {
     return allowed[current]?.contains(next) ?? false;
   }
 
-  static String? providerActionTargetStatus(String? currentStatus, {JobCard? job}) {
+  static String? providerActionTargetStatus(
+    String? currentStatus, {
+    JobCard? job,
+  }) {
     final current = job != null ? resolveStatus(job) : normalize(currentStatus);
     switch (current) {
       case JobStatusValue.paymentReceived:
@@ -381,7 +615,10 @@ class JobStatusMapper {
     }
   }
 
-  static String? providerActionButtonLabel(String? currentStatus, {JobCard? job}) {
+  static String? providerActionButtonLabel(
+    String? currentStatus, {
+    JobCard? job,
+  }) {
     final target = providerActionTargetStatus(currentStatus, job: job);
     if (target == null) return null;
     switch (target) {
@@ -396,9 +633,11 @@ class JobStatusMapper {
     }
   }
 
-  static String customerTimelineLabel(String stepStatus) => turkishLabel(stepStatus);
+  static String customerTimelineLabel(String stepStatus) =>
+      turkishLabel(stepStatus);
 
-  static int timelineIndex(JobCard job) => timelineIndexForStatus(job.firestoreStatus, job: job);
+  static int timelineIndex(JobCard job) =>
+      timelineIndexForStatus(job.firestoreStatus, job: job);
 
   static int timelineIndexForStatus(String? raw, {JobCard? job}) {
     final status = job != null ? resolveStatus(job) : normalize(raw);
@@ -410,7 +649,8 @@ class JobStatusMapper {
     }
     final index = customerTimelineSteps.indexOf(status);
     if (index >= 0) return index;
-    if (status == JobStatusValue.cancelled || status == JobStatusValue.expired) {
+    if (status == JobStatusValue.cancelled ||
+        status == JobStatusValue.expired) {
       return 0;
     }
     return 0;
@@ -430,8 +670,14 @@ class JobStatusMapper {
         JobStatusValue.expired,
         JobStatusValue.cancelled,
       ],
-      JobStatusValue.paymentPending: [JobStatusValue.offerAccepted, JobStatusValue.cancelled],
-      JobStatusValue.offerAccepted: [JobStatusValue.providerOnTheWay, JobStatusValue.cancelled],
+      JobStatusValue.paymentPending: [
+        JobStatusValue.offerAccepted,
+        JobStatusValue.cancelled,
+      ],
+      JobStatusValue.offerAccepted: [
+        JobStatusValue.providerOnTheWay,
+        JobStatusValue.cancelled,
+      ],
       JobStatusValue.providerOnTheWay: [JobStatusValue.workStarted],
       JobStatusValue.workStarted: [JobStatusValue.workCompleted],
       JobStatusValue.workCompleted: [JobStatusValue.otpPending],

@@ -60,7 +60,7 @@ void main() {
       expect(matchingService.canProviderMatchJob(provider, job), isFalse);
       expect(
         matchingService.explainProviderJobMismatch(provider, job),
-        contains('category mismatch'),
+        anyOf('capability_not_approved', 'wrong_category'),
       );
     });
 
@@ -73,7 +73,7 @@ void main() {
       expect(matchingService.canProviderMatchJob(provider, job), isFalse);
       expect(
         matchingService.explainProviderJobMismatch(provider, job),
-        contains('location mismatch'),
+        anyOf('outside_service_area', 'wrong_district'),
       );
     });
 

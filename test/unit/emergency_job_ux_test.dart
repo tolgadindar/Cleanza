@@ -45,8 +45,8 @@ void main() {
         EmergencyJobUx.noOffersYetText,
         'Henüz teklif gelmedi. Uygun ustalar bilgilendirildi.',
       );
-      expect(EmergencyJobUx.cancelButtonLabel, 'Talebi İptal Et');
-      expect(EmergencyJobUx.cancelDialogTitle, 'Talep iptal edilsin mi?');
+      expect(EmergencyJobUx.cancelButtonLabel, 'İşi Kapat / İptal Et');
+      expect(EmergencyJobUx.cancelDialogTitle, 'İş iptal edilsin mi?');
       expect(EmergencyJobUx.cancelDialogConfirm, 'Evet, İptal Et');
     });
 
