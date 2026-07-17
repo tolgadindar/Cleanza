@@ -11,14 +11,10 @@ import '../features/job_create/job_intake_wizard_screen.dart';
 // Acil Usta Ekranı importu
 import 'emergency_screen.dart';
 import 'emergency_job_waiting_screen.dart';
-// İşlerim Ekranı importu
-import 'my_jobs_screen.dart';
 // Profil Ekranı importu
 import 'profile_screen.dart';
 // Usta Profil Detayı
 import 'pro_profile_screen.dart';
-// Favoriler Ekranı
-import 'favorite_providers_screen.dart';
 // Mesaj Detay Ekranı
 import 'chat_detail_screen.dart';
 import 'login_screen.dart';
@@ -29,40 +25,110 @@ import '../models/user_model.dart';
 import '../models/job_card.dart';
 import '../utils/turkish_cities.dart'; // Türkiye'nin 81 ili
 import '../core/theme/app_theme.dart';
+import '../core/shell/adaptive_workspace_shell.dart';
+import '../core/shell/shell_navigation.dart';
+import '../core/shell/workspace_destinations.dart';
 import '../core/users/public_display_name.dart';
 import '../utils/feedback_utils.dart';
-import '../features/discovery/presentation/discovery_wizard_screen.dart'; // YENİ MODÜL IMPORTU
 import '../core/routing/staff_routing.dart';
+import '../core/marketplace/customer_active_flow.dart';
 import '../core/marketplace/emergency_job_ux.dart';
 import '../core/marketplace/job_status_mapper.dart';
-import '../core/payment/mock_payment_policy.dart';
 import '../core/search/customer_home_search.dart';
 import '../core/marketplace/category_availability_service.dart';
 import '../features/customer/category_availability_provider.dart';
 import '../widgets/customer/customer_home_sections.dart';
 import '../widgets/notification_bell_button.dart';
+import 'customer_active_flow_screen.dart';
+import 'customer_project_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({
+    super.key,
+    this.initialDestinationId,
+    this.openNestedOnStart,
+  });
+
+  /// Catalog destination id: home | active_job | project | messages | account
+  final String? initialDestinationId;
+
+  /// Optional nested page opened after first frame (preserves shell + back).
+  final WorkspaceNestedOpen? openNestedOnStart;
 
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  int _selectedIndex = 0; // Alt menü kontrolü
+  int _selectedIndex = 0;
+  Widget? _nestedPage;
+  String? _nestedTitle;
+  bool _startedNested = false;
+
+  List<WorkspaceDestination> get _destinations =>
+      WorkspaceDestinationCatalog.forKind(WorkspaceKind.customer);
 
   @override
   void initState() {
     super.initState();
+    final initialId = widget.initialDestinationId?.trim();
+    if (initialId != null && initialId.isNotEmpty) {
+      final idx = _destinations.indexWhere((d) => d.id == initialId);
+      if (idx >= 0) _selectedIndex = idx;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       debugPrint('CUSTOMER_HOME_VISUALS_LOADED');
-      StaffRouteGuard.redirectIfActiveStaff(
-        context,
-        ref,
-        source: 'HomeScreen',
-      );
+      StaffRouteGuard.redirectIfActiveStaff(context, ref, source: 'HomeScreen');
+      if (!_startedNested && widget.openNestedOnStart != null) {
+        _startedNested = true;
+        _openNested(widget.openNestedOnStart!);
+      }
     });
+  }
+
+  void _openNested(WorkspaceNestedOpen open) {
+    setState(() {
+      if (open.selectDestinationId != null) {
+        final idx = _destinations.indexWhere(
+          (d) => d.id == open.selectDestinationId,
+        );
+        if (idx >= 0) _selectedIndex = idx;
+      }
+      _nestedPage = open.page;
+      _nestedTitle = open.title;
+    });
+  }
+
+  void _clearNested() {
+    setState(() {
+      _nestedPage = null;
+      _nestedTitle = null;
+    });
+  }
+
+  Future<void> _onItemTapped(int index) async {
+    if (_nestedPage != null) {
+      _clearNested();
+    }
+    setState(() => _selectedIndex = index);
+  }
+
+  bool get _isDetailDestination {
+    if (_nestedPage != null) return true;
+    final dest =
+        _destinations[_selectedIndex.clamp(0, _destinations.length - 1)];
+    // Aktif İşim / Projem are primary destinations but behave as detail surfaces
+    // (project-focused) — show back to Ana Sayfa while keeping customer nav.
+    return dest.id == 'active_job' || dest.id == 'project';
+  }
+
+  void _onShellBack() {
+    if (_nestedPage != null) {
+      _clearNested();
+      return;
+    }
+    final homeIdx = _destinations.indexWhere((d) => d.id == 'home');
+    setState(() => _selectedIndex = homeIdx >= 0 ? homeIdx : 0);
   }
 
   // --- BİLDİRİM STATE DEĞİŞKENİ ---
@@ -110,6 +176,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         return Icons.ac_unit_outlined;
       case 'grass_outlined':
         return Icons.grass_outlined;
+      case 'bug_report_outlined':
+        return Icons.bug_report_outlined;
+      case 'event_repeat_outlined':
+        return Icons.event_repeat_outlined;
       case 'carpenter_outlined':
         return Icons.handyman_outlined; // Fallback to handyman
       default:
@@ -126,152 +196,102 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (n.contains('boya')) return 'format_paint_outlined';
     if (n.contains('montaj')) return 'handyman_outlined';
     if (n.contains('tadilat')) return 'construction_outlined';
-    if (n.contains('nakliye') || n.contains('tasima')) return 'local_shipping_outlined';
+    if (n.contains('nakliye') || n.contains('tasima'))
+      return 'local_shipping_outlined';
     if (n.contains('pencere')) return 'window_outlined';
     if (n.contains('beyaz')) return 'kitchen_outlined';
     if (n.contains('klima')) return 'ac_unit_outlined';
     if (n.contains('peyzaj') || n.contains('bahce')) return 'grass_outlined';
-    if (n.contains('kapı') || n.contains('kapi') || n.contains('pencere')) return 'window_outlined';
+    if (n.contains('ilaç') ||
+        n.contains('ilac') ||
+        n.contains('haşere') ||
+        n.contains('hasere') ||
+        n.contains('pest')) {
+      return 'bug_report_outlined';
+    }
+    if (n.contains('periyodik') || n.contains('bakım') || n.contains('bakim')) {
+      return 'event_repeat_outlined';
+    }
+    if (n.contains('kapı') || n.contains('kapi') || n.contains('pencere'))
+      return 'window_outlined';
     return 'category_outlined';
   }
 
   void _runFilter(String enteredKeyword) {
     debugPrint('CUSTOMER_HOME_SEARCH_STARTED query=$enteredKeyword');
-    debugPrint('SEARCH_QUERY_UPDATED source=customer_home query=$enteredKeyword');
+    debugPrint(
+      'SEARCH_QUERY_UPDATED source=customer_home query=$enteredKeyword',
+    );
     setState(() {
       _searchKeyword = enteredKeyword;
     });
   }
 
-  // Navbar tıklama fonksiyonu
-  void _onItemTapped(int index) {
-    setState(() {
-      _selectedIndex = index;
-    });
-  }
-
-  // Bottom Navigation Items (okunmamış mesaj sayısı ile)
-  List<BottomNavigationBarItem> _buildBottomNavItems(WidgetRef ref) {
-    final currentUser = FirebaseAuth.instance.currentUser;
-    int unreadCount = 0;
-    int pendingPaymentCount = 0;
-
-    if (currentUser != null) {
-      final unreadCountAsync = ref.watch(
-        unreadMessageCountProvider(currentUser.uid),
-      );
-      unreadCount = unreadCountAsync.value ?? 0;
-
-      final jobsAsync = ref.watch(customerJobsProvider(currentUser.uid));
-      pendingPaymentCount = jobsAsync.when(
-        data: (jobs) => jobs.where((job) {
-          final status = JobStatusMapper.normalize(job.firestoreStatus);
-          return status == JobStatusValue.paymentPending &&
-              (job.paymentStatus == PaymentStatus.pending ||
-                  job.paymentStatus == PaymentStatus.odemeAlinmadi);
-        }).length,
-        loading: () => 0,
-        error: (_, __) => 0,
-      );
-    }
-
-    return [
-      const BottomNavigationBarItem(
-        icon: Icon(Icons.home_rounded),
-        label: 'Ana Sayfa',
-      ),
-      BottomNavigationBarItem(
-        icon: pendingPaymentCount > 0
-            ? Badge(
-                isLabelVisible: true,
-                label: Text(pendingPaymentCount.toString()),
-                backgroundColor: AppTheme.accentMustard,
-                child: const Icon(Icons.calendar_month_rounded),
-              )
-            : const Icon(Icons.calendar_month_rounded),
-        label: 'İşlerim',
-      ),
-      const BottomNavigationBarItem(
-        icon: Icon(Icons.favorite_rounded),
-        label: 'Favori Ustalar',
-      ),
-      BottomNavigationBarItem(
-        icon: unreadCount > 0
-            ? Badge(
-                isLabelVisible: true,
-                label: Text(unreadCount.toString()),
-                backgroundColor: Colors.red.shade400,
-                child: const Icon(Icons.chat_bubble_outline_rounded),
-              )
-            : const Icon(Icons.chat_bubble_outline_rounded),
-        activeIcon: unreadCount > 0
-            ? Badge(
-                isLabelVisible: true,
-                label: Text(unreadCount.toString()),
-                backgroundColor: Colors.red.shade400,
-                child: const Icon(Icons.chat_bubble_rounded),
-              )
-            : const Icon(Icons.chat_bubble_rounded),
-        label: 'Mesajlar',
-      ),
-      const BottomNavigationBarItem(
-        icon: Icon(Icons.person_rounded),
-        label: 'Profil',
-      ),
-    ];
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppTheme.backgroundOlive,
-
-      // BODY
-      body: _buildBodyContent(ref),
-
-      // ALT MENÜ (5 SEKMELİ)
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: AppTheme.surfaceOlive,
-          border: Border(top: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.3))),
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _selectedIndex,
-          onTap: _onItemTapped, // Güncellenen fonksiyon
-          backgroundColor: AppTheme.surfaceOlive,
-          elevation: 0,
-          selectedItemColor: AppTheme.accentMustard,
-          unselectedItemColor: AppTheme.textCream.withOpacity(0.65),
-          type: BottomNavigationBarType.fixed,
-          selectedLabelStyle: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-          ),
-          unselectedLabelStyle: const TextStyle(fontSize: 11),
-          items: _buildBottomNavItems(ref),
-        ),
-      ),
-    );
-  }
-
   // --- SAYFA YÖNETİCİSİ ---
   Widget _buildBodyContent(WidgetRef ref) {
-    switch (_selectedIndex) {
-      case 0:
+    if (_nestedPage != null) return _nestedPage!;
+    final dest =
+        _destinations[_selectedIndex.clamp(0, _destinations.length - 1)];
+    switch (dest.id) {
+      case 'home':
         return _buildHomeContent(ref);
-      case 1:
-        return const MyJobsScreen();
-      case 2:
-        return const FavoriteProvidersScreen();
-      case 3:
+      case 'active_job':
+        return Navigator(
+          key: const ValueKey('customer_active_job_nav'),
+          onGenerateRoute: (_) => MaterialPageRoute<void>(
+            builder: (_) => const CustomerActiveFlowScreen(embedded: true),
+          ),
+        );
+      case 'project':
+        return const CustomerProjectScreen(embedded: true);
+      case 'messages':
         return const ChatListScreen();
-      case 4:
+      case 'account':
         return const ProfileScreen();
       default:
         return _buildHomeContent(ref);
     }
   }
 
+  String _titleForSelected() {
+    if ((_nestedTitle ?? '').trim().isNotEmpty) return _nestedTitle!;
+    final dest =
+        _destinations[_selectedIndex.clamp(0, _destinations.length - 1)];
+    return dest.label;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final destinations = _destinations;
+    final safeIndex = _selectedIndex.clamp(0, destinations.length - 1);
+
+    return WorkspaceShellScope(
+      workspace: WorkspaceKind.customer,
+      hasNested: _nestedPage != null,
+      openNested: _openNested,
+      clearNested: _clearNested,
+      child: AdaptiveWorkspaceShell(
+        workspace: WorkspaceKind.customer,
+        destinations: destinations,
+        selectedIndex: safeIndex,
+        onDestinationSelected: (i) {
+          _onItemTapped(i);
+        },
+        title: _titleForSelected(),
+        showBack: _isDetailDestination,
+        canPopNested: _isDetailDestination,
+        onBack: _onShellBack,
+        actions: const [NotificationBellButton()],
+        onOpenAccount: () {
+          final accountIdx = destinations.indexWhere((d) => d.id == 'account');
+          if (accountIdx >= 0) _onItemTapped(accountIdx);
+        },
+        body: _buildBodyContent(ref),
+      ),
+    );
+  }
+
+  // --- ANA SAYFA İÇERİĞİ ---
   // --- ANA SAYFA İÇERİĞİ ---
   Widget _buildHomeContent(WidgetRef ref) {
     final categoriesAsync = ref.watch(categoriesProvider);
@@ -328,7 +348,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           color: Colors.white.withOpacity(0.2),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.payment, color: Colors.white, size: 20),
+                        child: const Icon(
+                          Icons.payment,
+                          color: Colors.white,
+                          size: 20,
+                        ),
                       ),
                       SizedBox(width: 12.w),
                       Expanded(
@@ -353,7 +377,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ],
                         ),
                       ),
-                      const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 16),
+                      const Icon(
+                        Icons.arrow_forward_ios,
+                        color: Colors.white,
+                        size: 16,
+                      ),
                     ],
                   ),
                 ),
@@ -368,18 +396,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               _buildCampaignBanner(),
               SizedBox(height: 24.h),
 
-
-
               _buildActiveEmergencyRequests(ref),
               SizedBox(height: 16.h),
               _buildEmergencyCard(),
               SizedBox(height: 32.h),
               categoriesAsync.when(
                 data: (categories) {
-                  final sourceCategories =
-                      categories.isEmpty ? getDefaultCategories() : categories;
-                  final availabilityAsync = ref.watch(customerCategoryAvailabilityProvider);
-                  final availabilityMap = availabilityAsync.valueOrNull ?? const {};
+                  final sourceCategories = categories.isEmpty
+                      ? getDefaultCategories()
+                      : categories;
+                  final availabilityAsync = ref.watch(
+                    customerCategoryAvailabilityProvider,
+                  );
+                  final availabilityMap =
+                      availabilityAsync.valueOrNull ?? const {};
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -387,8 +417,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         categories: sourceCategories,
                         iconResolver: _getIconFromString,
                         availabilityMap: availabilityMap,
-                        availabilityService: ref.read(categoryAvailabilityServiceProvider),
-                        onCategoryTap: (category) => _openCategory(category, ref),
+                        availabilityService: ref.read(
+                          categoryAvailabilityServiceProvider,
+                        ),
+                        onCategoryTap: (category) =>
+                            _openCategory(category, ref),
                       ),
                       SizedBox(height: 28.h),
                       CustomerHomeSections.howItWorks(),
@@ -407,7 +440,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       _buildCategoryGrid(
                         sourceCategories,
                         availabilityMap: availabilityMap,
-                        availabilityService: ref.read(categoryAvailabilityServiceProvider),
+                        availabilityService: ref.read(
+                          categoryAvailabilityServiceProvider,
+                        ),
                       ),
                     ],
                   );
@@ -415,12 +450,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 loading: () => _buildCategoryGrid(
                   getDefaultCategories(),
                   availabilityMap: const {},
-                  availabilityService: ref.read(categoryAvailabilityServiceProvider),
+                  availabilityService: ref.read(
+                    categoryAvailabilityServiceProvider,
+                  ),
                 ),
                 error: (err, stack) => _buildCategoryGrid(
                   getDefaultCategories(),
                   availabilityMap: const {},
-                  availabilityService: ref.read(categoryAvailabilityServiceProvider),
+                  availabilityService: ref.read(
+                    categoryAvailabilityServiceProvider,
+                  ),
                 ),
               ),
             ] else ...[
@@ -428,19 +467,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               categoriesAsync.when(
                 data: (categories) {
                   try {
-                    final searchFilter = CustomerHomeSearchFilter(_searchKeyword);
-                    final sourceCategories =
-                        categories.isEmpty ? getDefaultCategories() : categories;
-                    final filteredCategories = searchFilter.filterCategories(sourceCategories);
+                    final searchFilter = CustomerHomeSearchFilter(
+                      _searchKeyword,
+                    );
+                    final sourceCategories = categories.isEmpty
+                        ? getDefaultCategories()
+                        : categories;
+                    final filteredCategories = searchFilter.filterCategories(
+                      sourceCategories,
+                    );
                     final availabilityMap =
-                        ref.watch(customerCategoryAvailabilityProvider).valueOrNull ?? const {};
+                        ref
+                            .watch(customerCategoryAvailabilityProvider)
+                            .valueOrNull ??
+                        const {};
 
                     return allProvidersAsync.when(
                       data: (providers) {
-                        final filteredProviders = searchFilter.filterProviders(providers);
+                        final filteredProviders = searchFilter.filterProviders(
+                          providers,
+                        );
 
-                        if (filteredCategories.isEmpty && filteredProviders.isEmpty) {
-                          debugPrint('CUSTOMER_HOME_SEARCH_EMPTY query=$_searchKeyword');
+                        if (filteredCategories.isEmpty &&
+                            filteredProviders.isEmpty) {
+                          debugPrint(
+                            'CUSTOMER_HOME_SEARCH_EMPTY query=$_searchKeyword',
+                          );
                           return _buildEmptyState();
                         }
 
@@ -464,7 +516,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               _buildCategoryGrid(
                                 filteredCategories,
                                 availabilityMap: availabilityMap,
-                                availabilityService: ref.read(categoryAvailabilityServiceProvider),
+                                availabilityService: ref.read(
+                                  categoryAvailabilityServiceProvider,
+                                ),
                               ),
                               SizedBox(height: 30.h),
                             ],
@@ -484,8 +538,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 itemCount: filteredProviders.length,
                                 itemBuilder: (context, index) =>
                                     _buildProviderCardFromModel(
-                                  filteredProviders[index],
-                                ),
+                                      filteredProviders[index],
+                                    ),
                               ),
                             ],
                           ],
@@ -495,17 +549,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: Padding(
                           padding: EdgeInsets.all(20.w),
                           child: CircularProgressIndicator(
-                            valueColor: AlwaysStoppedAnimation<Color>(AppTheme.accentMustard),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              AppTheme.accentMustard,
+                            ),
                           ),
                         ),
                       ),
                       error: (err, stack) {
-                        debugPrint('CUSTOMER_HOME_SEARCH_ERROR query=$_searchKeyword error=$err');
+                        debugPrint(
+                          'CUSTOMER_HOME_SEARCH_ERROR query=$_searchKeyword error=$err',
+                        );
                         return _buildEmptyState();
                       },
                     );
                   } catch (error) {
-                    debugPrint('CUSTOMER_HOME_SEARCH_ERROR query=$_searchKeyword error=$error');
+                    debugPrint(
+                      'CUSTOMER_HOME_SEARCH_ERROR query=$_searchKeyword error=$error',
+                    );
                     return _buildEmptyState();
                   }
                 },
@@ -516,7 +576,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
                 error: (err, stack) {
-                  debugPrint('CUSTOMER_HOME_SEARCH_ERROR query=$_searchKeyword error=$err');
+                  debugPrint(
+                    'CUSTOMER_HOME_SEARCH_ERROR query=$_searchKeyword error=$err',
+                  );
                   return _buildEmptyState();
                 },
               ),
@@ -568,9 +630,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               );
                             },
                             errorBuilder: (context, error, stackTrace) =>
-                                const Icon(Icons.person, color: AppTheme.textCream, size: 30),
+                                const Icon(
+                                  Icons.person,
+                                  color: AppTheme.textCream,
+                                  size: 30,
+                                ),
                           )
-                        : const Icon(Icons.person, color: AppTheme.textCream, size: 30),
+                        : const Icon(
+                            Icons.person,
+                            color: AppTheme.textCream,
+                            size: 30,
+                          ),
                   ),
                 ),
               ),
@@ -585,49 +655,51 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                  currentUserAsync.when(
-                    data: (user) {
-                      final authUser = FirebaseAuth.instance.currentUser;
-                      final name = (user?.displayName?.isNotEmpty == true
-                              ? user!.displayName!
-                              : (authUser?.displayName?.isNotEmpty == true
-                                  ? authUser!.displayName!
-                                  : (authUser?.email ?? "Kullanıcı")))
-                          .split(' ')
-                          .first;
-                      return Text(
-                        "Merhaba, $name 👋",
-                        style: TextStyle(
-                          color: AppTheme.textCream.withOpacity(0.7),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
+                      currentUserAsync.when(
+                        data: (user) {
+                          final authUser = FirebaseAuth.instance.currentUser;
+                          final name =
+                              (user?.displayName?.isNotEmpty == true
+                                      ? user!.displayName!
+                                      : (authUser?.displayName?.isNotEmpty ==
+                                                true
+                                            ? authUser!.displayName!
+                                            : (authUser?.email ?? "Kullanıcı")))
+                                  .split(' ')
+                                  .first;
+                          return Text(
+                            "Merhaba, $name 👋",
+                            style: TextStyle(
+                              color: AppTheme.textCream.withOpacity(0.7),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          );
+                        },
+                        loading: () => Text(
+                          "Merhaba 👋",
+                          style: TextStyle(
+                            color: AppTheme.textCream.withOpacity(0.6),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      );
-                    },
-                    loading: () => Text(
-                      "Merhaba 👋",
-                      style: TextStyle(
-                        color: AppTheme.textCream.withOpacity(0.6),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
+                        error: (_, __) => Text(
+                          "Merhaba 👋",
+                          style: TextStyle(
+                            color: AppTheme.textCream.withOpacity(0.6),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       ),
-                    ),
-                    error: (_, __) => Text(
-                      "Merhaba 👋",
-                      style: TextStyle(
-                        color: AppTheme.textCream.withOpacity(0.6),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
                       SizedBox(height: 4.h),
                       currentUserAsync.when(
                         data: (user) {
                           final location =
                               user?.district != null && user?.city != null
-                                  ? "${user!.district}, ${user.city}"
-                                  : (user?.city ?? "Konum: İl/İlçe seçin");
+                              ? "${user!.district}, ${user.city}"
+                              : (user?.city ?? "Konum: İl/İlçe seçin");
                           return Row(
                             children: [
                               Icon(
@@ -734,13 +806,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onChanged: (value) => _runFilter(value),
         decoration: InputDecoration(
           hintText: 'Hizmet veya usta ara...',
-          hintStyle: TextStyle(color: AppTheme.textCream.withOpacity(0.6), fontSize: 14),
-          prefixIcon: Icon(Icons.search_rounded, color: AppTheme.textCream.withOpacity(0.7)),
-          border: InputBorder.none,
-          contentPadding: EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 16,
+          hintStyle: TextStyle(
+            color: AppTheme.textCream.withOpacity(0.6),
+            fontSize: 14,
           ),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            color: AppTheme.textCream.withOpacity(0.7),
+          ),
+          border: InputBorder.none,
+          contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           suffixIcon: _searchController.text.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.clear),
@@ -768,7 +843,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         decoration: BoxDecoration(
           color: AppTheme.surfaceOlive,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.accentMustard.withOpacity(0.6), width: 1.2),
+          border: Border.all(
+            color: AppTheme.accentMustard.withOpacity(0.6),
+            width: 1.2,
+          ),
           boxShadow: [
             BoxShadow(
               color: AppTheme.accentMustard.withOpacity(0.22),
@@ -784,10 +862,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
+                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: AppTheme.accentMustard,
                       borderRadius: BorderRadius.circular(20),
@@ -813,10 +888,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                   SizedBox(height: 10.h),
                   Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 6,
-                    ),
+                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                     decoration: BoxDecoration(
                       color: AppTheme.accentMustard,
                       borderRadius: BorderRadius.circular(10),
@@ -851,8 +923,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final jobsAsync = ref.watch(customerJobsProvider(currentUser.uid));
     return jobsAsync.when(
       data: (jobs) {
-        final activeEmergency =
-            jobs.where(EmergencyJobUx.isActiveEmergencyJob).toList();
+        final activeEmergency = jobs
+            .where(EmergencyJobUx.isActiveEmergencyJob)
+            .toList();
         if (activeEmergency.isEmpty) return const SizedBox.shrink();
 
         return Column(
@@ -873,11 +946,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _buildEmergencyCard() {
     return InkWell(
       onTap: () {
-        final user = ref.read(currentUserProvider).value ?? FirebaseAuth.instance.currentUser;
+        final user =
+            ref.read(currentUserProvider).value ??
+            FirebaseAuth.instance.currentUser;
         if (user == null) {
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const LoginScreen(userType: 'customer')),
+            MaterialPageRoute(
+              builder: (_) => const LoginScreen(userType: 'customer'),
+            ),
           );
           return;
         }
@@ -893,7 +970,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         decoration: BoxDecoration(
           color: AppTheme.surfaceOlive,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppTheme.accentMustard.withOpacity(0.8), width: 1.2),
+          border: Border.all(
+            color: AppTheme.accentMustard.withOpacity(0.8),
+            width: 1.2,
+          ),
           boxShadow: [
             BoxShadow(
               color: AppTheme.backgroundOlive.withOpacity(0.28),
@@ -910,7 +990,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 color: AppTheme.surfaceOlive,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.flash_on_rounded, color: AppTheme.accentMustard, size: 28),
+              child: const Icon(
+                Icons.flash_on_rounded,
+                color: AppTheme.accentMustard,
+                size: 28,
+              ),
             ),
             SizedBox(width: 16.w),
             Expanded(
@@ -928,7 +1012,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   SizedBox(height: 4.h),
                   Text(
                     'Ortalama 3 saatte kapında',
-                    style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.75), fontSize: 13),
+                    style: TextStyle(
+                      color: AppTheme.textCream.withValues(alpha: 0.75),
+                      fontSize: 13,
+                    ),
                   ),
                 ],
               ),
@@ -944,12 +1031,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Future<void> _openCategory(Map<String, dynamic> category, WidgetRef ref) async {
+  Future<void> _openCategory(
+    Map<String, dynamic> category,
+    WidgetRef ref,
+  ) async {
     try {
       final user = ref.read(currentUserModelProvider).value;
+      if (CustomerActiveFlow.hasActiveFlow(user)) {
+        if (!mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: AppTheme.surfaceOlive,
+            title: const Text(
+              'Devam Eden İş',
+              style: TextStyle(color: AppTheme.textCream),
+            ),
+            content: const Text(
+              CustomerActiveFlow.activeFlowBlockedMessage,
+              style: TextStyle(color: AppTheme.textCream, height: 1.4),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Kapat'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  setState(() => _selectedIndex = 0);
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.accentMustard,
+                  foregroundColor: AppTheme.backgroundOlive,
+                ),
+                child: const Text('Devam Eden İşe Git'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
       final city = user?.city?.trim();
       final district = user?.district?.trim();
-      if (city == null || city.length < 2 || district == null || district.length < 2) {
+      if (city == null ||
+          city.length < 2 ||
+          district == null ||
+          district.length < 2) {
         showThemedSnackBar(
           context,
           CategoryAvailabilityInfo.locationMissingMessage,
@@ -959,7 +1087,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         return;
       }
 
-      final availability = await ref.read(categoryAvailabilityServiceProvider).checkCategoryAvailability(
+      final availability = await ref
+          .read(categoryAvailabilityServiceProvider)
+          .checkCategoryAvailability(
             categoryName: category['name']?.toString() ?? '',
             categoryId: category['id']?.toString(),
             categoryMetadata: category,
@@ -971,11 +1101,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         debugPrint(
           'CUSTOMER_CATEGORY_BLOCKED category=${category['name']} city=$city district=$district',
         );
-        debugPrint('CUSTOMER_JOB_FORM_ENTRY_BLOCKED category=${category['name']}');
+        debugPrint(
+          'CUSTOMER_JOB_FORM_ENTRY_BLOCKED category=${category['name']}',
+        );
         if (!mounted) return;
         showThemedSnackBar(
           context,
-          availability.message ?? CategoryAvailabilityInfo.normalUnavailableMessage,
+          availability.message ??
+              CategoryAvailabilityInfo.normalUnavailableMessage,
           type: FeedbackType.error,
         );
         ref.invalidate(customerCategoryAvailabilityProvider);
@@ -1025,10 +1158,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
       itemBuilder: (context, index) {
         final cat = list[index];
-        final iconName = cat['icon']?.toString() ?? _getIconNameForCategory(cat['name']?.toString() ?? '');
+        final iconName =
+            cat['icon']?.toString() ??
+            _getIconNameForCategory(cat['name']?.toString() ?? '');
         final iconData = _getIconFromString(iconName);
-        final availability = availabilityService.lookupAvailability(availabilityMap, cat);
-        final isDisabled = !availability.available &&
+        final availability = availabilityService.lookupAvailability(
+          availabilityMap,
+          cat,
+        );
+        final isDisabled =
+            !availability.available &&
             availability.badge != CategoryAvailabilityBadge.locationMissing;
 
         return InkWell(
@@ -1046,73 +1185,77 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: Opacity(
             opacity: isDisabled ? 0.55 : 1,
             child: Container(
-            decoration: BoxDecoration(
-              color: AppTheme.surfaceOlive,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.2)),
-              boxShadow: [
-                BoxShadow(
-                  color: AppTheme.backgroundOlive.withOpacity(0.18),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceOlive,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: AppTheme.secondaryGrey.withOpacity(0.2),
                 ),
-              ],
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  height: 48,
-                  width: 48,
-                  decoration: BoxDecoration(
-                    color: AppTheme.accentMustard.withOpacity(0.16),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppTheme.accentMustard.withOpacity(0.35),
-                      width: 1,
-                    ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppTheme.backgroundOlive.withOpacity(0.18),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
                   ),
-                  child: Icon(
-                    iconData,
-                    color: AppTheme.textCream,
-                    size: 24,
-                  ),
-                ),
-                SizedBox(height: 8.h),
-                if (availability.badge != CategoryAvailabilityBadge.locationMissing)
+                ],
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    height: 48,
+                    width: 48,
                     decoration: BoxDecoration(
-                      color: _badgeColor(availability.badge).withOpacity(0.18),
-                      borderRadius: BorderRadius.circular(999),
+                      color: AppTheme.accentMustard.withOpacity(0.16),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppTheme.accentMustard.withOpacity(0.35),
+                        width: 1,
+                      ),
                     ),
+                    child: Icon(iconData, color: AppTheme.textCream, size: 24),
+                  ),
+                  SizedBox(height: 8.h),
+                  if (availability.badge !=
+                      CategoryAvailabilityBadge.locationMissing)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _badgeColor(
+                          availability.badge,
+                        ).withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        availability.badgeLabel,
+                        style: TextStyle(
+                          color: _badgeColor(availability.badge),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  SizedBox(height: 6.h),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4),
                     child: Text(
-                      availability.badgeLabel,
+                      cat['name']?.toString() ?? '',
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: _badgeColor(availability.badge),
-                        fontSize: 10,
+                        color: AppTheme.textCream.withOpacity(0.9),
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                SizedBox(height: 6.h),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    cat['name']?.toString() ?? '',
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppTheme.textCream.withOpacity(0.9),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           ),
         );
       },
@@ -1150,16 +1293,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           backgroundColor: AppTheme.accentMustard.withOpacity(0.2),
           child: Text(
             displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U',
-            style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              color: AppTheme.textCream,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
         title: Text(
           displayName,
-          style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textCream),
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: AppTheme.textCream,
+          ),
         ),
         subtitle: Text(
           profession,
-          style: TextStyle(color: AppTheme.textCream.withOpacity(0.7), fontSize: 12),
+          style: TextStyle(
+            color: AppTheme.textCream.withOpacity(0.7),
+            fontSize: 12,
+          ),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1168,7 +1320,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             SizedBox(width: 4.w),
             Text(
               rating.toStringAsFixed(1),
-              style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textCream),
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textCream,
+              ),
             ),
           ],
         ),
@@ -1200,7 +1355,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             Text(
               "Sonuç bulunamadı. Farklı bir hizmet veya konum deneyin.",
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppTheme.textCream.withOpacity(0.8), fontSize: 16),
+              style: TextStyle(
+                color: AppTheme.textCream.withOpacity(0.8),
+                fontSize: 16,
+              ),
             ),
           ],
         ),
@@ -1242,7 +1400,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   children: [
                     const Text(
                       "Konum Seç",
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppTheme.textCream),
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textCream,
+                      ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close, color: AppTheme.textCream),
@@ -1253,14 +1415,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 SizedBox(height: 16.h),
 
                 // Kayıtlı Adres Kartı
-                if (savedAddress.isNotEmpty || (currentCity.isNotEmpty && currentDistrict.isNotEmpty))
+                if (savedAddress.isNotEmpty ||
+                    (currentCity.isNotEmpty && currentDistrict.isNotEmpty))
                   Container(
                     width: double.infinity,
                     padding: EdgeInsets.all(16.w),
                     decoration: BoxDecoration(
                       color: kNavyBlue,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppTheme.accentMustard, width: 1.5),
+                      border: Border.all(
+                        color: AppTheme.accentMustard,
+                        width: 1.5,
+                      ),
                     ),
                     child: Row(
                       children: [
@@ -1270,7 +1436,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             color: AppTheme.accentMustard.withOpacity(0.2),
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(Icons.home_rounded, color: AppTheme.accentMustard, size: 24),
+                          child: Icon(
+                            Icons.home_rounded,
+                            color: AppTheme.accentMustard,
+                            size: 24,
+                          ),
                         ),
                         SizedBox(width: 12.w),
                         Expanded(
@@ -1287,8 +1457,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ),
                               SizedBox(height: 4.h),
                               Text(
-                                savedAddress.isNotEmpty 
-                                    ? savedAddress 
+                                savedAddress.isNotEmpty
+                                    ? savedAddress
                                     : "$currentDistrict, $currentCity",
                                 style: TextStyle(
                                   color: AppTheme.textCream.withOpacity(0.8),
@@ -1300,7 +1470,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ],
                           ),
                         ),
-                        Icon(Icons.check_circle, color: AppTheme.accentMustard, size: 24),
+                        Icon(
+                          Icons.check_circle,
+                          color: AppTheme.accentMustard,
+                          size: 24,
+                        ),
                       ],
                     ),
                   ),
@@ -1316,7 +1490,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     Future.delayed(const Duration(milliseconds: 300), () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => const AddressScreen()),
+                        MaterialPageRoute(
+                          builder: (_) => const AddressScreen(),
+                        ),
                       );
                     });
                   },
@@ -1327,7 +1503,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     decoration: BoxDecoration(
                       color: AppTheme.surfaceOlive,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.4)),
+                      border: Border.all(
+                        color: AppTheme.secondaryGrey.withOpacity(0.4),
+                      ),
                     ),
                     child: Row(
                       children: [
@@ -1337,7 +1515,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             color: AppTheme.secondaryGrey.withOpacity(0.2),
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(Icons.add_location_alt_outlined, color: AppTheme.textCream, size: 24),
+                          child: Icon(
+                            Icons.add_location_alt_outlined,
+                            color: AppTheme.textCream,
+                            size: 24,
+                          ),
                         ),
                         SizedBox(width: 12.w),
                         Expanded(
@@ -1350,7 +1532,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ),
                           ),
                         ),
-                        Icon(Icons.arrow_forward_ios, color: AppTheme.textCream.withOpacity(0.5), size: 16),
+                        Icon(
+                          Icons.arrow_forward_ios,
+                          color: AppTheme.textCream.withOpacity(0.5),
+                          size: 16,
+                        ),
                       ],
                     ),
                   ),
@@ -1371,7 +1557,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     decoration: BoxDecoration(
                       color: AppTheme.surfaceOlive,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.4)),
+                      border: Border.all(
+                        color: AppTheme.secondaryGrey.withOpacity(0.4),
+                      ),
                     ),
                     child: Row(
                       children: [
@@ -1381,7 +1569,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             color: AppTheme.secondaryGrey.withOpacity(0.2),
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(Icons.location_city_outlined, color: AppTheme.textCream, size: 24),
+                          child: Icon(
+                            Icons.location_city_outlined,
+                            color: AppTheme.textCream,
+                            size: 24,
+                          ),
                         ),
                         SizedBox(width: 12.w),
                         Expanded(
@@ -1394,7 +1586,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ),
                           ),
                         ),
-                        Icon(Icons.arrow_forward_ios, color: AppTheme.textCream.withOpacity(0.5), size: 16),
+                        Icon(
+                          Icons.arrow_forward_ios,
+                          color: AppTheme.textCream.withOpacity(0.5),
+                          size: 16,
+                        ),
                       ],
                     ),
                   ),
@@ -1438,12 +1634,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             final currentDistrict = location.district ?? '';
 
             final cities = TurkishCities.allCities;
-            final districtsForSelectedCity = TurkishCities.districtsForCity(currentCity);
+            final districtsForSelectedCity = TurkishCities.districtsForCity(
+              currentCity,
+            );
 
             String selectedCity = currentCity;
             String selectedDistrict = currentDistrict.isNotEmpty
                 ? currentDistrict
-                : (districtsForSelectedCity.isNotEmpty ? districtsForSelectedCity.first : '');
+                : (districtsForSelectedCity.isNotEmpty
+                      ? districtsForSelectedCity.first
+                      : '');
 
             return StatefulBuilder(
               builder: (context, setModalState) {
@@ -1456,10 +1656,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       children: [
                         const Text(
                           "İl / İlçe Seç",
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppTheme.textCream),
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textCream,
+                          ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close, color: AppTheme.textCream),
+                          icon: const Icon(
+                            Icons.close,
+                            color: AppTheme.textCream,
+                          ),
                           onPressed: () => Navigator.pop(context),
                         ),
                       ],
@@ -1469,7 +1676,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     // Şehir Seçimi
                     const Text(
                       "Şehir",
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textCream),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textCream,
+                      ),
                     ),
                     SizedBox(height: 8.h),
                     SizedBox(
@@ -1483,25 +1694,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             onTap: () {
                               setModalState(() {
                                 selectedCity = city;
-                                final districts = TurkishCities.districtsForCity(city);
-                                selectedDistrict = districts.isNotEmpty ? districts.first : '';
+                                final districts =
+                                    TurkishCities.districtsForCity(city);
+                                selectedDistrict = districts.isNotEmpty
+                                    ? districts.first
+                                    : '';
                               });
                             },
                             child: Container(
-                              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
                               margin: const EdgeInsets.only(bottom: 4),
                               decoration: BoxDecoration(
-                                color: isSelected ? kNavyBlue : Colors.transparent,
+                                color: isSelected
+                                    ? kNavyBlue
+                                    : Colors.transparent,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: isSelected ? kNavyBlue : AppTheme.secondaryGrey.withOpacity(0.3),
+                                  color: isSelected
+                                      ? kNavyBlue
+                                      : AppTheme.secondaryGrey.withOpacity(0.3),
                                 ),
                               ),
                               child: Text(
                                 city,
                                 style: TextStyle(
                                   color: AppTheme.textCream,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
                                 ),
                               ),
                             ),
@@ -1515,15 +1738,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     // İlçe Seçimi
                     const Text(
                       "İlçe",
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textCream),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textCream,
+                      ),
                     ),
                     SizedBox(height: 8.h),
                     SizedBox(
                       height: 150,
                       child: ListView.builder(
-                        itemCount: TurkishCities.districtsForCity(selectedCity).length,
+                        itemCount: TurkishCities.districtsForCity(
+                          selectedCity,
+                        ).length,
                         itemBuilder: (context, index) {
-                          final district = TurkishCities.districtsForCity(selectedCity)[index];
+                          final district = TurkishCities.districtsForCity(
+                            selectedCity,
+                          )[index];
                           final isSelected = district == selectedDistrict;
                           return InkWell(
                             onTap: () {
@@ -1532,20 +1763,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               });
                             },
                             child: Container(
-                              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
                               margin: const EdgeInsets.only(bottom: 4),
                               decoration: BoxDecoration(
-                                color: isSelected ? kNavyBlue : Colors.transparent,
+                                color: isSelected
+                                    ? kNavyBlue
+                                    : Colors.transparent,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: isSelected ? kNavyBlue : AppTheme.secondaryGrey.withOpacity(0.3),
+                                  color: isSelected
+                                      ? kNavyBlue
+                                      : AppTheme.secondaryGrey.withOpacity(0.3),
                                 ),
                               ),
                               child: Text(
                                 district,
                                 style: TextStyle(
                                   color: AppTheme.textCream,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
                                 ),
                               ),
                             ),
@@ -1562,7 +1802,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       child: ElevatedButton(
                         onPressed: () async {
                           try {
-                            final firestoreService = ref.read(firestoreServiceProvider);
+                            final firestoreService = ref.read(
+                              firestoreServiceProvider,
+                            );
                             if (user != null) {
                               final updatedUser = user.copyWith(
                                 city: selectedCity,
@@ -1571,27 +1813,43 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               );
                               await firestoreService.updateUser(updatedUser);
                               ref.invalidate(currentUserModelProvider);
-                              ref.invalidate(customerCategoryAvailabilityProvider);
+                              ref.invalidate(
+                                customerCategoryAvailabilityProvider,
+                              );
 
                               if (context.mounted) {
                                 Navigator.pop(context);
-                                showThemedSnackBar(context, "Konum güncellendi!", type: FeedbackType.success);
+                                showThemedSnackBar(
+                                  context,
+                                  "Konum güncellendi!",
+                                  type: FeedbackType.success,
+                                );
                               }
                             }
                           } catch (e) {
                             if (context.mounted) {
-                              showThemedSnackBar(context, "Hata: ${e.toString()}", type: FeedbackType.error);
+                              showThemedSnackBar(
+                                context,
+                                "Hata: ${e.toString()}",
+                                type: FeedbackType.error,
+                              );
                             }
                           }
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.accentMustard,
                           padding: EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                         child: const Text(
                           "Konumu Kaydet",
-                          style: TextStyle(color: AppTheme.backgroundOlive, fontSize: 16, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            color: AppTheme.backgroundOlive,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
@@ -1604,7 +1862,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
     );
   }
-
 
   void _showMultiAddressPicker(WidgetRef ref) {
     final currentUserAsync = ref.read(currentUserModelProvider.future);
@@ -1640,7 +1897,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   children: [
                     const Text(
                       "Konum Seçiniz",
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppTheme.textCream),
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textCream,
+                      ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close, color: AppTheme.textCream),
@@ -1653,7 +1914,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 if (savedAddresses.isNotEmpty) ...[
                   Text(
                     "Kayıtlı Adresler",
-                    style: TextStyle(color: AppTheme.textCream.withOpacity(0.7), fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      color: AppTheme.textCream.withOpacity(0.7),
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   SizedBox(height: 10.h),
                   ConstrainedBox(
@@ -1667,51 +1931,74 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                         return InkWell(
                           onTap: () async {
-                              if (!isSelected) {
-                                try {
-                                    List<AddressModel> updatedList = savedAddresses.map((a) => a.copyWith(isDefault: a.id == address.id)).toList();
-                                    final updatedUser = user!.copyWith(
-                                        savedAddresses: updatedList,
-                                        city: address.city,
-                                        district: address.district,
-                                        address: address.fullAddress,
-                                    );
-                                    
-                                    await ref.read(firestoreServiceProvider).updateUser(updatedUser);
-                                    ref.invalidate(currentUserModelProvider);
-                              ref.invalidate(customerCategoryAvailabilityProvider);
-                                    
-                                    if (context.mounted) {
-                                        Navigator.pop(context);
-                                        showThemedSnackBar(context, "Konum değiştirildi: ${address.title}", type: FeedbackType.success);
-                                    }
-                                } catch (e) {
-                                  // Hata sessizce geçilebilir veya loglanabilir
-                                }
-                              } else {
+                            if (!isSelected) {
+                              try {
+                                List<AddressModel> updatedList = savedAddresses
+                                    .map(
+                                      (a) => a.copyWith(
+                                        isDefault: a.id == address.id,
+                                      ),
+                                    )
+                                    .toList();
+                                final updatedUser = user!.copyWith(
+                                  savedAddresses: updatedList,
+                                  city: address.city,
+                                  district: address.district,
+                                  address: address.fullAddress,
+                                );
+
+                                await ref
+                                    .read(firestoreServiceProvider)
+                                    .updateUser(updatedUser);
+                                ref.invalidate(currentUserModelProvider);
+                                ref.invalidate(
+                                  customerCategoryAvailabilityProvider,
+                                );
+
+                                if (context.mounted) {
                                   Navigator.pop(context);
+                                  showThemedSnackBar(
+                                    context,
+                                    "Konum değiştirildi: ${address.title}",
+                                    type: FeedbackType.success,
+                                  );
+                                }
+                              } catch (e) {
+                                // Hata sessizce geçilebilir veya loglanabilir
                               }
+                            } else {
+                              Navigator.pop(context);
+                            }
                           },
                           child: Container(
                             margin: EdgeInsets.only(bottom: 10.h),
                             padding: EdgeInsets.all(12.w),
                             decoration: BoxDecoration(
-                              color: isSelected ? AppTheme.accentMustard.withOpacity(0.2) : AppTheme.surfaceOlive,
+                              color: isSelected
+                                  ? AppTheme.accentMustard.withOpacity(0.2)
+                                  : AppTheme.surfaceOlive,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: isSelected ? AppTheme.accentMustard : AppTheme.secondaryGrey.withOpacity(0.3),
+                                color: isSelected
+                                    ? AppTheme.accentMustard
+                                    : AppTheme.secondaryGrey.withOpacity(0.3),
                               ),
                             ),
                             child: Row(
                               children: [
                                 Icon(
-                                  address.title.toLowerCase().contains('iş') ? Icons.work : Icons.home,
-                                  color: isSelected ? AppTheme.accentMustard : AppTheme.textCream.withOpacity(0.7),
+                                  address.title.toLowerCase().contains('iş')
+                                      ? Icons.work
+                                      : Icons.home,
+                                  color: isSelected
+                                      ? AppTheme.accentMustard
+                                      : AppTheme.textCream.withOpacity(0.7),
                                 ),
                                 SizedBox(width: 12.w),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         address.title,
@@ -1724,7 +2011,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       Text(
                                         "${address.district} / ${address.city}",
                                         style: TextStyle(
-                                          color: AppTheme.textCream.withOpacity(0.7),
+                                          color: AppTheme.textCream.withOpacity(
+                                            0.7,
+                                          ),
                                           fontSize: 13,
                                         ),
                                       ),
@@ -1732,7 +2021,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   ),
                                 ),
                                 if (isSelected)
-                                  Icon(Icons.check_circle, color: AppTheme.accentMustard, size: 20),
+                                  Icon(
+                                    Icons.check_circle,
+                                    color: AppTheme.accentMustard,
+                                    size: 20,
+                                  ),
                               ],
                             ),
                           ),
@@ -1741,26 +2034,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
                 ] else ...[
-                   Container(
-                      padding: EdgeInsets.all(16.w),
-                      decoration: BoxDecoration(
-                          color: AppTheme.surfaceOlive,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppTheme.accentMustard.withOpacity(0.5))
+                  Container(
+                    padding: EdgeInsets.all(16.w),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surfaceOlive,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppTheme.accentMustard.withOpacity(0.5),
                       ),
-                      child: Row(
-                          children: [
-                              const Icon(Icons.location_on, color: AppTheme.accentMustard),
-                              SizedBox(width: 12.w),
-                              Expanded(
-                                  child: Text(
-                                      "$currentDistrict, $currentCity (Varsayılan)",
-                                      style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold),
-                                  ),
-                              )
-                          ],
-                      ),
-                   ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.location_on,
+                          color: AppTheme.accentMustard,
+                        ),
+                        SizedBox(width: 12.w),
+                        Expanded(
+                          child: Text(
+                            "$currentDistrict, $currentCity (Varsayılan)",
+                            style: const TextStyle(
+                              color: AppTheme.textCream,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
 
                 SizedBox(height: 16.h),
@@ -1780,7 +2081,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     decoration: BoxDecoration(
                       color: AppTheme.surfaceOlive,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.4)),
+                      border: Border.all(
+                        color: AppTheme.secondaryGrey.withOpacity(0.4),
+                      ),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1793,7 +2096,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 color: AppTheme.secondaryGrey.withOpacity(0.2),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.edit_location_alt, color: AppTheme.textCream, size: 20),
+                              child: const Icon(
+                                Icons.edit_location_alt,
+                                color: AppTheme.textCream,
+                                size: 20,
+                              ),
                             ),
                             SizedBox(width: 12.w),
                             const Text(
@@ -1806,14 +2113,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ),
                           ],
                         ),
-                        Icon(Icons.arrow_forward_ios, color: AppTheme.textCream.withOpacity(0.5), size: 16),
+                        Icon(
+                          Icons.arrow_forward_ios,
+                          color: AppTheme.textCream.withOpacity(0.5),
+                          size: 16,
+                        ),
                       ],
                     ),
                   ),
                 ),
-                
+
                 SizedBox(height: 12.h),
-                
+
                 InkWell(
                   onTap: () {
                     Navigator.pop(context);
@@ -1822,7 +2133,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(8.0),
                     child: Center(
-                         child: Text("Sadece İl/İlçe Değiştir", style: TextStyle(color: AppTheme.textCream.withOpacity(0.6), decoration: TextDecoration.underline))
+                      child: Text(
+                        "Sadece İl/İlçe Değiştir",
+                        style: TextStyle(
+                          color: AppTheme.textCream.withOpacity(0.6),
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -1838,10 +2155,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 }
 
 class _ActiveEmergencyHomeCard extends StatelessWidget {
-  const _ActiveEmergencyHomeCard({
-    required this.jobId,
-    required this.category,
-  });
+  const _ActiveEmergencyHomeCard({required this.jobId, required this.category});
 
   final String jobId;
   final String category;
@@ -1866,7 +2180,9 @@ class _ActiveEmergencyHomeCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppTheme.surfaceOlive,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.55)),
+            border: Border.all(
+              color: AppTheme.accentMustard.withValues(alpha: 0.55),
+            ),
           ),
           child: Row(
             children: [
@@ -1876,7 +2192,10 @@ class _ActiveEmergencyHomeCard extends StatelessWidget {
                   color: AppTheme.accentMustard.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.flash_on_rounded, color: AppTheme.accentMustard),
+                child: const Icon(
+                  Icons.flash_on_rounded,
+                  color: AppTheme.accentMustard,
+                ),
               ),
               SizedBox(width: 12.w),
               Expanded(
@@ -1963,7 +2282,11 @@ class CampaignDetailScreen extends StatelessWidget {
             SizedBox(height: 12.h),
             Text(
               "İlk hizmet talebinde %20 indirim. Güvenli ödeme, Cleanza kasada; iş tamamlanınca onay ver, ödeme ustaya aktarılsın.",
-              style: TextStyle(color: AppTheme.textCream.withOpacity(0.9), fontSize: 14, height: 1.5),
+              style: TextStyle(
+                color: AppTheme.textCream.withOpacity(0.9),
+                fontSize: 14,
+                height: 1.5,
+              ),
               textAlign: TextAlign.center,
             ),
             SizedBox(height: 20.h),
@@ -1972,35 +2295,61 @@ class CampaignDetailScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppTheme.surfaceOlive,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.accentMustard.withOpacity(0.5)),
+                border: Border.all(
+                  color: AppTheme.accentMustard.withOpacity(0.5),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.lock_outline, color: AppTheme.accentMustard),
+                      const Icon(
+                        Icons.lock_outline,
+                        color: AppTheme.accentMustard,
+                      ),
                       SizedBox(width: 8.w),
-                      Text("Güvenli Kasada Ödeme", style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700)),
+                      Text(
+                        "Güvenli Kasada Ödeme",
+                        style: TextStyle(
+                          color: AppTheme.textCream,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ],
                   ),
                   SizedBox(height: 8.h),
                   Text(
                     "Ödeme Cleanza kasada bloke; iş bitince onayla, ustaya aktaralım. İtiraz durumunda fiziki keşif süreci başlatılır.",
-                    style: TextStyle(color: AppTheme.textCream.withOpacity(0.9), height: 1.5),
+                    style: TextStyle(
+                      color: AppTheme.textCream.withOpacity(0.9),
+                      height: 1.5,
+                    ),
                   ),
                   SizedBox(height: 12.h),
                   Row(
                     children: [
-                      const Icon(Icons.verified_user_outlined, color: AppTheme.accentMustard),
+                      const Icon(
+                        Icons.verified_user_outlined,
+                        color: AppTheme.accentMustard,
+                      ),
                       SizedBox(width: 8.w),
-                      Text("Doğrulanmış Ustalar", style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700)),
+                      Text(
+                        "Doğrulanmış Ustalar",
+                        style: TextStyle(
+                          color: AppTheme.textCream,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ],
                   ),
                   SizedBox(height: 8.h),
                   Text(
                     "Kimlik ve profil kontrolü tamamlanmış bağımsız hizmet sağlayıcılar.",
-                    style: TextStyle(color: AppTheme.textCream.withOpacity(0.9), height: 1.5),
+                    style: TextStyle(
+                      color: AppTheme.textCream.withOpacity(0.9),
+                      height: 1.5,
+                    ),
                   ),
                 ],
               ),
@@ -2014,7 +2363,9 @@ class CampaignDetailScreen extends StatelessWidget {
                   backgroundColor: AppTheme.accentMustard,
                   foregroundColor: AppTheme.backgroundOlive,
                   padding: EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: const Text("Anladım"),
               ),
@@ -2045,7 +2396,12 @@ class ChatListScreen extends ConsumerWidget {
           automaticallyImplyLeading: false,
           iconTheme: const IconThemeData(color: AppTheme.textCream),
         ),
-        body: Center(child: Text('Giriş yapmalısınız', style: TextStyle(color: AppTheme.textCream))),
+        body: Center(
+          child: Text(
+            'Giriş yapmalısınız',
+            style: TextStyle(color: AppTheme.textCream),
+          ),
+        ),
       );
     }
 
@@ -2055,7 +2411,10 @@ class ChatListScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: colorScheme.background,
       appBar: AppBar(
-        title: Text("Mesajlar", style: TextStyle(color: colorScheme.onBackground)),
+        title: Text(
+          "Mesajlar",
+          style: TextStyle(color: colorScheme.onBackground),
+        ),
         backgroundColor: colorScheme.background,
         elevation: 0,
         automaticallyImplyLeading: false,
@@ -2078,12 +2437,18 @@ class ChatListScreen extends ConsumerWidget {
                     SizedBox(height: 16.h),
                     Text(
                       "Henüz mesaj yok",
-                      style: TextStyle(color: colorScheme.onBackground.withOpacity(0.85), fontSize: 16),
+                      style: TextStyle(
+                        color: colorScheme.onBackground.withOpacity(0.85),
+                        fontSize: 16,
+                      ),
                     ),
                     SizedBox(height: 8.h),
                     Text(
                       "Mesajlarınız burada görünecek",
-                      style: TextStyle(color: colorScheme.onBackground.withOpacity(0.65), fontSize: 12),
+                      style: TextStyle(
+                        color: colorScheme.onBackground.withOpacity(0.65),
+                        fontSize: 12,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -2213,18 +2578,32 @@ class ChatListScreen extends ConsumerWidget {
             ),
         ],
       ),
-      title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textCream)),
+      title: Text(
+        name,
+        style: const TextStyle(
+          fontWeight: FontWeight.bold,
+          color: AppTheme.textCream,
+        ),
+      ),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(job, style: TextStyle(color: AppTheme.textCream.withOpacity(0.6), fontSize: 11)),
+          Text(
+            job,
+            style: TextStyle(
+              color: AppTheme.textCream.withOpacity(0.6),
+              fontSize: 11,
+            ),
+          ),
           SizedBox(height: 2.h),
           Text(
             msg,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: unread ? AppTheme.textCream : AppTheme.textCream.withOpacity(0.65),
+              color: unread
+                  ? AppTheme.textCream
+                  : AppTheme.textCream.withOpacity(0.65),
               fontWeight: unread ? FontWeight.bold : FontWeight.normal,
             ),
           ),
@@ -2232,7 +2611,10 @@ class ChatListScreen extends ConsumerWidget {
       ),
       trailing: Text(
         time,
-        style: TextStyle(color: AppTheme.textCream.withOpacity(0.6), fontSize: 12),
+        style: TextStyle(
+          color: AppTheme.textCream.withOpacity(0.6),
+          fontSize: 12,
+        ),
       ),
       onTap: () {
         Navigator.push(

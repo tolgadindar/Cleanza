@@ -1,10 +1,13 @@
 import '../../core/payment/mock_payment_completion_policy.dart';
 import '../../models/job_card.dart';
+import 'discovery_flow_constants.dart';
 import 'job_status_mapper.dart';
 
 /// Customer-facing actions surfaced on job detail and waiting screens.
 enum JobCustomerAction {
   cancelRequest,
+  requestCancelReview,
+  createComplaint,
   closeJob,
   completeJob,
   confirmOtp,
@@ -16,18 +19,28 @@ enum JobCustomerAction {
 class JobActionPolicy {
   JobActionPolicy._();
 
-  static const cancelLabel = 'Talebi İptal Et';
-  static const closeLabel = 'İşi Kapat';
+  static const cancelLabel = 'İşi Kapat / İptal Et';
+  static const requestCancelReviewLabel = 'İptal Talebi Oluştur';
+  static const createComplaintLabel = 'Şikayet Oluştur';
+  static const closeLabel = 'Kapat';
   static const completeLabel = 'İşi Tamamla';
   static const confirmOtpLabel = 'OTP Onayı Ver';
   static const viewOffersLabel = 'Teklifleri Gör';
   static const goToDetailLabel = 'Detaya Git';
 
-  static const cancelDialogTitle = 'Talep iptal edilsin mi?';
+  static const cancelDialogTitle = 'İş iptal edilsin mi?';
   static const cancelDialogBody =
-      'Bu işlemden sonra bu talebe teklif verilemez.';
+      'Bu işlemden sonra talep kapatılır ve ilgili süreçler durdurulur.';
+  static const cancelReasonHint = 'İptal nedeni (zorunlu)';
   static const cancelDialogDismiss = 'Vazgeç';
   static const cancelDialogConfirm = 'Evet, İptal Et';
+
+  static const requestCancelDialogTitle = 'İptal talebi oluşturulsun mu?';
+  static const requestCancelDialogBody =
+      'Aktif işler doğrudan kapatılmaz. İptal talebiniz incelemeye alınır.';
+
+  static const completedNoCancelBody =
+      'Tamamlanan işler iptal edilemez. Sorun varsa şikayet oluşturabilirsiniz.';
 
   static const otpDialogTitle = 'OTP onayı verilsin mi?';
   static const otpDialogBody =
@@ -43,20 +56,22 @@ class JobActionPolicy {
   static const awaitingProviderOtpBody =
       'Usta işi tamamladı. Onay kodu bekleniyor.';
 
-  static const inProgressBlockedTitle = 'Bu aşamada iptal edilemez';
+  static const inProgressBlockedTitle = 'İptal talebi oluşturabilirsiniz';
   static const inProgressBlockedBody =
-      'Usta yola çıktıktan veya işe başladıktan sonra talep sessizce iptal edilemez. '
-      'Destek ekibiyle iletişime geçerek itiraz veya iptal talebi oluşturabilirsiniz.';
+      'Bu aşamada iş doğrudan iptal edilemez. İptal talebi oluşturarak destek ekibinin incelemesini isteyebilirsiniz.';
 
   static const lateStagePolicyTitle = 'İptal politikası';
   static const lateStagePolicyBody =
-      'Usta yola çıktıysa veya iş devam ediyorsa talep doğrudan iptal edilemez. '
-      'Acil durumlarda destek hattından yardım alabilirsiniz.';
+      'Ödeme sonrası veya aktif işlerde iptal talebi oluşturulur; iade incelemesi gerekebilir.';
 
-  static String label(JobCustomerAction action) {
+  static String label(JobCustomerAction action, {JobCard? job}) {
     switch (action) {
       case JobCustomerAction.cancelRequest:
-        return cancelLabel;
+        return job != null ? cancelLabelFor(job) : cancelLabel;
+      case JobCustomerAction.requestCancelReview:
+        return requestCancelReviewLabel;
+      case JobCustomerAction.createComplaint:
+        return createComplaintLabel;
       case JobCustomerAction.closeJob:
         return closeLabel;
       case JobCustomerAction.completeJob:
@@ -70,17 +85,43 @@ class JobActionPolicy {
     }
   }
 
-  static String resolveStatus(JobCard job) => JobStatusMapper.resolveStatus(job);
-
-  static bool canCustomerCancel(JobCard job) => JobStatusMapper.canCustomerCancel(job);
-
-  static bool isLateStageBlocked(JobCard job) {
-    final status = resolveStatus(job);
-    return JobStatusValue.customerNotCancellable.contains(status);
+  static String cancelLabelFor(JobCard job) {
+    final status = normalizeStatus(job);
+    if (status == JobStatusValue.discoveryRequestOpen ||
+        status == JobStatusValue.discoveryRequired) {
+      return 'Talebi İptal Et';
+    }
+    if (status == JobStatusValue.discoveryPaymentPending ||
+        status == JobStatusValue.paymentPending) {
+      return 'Ödeme Sürecini İptal Et';
+    }
+    if (status == JobStatusValue.offerReceived ||
+        status == JobStatusValue.waitingOffers ||
+        status == JobStatusValue.readyForOffers ||
+        status == JobStatusValue.offerWaiting) {
+      return 'İşi İptal Et';
+    }
+    if (canCustomerRequestCancelReview(job)) {
+      return requestCancelReviewLabel;
+    }
+    return cancelLabel;
   }
 
-  /// OTP is now entered by the provider (code received from the customer).
-  /// The customer no longer confirms OTP; they wait during [otpPending].
+  static String normalizeStatus(JobCard job) =>
+      JobStatusMapper.normalize(job.firestoreStatus);
+
+  static String resolveStatus(JobCard job) =>
+      JobStatusMapper.resolveStatus(job);
+
+  static bool canCustomerCancel(JobCard job) =>
+      JobStatusMapper.canCustomerCancel(job);
+
+  static bool canCustomerRequestCancelReview(JobCard job) =>
+      JobStatusMapper.canCustomerRequestCancelReview(job);
+
+  static bool isLateStageBlocked(JobCard job) =>
+      canCustomerRequestCancelReview(job);
+
   static bool isAwaitingProviderOtp(JobCard job) {
     final status = resolveStatus(job);
     return status == JobStatusValue.otpPending ||
@@ -98,8 +139,17 @@ class JobActionPolicy {
   }
 
   static bool canCloseJob(JobCard job) {
-    final status = resolveStatus(job);
-    return JobStatusValue.terminal.contains(status) || status == JobStatusValue.cancelled;
+    final status = normalizeStatus(job);
+    return status == JobStatusValue.customerCancelled ||
+        status == JobStatusValue.customerCancelRequested ||
+        status == JobStatusValue.cancelled ||
+        status == JobStatusValue.expired;
+  }
+
+  static bool canCreateComplaint(JobCard job) {
+    final status = normalizeStatus(job);
+    return status == JobStatusValue.completed ||
+        status == JobStatusValue.projectCompleted;
   }
 
   static bool canViewOffers(JobCard job) {
@@ -112,6 +162,10 @@ class JobActionPolicy {
     switch (action) {
       case JobCustomerAction.cancelRequest:
         return canCustomerCancel(job);
+      case JobCustomerAction.requestCancelReview:
+        return canCustomerRequestCancelReview(job);
+      case JobCustomerAction.createComplaint:
+        return canCreateComplaint(job);
       case JobCustomerAction.closeJob:
         return canCloseJob(job);
       case JobCustomerAction.completeJob:
@@ -126,22 +180,35 @@ class JobActionPolicy {
   }
 
   static bool requiresPolicyDialog(JobCard job, JobCustomerAction action) {
-    if (action != JobCustomerAction.cancelRequest) return false;
-    return isLateStageBlocked(job);
+    return false;
   }
 
-  static List<JobCustomerAction> visibleActions(JobCard job, {bool compact = false}) {
-    final status = resolveStatus(job);
+  static bool requiresReason(JobCustomerAction action) {
+    return action == JobCustomerAction.cancelRequest ||
+        action == JobCustomerAction.requestCancelReview;
+  }
+
+  static List<JobCustomerAction> visibleActions(
+    JobCard job, {
+    bool compact = false,
+  }) {
+    final status = normalizeStatus(job);
     final actions = <JobCustomerAction>[];
 
     if (isAwaitingProviderOtp(job)) {
       // Provider drives OTP completion; customer only waits (banner in UI).
-    } else if (status == JobStatusValue.completed) {
+    } else if (status == JobStatusValue.completed ||
+        status == JobStatusValue.projectCompleted) {
       if (job.paymentStage == PaymentStage.releaseable) {
         actions.add(JobCustomerAction.completeJob);
       }
-      actions.add(JobCustomerAction.closeJob);
-    } else if (status == JobStatusValue.cancelled || status == JobStatusValue.expired) {
+      if (canCreateComplaint(job)) {
+        actions.add(JobCustomerAction.createComplaint);
+      }
+    } else if (status == JobStatusValue.customerCancelled ||
+        status == JobStatusValue.customerCancelRequested ||
+        status == JobStatusValue.cancelled ||
+        status == JobStatusValue.expired) {
       actions.add(JobCustomerAction.closeJob);
     } else {
       if (canViewOffers(job) && !compact) {
@@ -149,9 +216,8 @@ class JobActionPolicy {
       }
       if (canCustomerCancel(job)) {
         actions.add(JobCustomerAction.cancelRequest);
-      }
-      if (isLateStageBlocked(job)) {
-        // No cancel button; policy banner shown separately.
+      } else if (canCustomerRequestCancelReview(job)) {
+        actions.add(JobCustomerAction.requestCancelReview);
       }
     }
 
@@ -159,10 +225,19 @@ class JobActionPolicy {
   }
 
   static bool shouldShowLateStagePolicyBanner(JobCard job) {
-    return isLateStageBlocked(job);
+    return canCustomerRequestCancelReview(job);
   }
 
   static bool validateTransition(JobCard job, String targetStatus) {
-    return JobStatusMapper.canTransition(job.firestoreStatus, targetStatus, job: job);
+    return JobStatusMapper.canTransition(
+      job.firestoreStatus,
+      targetStatus,
+      job: job,
+    );
+  }
+
+  static bool isDiscoveryAwaitingOperatorRequests(JobCard job) {
+    return job.firestoreStatus ==
+        DiscoveryFlowConstants.statusDiscoveryRequestOpen;
   }
 }

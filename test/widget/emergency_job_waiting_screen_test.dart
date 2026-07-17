@@ -29,10 +29,10 @@ class _RecordingFirestoreService extends FirestoreService {
   String? cancelledJobId;
 
   @override
-  Future<void> customerCancelJob({
+  Future<void> cancelCustomerJob({
     required String jobId,
     required String customerId,
-    required String reason,
+    String? cancelReason,
   }) async {
     cancelCalled = true;
     cancelledJobId = jobId;

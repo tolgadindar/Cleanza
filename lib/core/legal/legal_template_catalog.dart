@@ -66,6 +66,11 @@ class LegalTemplateCatalog {
         'Çerez Politikası',
         'Çerez ve benzeri teknolojiler.',
       ),
+      _public(
+        LegalDocumentType.cancellationAndRefundPolicy,
+        'İptal ve İade Politikası',
+        'İptal, iade ve ücretlendirme koşulları.',
+      ),
       _agreement(
         id: 'tpl_platform_membership_v1',
         type: LegalDocumentType.platformMembershipAgreement,
@@ -88,11 +93,30 @@ class LegalTemplateCatalog {
         fields: const ['provider.fullName', 'contractDate'],
       ),
       _agreement(
+        id: 'tpl_provider_confidentiality_v1',
+        type: LegalDocumentType.providerConfidentialityAndAddressObligations,
+        title: 'Usta Gizlilik ve Adres Yükümlülükleri',
+        parties: const ['provider'],
+        fields: const ['provider.fullName', 'contractDate'],
+      ),
+      _agreement(
         id: 'tpl_discovery_operator_framework_v1',
         type: LegalDocumentType.discoveryOperatorFrameworkAgreement,
         title: 'Keşif Operatörü Çerçeve Sözleşmesi',
         parties: const ['discovery_operator'],
         fields: const ['provider.fullName', 'contractDate'],
+      ),
+      _agreement(
+        id: 'tpl_discovery_report_v1',
+        type: LegalDocumentType.discoveryReport,
+        title: 'Keşif Raporu Belgesi',
+        parties: const ['discovery_operator', 'customer'],
+        fields: const [
+          'provider.fullName',
+          'customer.fullName',
+          'project.projectId',
+          'contractDate',
+        ],
       ),
       _agreement(
         id: 'tpl_team_owner_framework_v1',
@@ -120,6 +144,52 @@ class LegalTemplateCatalog {
         fields: const [
           'provider.fullName',
           'team.legalPartyName',
+          'contractDate',
+        ],
+      ),
+      _agreement(
+        id: 'tpl_team_offer_record_v1',
+        type: LegalDocumentType.teamOfferRecord,
+        title: 'Ekip Teklif Kaydı',
+        parties: const ['team_leader', 'team_owner'],
+        fields: const [
+          'team.legalPartyName',
+          'offer.customerTotal',
+          'contractDate',
+        ],
+      ),
+      _agreement(
+        id: 'tpl_team_assignment_record_v1',
+        type: LegalDocumentType.teamAssignmentRecord,
+        title: 'Ekip Görev Atama Kaydı',
+        parties: const ['team_member', 'team_leader'],
+        fields: const [
+          'provider.fullName',
+          'team.legalPartyName',
+          'project.projectId',
+          'contractDate',
+        ],
+      ),
+      _agreement(
+        id: 'tpl_team_leader_quality_v1',
+        type: LegalDocumentType.teamLeaderQualityReview,
+        title: 'Ekip Lideri Kalite İncelemesi',
+        parties: const ['team_leader'],
+        fields: const [
+          'provider.fullName',
+          'project.projectId',
+          'contractDate',
+        ],
+      ),
+      _agreement(
+        id: 'tpl_customer_verbal_approval_v1',
+        type: LegalDocumentType.customerVerbalApprovalAttestation,
+        title: 'Müşteri Sözlü Onay Tutanağı',
+        parties: const ['team_leader', 'customer'],
+        fields: const [
+          'customer.fullName',
+          'provider.fullName',
+          'project.projectId',
           'contractDate',
         ],
       ),
@@ -371,6 +441,13 @@ class LegalTemplateCatalog {
         fields: const ['provider.fullName', 'contractDate'],
       ),
       _agreement(
+        id: 'tpl_periodic_control_specialist_v1',
+        type: LegalDocumentType.periodicControlSpecialistAgreement,
+        title: 'Yetkili Periyodik Kontrol Uzmanı Sözleşmesi',
+        parties: const ['provider'],
+        fields: const ['provider.fullName', 'contractDate'],
+      ),
+      _agreement(
         id: 'tpl_pest_customer_safety_v1',
         type: LegalDocumentType.pestCustomerSafetyNotice,
         title: 'Haşere Uygulaması Müşteri Güvenlik Bilgilendirmesi',
@@ -509,6 +586,22 @@ Bu metin test amaçlı yer tutucu içeriktir. Üretim kullanımı için hukukçu
     bool mustDisplayBeforePayment = false,
   }) {
     final fieldLines = fields.map((f) => '- {{$f}}').join('\n');
+    final discoveryExtra =
+        type == LegalDocumentType.discoveryServiceAgreement ||
+            type == LegalDocumentType.discoveryOperatorFrameworkAgreement
+        ? '''
+
+## Keşif Operatörü Yükümlülükleri
+- Adres gizliliği: Tam adres yalnızca atanan keşif görevi için ve sözleşme kabulünden sonra kullanılır; üçüncü kişilere açıklanmaz.
+- Müşteri verisi gizliliği: Kişisel veriler yalnızca keşif amacıyla işlenir.
+- Tarafsızlık ve çıkar çatışması: Keşif operatörü tarafsızdır; sonraki uygulama işinde taraf olamaz.
+- Keşif raporu doğruluk beyanı: Rapor ve deliller gerçeğe uygun sunulur.
+- Delil yükümlülükleri: Fotoğraf, ölçü ve notlar göreve uygun şekilde kaydedilir.
+- Kapsam ve sınırlar: Keşif kapsam dışı iş önermez; fiyat/taahhüt oluşturmaz.
+- Yasak davranışlar ve yaptırımlar: Platform yasak davranış politikası ve yaptırım politikası geçerlidir.
+- İtiraz: Şikâyet ve itiraz politikası uyarınca itiraz hakkı saklıdır.
+'''
+        : '';
     return LegalTemplateDefinition(
       templateId: id,
       documentType: type,
@@ -530,7 +623,7 @@ Bu belge, Cleanza platformunda ilgili işlem için test amaçlı oluşturulan ye
 
 ## Veri Alanları
 $fieldLines
-
+$discoveryExtra
 ## OTP kapsamı
 OTP yalnızca tanımlı teslim/kabul olayını kanıtlar; tüm yasal haklardan feragat anlamına gelmez.
 

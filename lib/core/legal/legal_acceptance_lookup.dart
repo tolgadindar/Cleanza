@@ -10,6 +10,8 @@ class LegalAcceptanceSnapshot {
     required this.acceptedTemplateVersions,
     required this.acceptedDocumentHashes,
     required this.acceptanceIdsByType,
+    this.workspaceAcceptedDocumentTypes = const {},
+    this.acceptedDocumentInstanceIdsByType = const {},
   });
 
   final Set<String> acceptedDocumentTypes;
@@ -17,17 +19,35 @@ class LegalAcceptanceSnapshot {
   final Map<String, String> acceptedDocumentHashes;
   final Map<String, String> acceptanceIdsByType;
 
+  /// Types accepted without transaction scope (workspace-level).
+  final Set<String> workspaceAcceptedDocumentTypes;
+
+  /// Latest accepted documentInstanceId per document type (when present).
+  final Map<String, String> acceptedDocumentInstanceIdsByType;
+
   static const empty = LegalAcceptanceSnapshot(
     acceptedDocumentTypes: {},
     acceptedTemplateVersions: {},
     acceptedDocumentHashes: {},
     acceptanceIdsByType: {},
+    workspaceAcceptedDocumentTypes: {},
+    acceptedDocumentInstanceIdsByType: {},
   );
 }
 
 /// Reads `legalAcceptances` for the caller and builds type/version maps.
 class LegalAcceptanceLookup {
   LegalAcceptanceLookup._();
+
+  /// Transaction-root aliases for discovery/direct payment scopes.
+  static const transactionRootKeys = {
+    'jobId',
+    'projectId',
+    'parentJobId',
+    'paymentId',
+    'discoveryRequestId',
+    'discoveryId',
+  };
 
   static Future<LegalAcceptanceSnapshot> forUser(
     String userId, {
@@ -41,26 +61,31 @@ class LegalAcceptanceLookup {
     final snap = await db
         .collection('legalAcceptances')
         .where('userId', isEqualTo: uid)
-        .where(
-          'acceptanceStatus',
-          isEqualTo: LegalAcceptanceStatus.accepted,
-        )
+        .where('acceptanceStatus', isEqualTo: LegalAcceptanceStatus.accepted)
         .limit(250)
         .get();
 
     final types = <String>{};
+    final workspaceTypes = <String>{};
     final versions = <String, String>{};
     final hashes = <String, String>{};
     final ids = <String, String>{};
+    final instanceIds = <String, String>{};
 
     for (final doc in snap.docs) {
       final data = doc.data();
       final type = (data['documentType'] as String?)?.trim() ?? '';
       if (type.isEmpty) continue;
+
+      final isWorkspaceOnly = _isWorkspaceLevelAcceptance(data);
+      if (isWorkspaceOnly) {
+        workspaceTypes.add(type);
+      }
+
       if (!_matchesScope(data, scope)) continue;
 
       types.add(type);
-      final version = (data['templateVersion'] as String?)?.trim();
+      final version = _asVersionString(data['templateVersion']);
       if (version != null && version.isNotEmpty) {
         versions[type] = version;
       }
@@ -69,6 +94,10 @@ class LegalAcceptanceLookup {
         hashes[type] = hash;
       }
       ids[type] = doc.id;
+      final instanceId = (data['documentInstanceId'] as String?)?.trim();
+      if (instanceId != null && instanceId.isNotEmpty) {
+        instanceIds[type] = instanceId;
+      }
     }
 
     return LegalAcceptanceSnapshot(
@@ -76,19 +105,78 @@ class LegalAcceptanceLookup {
       acceptedTemplateVersions: versions,
       acceptedDocumentHashes: hashes,
       acceptanceIdsByType: ids,
+      workspaceAcceptedDocumentTypes: workspaceTypes,
+      acceptedDocumentInstanceIdsByType: instanceIds,
     );
+  }
+
+  static bool _isWorkspaceLevelAcceptance(Map<String, dynamic> acceptance) {
+    const scopedKeys = [
+      'projectId',
+      'paymentId',
+      'offerId',
+      'workPackageId',
+      'discoveryRequestId',
+      'teamId',
+      'assignmentId',
+      'changeOrderId',
+      'milestoneId',
+    ];
+    for (final key in scopedKeys) {
+      final raw = acceptance[key];
+      if (raw != null && raw.toString().trim().isNotEmpty) return false;
+    }
+    return true;
+  }
+
+  /// Merges transaction-scoped acceptances with reusable workspace-level ones.
+  static Set<String> effectiveAcceptedTypes(LegalAcceptanceSnapshot snapshot) {
+    return {
+      ...snapshot.acceptedDocumentTypes,
+      ...snapshot.workspaceAcceptedDocumentTypes,
+    };
   }
 
   /// Scope fields on an acceptance must match when both sides are set.
   /// Missing acceptance scope fields are treated as one-time (still valid).
+  ///
+  /// Transaction-root keys (job/project/payment/discovery) share identity:
+  /// an acceptance for jobId=X matches a scope that only sets discoveryRequestId=X.
+  static bool matchesScope(
+    Map<String, dynamic> acceptance,
+    Map<String, String?> scope,
+  ) => _matchesScope(acceptance, scope);
+
   static bool _matchesScope(
     Map<String, dynamic> acceptance,
     Map<String, String?> scope,
   ) {
     if (scope.isEmpty) return true;
+
+    final scopeRoots = <String>{};
+    for (final key in transactionRootKeys) {
+      final v = scope[key]?.trim();
+      if (v != null && v.isNotEmpty) scopeRoots.add(v);
+    }
+    final acceptanceRoots = <String>{};
+    for (final key in transactionRootKeys) {
+      final raw =
+          acceptance[key] ?? acceptance[_scopeFieldToAcceptanceKey(key)];
+      if (raw == null) continue;
+      final v = raw.toString().trim();
+      if (v.isNotEmpty) acceptanceRoots.add(v);
+    }
+    if (scopeRoots.isNotEmpty && acceptanceRoots.isNotEmpty) {
+      if (scopeRoots.intersection(acceptanceRoots).isEmpty) return false;
+    }
+
     for (final entry in scope.entries) {
       final expected = entry.value?.trim();
       if (expected == null || expected.isEmpty) continue;
+      if (transactionRootKeys.contains(entry.key)) {
+        // Validated via shared-root check above.
+        continue;
+      }
       final key = _scopeFieldToAcceptanceKey(entry.key);
       final raw = acceptance[key] ?? acceptance[entry.key];
       if (raw == null) continue; // one-time / unset — do not invalidate
@@ -102,6 +190,8 @@ class LegalAcceptanceLookup {
     switch (field) {
       case 'jobId':
         return 'projectId';
+      case 'discoveryId':
+        return 'discoveryRequestId';
       case 'paymentId':
         return 'paymentId';
       case 'offerId':
@@ -112,9 +202,20 @@ class LegalAcceptanceLookup {
         return 'assignmentId';
       case 'workPackageId':
         return 'workPackageId';
+      case 'discoveryRequestId':
+        return 'discoveryRequestId';
+      case 'operatorRequestId':
+        return 'operatorRequestId';
       default:
         return field;
     }
+  }
+
+  static String? _asVersionString(Object? raw) {
+    if (raw == null) return null;
+    if (raw is num) return raw.toString();
+    final s = raw.toString().trim();
+    return s.isEmpty ? null : s;
   }
 
   /// Builds required template version map from catalog for blocking docs.

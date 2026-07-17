@@ -4,6 +4,15 @@ import '../../models/job_card.dart';
 import '../../models/user_model.dart';
 import '../roles/cleanza_roles.dart';
 import '../roles/role_resolution_service.dart';
+import '../services/service_catalog.dart';
+import '../super_test/super_test_gate.dart';
+import '../super_test/super_test_persona.dart';
+import '../super_test/super_test_persona_service.dart';
+import '../super_test/test_eligibility_resolver.dart';
+import '../authorization/provider_auth_context_factory.dart';
+import '../authorization/provider_authorization_service.dart';
+import '../authorization/provider_auth_models.dart';
+import 'discovery_open_request_helper.dart';
 import 'discovery_requirement_service.dart';
 import 'job_kind.dart';
 import 'job_status_mapper.dart';
@@ -35,6 +44,8 @@ class JobVisibilityService {
     'offer_submitted',
     'pending_offers',
     'published',
+    'ready_for_offers',
+    'offer_waiting',
     'kesif_bekliyor',
     'discovery_required',
     'discovery_offer_pending',
@@ -42,11 +53,18 @@ class JobVisibilityService {
 
   static const _discoveryStatuses = {
     'discovery_required',
+    'discovery_request_open',
+    'discovery_payment_pending',
+    'discovery_paid_assigned',
+    'discovery_operator_on_the_way',
+    'discovery_operator_arrived',
+    'discovery_assignment_pending',
     'discovery_offer_pending',
     'discovery_offer_accepted',
     'discovery_scheduled',
     'discovery_in_progress',
     'discovery_report_submitted',
+    'implementation_workplan_active',
   };
 
   static JobVisibilityResult checkProviderJob(UserModel provider, JobCard job) {
@@ -55,7 +73,9 @@ class JobVisibilityService {
     );
     final reason = _explainProviderRejection(provider, job);
     if (reason == null) {
-      debugPrint('JOB_VISIBILITY_MATCH_SUCCESS jobId=${job.id} providerId=${provider.uid}');
+      debugPrint(
+        'JOB_VISIBILITY_MATCH_SUCCESS jobId=${job.id} providerId=${provider.uid}',
+      );
       return const JobVisibilityResult(visible: true);
     }
     debugPrint(
@@ -76,6 +96,7 @@ class JobVisibilityService {
     debugPrint(
       'PROVIDER_OFFER_ELIGIBILITY_STARTED providerId=${provider.uid} jobId=${job.id}',
     );
+    final effective = _withActivePersona(provider);
     final visibility = checkProviderJob(provider, job);
     if (!visibility.visible) {
       debugPrint(
@@ -84,27 +105,40 @@ class JobVisibilityService {
       return false;
     }
 
-    if (!provider.documentsApproved || !provider.interviewApprovedResolved) {
-      debugPrint('PROVIDER_OFFER_ELIGIBILITY_RESULT allowed=false reason=documents_or_interview');
+    if (!effective.documentsApproved || !effective.interviewApprovedResolved) {
+      debugPrint(
+        'PROVIDER_OFFER_ELIGIBILITY_RESULT allowed=false reason=documents_or_interview',
+      );
       return false;
     }
 
-    if (_isProviderLocked(provider)) {
-      debugPrint('PROVIDER_OFFER_ELIGIBILITY_RESULT allowed=false reason=provider_locked');
+    if (_isProviderLocked(effective)) {
+      debugPrint(
+        'PROVIDER_OFFER_ELIGIBILITY_RESULT allowed=false reason=provider_locked',
+      );
       return false;
     }
 
-    if (!ProviderPermissionResolver.canSubmitOffer(provider)) {
-      debugPrint('PROVIDER_OFFER_ELIGIBILITY_RESULT allowed=false reason=cannot_submit');
+    if (!ProviderPermissionResolver.canSubmitOffer(effective)) {
+      debugPrint(
+        'PROVIDER_OFFER_ELIGIBILITY_RESULT allowed=false '
+        'reason=cannot_submit discoveryOperator=${effective.isDiscoveryOperatorRole} '
+        'canSubmitNormal=${effective.canSubmitNormalOffersResolved}',
+      );
       return false;
     }
 
-    if (_isEmergencyJob(job) && !ProviderPermissionResolver.canHandleEmergency(provider)) {
-      debugPrint('PROVIDER_OFFER_ELIGIBILITY_RESULT allowed=false reason=emergency_not_allowed');
+    if (_isEmergencyJob(job) &&
+        !ProviderPermissionResolver.canHandleEmergency(effective)) {
+      debugPrint(
+        'PROVIDER_OFFER_ELIGIBILITY_RESULT allowed=false reason=emergency_not_allowed',
+      );
       return false;
     }
 
-    debugPrint('PROVIDER_OFFER_ELIGIBILITY_RESULT allowed=true jobId=${job.id}');
+    debugPrint(
+      'PROVIDER_OFFER_ELIGIBILITY_RESULT allowed=true jobId=${job.id}',
+    );
     return true;
   }
 
@@ -121,7 +155,8 @@ class JobVisibilityService {
 
   static bool canAdminSeeEverything(UserModel? admin) {
     debugPrint('ADMIN_ACCESS_CHECK_STARTED uid=${admin?.uid}');
-    final allowed = admin != null &&
+    final allowed =
+        admin != null &&
         (admin.hasRole(CleanzaRoles.admin) ||
             admin.staffRole == 'admin' ||
             admin.staffRole == 'owner' ||
@@ -150,15 +185,24 @@ class JobVisibilityService {
   }) {
     if (provider == null) return const [];
 
+    // Süper test: aktif parent işi aday listesinin başına al.
+    final prioritized = _prioritizeActiveSuperTestParent(rawJobs);
+
     final visible = <JobCard>[];
-    for (final job in rawJobs) {
-      debugPrint('PROVIDER_OPEN_JOBS_MATCH_CHECK jobId=${job.id} providerId=${provider.uid}');
+    for (final job in prioritized) {
+      debugPrint(
+        'PROVIDER_OPEN_JOBS_MATCH_CHECK jobId=${job.id} providerId=${provider.uid}',
+      );
       if (!isWithinListingWindow(job, now: now)) {
-        debugPrint('PROVIDER_OPEN_JOBS_REJECTED_REASON jobId=${job.id} reason=older_than_7_days');
+        debugPrint(
+          'PROVIDER_OPEN_JOBS_REJECTED_REASON jobId=${job.id} reason=older_than_7_days',
+        );
         continue;
       }
       if (JobStatusMapper.isTerminal(job.firestoreStatus, job: job)) {
-        debugPrint('PROVIDER_OPEN_JOBS_REJECTED_REASON jobId=${job.id} reason=terminal_status');
+        debugPrint(
+          'PROVIDER_OPEN_JOBS_REJECTED_REASON jobId=${job.id} reason=terminal_status',
+        );
         continue;
       }
       final result = checkProviderJob(provider, job);
@@ -171,14 +215,52 @@ class JobVisibilityService {
       }
     }
     visible.sort(JobListSorting.compareByNewest);
+    // Aktif test parent görünürse en üste sabitle.
+    final parentId = SuperTestSession.activeSuperTestParentJobId?.trim();
+    if (parentId != null && parentId.isNotEmpty) {
+      final idx = visible.indexWhere((j) => j.id == parentId);
+      if (idx > 0) {
+        final parent = visible.removeAt(idx);
+        visible.insert(0, parent);
+      }
+    }
     debugPrint('PROVIDER_OPEN_JOBS_VISIBLE_COUNT count=${visible.length}');
     return visible;
+  }
+
+  static List<JobCard> _prioritizeActiveSuperTestParent(List<JobCard> rawJobs) {
+    final parentId = SuperTestSession.activeSuperTestParentJobId?.trim();
+    final runId = SuperTestSession.activeSuperTestRunId?.trim();
+    if ((parentId == null || parentId.isEmpty) &&
+        (runId == null || runId.isEmpty)) {
+      return rawJobs;
+    }
+    JobCard? parent;
+    final rest = <JobCard>[];
+    for (final job in rawJobs) {
+      final byId =
+          parentId != null && parentId.isNotEmpty && job.id == parentId;
+      final byRun =
+          runId != null &&
+          runId.isNotEmpty &&
+          job.isTestData == true &&
+          job.testRunId == runId &&
+          DiscoveryOpenRequestHelper.isOpenDiscoveryRequest(job);
+      if (parent == null && (byId || byRun)) {
+        parent = job;
+      } else {
+        rest.add(job);
+      }
+    }
+    if (parent == null) return rawJobs;
+    return [parent, ...rest];
   }
 
   static bool isWithinListingWindow(JobCard job, {DateTime? now}) {
     final anchor = now ?? DateTime.now();
     final cutoff = anchor.subtract(const Duration(days: listingWindowDays));
-    return !job.createdAt.isBefore(cutoff);
+    final sortTime = job.publishedAt ?? job.createdAt;
+    return !sortTime.isBefore(cutoff);
   }
 
   static bool isOpenJobStatus(String? raw) {
@@ -188,64 +270,234 @@ class JobVisibilityService {
   }
 
   static String? _explainProviderRejection(UserModel provider, JobCard job) {
-    final roles = RoleResolutionService.resolve(provider);
+    final effective = _withActivePersona(provider);
+    final roles = RoleResolutionService.resolve(effective);
     final providerRole = roles.providerRole ?? CleanzaRoles.providerNormal;
 
-    if (!provider.isProviderRole) return 'not_provider_role';
-    if (!roles.isActive || !provider.resolvedIsActive) return 'inactive';
-    if (!provider.isApprovedProvider) return 'not_approved';
-    if (!provider.resolvedCanReceiveJobs) return 'cannot_receive_jobs';
-    if (!provider.resolvedCanSubmitOffers) return 'cannot_submit_offers';
-    if (!provider.documentsApproved) return 'documents_missing';
-    if (!provider.interviewApprovedResolved) return 'interview_missing';
+    if (!effective.isProviderRole) return 'not_provider_role';
+    if (!roles.isActive || !effective.resolvedIsActive) return 'inactive';
+    if (!effective.isApprovedProvider) return 'not_approved';
+    if (!effective.resolvedCanReceiveJobs) return 'cannot_receive_jobs';
+    if (!effective.resolvedCanSubmitOffers) return 'cannot_submit_offers';
+    if (!effective.documentsApproved) return 'documents_missing';
+    if (!effective.interviewApprovedResolved) return 'interview_missing';
 
-    if (UserModel.parseBool(provider.isLockedByActiveJob) == true &&
-        provider.activeJobId != job.id) {
+    if (UserModel.parseBool(effective.isLockedByActiveJob) == true &&
+        effective.activeJobId != job.id) {
       return 'provider_locked';
     }
 
-    if (job.customerId == provider.uid) return 'own_job';
+    if (job.customerId == effective.uid) {
+      final bypass = SuperTestGate.canBypassOwnJobRestriction(
+        actor: effective,
+        job: job,
+        activePersona:
+            SuperTestSession.activePersona ??
+            SuperTestPersonaX.tryParse(effective.activeTestPersona),
+      );
+      if (!bypass) return 'own_job';
+    }
+
+    // Çatışma kuralı: keşfi yapan operatör dönüştürülen uygulama işine bakamaz.
+    if (job.excludedProviderIds?.contains(effective.uid) == true) {
+      final bypass = SuperTestGate.canBypassDiscoveryConflict(
+        actor: effective,
+        job: job,
+        activePersona: SuperTestSession.activePersona,
+      );
+      if (!bypass) return 'discovery_conflict';
+    }
+    if (job.createdFromDiscoveryReport &&
+        job.discoveryOperatorId != null &&
+        job.discoveryOperatorId == effective.uid) {
+      final bypass = SuperTestGate.canBypassDiscoveryConflict(
+        actor: effective,
+        job: job,
+        activePersona: SuperTestSession.activePersona,
+      );
+      if (!bypass) return 'discovery_conflict';
+    }
 
     if (job.firestoreStatus == JobStatusValue.pendingPhoneVerification) {
       return 'pending_phone_verification';
     }
 
-    if (!isWithinListingWindow(job)) return 'older_than_7_days';
+    if (!isWithinListingWindow(job)) {
+      // Active Super Test run jobs stay listable beyond the 7-day window.
+      final isolated = TestEligibilityResolver.isIsolatedTestJob(job);
+      if (!isolated || !SuperTestGate.isEligibleUser(effective)) {
+        return 'older_than_7_days';
+      }
+    }
 
-    final discoveryJob = _requiresDiscovery(job);
-    final discoveryOnly = discoveryJob && !_discoveryCompleted(job);
+    final discoveryJob =
+        DiscoveryOpenRequestHelper.isOpenDiscoveryRequest(job) ||
+        _requiresDiscovery(job);
+    final discoveryOnly =
+        DiscoveryOpenRequestHelper.isOpenDiscoveryRequest(job) ||
+        (discoveryJob && !_discoveryCompleted(job));
 
-    if (providerRole == CleanzaRoles.providerDiscovery) {
+    // Saha Keşif Operatörü yalnızca keşif işlerini görür; normal/uygulama işine
+    // ve dönüştürülmüş işlere teklif veremez.
+    if (effective.isDiscoveryOperatorRole ||
+        CleanzaRoles.isDiscoveryOperatorRole(providerRole)) {
+      // Açık keşif talebi: kanonik durum yeterli (requiresDiscovery zorunlu değil).
+      if (DiscoveryOpenRequestHelper.isOpenDiscoveryRequest(job)) {
+        final bypassCity = SuperTestGate.canBypassOwnJobRestriction(
+          actor: effective,
+          job: job,
+          activePersona: SuperTestSession.activePersona,
+        );
+        if (!bypassCity && !_cityMatchesDiscovery(effective, job)) {
+          return 'wrong_city';
+        }
+        return null;
+      }
       if (!discoveryOnly) return 'not_discovery_job';
       if (!job.visibleToDiscoveryProviders) return 'discovery_only';
-      if (!_discoveryStatusOpen(job)) return 'status_not_open';
-      if (!_cityMatchesDiscovery(provider, job)) return 'wrong_city';
+      if (!DiscoveryOpenRequestHelper.isOpenForOperatorRequests(job)) {
+        return 'status_not_open';
+      }
+      // Süper test: şehir filtresi engellemesin (aynı UID izole koşu).
+      final bypassCity = SuperTestGate.canBypassOwnJobRestriction(
+        actor: effective,
+        job: job,
+        activePersona: SuperTestSession.activePersona,
+      );
+      if (!bypassCity && !_cityMatchesDiscovery(effective, job)) {
+        return 'wrong_city';
+      }
       return null;
     }
 
     if (discoveryOnly) return 'discovery_only';
     if (job.visibleToNormalProviders == false) return 'discovery_only';
 
+    // Acil iş — ayrı yetki zorunlu (rozet / normal onay yeterli değil).
+    if (_isEmergencyJob(job) &&
+        !ProviderPermissionResolver.canHandleEmergency(effective)) {
+      return 'emergency_not_allowed';
+    }
+
+    // Merkezi yetkilendirme (capability / çatışma / ekip paketi).
+    final authDecision = ProviderAuthorizationService.evaluate(
+      request: ProviderAuthContextFactory.requestFromJob(
+        provider: effective,
+        job: job,
+      ),
+      context: ProviderAuthContextFactory.fromUser(
+        effective,
+        discoveryConflictUserIds: [
+          if (job.discoveryOperatorId != null) job.discoveryOperatorId!,
+          if (job.assignedDiscoveryOperatorId != null)
+            job.assignedDiscoveryOperatorId!,
+          if (job.selectedDiscoveryOperatorId != null)
+            job.selectedDiscoveryOperatorId!,
+        ],
+      ),
+    );
+    if (!authDecision.isAuthorized) {
+      final code = authDecision.primaryReasonCode;
+      if (code == ProviderAuthReason.teamOnlyPackage ||
+          code == ProviderAuthReason.capabilityNotApproved ||
+          code == ProviderAuthReason.serviceNotApproved ||
+          code == ProviderAuthReason.emergencyPermissionMissing ||
+          code == ProviderAuthReason.discoveryConflictOfInterest ||
+          code == ProviderAuthReason.workPackageDependencyBlocked ||
+          code == ProviderAuthReason.notPublished ||
+          code == ProviderAuthReason.outsideServiceArea ||
+          code == ProviderAuthReason.activeAssignmentConflict ||
+          code == ProviderAuthReason.pestLicenseRequired ||
+          code == ProviderAuthReason.pestPermitExpired ||
+          code == ProviderAuthReason.pestScopeDenied) {
+        return code.toLowerCase();
+      }
+    }
+
+    // Keşif sonrası taslak / onay bekleyen alt işler ustalara görünmez.
+    final status = JobStatusMapper.normalize(job.firestoreStatus);
+    if (status == JobStatusValue.draftWaitingCustomerApproval ||
+        status == JobStatusValue.waitingCustomerPublishApproval ||
+        status == JobStatusValue.waitingDependency ||
+        status == JobStatusValue.workplanWaitingCustomerApproval ||
+        status == JobStatusValue.workplanRevisionRequested) {
+      return 'draft_not_published';
+    }
+    if (job.createdFromDiscoveryReport &&
+        job.customerApprovedForPublishing != true &&
+        status != JobStatusValue.readyForOffers) {
+      return 'draft_not_published';
+    }
+    if (job.isDraftFromDiscovery && job.customerApprovedForPublishing != true) {
+      return 'draft_not_published';
+    }
+
+    // Servis kataloğu tabanlı görünürlük (kategori-bağımsız, additive).
+    final serviceReason = _serviceConfigRejection(providerRole, job);
+    if (serviceReason != null) return serviceReason;
+
     if (!_normalStatusOpen(job)) return 'status_not_open';
 
-    if (!ProviderJobMatchHelpers.doesProviderServeCategory(provider, job)) {
+    if (!ProviderJobMatchHelpers.doesProviderServeCategory(effective, job)) {
       return 'wrong_category';
     }
 
-    if (!ProviderJobMatchHelpers.hasServiceAreaConfigured(provider)) {
-      return 'service_area_missing';
+    // Süper test kategori filtresi (yalnızca UI incelemesi).
+    final filter = SuperTestSession.providerCategoryFilter;
+    if (filter != null &&
+        filter.isNotEmpty &&
+        SuperTestGate.isEligibleUser(effective) &&
+        SuperTestSession.activePersona == SuperTestPersona.providerNormal) {
+      final keys = ProviderJobMatchHelpers.getJobCategoryKeys(job);
+      final needle = filter.trim().toLowerCase();
+      final hit = keys.any(
+        (k) =>
+            k.toLowerCase().contains(needle) ||
+            needle.contains(k.toLowerCase()),
+      );
+      if (!hit) return 'super_test_category_filter';
     }
 
-    if (!ProviderJobMatchHelpers.doesProviderCoverJob(provider, job)) {
-      return 'wrong_district';
+    if (!SuperTestGate.isEligibleUser(effective)) {
+      if (!ProviderJobMatchHelpers.hasServiceAreaConfigured(effective)) {
+        return 'service_area_missing';
+      }
+
+      if (!ProviderJobMatchHelpers.doesProviderCoverJob(effective, job)) {
+        return 'wrong_district';
+      }
     }
 
     if (!_isEmergencyJob(job) &&
-        !provider.resolvedCanReceiveScheduledJobs &&
+        !effective.resolvedCanReceiveScheduledJobs &&
         providerRole != CleanzaRoles.providerBadgedEmergency) {
       return 'scheduled_jobs_locked';
     }
 
+    return null;
+  }
+
+  static UserModel _withActivePersona(UserModel provider) {
+    return SuperTestPersonaService.resolveActiveActor(provider);
+  }
+
+  /// Servis kataloğuna göre rol tabanlı reddetme (yalnızca özel aileler için).
+  ///
+  /// Additive: config bulunamazsa/fallback ise normal davranış korunur. Sadece
+  /// şikayet/kontrol gibi operatöre özel hizmetlerde normal usta engellenir.
+  static String? _serviceConfigRejection(String providerRole, JobCard job) {
+    final service = ServiceCatalog.resolve(
+      serviceId: job.serviceId,
+      serviceName: job.serviceName ?? job.serviceType,
+      categoryId: job.categoryId,
+      categoryName: job.categoryName ?? job.category,
+    );
+    if (service == null) return null;
+    if (service.family == ServiceFamily.inspectionComplaint) {
+      if (!service.allowedProviderRoles.contains(providerRole)) {
+        return 'complaint_operator_only';
+      }
+    }
     return null;
   }
 
@@ -254,8 +506,12 @@ class JobVisibilityService {
   }
 
   static bool _requiresDiscovery(JobCard job) {
+    // Açık keşif talebi durumları yeterli — alan/kategori heuristiğine bağlı kalma.
+    if (DiscoveryOpenRequestHelper.isOpenDiscoveryRequest(job)) return true;
     if (job.requiresDiscovery || job.discoveryRequired) return true;
-    if (job.jobType == JobType.kesif || job.physicalDiscoveryRequested) return true;
+    if (job.jobType == JobType.kesif || job.physicalDiscoveryRequested) {
+      return true;
+    }
     final evaluated = DiscoveryRequirementService.evaluate(
       categoryId: job.categoryId,
       categoryName: job.categoryName ?? job.category,
@@ -272,17 +528,8 @@ class JobVisibilityService {
     return !_discoveryStatuses.contains(status);
   }
 
-  static bool _discoveryStatusOpen(JobCard job) {
-    final status = JobStatusMapper.normalize(job.firestoreStatus);
-    return status == JobStatusValue.discoveryRequired ||
-        status == 'discovery_offer_pending' ||
-        job.isOpenForOffers;
-  }
-
   static bool _normalStatusOpen(JobCard job) {
-    if (!job.isOpenForOffers && !isOpenJobStatus(job.firestoreStatus)) {
-      return false;
-    }
+    if (job.isOpenForOffers) return true;
     return isOpenJobStatus(job.firestoreStatus);
   }
 

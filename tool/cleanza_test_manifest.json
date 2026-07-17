@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "features": {
+    "team-offer-visibility": {
+      "description": "Customer team offer list/query and Aktif İşim review CTA",
+      "unit": [
+        "test/unit/customer_team_offer_visibility_test.dart",
+        "test/unit/customer_team_offer_ux_lock_test.dart",
+        "test/unit/customer_team_offers_preferred_offer_test.dart"
+      ],
+      "widget": [
+        "test/widget/customer_team_offer_ready_widget_test.dart",
+        "test/widget/customer_team_offer_ux_lock_widget_test.dart"
+      ],
+      "integration": [],
+      "analyzePaths": [
+        "lib/core/teams",
+        "lib/screens/customer/customer_team_offers_screen.dart",
+        "lib/screens/customer_active_flow_screen.dart",
+        "lib/screens/notifications_list_screen.dart",
+        "lib/services/team_service.dart"
+      ],
+      "functionsTouchedHint": ["repairSubmittedTeamOfferCustomerVisibility", "submitTeamProjectOffer"],
+      "rulesTouchedHint": ["teamProjectOffers"]
+    },
+    "team-offer-form": {
+      "description": "Team offer breakdown / submission form",
+      "unit": ["test/unit/team_offer_breakdown_builder_test.dart"],
+      "widget": [],
+      "integration": []
+    },
+    "customer-active-project": {
+      "description": "Customer Aktif İşim / project routing",
+      "unit": [
+        "test/unit/customer_project_screen_routing_test.dart",
+        "test/unit/customer_team_offer_ux_lock_test.dart"
+      ],
+      "widget": ["test/widget/customer_team_offer_ready_widget_test.dart"],
+      "integration": []
+    },
+    "team-persona-routing": {
+      "description": "Super Test persona shells and routes",
+      "unit": [
+        "test/unit/super_test_persona_routing_test.dart",
+        "test/unit/super_test_persona_firestore_rules_contract_test.dart"
+      ],
+      "widget": [],
+      "integration": []
+    },
+    "super-test-foundation": {
+      "description": "Super Test location/category freedom, same-UID self-offer, regulated credentials, production denial",
+      "unit": [
+        "test/unit/super_test_freedom_foundation_test.dart",
+        "test/unit/super_test_same_uid_self_offer_test.dart",
+        "test/unit/super_test_persona_routing_test.dart",
+        "test/unit/provider_offer_eligibility_test.dart"
+      ],
+      "widget": [],
+      "integration": [],
+      "analyzePaths": [
+        "lib/core/super_test",
+        "lib/core/marketplace/provider_offer_eligibility.dart",
+        "lib/core/marketplace/job_visibility_service.dart",
+        "lib/core/authorization",
+        "lib/screens/super_test_flow_screen.dart"
+      ],
+      "functionsTouchedHint": [
+        "ensureSuperTestAccount",
+        "createOrRepairSuperTestAccount",
+        "startSuperTestRun",
+        "repairSuperTestRun",
+        "resetSuperTestRun",
+        "cleanupSuperTestData",
+        "diagnoseSuperTestRun",
+        "ensureSuperTestTeam"
+      ],
+      "rulesTouchedHint": ["isSuperTestSelfOfferAllowed"]
+    },
+    "provider-authorization": {
+      "description": "Provider offer eligibility and permissions",
+      "unit": [
+        "test/unit/provider_offer_eligibility_test.dart",
+        "test/unit/provider_business_rules_test.dart",
+        "test/unit/provider_authorization_test.dart"
+      ],
+      "widget": [],
+      "integration": []
+    },
+    "multi-team-conflict": {
+      "description": "Multi-team membership / schedule conflict",
+      "unit": [],
+      "widget": [],
+      "integration": [],
+      "note": "NOT_CONFIGURED — add tests when AssignmentConflictService is wired to team assign"
+    },
+    "contract-engine": {
+      "description": "Legal/contract requirement engine",
+      "unit": ["test/unit/contract_engine_test.dart"],
+      "widget": [],
+      "integration": []
+    },
+    "test-data-cleanup": {
+      "description": "Test account / Super Test cleanup",
+      "unit": [],
+      "widget": [],
+      "integration": [],
+      "note": "NOT_CONFIGURED"
+    },
+    "direct-service": {
+      "description": "Direct normal provider job flow",
+      "unit": [
+        "test/unit/job_lifecycle_test.dart",
+        "test/unit/job_status_mapper_test.dart",
+        "test/unit/address_visibility_policy_test.dart"
+      ],
+      "widget": [],
+      "integration": []
+    },
+    "project-step-by-step": {
+      "description": "Discovery sequential workplan",
+      "unit": ["test/unit/category_marketplace_rules_test.dart"],
+      "widget": [],
+      "integration": [],
+      "note": "Partial coverage — expand workplan-specific suites when available"
+    },
+    "project-team-flow": {
+      "description": "Team delegation end-to-end pieces currently covered",
+      "unit": [
+        "test/unit/customer_team_offer_visibility_test.dart",
+        "test/unit/team_eligibility_service_test.dart",
+        "test/unit/team_offer_payment_pending_state_test.dart"
+      ],
+      "widget": [
+        "test/widget/customer_team_offer_ready_widget_test.dart",
+        "test/widget/team_offer_mock_payment_widget_test.dart"
+      ],
+      "integration": []
+    },
+    "team-offer-payment": {
+      "description": "Accepted team offer mock payment navigation and labels",
+      "unit": [
+        "test/unit/team_offer_payment_pending_state_test.dart",
+        "test/unit/customer_team_offer_ux_lock_test.dart",
+        "test/unit/customer_project_screen_routing_test.dart"
+      ],
+      "widget": [
+        "test/widget/team_offer_mock_payment_widget_test.dart",
+        "test/widget/customer_team_offer_ready_widget_test.dart"
+      ],
+      "integration": [],
+      "analyzePaths": [
+        "lib/core/teams",
+        "lib/core/payment",
+        "lib/screens/customer/customer_team_project_payment_screen.dart",
+        "lib/screens/customer_project_screen.dart",
+        "lib/screens/customer_active_flow_screen.dart",
+        "lib/screens/teams/team_project_execution_screen.dart",
+        "lib/widgets/customer/customer_team_project_section.dart",
+        "lib/services/team_service.dart"
+      ],
+      "functionsTouchedHint": ["markTeamProjectMockPayment"]
+    },
+    "team-assignment": {
+      "description": "Team owner canonical work-package assignment payload",
+      "unit": [
+        "test/unit/team_assignment_work_package_contract_test.dart",
+        "test/unit/provider_authorization_test.dart"
+      ],
+      "widget": ["test/widget/team_offer_mock_payment_widget_test.dart"],
+      "integration": [],
+      "analyzePaths": [
+        "lib/models/team_project_model.dart",
+        "lib/services/team_service.dart",
+        "lib/screens/teams/team_project_execution_screen.dart"
+      ],
+      "functionsTouchedHint": ["assignTeamProjectMember"]
+    },
+    "emergency-service": {
+      "description": "Emergency job UX and matching",
+      "unit": [
+        "test/unit/emergency_job_ux_test.dart",
+        "test/unit/emergency_provider_matcher_test.dart"
+      ],
+      "widget": ["test/widget/emergency_job_waiting_screen_test.dart"],
+      "integration": []
+    }
+  }
+}

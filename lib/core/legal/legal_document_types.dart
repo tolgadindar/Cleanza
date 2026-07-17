@@ -95,16 +95,27 @@ class LegalDocumentType {
   static const cookiePolicy = 'cookie_policy';
   static const prohibitedConductPolicy = 'prohibited_conduct_policy';
   static const sanctionsPolicy = 'sanctions_policy';
+  static const cancellationAndRefundPolicy = 'cancellation_and_refund_policy';
 
   // Platform / role
   static const platformMembershipAgreement = 'platform_membership_agreement';
   static const customerFrameworkAgreement = 'customer_framework_agreement';
   static const providerFrameworkAgreement = 'provider_framework_agreement';
+  static const providerConfidentialityAndAddressObligations =
+      'provider_confidentiality_and_address_obligations';
   static const discoveryOperatorFrameworkAgreement =
       'discovery_operator_framework_agreement';
+  static const discoveryReport = 'discovery_report';
   static const teamOwnerFrameworkAgreement = 'team_owner_framework_agreement';
   static const teamMemberFrameworkAgreement = 'team_member_framework_agreement';
   static const multiTeamMembershipAgreement = 'multi_team_membership_agreement';
+  static const teamOfferRecord = 'team_offer_record';
+  static const teamAssignmentRecord = 'team_assignment_record';
+  static const teamLeaderQualityReview = 'team_leader_quality_review';
+  static const customerVerbalApprovalAttestation =
+      'customer_verbal_approval_attestation';
+  static const periodicControlSpecialistAgreement =
+      'periodic_control_specialist_agreement';
 
   // Data / consent
   static const kvkkInformationNotice = 'kvkk_information_notice';
@@ -156,6 +167,7 @@ class LegalDocumentType {
     cookiePolicy,
     prohibitedConductPolicy,
     sanctionsPolicy,
+    cancellationAndRefundPolicy,
   ];
 
   /// All known document type keys (matrix completeness).
@@ -164,10 +176,16 @@ class LegalDocumentType {
     platformMembershipAgreement,
     customerFrameworkAgreement,
     providerFrameworkAgreement,
+    providerConfidentialityAndAddressObligations,
     discoveryOperatorFrameworkAgreement,
+    discoveryReport,
     teamOwnerFrameworkAgreement,
     teamMemberFrameworkAgreement,
     multiTeamMembershipAgreement,
+    teamOfferRecord,
+    teamAssignmentRecord,
+    teamLeaderQualityReview,
+    customerVerbalApprovalAttestation,
     kvkkInformationNotice,
     optionalExplicitConsent,
     commercialCommunicationConsent,
@@ -195,6 +213,7 @@ class LegalDocumentType {
     periodicMaintenancePlan,
     periodicVisitReport,
     periodicOfficialInspectionReport,
+    periodicControlSpecialistAgreement,
   ];
 }
 

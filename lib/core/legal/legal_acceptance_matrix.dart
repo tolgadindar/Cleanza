@@ -17,6 +17,9 @@ class LegalProtectedAction {
   static const customerRequestSubmit = 'customer_request_submit';
   static const customerOfferAccept = 'customer_offer_accept';
   static const customerPaymentInitiate = 'customer_payment_initiate';
+
+  /// Customer discovery-fee payment (onsite discovery) — not direct service.
+  static const customerDiscoveryPayment = 'customer_discovery_payment';
   static const customerChangeOrder = 'customer_change_order';
   static const customerFinalDelivery = 'customer_final_delivery';
   static const providerWorkspaceActivate = 'provider_workspace_activate';
@@ -28,6 +31,13 @@ class LegalProtectedAction {
   static const teamLeaderActivate = 'team_leader_activate';
   static const teamMemberActivate = 'team_member_activate';
   static const teamOfferSubmit = 'team_offer_submit';
+
+  /// Customer selects/accepts a team project offer.
+  static const customerTeamOfferAccept = 'customer_team_offer_accept';
+
+  /// Customer mock/real payment for an accepted team project offer.
+  static const customerTeamPaymentInitiate = 'customer_team_payment_initiate';
+
   static const teamAssignmentAccept = 'team_assignment_accept';
   static const teamLeaderReview = 'team_leader_review';
   static const corporateOnboard = 'corporate_onboard';
@@ -47,6 +57,7 @@ class LegalProtectedAction {
     customerRequestSubmit,
     customerOfferAccept,
     customerPaymentInitiate,
+    customerDiscoveryPayment,
     customerChangeOrder,
     customerFinalDelivery,
     providerWorkspaceActivate,
@@ -58,6 +69,8 @@ class LegalProtectedAction {
     teamLeaderActivate,
     teamMemberActivate,
     teamOfferSubmit,
+    customerTeamOfferAccept,
+    customerTeamPaymentInitiate,
     teamAssignmentAccept,
     teamLeaderReview,
     corporateOnboard,
@@ -115,6 +128,26 @@ class LegalAcceptanceMatrix {
       'Require approved_for_production for transaction docs; block if missing; never backfill legacy users.';
 
   static List<LegalAcceptanceMatrixRow> get rows => _rows;
+
+  /// Document types that may be satisfied by a prior workspace-level acceptance.
+  static Set<String> get workspaceDocumentTypes {
+    final types = <String>{};
+    for (final row in _rows) {
+      if (row.acceptanceScope == LegalAcceptanceScope.oneTime) {
+        types.addAll(row.requiredDocumentTypes);
+      }
+    }
+    types.addAll(const [
+      LegalDocumentType.prohibitedConductPolicy,
+      LegalDocumentType.sanctionsPolicy,
+      LegalDocumentType.trustAndSafetyPolicy,
+      LegalDocumentType.complaintAndAppealPolicy,
+      LegalDocumentType.privacyPolicy,
+      LegalDocumentType.termsOfUse,
+      LegalDocumentType.kvkkInformationNotice,
+    ]);
+    return types;
+  }
 
   static LegalAcceptanceMatrixRow? forAction(
     String actionKey, {
@@ -179,8 +212,18 @@ class LegalAcceptanceMatrix {
       case 'direct_service_payment':
         return LegalProtectedAction.customerPaymentInitiate;
       case 'discovery':
+        if (r.contains('discovery')) {
+          return LegalProtectedAction.discoveryAccept;
+        }
+        return LegalProtectedAction.customerRequestSubmit;
       case 'discovery_payment':
-        return LegalProtectedAction.discoveryAccept;
+      case 'onsite_discovery_payment':
+      case 'onsite_discovery':
+        // Customer pays discovery fee; operator task acceptance is discovery_accept.
+        if (r.contains('discovery')) {
+          return LegalProtectedAction.discoveryAccept;
+        }
+        return LegalProtectedAction.customerDiscoveryPayment;
       case 'work_package':
       case 'work_package_payment':
         return LegalProtectedAction.customerPaymentInitiate;
@@ -284,6 +327,19 @@ class LegalAcceptanceMatrix {
       scopeFields: const ['jobId', 'offerId', 'paymentId'],
     ),
     _row(
+      actionKey: LegalProtectedAction.customerDiscoveryPayment,
+      workspace: 'customer',
+      actorRoles: const ['customer'],
+      docs: const [
+        LegalDocumentType.customerFrameworkAgreement,
+        LegalDocumentType.paymentTerms,
+        LegalDocumentType.discoveryServiceAgreement,
+        LegalDocumentType.serviceRequestSummary,
+      ],
+      scope: LegalAcceptanceScope.transaction,
+      scopeFields: const ['jobId', 'paymentId'],
+    ),
+    _row(
       actionKey: LegalProtectedAction.customerChangeOrder,
       workspace: 'customer',
       actorRoles: const ['customer', 'provider', 'team_leader'],
@@ -370,6 +426,10 @@ class LegalAcceptanceMatrix {
       docs: const [
         LegalDocumentType.discoveryOperatorFrameworkAgreement,
         LegalDocumentType.discoveryServiceAgreement,
+        LegalDocumentType.prohibitedConductPolicy,
+        LegalDocumentType.sanctionsPolicy,
+        LegalDocumentType.trustAndSafetyPolicy,
+        LegalDocumentType.complaintAndAppealPolicy,
       ],
       scope: LegalAcceptanceScope.transaction,
       scopeFields: const ['jobId', 'discoveryRequestId'],
@@ -381,6 +441,8 @@ class LegalAcceptanceMatrix {
       docs: const [
         LegalDocumentType.discoveryOperatorFrameworkAgreement,
         LegalDocumentType.discoveryServiceAgreement,
+        LegalDocumentType.prohibitedConductPolicy,
+        LegalDocumentType.sanctionsPolicy,
       ],
       scope: LegalAcceptanceScope.transaction,
       scopeFields: const ['jobId', 'discoveryRequestId'],
@@ -419,6 +481,30 @@ class LegalAcceptanceMatrix {
       ],
       scope: LegalAcceptanceScope.transaction,
       scopeFields: const ['teamId', 'teamOfferId', 'jobId'],
+    ),
+    _row(
+      actionKey: LegalProtectedAction.customerTeamOfferAccept,
+      workspace: 'customer',
+      actorRoles: const ['customer'],
+      docs: const [
+        LegalDocumentType.customerFrameworkAgreement,
+        LegalDocumentType.teamOfferRecord,
+        LegalDocumentType.teamProjectAgreement,
+      ],
+      scope: LegalAcceptanceScope.transaction,
+      scopeFields: const ['jobId', 'teamOfferId', 'teamId'],
+    ),
+    _row(
+      actionKey: LegalProtectedAction.customerTeamPaymentInitiate,
+      workspace: 'customer',
+      actorRoles: const ['customer'],
+      docs: const [
+        LegalDocumentType.customerFrameworkAgreement,
+        LegalDocumentType.paymentTerms,
+        LegalDocumentType.teamProjectAgreement,
+      ],
+      scope: LegalAcceptanceScope.transaction,
+      scopeFields: const ['jobId', 'teamProjectId', 'paymentId', 'teamOfferId'],
     ),
     _row(
       actionKey: LegalProtectedAction.teamAssignmentAccept,

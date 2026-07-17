@@ -23,6 +23,8 @@ class AppRoutes {
 
   static const String customerHomeRoute = '/customer-home';
   static const String providerHomeRoute = '/provider-home';
+  static const String corporateHomeRoute = '/corporate-home';
+  static const String teamWorkspaceRoute = '/team-workspace';
   static const String providerInterviewRoute = '/provider-interview';
   static const String messagesRoute = '/messages';
   static const String offersRoute = '/offers';
@@ -45,6 +47,8 @@ class AppRoutes {
   static const Set<String> protectedRoutes = {
     customerHomeRoute,
     providerHomeRoute,
+    corporateHomeRoute,
+    teamWorkspaceRoute,
     providerInterviewRoute,
     messagesRoute,
     offersRoute,
@@ -90,7 +94,9 @@ class AppRoutes {
 
   static void captureStartupRoute() {
     if (!kIsWeb) return;
-    debugPrint('AppRoutes.captureStartupRoute route=${readWebRouteFromBrowser()}');
+    debugPrint(
+      'AppRoutes.captureStartupRoute route=${readWebRouteFromBrowser()}',
+    );
   }
 
   static void syncFromBrowser() {
@@ -130,6 +136,12 @@ class AppRoutes {
       case providerHomeRoute:
       case 'provider-home':
         return providerHomeRoute;
+      case corporateHomeRoute:
+      case 'corporate-home':
+        return corporateHomeRoute;
+      case teamWorkspaceRoute:
+      case 'team-workspace':
+        return teamWorkspaceRoute;
       case providerInterviewRoute:
       case 'provider-interview':
         return providerInterviewRoute;
@@ -143,7 +155,8 @@ class AppRoutes {
       case 'login':
         return loginRoute;
       default:
-        if (decisionRoute.startsWith('/')) return normalizeInternalRoute(decisionRoute);
+        if (decisionRoute.startsWith('/'))
+          return normalizeInternalRoute(decisionRoute);
         return null;
     }
   }

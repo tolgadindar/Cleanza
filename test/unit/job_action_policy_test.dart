@@ -53,13 +53,25 @@ void main() {
       expect(JobActionPolicy.canCustomerCancel(job), isTrue);
     });
 
-    test('provider on the way cannot be cancelled and shows policy banner', () {
-      final job = _job(status: JobStatusValue.providerOnTheWay);
-      expect(JobActionPolicy.canCustomerCancel(job), isFalse);
-      expect(JobActionPolicy.shouldShowLateStagePolicyBanner(job), isTrue);
+    test(
+      'provider on the way cannot be cancelled directly; shows cancel review',
+      () {
+        final job = _job(status: JobStatusValue.providerOnTheWay);
+        expect(JobActionPolicy.canCustomerCancel(job), isFalse);
+        expect(JobActionPolicy.shouldShowLateStagePolicyBanner(job), isTrue);
+        expect(
+          JobActionPolicy.visibleActions(job),
+          contains(JobCustomerAction.requestCancelReview),
+        );
+      },
+    );
+
+    test('completed job shows complaint option', () {
+      final job = _job(status: JobStatusValue.completed);
+      expect(JobActionPolicy.canCloseJob(job), isFalse);
       expect(
         JobActionPolicy.visibleActions(job),
-        isNot(contains(JobCustomerAction.cancelRequest)),
+        contains(JobCustomerAction.createComplaint),
       );
     });
 
@@ -77,7 +89,7 @@ void main() {
     });
 
     test('completed job can be closed', () {
-      final job = _job(status: JobStatusValue.completed);
+      final job = _job(status: JobStatusValue.customerCancelled);
       expect(JobActionPolicy.canCloseJob(job), isTrue);
       expect(
         JobActionPolicy.visibleActions(job),
@@ -98,11 +110,24 @@ void main() {
     });
 
     test('Turkish action labels are defined', () {
-      expect(JobActionPolicy.label(JobCustomerAction.cancelRequest), 'Talebi İptal Et');
-      expect(JobActionPolicy.label(JobCustomerAction.closeJob), 'İşi Kapat');
-      expect(JobActionPolicy.label(JobCustomerAction.completeJob), 'İşi Tamamla');
-      expect(JobActionPolicy.label(JobCustomerAction.confirmOtp), 'OTP Onayı Ver');
-      expect(JobActionPolicy.label(JobCustomerAction.viewOffers), 'Teklifleri Gör');
+      final waitingJob = _job(status: JobStatusValue.waitingOffers);
+      expect(
+        JobActionPolicy.label(JobCustomerAction.cancelRequest, job: waitingJob),
+        'İşi İptal Et',
+      );
+      expect(JobActionPolicy.label(JobCustomerAction.closeJob), 'Kapat');
+      expect(
+        JobActionPolicy.label(JobCustomerAction.completeJob),
+        'İşi Tamamla',
+      );
+      expect(
+        JobActionPolicy.label(JobCustomerAction.confirmOtp),
+        'OTP Onayı Ver',
+      );
+      expect(
+        JobActionPolicy.label(JobCustomerAction.viewOffers),
+        'Teklifleri Gör',
+      );
       expect(JobActionPolicy.label(JobCustomerAction.goToDetail), 'Detaya Git');
     });
   });

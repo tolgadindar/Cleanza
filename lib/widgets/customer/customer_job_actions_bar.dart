@@ -1,9 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/marketplace/job_action_policy.dart';
-import '../../core/marketplace/job_cancellation.dart';
 import '../../core/marketplace/job_status_mapper.dart';
 import '../../core/payment/mock_payment_completion_policy.dart';
 import '../../core/payment/mock_payment_policy.dart';
@@ -39,9 +37,11 @@ class CustomerJobActionsBar extends ConsumerWidget {
     final currentUser = ref.watch(currentUserModelProvider).value;
     final actions = JobActionPolicy.visibleActions(job, compact: compact);
     final showBanner =
-        showPolicyBanner && JobActionPolicy.shouldShowLateStagePolicyBanner(job);
+        showPolicyBanner &&
+        JobActionPolicy.shouldShowLateStagePolicyBanner(job);
     final awaitingOtp = JobActionPolicy.isAwaitingProviderOtp(job);
-    final showTestOtp = awaitingOtp &&
+    final showTestOtp =
+        awaitingOtp &&
         (MockPaymentPolicy.isLocalhostOrDebug() ||
             MockPaymentCompletionPolicy.isMockPaymentJob(job));
 
@@ -80,21 +80,48 @@ class CustomerJobActionsBar extends ConsumerWidget {
     JobCustomerAction action,
     String? customerId,
   ) {
-    final label = JobActionPolicy.label(action);
-    final isPrimary = action == JobCustomerAction.confirmOtp ||
+    final label = JobActionPolicy.label(action, job: job);
+    final isPrimary =
+        action == JobCustomerAction.confirmOtp ||
         action == JobCustomerAction.completeJob;
 
     switch (action) {
       case JobCustomerAction.cancelRequest:
+      case JobCustomerAction.requestCancelReview:
         return OutlinedButton(
           onPressed: customerId == null
               ? null
-              : () => _handleCancel(context, ref, customerId),
+              : () => _handleCancel(context, ref, customerId, action),
           style: OutlinedButton.styleFrom(
             foregroundColor: AppTheme.textCream,
-            side: BorderSide(color: AppTheme.secondaryGrey.withValues(alpha: 0.55)),
+            side: BorderSide(
+              color: AppTheme.secondaryGrey.withValues(alpha: 0.55),
+            ),
             padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          child: Text(label),
+        );
+      case JobCustomerAction.createComplaint:
+        return OutlinedButton(
+          onPressed: () {
+            showThemedSnackBar(
+              context,
+              JobActionPolicy.completedNoCancelBody,
+              type: FeedbackType.info,
+            );
+          },
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppTheme.accentMustard,
+            side: BorderSide(
+              color: AppTheme.accentMustard.withValues(alpha: 0.45),
+            ),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
           child: Text(label),
         );
@@ -108,9 +135,13 @@ class CustomerJobActionsBar extends ConsumerWidget {
           },
           style: OutlinedButton.styleFrom(
             foregroundColor: AppTheme.textCream,
-            side: BorderSide(color: AppTheme.secondaryGrey.withValues(alpha: 0.45)),
+            side: BorderSide(
+              color: AppTheme.secondaryGrey.withValues(alpha: 0.45),
+            ),
             padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
           child: Text(label),
         );
@@ -119,9 +150,13 @@ class CustomerJobActionsBar extends ConsumerWidget {
           onPressed: onViewOffers,
           style: OutlinedButton.styleFrom(
             foregroundColor: AppTheme.accentMustard,
-            side: BorderSide(color: AppTheme.accentMustard.withValues(alpha: 0.45)),
+            side: BorderSide(
+              color: AppTheme.accentMustard.withValues(alpha: 0.45),
+            ),
             padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
           child: Text(label),
         );
@@ -135,7 +170,9 @@ class CustomerJobActionsBar extends ConsumerWidget {
             backgroundColor: AppTheme.accentMustard,
             foregroundColor: AppTheme.backgroundOlive,
             padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
             elevation: isPrimary ? 1 : 0,
           ),
           child: Text(label),
@@ -149,42 +186,52 @@ class CustomerJobActionsBar extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     String customerId,
+    JobCustomerAction action,
   ) async {
-    if (JobActionPolicy.requiresPolicyDialog(job, JobCustomerAction.cancelRequest)) {
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          backgroundColor: AppTheme.surfaceOlive,
-          title: Text(
-            JobActionPolicy.lateStagePolicyTitle,
-            style: const TextStyle(color: AppTheme.textCream),
-          ),
-          content: Text(
-            JobActionPolicy.lateStagePolicyBody,
-            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85)),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(JobCancellation.dialogDismiss),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
+    final isReviewRequest = action == JobCustomerAction.requestCancelReview;
+    final reasonController = TextEditingController();
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
         title: Text(
-          JobActionPolicy.cancelDialogTitle,
+          isReviewRequest
+              ? JobActionPolicy.requestCancelDialogTitle
+              : JobActionPolicy.cancelDialogTitle,
           style: const TextStyle(color: AppTheme.textCream),
         ),
-        content: Text(
-          JobActionPolicy.cancelDialogBody,
-          style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              isReviewRequest
+                  ? JobActionPolicy.requestCancelDialogBody
+                  : JobActionPolicy.cancelDialogBody,
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.85),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reasonController,
+              maxLines: 3,
+              style: const TextStyle(color: AppTheme.textCream),
+              decoration: InputDecoration(
+                labelText: JobActionPolicy.cancelReasonHint,
+                labelStyle: const TextStyle(color: AppTheme.secondaryGrey),
+                enabledBorder: OutlineInputBorder(
+                  borderSide: BorderSide(
+                    color: AppTheme.secondaryGrey.withValues(alpha: 0.5),
+                  ),
+                ),
+                focusedBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: AppTheme.accentMustard),
+                ),
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -192,8 +239,13 @@ class CustomerJobActionsBar extends ConsumerWidget {
             child: Text(JobActionPolicy.cancelDialogDismiss),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentMustard),
+            onPressed: () {
+              if (reasonController.text.trim().isEmpty) return;
+              Navigator.pop(dialogContext, true);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.accentMustard,
+            ),
             child: Text(
               JobActionPolicy.cancelDialogConfirm,
               style: const TextStyle(color: AppTheme.backgroundOlive),
@@ -205,25 +257,47 @@ class CustomerJobActionsBar extends ConsumerWidget {
 
     if (confirmed != true || !context.mounted) return;
 
+    final reason = reasonController.text.trim();
+    if (reason.isEmpty) {
+      showThemedSnackBar(
+        context,
+        'İptal nedeni gerekli.',
+        type: FeedbackType.error,
+      );
+      return;
+    }
+
     try {
-      await ref.read(firestoreServiceProvider).cancelCustomerJob(
+      await ref
+          .read(firestoreServiceProvider)
+          .cancelCustomerJob(
             jobId: job.id,
             customerId: customerId,
+            cancelReason: reason,
           );
       ref.invalidate(jobByIdProvider(job.id));
       ref.invalidate(customerJobsProvider(customerId));
       ref.invalidate(pendingJobsProvider);
       if (!context.mounted) return;
-      showThemedSnackBar(context, 'Talep iptal edildi.', type: FeedbackType.success);
+      final message = isReviewRequest
+          ? 'İptal talebiniz oluşturuldu. İnceleme süreci başlatıldı.'
+          : 'Talep iptal edildi.';
+      showThemedSnackBar(context, message, type: FeedbackType.success);
       onCancelled?.call();
-      if (Navigator.canPop(context)) {
+      if (!isReviewRequest && Navigator.canPop(context)) {
         Navigator.pop(context);
       }
     } catch (error, stack) {
-      debugPrint('[CustomerJobActionsBar] cancelFailed jobId=${job.id} error=$error');
+      debugPrint(
+        '[CustomerJobActionsBar] cancelFailed jobId=${job.id} error=$error',
+      );
       debugPrint('[CustomerJobActionsBar] stack=$stack');
       if (!context.mounted) return;
-      showThemedSnackBar(context, 'Talep iptal edilemedi.', type: FeedbackType.error);
+      showThemedSnackBar(
+        context,
+        'İşlem tamamlanamadı.',
+        type: FeedbackType.error,
+      );
     }
   }
 
@@ -252,7 +326,11 @@ class CustomerJobActionsBar extends ConsumerWidget {
         onCompleted?.call();
       } catch (e) {
         if (!context.mounted) return;
-        showThemedSnackBar(context, 'İş tamamlanamadı: $e', type: FeedbackType.error);
+        showThemedSnackBar(
+          context,
+          'İş tamamlanamadı: $e',
+          type: FeedbackType.error,
+        );
       }
       return;
     }
@@ -263,10 +341,15 @@ class CustomerJobActionsBar extends ConsumerWidget {
       otpInput = await showDialog<String>(
         context: context,
         builder: (dialogContext) {
-          final controller = TextEditingController(text: MockPaymentCompletionPolicy.testOtpCode);
+          final controller = TextEditingController(
+            text: MockPaymentCompletionPolicy.testOtpCode,
+          );
           return AlertDialog(
             backgroundColor: AppTheme.surfaceOlive,
-            title: const Text('OTP Onayı', style: TextStyle(color: AppTheme.textCream)),
+            title: const Text(
+              'OTP Onayı',
+              style: TextStyle(color: AppTheme.textCream),
+            ),
             content: TextField(
               controller: controller,
               keyboardType: TextInputType.number,
@@ -282,7 +365,8 @@ class CustomerJobActionsBar extends ConsumerWidget {
                 child: const Text('Vazgeç'),
               ),
               ElevatedButton(
-                onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+                onPressed: () =>
+                    Navigator.pop(dialogContext, controller.text.trim()),
                 child: const Text('Onayla'),
               ),
             ],
@@ -297,11 +381,15 @@ class CustomerJobActionsBar extends ConsumerWidget {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
         title: Text(
-          isOtp ? JobActionPolicy.otpDialogTitle : JobActionPolicy.completeDialogTitle,
+          isOtp
+              ? JobActionPolicy.otpDialogTitle
+              : JobActionPolicy.completeDialogTitle,
           style: const TextStyle(color: AppTheme.textCream),
         ),
         content: Text(
-          isOtp ? JobActionPolicy.otpDialogBody : JobActionPolicy.completeDialogBody,
+          isOtp
+              ? JobActionPolicy.otpDialogBody
+              : JobActionPolicy.completeDialogBody,
           style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85)),
         ),
         actions: [
@@ -311,9 +399,13 @@ class CustomerJobActionsBar extends ConsumerWidget {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentMustard),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.accentMustard,
+            ),
             child: Text(
-              isOtp ? JobActionPolicy.otpDialogConfirm : JobActionPolicy.completeDialogConfirm,
+              isOtp
+                  ? JobActionPolicy.otpDialogConfirm
+                  : JobActionPolicy.completeDialogConfirm,
               style: const TextStyle(color: AppTheme.backgroundOlive),
             ),
           ),
@@ -324,7 +416,9 @@ class CustomerJobActionsBar extends ConsumerWidget {
     if (confirmed != true || !context.mounted) return;
 
     try {
-      await ref.read(firestoreServiceProvider).confirmJobOtp(
+      await ref
+          .read(firestoreServiceProvider)
+          .confirmJobOtp(
             jobId: job.id,
             customerId: customerId,
             otpCode: otpInput,
@@ -336,7 +430,11 @@ class CustomerJobActionsBar extends ConsumerWidget {
       onCompleted?.call();
     } catch (e) {
       if (!context.mounted) return;
-      showThemedSnackBar(context, 'Onay verilemedi: $e', type: FeedbackType.error);
+      showThemedSnackBar(
+        context,
+        'Onay verilemedi: $e',
+        type: FeedbackType.error,
+      );
     }
   }
 }
@@ -355,12 +453,17 @@ class _PolicyBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.45)),
+        border: Border.all(
+          color: AppTheme.secondaryGrey.withValues(alpha: 0.45),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline, color: AppTheme.accentMustard.withValues(alpha: 0.9)),
+          Icon(
+            Icons.info_outline,
+            color: AppTheme.accentMustard.withValues(alpha: 0.9),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

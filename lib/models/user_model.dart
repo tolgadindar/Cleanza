@@ -17,7 +17,7 @@ class ProviderTier {
     applicant: 'Yeni Başvuru',
     approved: 'Onaylı Usta',
     verified: 'Rozetli Usta',
-    discovery: 'Keşif Ustası',
+    discovery: 'Saha Keşif Operatörü',
     emergency: 'Acil Durum Ustası',
   };
 
@@ -40,7 +40,8 @@ class UserModel {
   final String? publicDisplayName;
   final bool? profileCompleted;
   final String? photoUrl;
-  final String userType; // Aktif oturum rolü; geriye dönük uyumluluk için korunur
+  final String
+  userType; // Aktif oturum rolü; geriye dönük uyumluluk için korunur
   final List<String>? roles; // Örn: ['customer', 'provider']
   final bool? isCustomer;
   final bool? isProvider;
@@ -55,6 +56,7 @@ class UserModel {
   final List<String>? serviceCategories;
   final List<String>? serviceIds;
   final List<String>? categoryIds;
+  final List<String>? tradeIds;
   final List<String>? services;
   final List<String>? subSkills; // alt uzmanlıklar
   final List<String>? serviceAreas; // il/ilçe listesi (legacy)
@@ -98,6 +100,10 @@ class UserModel {
   final bool? canProposeDiscovery;
   final bool? canHandleDiscovery;
   final bool? isDiscoveryProvider;
+  final bool? isDiscoveryOperator;
+  final bool? canSubmitDiscoveryOffers;
+  final bool? canSubmitNormalOffers;
+  final bool? canPerformImplementationJobs;
   final bool? isEmergencyProvider;
   final bool? canHandleEmergency;
   final bool? isBadged;
@@ -114,6 +120,21 @@ class UserModel {
   final Map<String, dynamic>? providerDocuments;
   final Map<String, dynamic>? providerVerification;
   final bool? isTestAccount;
+  final bool? isSuperTestAccount;
+  final String? activeTestPersona;
+  final String? activeWorkspace;
+  final String? activeSuperTestRunId;
+  final String? activeSuperTestParentJobId;
+  final String? activeTestTeamId;
+  final String? profilePhotoUrl;
+  final String? operatorSummary;
+  final DateTime? discoveryOperatorApprovedAt;
+  final DateTime? discoveryOperatorStartedAt;
+  final int? completedDiscoveryCount;
+  final double? averageDiscoveryRating;
+  final bool? trainingCompleted;
+  final bool? isVerifiedDiscoveryOperator;
+  final List<String>? languages;
   final String? createdFor;
 
   // Centralized role + provider workflow fields
@@ -128,6 +149,12 @@ class UserModel {
   final List<String>? staffPermissions;
   final String? activeJobId;
   final bool? isLockedByActiveJob;
+
+  /// Müşteri tek aktif akış kilidi.
+  final bool? hasActiveCustomerFlow;
+  final String? activeCustomerJobId;
+  final String? activeCustomerProjectId;
+  final String? activeCustomerFlowType;
   final int? completedJobCount;
   final double? ratingAverage;
   final int? reviewCount;
@@ -160,6 +187,7 @@ class UserModel {
     this.serviceCategories,
     this.serviceIds,
     this.categoryIds,
+    this.tradeIds,
     this.services,
     this.subSkills,
     this.serviceAreas,
@@ -199,6 +227,10 @@ class UserModel {
     this.canProposeDiscovery,
     this.canHandleDiscovery,
     this.isDiscoveryProvider,
+    this.isDiscoveryOperator,
+    this.canSubmitDiscoveryOffers,
+    this.canSubmitNormalOffers,
+    this.canPerformImplementationJobs,
     this.isEmergencyProvider,
     this.canHandleEmergency,
     this.isBadged,
@@ -215,6 +247,21 @@ class UserModel {
     this.providerDocuments,
     this.providerVerification,
     this.isTestAccount,
+    this.isSuperTestAccount,
+    this.activeTestPersona,
+    this.activeWorkspace,
+    this.activeSuperTestRunId,
+    this.activeSuperTestParentJobId,
+    this.activeTestTeamId,
+    this.profilePhotoUrl,
+    this.operatorSummary,
+    this.discoveryOperatorApprovedAt,
+    this.discoveryOperatorStartedAt,
+    this.completedDiscoveryCount,
+    this.averageDiscoveryRating,
+    this.trainingCompleted,
+    this.isVerifiedDiscoveryOperator,
+    this.languages,
     this.createdFor,
     this.primaryRole,
     this.providerRole,
@@ -227,6 +274,10 @@ class UserModel {
     this.staffPermissions,
     this.activeJobId,
     this.isLockedByActiveJob,
+    this.hasActiveCustomerFlow,
+    this.activeCustomerJobId,
+    this.activeCustomerProjectId,
+    this.activeCustomerFlowType,
     this.completedJobCount,
     this.ratingAverage,
     this.reviewCount,
@@ -260,19 +311,21 @@ class UserModel {
       parseBool(isTestAccount) == true && isPhoneVerified;
 
   bool get isProfileComplete => RealNameValidation.isProfileComplete(
-        firstName: firstName,
-        lastName: lastName,
-        profileCompleted: profileCompleted,
-      );
+    firstName: firstName,
+    lastName: lastName,
+    profileCompleted: profileCompleted,
+  );
 
   String get abbreviatedPublicName => PublicDisplayName.forUser(this);
 
-  String get legalFullName => PublicDisplayName.fullLegalName(this, fallback: displayName ?? email);
+  String get legalFullName =>
+      PublicDisplayName.fullLegalName(this, fallback: displayName ?? email);
 
-  bool get needsPhoneVerificationForActions =>
-      bypassesPhoneVerificationGate
-          ? false
-          : (!isPhoneVerified || phoneNumber == null || phoneNumber!.trim().isEmpty);
+  bool get needsPhoneVerificationForActions => bypassesPhoneVerificationGate
+      ? false
+      : (!isPhoneVerified ||
+            phoneNumber == null ||
+            phoneNumber!.trim().isEmpty);
 
   static bool? parseBool(dynamic value) {
     if (value == null) return null;
@@ -298,7 +351,8 @@ class UserModel {
     if (parseBool(isProviderApproved) == true) return true;
     if (status == 'approved') return true;
     if (providerTier == ProviderTier.approved) return true;
-    if (parseBool(canReceiveJobs) == true && parseBool(canSubmitOffers) == true) {
+    if (parseBool(canReceiveJobs) == true &&
+        parseBool(canSubmitOffers) == true) {
       return true;
     }
 
@@ -306,7 +360,9 @@ class UserModel {
   }
 
   bool get shouldShowProviderPendingScreen =>
-      isProviderRole && providerStatus == 'pending_review' && !isApprovedProvider;
+      isProviderRole &&
+      providerStatus == 'pending_review' &&
+      !isApprovedProvider;
 
   bool get isPendingProviderApplication {
     if (!shouldShowProviderPendingScreen) return false;
@@ -315,7 +371,8 @@ class UserModel {
   }
 
   bool get isProviderActive {
-    if (providerStatus == 'suspended' || providerStatus == 'rejected') return false;
+    if (providerStatus == 'suspended' || providerStatus == 'rejected')
+      return false;
     return isApprovedProvider;
   }
 
@@ -350,7 +407,8 @@ class UserModel {
   String get resolvedProviderTier {
     if (providerTier != null && providerTier!.isNotEmpty) return providerTier!;
     if (isApprovedProvider) return ProviderTier.approved;
-    if (providerStatus == 'pending_review' || parseBool(isProviderApproved) == false) {
+    if (providerStatus == 'pending_review' ||
+        parseBool(isProviderApproved) == false) {
       return ProviderTier.applicant;
     }
     return ProviderTier.applicant;
@@ -375,14 +433,16 @@ class UserModel {
   bool get canDoDiscoveryResolved {
     final parsed = parseBool(canDoDiscovery);
     if (parsed != null) return parsed;
-    if (isApprovedProvider && resolvedProviderTier == ProviderTier.discovery) return true;
+    if (isApprovedProvider && resolvedProviderTier == ProviderTier.discovery)
+      return true;
     return false;
   }
 
   bool get canReceiveEmergencyJobsResolved {
     final parsed = parseBool(canReceiveEmergencyJobs);
     if (parsed != null) return parsed;
-    if (isApprovedProvider && resolvedProviderTier == ProviderTier.emergency) return true;
+    if (isApprovedProvider && resolvedProviderTier == ProviderTier.emergency)
+      return true;
     return false;
   }
 
@@ -409,7 +469,8 @@ class UserModel {
 
   bool get resolvedIsActive {
     if (parseBool(isActive) == false) return false;
-    if (providerStatus == 'suspended' || providerStatus == 'rejected') return false;
+    if (providerStatus == 'suspended' || providerStatus == 'rejected')
+      return false;
     return true;
   }
 
@@ -420,14 +481,54 @@ class UserModel {
     return false;
   }
 
+  /// Saha Keşif Operatörü — yalnızca keşif/veri toplama rolü.
+  ///
+  /// Geriye dönük uyum: eski `isDiscoveryProvider` / roles içinde `discovery`.
+  bool get isDiscoveryOperatorRole {
+    if (parseBool(isDiscoveryOperator) == true) return true;
+    if (CleanzaRoles.isDiscoveryOperatorRole(providerRole)) return true;
+    if (parseBool(isDiscoveryProvider) == true) return true;
+    if (roles?.contains('discovery') == true ||
+        roles?.contains('discovery_operator') == true ||
+        roles?.contains('provider_discovery') == true) {
+      return true;
+    }
+    if (resolvedProviderTier == ProviderTier.discovery) return true;
+    return false;
+  }
+
+  /// Operatör normal/uygulama işine teklif veremez (varsayılan güvenlik kuralı).
+  bool get canSubmitNormalOffersResolved {
+    if (isDiscoveryOperatorRole) {
+      return parseBool(canSubmitNormalOffers) == true;
+    }
+    final parsed = parseBool(canSubmitNormalOffers);
+    if (parsed != null) return parsed;
+    return true;
+  }
+
+  bool get canPerformImplementationJobsResolved {
+    if (isDiscoveryOperatorRole) {
+      return parseBool(canPerformImplementationJobs) == true;
+    }
+    final parsed = parseBool(canPerformImplementationJobs);
+    if (parsed != null) return parsed;
+    return true;
+  }
+
+  bool get canSubmitDiscoveryOffersResolved {
+    final parsed = parseBool(canSubmitDiscoveryOffers);
+    if (parsed != null) return parsed;
+    return isDiscoveryOperatorRole;
+  }
+
   String? get resolvedProviderRoleKey {
     final normalized = CleanzaRoles.normalizeProviderRole(providerRole);
     if (normalized != null && CleanzaRoles.providerRoles.contains(normalized)) {
       return normalized;
     }
-    if (parseBool(isDiscoveryProvider) == true ||
-        resolvedProviderTier == ProviderTier.discovery) {
-      return CleanzaRoles.providerDiscovery;
+    if (isDiscoveryOperatorRole) {
+      return CleanzaRoles.discoveryOperator;
     }
     if (resolvedProviderTier == ProviderTier.emergency ||
         parseBool(isEmergencyProvider) == true ||
@@ -442,9 +543,13 @@ class UserModel {
   String get providerRoleBadgeLabel {
     switch (resolvedProviderRoleKey) {
       case CleanzaRoles.providerBadgedEmergency:
+      case CleanzaRoles.providerBadged:
         return 'Rozetli Usta';
+      case CleanzaRoles.providerEmergency:
+        return 'Acil Destek Ustası';
       case CleanzaRoles.providerDiscovery:
-        return 'Keşif Ustası';
+      case CleanzaRoles.discoveryOperator:
+        return 'Saha Keşif Operatörü';
       case CleanzaRoles.providerNormal:
         return 'Normal Usta';
       default:
@@ -542,12 +647,18 @@ class UserModel {
       );
     }
     if (serviceAreas != null && serviceAreas!.isNotEmpty) {
-      final cityOk = city == null ||
+      final cityOk =
+          city == null ||
           city.isEmpty ||
-          serviceAreas!.any((area) => area.toLowerCase().contains(city.toLowerCase()));
-      final districtOk = district == null ||
+          serviceAreas!.any(
+            (area) => area.toLowerCase().contains(city.toLowerCase()),
+          );
+      final districtOk =
+          district == null ||
           district.isEmpty ||
-          serviceAreas!.any((area) => area.toLowerCase().contains(district.toLowerCase()));
+          serviceAreas!.any(
+            (area) => area.toLowerCase().contains(district.toLowerCase()),
+          );
       return cityOk && districtOk;
     }
     return true;
@@ -586,9 +697,8 @@ class UserModel {
     return values.isEmpty ? null : values.toList();
   }
 
-  static ({List<String>? strings, List<Map<String, dynamic>>? objects}) _parseServiceAreasField(
-    dynamic raw,
-  ) {
+  static ({List<String>? strings, List<Map<String, dynamic>>? objects})
+  _parseServiceAreasField(dynamic raw) {
     if (raw is! List || raw.isEmpty) {
       return (strings: null, objects: null);
     }
@@ -605,7 +715,8 @@ class UserModel {
         final city = item['city']?.toString().trim();
         final district = item['district']?.toString().trim();
         final neighborhood = item['neighborhood']?.toString().trim();
-        if (neighborhood != null && neighborhood.isNotEmpty) strings.add(neighborhood);
+        if (neighborhood != null && neighborhood.isNotEmpty)
+          strings.add(neighborhood);
         if (district != null && district.isNotEmpty) strings.add(district);
         if (city != null && city.isNotEmpty) strings.add(city);
       }
@@ -635,14 +746,14 @@ class UserModel {
   // Firestore'dan veri okurken kullanılır (fromMap)
   factory UserModel.fromMap(Map<String, dynamic> map) {
     final userType = map['userType'] ?? 'customer';
-    final roles = map['roles'] != null
-        ? List<String>.from(map['roles'])
-        : null;
+    final roles = map['roles'] != null ? List<String>.from(map['roles']) : null;
     final location = TurkishCities.normalizeLocationPair(
       city: map['city'] as String?,
       district: map['district'] as String?,
     );
-    final normalizedServiceCity = TurkishCities.normalizeCity(map['serviceCity'] as String?);
+    final normalizedServiceCity = TurkishCities.normalizeCity(
+      map['serviceCity'] as String?,
+    );
     final parsedServiceAreas = _parseServiceAreasField(map['serviceAreas']);
 
     return UserModel(
@@ -660,10 +771,12 @@ class UserModel {
       photoUrl: map['photoUrl'],
       userType: userType,
       roles: roles,
-      isCustomer: parseBool(map['isCustomer']) ??
+      isCustomer:
+          parseBool(map['isCustomer']) ??
           roles?.contains('customer') ??
           userType == 'customer',
-      isProvider: parseBool(map['isProvider']) ??
+      isProvider:
+          parseBool(map['isProvider']) ??
           roles?.contains('provider') ??
           userType == 'provider',
       createdAt: map['createdAt']?.toDate() ?? DateTime.now(),
@@ -678,6 +791,7 @@ class UserModel {
         _stringListFrom(map['categoryIds']),
         _stringListFrom(map['categoryNames']),
       ),
+      tradeIds: _stringListFrom(map['tradeIds']),
       serviceNames: _stringListFrom(map['serviceNames']),
       categoryNames: _stringListFrom(map['categoryNames']),
       services: _stringListFrom(map['services']),
@@ -686,8 +800,11 @@ class UserModel {
       legacyApprovedDistricts: _stringListFrom(map['approvedDistricts']),
       legacyDistricts: _stringListFrom(map['districts']),
       legacyCities: _stringListFrom(map['cities']),
-      subSkills: map['subSkills'] != null ? List<String>.from(map['subSkills']) : null,
-      serviceAreas: parsedServiceAreas.strings ??
+      subSkills: map['subSkills'] != null
+          ? List<String>.from(map['subSkills'])
+          : null,
+      serviceAreas:
+          parsedServiceAreas.strings ??
           (map['serviceAreas'] is List
               ? List<String>.from(map['serviceAreas'].whereType<String>())
               : null),
@@ -695,9 +812,12 @@ class UserModel {
       serviceCity: normalizedServiceCity,
       serviceDistricts: map['serviceDistricts'] != null
           ? List<String>.from(map['serviceDistricts'])
-              .map((d) => TurkishCities.normalizeDistrict(normalizedServiceCity, d))
-              .whereType<String>()
-              .toList()
+                .map(
+                  (d) =>
+                      TurkishCities.normalizeDistrict(normalizedServiceCity, d),
+                )
+                .whereType<String>()
+                .toList()
           : null,
       serviceNeighborhoods: map['serviceNeighborhoods'] != null
           ? List<String>.from(map['serviceNeighborhoods'])
@@ -729,7 +849,9 @@ class UserModel {
           ? List<String>.from(map['favoriteProviders'])
           : null,
       savedAddresses: map['savedAddresses'] != null
-          ? (map['savedAddresses'] as List).map((x) => AddressModel.fromMap(x)).toList()
+          ? (map['savedAddresses'] as List)
+                .map((x) => AddressModel.fromMap(x))
+                .toList()
           : null,
       providerStatus: map['providerStatus'] as String?,
       isProviderApproved: parseBool(map['isProviderApproved']),
@@ -741,13 +863,24 @@ class UserModel {
       canReceiveEmergencyJobs: parseBool(map['canReceiveEmergencyJobs']),
       canReceiveScheduledJobs: parseBool(map['canReceiveScheduledJobs']),
       canProposeDiscovery: parseBool(map['canProposeDiscovery']),
-      canHandleDiscovery: parseBool(map['canHandleDiscovery'] ?? map['canHandleDiscoveryJobs']),
+      canHandleDiscovery: parseBool(
+        map['canHandleDiscovery'] ?? map['canHandleDiscoveryJobs'],
+      ),
       isDiscoveryProvider: parseBool(map['isDiscoveryProvider']),
+      isDiscoveryOperator: parseBool(map['isDiscoveryOperator']),
+      canSubmitDiscoveryOffers: parseBool(map['canSubmitDiscoveryOffers']),
+      canSubmitNormalOffers: parseBool(map['canSubmitNormalOffers']),
+      canPerformImplementationJobs: parseBool(
+        map['canPerformImplementationJobs'],
+      ),
       isEmergencyProvider: parseBool(map['isEmergencyProvider']),
-      canHandleEmergency: parseBool(map['canHandleEmergency'] ?? map['canHandleEmergencyJobs']),
+      canHandleEmergency: parseBool(
+        map['canHandleEmergency'] ?? map['canHandleEmergencyJobs'],
+      ),
       isBadged: parseBool(map['isBadged']),
       badgeLevel: map['badgeLevel'] as String?,
-      primaryCategory: map['primaryCategory'] as String? ?? map['profession'] as String?,
+      primaryCategory:
+          map['primaryCategory'] as String? ?? map['profession'] as String?,
       experienceYears: map['experienceYears']?.toInt(),
       documentsRequired: parseBool(map['documentsRequired']),
       interviewCompleted: parseBool(map['interviewCompleted']),
@@ -758,6 +891,26 @@ class UserModel {
           ? Map<String, dynamic>.from(map['providerVerification'] as Map)
           : null,
       isTestAccount: parseBool(map['isTestAccount']),
+      isSuperTestAccount: parseBool(map['isSuperTestAccount']),
+      activeTestPersona: map['activeTestPersona'] as String?,
+      activeWorkspace: map['activeWorkspace'] as String?,
+      activeSuperTestRunId: map['activeSuperTestRunId'] as String?,
+      activeSuperTestParentJobId: map['activeSuperTestParentJobId'] as String?,
+      activeTestTeamId:
+          (map['activeTestTeamId'] ?? map['activeSuperTestTeamId']) as String?,
+      profilePhotoUrl: map['profilePhotoUrl'] as String?,
+      operatorSummary: map['operatorSummary'] as String?,
+      discoveryOperatorApprovedAt: map['discoveryOperatorApprovedAt']?.toDate(),
+      discoveryOperatorStartedAt: map['discoveryOperatorStartedAt']?.toDate(),
+      completedDiscoveryCount: map['completedDiscoveryCount']?.toInt(),
+      averageDiscoveryRating: map['averageDiscoveryRating']?.toDouble(),
+      trainingCompleted: parseBool(map['trainingCompleted']),
+      isVerifiedDiscoveryOperator: parseBool(
+        map['isVerifiedDiscoveryOperator'],
+      ),
+      languages: map['languages'] != null
+          ? List<String>.from(map['languages'])
+          : null,
       createdFor: map['createdFor'] as String?,
       primaryRole: map['primaryRole'] as String?,
       providerRole: map['providerRole'] as String?,
@@ -770,8 +923,13 @@ class UserModel {
           : null,
       activeJobId: map['activeJobId'] as String?,
       isLockedByActiveJob: parseBool(map['isLockedByActiveJob']),
+      hasActiveCustomerFlow: parseBool(map['hasActiveCustomerFlow']),
+      activeCustomerJobId: map['activeCustomerJobId'] as String?,
+      activeCustomerProjectId: map['activeCustomerProjectId'] as String?,
+      activeCustomerFlowType: map['activeCustomerFlowType'] as String?,
       completedJobCount: map['completedJobCount']?.toInt(),
-      ratingAverage: map['ratingAverage']?.toDouble() ?? map['rating']?.toDouble(),
+      ratingAverage:
+          map['ratingAverage']?.toDouble() ?? map['rating']?.toDouble(),
       reviewCount: map['reviewCount']?.toInt(),
       loyaltyScore: map['loyaltyScore']?.toInt(),
       commissionTier: map['commissionTier'] as String?,
@@ -786,7 +944,8 @@ class UserModel {
       'phoneNumber': phoneNumber,
       if (phoneVerified != null) 'phoneVerified': phoneVerified,
       if (phoneVerifiedAt != null) 'phoneVerifiedAt': phoneVerifiedAt,
-      if (phoneVerificationRequired != null) 'phoneVerificationRequired': phoneVerificationRequired,
+      if (phoneVerificationRequired != null)
+        'phoneVerificationRequired': phoneVerificationRequired,
       'displayName': displayName,
       if (firstName != null) 'firstName': firstName,
       if (lastName != null) 'lastName': lastName,
@@ -808,10 +967,14 @@ class UserModel {
       'serviceAreas': serviceAreas,
       if (serviceCity != null) 'serviceCity': serviceCity,
       if (serviceDistricts != null) 'serviceDistricts': serviceDistricts,
-      if (serviceNeighborhoods != null) 'serviceNeighborhoods': serviceNeighborhoods,
-      if (acceptsEmergencyJobs != null) 'acceptsEmergencyJobs': acceptsEmergencyJobs,
-      if (acceptsDiscoveryJobs != null) 'acceptsDiscoveryJobs': acceptsDiscoveryJobs,
-      if (acceptsScheduledJobs != null) 'acceptsScheduledJobs': acceptsScheduledJobs,
+      if (serviceNeighborhoods != null)
+        'serviceNeighborhoods': serviceNeighborhoods,
+      if (acceptsEmergencyJobs != null)
+        'acceptsEmergencyJobs': acceptsEmergencyJobs,
+      if (acceptsDiscoveryJobs != null)
+        'acceptsDiscoveryJobs': acceptsDiscoveryJobs,
+      if (acceptsScheduledJobs != null)
+        'acceptsScheduledJobs': acceptsScheduledJobs,
       'tier': tier,
       'minJobPrice': minJobPrice,
       'performanceScore': performanceScore,
@@ -836,12 +999,25 @@ class UserModel {
       if (canReceiveJobs != null) 'canReceiveJobs': canReceiveJobs,
       if (canSubmitOffers != null) 'canSubmitOffers': canSubmitOffers,
       if (canDoDiscovery != null) 'canDoDiscovery': canDoDiscovery,
-      if (canReceiveEmergencyJobs != null) 'canReceiveEmergencyJobs': canReceiveEmergencyJobs,
-      if (canReceiveScheduledJobs != null) 'canReceiveScheduledJobs': canReceiveScheduledJobs,
-      if (canProposeDiscovery != null) 'canProposeDiscovery': canProposeDiscovery,
+      if (canReceiveEmergencyJobs != null)
+        'canReceiveEmergencyJobs': canReceiveEmergencyJobs,
+      if (canReceiveScheduledJobs != null)
+        'canReceiveScheduledJobs': canReceiveScheduledJobs,
+      if (canProposeDiscovery != null)
+        'canProposeDiscovery': canProposeDiscovery,
       if (canHandleDiscovery != null) 'canHandleDiscovery': canHandleDiscovery,
-      if (isDiscoveryProvider != null) 'isDiscoveryProvider': isDiscoveryProvider,
-      if (isEmergencyProvider != null) 'isEmergencyProvider': isEmergencyProvider,
+      if (isDiscoveryProvider != null)
+        'isDiscoveryProvider': isDiscoveryProvider,
+      if (isDiscoveryOperator != null)
+        'isDiscoveryOperator': isDiscoveryOperator,
+      if (canSubmitDiscoveryOffers != null)
+        'canSubmitDiscoveryOffers': canSubmitDiscoveryOffers,
+      if (canSubmitNormalOffers != null)
+        'canSubmitNormalOffers': canSubmitNormalOffers,
+      if (canPerformImplementationJobs != null)
+        'canPerformImplementationJobs': canPerformImplementationJobs,
+      if (isEmergencyProvider != null)
+        'isEmergencyProvider': isEmergencyProvider,
       if (canHandleEmergency != null) 'canHandleEmergency': canHandleEmergency,
       if (isBadged != null) 'isBadged': isBadged,
       if (badgeLevel != null) 'badgeLevel': badgeLevel,
@@ -850,9 +1026,39 @@ class UserModel {
       if (documentsRequired != null) 'documentsRequired': documentsRequired,
       if (interviewCompleted != null) 'interviewCompleted': interviewCompleted,
       if (providerDocuments != null) 'providerDocuments': providerDocuments,
-      if (providerVerification != null) 'providerVerification': providerVerification,
+      if (providerVerification != null)
+        'providerVerification': providerVerification,
       if (isTestAccount != null) 'isTestAccount': isTestAccount,
+      if (isSuperTestAccount != null) 'isSuperTestAccount': isSuperTestAccount,
+      if (activeTestPersona != null) 'activeTestPersona': activeTestPersona,
+      if (activeWorkspace != null) 'activeWorkspace': activeWorkspace,
+      if (activeTestTeamId != null) 'activeTestTeamId': activeTestTeamId,
+      if (profilePhotoUrl != null) 'profilePhotoUrl': profilePhotoUrl,
+      if (operatorSummary != null) 'operatorSummary': operatorSummary,
+      if (discoveryOperatorApprovedAt != null)
+        'discoveryOperatorApprovedAt': discoveryOperatorApprovedAt,
+      if (discoveryOperatorStartedAt != null)
+        'discoveryOperatorStartedAt': discoveryOperatorStartedAt,
+      if (completedDiscoveryCount != null)
+        'completedDiscoveryCount': completedDiscoveryCount,
+      if (averageDiscoveryRating != null)
+        'averageDiscoveryRating': averageDiscoveryRating,
+      if (trainingCompleted != null) 'trainingCompleted': trainingCompleted,
+      if (isVerifiedDiscoveryOperator != null)
+        'isVerifiedDiscoveryOperator': isVerifiedDiscoveryOperator,
+      if (languages != null) 'languages': languages,
       if (createdFor != null) 'createdFor': createdFor,
+      if (hasActiveCustomerFlow != null)
+        'hasActiveCustomerFlow': hasActiveCustomerFlow,
+      if (activeCustomerJobId != null)
+        'activeCustomerJobId': activeCustomerJobId,
+      if (activeCustomerProjectId != null)
+        'activeCustomerProjectId': activeCustomerProjectId,
+      if (activeCustomerFlowType != null)
+        'activeCustomerFlowType': activeCustomerFlowType,
+      if (activeJobId != null) 'activeJobId': activeJobId,
+      if (isLockedByActiveJob != null)
+        'isLockedByActiveJob': isLockedByActiveJob,
     };
   }
 
@@ -881,6 +1087,9 @@ class UserModel {
     double? rating,
     int? totalJobs,
     List<String>? serviceCategories,
+    List<String>? serviceIds,
+    List<String>? categoryIds,
+    List<String>? tradeIds,
     List<String>? subSkills,
     List<String>? serviceAreas,
     String? serviceCity,
@@ -923,6 +1132,10 @@ class UserModel {
     bool? canProposeDiscovery,
     bool? canHandleDiscovery,
     bool? isDiscoveryProvider,
+    bool? isDiscoveryOperator,
+    bool? canSubmitDiscoveryOffers,
+    bool? canSubmitNormalOffers,
+    bool? canPerformImplementationJobs,
     bool? isEmergencyProvider,
     bool? canHandleEmergency,
     bool? isBadged,
@@ -934,7 +1147,42 @@ class UserModel {
     Map<String, dynamic>? providerDocuments,
     Map<String, dynamic>? providerVerification,
     bool? isTestAccount,
+    bool? isSuperTestAccount,
+    String? activeTestPersona,
+    String? activeWorkspace,
+    String? activeSuperTestRunId,
+    String? activeSuperTestParentJobId,
+    String? activeTestTeamId,
+    String? profilePhotoUrl,
+    String? operatorSummary,
+    DateTime? discoveryOperatorApprovedAt,
+    DateTime? discoveryOperatorStartedAt,
+    int? completedDiscoveryCount,
+    double? averageDiscoveryRating,
+    bool? trainingCompleted,
+    bool? isVerifiedDiscoveryOperator,
+    List<String>? languages,
     String? createdFor,
+    String? activeJobId,
+    bool? isLockedByActiveJob,
+    bool? hasActiveCustomerFlow,
+    String? activeCustomerJobId,
+    String? activeCustomerProjectId,
+    String? activeCustomerFlowType,
+    String? primaryRole,
+    String? providerRole,
+    bool? isActive,
+    bool? interviewApproved,
+    bool? documentsApprovedFlag,
+    List<String>? serviceNames,
+    List<String>? categoryNames,
+    String? staffRole,
+    List<String>? staffPermissions,
+    int? completedJobCount,
+    double? ratingAverage,
+    int? reviewCount,
+    int? loyaltyScore,
+    String? commissionTier,
   }) {
     return UserModel(
       uid: uid ?? this.uid,
@@ -942,7 +1190,8 @@ class UserModel {
       phoneNumber: phoneNumber ?? this.phoneNumber,
       phoneVerified: phoneVerified ?? this.phoneVerified,
       phoneVerifiedAt: phoneVerifiedAt ?? this.phoneVerifiedAt,
-      phoneVerificationRequired: phoneVerificationRequired ?? this.phoneVerificationRequired,
+      phoneVerificationRequired:
+          phoneVerificationRequired ?? this.phoneVerificationRequired,
       displayName: displayName ?? this.displayName,
       firstName: firstName ?? this.firstName,
       lastName: lastName ?? this.lastName,
@@ -960,6 +1209,9 @@ class UserModel {
       rating: rating ?? this.rating,
       totalJobs: totalJobs ?? this.totalJobs,
       serviceCategories: serviceCategories ?? this.serviceCategories,
+      serviceIds: serviceIds ?? this.serviceIds,
+      categoryIds: categoryIds ?? this.categoryIds,
+      tradeIds: tradeIds ?? this.tradeIds,
       subSkills: subSkills ?? this.subSkills,
       serviceAreas: serviceAreas ?? this.serviceAreas,
       serviceCity: serviceCity ?? this.serviceCity,
@@ -992,18 +1244,28 @@ class UserModel {
       canReceiveJobs: canReceiveJobs ?? this.canReceiveJobs,
       canSubmitOffers: canSubmitOffers ?? this.canSubmitOffers,
       canDoDiscovery: canDoDiscovery ?? this.canDoDiscovery,
-      canReceiveEmergencyJobs: canReceiveEmergencyJobs ?? this.canReceiveEmergencyJobs,
-      canReceiveScheduledJobs: canReceiveScheduledJobs ?? this.canReceiveScheduledJobs,
+      canReceiveEmergencyJobs:
+          canReceiveEmergencyJobs ?? this.canReceiveEmergencyJobs,
+      canReceiveScheduledJobs:
+          canReceiveScheduledJobs ?? this.canReceiveScheduledJobs,
       canProposeDiscovery: canProposeDiscovery ?? this.canProposeDiscovery,
       canHandleDiscovery: canHandleDiscovery ?? this.canHandleDiscovery,
       isDiscoveryProvider: isDiscoveryProvider ?? this.isDiscoveryProvider,
+      isDiscoveryOperator: isDiscoveryOperator ?? this.isDiscoveryOperator,
+      canSubmitDiscoveryOffers:
+          canSubmitDiscoveryOffers ?? this.canSubmitDiscoveryOffers,
+      canSubmitNormalOffers:
+          canSubmitNormalOffers ?? this.canSubmitNormalOffers,
+      canPerformImplementationJobs:
+          canPerformImplementationJobs ?? this.canPerformImplementationJobs,
       isEmergencyProvider: isEmergencyProvider ?? this.isEmergencyProvider,
       canHandleEmergency: canHandleEmergency ?? this.canHandleEmergency,
       isBadged: isBadged ?? this.isBadged,
       badgeLevel: badgeLevel ?? this.badgeLevel,
       legacyCategories: legacyCategories ?? this.legacyCategories,
       legacyServiceTypes: legacyServiceTypes ?? this.legacyServiceTypes,
-      legacyApprovedDistricts: legacyApprovedDistricts ?? this.legacyApprovedDistricts,
+      legacyApprovedDistricts:
+          legacyApprovedDistricts ?? this.legacyApprovedDistricts,
       legacyDistricts: legacyDistricts ?? this.legacyDistricts,
       legacyCities: legacyCities ?? this.legacyCities,
       primaryCategory: primaryCategory ?? this.primaryCategory,
@@ -1013,8 +1275,52 @@ class UserModel {
       providerDocuments: providerDocuments ?? this.providerDocuments,
       providerVerification: providerVerification ?? this.providerVerification,
       isTestAccount: isTestAccount ?? this.isTestAccount,
+      isSuperTestAccount: isSuperTestAccount ?? this.isSuperTestAccount,
+      activeTestPersona: activeTestPersona ?? this.activeTestPersona,
+      activeWorkspace: activeWorkspace ?? this.activeWorkspace,
+      activeSuperTestRunId: activeSuperTestRunId ?? this.activeSuperTestRunId,
+      activeSuperTestParentJobId:
+          activeSuperTestParentJobId ?? this.activeSuperTestParentJobId,
+      activeTestTeamId: activeTestTeamId ?? this.activeTestTeamId,
+      profilePhotoUrl: profilePhotoUrl ?? this.profilePhotoUrl,
+      operatorSummary: operatorSummary ?? this.operatorSummary,
+      discoveryOperatorApprovedAt:
+          discoveryOperatorApprovedAt ?? this.discoveryOperatorApprovedAt,
+      discoveryOperatorStartedAt:
+          discoveryOperatorStartedAt ?? this.discoveryOperatorStartedAt,
+      completedDiscoveryCount:
+          completedDiscoveryCount ?? this.completedDiscoveryCount,
+      averageDiscoveryRating:
+          averageDiscoveryRating ?? this.averageDiscoveryRating,
+      trainingCompleted: trainingCompleted ?? this.trainingCompleted,
+      isVerifiedDiscoveryOperator:
+          isVerifiedDiscoveryOperator ?? this.isVerifiedDiscoveryOperator,
+      languages: languages ?? this.languages,
       createdFor: createdFor ?? this.createdFor,
+      primaryRole: primaryRole ?? this.primaryRole,
+      providerRole: providerRole ?? this.providerRole,
+      isActive: isActive ?? this.isActive,
+      interviewApproved: interviewApproved ?? this.interviewApproved,
+      documentsApprovedFlag:
+          documentsApprovedFlag ?? this.documentsApprovedFlag,
+      serviceNames: serviceNames ?? this.serviceNames,
+      categoryNames: categoryNames ?? this.categoryNames,
+      staffRole: staffRole ?? this.staffRole,
+      staffPermissions: staffPermissions ?? this.staffPermissions,
+      activeJobId: activeJobId ?? this.activeJobId,
+      isLockedByActiveJob: isLockedByActiveJob ?? this.isLockedByActiveJob,
+      hasActiveCustomerFlow:
+          hasActiveCustomerFlow ?? this.hasActiveCustomerFlow,
+      activeCustomerJobId: activeCustomerJobId ?? this.activeCustomerJobId,
+      activeCustomerProjectId:
+          activeCustomerProjectId ?? this.activeCustomerProjectId,
+      activeCustomerFlowType:
+          activeCustomerFlowType ?? this.activeCustomerFlowType,
+      completedJobCount: completedJobCount ?? this.completedJobCount,
+      ratingAverage: ratingAverage ?? this.ratingAverage,
+      reviewCount: reviewCount ?? this.reviewCount,
+      loyaltyScore: loyaltyScore ?? this.loyaltyScore,
+      commissionTier: commissionTier ?? this.commissionTier,
     );
   }
 }
-

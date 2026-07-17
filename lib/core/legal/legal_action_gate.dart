@@ -14,8 +14,10 @@ import '../theme/app_theme.dart';
 import 'contract_requirement_service.dart';
 import 'legal_acceptance_lookup.dart';
 import 'legal_acceptance_matrix.dart';
+import 'legal_action_context.dart';
 import 'legal_document_types.dart';
 import 'legal_template_catalog.dart';
+import 'legal_transaction_scope.dart';
 import 'transaction_contract_gate.dart';
 
 /// Thrown when a protected action is blocked by missing legal acceptance.
@@ -41,12 +43,18 @@ class LegalGateBlockedException implements Exception {
 }
 
 /// Sequential legal gate for protected client actions.
+///
+/// Prefer [LegalFlowCoordinator.runProtected] for new entry points: it creates
+/// a durable pending action, shows only missing docs, resumes once, then
+/// consumes. Keep [ensureAllowed] as the inner accept-and-continue primitive.
 class LegalActionGate {
   LegalActionGate._();
 
   /// Returns true when the caller may proceed; false if user cancelled.
   /// Throws [LegalGateBlockedException] only when [throwOnBlock] is true
   /// and the user dismisses without accepting.
+  ///
+  /// Deprecated for screen-level routing — use [LegalFlowCoordinator.runProtected].
   static Future<bool> ensureAllowed(
     BuildContext context,
     WidgetRef ref, {
@@ -58,9 +66,12 @@ class LegalActionGate {
     bool requiresEarlyPerformance = false,
     bool teamLegalPartyApproved = true,
     bool throwOnBlock = false,
+    LegalActionContext? actionContext,
+    bool retainContextOnSuccess = false,
   }) async {
     final user = ref.read(currentUserModelProvider).valueOrNull;
     if (user == null) {
+      LegalActionContext.clear();
       if (throwOnBlock) {
         throw LegalGateBlockedException(
           actionKey: actionKey,
@@ -86,27 +97,75 @@ class LegalActionGate {
         user.isSuperTestAccount == true ||
         SuperTestConstants.isSuperTestEmail(user.email);
 
+    final resolvedWorkspace =
+        workspace ?? actionContext?.workspace ?? 'customer';
+    final mergedScope = LegalTransactionScope.build(
+      actionContext: actionContext,
+      jobId: scope['jobId'],
+      projectId: scope['projectId'],
+      paymentId: scope['paymentId'],
+      discoveryRequestId: scope['discoveryRequestId'] ?? scope['discoveryId'],
+      offerId: scope['offerId'],
+      workPackageId: scope['workPackageId'],
+      teamId: scope['teamId'],
+      assignmentId: scope['assignmentId'],
+      changeOrderId: scope['changeOrderId'],
+      extra: scope,
+    );
+
+    final ctx =
+        actionContext ??
+        LegalActionContext(
+          protectedActionKey: actionKey,
+          workspace: resolvedWorkspace,
+          actorKey: role,
+          parentJobId: mergedScope['jobId'],
+          projectId: mergedScope['projectId'] ?? mergedScope['jobId'],
+          workPackageId: mergedScope['workPackageId'],
+          offerId: mergedScope['offerId'],
+          paymentId: mergedScope['paymentId'],
+          organizationId: mergedScope['organizationId'],
+          categoryId: mergedScope['categoryId'],
+          serviceId: mergedScope['serviceId'],
+          isTestData: isTestData,
+          testRunId:
+              SuperTestSession.activeSuperTestRunId ??
+              ref.read(superTestActiveRunIdProvider),
+        );
+    LegalActionContext.active = ctx;
+
     // Loop: accept one document at a time, then re-evaluate.
     for (var attempt = 0; attempt < 12; attempt++) {
-      if (!context.mounted) return false;
+      if (!context.mounted) {
+        return false;
+      }
 
-      final snapshot = await LegalAcceptanceLookup.forUser(
+      final snapshot = await _snapshotWithRetry(
         user.uid,
-        scope: scope,
+        mergedScope,
+        minAttempts: attempt > 0 ? 2 : 1,
+      );
+      final acceptedTypes = LegalAcceptanceLookup.effectiveAcceptedTypes(
+        snapshot,
       );
       final decision = TransactionContractGate.evaluateAction(
         userId: user.uid,
         personaRole: role,
         actionKey: actionKey,
-        workspace: workspace,
+        workspace: resolvedWorkspace,
         isTestData: isTestData,
-        acceptedDocumentTypes: snapshot.acceptedDocumentTypes,
+        acceptedDocumentTypes: acceptedTypes,
         acceptedTemplateVersions: snapshot.acceptedTemplateVersions,
         requiresEarlyPerformance: requiresEarlyPerformance,
         teamLegalPartyApproved: teamLegalPartyApproved,
       );
 
-      if (decision.canContinue) return true;
+      if (decision.canContinue) {
+        if (!retainContextOnSuccess) {
+          LegalActionContext.clear();
+        }
+        return true;
+      }
 
       final blocking = decision.blockingDocuments;
       if (blocking.isEmpty) {
@@ -127,7 +186,9 @@ class LegalActionGate {
       final proceed = await _showBlockerSheet(
         context,
         decision: decision,
+        actionKey: actionKey,
         nextDocumentType: blocking.first,
+        isTestData: isTestData,
       );
       if (proceed != true) {
         if (throwOnBlock) {
@@ -142,18 +203,22 @@ class LegalActionGate {
 
       final docType = blocking.first;
       if (!context.mounted) return false;
+      final frozenDate =
+          placeholderData['contractDate']?.trim().isNotEmpty == true
+          ? placeholderData['contractDate']!.trim()
+          : DateTime.now().toUtc().toIso8601String().substring(0, 10);
       final accepted = await _reviewOneDocument(
         context,
         ref,
         documentType: docType,
         actionKey: actionKey,
-        scope: scope,
+        scope: mergedScope,
         placeholderData: {
           'user.fullName': user.legalFullName,
           'customer.fullName': user.legalFullName,
           'provider.fullName': user.legalFullName,
-          'contractDate': DateTime.now().toUtc().toIso8601String(),
           ...placeholderData,
+          'contractDate': frozenDate,
         },
         isTestData: isTestData,
         requireEarlyPerformance:
@@ -170,6 +235,9 @@ class LegalActionGate {
         }
         return false;
       }
+
+      // Allow Firestore acceptance write to become visible before re-query.
+      await Future<void>.delayed(const Duration(milliseconds: 350));
     }
 
     if (throwOnBlock) {
@@ -207,13 +275,43 @@ class LegalActionGate {
     }
   }
 
+  static Future<LegalAcceptanceSnapshot> _snapshotWithRetry(
+    String userId,
+    Map<String, String?> scope, {
+    int minAttempts = 1,
+  }) async {
+    LegalAcceptanceSnapshot last = LegalAcceptanceSnapshot.empty;
+    final attempts = minAttempts.clamp(1, 5);
+    for (var i = 0; i < attempts; i++) {
+      last = await LegalAcceptanceLookup.forUser(userId, scope: scope);
+      if (i < attempts - 1) {
+        await Future<void>.delayed(Duration(milliseconds: 250 * (i + 1)));
+      }
+    }
+    return last;
+  }
+
   static Future<bool?> _showBlockerSheet(
     BuildContext context, {
     required ContractRequirementDecision decision,
+    required String actionKey,
     required String nextDocumentType,
+    required bool isTestData,
   }) {
-    final catalog = LegalTemplateCatalog.byDocumentType(nextDocumentType);
-    final title = catalog?.title ?? nextDocumentType;
+    final isPaymentAction =
+        actionKey == LegalProtectedAction.customerPaymentInitiate ||
+        actionKey == LegalProtectedAction.customerDiscoveryPayment;
+    final sheetTitle = isPaymentAction
+        ? 'Ödeme öncesi sözleşme onayı gerekiyor'
+        : 'Sözleşme onayı gerekli';
+    final missingTitles = decision.blockingDocuments.map((docType) {
+      final catalog = LegalTemplateCatalog.byDocumentType(docType);
+      final title = catalog?.title ?? docType;
+      final version = catalog?.version;
+      if (version == null || version.isEmpty) return title;
+      return '$title (sürüm $version)';
+    }).toList();
+
     return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -233,9 +331,9 @@ class LegalActionGate {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Sözleşme onayı gerekli',
-                style: TextStyle(
+              Text(
+                sheetTitle,
+                style: const TextStyle(
                   color: AppTheme.accentMustard,
                   fontWeight: FontWeight.w800,
                   fontSize: 18,
@@ -243,26 +341,33 @@ class LegalActionGate {
               ),
               const SizedBox(height: 8),
               Text(
-                decision.primaryTurkishReason,
+                isPaymentAction
+                    ? 'Ödeme yapmadan önce gerekli sözleşmeleri inceleyip kabul etmelisiniz.'
+                    : decision.primaryTurkishReason,
                 style: TextStyle(
                   color: AppTheme.textCream.withValues(alpha: 0.9),
                 ),
               ),
-              const SizedBox(height: 12),
-              Text(
-                'Sıradaki belge: $title',
-                style: const TextStyle(
-                  color: AppTheme.textCream,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              if (catalog != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  'Sürüm: ${catalog.version}',
+              if (missingTitles.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Eksik belgeler:',
                   style: TextStyle(
-                    color: AppTheme.textCream.withValues(alpha: 0.7),
-                    fontSize: 12,
+                    color: AppTheme.textCream,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ...missingTitles.map(
+                  (t) => Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      '• $t',
+                      style: TextStyle(
+                        color: AppTheme.textCream.withValues(alpha: 0.9),
+                        fontSize: 13,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -271,6 +376,18 @@ class LegalActionGate {
                 LegalTemplateCatalog.attorneyReviewBanner,
                 style: TextStyle(color: Colors.orange.shade200, fontSize: 11),
               ),
+              if (isTestData) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'TEST TASLAĞI — HUKUKÇU ONAYI BEKLENİYOR — '
+                  'GERÇEK İŞLEMLERDE KULLANILAMAZ',
+                  style: TextStyle(
+                    color: Colors.orange.shade100,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               OutlinedButton(
                 onPressed: () {
@@ -291,7 +408,11 @@ class LegalActionGate {
                   backgroundColor: AppTheme.accentMustard,
                   foregroundColor: AppTheme.backgroundOlive,
                 ),
-                child: const Text('İncele ve kabul et'),
+                child: Text(
+                  isPaymentAction
+                      ? 'Sözleşmeleri İncele'
+                      : 'İncele ve kabul et',
+                ),
               ),
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
@@ -361,6 +482,7 @@ class LegalActionGate {
     String? testRunId;
     if (isTestData) {
       testRunId =
+          LegalActionContext.active?.testRunId ??
           ref.read(superTestActiveRunIdProvider) ??
           SuperTestSession.activeSuperTestRunId;
       if (testRunId == null || testRunId.isEmpty) {
@@ -368,10 +490,23 @@ class LegalActionGate {
       }
     }
 
-    try {
+    final catalog = LegalTemplateCatalog.byDocumentType(documentType);
+    final templateVersion = catalog?.version ?? '1.0.0';
+    final materialIdentity = LegalTransactionScope.materialIdentity(
+      documentType: documentType,
+      templateVersion: templateVersion,
+      customerId: user.uid,
+      testRunId: isTestData ? testRunId : null,
+      scope: scope,
+      materialPlaceholders: placeholderData,
+    );
+
+    Future<Map<String, dynamic>?> generateOnce() async {
       final callable = FirebaseFunctions.instanceFor(
         region: 'us-central1',
       ).httpsCallable('generateLegalDocumentInstance');
+      final projectId =
+          scope['projectId'] ?? scope['jobId'] ?? scope['paymentId'];
       final result = await callable.call(<String, dynamic>{
         'documentType': documentType,
         'isTestData': isTestData,
@@ -380,7 +515,13 @@ class LegalActionGate {
         'requiredPartyUserIds': [user.uid],
         'partyRoleByUserId': {user.uid: 'party'},
         'placeholderData': placeholderData,
-        if (scope['jobId'] != null) 'projectId': scope['jobId'],
+        'materialIdentity': materialIdentity,
+        if (projectId != null) ...{
+          'projectId': projectId,
+          'parentJobId': projectId,
+        },
+        if (scope['discoveryRequestId'] != null)
+          'discoveryRequestId': scope['discoveryRequestId'],
         if (scope['offerId'] != null) 'offerId': scope['offerId'],
         if (scope['paymentId'] != null) 'paymentId': scope['paymentId'],
         if (scope['teamId'] != null) 'teamId': scope['teamId'],
@@ -390,12 +531,43 @@ class LegalActionGate {
           'workPackageId': scope['workPackageId'],
         'customerId': user.uid,
       });
-      final map = Map<String, dynamic>.from(result.data as Map? ?? {});
-      final instanceId = map['documentInstanceId']?.toString();
-      final hash = map['documentHash']?.toString();
+      return Map<String, dynamic>.from(result.data as Map? ?? {});
+    }
+
+    try {
+      Map<String, dynamic>? map;
+      try {
+        map = await generateOnce();
+      } on FirebaseFunctionsException catch (e) {
+        final missing =
+            e.code == 'not-found' ||
+            (e.message ?? '').contains('LEGAL_TEMPLATE_MISSING') ||
+            (e.message ?? '').contains('Şablon bulunamadı');
+        if (isTestData && missing) {
+          // Super Test recovery: seed/repair templates, then retry once.
+          debugPrint(
+            'LEGAL_TEMPLATE_AUTO_REPAIR documentType=$documentType code=${e.code}',
+          );
+          await FirebaseFunctions.instanceFor(region: 'us-central1')
+              .httpsCallable('seedLegalTestTemplates')
+              .call(<String, dynamic>{'isSuperTest': true});
+          map = await generateOnce();
+        } else {
+          rethrow;
+        }
+      }
+      final instanceId = map?['documentInstanceId']?.toString();
+      final hash = map?['documentHash']?.toString();
       if (instanceId == null || hash == null) return false;
 
-      final catalog = LegalTemplateCatalog.byDocumentType(documentType);
+      // Stable instance already accepted for this exact transaction scope.
+      if (map?['alreadyAccepted'] == true) {
+        debugPrint(
+          'LEGAL_INSTANCE_ALREADY_ACCEPTED type=$documentType id=$instanceId',
+        );
+        return true;
+      }
+
       final instanceSnap = await FirebaseFirestore.instance
           .collection('legalDocumentInstances')
           .doc(instanceId)
@@ -425,16 +597,41 @@ class LegalActionGate {
             fullText: fullText,
             documentHash: hash,
             requireEarlyPerformance: requireEarlyPerformance,
+            isTestData: isTestData,
           ),
         ),
       );
     } catch (e) {
       if (context.mounted) {
+        final msg = _userFacingGenerateError(e, documentType: documentType);
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Belge oluşturulamadı: $e')));
+        ).showSnackBar(SnackBar(content: Text(msg)));
       }
       return false;
     }
+  }
+
+  static String _userFacingGenerateError(
+    Object e, {
+    required String documentType,
+  }) {
+    if (e is FirebaseFunctionsException) {
+      debugPrint(
+        'LEGAL_GENERATE_DIAG code=${e.code} type=$documentType message=${e.message}',
+      );
+      if (e.code == 'not-found' ||
+          (e.message ?? '').contains('LEGAL_TEMPLATE_MISSING') ||
+          (e.message ?? '').contains('Şablon')) {
+        return 'Gerekli sözleşme şu anda hazırlanamadı. '
+            'İşlem bilgileriniz korundu. Lütfen tekrar deneyin.';
+      }
+      if (e.code == 'failed-precondition' &&
+          (e.message ?? '').contains('PLACEHOLDER')) {
+        return 'Sözleşme alanları eksik. Lütfen teklif bilgilerini kontrol edip tekrar deneyin.';
+      }
+    }
+    return 'Gerekli sözleşme şu anda hazırlanamadı. '
+        'İşlem bilgileriniz korundu. Lütfen tekrar deneyin.';
   }
 }

@@ -54,13 +54,18 @@ void main() {
     d = eval('onboarding', 'discovery_operator');
     expect(d.canContinue, isTrue, reason: stage);
 
-    // 5–7 Discovery agreement + early performance
+    // 5–7 Discovery agreement + payment terms (customer pays discovery fee)
     stage = 'discovery_agreement';
     d = eval('discovery_payment', 'customer');
     expect(d.canContinue, isFalse, reason: stage);
+    expect(d.blockingDocuments, contains(LegalDocumentType.paymentTerms));
     expect(
       d.blockingDocuments,
       contains(LegalDocumentType.discoveryServiceAgreement),
+    );
+    expect(
+      d.blockingDocuments,
+      isNot(contains(LegalDocumentType.directServiceAgreement)),
     );
     final discoveryRender = LegalDocumentRenderer.renderFromCatalog(
       documentType: LegalDocumentType.discoveryServiceAgreement,
@@ -75,9 +80,31 @@ void main() {
       isTestData: true,
     );
     expect(discoveryRender.ok, isTrue, reason: stage);
+    accepted.add(LegalDocumentType.customerFrameworkAgreement);
     accepted.add(LegalDocumentType.discoveryServiceAgreement);
+    accepted.add(LegalDocumentType.serviceRequestSummary);
+    accepted.add(LegalDocumentType.paymentTerms);
     accepted.add(LegalDocumentType.earlyPerformanceRequest);
     d = eval('discovery_payment', 'customer');
+    expect(d.canContinue, isTrue, reason: stage);
+
+    // Operator task acceptance still requires discoveryAccept docs
+    stage = 'discovery_operator_task_accept';
+    d = eval('discovery', 'discovery_operator');
+    expect(d.canContinue, isFalse, reason: stage);
+    expect(
+      d.blockingDocuments,
+      anyOf(
+        contains(LegalDocumentType.prohibitedConductPolicy),
+        contains(LegalDocumentType.sanctionsPolicy),
+        contains(LegalDocumentType.discoveryServiceAgreement),
+      ),
+    );
+    accepted.addAll([
+      LegalDocumentType.prohibitedConductPolicy,
+      LegalDocumentType.sanctionsPolicy,
+    ]);
+    d = eval('discovery', 'discovery_operator');
     expect(d.canContinue, isTrue, reason: stage);
 
     // 11–17 Team project

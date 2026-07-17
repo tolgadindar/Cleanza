@@ -57,22 +57,61 @@ void main() {
   group('JobStatusMapper labels', () {
     test('each status maps to correct Turkish label', () {
       expect(JobStatusMapper.turkishLabel(JobStatusValue.draft), 'Taslak');
-      expect(JobStatusMapper.turkishLabel(JobStatusValue.waitingOffers), 'Teklif Bekliyor');
-      expect(JobStatusMapper.turkishLabel(JobStatusValue.offerReceived), 'Teklif Geldi');
-      expect(JobStatusMapper.turkishLabel(JobStatusValue.paymentPending), 'Ödeme Bekliyor');
-      expect(JobStatusMapper.turkishLabel(JobStatusValue.offerAccepted), 'Teklif Onaylandı');
-      expect(JobStatusMapper.turkishLabel(JobStatusValue.providerOnTheWay), 'Usta Yola Çıktı');
-      expect(JobStatusMapper.turkishLabel(JobStatusValue.workStarted), 'İşe Başlandı');
-      expect(JobStatusMapper.turkishLabel(JobStatusValue.workCompleted), 'İş Tamamlandı');
-      expect(JobStatusMapper.turkishLabel(JobStatusValue.otpPending), 'OTP Onayı Bekliyor');
-      expect(JobStatusMapper.turkishLabel(JobStatusValue.completed), 'Tamamlandı');
-      expect(JobStatusMapper.turkishLabel(JobStatusValue.cancelled), 'İptal Edildi');
-      expect(JobStatusMapper.turkishLabel(JobStatusValue.expired), 'Süresi Doldu');
-      expect(JobStatusMapper.turkishLabel(JobStatusValue.disputed), 'İtiraz / İnceleme');
+      expect(
+        JobStatusMapper.turkishLabel(JobStatusValue.waitingOffers),
+        'Ustalardan teklif bekleniyor',
+      );
+      expect(
+        JobStatusMapper.turkishLabel(JobStatusValue.offerReceived),
+        'Teklifleri incelemeniz gerekiyor',
+      );
+      expect(
+        JobStatusMapper.turkishLabel(JobStatusValue.paymentPending),
+        'Ödeme bekleniyor',
+      );
+      expect(
+        JobStatusMapper.turkishLabel(JobStatusValue.offerAccepted),
+        'Ustanız işe hazırlanıyor',
+      );
+      expect(
+        JobStatusMapper.turkishLabel(JobStatusValue.providerOnTheWay),
+        'Ustanız yola çıktı',
+      );
+      expect(
+        JobStatusMapper.turkishLabel(JobStatusValue.workStarted),
+        'Usta çalışıyor',
+      );
+      expect(
+        JobStatusMapper.turkishLabel(JobStatusValue.workCompleted),
+        'İş tamamlandı',
+      );
+      expect(
+        JobStatusMapper.turkishLabel(JobStatusValue.otpPending),
+        'Tamamlama kodu bekleniyor',
+      );
+      expect(
+        JobStatusMapper.turkishLabel(JobStatusValue.completed),
+        'Tamamlandı',
+      );
+      expect(
+        JobStatusMapper.turkishLabel(JobStatusValue.cancelled),
+        'İptal Edildi',
+      );
+      expect(
+        JobStatusMapper.turkishLabel(JobStatusValue.expired),
+        'Süresi Doldu',
+      );
+      expect(
+        JobStatusMapper.turkishLabel(JobStatusValue.disputed),
+        'İtiraz / İnceleme',
+      );
     });
 
     test('invalid status falls back safely', () {
-      expect(JobStatusMapper.turkishLabel('totally_unknown_status'), JobStatusValue.unknownLabel);
+      expect(
+        JobStatusMapper.turkishLabel('totally_unknown_status'),
+        JobStatusValue.unknownLabel,
+      );
     });
   });
 
@@ -83,7 +122,10 @@ void main() {
         urgency: JobUrgency.hemen,
       );
       expect(JobStatusMapper.urgencyLabel(job), contains('Acil İş'));
-      expect(JobStatusMapper.turkishLabelForJob(job), 'Teklif Bekliyor');
+      expect(
+        JobStatusMapper.turkishLabelForJob(job),
+        'Ustalardan teklif bekleniyor',
+      );
       expect(JobKind.isEmergency(job), isTrue);
     });
   });
@@ -108,7 +150,10 @@ void main() {
         status: JobStatusValue.paymentPending,
         payment: PaymentStatus.odemeAlinmadi,
       );
-      expect(JobStatusMapper.resolveStatus(unpaid), JobStatusValue.paymentPending);
+      expect(
+        JobStatusMapper.resolveStatus(unpaid),
+        JobStatusValue.paymentPending,
+      );
 
       final paid = _job(
         status: JobStatusValue.paymentPending,
@@ -171,7 +216,10 @@ void main() {
       final provider = _provider();
       expect(JobStatusMapper.isVisibleInActiveProviderListings(job), isTrue);
       expect(
-        ProviderJobMatcher.filterVisibleJobs(provider: provider, rawJobs: [job]),
+        ProviderJobMatcher.filterVisibleJobs(
+          provider: provider,
+          rawJobs: [job],
+        ),
         isNotEmpty,
       );
     });
