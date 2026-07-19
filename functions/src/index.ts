@@ -81,6 +81,7 @@ import {
   selectCustomerExecutionModel,
   approveChildJobScope,
   regenerateWorkPlanDrafts,
+  repairStuckImplementationWorkplan,
 } from './marketplace/discovery_workplan';
 
 export {
@@ -133,6 +134,7 @@ export {
   selectCustomerExecutionModel,
   approveChildJobScope,
   regenerateWorkPlanDrafts,
+  repairStuckImplementationWorkplan,
 };
 
 admin.initializeApp();

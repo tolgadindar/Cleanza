@@ -20,6 +20,10 @@ import {
   buildTradeDetails,
   extractTradeKeys,
 } from './discovery_workplan_drafts';
+import {
+  buildOrderedTradePlans,
+  normalizeTradeId,
+} from './canonical_work_package_order';
 
 const db = () => adminFirestore();
 
@@ -236,6 +240,19 @@ function childDraftPayload(args: {
     city: job.city,
     district: job.district,
     neighborhood: job.neighborhood,
+    // Address is copied but remains hidden until payment + assignment unlock.
+    fullAddress: job.fullAddress ?? job.addressLine ?? null,
+    addressLine: job.addressLine ?? job.fullAddress ?? null,
+    addressNote: job.addressNote ?? null,
+    privateLocation: job.privateLocation ?? null,
+    location: job.location ?? null,
+    lat: job.lat ?? null,
+    lng: job.lng ?? null,
+    latitude: job.latitude ?? null,
+    longitude: job.longitude ?? null,
+    fullAddressHidden: true,
+    addressLocked: true,
+    addressHiddenUntilPayment: true,
     status: unresolved ? 'catalog_mapping_required' : 'draft_waiting_execution_model',
     offerStatus: 'not_published',
     paymentStatus: 'not_started',
@@ -332,7 +349,7 @@ async function createChildDraftsForParent(args: {
   const drafts = buildChildDrafts(selectedTrades, report);
   const projectId = jobId;
   const childJobIds: string[] = [];
-  const phaseToJobIds = new Map<number, string[]>();
+  const tradeToJobId = new Map<string, string>();
   const batch = db().batch();
 
   for (const draft of drafts) {
@@ -350,21 +367,22 @@ async function createChildDraftsForParent(args: {
       }),
     );
     childJobIds.push(childRef.id);
-    const phaseJobs = phaseToJobIds.get(draft.phaseIndex) ?? [];
-    phaseJobs.push(childRef.id);
-    phaseToJobIds.set(draft.phaseIndex, phaseJobs);
+    tradeToJobId.set(normalizeTradeId(draft.tradeId), childRef.id);
   }
 
   for (let i = 0; i < drafts.length; i++) {
     const draft = drafts[i];
-    if (draft.dependsOnPhaseIndex == null) continue;
-    const depIds = phaseToJobIds.get(draft.dependsOnPhaseIndex) ?? [];
+    const depTradeIds = Array.isArray(draft.dependsOnTradeIds)
+      ? draft.dependsOnTradeIds
+      : [];
+    const depIds = depTradeIds
+      .map((t) => tradeToJobId.get(normalizeTradeId(t)))
+      .filter((id): id is string => Boolean(id));
     const childId = childJobIds[i];
     if (childId && depIds.length > 0) {
       batch.update(db().collection('jobs').doc(childId), {
         dependencyJobIds: depIds,
         readyForCustomerApproval: false,
-        // Model seçilene kadar yayınlanmaz; bağımlılık bilgisi saklanır.
         status: 'draft_waiting_execution_model',
         offerStatus: 'not_published',
       });
@@ -749,6 +767,20 @@ async function findFirstEligibleChildGroup(
   return { group: [first], rejectionReason: null };
 }
 
+function isActiveOrPastOfferChildStatus(status: string): boolean {
+  return (
+    status === 'offer_received' ||
+    status === 'payment_pending' ||
+    status === 'payment_received' ||
+    status === 'provider_on_the_way' ||
+    status === 'arrived' ||
+    status === 'work_started' ||
+    status === 'work_completed' ||
+    status === 'otp_pending' ||
+    isTerminalChildStatus(status)
+  );
+}
+
 function firstEligibleChildPatch(
   child?: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -782,6 +814,121 @@ function laterChildPatch(status: string): Record<string, unknown> {
     visibleToTeams: false,
     updatedAt: adminFieldValue().serverTimestamp(),
   };
+}
+
+/**
+ * Idempotently rewrite sequenceIndex + dependencyJobIds from canonical trade order.
+ * Does not create/delete children. Returns the first (dependency-ready) child id.
+ */
+async function repairCanonicalChildOrdering(args: {
+  parentJobId: string;
+  children: Array<{ id: string; data: Record<string, unknown> }>;
+  repairs: string[];
+}): Promise<{ firstChildId: string | null; orderedIds: string[] }> {
+  const { parentJobId, children, repairs } = args;
+  const nonTerminal = children.filter(
+    (c) => !isTerminalChildStatus(String(c.data.status ?? '')),
+  );
+  if (nonTerminal.length === 0) {
+    return { firstChildId: null, orderedIds: [] };
+  }
+
+  const tradeByChild = new Map<string, string>();
+  for (const c of nonTerminal) {
+    const tradeId = normalizeTradeId(
+      String(
+        c.data.requiredTradeId ??
+          c.data.tradeKey ??
+          c.data.requiredTrade ??
+          c.data.categoryName ??
+          c.data.category ??
+          c.data.serviceName ??
+          c.id,
+      ),
+    );
+    tradeByChild.set(c.id, tradeId);
+  }
+
+  const plans = buildOrderedTradePlans([...tradeByChild.values()]);
+  const planByTrade = new Map(plans.map((p) => [p.tradeId, p]));
+  const childByTrade = new Map<string, string>();
+  for (const [childId, tradeId] of tradeByChild.entries()) {
+    // Prefer first child for a trade if duplicates somehow exist.
+    if (!childByTrade.has(tradeId)) childByTrade.set(tradeId, childId);
+  }
+
+  const orderedIds: string[] = [];
+  for (const plan of plans) {
+    const childId = childByTrade.get(plan.tradeId);
+    if (childId) orderedIds.push(childId);
+  }
+  // Append any children whose trade was not in plans (should not happen).
+  for (const c of nonTerminal) {
+    if (!orderedIds.includes(c.id)) orderedIds.push(c.id);
+  }
+
+  const batch = db().batch();
+  for (let i = 0; i < orderedIds.length; i++) {
+    const childId = orderedIds[i];
+    const tradeId = tradeByChild.get(childId) ?? normalizeTradeId(childId);
+    const plan = planByTrade.get(tradeId);
+    const depTradeIds = plan?.dependsOnTradeIds ?? (i > 0 ? [tradeByChild.get(orderedIds[i - 1])!] : []);
+    const depIds = depTradeIds
+      .map((t) => childByTrade.get(normalizeTradeId(t)))
+      .filter((id): id is string => Boolean(id) && id !== childId);
+    // Dependency-ready packages only (empty resolved deps). Later packages stay blocked.
+    const isFirst = depIds.length === 0;
+    const child = nonTerminal.find((c) => c.id === childId);
+    const st = String(child?.data.status ?? '');
+    const patch: Record<string, unknown> = {
+      sequenceIndex: plan?.sequenceIndex ?? i,
+      phaseIndex: plan?.phaseIndex ?? i,
+      requiredTradeId: tradeId,
+      tradeKey: tradeId,
+      dependencyJobIds: depIds,
+      updatedAt: adminFieldValue().serverTimestamp(),
+    };
+    if (isFirst) {
+      // Keep offerable if already published; otherwise waiting for customer publish.
+      if (
+        st === 'ready_for_offers' ||
+        st === 'open' ||
+        st === 'offer_received' ||
+        st === 'payment_pending' ||
+        st === 'payment_received' ||
+        st === 'provider_on_the_way'
+      ) {
+        patch.visibleToNormalProviders = true;
+      } else {
+        patch.status = 'waiting_customer_publish_approval';
+        patch.offerStatus = 'customer_approval_required';
+        patch.readyForCustomerApproval = true;
+        patch.customerApprovedForPublishing = false;
+        patch.visibleToNormalProviders = false;
+      }
+      repairs.push(`order_first:${childId}:seq=${patch.sequenceIndex}`);
+    } else {
+      // Block later packages even if wrongly published.
+      if (
+        st !== 'payment_pending' &&
+        st !== 'payment_received' &&
+        st !== 'provider_on_the_way' &&
+        st !== 'work_started' &&
+        st !== 'otp_pending' &&
+        !isTerminalChildStatus(st)
+      ) {
+        Object.assign(patch, laterChildPatch(st));
+      }
+      patch.visibleToNormalProviders = false;
+      repairs.push(
+        `order_later:${childId}:seq=${patch.sequenceIndex}:deps=${depIds.join('|')}`,
+      );
+    }
+    batch.update(db().collection('jobs').doc(childId), patch);
+  }
+  await batch.commit();
+  console.log('REPAIR_CANONICAL_CHILD_ORDERING', { parentJobId, orderedIds });
+  return { firstChildId: orderedIds[0] ?? null, orderedIds };
 }
 
 /** Müşteri çalışma modeli seçimi (adım adım / ekip). */
@@ -2052,14 +2199,10 @@ export const repairStuckImplementationWorkplan = onCall(async (request) => {
       repairs.push(`customerId:${doc.id}`);
     }
     if (typeof data.phaseIndex !== 'number') {
+      // Canonical ordering pass below sets definitive phase/sequence.
       patch.phaseIndex = 0;
       changed = true;
-      repairs.push(`phaseIndex:${doc.id}`);
-    }
-    if (typeof data.sequenceIndex !== 'number') {
-      patch.sequenceIndex = 0;
-      changed = true;
-      repairs.push(`sequenceIndex:${doc.id}`);
+      repairs.push(`phaseIndex_placeholder:${doc.id}`);
     }
     if (changed) {
       fieldBatch.update(doc.ref, patch);
@@ -2080,10 +2223,80 @@ export const repairStuckImplementationWorkplan = onCall(async (request) => {
     .collection('jobs')
     .where('parentDiscoveryJobId', '==', parentJobId)
     .get();
-  const children = childrenSnap.docs.map((doc) => ({
+  let children = childrenSnap.docs.map((doc) => ({
     id: doc.id,
     data: doc.data() as Record<string, unknown>,
   }));
+
+  // Phase 06: always rewrite unique sequenceIndex + dependencyJobIds from trades.
+  const orderRepair = await repairCanonicalChildOrdering({
+    parentJobId,
+    children,
+    repairs,
+  });
+  childrenSnap = await db()
+    .collection('jobs')
+    .where('parentDiscoveryJobId', '==', parentJobId)
+    .get();
+  children = childrenSnap.docs.map((doc) => ({
+    id: doc.id,
+    data: doc.data() as Record<string, unknown>,
+  }));
+  if (orderRepair.firstChildId) {
+    repairs.push(`canonical_first:${orderRepair.firstChildId}`);
+  }
+
+  // Idempotent address unlock backfill for paid/assigned children.
+  {
+    const addrBatch = db().batch();
+    let addrUpdates = 0;
+    for (const c of children) {
+      const st = String(c.data.status ?? '');
+      if (
+        st !== 'payment_received' &&
+        st !== 'provider_on_the_way' &&
+        st !== 'arrived' &&
+        st !== 'work_started'
+      ) {
+        continue;
+      }
+      const missingFull =
+        !String(c.data.fullAddress ?? '').trim() &&
+        !String(c.data.addressLine ?? '').trim();
+      if (!missingFull && c.data.fullAddressHidden === false) continue;
+      const composed = [
+        parent.neighborhood,
+        parent.district,
+        parent.city,
+      ]
+        .map((v) => String(v ?? '').trim())
+        .filter(Boolean)
+        .join(', ');
+      const resolved = String(
+        parent.fullAddress ??
+          parent.addressLine ??
+          parent.privateLocation ??
+          parent.location ??
+          c.data.location ??
+          composed ??
+          '',
+      ).trim();
+      if (!resolved) continue;
+      addrBatch.update(db().collection('jobs').doc(c.id), {
+        fullAddress: resolved,
+        addressLine: resolved,
+        location: c.data.location ?? parent.location ?? resolved,
+        fullAddressHidden: false,
+        addressLocked: false,
+        addressHiddenUntilPayment: false,
+        updatedAt: adminFieldValue().serverTimestamp(),
+      });
+      repairs.push(`address_backfill:${c.id}`);
+      addrUpdates += 1;
+    }
+    if (addrUpdates > 0) await addrBatch.commit();
+  }
+
   const parentSt = String(parent.status ?? '');
   const workPlan =
     report.workPlan && typeof report.workPlan === 'object'
@@ -2092,7 +2305,46 @@ export const repairStuckImplementationWorkplan = onCall(async (request) => {
 
   // Parent zaten implementation aktif → müşteri onay yolu geçilmiş; ilk grubu yayınla.
   if (parentSt === 'implementation_workplan_active') {
-    let eligible = children.filter((c) => {
+    let eligible: Array<{ id: string; data: Record<string, unknown> }> = [];
+    let eligibleIds: string[] = [];
+
+    // Never downgrade packages that already progressed past offers.
+    const progressed = children.filter((c) =>
+      isActiveOrPastOfferChildStatus(String(c.data.status ?? '')),
+    );
+    if (progressed.length > 0) {
+      repairs.push(
+        `skip_republish_progressed:${progressed.map((c) => c.id).join('|')}`,
+      );
+      eligible = progressed;
+      eligibleIds = progressed.map((c) => c.id);
+      // Still re-block later packages that are wrongly offerable.
+      const progressedIds = new Set(progressed.map((c) => c.id));
+      const reblockBatch = db().batch();
+      let reblocked = 0;
+      for (const c of children) {
+        if (progressedIds.has(c.id)) continue;
+        const st = String(c.data.status ?? '');
+        if (isTerminalChildStatus(st)) continue;
+        if (
+          c.data.visibleToNormalProviders === true ||
+          st === 'ready_for_offers' ||
+          st === 'open'
+        ) {
+          reblockBatch.update(db().collection('jobs').doc(c.id), {
+            ...laterChildPatch(st),
+            visibleToNormalProviders: false,
+            customerApprovedForPublishing: false,
+            readyForCustomerApproval: false,
+            updatedAt: adminFieldValue().serverTimestamp(),
+          });
+          repairs.push(`reblock_later_after_progress:${c.id}`);
+          reblocked += 1;
+        }
+      }
+      if (reblocked > 0) await reblockBatch.commit();
+    } else {
+    eligible = children.filter((c) => {
       const st = String(c.data.status ?? '');
       return (
         c.data.visibleToNormalProviders === true &&
@@ -2107,7 +2359,13 @@ export const repairStuckImplementationWorkplan = onCall(async (request) => {
         group.length > 0
           ? group
           : children
-              .filter((c) => !isTerminalChildStatus(String(c.data.status ?? '')))
+              .filter((c) => {
+                const st = String(c.data.status ?? '');
+                return (
+                  !isTerminalChildStatus(st) &&
+                  !isActiveOrPastOfferChildStatus(st)
+                );
+              })
               .sort(compareChildren)
               .slice(0, 1)
               .map((c) => ({ id: c.id, data: c.data, patch: {} }));
@@ -2133,45 +2391,74 @@ export const repairStuckImplementationWorkplan = onCall(async (request) => {
         repairs.push(`force_publish:${t.id}`);
         if (!repairedChildJobIds.includes(t.id)) repairedChildJobIds.push(t.id);
       }
-      // Diğerlerini waiting_dependency bırak
+      // Diğerlerini waiting_dependency bırak (yanlışlıkla yayınlanmış ready_for_offers dahil)
       const targetIds = new Set(targets.map((t) => t.id));
       for (const c of children) {
         if (targetIds.has(c.id)) continue;
         const st = String(c.data.status ?? '');
-        if (isTerminalChildStatus(st) || st === 'ready_for_offers') continue;
+        if (isTerminalChildStatus(st) || isActiveOrPastOfferChildStatus(st)) {
+          continue;
+        }
         pubBatch.update(db().collection('jobs').doc(c.id), {
           ...laterChildPatch(st),
           visibleToNormalProviders: false,
+          customerApprovedForPublishing: false,
+          readyForCustomerApproval: false,
           customerActorKey: 'supertest:customer',
         });
+        repairs.push(`reblock_later:${c.id}`);
       }
       await pubBatch.commit();
       eligible = targets.map((t) => ({ id: t.id, data: t.data }));
     } else {
-      // Görünürlük/actor key yamaları
+      // Keep only the first dependency-ready group offerable; re-block the rest.
+      const { group } = await findFirstEligibleChildGroup(children, workPlan);
+      const keepIds = new Set(
+        (group.length > 0
+          ? group
+          : [...eligible].sort(compareChildren).slice(0, 1)
+        ).map((t) => t.id),
+      );
       const vBatch = db().batch();
-      for (const c of eligible) {
-        vBatch.update(db().collection('jobs').doc(c.id), {
-          visibleToNormalProviders: true,
-          customerApprovedForPublishing: true,
-          status: 'ready_for_offers',
-          offerStatus: 'waiting_offers',
-          customerActorKey: 'supertest:customer',
-          isProjectChild: true,
-          isTestData: true,
-          testRunId: parentRunId,
-          parentDiscoveryJobId: parentJobId,
-          projectId: String(c.data.projectId ?? parentProjectId),
-          updatedAt: adminFieldValue().serverTimestamp(),
-        });
-        repairs.push(`ensure_visibility:${c.id}`);
-        if (!repairedChildJobIds.includes(c.id)) repairedChildJobIds.push(c.id);
+      for (const c of children) {
+        const st = String(c.data.status ?? '');
+        if (isTerminalChildStatus(st) || isActiveOrPastOfferChildStatus(st)) {
+          continue;
+        }
+        if (keepIds.has(c.id)) {
+          vBatch.update(db().collection('jobs').doc(c.id), {
+            visibleToNormalProviders: true,
+            customerApprovedForPublishing: true,
+            status: 'ready_for_offers',
+            offerStatus: 'waiting_offers',
+            customerActorKey: 'supertest:customer',
+            isProjectChild: true,
+            isTestData: true,
+            testRunId: parentRunId,
+            parentDiscoveryJobId: parentJobId,
+            projectId: String(c.data.projectId ?? parentProjectId),
+            updatedAt: adminFieldValue().serverTimestamp(),
+          });
+          repairs.push(`ensure_visibility:${c.id}`);
+          if (!repairedChildJobIds.includes(c.id)) repairedChildJobIds.push(c.id);
+        } else {
+          vBatch.update(db().collection('jobs').doc(c.id), {
+            ...laterChildPatch(st),
+            visibleToNormalProviders: false,
+            customerApprovedForPublishing: false,
+            readyForCustomerApproval: false,
+            customerActorKey: 'supertest:customer',
+            updatedAt: adminFieldValue().serverTimestamp(),
+          });
+          repairs.push(`reblock_later:${c.id}`);
+        }
       }
       await vBatch.commit();
+      eligible = children.filter((c) => keepIds.has(c.id));
     }
 
     const runId = parentRunId;
-    const eligibleIds = eligible.map((c) => c.id);
+    eligibleIds = eligible.map((c) => c.id);
     await db()
       .collection('testRuns')
       .doc(runId)
@@ -2188,6 +2475,7 @@ export const repairStuckImplementationWorkplan = onCall(async (request) => {
         { merge: true },
       );
     repairs.push('testRun_expected_provider_normal');
+    } // end else !progressed
 
     console.log('REPAIR_STUCK_IMPLEMENTATION_WORKPLAN', {
       parentJobId,
@@ -2384,6 +2672,11 @@ export const repairCustomerProjectFlow = onCall(async (request) => {
         dependsOnPhaseIndex: draftRow?.dependsOnPhaseIndex != null
           ? Number(draftRow.dependsOnPhaseIndex)
           : null,
+        dependsOnTradeIds: Array.isArray(draftRow?.dependsOnTradeIds)
+          ? (draftRow!.dependsOnTradeIds as unknown[]).map((v) => String(v))
+          : Array.isArray(child.data.dependencyJobIds)
+            ? []
+            : [],
         canStartInParallel: child.data.canStartInParallel === true,
         description: String(child.data.description ?? ''),
         priority: 1,

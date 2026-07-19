@@ -81,7 +81,8 @@ exports.acceptOfferForJob = (0, https_1.onCall)(async (request) => {
         currentStatus !== 'offer_received' &&
         currentStatus !== 'offer_submitted' &&
         currentStatus !== 'pending' &&
-        currentStatus !== 'open') {
+        currentStatus !== 'open' &&
+        currentStatus !== 'ready_for_offers') {
         throw new https_1.HttpsError('failed-precondition', 'Bu iş için teklif kabul edilemez');
     }
     const agreedPrice = typeof offer.price === 'number' ? offer.price : null;

@@ -1,7 +1,8 @@
 "use strict";
 /**
- * Phase 05: server-owned direct-service field advances.
+ * Phase 05/06: server-owned provider field advances.
  * Steps: on_the_way → arrived → started → completed (then otp_pending).
+ * Applies to direct-service jobs and published project child work packages.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.advanceProviderWorkflow = void 0;
@@ -12,17 +13,20 @@ const db = () => (0, admin_sdk_1.adminFirestore)();
 function acceptedProviderId(job) {
     return String(job.acceptedProviderId ?? job.providerId ?? '').trim();
 }
-function isDirectServiceJob(job) {
-    const flow = String(job.flowType ?? job.jobFlowType ?? '').trim();
-    if (flow === 'normal_job' || flow === 'direct_service')
-        return true;
-    if (job.requiresDiscovery === true || job.discoveryRequired === true) {
-        return false;
-    }
+/** True for direct-service jobs and discovery-derived child work packages. */
+function isProviderFieldWorkflowJob(job) {
     const st = String(job.status ?? '');
     if (st.startsWith('discovery_'))
         return false;
-    if (job.parentDiscoveryJobId)
+    const isChild = job.isProjectChild === true ||
+        String(job.parentDiscoveryJobId ?? '').trim().length > 0;
+    // Discovery parent jobs use advanceDiscoveryWorkflow — not this callable.
+    if (!isChild &&
+        (job.requiresDiscovery === true || job.discoveryRequired === true)) {
+        return false;
+    }
+    const flow = String(job.flowType ?? job.jobFlowType ?? '').trim();
+    if (flow === 'discovery')
         return false;
     return true;
 }
@@ -43,8 +47,8 @@ exports.advanceProviderWorkflow = (0, https_1.onCall)(async (request) => {
     if (!jobSnap.exists)
         throw new https_1.HttpsError('not-found', 'İş bulunamadı');
     const job = jobSnap.data();
-    if (!isDirectServiceJob(job)) {
-        throw new https_1.HttpsError('failed-precondition', 'Bu çağrı yalnızca doğrudan hizmet işleri içindir.');
+    if (!isProviderFieldWorkflowJob(job)) {
+        throw new https_1.HttpsError('failed-precondition', 'Bu çağrı keşif ana işleri için kullanılamaz. İş paketleri ve doğrudan hizmet için geçerlidir.');
     }
     const assigned = acceptedProviderId(job);
     if (!assigned || assigned !== uid) {

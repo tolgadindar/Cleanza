@@ -1,6 +1,7 @@
 /**
- * Phase 05: server-owned direct-service field advances.
+ * Phase 05/06: server-owned provider field advances.
  * Steps: on_the_way → arrived → started → completed (then otp_pending).
+ * Applies to direct-service jobs and published project child work packages.
  */
 
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
@@ -18,15 +19,26 @@ function acceptedProviderId(job: Record<string, unknown>): string {
   return String(job.acceptedProviderId ?? job.providerId ?? '').trim();
 }
 
-function isDirectServiceJob(job: Record<string, unknown>): boolean {
-  const flow = String(job.flowType ?? job.jobFlowType ?? '').trim();
-  if (flow === 'normal_job' || flow === 'direct_service') return true;
-  if (job.requiresDiscovery === true || job.discoveryRequired === true) {
-    return false;
-  }
+/** True for direct-service jobs and discovery-derived child work packages. */
+function isProviderFieldWorkflowJob(job: Record<string, unknown>): boolean {
   const st = String(job.status ?? '');
   if (st.startsWith('discovery_')) return false;
-  if (job.parentDiscoveryJobId) return false;
+
+  const isChild =
+    job.isProjectChild === true ||
+    String(job.parentDiscoveryJobId ?? '').trim().length > 0;
+
+  // Discovery parent jobs use advanceDiscoveryWorkflow — not this callable.
+  if (
+    !isChild &&
+    (job.requiresDiscovery === true || job.discoveryRequired === true)
+  ) {
+    return false;
+  }
+
+  const flow = String(job.flowType ?? job.jobFlowType ?? '').trim();
+  if (flow === 'discovery') return false;
+
   return true;
 }
 
@@ -51,10 +63,10 @@ export const advanceProviderWorkflow = onCall(async (request) => {
   if (!jobSnap.exists) throw new HttpsError('not-found', 'İş bulunamadı');
   const job = jobSnap.data() as Record<string, unknown>;
 
-  if (!isDirectServiceJob(job)) {
+  if (!isProviderFieldWorkflowJob(job)) {
     throw new HttpsError(
       'failed-precondition',
-      'Bu çağrı yalnızca doğrudan hizmet işleri içindir.',
+      'Bu çağrı keşif ana işleri için kullanılamaz. İş paketleri ve doğrudan hizmet için geçerlidir.',
     );
   }
 

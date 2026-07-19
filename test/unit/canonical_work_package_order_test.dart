@@ -14,6 +14,17 @@ void main() {
       );
     });
 
+    test('protection preparation precedes demolition when mapped', () {
+      expect(
+        kHardDependsOn['demolition_removal'],
+        contains('protection_preparation'),
+      );
+      expect(
+        kCanonicalSortByTrade['protection_preparation']!,
+        lessThan(kCanonicalSortByTrade['demolition_removal']!),
+      );
+    });
+
     test('waterproofing depends on plumbing', () {
       expect(
         kHardDependsOn['waterproofing'],

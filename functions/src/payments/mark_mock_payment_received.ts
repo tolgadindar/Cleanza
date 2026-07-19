@@ -222,6 +222,56 @@ export const markMockPaymentReceived = onCall(async (request) => {
   }
 
   {
+    const addressPatch: Record<string, unknown> = {};
+    const parentId = String(job.parentDiscoveryJobId ?? '').trim();
+    const missingFull =
+      !String(job.fullAddress ?? '').trim() &&
+      !String(job.addressLine ?? '').trim();
+    if (parentId && missingFull) {
+      const parentSnap = await db().collection('jobs').doc(parentId).get();
+      if (parentSnap.exists) {
+        const parent = parentSnap.data() as Record<string, unknown>;
+        if (parent.fullAddress != null) addressPatch.fullAddress = parent.fullAddress;
+        if (parent.addressLine != null) addressPatch.addressLine = parent.addressLine;
+        if (parent.addressNote != null) addressPatch.addressNote = parent.addressNote;
+        if (parent.privateLocation != null) {
+          addressPatch.privateLocation = parent.privateLocation;
+        }
+        if (parent.location != null) addressPatch.location = parent.location;
+        if (parent.lat != null) addressPatch.lat = parent.lat;
+        if (parent.lng != null) addressPatch.lng = parent.lng;
+        if (parent.latitude != null) addressPatch.latitude = parent.latitude;
+        if (parent.longitude != null) addressPatch.longitude = parent.longitude;
+        // Synthesize fullAddress when parent only has locality / location.
+        const composed = [
+          parent.neighborhood,
+          parent.district,
+          parent.city,
+        ]
+          .map((v) => String(v ?? '').trim())
+          .filter(Boolean)
+          .join(', ');
+        const resolved =
+          String(
+            addressPatch.fullAddress ??
+              parent.fullAddress ??
+              parent.addressLine ??
+              parent.privateLocation ??
+              parent.location ??
+              composed ??
+              '',
+          ).trim();
+        if (resolved) {
+          if (!String(addressPatch.fullAddress ?? '').trim()) {
+            addressPatch.fullAddress = resolved;
+          }
+          if (!String(addressPatch.addressLine ?? '').trim()) {
+            addressPatch.addressLine = resolved;
+          }
+        }
+      }
+    }
+
     await jobRef.update({
       status: 'payment_received',
       paymentStatus: 'mock_paid',
@@ -236,6 +286,7 @@ export const markMockPaymentReceived = onCall(async (request) => {
       paidAt: adminFieldValue().serverTimestamp(),
       updatedAt: adminFieldValue().serverTimestamp(),
       lastStatusAt: adminFieldValue().serverTimestamp(),
+      ...addressPatch,
     });
   }
 

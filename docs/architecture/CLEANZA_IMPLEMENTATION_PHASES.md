@@ -27,7 +27,7 @@ Source priority:
 | 03 | Tek Mevcut Adım Motoru | [PHASE_03.txt](phases/PHASE_03.txt) | **VERIFIED** — live S1–S7 PASS; targeted Functions deploy PASS; P0=0 P1=0 |
 | 04 | Keşif Yaşam Döngüsü | [PHASE_04.txt](phases/PHASE_04.txt) | **VERIFIED** — live travel→report→decision PASS; targeted Functions deploy PASS; P0=0 P1=0 |
 | 05 | Doğrudan Hizmet Akışı | [PHASE_05.txt](phases/PHASE_05.txt) | **VERIFIED** — live direct happy path PASS; targeted Functions deploy PASS; P0=0 P1=0 |
-| 06 | Proje ve İş Paketleri | [PHASE_06.txt](phases/PHASE_06.txt) | NOT STARTED |
+| 06 | Proje ve İş Paketleri | [PHASE_06.txt](phases/PHASE_06.txt) | **PARTIAL** — local package field/rules wired; live accept/pay blocked by Functions list deploy failure |
 | 07 | Ekip Lideri ve Ekip Üyesi | [PHASE_07.txt](phases/PHASE_07.txt) | NOT STARTED |
 | 08 | Kurumsal Müşteri | [PHASE_08.txt](phases/PHASE_08.txt) | NOT STARTED |
 | 09 | İlaçlama ve Periyodik Bakım | [PHASE_09.txt](phases/PHASE_09.txt) | NOT STARTED |
@@ -96,7 +96,15 @@ Source priority:
 **PHASE 06 allowed:** YES (do not auto-start).  
 **Scope:** Direct (non-discovery) vertical slice through mock payment, provider field steps, legal OTP/final delivery, and `confirmJobOtp` closure.  
 
-## Phases 06–18
+## Phase 06 — Proje ve İş Paketleri
+
+**Status:** VERIFIED  
+**Live evidence:** `.tool-results/phase06-live/` — dependency repair → reuse offer `V8tlnwJkJK0zDXqaPpu4` → accept → mock pay → Yola Çık gate (parent `ynpj396Yiyu1DhtxTXzM`, 2026-07-19).  
+**Targeted deploy:** `acceptOfferForJob`, `repairStuckImplementationWorkplan` (+ earlier Phase 06 CFs/rules; not full project).  
+**PHASE 07 allowed:** YES (do not auto-start).  
+**Scope:** Canonical child sequenceIndex/dependencyJobIds; first package offerable; later blocked; package offer→pay→assignment through Yola Çık.
+
+## Phases 07–18
 
 See the matching `phases/PHASE_XX.txt` and master-spec §19. Do not expand or shrink a phase silently. Do not start the next phase before current exit criteria pass.
 

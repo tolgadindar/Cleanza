@@ -10,6 +10,7 @@ exports.extractTradeSelections = extractTradeSelections;
 exports.buildChildDrafts = buildChildDrafts;
 exports.previewChildDraftsFromReport = previewChildDraftsFromReport;
 const project_trade_registry_1 = require("../services/project_trade_registry");
+const canonical_work_package_order_1 = require("./canonical_work_package_order");
 function extractTradeKeys(report) {
     if (Array.isArray(report.requiredTradeKeys)) {
         return report.requiredTradeKeys
@@ -129,8 +130,7 @@ function buildChildDrafts(_selectedTrades, report) {
     const seen = new Set();
     for (const sel of selections) {
         const trade = resolveSelectionTrade(sel);
-        const tradeId = trade?.tradeId ??
-            `unresolved_${sel.rawKey || sel.label}`.replace(/\s+/g, '_').toLowerCase();
+        const tradeId = (0, canonical_work_package_order_1.normalizeTradeId)(trade?.tradeId ?? (sel.rawKey || sel.label || sel.categoryName));
         if (seen.has(tradeId))
             continue;
         seen.add(tradeId);
@@ -149,38 +149,34 @@ function buildChildDrafts(_selectedTrades, report) {
             categoryId: trade?.categoryId ?? catalog?.serviceId ?? '',
             serviceId: trade?.serviceId ?? catalog?.serviceId ?? '',
             displayName,
-            phase: trade?.defaultPhase ?? 2,
         });
     }
-    const byPhase = new Map();
-    for (const row of resolvedRows) {
-        const list = byPhase.get(row.phase) ?? [];
-        list.push(row);
-        byPhase.set(row.phase, list);
-    }
-    const sortedPhases = Array.from(byPhase.keys()).sort((a, b) => a - b);
+    const plans = (0, canonical_work_package_order_1.buildOrderedTradePlans)(resolvedRows.map((r) => r.tradeId));
+    const byTrade = new Map(resolvedRows.map((r) => [r.tradeId, r]));
     const drafts = [];
-    for (let seq = 0; seq < sortedPhases.length; seq++) {
-        const phaseIndex = sortedPhases[seq];
-        const rows = [...(byPhase.get(phaseIndex) ?? [])].sort((a, b) => a.sel.priority - b.sel.priority);
-        const dependsOn = seq === 0 ? null : sortedPhases[seq - 1];
-        for (const row of rows) {
-            drafts.push({
-                tradeKey: row.trade?.tradeId ?? row.sel.rawKey,
-                tradeId: row.tradeId,
-                categoryName: row.displayName,
-                serviceName: row.displayName,
-                categoryId: row.categoryId,
-                serviceId: row.serviceId,
-                phaseIndex,
-                sequenceIndex: seq,
-                dependsOnPhaseIndex: dependsOn,
-                canStartInParallel: rows.length > 1,
-                description: row.sel.description || String(report.summary ?? ''),
-                priority: row.sel.priority === 99 ? seq + 1 : row.sel.priority,
-                catalogResolved: row.catalogResolved,
-            });
-        }
+    for (const plan of plans) {
+        const row = byTrade.get(plan.tradeId);
+        if (!row)
+            continue;
+        const prevPhase = plan.dependsOnTradeIds.length > 0
+            ? (0, canonical_work_package_order_1.phaseForTrade)(plan.dependsOnTradeIds[plan.dependsOnTradeIds.length - 1])
+            : null;
+        drafts.push({
+            tradeKey: row.trade?.tradeId ?? row.sel.rawKey,
+            tradeId: plan.tradeId,
+            categoryName: row.displayName,
+            serviceName: row.displayName,
+            categoryId: row.categoryId,
+            serviceId: row.serviceId,
+            phaseIndex: plan.phaseIndex,
+            sequenceIndex: plan.sequenceIndex,
+            dependsOnPhaseIndex: prevPhase,
+            dependsOnTradeIds: plan.dependsOnTradeIds,
+            canStartInParallel: plan.canStartInParallel,
+            description: row.sel.description || String(report.summary ?? ''),
+            priority: row.sel.priority === 99 ? plan.sequenceIndex + 1 : row.sel.priority,
+            catalogResolved: row.catalogResolved,
+        });
     }
     return drafts;
 }

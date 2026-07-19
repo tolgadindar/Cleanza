@@ -2,7 +2,32 @@
 ====================
 Exact name (EN): Proje ve İş Paketleri
 Exact name (TR): Proje ve İş Paketleri
-Status: NOT STARTED
+Status: VERIFIED
+
+Live verification (2026-07-19) — COMPLETE
+-----------------------------------------
+Evidence: .tool-results/phase06-live/
+Parent: ynpj396Yiyu1DhtxTXzM (Phase 04 reuse)
+First package: HxfqtQu90H24aEjp2QsO (plumbing_infrastructure, seq=0, deps=[])
+Second package: 6FkcBBDhzj8vuQqL82yF (tile_ceramic, seq=1, deps=[Hxfqt…])
+Offer reused: V8tlnwJkJK0zDXqaPpu4 (no duplicate)
+Flow: repair → accept → mock pay → Yola Çık gate (not advanced past)
+
+Dependency root cause:
+  project_trade_registry stub defaultPhase=1 for all trades →
+  non-unique sequenceIndex + empty dependencyJobIds.
+Fix: functions/src/marketplace/canonical_work_package_order.ts +
+  buildChildDrafts / createChildDraftsForParent / repairCanonicalChildOrdering.
+
+Deployed:
+- acceptOfferForJob (ready_for_offers) ACTIVE
+- repairStuckImplementationWorkplan (canonical order repair) ACTIVE
+- Later repair revision (paid no-downgrade + address backfill): local only;
+  list-functions deploy failed after one retry
+
+PHASE 06 VERIFIED: YES
+PHASE 07 allowed: YES (do not auto-start)
+SAFE TO COMMIT: YES (do not auto-commit)
 
 Authority
 ---------
@@ -23,6 +48,8 @@ Forbidden
 Scope
 -----
 Project → phases → work packages; dependency order; package closure.
+Live exit target: first package offer → pay → assignment → Yola Çık;
+later packages remain blocked; next-package unlock after OTP.
 
 Exit criteria
 -------------

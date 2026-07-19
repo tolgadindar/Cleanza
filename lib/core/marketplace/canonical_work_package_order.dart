@@ -4,6 +4,7 @@ library;
 
 /// Hard operational dependencies (tradeId → prerequisite tradeIds).
 const Map<String, List<String>> kHardDependsOn = {
+  'demolition_removal': ['protection_preparation'],
   'debris_transport': ['demolition_removal'],
   'waterproofing': ['plumbing_infrastructure'],
   'tile_ceramic': [
@@ -25,24 +26,28 @@ const Map<String, List<String>> kHardDependsOn = {
     'carpentry_cabinet',
     'tile_ceramic',
   ],
+  'final_control_delivery': ['post_construction_cleaning'],
 };
 
 const Map<String, int> kCanonicalPhaseByTrade = {
-  'demolition_removal': 0,
-  'debris_transport': 1,
-  'electrical_infrastructure': 2,
-  'plumbing_infrastructure': 2,
-  'waterproofing': 3,
-  'rough_plaster': 4,
-  'screed_floor_preparation': 4,
-  'tile_ceramic': 5,
-  'painting_finishing': 6,
-  'carpentry_cabinet': 7,
-  'installation_assembly': 7,
-  'post_construction_cleaning': 8,
+  'protection_preparation': 0,
+  'demolition_removal': 1,
+  'debris_transport': 2,
+  'electrical_infrastructure': 3,
+  'plumbing_infrastructure': 3,
+  'waterproofing': 4,
+  'rough_plaster': 5,
+  'screed_floor_preparation': 5,
+  'tile_ceramic': 6,
+  'painting_finishing': 7,
+  'carpentry_cabinet': 8,
+  'installation_assembly': 8,
+  'post_construction_cleaning': 9,
+  'final_control_delivery': 10,
 };
 
 const Map<String, int> kCanonicalSortByTrade = {
+  'protection_preparation': 5,
   'demolition_removal': 10,
   'debris_transport': 20,
   'electrical_infrastructure': 30,
@@ -55,6 +60,7 @@ const Map<String, int> kCanonicalSortByTrade = {
   'carpentry_cabinet': 90,
   'installation_assembly': 100,
   'post_construction_cleaning': 110,
+  'final_control_delivery': 120,
 };
 
 class CanonicalPackagePlan {

@@ -103,7 +103,8 @@ export const acceptOfferForJob = onCall(async (request) => {
     currentStatus !== 'offer_received' &&
     currentStatus !== 'offer_submitted' &&
     currentStatus !== 'pending' &&
-    currentStatus !== 'open'
+    currentStatus !== 'open' &&
+    currentStatus !== 'ready_for_offers'
   ) {
     throw new HttpsError(
       'failed-precondition',

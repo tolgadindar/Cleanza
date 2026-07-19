@@ -5,6 +5,7 @@ const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
 const notification_engine_1 = require("../notifications/notification_engine");
+const discovery_workplan_1 = require("../marketplace/discovery_workplan");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const FIXED_TEST_OTP = '123456';
 function isMockPaymentJob(job) {
@@ -187,6 +188,26 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
         console.error('CONFIRM_JOB_OTP_TASKLOG_FAILED', { jobId, error });
     });
     console.log('CONFIRM_JOB_OTP_SUCCESS', { jobId, providerId, mock });
+    // Phase 06: unlock next dependency-ready packages after child OTP closure.
+    const parentId = String(job.parentDiscoveryJobId ?? '').trim();
+    let unlockedChildIds = [];
+    if (parentId) {
+        try {
+            unlockedChildIds = await (0, discovery_workplan_1.unlockDependentJobsForParent)(parentId);
+            console.log('CONFIRM_JOB_OTP_UNLOCKED_DEPENDENTS', {
+                jobId,
+                parentId,
+                unlockedChildIds,
+            });
+        }
+        catch (error) {
+            console.error('CONFIRM_JOB_OTP_UNLOCK_DEPENDENTS_FAILED', {
+                jobId,
+                parentId,
+                error,
+            });
+        }
+    }
     return {
         ok: true,
         jobId,
@@ -194,5 +215,6 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
         otpConfirmed: true,
         paymentReleaseStatus: mock ? 'mock_released' : null,
         payoutStatus: mock ? 'mock_completed' : null,
+        unlockedChildIds,
     };
 });

@@ -6,6 +6,7 @@ import {
   LegalProtectedAction,
 } from '../legal/legal_acceptance_assert';
 import { createNotificationForUser } from '../notifications/notification_engine';
+import { unlockDependentJobsForParent } from '../marketplace/discovery_workplan';
 
 const db = () => adminFirestore();
 
@@ -229,6 +230,27 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
     });
 
   console.log('CONFIRM_JOB_OTP_SUCCESS', { jobId, providerId, mock });
+
+  // Phase 06: unlock next dependency-ready packages after child OTP closure.
+  const parentId = String(job.parentDiscoveryJobId ?? '').trim();
+  let unlockedChildIds: string[] = [];
+  if (parentId) {
+    try {
+      unlockedChildIds = await unlockDependentJobsForParent(parentId);
+      console.log('CONFIRM_JOB_OTP_UNLOCKED_DEPENDENTS', {
+        jobId,
+        parentId,
+        unlockedChildIds,
+      });
+    } catch (error) {
+      console.error('CONFIRM_JOB_OTP_UNLOCK_DEPENDENTS_FAILED', {
+        jobId,
+        parentId,
+        error,
+      });
+    }
+  }
+
   return {
     ok: true,
     jobId,
@@ -236,5 +258,6 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
     otpConfirmed: true,
     paymentReleaseStatus: mock ? 'mock_released' : null,
     payoutStatus: mock ? 'mock_completed' : null,
+    unlockedChildIds,
   };
 });
