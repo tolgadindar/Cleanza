@@ -59,6 +59,7 @@ import { acceptOfferForJob } from './marketplace/accept_offer_for_job';
 import { markMockPaymentReceived } from './payments/mark_mock_payment_received';
 import { completeMockJobPayment } from './payments/complete_mock_job_payment';
 import { confirmJobOtp } from './payments/confirm_job_otp';
+import { advanceProviderWorkflow } from './marketplace/advance_provider_workflow';
 import {
   seedLegalTestTemplates,
   generateLegalDocumentInstance,
@@ -115,6 +116,7 @@ export {
   markMockPaymentReceived,
   completeMockJobPayment,
   confirmJobOtp,
+  advanceProviderWorkflow,
   seedLegalTestTemplates,
   generateLegalDocumentInstance,
   acceptLegalDocument,

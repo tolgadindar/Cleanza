@@ -21,6 +21,8 @@ exports.LegalProtectedAction = {
     /** Operator travel / start / forms — Phase 04 discovery lifecycle. */
     discoveryAccept: 'discovery_accept',
     discoveryReportSubmit: 'discovery_report_submit',
+    /** Customer OTP / final delivery — Phase 05 direct-service closure. */
+    customerFinalDelivery: 'customer_final_delivery',
 };
 const MATRIX = {
     [exports.LegalProtectedAction.customerRequestSubmit]: {
@@ -69,6 +71,13 @@ const MATRIX = {
         requiredDocumentTypes: [
             'discovery_operator_framework_agreement',
             'discovery_service_agreement',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.customerFinalDelivery]: {
+        requiredDocumentTypes: [
+            'otp_acceptance_record',
+            'final_delivery_record',
         ],
         blocking: true,
     },

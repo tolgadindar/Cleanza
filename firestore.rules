@@ -852,10 +852,29 @@ service cloud.firestore {
         || providerCanOfferOnDiscoveryJob(jobData);
     }
 
+    function isSuperTestAccountUser() {
+      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return user.isTestAccount == true && user.isSuperTestAccount == true;
+    }
+
+    function superTestOfferOnMatchingTestJob(job) {
+      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return isSuperTestAccountUser()
+        && job.isTestData == true
+        && job.testRunId is string
+        && job.testRunId.size() > 0
+        && user.activeSuperTestRunId is string
+        && user.activeSuperTestRunId == job.testRunId;
+    }
+
     function isValidProviderOfferCreate() {
       let data = request.resource.data;
       let job = get(/databases/$(database)/documents/jobs/$(data.jobId)).data;
       let jobStatus = job.status;
+      let providerOk = isApprovedProviderUser()
+        && providerDocumentsApprovedForOffer()
+        && job.customerId != request.auth.uid;
+      let superTestOk = superTestOfferOnMatchingTestJob(job);
       return data.providerId == request.auth.uid
         && data.status == 'pending'
         && data.price is number
@@ -865,9 +884,7 @@ service cloud.firestore {
         && data.keys().hasAll(['jobId', 'providerId', 'price', 'status', 'createdAt'])
         && !offerHasForbiddenAdminFields(data)
         && (!('pricing' in data) || offerPricingMapIsProviderSafe(data.pricing))
-        && isApprovedProviderUser()
-        && providerDocumentsApprovedForOffer()
-        && job.customerId != request.auth.uid
+        && (providerOk || superTestOk)
         && discoveryOfferGatePassed(job)
         && jobStatus in [
           'pending', 'open', 'pending_phone_verification', 'waiting_offers', 'offer_received', 'offer_submitted', 'waiting_provider',

@@ -26,8 +26,14 @@ void main() {
         JobLifecycle.turkishLabel(JobLifecycleStatus.workCompletedWaitingOtp),
         'Tamamlama kodu bekleniyor',
       );
-      expect(JobLifecycle.turkishLabel(JobLifecycleStatus.completed), 'Tamamlandı');
-      expect(JobLifecycle.turkishLabel(JobLifecycleStatus.cancelled), 'İptal Edildi');
+      expect(
+        JobLifecycle.turkishLabel(JobLifecycleStatus.completed),
+        'Tamamlandı',
+      );
+      expect(
+        JobLifecycle.turkishLabel(JobLifecycleStatus.cancelled),
+        'İptal Edildi',
+      );
     });
 
     test('offer accepted shows payment pending before payment', () {
@@ -59,6 +65,13 @@ void main() {
       expect(
         JobLifecycle.canTransition(
           JobLifecycleStatus.providerOnTheWay,
+          JobStatusValue.providerArrived,
+        ),
+        isTrue,
+      );
+      expect(
+        JobLifecycle.canTransition(
+          JobStatusValue.providerArrived,
           JobLifecycleStatus.workStarted,
         ),
         isTrue,
@@ -82,6 +95,13 @@ void main() {
       );
       expect(
         JobLifecycle.canTransition(
+          JobLifecycleStatus.providerOnTheWay,
+          JobLifecycleStatus.workStarted,
+        ),
+        isFalse,
+      );
+      expect(
+        JobLifecycle.canTransition(
           JobLifecycleStatus.waitingOffers,
           JobLifecycleStatus.workStarted,
         ),
@@ -91,12 +111,20 @@ void main() {
 
     test('provider action labels are Turkish', () {
       expect(
-        JobLifecycle.providerActionButtonLabel(JobLifecycleStatus.offerAccepted),
-        'Yola Çıktım',
+        JobLifecycle.providerActionButtonLabel(
+          JobLifecycleStatus.offerAccepted,
+        ),
+        'Yola Çık',
       );
       expect(
-        JobLifecycle.providerActionButtonLabel(JobLifecycleStatus.providerOnTheWay),
-        'İşe Başladım',
+        JobLifecycle.providerActionButtonLabel(
+          JobLifecycleStatus.providerOnTheWay,
+        ),
+        'Ulaştım',
+      );
+      expect(
+        JobLifecycle.providerActionButtonLabel(JobStatusValue.providerArrived),
+        'Başladım',
       );
       expect(
         JobLifecycle.providerActionButtonLabel(JobLifecycleStatus.workStarted),

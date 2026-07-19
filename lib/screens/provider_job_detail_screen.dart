@@ -915,10 +915,8 @@ class _ProviderJobDetailScreenState
         workflow?.afterMediaCompleted == true ||
         (workflow?.afterMedia.isNotEmpty ?? false);
 
-    if (status == JobStatusValue.providerOnTheWay && !beforeMet) {
-      return false;
-    }
-    if (status == JobStatusValue.workStarted && !afterMet) {
+    // Phase 05: before evidence after Başladım; after evidence before Bitirdim.
+    if (status == JobStatusValue.workStarted && (!beforeMet || !afterMet)) {
       return false;
     }
     return true;
@@ -927,30 +925,39 @@ class _ProviderJobDetailScreenState
   String? _lifecycleDisabledReason(JobCard job) {
     if (_canAdvanceLifecycle(job)) return null;
     final status = JobStatusMapper.resolveStatus(job);
-    if (status == JobStatusValue.providerOnTheWay) {
-      return 'Önce before foto/video yükleyin.';
-    }
     if (status == JobStatusValue.workStarted) {
-      return 'Önce after foto/video yükleyin.';
+      final workflow = job.workflow;
+      final beforeMet =
+          _beforeStartProofMet ||
+          workflow?.beforeMediaCompleted == true ||
+          (workflow?.beforeMedia.isNotEmpty ?? false);
+      if (!beforeMet) return 'Önce başlangıç (before) foto/video yükleyin.';
+      return 'Önce bitiş (after) foto/video yükleyin.';
     }
     return 'Bu adımı geçmek için gerekli kanıt yüklenmeli.';
   }
 
   Widget _buildProofMediaSection(JobCard job) {
     final status = JobStatusMapper.resolveStatus(job);
-    if (status == JobStatusValue.providerOnTheWay) {
-      return JobProofMediaCapture(
-        jobId: job.id,
-        stage: JobProofMediaStage.beforeStart,
-        required: true,
-        onRequirementMetChanged: (met) {
-          if (_beforeStartProofMet != met) {
-            setState(() => _beforeStartProofMet = met);
-          }
-        },
-      );
-    }
+    // Phase 05: başlangıç kanıtı after Başladım; bitiş kanıtı before Bitirdim.
     if (status == JobStatusValue.workStarted) {
+      final workflow = job.workflow;
+      final beforeMet =
+          _beforeStartProofMet ||
+          workflow?.beforeMediaCompleted == true ||
+          (workflow?.beforeMedia.isNotEmpty ?? false);
+      if (!beforeMet) {
+        return JobProofMediaCapture(
+          jobId: job.id,
+          stage: JobProofMediaStage.beforeStart,
+          required: true,
+          onRequirementMetChanged: (met) {
+            if (_beforeStartProofMet != met) {
+              setState(() => _beforeStartProofMet = met);
+            }
+          },
+        );
+      }
       return JobProofMediaCapture(
         jobId: job.id,
         stage: JobProofMediaStage.afterCompletion,

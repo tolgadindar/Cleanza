@@ -13,7 +13,7 @@ It is **not** a competing phase plan.
 | Legal acceptance matrix + LegalReturnContext (nav/form only) | 02 | IMPLEMENTATION COMPLETED — POST-RESET REGRESSION (auto PASS) |
 | Current Action Resolver — one primary directive | 03 | VERIFIED (live S1–S7 PASS; targeted CF deploy PASS) |
 | Discovery lifecycle | 04 | VERIFIED (live travel→report→decision PASS; targeted CF deploy PASS) |
-| Direct service flow | 05 | NOT STARTED |
+| Direct service flow | 05 | VERIFIED (live request→OTP→closure PASS; targeted CF deploy PASS) |
 | Project / work packages | 06 | NOT STARTED |
 | Team leader / member | 07 | NOT STARTED |
 | Corporate customer | 08 | NOT STARTED |

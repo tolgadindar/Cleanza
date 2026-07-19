@@ -63,7 +63,11 @@ export const acceptOfferForJob = onCall(async (request) => {
     uid,
     actionKey: LegalProtectedAction.customerOfferAccept,
     isTestData,
-    scope: { jobId, offerId, providerId },
+    // Super Test: scope by parent job (projectId) — offerId on acceptance stubs
+    // may lag UI races; production still binds job + offer + provider.
+    scope: isTestData
+      ? { jobId }
+      : { jobId, offerId, providerId },
   });
 
   const offerRef = db().collection('offers').doc(offerId);

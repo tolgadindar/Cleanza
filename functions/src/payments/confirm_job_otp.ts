@@ -1,6 +1,10 @@
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
+import {
+  assertLegalRequirements,
+  LegalProtectedAction,
+} from '../legal/legal_acceptance_assert';
 import { createNotificationForUser } from '../notifications/notification_engine';
 
 const db = () => adminFirestore();
@@ -126,6 +130,32 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
     console.log('CONFIRM_JOB_OTP_WRONG', { jobId, providerId });
     throw new HttpsError('invalid-argument', 'Onay kodu hatalı.');
   }
+
+  const customerId = String(job.customerId ?? job.userId ?? '').trim();
+  const milestoneId =
+    String(request.data?.milestoneId ?? '').trim() ||
+    String(job.milestoneId ?? '').trim() ||
+    String(job.activeMilestoneId ?? '').trim() ||
+    String(workflow.milestoneId ?? '').trim() ||
+    '';
+  const isTestData =
+    job.isTestData === true ||
+    mock ||
+    String(job.testRunId ?? '').trim().length > 0;
+
+  // Legal gate mirrors Flutter customer_final_delivery matrix (OTP + final delivery).
+  if (customerId) {
+    await assertLegalRequirements({
+      uid: customerId,
+      actionKey: LegalProtectedAction.customerFinalDelivery,
+      isTestData,
+      scope: {
+        jobId,
+        milestoneId: milestoneId || null,
+      },
+    });
+  }
+
   const ts = adminFieldValue().serverTimestamp();
 
   const jobPayload: Record<string, unknown> = {
@@ -160,8 +190,6 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
   };
   await db().collection('users').doc(providerId).set(lockPayload, { merge: true });
   await db().collection('providers').doc(providerId).set(lockPayload, { merge: true });
-
-  const customerId = String(job.customerId ?? job.userId ?? '').trim();
 
   await Promise.all([
     customerId

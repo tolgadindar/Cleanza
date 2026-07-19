@@ -611,6 +611,14 @@ class CurrentActionResolver {
           label: 'Usta yolda',
           description: 'Usta adrese doğru yola çıktı.',
         );
+      case JobStatusValue.providerArrived:
+        return _waiting(
+          ctx,
+          actionKey: CurrentActionKeys.waitForProvider,
+          stateKey: st,
+          label: 'Usta adreste',
+          description: 'Usta adrese ulaştı; işe başlaması bekleniyor.',
+        );
       case JobStatusValue.workStarted:
         return _waiting(
           ctx,
@@ -709,6 +717,16 @@ class CurrentActionResolver {
           'Ulaştım',
           'Adrese vardığınızı bildirin.',
           route: 'provider_arrive',
+          addressAccess: AddressAccessClassification.fullAuthorized,
+        );
+      case JobStatusValue.providerArrived:
+        return _exec(
+          ctx,
+          CurrentActionKeys.startWork,
+          st,
+          'Başladım',
+          'İşe başladığınızı bildirin.',
+          route: 'provider_start',
           addressAccess: AddressAccessClassification.fullAuthorized,
         );
       case JobStatusValue.workStarted:

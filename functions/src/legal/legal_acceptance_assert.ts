@@ -19,6 +19,8 @@ export const LegalProtectedAction = {
   /** Operator travel / start / forms — Phase 04 discovery lifecycle. */
   discoveryAccept: 'discovery_accept',
   discoveryReportSubmit: 'discovery_report_submit',
+  /** Customer OTP / final delivery — Phase 05 direct-service closure. */
+  customerFinalDelivery: 'customer_final_delivery',
 } as const;
 
 type ActionKey = (typeof LegalProtectedAction)[keyof typeof LegalProtectedAction];
@@ -73,6 +75,13 @@ const MATRIX: Record<
     requiredDocumentTypes: [
       'discovery_operator_framework_agreement',
       'discovery_service_agreement',
+    ],
+    blocking: true,
+  },
+  [LegalProtectedAction.customerFinalDelivery]: {
+    requiredDocumentTypes: [
+      'otp_acceptance_record',
+      'final_delivery_record',
     ],
     blocking: true,
   },

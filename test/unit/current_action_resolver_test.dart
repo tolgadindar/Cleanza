@@ -240,6 +240,21 @@ void main() {
             executable: true,
           ),
           (
+            name: 'provider Başladım only after arrived',
+            ctx: _ctx(
+              actorKey: 'supertest:provider',
+              workspace: 'provider',
+              uid: 'provider-1',
+              assignmentActive: true,
+              job: _job(
+                status: JobStatusValue.providerArrived,
+                acceptedProviderId: 'provider-1',
+              ),
+            ),
+            expectAction: CurrentActionKeys.startWork,
+            executable: true,
+          ),
+          (
             name: 'provider wrong assignee denied',
             ctx: _ctx(
               actorKey: 'supertest:provider',

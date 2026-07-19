@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.confirmJobOtp = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
 const notification_engine_1 = require("../notifications/notification_engine");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const FIXED_TEST_OTP = '123456';
@@ -98,6 +99,27 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
         console.log('CONFIRM_JOB_OTP_WRONG', { jobId, providerId });
         throw new https_1.HttpsError('invalid-argument', 'Onay kodu hatalı.');
     }
+    const customerId = String(job.customerId ?? job.userId ?? '').trim();
+    const milestoneId = String(request.data?.milestoneId ?? '').trim() ||
+        String(job.milestoneId ?? '').trim() ||
+        String(job.activeMilestoneId ?? '').trim() ||
+        String(workflow.milestoneId ?? '').trim() ||
+        '';
+    const isTestData = job.isTestData === true ||
+        mock ||
+        String(job.testRunId ?? '').trim().length > 0;
+    // Legal gate mirrors Flutter customer_final_delivery matrix (OTP + final delivery).
+    if (customerId) {
+        await (0, legal_acceptance_assert_1.assertLegalRequirements)({
+            uid: customerId,
+            actionKey: legal_acceptance_assert_1.LegalProtectedAction.customerFinalDelivery,
+            isTestData,
+            scope: {
+                jobId,
+                milestoneId: milestoneId || null,
+            },
+        });
+    }
     const ts = (0, admin_sdk_1.adminFieldValue)().serverTimestamp();
     const jobPayload = {
         status: 'completed',
@@ -129,7 +151,6 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
     };
     await db().collection('users').doc(providerId).set(lockPayload, { merge: true });
     await db().collection('providers').doc(providerId).set(lockPayload, { merge: true });
-    const customerId = String(job.customerId ?? job.userId ?? '').trim();
     await Promise.all([
         customerId
             ? (0, notification_engine_1.createNotificationForUser)(customerId, 'paymentStatus', {

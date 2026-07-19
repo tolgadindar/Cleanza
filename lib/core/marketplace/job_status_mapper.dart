@@ -16,6 +16,7 @@ class JobStatusValue {
   static const paymentReceived = 'payment_received';
   static const offerAccepted = 'offer_accepted';
   static const providerOnTheWay = 'provider_on_the_way';
+  static const providerArrived = 'provider_arrived';
   static const workStarted = 'work_started';
   static const workCompleted = 'work_completed';
   static const otpPending = 'otp_pending';
@@ -93,10 +94,12 @@ class JobStatusValue {
     discoveryOperatorArrived,
     discoveryInProgress,
     providerOnTheWay,
+    providerArrived,
     workStarted,
   };
   static const customerNotCancellable = {
     providerOnTheWay,
+    providerArrived,
     workStarted,
     workCompleted,
     otpPending,
@@ -110,6 +113,7 @@ class JobStatusValue {
     paymentReceived,
     offerAccepted,
     providerOnTheWay,
+    providerArrived,
     workStarted,
     workCompleted,
     otpPending,
@@ -140,6 +144,7 @@ class JobStatusMapper {
     JobStatusValue.paymentPending,
     JobStatusValue.offerAccepted,
     JobStatusValue.providerOnTheWay,
+    JobStatusValue.providerArrived,
     JobStatusValue.workStarted,
     JobStatusValue.workCompleted,
     JobStatusValue.otpPending,
@@ -175,6 +180,9 @@ class JobStatusMapper {
         return JobStatusValue.offerAccepted;
       case 'provider_on_the_way':
         return JobStatusValue.providerOnTheWay;
+      case 'provider_arrived':
+      case 'arrived':
+        return JobStatusValue.providerArrived;
       case 'work_started':
       case 'inprogress':
         return JobStatusValue.workStarted;
@@ -325,6 +333,8 @@ class JobStatusMapper {
         return 'Ustanız işe hazırlanıyor';
       case JobStatusValue.providerOnTheWay:
         return 'Ustanız yola çıktı';
+      case JobStatusValue.providerArrived:
+        return 'Ustanız adrese ulaştı';
       case JobStatusValue.workStarted:
         return 'Usta çalışıyor';
       case JobStatusValue.workCompleted:
@@ -588,7 +598,8 @@ class JobStatusMapper {
         JobStatusValue.providerOnTheWay,
         JobStatusValue.cancelled,
       },
-      JobStatusValue.providerOnTheWay: {JobStatusValue.workStarted},
+      JobStatusValue.providerOnTheWay: {JobStatusValue.providerArrived},
+      JobStatusValue.providerArrived: {JobStatusValue.workStarted},
       JobStatusValue.workStarted: {JobStatusValue.workCompleted},
       JobStatusValue.workCompleted: {JobStatusValue.otpPending},
       JobStatusValue.otpPending: {JobStatusValue.completed},
@@ -607,6 +618,8 @@ class JobStatusMapper {
       case JobStatusValue.offerAccepted:
         return JobStatusValue.providerOnTheWay;
       case JobStatusValue.providerOnTheWay:
+        return JobStatusValue.providerArrived;
+      case JobStatusValue.providerArrived:
         return JobStatusValue.workStarted;
       case JobStatusValue.workStarted:
         return JobStatusValue.workCompleted;
@@ -623,9 +636,11 @@ class JobStatusMapper {
     if (target == null) return null;
     switch (target) {
       case JobStatusValue.providerOnTheWay:
-        return 'Yola Çıktım';
+        return 'Yola Çık';
+      case JobStatusValue.providerArrived:
+        return 'Ulaştım';
       case JobStatusValue.workStarted:
-        return 'İşe Başladım';
+        return 'Başladım';
       case JobStatusValue.workCompleted:
         return 'İşi Bitirdim';
       default:
@@ -678,7 +693,8 @@ class JobStatusMapper {
         JobStatusValue.providerOnTheWay,
         JobStatusValue.cancelled,
       ],
-      JobStatusValue.providerOnTheWay: [JobStatusValue.workStarted],
+      JobStatusValue.providerOnTheWay: [JobStatusValue.providerArrived],
+      JobStatusValue.providerArrived: [JobStatusValue.workStarted],
       JobStatusValue.workStarted: [JobStatusValue.workCompleted],
       JobStatusValue.workCompleted: [JobStatusValue.otpPending],
       JobStatusValue.otpPending: [JobStatusValue.completed],

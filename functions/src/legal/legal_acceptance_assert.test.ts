@@ -53,6 +53,15 @@ describe('legal_acceptance_assert helpers', () => {
     );
   });
 
+  it('matrix includes customer final delivery OTP docs', () => {
+    const { MATRIX, LegalProtectedAction } = __assertLegalTestHelpers;
+    assert.ok(MATRIX[LegalProtectedAction.customerFinalDelivery]);
+    assert.deepEqual(
+      MATRIX[LegalProtectedAction.customerFinalDelivery].requiredDocumentTypes,
+      ['otp_acceptance_record', 'final_delivery_record'],
+    );
+  });
+
   it('scopeMatches allows unset acceptance fields', () => {
     const ok = __assertLegalTestHelpers.scopeMatches(
       { documentType: 'payment_terms' },

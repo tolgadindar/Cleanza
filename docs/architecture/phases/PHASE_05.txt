@@ -2,7 +2,22 @@
 ====================
 Exact name (EN): Doğrudan Hizmet Akışı
 Exact name (TR): Doğrudan Hizmet Akışı
-Status: NOT STARTED
+Status: VERIFIED
+
+Live verification (2026-07-19)
+------------------------------
+Evidence: .tool-results/phase05-live/
+Job: xpx2SJIPw7bymfCaMrxu  Offer: dxSdjEv0QLtbn6kwcDSq
+
+- Happy path PASS: create → offer → legal → accept → mock pay →
+  on_the_way → arrived → started → completed(otp_pending) →
+  otp/final-delivery legal → confirmJobOtp → completed
+- Negatives PASS: early advance blocked; post-complete advance blocked
+- Targeted Functions: advanceProviderWorkflow, createCustomerJobRequest,
+  acceptOfferForJob, confirmJobOtp (+ firestore:rules earlier in phase)
+
+PHASE 05 VERIFIED: YES
+PHASE 06 allowed: YES (do not auto-start)
 
 Authority
 ---------
@@ -19,10 +34,21 @@ Forbidden
 - Screen-local workflow invention
 - Auto-commit; full Firebase deploy; iyzico before Phase 12
 - Auto-executing business actions after legal acceptance
+- Phase 06 work-package / Adım Adım package engine
 
 Scope
 -----
 Direct service: request, offers, select, pay, assign, execute, correct, OTP.
+
+Object: direct (non-discovery) job
+Actor: customer → provider_normal → customer
+State: waiting_offers → … → completed
+Next action: CurrentActionResolver only (no second orchestrator)
+Backend: createCustomerJobRequest, acceptOfferForJob, markMockPaymentReceived,
+         advanceProviderWorkflow, confirmJobOtp
+Risks: client-owned field advances; collapsed Ulaştım/Başladım
+Tests: focused Phase 05 + Phase 03/04 regression + live Super Test
+Live: .tool-results/phase05-live/
 
 Exit criteria
 -------------

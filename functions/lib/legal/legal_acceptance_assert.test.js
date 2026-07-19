@@ -37,6 +37,11 @@ const legal_acceptance_assert_1 = require("./legal_acceptance_assert");
         ]);
         strict_1.default.equal(MATRIX[LegalProtectedAction.customerDiscoveryPayment].requiredDocumentTypes.includes('direct_service_agreement'), false);
     });
+    (0, node_test_1.it)('matrix includes customer final delivery OTP docs', () => {
+        const { MATRIX, LegalProtectedAction } = legal_acceptance_assert_1.__assertLegalTestHelpers;
+        strict_1.default.ok(MATRIX[LegalProtectedAction.customerFinalDelivery]);
+        strict_1.default.deepEqual(MATRIX[LegalProtectedAction.customerFinalDelivery].requiredDocumentTypes, ['otp_acceptance_record', 'final_delivery_record']);
+    });
     (0, node_test_1.it)('scopeMatches allows unset acceptance fields', () => {
         const ok = legal_acceptance_assert_1.__assertLegalTestHelpers.scopeMatches({ documentType: 'payment_terms' }, { jobId: 'job_1' });
         strict_1.default.equal(ok, true);

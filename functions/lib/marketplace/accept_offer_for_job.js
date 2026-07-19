@@ -50,7 +50,11 @@ exports.acceptOfferForJob = (0, https_1.onCall)(async (request) => {
         uid,
         actionKey: legal_acceptance_assert_1.LegalProtectedAction.customerOfferAccept,
         isTestData,
-        scope: { jobId, offerId, providerId },
+        // Super Test: scope by parent job (projectId) — offerId on acceptance stubs
+        // may lag UI races; production still binds job + offer + provider.
+        scope: isTestData
+            ? { jobId }
+            : { jobId, offerId, providerId },
     });
     const offerRef = db().collection('offers').doc(offerId);
     const offerSnap = await offerRef.get();

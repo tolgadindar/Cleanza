@@ -365,21 +365,29 @@ async function handleCreateCustomerJobRequest(request) {
         requiresDiscovery: availability.requiresDiscovery,
     });
     if (!availability.available) {
-        console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', availability.reasonCode);
-        const reasonCode = availability.reasonCode === 'no_discovery_provider'
-            ? 'no_discovery_provider'
-            : 'no_provider';
-        (0, job_create_errors_1.throwJobCreateError)('failed-precondition', {
-            reasonCode,
-            message: availability.message ??
-                (availability.requiresDiscovery ? resolve_service_availability_1.DISCOVERY_UNAVAILABLE_MESSAGE : resolve_service_availability_1.UNAVAILABLE_MESSAGE),
-            matchedProviderCount: availability.matchedProviderCount,
-            matchedProviderIds: availability.matchedProviderIds,
-            ...ctx,
-            categoryId: categoryId || categoryName,
-            categoryName: categoryName || categoryId,
-            serviceId,
-            serviceName,
+        // Super Test isolation: allow direct (non-discovery) create when no live
+        // provider roster matches — same UID offers as provider_normal persona.
+        if (!(isTestData && userIsSuperTest && !availability.requiresDiscovery)) {
+            console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', availability.reasonCode);
+            const reasonCode = availability.reasonCode === 'no_discovery_provider'
+                ? 'no_discovery_provider'
+                : 'no_provider';
+            (0, job_create_errors_1.throwJobCreateError)('failed-precondition', {
+                reasonCode,
+                message: availability.message ??
+                    (availability.requiresDiscovery ? resolve_service_availability_1.DISCOVERY_UNAVAILABLE_MESSAGE : resolve_service_availability_1.UNAVAILABLE_MESSAGE),
+                matchedProviderCount: availability.matchedProviderCount,
+                matchedProviderIds: availability.matchedProviderIds,
+                ...ctx,
+                categoryId: categoryId || categoryName,
+                categoryName: categoryName || categoryId,
+                serviceId,
+                serviceName,
+            });
+        }
+        console.log('CUSTOMER_CREATE_SUPERTEST_DIRECT_AVAILABILITY_BYPASS', {
+            uid,
+            reasonCode: availability.reasonCode,
         });
     }
     const requiresDiscovery = availability.requiresDiscovery;

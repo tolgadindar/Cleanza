@@ -3657,6 +3657,7 @@ class FirestoreService {
     int? etaMinutes,
     double? lat,
     double? lng,
+    String? step,
   }) async {
     final job = await getJobById(jobId, viewerUid: providerId);
     if (job == null) {
@@ -3666,54 +3667,43 @@ class FirestoreService {
       throw Exception('Bu iş için durum güncelleme yetkiniz yok');
     }
 
-    final targetStatus = JobLifecycle.providerActionTargetStatus(
-      job.firestoreStatus,
-      job: job,
-    );
-    if (targetStatus == null) {
+    final resolvedStep =
+        step ??
+        _providerWorkflowStepForStatus(
+          JobLifecycle.normalize(job.firestoreStatus),
+        );
+    if (resolvedStep == null) {
       throw Exception('Bu aşamada durum güncellenemez');
     }
-    if (!JobLifecycle.canTransition(
-      job.firestoreStatus,
-      targetStatus,
-      job: job,
-    )) {
-      throw Exception('Geçersiz durum geçişi');
+
+    try {
+      final payload = <String, dynamic>{'jobId': jobId, 'step': resolvedStep};
+      if (etaMinutes != null) payload['etaMinutes'] = etaMinutes;
+      if (lat != null && lng != null) {
+        payload['lat'] = lat;
+        payload['lng'] = lng;
+      }
+      await FirebaseFunctions.instance
+          .httpsCallable('advanceProviderWorkflow')
+          .call(payload);
+    } on FirebaseFunctionsException catch (error) {
+      throw Exception(error.message ?? 'Durum güncellenemedi');
     }
+  }
 
-    final update = <String, dynamic>{
-      'status': targetStatus,
-      'lastStatusAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    };
-    if (etaMinutes != null) update['etaMinutes'] = etaMinutes;
-    if (lat != null && lng != null) {
-      update['providerLocation'] = {
-        'lat': lat,
-        'lng': lng,
-        'updatedAt': FieldValue.serverTimestamp(),
-      };
-    }
-
-    await _firestore.collection('jobs').doc(jobId).update(update);
-
-    if (targetStatus == JobStatusValue.workCompleted) {
-      await _firestore.collection('jobs').doc(jobId).update({
-        'status': JobStatusValue.otpPending,
-        'lastStatusAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    }
-
-    if (targetStatus == JobStatusValue.providerOnTheWay &&
-        lat != null &&
-        lng != null) {
-      await updateJobProviderLocation(
-        jobId: jobId,
-        providerId: providerId,
-        lat: lat,
-        lng: lng,
-      );
+  String? _providerWorkflowStepForStatus(String status) {
+    switch (status) {
+      case JobStatusValue.paymentReceived:
+      case JobStatusValue.offerAccepted:
+        return 'on_the_way';
+      case JobStatusValue.providerOnTheWay:
+        return 'arrived';
+      case JobStatusValue.providerArrived:
+        return 'started';
+      case JobStatusValue.workStarted:
+        return 'completed';
+      default:
+        return null;
     }
   }
 
