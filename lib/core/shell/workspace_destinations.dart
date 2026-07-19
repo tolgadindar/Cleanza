@@ -224,6 +224,12 @@ class WorkspaceDestinationCatalog {
             selectedIcon: Icons.home_repair_service,
           ),
           WorkspaceDestination(
+            id: 'ekipler',
+            label: 'Ekipler',
+            icon: Icons.groups_outlined,
+            selectedIcon: Icons.groups,
+          ),
+          WorkspaceDestination(
             id: 'active_job',
             label: 'Aktif İş',
             icon: Icons.play_circle_outline,

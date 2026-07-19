@@ -8,6 +8,7 @@ import 'provider_profile_screen.dart'; // Usta Profili
 import 'provider_offers_screen.dart'; // Teklifler Sayfası
 import 'provider_earnings_screen.dart'; // Kazanç Sayfası
 import 'chat_detail_screen.dart'; // Mesaj Detay
+import 'teams/provider_ekipler_hub_screen.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
 import '../models/user_model.dart';
@@ -55,9 +56,9 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
       );
     });
   }
-  
+
   String _getTimeAgo(DateTime dateTime) => TurkishRelativeTime.format(dateTime);
-  
+
   // Filtreleme mantığı (Firebase'den gelen veriler için)
   List<JobCard> _applyUiFilter(List<JobCard> jobs, UserModel? currentUser) {
     if (_selectedFilter == "Tümü") {
@@ -71,7 +72,9 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
             job.urgency == JobUrgency.hemen;
       }).toList();
     } else if (_selectedFilter == "Acil") {
-      return jobs.where((job) => job.isUrgent || job.urgency == JobUrgency.hemen).toList();
+      return jobs
+          .where((job) => job.isUrgent || job.urgency == JobUrgency.hemen)
+          .toList();
     } else if (_selectedFilter == "Yakınımdaki İşler") {
       if (currentUser?.city != null || currentUser?.district != null) {
         return jobs.where((job) {
@@ -79,7 +82,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
           final jobDistrict = job.district?.toLowerCase() ?? '';
           final userCity = currentUser?.city?.toLowerCase() ?? '';
           final userDistrict = currentUser?.district?.toLowerCase() ?? '';
-          return jobCity == userCity || (jobCity == userCity && jobDistrict == userDistrict);
+          return jobCity == userCity ||
+              (jobCity == userCity && jobDistrict == userDistrict);
         }).toList();
       }
       return jobs;
@@ -87,7 +91,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     return jobs;
   }
 
-  List<JobCard> _visibleJobsForProvider(List<JobCard> rawJobs, UserModel? provider) {
+  List<JobCard> _visibleJobsForProvider(
+    List<JobCard> rawJobs,
+    UserModel? provider,
+  ) {
     final matched = ProviderJobMatcher.filterVisibleJobs(
       provider: provider,
       rawJobs: rawJobs,
@@ -98,7 +105,6 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     }
     return JobListSorting.sortNewestFirst(filtered);
   }
-
 
   // --- NAVBAR TIKLAMA FONKSİYONU ---
   void _onItemTapped(int index) {
@@ -120,7 +126,9 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     if (routeState.decision == ProviderHomeRouteDecision.loading) {
       return const Scaffold(
         backgroundColor: AppTheme.backgroundOlive,
-        body: Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
+        body: Center(
+          child: CircularProgressIndicator(color: AppTheme.accentMustard),
+        ),
       );
     }
 
@@ -142,7 +150,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                   child: Text(
                     'Aktif iş kaydı bulunamadı. Lütfen destek ile iletişime geçin.',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppTheme.textCream, fontSize: 16),
+                    style: const TextStyle(
+                      color: AppTheme.textCream,
+                      fontSize: 16,
+                    ),
                   ),
                 ),
               ),
@@ -178,19 +189,22 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
         actions: [
           const NotificationBellButton(),
           TextButton.icon(
-            onPressed: () => AuthSessionService.confirmSignOut(context: context, ref: ref),
+            onPressed: () =>
+                AuthSessionService.confirmSignOut(context: context, ref: ref),
             icon: const Icon(Icons.logout, size: 20),
             label: const Text('Çıkış Yap'),
           ),
         ],
       ),
       body: ProviderDashboardGate(child: _buildBody(ref)),
-      
+
       // ALT MENÜ
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: _cardBg,
-          border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
+          border: Border(
+            top: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+          ),
         ),
         child: BottomNavigationBar(
           backgroundColor: _cardBg,
@@ -199,12 +213,25 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
           selectedItemColor: AppTheme.accentMustard,
           unselectedItemColor: Colors.white38,
           type: BottomNavigationBarType.fixed,
-          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+          selectedLabelStyle: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 11,
+          ),
           unselectedLabelStyle: const TextStyle(fontSize: 11),
           items: [
-            const BottomNavigationBarItem(icon: Icon(Icons.list_alt), label: "İlanlar"),
-            const BottomNavigationBarItem(icon: Icon(Icons.check_circle_outline), label: "Teklifler"),
-            
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.list_alt),
+              label: "İlanlar",
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.groups_outlined),
+              label: "Ekipler",
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.check_circle_outline),
+              label: "Teklifler",
+            ),
+
             // Mesajlar (Rozetli)
             BottomNavigationBarItem(
               icon: unreadCount > 0
@@ -223,9 +250,15 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                   : const Icon(Icons.chat_bubble),
               label: "Mesajlar",
             ),
-            
-            const BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet_outlined), label: "Kazanç"),
-            const BottomNavigationBarItem(icon: Icon(Icons.person_outline), label: "Profil"),
+
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.account_balance_wallet_outlined),
+              label: "Kazanç",
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.person_outline),
+              label: "Profil",
+            ),
           ],
         ),
       ),
@@ -235,12 +268,20 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
   // --- SAYFA YÖNETİCİSİ ---
   Widget _buildBody(WidgetRef ref) {
     switch (_selectedIndex) {
-      case 0: return _buildJobFeed(ref); // İlanlar
-      case 1: return const ProviderOffersScreen(); // Teklifler (YENİ EKRAN)
-      case 2: return _buildMessagesScreen(); // Mesajlar
-      case 3: return const ProviderEarningsScreen(); // Kazanç (YENİ EKRAN)
-      case 4: return const ProviderProfileScreen(); // Profil (YENİ EKRAN)
-      default: return _buildJobFeed(ref);
+      case 0:
+        return _buildJobFeed(ref); // İlanlar
+      case 1:
+        return const ProviderEkiplerHubScreen(embedded: true);
+      case 2:
+        return const ProviderOffersScreen(); // Teklifler
+      case 3:
+        return _buildMessagesScreen(); // Mesajlar
+      case 4:
+        return const ProviderEarningsScreen(); // Kazanç
+      case 5:
+        return const ProviderProfileScreen(); // Profil
+      default:
+        return _buildJobFeed(ref);
     }
   }
 
@@ -269,7 +310,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
           children: [
             CircularProgressIndicator(color: AppTheme.accentMustard),
             SizedBox(height: 16),
-            Text('Yetkiler kontrol ediliyor...', style: TextStyle(color: AppTheme.textCream)),
+            Text(
+              'Yetkiler kontrol ediliyor...',
+              style: TextStyle(color: AppTheme.textCream),
+            ),
           ],
         ),
       );
@@ -285,109 +329,114 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
         );
 
         return CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'İlanlar',
-                              style: TextStyle(
-                                color: AppTheme.textCream,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 18.sp,
-                              ),
-                            ),
-                            if (provider != null &&
-                                !ProviderJobMatcher.hasServiceAreaConfigured(provider)) ...[
-                              SizedBox(height: 8.h),
-                              ProviderEmptyStateCard(
-                                message:
-                                    'Hizmet bölgen tanımlı değil. İlan eşleşmesi için profilden il/ilçe bilgini güncelle.',
-                                devHints: ProviderJobMatcher.devEmptyStateHints(
-                                  provider: provider,
-                                  rawJobs: rawJobs,
-                                ),
-                              ),
-                            ],
-                            SizedBox(height: 10.h),
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: [
-                                  _filterChip('Tümü'),
-                                  _filterChip('Bugün'),
-                                  _filterChip('Acil'),
-                                  _filterChip('Yakınımdaki İşler'),
-                                ],
-                              ),
-                            ),
-                          ],
+          slivers: [
+            SliverToBoxAdapter(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'İlanlar',
+                          style: TextStyle(
+                            color: AppTheme.textCream,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 18.sp,
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
-                ),
-                if (visibleJobs.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-                        child: Padding(
-                          padding: EdgeInsets.all(20.w),
-                          child: ProviderEmptyStateCard(
-                            message: ProviderJobMatcher.emptyStateMessage(
-                              provider: provider,
-                              rawJobs: rawJobs,
-                            ),
+                        if (provider != null &&
+                            !ProviderJobMatcher.hasServiceAreaConfigured(
+                              provider,
+                            )) ...[
+                          SizedBox(height: 8.h),
+                          ProviderEmptyStateCard(
+                            message:
+                                'Hizmet bölgen tanımlı değil. İlan eşleşmesi için profilden il/ilçe bilgini güncelle.',
                             devHints: ProviderJobMatcher.devEmptyStateHints(
                               provider: provider,
                               rawJobs: rawJobs,
                             ),
                           ),
+                        ],
+                        SizedBox(height: 10.h),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              _filterChip('Tümü'),
+                              _filterChip('Bugün'),
+                              _filterChip('Acil'),
+                              _filterChip('Yakınımdaki İşler'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (visibleJobs.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: _maxContentWidth,
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.all(20.w),
+                      child: ProviderEmptyStateCard(
+                        message: ProviderJobMatcher.emptyStateMessage(
+                          provider: provider,
+                          rawJobs: rawJobs,
+                        ),
+                        devHints: ProviderJobMatcher.devEmptyStateHints(
+                          provider: provider,
+                          rawJobs: rawJobs,
                         ),
                       ),
                     ),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final job = visibleJobs[index];
-                          return JobListingCard(
-                            job: job,
-                            viewerUid: provider?.uid,
-                            timeAgo: _getTimeAgo(job.createdAt),
-                            onOpenDetail: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ProviderJobDetailScreen(jobId: job.id),
-                              ),
-                            ),
-                            onOfferTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ProviderJobDetailScreen(jobId: job.id),
-                              ),
-                            ),
-                          );
-                        },
-                        childCount: visibleJobs.length,
-                      ),
-                    ),
                   ),
-              ],
-            );
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final job = visibleJobs[index];
+                    return JobListingCard(
+                      job: job,
+                      viewerUid: provider?.uid,
+                      timeAgo: _getTimeAgo(job.createdAt),
+                      onOpenDetail: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              ProviderJobDetailScreen(jobId: job.id),
+                        ),
+                      ),
+                      onOfferTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              ProviderJobDetailScreen(jobId: job.id),
+                        ),
+                      ),
+                    );
+                  }, childCount: visibleJobs.length),
+                ),
+              ),
+          ],
+        );
       },
-      loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
+      loading: () => const Center(
+        child: CircularProgressIndicator(color: AppTheme.accentMustard),
+      ),
       error: (err, _) {
         final message = err.toString().contains('permission-denied')
             ? 'Veriler yükleniyor, lütfen bekleyin...'
@@ -415,7 +464,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
           children: [
             CircularProgressIndicator(color: AppTheme.accentMustard),
             SizedBox(height: 16),
-            Text('Yetkiler kontrol ediliyor...', style: TextStyle(color: AppTheme.textCream)),
+            Text(
+              'Yetkiler kontrol ediliyor...',
+              style: TextStyle(color: AppTheme.textCream),
+            ),
           ],
         ),
       );
@@ -434,7 +486,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Mesajlar", style: TextStyle(color: AppTheme.textCream)),
+        title: const Text(
+          "Mesajlar",
+          style: TextStyle(color: AppTheme.textCream),
+        ),
         backgroundColor: AppTheme.backgroundOlive,
         elevation: 0,
         automaticallyImplyLeading: false,
@@ -443,8 +498,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
         data: (rawChats) {
           // 'Call Center' mesajlarını gizle
           final chats = rawChats.where((chat) {
-             final name = chat['otherUserName'] as String? ?? '';
-             return !name.toLowerCase().contains('call center');
+            final name = chat['otherUserName'] as String? ?? '';
+            return !name.toLowerCase().contains('call center');
           }).toList();
 
           if (chats.isEmpty) {
@@ -454,7 +509,11 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.chat_bubble_outline, size: 60, color: Colors.grey),
+                    Icon(
+                      Icons.chat_bubble_outline,
+                      size: 60,
+                      color: Colors.grey,
+                    ),
                     SizedBox(height: 16),
                     Text(
                       "Henüz mesaj yok",
@@ -478,7 +537,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
             itemBuilder: (context, index) {
               final chat = chats[index];
               final otherUserId = chat['otherUserId'] as String?;
-              final otherUserName = chat['otherUserName'] as String? ?? 'İsimsiz';
+              final otherUserName =
+                  chat['otherUserName'] as String? ?? 'İsimsiz';
               final lastMessage = chat['lastMessage'] as String? ?? '';
               final lastMessageTime = chat['lastMessageTime'] as Timestamp?;
               final unreadCount = chat['unreadCount'] as int? ?? 0;
@@ -492,24 +552,48 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                 leading: CircleAvatar(
                   backgroundColor: Colors.grey[200],
                   child: Text(
-                    otherUserName.isNotEmpty ? otherUserName[0].toUpperCase() : '?',
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
+                    otherUserName.isNotEmpty
+                        ? otherUserName[0].toUpperCase()
+                        : '?',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
                   ),
                 ),
-                title: Text(otherUserName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text(lastMessage, maxLines: 1, overflow: TextOverflow.ellipsis),
+                title: Text(
+                  otherUserName,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text(
+                  lastMessage,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 trailing: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(timeText, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    Text(
+                      timeText,
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
                     if (unreadCount > 0)
                       Container(
                         margin: const EdgeInsets.only(top: 4),
-                        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: Colors.red,
+                          shape: BoxShape.circle,
+                        ),
                         child: Text(
                           unreadCount > 9 ? '9+' : unreadCount.toString(),
-                          style: const TextStyle(color: Colors.white, fontSize: 10),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                          ),
                         ),
                       ),
                   ],
@@ -519,7 +603,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => ChatDetailScreen(receiverId: otherUserId),
+                        builder: (context) =>
+                            ChatDetailScreen(receiverId: otherUserId),
                       ),
                     );
                   }
@@ -528,14 +613,19 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
             },
           );
         },
-        loading: () => Center(child: CircularProgressIndicator(color: AppTheme.textCream)),
+        loading: () =>
+            Center(child: CircularProgressIndicator(color: AppTheme.textCream)),
         error: (err, stack) => Center(
           child: Padding(
             padding: EdgeInsets.all(40.w),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.error_outline, size: 60, color: AppTheme.accentMustard),
+                const Icon(
+                  Icons.error_outline,
+                  size: 60,
+                  color: AppTheme.accentMustard,
+                ),
                 SizedBox(height: 16.h),
                 const Text(
                   'Mesajlar yüklenemedi',
@@ -544,7 +634,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                 SizedBox(height: 8.h),
                 Text(
                   err.toString(),
-                  style: TextStyle(color: AppTheme.textCream.withOpacity(0.7), fontSize: 12),
+                  style: TextStyle(
+                    color: AppTheme.textCream.withOpacity(0.7),
+                    fontSize: 12,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -560,12 +653,14 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
       case 0:
         return 'İlanlar';
       case 1:
-        return 'Tekliflerim';
+        return 'Ekipler';
       case 2:
-        return 'Mesajlar';
+        return 'Tekliflerim';
       case 3:
-        return 'Kazanç';
+        return 'Mesajlar';
       case 4:
+        return 'Kazanç';
+      case 5:
         return 'Profil';
       default:
         return 'Usta Paneli';
@@ -616,7 +711,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
         actions: [
           IconButton(
             tooltip: 'Çıkış Yap',
-            onPressed: () => AuthSessionService.confirmSignOut(context: context, ref: ref),
+            onPressed: () =>
+                AuthSessionService.confirmSignOut(context: context, ref: ref),
             icon: const Icon(Icons.logout),
           ),
         ],
@@ -632,14 +728,20 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
               decoration: BoxDecoration(
                 color: AppTheme.surfaceOlive,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppTheme.accentMustard.withOpacity(0.45)),
+                border: Border.all(
+                  color: AppTheme.accentMustard.withOpacity(0.45),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.hourglass_top_rounded, color: AppTheme.accentMustard, size: 28.sp),
+                      Icon(
+                        Icons.hourglass_top_rounded,
+                        color: AppTheme.accentMustard,
+                        size: 28.sp,
+                      ),
                       SizedBox(width: 10.w),
                       Expanded(
                         child: Column(
@@ -681,7 +783,11 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.block, color: Colors.red.shade300, size: 20.sp),
+                        Icon(
+                          Icons.block,
+                          color: Colors.red.shade300,
+                          size: 20.sp,
+                        ),
                         SizedBox(width: 8.w),
                         Expanded(
                           child: Text(
@@ -712,10 +818,20 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
               ),
             ),
             SizedBox(height: 12.h),
-            _pendingInfoRow(Icons.work_off_outlined, 'İş ilanlarını görüntüleyemez ve teklif veremezsin.'),
-            _pendingInfoRow(Icons.verified_user_outlined, 'Yetkili görüşmesi, belge ve referans kontrolü tamamlanacak.'),
-            _pendingInfoRow(Icons.notifications_active_outlined, 'Onaylandığında bildirim alacaksın.'),
-            if (userModel.primaryCategory != null || userModel.profession != null) ...[
+            _pendingInfoRow(
+              Icons.work_off_outlined,
+              'İş ilanlarını görüntüleyemez ve teklif veremezsin.',
+            ),
+            _pendingInfoRow(
+              Icons.verified_user_outlined,
+              'Yetkili görüşmesi, belge ve referans kontrolü tamamlanacak.',
+            ),
+            _pendingInfoRow(
+              Icons.notifications_active_outlined,
+              'Onaylandığında bildirim alacaksın.',
+            ),
+            if (userModel.primaryCategory != null ||
+                userModel.profession != null) ...[
               SizedBox(height: 24.h),
               Text(
                 'Başvuru özeti',
@@ -728,34 +844,54 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
               SizedBox(height: 8.h),
               Text(
                 'Ana uzmanlık: ${userModel.primaryCategory ?? userModel.profession}',
-                style: TextStyle(color: colorScheme.onSurface.withOpacity(0.85), fontSize: 14.sp),
+                style: TextStyle(
+                  color: colorScheme.onSurface.withOpacity(0.85),
+                  fontSize: 14.sp,
+                ),
               ),
-              if (userModel.serviceCategories != null && userModel.serviceCategories!.length > 1)
+              if (userModel.serviceCategories != null &&
+                  userModel.serviceCategories!.length > 1)
                 Text(
                   'Ek uzmanlıklar: ${userModel.serviceCategories!.where((c) => c != (userModel.primaryCategory ?? userModel.profession)).join(', ')}',
-                  style: TextStyle(color: colorScheme.onSurface.withOpacity(0.85), fontSize: 14.sp),
+                  style: TextStyle(
+                    color: colorScheme.onSurface.withOpacity(0.85),
+                    fontSize: 14.sp,
+                  ),
                 ),
               if (userModel.serviceCity != null)
                 Text(
                   'Hizmet ili: ${userModel.serviceCity}',
-                  style: TextStyle(color: colorScheme.onSurface.withOpacity(0.85), fontSize: 14.sp),
+                  style: TextStyle(
+                    color: colorScheme.onSurface.withOpacity(0.85),
+                    fontSize: 14.sp,
+                  ),
                 ),
-              if (userModel.serviceDistricts != null && userModel.serviceDistricts!.isNotEmpty)
+              if (userModel.serviceDistricts != null &&
+                  userModel.serviceDistricts!.isNotEmpty)
                 Text(
                   'Hizmet ilçeleri: ${userModel.serviceDistricts!.join(', ')}',
-                  style: TextStyle(color: colorScheme.onSurface.withOpacity(0.85), fontSize: 14.sp),
+                  style: TextStyle(
+                    color: colorScheme.onSurface.withOpacity(0.85),
+                    fontSize: 14.sp,
+                  ),
                 ),
             ],
             SizedBox(height: 24.h),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                onPressed: () => AppModeNavigation.openCustomerMode(context, ref, user: userModel),
+                onPressed: () => AppModeNavigation.openCustomerMode(
+                  context,
+                  ref,
+                  user: userModel,
+                ),
                 icon: const Icon(Icons.home_outlined),
                 label: const Text('Müşteri olarak devam et'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppTheme.accentMustard,
-                  side: BorderSide(color: AppTheme.accentMustard.withValues(alpha: 0.6)),
+                  side: BorderSide(
+                    color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                  ),
                   padding: EdgeInsets.symmetric(vertical: 14.h),
                 ),
               ),
@@ -764,7 +900,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                onPressed: () => AuthSessionService.confirmSignOut(context: context, ref: ref),
+                onPressed: () => AuthSessionService.confirmSignOut(
+                  context: context,
+                  ref: ref,
+                ),
                 icon: const Icon(Icons.logout),
                 label: const Text('Çıkış Yap'),
                 style: OutlinedButton.styleFrom(
@@ -791,7 +930,9 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
             child: Text(
               text,
               style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.85),
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withOpacity(0.85),
                 fontSize: 14.sp,
                 height: 1.45,
               ),
@@ -804,7 +945,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
 
   Widget _buildTierBadge(UserModel user, {bool compact = false}) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: compact ? 10.w : 12.w, vertical: compact ? 4.h : 6.h),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 10.w : 12.w,
+        vertical: compact ? 4.h : 6.h,
+      ),
       decoration: BoxDecoration(
         color: AppTheme.accentMustard.withOpacity(0.15),
         borderRadius: BorderRadius.circular(20),
@@ -813,7 +957,11 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.military_tech_outlined, color: AppTheme.accentMustard, size: compact ? 14.sp : 16.sp),
+          Icon(
+            Icons.military_tech_outlined,
+            color: AppTheme.accentMustard,
+            size: compact ? 14.sp : 16.sp,
+          ),
           SizedBox(width: 6.w),
           Text(
             user.providerTierLabel,

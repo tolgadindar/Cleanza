@@ -102,9 +102,18 @@ Source priority:
 **Live evidence:** `.tool-results/phase06-live/` — dependency repair → reuse offer `V8tlnwJkJK0zDXqaPpu4` → accept → mock pay → Yola Çık gate (parent `ynpj396Yiyu1DhtxTXzM`, 2026-07-19).  
 **Targeted deploy:** `acceptOfferForJob`, `repairStuckImplementationWorkplan` (+ earlier Phase 06 CFs/rules; not full project).  
 **PHASE 07 allowed:** YES (do not auto-start).  
-**Scope:** Canonical child sequenceIndex/dependencyJobIds; first package offerable; later blocked; package offer→pay→assignment through Yola Çık.
+**Scope:** Canonical child sequenceIndex/dependencyJobIds; first package offerable; later blocked; package offer→pay→assignment through Yola Çık.  
+**Carried P1:** `repairStuckImplementationWorkplan` latest no-downgrade/address-backfill revision not redeployed (DNS/list blocker).
 
-## Phases 07–18
+## Phase 07 — Ekip Lideri ve Ekip Üyesi
+
+**Status:** PARTIAL  
+**Backend:** `team_system` + `team_execution` + team Firestore rules ported into phase2; `assignTeamProjectMember` from full execution path.  
+**Exit criteria:** Team isolation + address authorization (unit coverage in `test/unit/phase07_team_isolation_test.dart`).  
+**Phase 06 carried P1:** OPEN — do not claim system P1=0.  
+**PHASE 08 allowed:** NO until Phase 07 VERIFIED.
+
+## Phases 08–18
 
 See the matching `phases/PHASE_XX.txt` and master-spec §19. Do not expand or shrink a phase silently. Do not start the next phase before current exit criteria pass.
 

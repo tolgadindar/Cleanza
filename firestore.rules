@@ -1101,5 +1101,215 @@ service cloud.firestore {
       allow read: if isActiveStaff();
       allow create, update, delete: if false;
     }
+
+    // --- TEAM SYSTEM (Phase 07) ---
+    function isSuperTestUser() {
+      return isSuperTestAccountUser();
+    }
+
+    function isTeamMember(teamId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid));
+    }
+
+    function isIsolatedTestTeamDoc(data) {
+      return data.isTestData == true
+        && data.testRunId is string
+        && data.testRunId.size() > 0
+        && isSuperTestUser();
+    }
+
+    match /teams/{teamId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || resource.data.ownerId == request.auth.uid
+        || request.auth.uid in resource.data.memberIds
+        || isIsolatedTestTeamDoc(resource.data)
+      );
+      allow create, update, delete: if false;
+
+      match /members/{memberId} {
+        allow read: if isSignedIn() && (
+          isAdmin()
+          || isActiveStaff()
+          || isTeamMember(teamId)
+          || memberId == request.auth.uid
+        );
+        allow create, update, delete: if false;
+      }
+
+      match /auditLogs/{logId} {
+        allow read: if isAdmin() || isActiveStaff();
+        allow create, update, delete: if false;
+      }
+    }
+
+    match /teamInvitations/{invitationId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || resource.data.invitedUserId == request.auth.uid
+        || resource.data.invitedByUserId == request.auth.uid
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /teamMembershipRequests/{requestId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || resource.data.providerId == request.auth.uid
+        || (
+          resource.data.teamId is string
+          && isTeamMember(resource.data.teamId)
+        )
+        || (
+          isSuperTestUser()
+          && resource.data.isTestData == true
+          && resource.data.testRunId is string
+          && resource.data.testRunId.size() > 0
+          && resource.data.testRunId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.activeSuperTestRunId
+        )
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /teamChannels/{teamId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || isTeamMember(teamId)
+      );
+      allow create, update, delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && (
+          isAdmin()
+          || isActiveStaff()
+          || isTeamMember(teamId)
+        );
+        allow create, update, delete: if false;
+      }
+    }
+
+    match /teamProjectPackages/{packageId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || resource.data.customerId == request.auth.uid
+        || (
+          resource.data.status == 'open_for_team_offers'
+          && isApprovedProviderUser()
+        )
+        || (
+          isSuperTestUser()
+          && resource.data.isTestData == true
+          && resource.data.testRunId is string
+          && resource.data.testRunId.size() > 0
+        )
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /teamProjectOffers/{offerId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || resource.data.customerId == request.auth.uid
+        || isTeamMember(resource.data.teamId)
+        || (
+          isSuperTestUser()
+          && resource.data.isTestData == true
+          && resource.data.testRunId is string
+          && resource.data.testRunId.size() > 0
+          && resource.data.testRunId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.activeSuperTestRunId
+          && (
+            resource.data.customerId == request.auth.uid
+            || !(resource.data.keys().hasAny(['customerId']))
+            || resource.data.customerId == null
+            || resource.data.customerId == ''
+            || resource.data.customerActorKey == 'supertest:customer'
+          )
+        )
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /teamProjects/{teamProjectId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || resource.data.customerId == request.auth.uid
+        || isTeamMember(resource.data.teamId)
+        || (
+          isSuperTestUser()
+          && resource.data.isTestData == true
+          && resource.data.testRunId is string
+          && resource.data.testRunId.size() > 0
+        )
+      );
+      allow create, update, delete: if false;
+
+      match /milestones/{milestoneId} {
+        allow read: if isSignedIn() && (
+          isAdmin()
+          || isActiveStaff()
+          || get(/databases/$(database)/documents/teamProjects/$(teamProjectId)).data.customerId == request.auth.uid
+          || isTeamMember(get(/databases/$(database)/documents/teamProjects/$(teamProjectId)).data.teamId)
+          || (
+            isSuperTestUser()
+            && get(/databases/$(database)/documents/teamProjects/$(teamProjectId)).data.isTestData == true
+          )
+        );
+        allow create, update, delete: if false;
+      }
+
+      match /assignments/{assignmentId} {
+        allow read: if isSignedIn() && (
+          isAdmin()
+          || isActiveStaff()
+          || resource.data.memberId == request.auth.uid
+          || isTeamMember(resource.data.teamId)
+          || get(/databases/$(database)/documents/teamProjects/$(teamProjectId)).data.customerId == request.auth.uid
+        );
+        // Membership alone does not write assignments — CF only.
+        allow create, update, delete: if false;
+      }
+
+      match /evidence/{evidenceId} {
+        allow read: if isSignedIn() && (
+          isAdmin()
+          || isActiveStaff()
+          || get(/databases/$(database)/documents/teamProjects/$(teamProjectId)).data.customerId == request.auth.uid
+          || isTeamMember(get(/databases/$(database)/documents/teamProjects/$(teamProjectId)).data.teamId)
+        );
+        allow create, update, delete: if false;
+      }
+
+      match /auditLogs/{logId} {
+        allow read: if isAdmin() || isActiveStaff();
+        allow create, update, delete: if false;
+      }
+    }
+
+    match /teamProjectIssues/{issueId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || resource.data.customerId == request.auth.uid
+        || isTeamMember(resource.data.teamId)
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /teamProjectRatings/{ratingId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || resource.data.customerId == request.auth.uid
+      );
+      allow create, update, delete: if false;
+    }
   }
 }

@@ -39,13 +39,17 @@ class TeamService {
     required String city,
     required List<String> districts,
     String? teamLogoUrl,
+    String? province,
+    String? recruitmentStatus,
   }) {
     return _call('createTeam', {
       'teamName': teamName,
       'teamSummary': summary,
       'city': city,
       'districts': districts,
+      if (province != null) 'province': province,
       if (teamLogoUrl != null) 'teamLogoUrl': teamLogoUrl,
+      if (recruitmentStatus != null) 'recruitmentStatus': recruitmentStatus,
     });
   }
 
@@ -56,6 +60,7 @@ class TeamService {
   Future<Map<String, dynamic>> inviteTeamMember({
     required String teamId,
     required String requestedRole,
+    String? offeredRole,
     String? invitedEmail,
     String? invitedPhone,
     String? invitedUserId,
@@ -63,10 +68,103 @@ class TeamService {
     return _call('inviteTeamMember', {
       'teamId': teamId,
       'requestedRole': requestedRole,
+      if (offeredRole != null) 'offeredRole': offeredRole,
       if (invitedEmail != null) 'invitedEmail': invitedEmail,
       if (invitedPhone != null) 'invitedPhone': invitedPhone,
       if (invitedUserId != null) 'invitedUserId': invitedUserId,
     });
+  }
+
+  Future<Map<String, dynamic>> listDiscoverableTeams({
+    String? province,
+    String? categoryId,
+    int limit = 40,
+  }) {
+    return _call('listDiscoverableTeams', {
+      if (province != null) 'province': province,
+      if (categoryId != null) 'categoryId': categoryId,
+      'limit': limit,
+    });
+  }
+
+  Future<Map<String, dynamic>> getPublicTeamProfile({required String teamId}) {
+    return _call('getPublicTeamProfile', {'teamId': teamId});
+  }
+
+  Future<Map<String, dynamic>> submitTeamMembershipRequest({
+    required String teamId,
+    required String requestedRole,
+    String? intro,
+    String? experience,
+    String? specialtyTradeId,
+    List<String>? availableDistricts,
+  }) {
+    return _call('submitTeamMembershipRequest', {
+      'teamId': teamId,
+      'requestedRole': requestedRole,
+      if (intro != null) 'intro': intro,
+      if (experience != null) 'experience': experience,
+      if (specialtyTradeId != null) 'specialtyTradeId': specialtyTradeId,
+      if (availableDistricts != null) 'availableDistricts': availableDistricts,
+    });
+  }
+
+  Future<Map<String, dynamic>> resolveTeamMembershipRequest({
+    required String requestId,
+    required String decision,
+  }) {
+    return _call('resolveTeamMembershipRequest', {
+      'requestId': requestId,
+      'decision': decision,
+    });
+  }
+
+  Future<Map<String, dynamic>> withdrawTeamMembershipRequest({
+    required String requestId,
+  }) {
+    return _call('withdrawTeamMembershipRequest', {'requestId': requestId});
+  }
+
+  Future<Map<String, dynamic>> leaveTeam({required String teamId}) {
+    return _call('leaveTeam', {'teamId': teamId});
+  }
+
+  Future<Map<String, dynamic>> removeTeamMember({
+    required String teamId,
+    required String memberId,
+  }) {
+    return _call('removeTeamMember', {'teamId': teamId, 'memberId': memberId});
+  }
+
+  Future<Map<String, dynamic>> updateMemberRosterRole({
+    required String teamId,
+    required String memberId,
+    required String rosterRole,
+  }) {
+    return _call('updateMemberRosterRole', {
+      'teamId': teamId,
+      'memberId': memberId,
+      'rosterRole': rosterRole,
+    });
+  }
+
+  Future<Map<String, dynamic>> sendTeamChannelMessage({
+    required String teamId,
+    required String body,
+    String? relatedRequestId,
+    String? relatedAssignmentId,
+  }) {
+    return _call('sendTeamChannelMessage', {
+      'teamId': teamId,
+      'body': body,
+      if (relatedRequestId != null) 'relatedRequestId': relatedRequestId,
+      if (relatedAssignmentId != null)
+        'relatedAssignmentId': relatedAssignmentId,
+    });
+  }
+
+  Future<Map<String, dynamic>> countMyTeamMemberships() {
+    return _call('countMyTeamMemberships', {});
   }
 
   Future<Map<String, dynamic>> respondTeamInvitation({

@@ -23,6 +23,15 @@ exports.LegalProtectedAction = {
     discoveryReportSubmit: 'discovery_report_submit',
     /** Customer OTP / final delivery — Phase 05 direct-service closure. */
     customerFinalDelivery: 'customer_final_delivery',
+    /** Phase 07 — team leader / member flow. */
+    teamOfferSubmit: 'team_offer_submit',
+    customerTeamOfferAccept: 'customer_team_offer_accept',
+    customerTeamPaymentInitiate: 'customer_team_payment_initiate',
+    teamAssignmentAccept: 'team_assignment_accept',
+    teamLeaderReview: 'team_leader_review',
+    teamCreate: 'team_create',
+    teamMembershipJoin: 'team_membership_join',
+    teamLeadershipTransfer: 'team_leadership_transfer',
 };
 const MATRIX = {
     [exports.LegalProtectedAction.customerRequestSubmit]: {
@@ -79,6 +88,59 @@ const MATRIX = {
             'otp_acceptance_record',
             'final_delivery_record',
         ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.teamOfferSubmit]: {
+        requiredDocumentTypes: [
+            'team_owner_framework_agreement',
+            'team_project_agreement',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.customerTeamOfferAccept]: {
+        requiredDocumentTypes: [
+            'customer_framework_agreement',
+            'team_offer_record',
+            'team_project_agreement',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.customerTeamPaymentInitiate]: {
+        requiredDocumentTypes: [
+            'customer_framework_agreement',
+            'payment_terms',
+            'team_project_agreement',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.teamAssignmentAccept]: {
+        requiredDocumentTypes: [
+            'team_member_framework_agreement',
+            'confirmed_roster_acceptance',
+            'work_order',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.teamLeaderReview]: {
+        requiredDocumentTypes: [
+            'team_owner_framework_agreement',
+            'final_delivery_record',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.teamCreate]: {
+        requiredDocumentTypes: ['team_owner_framework_agreement'],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.teamMembershipJoin]: {
+        requiredDocumentTypes: [
+            'team_member_framework_agreement',
+            'multi_team_membership_agreement',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.teamLeadershipTransfer]: {
+        requiredDocumentTypes: ['team_owner_framework_agreement'],
         blocking: true,
     },
 };

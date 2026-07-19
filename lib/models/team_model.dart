@@ -10,23 +10,32 @@ class TeamModel {
     required this.ownerId,
     required this.status,
     this.teamLeaderId,
+    this.leaderProviderId,
     this.teamLogoUrl,
     this.teamSummary,
     this.ownerName,
     this.city,
+    this.province,
     this.districts = const [],
     this.memberIds = const [],
     this.approvedMemberIds = const [],
     this.leaderIds = const [],
     this.managerIds = const [],
+    this.reserveMemberIds = const [],
+    this.reserveMemberCount = 0,
     this.serviceIds = const [],
     this.serviceNames = const [],
     this.categoryIds = const [],
     this.categoryNames = const [],
     this.capacity = 3,
+    this.recruitmentStatus = TeamRecruitmentStatus.applicationsClosed,
     this.activeProjectCount = 0,
     this.completedProjectCount = 0,
     this.averageRating = 0,
+    this.teamRating = 0,
+    this.providerRatingSeparate = true,
+    this.badges = const [],
+    this.verifiedSkills = const [],
     this.documentsApproved = false,
     this.trainingCompleted = false,
     this.isVerified = false,
@@ -53,22 +62,31 @@ class TeamModel {
 
   /// Canonical sole operational leader (preferred over [ownerId]/[leaderIds]).
   final String? teamLeaderId;
+  final String? leaderProviderId;
   final String? ownerName;
   final String status;
   final String? city;
+  final String? province;
   final List<String> districts;
   final List<String> memberIds;
   final List<String> approvedMemberIds;
   final List<String> leaderIds;
   final List<String> managerIds;
+  final List<String> reserveMemberIds;
+  final int reserveMemberCount;
   final List<String> serviceIds;
   final List<String> serviceNames;
   final List<String> categoryIds;
   final List<String> categoryNames;
   final int capacity;
+  final String recruitmentStatus;
   final int activeProjectCount;
   final int completedProjectCount;
   final double averageRating;
+  final double teamRating;
+  final bool providerRatingSeparate;
+  final List<String> badges;
+  final List<String> verifiedSkills;
   final bool documentsApproved;
   final bool trainingCompleted;
   final bool isVerified;
@@ -110,23 +128,40 @@ class TeamModel {
       teamLeaderId:
           map['teamLeaderId']?.toString() ??
           TeamLeaderAuthority.resolveTeamLeaderId(map),
+      leaderProviderId:
+          map['leaderProviderId']?.toString() ??
+          map['teamLeaderId']?.toString() ??
+          map['ownerId']?.toString(),
       ownerName: map['ownerName']?.toString(),
       status: map['status']?.toString() ?? TeamStatus.draft,
       city: map['city']?.toString(),
+      province: map['province']?.toString() ?? map['city']?.toString(),
       districts: readList(map['districts']),
       memberIds: readList(map['memberIds']),
       approvedMemberIds: readList(map['approvedMemberIds']),
       leaderIds: readList(map['leaderIds']),
       managerIds: readList(map['managerIds']),
+      reserveMemberIds: readList(map['reserveMemberIds']),
+      reserveMemberCount: (map['reserveMemberCount'] as num?)?.toInt() ?? 0,
       serviceIds: readList(map['serviceIds']),
       serviceNames: readList(map['serviceNames']),
       categoryIds: readList(map['categoryIds']),
       categoryNames: readList(map['categoryNames']),
       capacity: (map['capacity'] as num?)?.toInt() ?? 3,
+      recruitmentStatus:
+          map['recruitmentStatus']?.toString() ??
+          TeamRecruitmentStatus.applicationsClosed,
       activeProjectCount: (map['activeProjectCount'] as num?)?.toInt() ?? 0,
       completedProjectCount:
           (map['completedProjectCount'] as num?)?.toInt() ?? 0,
       averageRating: (map['averageRating'] as num?)?.toDouble() ?? 0,
+      teamRating:
+          (map['teamRating'] as num?)?.toDouble() ??
+          (map['averageRating'] as num?)?.toDouble() ??
+          0,
+      providerRatingSeparate: map['providerRatingSeparate'] != false,
+      badges: readList(map['badges']),
+      verifiedSkills: readList(map['verifiedSkills']),
       documentsApproved: map['documentsApproved'] == true,
       trainingCompleted: map['trainingCompleted'] == true,
       isVerified: map['isVerified'] == true,

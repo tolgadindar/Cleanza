@@ -63,6 +63,9 @@ class TeamConstants {
   static const actorTeamMember = 'supertest:team_member';
   static const superTestTeamName = 'Cleanza Süper Test Ekibi';
   static const minApprovedMembersForReview = 2;
+  static const maxProviderTeamMemberships = 5;
+  static const teamMembershipLimitMessage =
+      'En fazla 5 ekipte aktif veya yedek üye olabilirsiniz.';
   static const parentPaymentPendingStatus =
       'team_offer_accepted_payment_pending';
   static const superTestOtp = '123456';
@@ -83,6 +86,26 @@ class TeamMemberRole {
   static const manager = 'manager';
   static const leader = 'leader';
   static const member = 'member';
+}
+
+/// Roster role on a team (membership ≠ assignment).
+class TeamRosterRole {
+  static const leader = 'leader';
+  static const activeMember = 'active_member';
+  static const reserveMember = 'reserve_member';
+}
+
+class TeamRecruitmentStatus {
+  static const recruitingActiveMembers = 'recruiting_active_members';
+  static const recruitingReserveMembers = 'recruiting_reserve_members';
+  static const recruitingBoth = 'recruiting_both';
+  static const applicationsClosed = 'applications_closed';
+}
+
+class TeamMembershipAvailability {
+  static const available = 'available';
+  static const limited = 'limited';
+  static const unavailable = 'unavailable';
 }
 
 class TeamMembershipStatus {
