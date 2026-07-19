@@ -35,9 +35,15 @@ class CanonicalActionRegistry {
   static const List<CanonicalActionDefinition> all = [
     // Request
     CanonicalActionDefinition(
+      id: 'create_request',
+      domain: 'request',
+      labelTr: 'Yeni iş talebi oluştur',
+      legacyKeys: ['create_request_home'],
+    ),
+    CanonicalActionDefinition(
       id: 'request_submit',
       domain: 'request',
-      labelTr: 'Talebi gönder',
+      labelTr: 'İş Talebini Oluştur',
       protectedActionKey: LegalProtectedAction.customerRequestSubmit,
       legacyKeys: ['customer_request_submit'],
     ),
@@ -45,6 +51,113 @@ class CanonicalActionRegistry {
       id: 'request_cancel',
       domain: 'request',
       labelTr: 'Talebi iptal et',
+    ),
+    CanonicalActionDefinition(
+      id: 'review_contracts',
+      domain: 'legal',
+      labelTr: 'Sözleşmeleri İncele',
+      legacyKeys: ['review_contracts', 'legal_review'],
+    ),
+    CanonicalActionDefinition(
+      id: 'wait_for_offers',
+      domain: 'waiting',
+      labelTr: 'Teklif bekleniyor',
+    ),
+    CanonicalActionDefinition(
+      id: 'wait_for_provider',
+      domain: 'waiting',
+      labelTr: 'Usta bekleniyor',
+    ),
+    CanonicalActionDefinition(
+      id: 'wait_for_customer',
+      domain: 'waiting',
+      labelTr: 'Müşteri onayı bekleniyor',
+    ),
+    CanonicalActionDefinition(
+      id: 'wait_for_payment',
+      domain: 'waiting',
+      labelTr: 'Ödeme bekleniyor',
+    ),
+    CanonicalActionDefinition(
+      id: 'wait_for_assignment',
+      domain: 'waiting',
+      labelTr: 'Atama bekleniyor',
+    ),
+    CanonicalActionDefinition(
+      id: 'wait_for_leader_review',
+      domain: 'waiting',
+      labelTr: 'Lider incelemesi bekleniyor',
+    ),
+    CanonicalActionDefinition(
+      id: 'wait_for_correction',
+      domain: 'waiting',
+      labelTr: 'Düzeltme bekleniyor',
+    ),
+    CanonicalActionDefinition(
+      id: 'view_completed_summary',
+      domain: 'terminal',
+      labelTr: 'İş Geçmişini Gör',
+      legacyKeys: ['view_summary', 'terminal_summary'],
+    ),
+    CanonicalActionDefinition(
+      id: 'terminal_completed',
+      domain: 'terminal',
+      labelTr: 'Tamamlandı',
+    ),
+    CanonicalActionDefinition(
+      id: 'blocked_conflict',
+      domain: 'blocked',
+      labelTr: 'Bu adım şu anda kullanılamıyor',
+    ),
+    CanonicalActionDefinition(
+      id: 'blocked_unknown',
+      domain: 'blocked',
+      labelTr: 'Bu adım şu anda kullanılamıyor',
+    ),
+    CanonicalActionDefinition(
+      id: 'blocked_unauthorized',
+      domain: 'blocked',
+      labelTr: 'Bu işlem için yetkiniz bulunmuyor',
+    ),
+    CanonicalActionDefinition(
+      id: 'subject_inactive',
+      domain: 'blocked',
+      labelTr: 'İlgili iş artık aktif değil',
+    ),
+    CanonicalActionDefinition(
+      id: 'clean_workspace',
+      domain: 'workspace',
+      labelTr: 'Temiz çalışma alanı',
+    ),
+    CanonicalActionDefinition(
+      id: 'utility_view_detail',
+      domain: 'utility',
+      labelTr: 'Detayları Gör',
+    ),
+    CanonicalActionDefinition(
+      id: 'utility_help',
+      domain: 'utility',
+      labelTr: 'Yardım',
+    ),
+    CanonicalActionDefinition(
+      id: 'utility_report_issue',
+      domain: 'utility',
+      labelTr: 'Sorun Bildir',
+    ),
+    CanonicalActionDefinition(
+      id: 'utility_history',
+      domain: 'utility',
+      labelTr: 'Geçmişi Gör',
+    ),
+    CanonicalActionDefinition(
+      id: 'utility_maps_google',
+      domain: 'utility',
+      labelTr: 'Google Haritalar',
+    ),
+    CanonicalActionDefinition(
+      id: 'utility_maps_yandex',
+      domain: 'utility',
+      labelTr: 'Yandex Navigasyon',
     ),
     // Discovery
     CanonicalActionDefinition(

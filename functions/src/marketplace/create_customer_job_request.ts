@@ -2,6 +2,7 @@ import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https
 import * as admin from 'firebase-admin';
 
 import { adminFieldValue, adminFirestore, adminTimestamp } from '../test_accounts/admin_sdk';
+import { assertLegalRequirements, LegalProtectedAction } from '../legal/legal_acceptance_assert';
 import { deriveServiceId } from './discovery_rules';
 import { jobCreateContext, throwJobCreateError } from './job_create_errors';
 import {
@@ -224,6 +225,70 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
     });
   }
 
+  const inputIsTestData = input.isTestData === true;
+  const userIsSuperTest =
+    user.isTestAccount === true && user.isSuperTestAccount === true;
+  const isTestData = inputIsTestData || userIsSuperTest;
+  const inputTestRunId = String(input.testRunId ?? '').trim();
+  const activeRunId = String(user.activeSuperTestRunId ?? '').trim();
+  const actorKey = String(input.actorKey ?? '').trim();
+
+  if (isTestData) {
+    if (user.isTestAccount !== true || user.isSuperTestAccount !== true) {
+      throwJobCreateError('failed-precondition', {
+        reasonCode: 'super_test_boundary',
+        message: 'Bu işlem yalnızca Super Test hesabı ile yapılabilir.',
+      });
+    }
+    if (!activeRunId) {
+      console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', 'super_test_run_missing', {
+        hasInputRun: Boolean(inputTestRunId),
+      });
+      throwJobCreateError('failed-precondition', {
+        reasonCode: 'super_test_run_missing',
+        message:
+          'Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.',
+        debug: {
+          submittedPresent: Boolean(inputTestRunId),
+          activePresent: false,
+        },
+      });
+    }
+    if (!inputTestRunId || inputTestRunId !== activeRunId) {
+      console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', 'super_test_run_mismatch', {
+        submittedPresent: Boolean(inputTestRunId),
+        activePresent: Boolean(activeRunId),
+        match: false,
+      });
+      throwJobCreateError('failed-precondition', {
+        reasonCode: 'super_test_run_mismatch',
+        message:
+          'Aktif test oturumu güncellendi. Bilgileriniz korundu; lütfen tekrar deneyin.',
+        debug: {
+          submittedPresent: Boolean(inputTestRunId),
+          activePresent: Boolean(activeRunId),
+          match: false,
+        },
+      });
+    }
+    if (actorKey && actorKey !== 'supertest:customer') {
+      throwJobCreateError('failed-precondition', {
+        reasonCode: 'super_test_actor_mismatch',
+        message: 'Bu işlem için müşteri test rolü gerekli.',
+      });
+    }
+  }
+
+  await assertLegalRequirements({
+    uid,
+    actionKey: LegalProtectedAction.customerRequestSubmit,
+    isTestData,
+    scope: {
+      categoryId: ctx.categoryId || undefined,
+      serviceId: ctx.serviceId || deriveServiceId(ctx.serviceName) || undefined,
+    },
+  });
+
   const city = ctx.city;
   const district = ctx.district;
   const neighborhood = ctx.neighborhood || district;
@@ -322,8 +387,15 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
     ? String(input.customerPhone ?? user.phoneNumber ?? user.phoneNumberE164 ?? '').trim()
     : '';
 
-  const discoveryStatus = requiresDiscovery ? 'discovery_required' : 'open';
-  const initialStatus = phoneVerified ? discoveryStatus : 'pending_phone_verification';
+  // Canonical open discovery parent status (selectDiscoveryOperator +
+  // DiscoveryOpenRequestHelper). Legacy alias discovery_required is not used
+  // for new creates — it blocked operator selection on live Phase 03 runs.
+  const discoveryStatus = requiresDiscovery
+    ? 'discovery_request_open'
+    : 'open';
+  const initialStatus = phoneVerified
+    ? discoveryStatus
+    : 'pending_phone_verification';
   const offerStatus = requiresDiscovery ? 'locked_until_discovery' : 'waiting_offers';
   const categoryLabel = categoryName || categoryId;
   const FieldValue = adminFieldValue();
@@ -355,6 +427,7 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
     discoveryRequired: requiresDiscovery,
     discoveryReportCompleted: false,
     visibleToDiscoveryProviders: requiresDiscovery,
+    visibleToDiscoveryOperators: requiresDiscovery,
     visibleToNormalProviders: !requiresDiscovery,
     addressLocked: true,
     fullAddressHidden: true,
@@ -378,13 +451,18 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
   };
 
   if (requiresDiscovery) {
-    payload.discoveryStatus = 'pending';
+    payload.discoveryStatus = 'waiting_operator_requests';
   }
   if (customerEmail) payload.customerEmail = customerEmail;
   if (customerPhone) payload.customerPhone = customerPhone;
   if (user.isTestAccount === true) {
     payload.isTestAccount = true;
     if (hasText(user.createdFor)) payload.createdFor = user.createdFor;
+  }
+  if (isTestData) {
+    payload.isTestData = true;
+    payload.testRunId = inputTestRunId;
+    payload.customerActorKey = 'supertest:customer';
   }
 
   const scheduledDateRaw = input.scheduledDate;
@@ -404,6 +482,22 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
   const jobRef = adminFirestore().collection('jobs').doc(jobId);
   const existing = await jobRef.get();
   if (existing.exists) {
+    const existingData = existing.data() as Record<string, unknown> | undefined;
+    if (String(existingData?.customerId ?? '') === uid) {
+      console.log('JOB_DOC_CREATE_IDEMPOTENT_REUSE', { jobId, uid });
+      return {
+        success: true,
+        jobId,
+        status: String(existingData?.status ?? initialStatus),
+        offerStatus: String(existingData?.offerStatus ?? offerStatus),
+        requiresDiscovery:
+          existingData?.requiresDiscovery === true || requiresDiscovery,
+        needsPhoneVerification: !phoneVerified,
+        matchedProviderCount: availability.matchedProviderCount,
+        reasonCode: 'available',
+        reused: true,
+      };
+    }
     throwJobCreateError('already-exists', {
       reasonCode: 'job_create_failed',
       message: 'İş talebi oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.',
@@ -414,13 +508,29 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
 
   console.log('JOB_DOC_CREATE_STARTED', { jobId });
 
+  const userRef = adminFirestore().collection('users').doc(uid);
+  const FieldValueForUser = adminFieldValue();
+  const flowType = requiresDiscovery ? 'discovery_request' : 'normal_job';
+
   try {
-    await jobRef.set(publicPayload);
-    await jobRef.collection('private').doc('customer').set({
+    const batch = adminFirestore().batch();
+    batch.set(jobRef, publicPayload);
+    batch.set(jobRef.collection('private').doc('customer'), {
       ...privatePayload,
       userId: uid,
-      updatedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValueForUser.serverTimestamp(),
     });
+    batch.set(
+      userRef,
+      {
+        hasActiveCustomerFlow: true,
+        activeCustomerJobId: jobId,
+        activeCustomerFlowType: flowType,
+        updatedAt: FieldValueForUser.serverTimestamp(),
+      },
+      { merge: true },
+    );
+    await batch.commit();
   } catch (error) {
     console.error('JOB_DOC_CREATE_FAILED', { jobId, error });
     throwJobCreateError('internal', {

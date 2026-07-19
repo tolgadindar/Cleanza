@@ -1,7 +1,13 @@
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:flutter/foundation.dart';
+
+import '../errors/safe_user_error.dart';
+import '../super_test/super_test_job_create_session.dart';
 
 /// Structured failure from [createCustomerJobRequest] callable.
+///
+/// User-facing text must never include UID, email, address, payload, or
+/// Firebase internals. Restricted diagnostics belong in [developerSummary]
+/// / debugPrint only.
 class CustomerJobCreateFailure implements Exception {
   const CustomerJobCreateFailure({
     required this.userMessage,
@@ -41,47 +47,29 @@ class CustomerJobCreateFailure implements Exception {
   final String? userType;
   final List<String>? roles;
 
-  bool get showTechnicalDetails => kDebugMode;
+  /// Never show technical dumps in normal UI (including localhost / test).
+  @Deprecated('Use userMessage for UI; developerSummary for logs only')
+  bool get showTechnicalDetails => false;
 
+  /// Safe Turkish message for SnackBars and banners.
   String displayMessage({bool includeTechnical = false}) {
-    if (!includeTechnical && !showTechnicalDetails) return userMessage;
-    final buffer = StringBuffer(userMessage);
-    buffer.writeln();
-    buffer.writeln('— Teknik (test/debug) —');
-    buffer.writeln('method=$methodName');
-    buffer.writeln('functionCalled=$functionCalled function=$functionName region=$region');
-    if (firebaseCode != null) buffer.writeln('firebaseCode=$firebaseCode');
-    if (firebaseMessage != null) buffer.writeln('firebaseMessage=$firebaseMessage');
-    if (reasonCode != null) buffer.writeln('reasonCode=$reasonCode');
-    if (authUid != null) buffer.writeln('uid=$authUid email=$authEmail');
-    if (userType != null) buffer.writeln('userType=$userType roles=${roles?.join(",")}');
-    if (location != null) {
-      buffer.writeln(
-        'location city=${location!["city"]} district=${location!["district"]} '
-        'neighborhood=${location!["neighborhood"]}',
-      );
-    }
-    if (category != null) {
-      buffer.writeln(
-        'category id=${category!["categoryId"]} name=${category!["categoryName"]}',
-      );
-    }
-    if (service != null) {
-      buffer.writeln(
-        'service id=${service!["serviceId"]} name=${service!["serviceName"]}',
-      );
-    }
-    if (payloadKeys.isNotEmpty) {
-      buffer.writeln('payloadKeys=${payloadKeys.join(", ")}');
-    }
-    if (debugDetails != null && debugDetails!.isNotEmpty) {
-      buffer.writeln('debug=$debugDetails');
-    }
-    return buffer.toString().trim();
+    // includeTechnical is ignored for user surfaces — keep API stable.
+    return userMessage;
+  }
+
+  /// Restricted developer log line (no UID/email/full address/payload values).
+  String get developerSummary {
+    final buffer = StringBuffer();
+    buffer.write('reasonCode=${reasonCode ?? 'unknown'}');
+    if (firebaseCode != null) buffer.write(' firebaseCode=$firebaseCode');
+    buffer.write(' stage=$methodName');
+    final redactedRun = _redactedRunComparison(debugDetails);
+    if (redactedRun != null) buffer.write(' $redactedRun');
+    return buffer.toString();
   }
 
   @override
-  String toString() => displayMessage(includeTechnical: true);
+  String toString() => userMessage;
 
   static CustomerJobCreateFailure fromFunctionsException({
     required FirebaseFunctionsException error,
@@ -108,15 +96,15 @@ class CustomerJobCreateFailure implements Exception {
     final debug = details?['debug'];
     Map<String, dynamic>? debugMap;
     if (debug is Map) {
-      debugMap = Map<String, dynamic>.from(debug);
-    } else if (details != null) {
-      debugMap = Map<String, dynamic>.from(details)..remove('message');
+      debugMap = _sanitizeDebugMap(Map<String, dynamic>.from(debug));
     }
 
     final normalizedCode = error.code.replaceFirst('functions/', '');
-    final userMessage = _resolveUserMessage(
+    final userMessage = resolveUserMessage(
       code: normalizedCode,
-      message: detailsMessage?.isNotEmpty == true ? detailsMessage! : (error.message ?? ''),
+      message: detailsMessage?.isNotEmpty == true
+          ? detailsMessage!
+          : (error.message ?? ''),
       reasonCode: reasonCode,
     );
 
@@ -141,27 +129,100 @@ class CustomerJobCreateFailure implements Exception {
     );
   }
 
-  static String _resolveUserMessage({
+  static String resolveUserMessage({
     required String code,
     required String message,
     String? reasonCode,
   }) {
-    final trimmed = message.trim();
-    if (trimmed.isNotEmpty &&
-        (code == 'failed-precondition' || code == 'invalid-argument')) {
-      return trimmed;
+    switch (reasonCode) {
+      case 'super_test_run_mismatch':
+      case 'super_test_run_missing':
+      case 'action_not_current':
+        return SafeUserError.fromReasonCode(reasonCode).messageTr;
+      case 'super_test_actor_mismatch':
+        return SuperTestJobCreateSessionResolver.actorMismatchMessage;
+      case 'super_test_boundary':
+        return 'Bu işlem yalnızca Super Test hesabı ile yapılabilir.';
+      case 'no_provider':
+      case 'no_discovery_provider':
+        return message.trim().isNotEmpty
+            ? message.trim()
+            : 'Bu bölgede bu hizmet için henüz aktif ustamız bulunmamaktadır.';
+      case 'missing_customer_profile':
+        return message.trim().isNotEmpty
+            ? message.trim()
+            : 'Bu işlem için müşteri hesabı gerekir.';
+      case 'missing_location':
+      case 'missing_category':
+        return message.trim().isNotEmpty
+            ? message.trim()
+            : SafeUserError.generalRequestFailure;
     }
+
     if (code == 'unauthenticated') {
       return 'İş talebi oluşturulamadı: Oturum açmanız gerekiyor.';
     }
     if (code == 'not-found') {
-      return 'İş talebi oluşturulamadı. Sunucu fonksiyonu bulunamadı (createCustomerJobRequest).';
+      return SafeUserError.generalRequestFailure;
     }
-    if (reasonCode == 'no_provider' || reasonCode == 'no_discovery_provider') {
-      return trimmed.isNotEmpty
-          ? trimmed
-          : 'Bu bölgede bu hizmet için henüz aktif ustamız bulunmamaktadır.';
+
+    final trimmed = message.trim();
+    if (trimmed.isNotEmpty &&
+        !_looksLikeSensitiveOrInternal(trimmed) &&
+        (code == 'failed-precondition' || code == 'invalid-argument')) {
+      return trimmed;
     }
-    return 'İş talebi oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.';
+    return SafeUserError.generalRequestFailure;
+  }
+
+  static bool _looksLikeSensitiveOrInternal(String text) {
+    final lower = text.toLowerCase();
+    return lower.contains('uid=') ||
+        lower.contains('email=') ||
+        lower.contains('payload') ||
+        lower.contains('actorKey'.toLowerCase()) ||
+        lower.contains('testrunid') ||
+        lower.contains('us-central') ||
+        lower.contains('createcustomerjobrequest') ||
+        lower.contains('stack') ||
+        lower.contains('teknik');
+  }
+
+  static Map<String, dynamic> _sanitizeDebugMap(Map<String, dynamic> raw) {
+    final out = <String, dynamic>{};
+    for (final entry in raw.entries) {
+      final key = entry.key;
+      final lower = key.toLowerCase();
+      if (lower.contains('uid') ||
+          lower.contains('email') ||
+          lower.contains('address') ||
+          lower.contains('phone') ||
+          lower.contains('payload') ||
+          lower.contains('roles')) {
+        continue;
+      }
+      if (lower.contains('run') || lower.contains('testrun')) {
+        out[key] = _redactId(entry.value?.toString());
+        continue;
+      }
+      out[key] = entry.value;
+    }
+    return out;
+  }
+
+  static String? _redactedRunComparison(Map<String, dynamic>? debug) {
+    if (debug == null || debug.isEmpty) return null;
+    final submitted = debug['submittedTestRunId'] ?? debug['inputTestRunId'];
+    final active = debug['activeSuperTestRunId'] ?? debug['activeRunId'];
+    if (submitted == null && active == null) return null;
+    return 'runCompare submitted=${_redactId(submitted?.toString())} '
+        'active=${_redactId(active?.toString())}';
+  }
+
+  static String _redactId(String? value) {
+    final v = (value ?? '').trim();
+    if (v.isEmpty) return 'empty';
+    if (v.length <= 8) return '***';
+    return '${v.substring(0, 4)}…${v.substring(v.length - 4)}';
   }
 }

@@ -177,6 +177,12 @@ class JobCard {
   final String? assignedDiscoveryOperatorName;
   final String? selectedDiscoveryOperatorId;
   final String? selectedDiscoveryOperatorName;
+
+  /// Active team assignee for this work package / job (membership ≠ assignment).
+  final String? assignedTeamMemberId;
+
+  /// Explicit address unlock grants (assigned workers only).
+  final List<String>? addressViewerUids;
   final List<String>? childJobIds;
   final String? workPlanStatus;
   final bool customerActionRequired;
@@ -331,6 +337,8 @@ class JobCard {
     this.assignedDiscoveryOperatorName,
     this.selectedDiscoveryOperatorId,
     this.selectedDiscoveryOperatorName,
+    this.assignedTeamMemberId,
+    this.addressViewerUids,
     this.childJobIds,
     this.workPlanStatus,
     this.customerActionRequired = false,
@@ -770,6 +778,10 @@ class JobCard {
           map['selectedDiscoveryOperatorId'] as String?,
       selectedDiscoveryOperatorName:
           map['selectedDiscoveryOperatorName'] as String?,
+      assignedTeamMemberId: map['assignedTeamMemberId'] as String?,
+      addressViewerUids: map['addressViewerUids'] is List
+          ? (map['addressViewerUids'] as List).map((e) => e.toString()).toList()
+          : null,
       childJobIds: map['childJobIds'] is List
           ? (map['childJobIds'] as List).map((e) => e.toString()).toList()
           : null,
@@ -967,6 +979,9 @@ class JobCard {
         'selectedDiscoveryOperatorId': selectedDiscoveryOperatorId,
       if (selectedDiscoveryOperatorName != null)
         'selectedDiscoveryOperatorName': selectedDiscoveryOperatorName,
+      if (assignedTeamMemberId != null)
+        'assignedTeamMemberId': assignedTeamMemberId,
+      if (addressViewerUids != null) 'addressViewerUids': addressViewerUids,
       if (childJobIds != null) 'childJobIds': childJobIds,
       if (workPlanStatus != null) 'workPlanStatus': workPlanStatus,
       'customerActionRequired': customerActionRequired,
@@ -1150,6 +1165,8 @@ class JobCard {
     String? assignedDiscoveryOperatorName,
     String? selectedDiscoveryOperatorId,
     String? selectedDiscoveryOperatorName,
+    String? assignedTeamMemberId,
+    List<String>? addressViewerUids,
     List<String>? childJobIds,
     String? workPlanStatus,
     bool? customerActionRequired,
@@ -1327,6 +1344,8 @@ class JobCard {
           selectedDiscoveryOperatorId ?? this.selectedDiscoveryOperatorId,
       selectedDiscoveryOperatorName:
           selectedDiscoveryOperatorName ?? this.selectedDiscoveryOperatorName,
+      assignedTeamMemberId: assignedTeamMemberId ?? this.assignedTeamMemberId,
+      addressViewerUids: addressViewerUids ?? this.addressViewerUids,
       childJobIds: childJobIds ?? this.childJobIds,
       workPlanStatus: workPlanStatus ?? this.workPlanStatus,
       customerActionRequired:

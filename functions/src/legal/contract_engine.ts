@@ -342,6 +342,8 @@ export const generateLegalDocumentInstance = onCall(
       assignmentId: data.assignmentId ? String(data.assignmentId) : null,
       paymentId: data.paymentId ? String(data.paymentId) : null,
       changeOrderId: data.changeOrderId ? String(data.changeOrderId) : null,
+      categoryId: data.categoryId ? String(data.categoryId) : null,
+      serviceId: data.serviceId ? String(data.serviceId) : null,
       customerId: data.customerId ? String(data.customerId) : null,
       providerId: data.providerId ? String(data.providerId) : null,
       discoveryOperatorId: data.discoveryOperatorId
@@ -397,6 +399,8 @@ export const generateLegalDocumentInstance = onCall(
           workPackageId: instance.workPackageId,
           offerId: instance.offerId,
           teamId: instance.teamId,
+          categoryId: instance.categoryId,
+          serviceId: instance.serviceId,
         });
     }
 

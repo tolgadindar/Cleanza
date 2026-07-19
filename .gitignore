@@ -47,6 +47,11 @@ app.*.map.json
 # Web / Node / Firebase
 node_modules/
 **/node_modules/
+.tooling/
+**/.tooling/
+tool/phase03_e2e/.auth/
+tool/phase03_e2e/test-results/
+tool/phase03_e2e/playwright-report/
 .next/
 **/.next/
 .firebase/

@@ -1,0 +1,59 @@
+---
+description: Cleanza master spec and authoritative 18-phase index are mandatory
+alwaysApply: true
+---
+
+# Cleanza canonical governance
+
+Active worktree: `C:\Cleanza\cleanza_phase2_clean`  
+Runtime: port **5000** from that worktree only.
+
+## Source priority (permanent)
+
+1. Latest explicit product-owner requirements in the user command  
+2. [docs/architecture/CLEANZA_CURSOR_MASTER_SPEC.md](docs/architecture/CLEANZA_CURSOR_MASTER_SPEC.md)  
+3. Exact current [docs/architecture/phases/PHASE_XX.txt](docs/architecture/phases/)  
+4. [docs/architecture/CLEANZA_CANONICAL_IDS.md](docs/architecture/CLEANZA_CANONICAL_IDS.md)  
+5. [docs/architecture/CLEANZA_CURRENT_VS_TARGET.md](docs/architecture/CLEANZA_CURRENT_VS_TARGET.md) where relevant  
+6. Server-validated canonical state → domain services → Cloud Functions → rules → Flutter UI  
+
+Authoritative phase index: [docs/architecture/CLEANZA_IMPLEMENTATION_PHASES.md](docs/architecture/CLEANZA_IMPLEMENTATION_PHASES.md)
+
+**DEPRECATED — not authoritative:** `docs/CLEANZA_18_PHASE_EXECUTION_MAP.md` and any map that renumbers Phase 02 as identity/persona or Phase 03 as legal separation.
+
+## Before any code change
+
+Read the master spec, the phase index, and the exact `PHASE_XX.txt` for the current phase.
+Then **state in the reply**:
+
+- current phase number and exact name  
+- canonical object affected  
+- actor performing the action  
+- current canonical state  
+- permitted next action  
+- backend owner  
+- affected files / Functions / rules  
+- security and data risks  
+- tests and live acceptance required  
+
+## Hard rules
+
+- Never invent, rename, reorder, or switch phases.  
+- Never use a deprecated phase map.  
+- Screens must not invent workflows, state, contracts, payment success, assignment, address, completion, or OTP eligibility.  
+- Legal acceptance is **side-effect free** for business: `LegalReturnContext` restores navigation/form only.  
+- Legal acceptance must **never** auto-execute request/offer/payment/assignment/travel/work/OTP/closure.  
+- Super Test: `isTestAccount` + `isSuperTestAccount` + `isTestData` + matching non-empty `testRunId` + authorized `actorKey`.  
+- Never invent client `testRunId`; authority is `users.activeSuperTestRunId`.  
+- Mock payment: Super Test only. **No iyzico before Phase 12** (and only after Phase 11 gate PASS).  
+- No raw UID/email/payload/function names/stack traces in user-facing errors.  
+- Do not reset/stash/discard/auto-commit; do not deploy the entire Firebase project.  
+- Do not merge the dirty `C:\Cleanza\cleanza` tree into this worktree.  
+- Do not claim PASS from HTTP 200 or compilation alone.  
+- Do not fabricate lawyer approval.  
+
+Stop and ask only for: destructive Git, production data, real money, fabricated legal approval, direct requirement conflicts, scope outside the current phase.
+
+## Verification
+
+Format changed Dart only → analyze → focused tests → targeted Functions/rules deploy when required → open app from **phase2_clean** on :5000 → evidence-based report.

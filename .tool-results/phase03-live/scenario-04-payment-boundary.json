@@ -1,0 +1,27 @@
+{
+  "scenario": 4,
+  "base": "http://127.0.0.1:5001",
+  "result": "PASS",
+  "jobId": "ynpj396Yiyu1DhtxTXzM",
+  "statusBefore": "discovery_request_open",
+  "statusAfterSelect": "discovery_payment_pending",
+  "paymentDirective": true,
+  "autoPayment": false,
+  "futureClickable": 0,
+  "legalSideEffects": 0,
+  "paymentsBefore": 0,
+  "paymentsAfter": 0,
+  "screenshots": [
+    "s04-01-payment-surface.png"
+  ],
+  "notes": [
+    "select_ok:{\"ok\":true,\"jobId\":\"ynpj396Yiyu1DhtxTXzM\",\"operatorId\":\"VjOazWgiUbXWSvNXZRiLdr8gZIG2\",\"status\":\"discovery_payment_pendin"
+  ],
+  "pointers": {
+    "activeSuperTestRunId": "SET",
+    "activeCustomerJobId": "SET",
+    "hasActiveCustomerFlow": true,
+    "activeSuperTestPersona": null
+  },
+  "writtenAt": "2026-07-19T03:55:56.733Z"
+}

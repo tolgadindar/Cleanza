@@ -51,7 +51,10 @@ void main() {
         district: 'Konak',
         city: 'İzmir',
       );
-      final label = AddressVisibilityPolicy.publicLocationForProvider(job, 'provider-1');
+      final label = AddressVisibilityPolicy.publicLocationForProvider(
+        job,
+        'provider-1',
+      );
       expect(label, isNot(contains('2510')));
       expect(label.toLowerCase(), isNot(contains('sk')));
       expect(label.toLowerCase(), isNot(contains('no 4')));
@@ -67,7 +70,10 @@ void main() {
         city: 'İzmir',
       );
       expect(
-        AddressVisibilityPolicy.canViewFullAddress(job, viewerUid: 'provider-1'),
+        AddressVisibilityPolicy.canViewFullAddress(
+          job,
+          viewerUid: 'provider-1',
+        ),
         isFalse,
       );
       expect(
@@ -76,19 +82,22 @@ void main() {
       );
     });
 
-    test('3 provider before payment sees Adres, ödeme tamamlandıktan sonra açılır. when locality missing', () {
-      final job = _job(
-        location: '2510 SK no 4',
-        publicLocationText: '2510 SK no 4',
-        neighborhood: '2510 SK no 4',
-        city: null,
-        district: null,
-      );
-      expect(
-        AddressVisibilityPolicy.providerLockedLocationLabel(job),
-        AddressVisibilityPolicy.providerLockedAddressText,
-      );
-    });
+    test(
+      '3 provider before payment sees Adres, ödeme tamamlandıktan sonra açılır. when locality missing',
+      () {
+        final job = _job(
+          location: '2510 SK no 4',
+          publicLocationText: '2510 SK no 4',
+          neighborhood: '2510 SK no 4',
+          city: null,
+          district: null,
+        );
+        expect(
+          AddressVisibilityPolicy.providerLockedLocationLabel(job),
+          AddressVisibilityPolicy.providerLockedAddressText,
+        );
+      },
+    );
 
     test('4 accepted provider after successful payment sees full address', () {
       final job = _job(
@@ -98,12 +107,54 @@ void main() {
         addressLocked: false,
       );
       expect(
-        AddressVisibilityPolicy.canViewFullAddress(job, viewerUid: 'provider-1'),
+        AddressVisibilityPolicy.canViewFullAddress(
+          job,
+          viewerUid: 'provider-1',
+        ),
         isTrue,
       );
       expect(
         AddressVisibilityPolicy.publicLocationForProvider(job, 'provider-1'),
         contains('Atatürk'),
+      );
+    });
+
+    test('assigned discovery operator after payment sees full address', () {
+      final job = _job(
+        status: 'payment_received',
+        payment: PaymentStatus.mockPaid,
+      ).copyWith(assignedDiscoveryOperatorId: 'op-1');
+      expect(
+        AddressVisibilityPolicy.canViewFullAddress(job, viewerUid: 'op-1'),
+        isTrue,
+      );
+      expect(
+        AddressVisibilityPolicy.canViewFullAddress(job, viewerUid: 'other'),
+        isFalse,
+      );
+    });
+
+    test('membership alone does not unlock; assignment grant does', () {
+      final paid = _job(status: 'in_progress', payment: PaymentStatus.mockPaid);
+      expect(
+        AddressVisibilityPolicy.canViewFullAddress(paid, viewerUid: 'member-1'),
+        isFalse,
+      );
+      final assigned = paid.copyWith(assignedTeamMemberId: 'member-1');
+      expect(
+        AddressVisibilityPolicy.canViewFullAddress(
+          assigned,
+          viewerUid: 'member-1',
+        ),
+        isTrue,
+      );
+      final granted = paid.copyWith(addressViewerUids: ['member-2']);
+      expect(
+        AddressVisibilityPolicy.canViewFullAddress(
+          granted,
+          viewerUid: 'member-2',
+        ),
+        isTrue,
       );
     });
 
@@ -115,7 +166,10 @@ void main() {
         addressLocked: false,
       );
       expect(
-        AddressVisibilityPolicy.canViewFullAddress(job, viewerUid: 'provider-2'),
+        AddressVisibilityPolicy.canViewFullAddress(
+          job,
+          viewerUid: 'provider-2',
+        ),
         isFalse,
       );
       expect(
@@ -140,19 +194,28 @@ void main() {
       );
     });
 
-    test('provider before payment does not see street/no even if location field leaks', () {
-      final job = _job(
-        location: 'Atatürk Cad. No:12 Konak İzmir',
-        publicLocationText: 'Atatürk Cad. No:12 Konak İzmir',
-      );
-      final label = AddressVisibilityPolicy.publicLocationForProvider(job, 'provider-1');
-      expect(label, 'Alsancak, Konak, İzmir');
-      expect(label.toLowerCase(), isNot(contains('cad')));
-      expect(label.toLowerCase(), isNot(contains('no:12')));
-    });
+    test(
+      'provider before payment does not see street/no even if location field leaks',
+      () {
+        final job = _job(
+          location: 'Atatürk Cad. No:12 Konak İzmir',
+          publicLocationText: 'Atatürk Cad. No:12 Konak İzmir',
+        );
+        final label = AddressVisibilityPolicy.publicLocationForProvider(
+          job,
+          'provider-1',
+        );
+        expect(label, 'Alsancak, Konak, İzmir');
+        expect(label.toLowerCase(), isNot(contains('cad')));
+        expect(label.toLowerCase(), isNot(contains('no:12')));
+      },
+    );
 
     test('safeJobForProvider hides fullAddress before payment', () {
-      final safe = AddressVisibilityPolicy.safeJobForProvider(_job(), 'provider-1');
+      final safe = AddressVisibilityPolicy.safeJobForProvider(
+        _job(),
+        'provider-1',
+      );
       expect(safe['canViewFullAddress'], isFalse);
       expect(safe.containsKey('fullAddress'), isFalse);
     });
@@ -176,7 +239,10 @@ void main() {
         paymentStatus: PaymentStatus.odemeAlindi,
       );
       expect(
-        AddressVisibilityPolicy.canViewFullAddress(job, viewerUid: 'provider-1'),
+        AddressVisibilityPolicy.canViewFullAddress(
+          job,
+          viewerUid: 'provider-1',
+        ),
         isFalse,
       );
     });
@@ -198,7 +264,10 @@ void main() {
 
   group('StructuredAddressSelection', () {
     test('requires city district neighborhood', () {
-      const selection = StructuredAddressSelection(city: 'İzmir', district: 'Konak');
+      const selection = StructuredAddressSelection(
+        city: 'İzmir',
+        district: 'Konak',
+      );
       expect(selection.validate(requireFullAddress: true), isNotNull);
     });
   });

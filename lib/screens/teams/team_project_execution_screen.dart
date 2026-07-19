@@ -498,6 +498,8 @@ class _AssignmentCurrentStepTile extends ConsumerWidget {
                     title: 'Servis Adresi',
                     showPhone: false,
                     showNavigationActions: true,
+                    // Tile is only shown for own assignment when !ownerFacing.
+                    isAssignedTeamMember: true,
                   )
                 : null,
             onPrimaryAction: !snap.hasPrimaryAction

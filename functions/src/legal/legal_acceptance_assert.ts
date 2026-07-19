@@ -11,8 +11,10 @@ const db = () => adminFirestore();
 
 /** Stable action keys (keep in sync with lib/core/legal/legal_acceptance_matrix.dart). */
 export const LegalProtectedAction = {
+  customerRequestSubmit: 'customer_request_submit',
   customerOfferAccept: 'customer_offer_accept',
   customerPaymentInitiate: 'customer_payment_initiate',
+  customerDiscoveryPayment: 'customer_discovery_payment',
   providerOfferSubmit: 'provider_offer_submit',
 } as const;
 
@@ -22,6 +24,13 @@ const MATRIX: Record<
   ActionKey,
   { requiredDocumentTypes: string[]; blocking: boolean }
 > = {
+  [LegalProtectedAction.customerRequestSubmit]: {
+    requiredDocumentTypes: [
+      'customer_framework_agreement',
+      'service_request_summary',
+    ],
+    blocking: true,
+  },
   [LegalProtectedAction.customerOfferAccept]: {
     requiredDocumentTypes: [
       'customer_framework_agreement',
@@ -34,6 +43,15 @@ const MATRIX: Record<
       'customer_framework_agreement',
       'payment_terms',
       'direct_service_agreement',
+    ],
+    blocking: true,
+  },
+  [LegalProtectedAction.customerDiscoveryPayment]: {
+    requiredDocumentTypes: [
+      'customer_framework_agreement',
+      'payment_terms',
+      'discovery_service_agreement',
+      'service_request_summary',
     ],
     blocking: true,
   },

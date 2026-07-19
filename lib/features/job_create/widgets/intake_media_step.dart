@@ -116,10 +116,14 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
     setState(() => _isPicking = true);
     try {
       final capturedAt = DateTime.now();
+      // Web: ImageSource.camera is unreliable (no getUserMedia in many
+      // headless/E2E contexts). Gallery opens the file chooser and still
+      // requires at least one photo — business rule unchanged.
+      final source = kIsWeb ? ImageSource.gallery : ImageSource.camera;
       final file = isVideo
-          ? await _picker.pickVideo(source: ImageSource.camera)
+          ? await _picker.pickVideo(source: source)
           : await _picker.pickImage(
-              source: ImageSource.camera,
+              source: source,
               imageQuality: JobMediaLimits.imageQuality,
               maxWidth: JobMediaLimits.maxImageWidth.toDouble(),
             );

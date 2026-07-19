@@ -166,6 +166,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                   // --- E-posta Alanı ---
                   TextFormField(
+                    key: const Key('login_email'),
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [
@@ -205,6 +206,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                   // --- Şifre Alanı ---
                   TextFormField(
+                    key: const Key('login_password'),
                     controller: _passwordController,
                     obscureText: !_isPasswordVisible,
                     autofillHints: const [AutofillHints.password],
@@ -286,6 +288,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                   // --- GİRİŞ YAP BUTONU ---
                   ElevatedButton(
+                    key: const Key('login_submit'),
                     onPressed: _isLoading ? null : _handleLogin,
                     style: ElevatedButton.styleFrom(
                       padding: EdgeInsets.symmetric(vertical: 18),

@@ -11,7 +11,7 @@ import '../models/user_model.dart';
 import 'payment_methods_screen.dart';
 import '../core/payment/payment_messages.dart';
 import '../core/legal/legal_acceptance_matrix.dart';
-import '../core/legal/legal_action_gate.dart';
+import '../core/legal/legal_prerequisite_gate.dart';
 import '../core/theme/app_theme.dart';
 import '../core/marketplace/customer_job_status_banner.dart';
 import '../core/marketplace/job_address_privacy.dart';
@@ -41,6 +41,8 @@ import '../services/discovery_flow_service.dart';
 import '../core/marketplace/customer_job_matcher.dart';
 import '../core/marketplace/discovery_flow_constants.dart';
 import '../core/pricing/discovery_pricing.dart';
+import '../core/errors/safe_user_error.dart';
+import '../core/orchestration/current_action_facade.dart';
 import 'contract_screen.dart';
 import 'payment_pending_screen.dart';
 
@@ -73,7 +75,7 @@ class JobDetailScreen extends ConsumerWidget {
             const Scaffold(body: Center(child: CircularProgressIndicator())),
         error: (err, stack) => Scaffold(
           appBar: AppBar(title: const Text("Hata")),
-          body: Center(child: Text('Hata: $err')),
+          body: Center(child: Text(SafeUserError.messageFor(err))),
         ),
       );
     }
@@ -1241,7 +1243,7 @@ class _CustomerOffersSectionState
             }
 
             try {
-              final legalOk = await LegalActionGate.ensureAllowed(
+              final legalOutcome = await LegalPrerequisiteGate.satisfy(
                 context,
                 ref,
                 actionKey: LegalProtectedAction.customerOfferAccept,
@@ -1262,8 +1264,12 @@ class _CustomerOffersSectionState
                   'workPackage.title': widget.job.title,
                 },
               );
-              if (!legalOk) {
-                if (!context.mounted) return;
+              if (!context.mounted) return;
+              if (legalOutcome == LegalGateOutcome.justAccepted) {
+                LegalPrerequisiteGate.showAcceptedSnackBar(context);
+                return;
+              }
+              if (legalOutcome != LegalGateOutcome.alreadySatisfied) {
                 showThemedSnackBar(
                   context,
                   'Teklif kabulü için gerekli sözleşmeleri onaylayın.',
@@ -1299,7 +1305,10 @@ class _CustomerOffersSectionState
               if (!context.mounted) return;
               showThemedSnackBar(
                 context,
-                e.toString().replaceFirst('Exception: ', ''),
+                SafeUserError.messageFor(
+                  e,
+                  fallback: SafeUserError.offerAcceptFailure,
+                ),
                 type: FeedbackType.error,
               );
             }
@@ -1461,9 +1470,12 @@ class _DiscoveryFixedPaymentSectionState
                   foregroundColor: AppTheme.primaryOlive,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                child: const Text(
-                  'Keşif Ödemesine Geç',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                child: Text(
+                  CurrentActionFacade.customerDiscoveryPay(
+                    workspace: 'customer',
+                    jobId: widget.job.id,
+                  ).primaryLabelTr,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ),
@@ -1531,6 +1543,37 @@ class _DiscoveryFixedPaymentSectionState
   Future<void> _payMock() async {
     setState(() => _submitting = true);
     try {
+      final legalOutcome = await LegalPrerequisiteGate.satisfy(
+        context,
+        ref,
+        actionKey: LegalProtectedAction.customerDiscoveryPayment,
+        personaRole: 'customer',
+        workspace: 'customer',
+        scope: {
+          'jobId': widget.job.id,
+          'paymentId': widget.job.id,
+          'discoveryRequestId': widget.job.id,
+        },
+        placeholderData: {
+          'customer.fullName':
+              ref.read(currentUserModelProvider).value?.legalFullName ??
+              'Müşteri',
+          'workPackage.title': widget.job.title,
+        },
+      );
+      if (!mounted) return;
+      if (legalOutcome == LegalGateOutcome.justAccepted) {
+        LegalPrerequisiteGate.showAcceptedSnackBar(context);
+        return;
+      }
+      if (legalOutcome != LegalGateOutcome.alreadySatisfied) {
+        showThemedSnackBar(
+          context,
+          'Ödeme için gerekli sözleşmeleri kabul edin.',
+          type: FeedbackType.warning,
+        );
+        return;
+      }
       await MockPaymentService.instance.markMockPaymentReceived(
         jobId: widget.job.id,
       );
@@ -1545,9 +1588,10 @@ class _DiscoveryFixedPaymentSectionState
       if (!mounted) return;
       showThemedSnackBar(
         context,
-        e.toString().replaceFirst('Exception: ', ''),
+        'Keşif ödemesi tamamlanamadı. Bilgileriniz korundu; lütfen tekrar deneyin.',
         type: FeedbackType.error,
       );
+      debugPrint('[DISCOVERY_MOCK_PAY] $e');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -1625,36 +1669,50 @@ class _MockPaymentSectionState extends ConsumerState<_MockPaymentSection> {
                   : () async {
                       setState(() => _submitting = true);
                       try {
-                        final legalOk = await LegalActionGate.ensureAllowed(
-                          context,
-                          ref,
-                          actionKey:
-                              LegalProtectedAction.customerPaymentInitiate,
-                          personaRole: 'customer',
-                          workspace: 'customer',
-                          scope: {
-                            'jobId': widget.job.id,
-                            'offerId': widget.job.acceptedOfferId,
-                            'paymentId': widget.job.id,
-                          },
-                          placeholderData: {
-                            'customer.fullName':
-                                ref
-                                    .read(currentUserModelProvider)
-                                    .value
-                                    ?.legalFullName ??
-                                'Müşteri',
-                            'provider.fullName':
-                                widget.job.acceptedProviderId ?? 'Usta',
-                            'workPackage.title': widget.job.title,
-                            'offer.customerTotal': (widget.job.agreedPrice ?? 0)
-                                .toStringAsFixed(2),
-                            'materialResponsibility': 'Müşteri',
-                            'estimatedDuration': '—',
-                          },
-                        );
-                        if (!legalOk) {
-                          if (!context.mounted) return;
+                        final isDiscoveryPay =
+                            widget.job.firestoreStatus.trim().toLowerCase() ==
+                            'discovery_payment_pending';
+                        final legalOutcome =
+                            await LegalPrerequisiteGate.satisfy(
+                              context,
+                              ref,
+                              actionKey: isDiscoveryPay
+                                  ? LegalProtectedAction
+                                        .customerDiscoveryPayment
+                                  : LegalProtectedAction
+                                        .customerPaymentInitiate,
+                              personaRole: 'customer',
+                              workspace: 'customer',
+                              scope: {
+                                'jobId': widget.job.id,
+                                'offerId': widget.job.acceptedOfferId,
+                                'paymentId': widget.job.id,
+                                if (isDiscoveryPay)
+                                  'discoveryRequestId': widget.job.id,
+                              },
+                              placeholderData: {
+                                'customer.fullName':
+                                    ref
+                                        .read(currentUserModelProvider)
+                                        .value
+                                        ?.legalFullName ??
+                                    'Müşteri',
+                                'provider.fullName':
+                                    widget.job.acceptedProviderId ?? 'Usta',
+                                'workPackage.title': widget.job.title,
+                                'offer.customerTotal':
+                                    (widget.job.agreedPrice ?? 0)
+                                        .toStringAsFixed(2),
+                                'materialResponsibility': 'Müşteri',
+                                'estimatedDuration': '—',
+                              },
+                            );
+                        if (!context.mounted) return;
+                        if (legalOutcome == LegalGateOutcome.justAccepted) {
+                          LegalPrerequisiteGate.showAcceptedSnackBar(context);
+                          return;
+                        }
+                        if (legalOutcome != LegalGateOutcome.alreadySatisfied) {
                           showThemedSnackBar(
                             context,
                             'Ödeme için gerekli sözleşmeleri kabul edin.',
@@ -1671,9 +1729,10 @@ class _MockPaymentSectionState extends ConsumerState<_MockPaymentSection> {
                         if (!context.mounted) return;
                         showThemedSnackBar(
                           context,
-                          e.toString().replaceFirst('Exception: ', ''),
+                          'Ödeme tamamlanamadı. Bilgileriniz korundu; lütfen tekrar deneyin.',
                           type: FeedbackType.error,
                         );
+                        debugPrint('[MOCK_PAYMENT] $e');
                       } finally {
                         if (mounted) setState(() => _submitting = false);
                       }
@@ -2226,7 +2285,10 @@ class _DiscoveryOperatorRequestsSectionState
                         if (!mounted) return;
                         showThemedSnackBar(
                           context,
-                          e.toString().replaceFirst('Exception: ', ''),
+                          SafeUserError.messageFor(
+                            e,
+                            fallback: SafeUserError.operatorSelectFailure,
+                          ),
                           type: FeedbackType.error,
                         );
                       } finally {

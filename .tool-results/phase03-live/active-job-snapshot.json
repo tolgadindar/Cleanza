@@ -1,0 +1,11 @@
+{
+  "hasActiveJob": true,
+  "job": {
+    "id": "REDACTED",
+    "status": "discovery_required",
+    "isTestData": true,
+    "testRunMatch": true,
+    "paymentStatus": "not_paid",
+    "acceptedProviderId": null
+  }
+}

@@ -9,7 +9,12 @@ export type JobCreateReasonCode =
   | 'no_discovery_provider'
   | 'invalid_payload'
   | 'job_create_failed'
-  | 'internal';
+  | 'internal'
+  | 'super_test_boundary'
+  | 'super_test_run_mismatch'
+  | 'super_test_run_missing'
+  | 'super_test_actor_mismatch'
+  | 'legal_acceptance_required';
 
 export type JobCreateErrorDetails = {
   reasonCode: JobCreateReasonCode;
@@ -26,11 +31,33 @@ export type JobCreateErrorDetails = {
   matchedProviderIds?: string[];
 };
 
+/** Client-visible details: reasonCode + message only (no PII / location / payload). */
+export type JobCreateClientErrorDetails = {
+  reasonCode: JobCreateReasonCode;
+  message: string;
+};
+
 export function throwJobCreateError(
   httpCode: 'unauthenticated' | 'invalid-argument' | 'failed-precondition' | 'internal' | 'already-exists',
   details: JobCreateErrorDetails,
 ): never {
-  throw new HttpsError(httpCode, details.message, details);
+  const clientDetails: JobCreateClientErrorDetails = {
+    reasonCode: details.reasonCode,
+    message: details.message,
+  };
+  // Keep full diagnostics in server logs only (redact obvious secrets).
+  console.log('JOB_CREATE_ERROR', {
+    httpCode,
+    reasonCode: details.reasonCode,
+    message: details.message,
+    debug: details.debug ?? null,
+    cityLen: details.city?.length ?? 0,
+    districtLen: details.district?.length ?? 0,
+    categoryId: details.categoryId ?? null,
+    serviceId: details.serviceId ?? null,
+    matchedProviderCount: details.matchedProviderCount ?? null,
+  });
+  throw new HttpsError(httpCode, details.message, clientDetails);
 }
 
 export function jobCreateContext(input: Record<string, unknown>) {

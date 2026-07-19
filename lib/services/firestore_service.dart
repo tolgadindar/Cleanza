@@ -34,6 +34,9 @@ import '../core/marketplace/category_marketplace_rules.dart';
 import '../core/marketplace/provider_offer_eligibility.dart';
 import '../core/marketplace/customer_job_create_failure.dart';
 import '../core/marketplace/service_coverage_service.dart';
+import '../core/super_test/super_test_job_create_session.dart';
+import '../core/super_test/super_test_persona.dart';
+import '../core/super_test/super_test_persona_service.dart';
 import '../core/test_accounts/test_account_constants.dart';
 import '../core/payment/accept_offer_service.dart';
 import '../core/payment/mock_payment_service.dart';
@@ -101,15 +104,15 @@ class FirestoreService {
   final FirebaseFirestore _firestore;
   final FirebaseStorage _storage;
 
-  FirestoreService({
-    FirebaseFirestore? firestore,
-    FirebaseStorage? storage,
-  })  : _firestore = firestore ?? FirestoreBootstrap.productionFirestore,
-        _storage = storage ?? FirebaseStorage.instance;
+  FirestoreService({FirebaseFirestore? firestore, FirebaseStorage? storage})
+    : _firestore = firestore ?? FirestoreBootstrap.productionFirestore,
+      _storage = storage ?? FirebaseStorage.instance;
   static const int _listingLifetimeDays = 15;
 
   Timestamp _listingCutoffTimestamp() {
-    final cutoff = DateTime.now().subtract(const Duration(days: _listingLifetimeDays));
+    final cutoff = DateTime.now().subtract(
+      const Duration(days: _listingLifetimeDays),
+    );
     return Timestamp.fromDate(cutoff);
   }
 
@@ -144,7 +147,9 @@ class FirestoreService {
 
   Query<Map<String, dynamic>> _providerOpenJobsByRecentQuery() {
     final cutoff = Timestamp.fromDate(
-      DateTime.now().subtract(const Duration(days: ProviderJobMatcher.listingWindowDays)),
+      DateTime.now().subtract(
+        const Duration(days: ProviderJobMatcher.listingWindowDays),
+      ),
     );
     return _firestore
         .collection('jobs')
@@ -187,10 +192,14 @@ class FirestoreService {
     return merged;
   }
 
-  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _fetchProviderOpenJobDocs() async {
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+  _fetchProviderOpenJobDocs() async {
     final collected = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
 
-    Future<void> runQuery(Query<Map<String, dynamic>> query, String label) async {
+    Future<void> runQuery(
+      Query<Map<String, dynamic>> query,
+      String label,
+    ) async {
       try {
         final snap = await query.get();
         debugPrint('PROVIDER_OPEN_JOBS_QUERY_$label count=${snap.docs.length}');
@@ -204,12 +213,23 @@ class FirestoreService {
 
     await runQuery(_providerOpenJobsByStatusQuery(), 'BY_STATUS');
     if (collected.isEmpty) {
-      await runQuery(_providerOpenJobsByStatusFallbackQuery(), 'BY_STATUS_FALLBACK');
+      await runQuery(
+        _providerOpenJobsByStatusFallbackQuery(),
+        'BY_STATUS_FALLBACK',
+      );
     }
     await runQuery(_providerOpenJobsByRecentQuery(), 'BY_RECENT');
-    await runQuery(_providerOpenJobsVisibleToNormalQuery(), 'BY_VISIBLE_NORMAL');
-    if (!collected.values.any((doc) => doc.data()['visibleToNormalProviders'] == true)) {
-      await runQuery(_providerOpenJobsVisibleToNormalFallbackQuery(), 'BY_VISIBLE_NORMAL_FALLBACK');
+    await runQuery(
+      _providerOpenJobsVisibleToNormalQuery(),
+      'BY_VISIBLE_NORMAL',
+    );
+    if (!collected.values.any(
+      (doc) => doc.data()['visibleToNormalProviders'] == true,
+    )) {
+      await runQuery(
+        _providerOpenJobsVisibleToNormalFallbackQuery(),
+        'BY_VISIBLE_NORMAL_FALLBACK',
+      );
     }
 
     return _mergeProviderOpenJobDocs(collected.values);
@@ -234,7 +254,9 @@ class FirestoreService {
         'district=${rawJob.district}',
       );
       if (JobStatusMapper.isTerminal(rawJob.firestoreStatus, job: rawJob)) {
-        debugPrint('PROVIDER_OPEN_JOBS_REJECTED_REASON jobId=${rawJob.id} reason=terminal_status');
+        debugPrint(
+          'PROVIDER_OPEN_JOBS_REJECTED_REASON jobId=${rawJob.id} reason=terminal_status',
+        );
         continue;
       }
       final mapped = _mapJobForViewer(raw, viewerUid: viewerUid);
@@ -248,13 +270,18 @@ class FirestoreService {
     return jobs;
   }
 
-  Stream<List<JobCard>> _watchProviderOpenJobQueries({required String? viewerUid}) {
+  Stream<List<JobCard>> _watchProviderOpenJobQueries({
+    required String? viewerUid,
+  }) {
     final controller = StreamController<List<JobCard>>();
     final byStatus = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
     final byRecent = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
-    final byStatusFallback = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
-    final byVisibleNormal = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
-    final byVisibleNormalFallback = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+    final byStatusFallback =
+        <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+    final byVisibleNormal =
+        <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+    final byVisibleNormalFallback =
+        <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
     var statusFallbackActive = false;
     var visibleNormalFallbackActive = false;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? statusSub;
@@ -282,7 +309,9 @@ class FirestoreService {
       target
         ..clear()
         ..addEntries(snapshot.docs.map((doc) => MapEntry(doc.id, doc)));
-      debugPrint('PROVIDER_OPEN_JOBS_QUERY_${prefix}_COUNT count=${snapshot.docs.length}');
+      debugPrint(
+        'PROVIDER_OPEN_JOBS_QUERY_${prefix}_COUNT count=${snapshot.docs.length}',
+      );
       emitMerged();
     }
 
@@ -292,7 +321,9 @@ class FirestoreService {
       fallbackSub = _providerOpenJobsByStatusFallbackQuery().snapshots().listen(
         (snapshot) => ingest(snapshot, 'BY_STATUS_FALLBACK', byStatusFallback),
         onError: (Object error) {
-          debugPrint('PROVIDER_OPEN_JOBS_QUERY_BY_STATUS_FALLBACK_FAILED error=$error');
+          debugPrint(
+            'PROVIDER_OPEN_JOBS_QUERY_BY_STATUS_FALLBACK_FAILED error=$error',
+          );
         },
       );
     }
@@ -315,18 +346,28 @@ class FirestoreService {
     void startVisibleNormalFallback() {
       if (visibleNormalFallbackActive) return;
       visibleNormalFallbackActive = true;
-      visibleFallbackSub = _providerOpenJobsVisibleToNormalFallbackQuery().snapshots().listen(
-        (snapshot) => ingest(snapshot, 'BY_VISIBLE_NORMAL_FALLBACK', byVisibleNormalFallback),
-        onError: (Object error) {
-          debugPrint('PROVIDER_OPEN_JOBS_QUERY_BY_VISIBLE_NORMAL_FALLBACK_FAILED error=$error');
-        },
-      );
+      visibleFallbackSub = _providerOpenJobsVisibleToNormalFallbackQuery()
+          .snapshots()
+          .listen(
+            (snapshot) => ingest(
+              snapshot,
+              'BY_VISIBLE_NORMAL_FALLBACK',
+              byVisibleNormalFallback,
+            ),
+            onError: (Object error) {
+              debugPrint(
+                'PROVIDER_OPEN_JOBS_QUERY_BY_VISIBLE_NORMAL_FALLBACK_FAILED error=$error',
+              );
+            },
+          );
     }
 
     visibleSub = _providerOpenJobsVisibleToNormalQuery().snapshots().listen(
       (snapshot) => ingest(snapshot, 'BY_VISIBLE_NORMAL', byVisibleNormal),
       onError: (Object error) {
-        debugPrint('PROVIDER_OPEN_JOBS_QUERY_BY_VISIBLE_NORMAL_FAILED error=$error');
+        debugPrint(
+          'PROVIDER_OPEN_JOBS_QUERY_BY_VISIBLE_NORMAL_FAILED error=$error',
+        );
         startVisibleNormalFallback();
       },
     );
@@ -378,6 +419,13 @@ class FirestoreService {
     final email = provider.email.trim().toLowerCase();
     return provider.isTestAccount == true ||
         TestAccountConstants.allEmails.contains(email);
+  }
+
+  static String _redactRunId(String? value) {
+    final v = (value ?? '').trim();
+    if (v.isEmpty) return 'empty';
+    if (v.length <= 8) return '***';
+    return '${v.substring(0, 4)}…${v.substring(v.length - 4)}';
   }
 
   static void _logCustomerTestProfileCheck(UserModel customer) {
@@ -454,18 +502,24 @@ class FirestoreService {
     map['fullAddressHidden'] = true;
     map['fullAddressLocked'] = true;
     if (job.serviceType != null) map['serviceType'] = job.serviceType;
-    if (job.preferredDateType != null) map['preferredDateType'] = job.preferredDateType;
-    if (job.preferredTimeRange != null) map['preferredTimeRange'] = job.preferredTimeRange;
+    if (job.preferredDateType != null)
+      map['preferredDateType'] = job.preferredDateType;
+    if (job.preferredTimeRange != null)
+      map['preferredTimeRange'] = job.preferredTimeRange;
     if (job.propertyType != null) map['propertyType'] = job.propertyType;
     if (job.floor != null) map['floor'] = job.floor;
-    if (job.elevatorAvailable != null) map['elevatorAvailable'] = job.elevatorAvailable;
-    if (job.parkingAvailable != null) map['parkingAvailable'] = job.parkingAvailable;
+    if (job.elevatorAvailable != null)
+      map['elevatorAvailable'] = job.elevatorAvailable;
+    if (job.parkingAvailable != null)
+      map['parkingAvailable'] = job.parkingAvailable;
     if (job.buildingAge != null) map['buildingAge'] = job.buildingAge;
-    if (job.materialProvidedBy != null) map['materialProvidedBy'] = job.materialProvidedBy;
+    if (job.materialProvidedBy != null)
+      map['materialProvidedBy'] = job.materialProvidedBy;
     if (job.invoiceNeeded != null) map['invoiceNeeded'] = job.invoiceNeeded;
     if (job.addressNote != null) map['addressNote'] = job.addressNote;
     if (job.siteAccessType != null) map['siteAccessType'] = job.siteAccessType;
-    if (job.photosRequiredStatus != null) map['photosRequiredStatus'] = job.photosRequiredStatus;
+    if (job.photosRequiredStatus != null)
+      map['photosRequiredStatus'] = job.photosRequiredStatus;
     if (job.answers != null) map['answers'] = job.answers;
     if (job.siteConditions != null) map['siteConditions'] = job.siteConditions;
     if (job.media != null && job.media!.isNotEmpty) {
@@ -528,10 +582,16 @@ class FirestoreService {
       city: originalPayload['city'] as String?,
       district: originalPayload['district'] as String?,
       neighborhood: originalPayload['neighborhood'] as String?,
-      hasFullAddress: ((originalPayload['fullAddress'] as String?)?.trim().isNotEmpty ?? false) ||
-          ((originalPayload['privateLocation'] as String?)?.trim().isNotEmpty ?? false),
-      mediaCount: (originalPayload['mediaCount'] as num?)?.toInt() ??
-          (originalPayload['media'] is List ? (originalPayload['media'] as List).length : 0),
+      hasFullAddress:
+          ((originalPayload['fullAddress'] as String?)?.trim().isNotEmpty ??
+              false) ||
+          ((originalPayload['privateLocation'] as String?)?.trim().isNotEmpty ??
+              false),
+      mediaCount:
+          (originalPayload['mediaCount'] as num?)?.toInt() ??
+          (originalPayload['media'] is List
+              ? (originalPayload['media'] as List).length
+              : 0),
     );
 
     final publicPayload = Map<String, dynamic>.from(originalPayload);
@@ -552,7 +612,9 @@ class FirestoreService {
       '[JOB_CREATE] Firestore create started '
       'collection=jobs/${docRef.id} customerId=$customerId flow=$flow',
     );
-    debugPrint('[JOB_CREATE] public payload keys=${publicPayload.keys.toList()}');
+    debugPrint(
+      '[JOB_CREATE] public payload keys=${publicPayload.keys.toList()}',
+    );
     debugPrint('[JOB_CREATE] public payload=$publicPayload');
 
     try {
@@ -562,12 +624,16 @@ class FirestoreService {
             .collection(JobPrivateData.collection)
             .doc(JobPrivateData.customerDocId)
             .set({
-          ...privatePayload,
-          'userId': customerId,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
+              ...privatePayload,
+              'userId': customerId,
+              'updatedAt': FieldValue.serverTimestamp(),
+            });
       } catch (e, st) {
-        JobCreateDiagnostics.logFailure(flow: '$flow/private', error: e, stack: st);
+        JobCreateDiagnostics.logFailure(
+          flow: '$flow/private',
+          error: e,
+          stack: st,
+        );
         debugPrint(
           '[JOB_CREATE] private write failed jobId=${docRef.id} '
           '(public job document was created): $e\n$st',
@@ -577,7 +643,9 @@ class FirestoreService {
       return;
     } catch (e, st) {
       JobCreateDiagnostics.logFailure(flow: '$flow/split', error: e, stack: st);
-      debugPrint('[JOB_CREATE] split public write failed jobId=${docRef.id}: $e\n$st');
+      debugPrint(
+        '[JOB_CREATE] split public write failed jobId=${docRef.id}: $e\n$st',
+      );
     }
 
     JobCreateDiagnostics.logPayloadKeys(
@@ -600,14 +668,24 @@ class FirestoreService {
     debugPrint(
       '[JOB_CREATE] Firestore fallback create started collection=jobs/${docRef.id}',
     );
-    debugPrint('[JOB_CREATE] fallback payload keys=${originalPayload.keys.toList()}');
+    debugPrint(
+      '[JOB_CREATE] fallback payload keys=${originalPayload.keys.toList()}',
+    );
 
     try {
       await docRef.set(originalPayload);
-      debugPrint('[JOB_CREATE] Firestore create success (fallback) jobId=${docRef.id}');
+      debugPrint(
+        '[JOB_CREATE] Firestore create success (fallback) jobId=${docRef.id}',
+      );
     } catch (e, st) {
-      JobCreateDiagnostics.logFailure(flow: '$flow/fallback', error: e, stack: st);
-      debugPrint('[JOB_CREATE] Firestore create failed jobId=${docRef.id}: $e\n$st');
+      JobCreateDiagnostics.logFailure(
+        flow: '$flow/fallback',
+        error: e,
+        stack: st,
+      );
+      debugPrint(
+        '[JOB_CREATE] Firestore create failed jobId=${docRef.id}: $e\n$st',
+      );
       rethrow;
     }
   }
@@ -619,9 +697,13 @@ class FirestoreService {
     bool isStaffViewer = false,
   }) async {
     final preview = JobCard.fromMap(publicMap);
-    final canLoadPrivate = isStaffViewer ||
+    final canLoadPrivate =
+        isStaffViewer ||
         AddressVisibilityPolicy.isJobCustomer(preview, viewerUid) ||
-        AddressVisibilityPolicy.canViewFullAddress(preview, viewerUid: viewerUid);
+        AddressVisibilityPolicy.canViewFullAddress(
+          preview,
+          viewerUid: viewerUid,
+        );
 
     if (!canLoadPrivate) {
       return SafeJobMapper.redactRawMap(publicMap);
@@ -635,7 +717,10 @@ class FirestoreService {
           .doc(JobPrivateData.customerDocId)
           .get();
       if (privateDoc.exists && privateDoc.data() != null) {
-        return JobPrivateData.mergePrivateIntoMap(publicMap, privateDoc.data()!);
+        return JobPrivateData.mergePrivateIntoMap(
+          publicMap,
+          privateDoc.data()!,
+        );
       }
     } on FirebaseException {
       // Fall back to legacy public fields when private doc is unavailable.
@@ -666,27 +751,29 @@ class FirestoreService {
     final customerId = data['customerId'] as String?;
     if (customerId == null || customerId.isEmpty) return;
 
-    final hasLegacySensitive = JobPrivateData.publicSensitiveFieldKeys
-        .any((key) => data[key] != null);
+    final hasLegacySensitive = JobPrivateData.publicSensitiveFieldKeys.any(
+      (key) => data[key] != null,
+    );
     if (!hasLegacySensitive) return;
 
-    final privatePayload = JobPrivateData.extractFromPayload(data, customerId: customerId);
+    final privatePayload = JobPrivateData.extractFromPayload(
+      data,
+      customerId: customerId,
+    );
     JobPrivateData.stripPublicSensitiveFields(data);
     data['updatedAt'] = FieldValue.serverTimestamp();
 
     final batch = _firestore.batch();
     batch.update(docRef, data);
     batch.set(
-      docRef.collection(JobPrivateData.collection).doc(JobPrivateData.customerDocId),
-      {
-        ...privatePayload,
-        'updatedAt': FieldValue.serverTimestamp(),
-      },
+      docRef
+          .collection(JobPrivateData.collection)
+          .doc(JobPrivateData.customerDocId),
+      {...privatePayload, 'updatedAt': FieldValue.serverTimestamp()},
       SetOptions(merge: true),
     );
     await batch.commit();
   }
-
 
   Future<String> createJob(JobCard job) async {
     try {
@@ -711,12 +798,13 @@ class FirestoreService {
       final normalizedPhone = TrustValidation.normalizeTurkishPhone(
         job.customerPhone ?? customer.phoneNumber ?? authUser?.phoneNumber,
       );
-      final phoneVerified = await ProviderPhoneVerificationResolver(this).isPhoneVerified(
-        uid: uid,
-        authPhone: authUser?.phoneNumber,
-        cachedUser: customer,
-        candidatePhone: normalizedPhone,
-      );
+      final phoneVerified = await ProviderPhoneVerificationResolver(this)
+          .isPhoneVerified(
+            uid: uid,
+            authPhone: authUser?.phoneNumber,
+            cachedUser: customer,
+            candidatePhone: normalizedPhone,
+          );
 
       final payloadError = TrustValidation.validateDetailedJobCreatePayload(
         customerId: uid,
@@ -766,7 +854,9 @@ class FirestoreService {
         customerPublicName: _resolveCustomerPublicName(customer, authUser),
         customerEmail: customer.email ?? authUser?.email,
         phoneVerifiedOnJob: phoneVerified,
-        initialStatus: phoneVerified ? 'open' : JobStatusValue.pendingPhoneVerification,
+        initialStatus: phoneVerified
+            ? 'open'
+            : JobStatusValue.pendingPhoneVerification,
         offerStatus: JobOfferStatus.waitingOffers,
       );
       final docRef = _firestore.collection('jobs').doc();
@@ -824,10 +914,18 @@ class FirestoreService {
       );
       return jobId;
     } on FirebaseException catch (e, st) {
-      JobCreateDiagnostics.logFailure(flow: 'createEmergencyJob', error: e, stack: st);
+      JobCreateDiagnostics.logFailure(
+        flow: 'createEmergencyJob',
+        error: e,
+        stack: st,
+      );
       rethrow;
     } catch (e, st) {
-      JobCreateDiagnostics.logFailure(flow: 'createEmergencyJob', error: e, stack: st);
+      JobCreateDiagnostics.logFailure(
+        flow: 'createEmergencyJob',
+        error: e,
+        stack: st,
+      );
       throw Exception('Talep oluşturulamadı. Lütfen tekrar deneyin.');
     }
   }
@@ -869,7 +967,9 @@ class FirestoreService {
     try {
       await _closePendingOffersForJob(jobId);
     } catch (error, stack) {
-      debugPrint('[cancelCustomerJob] offerCleanupFailed jobId=$jobId error=$error');
+      debugPrint(
+        '[cancelCustomerJob] offerCleanupFailed jobId=$jobId error=$error',
+      );
       debugPrint('[cancelCustomerJob] stack=$stack');
     }
   }
@@ -955,20 +1055,23 @@ class FirestoreService {
   }
 
   static const String _customerJobFunctionsRegion = 'us-central1';
-  static const String _createCustomerJobFunctionName = 'createCustomerJobRequest';
+  static const String _createCustomerJobFunctionName =
+      'createCustomerJobRequest';
 
   static List<Map<String, dynamic>> _sanitizeMediaForCallable(
     List<Map<String, dynamic>> media,
   ) {
     return media
-        .map((item) => <String, dynamic>{
-              'type': item['type'],
-              'url': item['url'],
-              'storagePath': item['storagePath'],
-              'fileName': item['fileName'],
-              'contentType': item['contentType'],
-              'sizeBytes': item['sizeBytes'],
-            })
+        .map(
+          (item) => <String, dynamic>{
+            'type': item['type'],
+            'url': item['url'],
+            'storagePath': item['storagePath'],
+            'fileName': item['fileName'],
+            'contentType': item['contentType'],
+            'sizeBytes': item['sizeBytes'],
+          },
+        )
         .toList();
   }
 
@@ -995,7 +1098,9 @@ class FirestoreService {
 
       final isCustomerTest = _isCustomerTestAccount(customer);
       if (isCustomerTest) {
-        debugPrint('CUSTOMER_TEST_JOB_CREATE_STARTED uid=$uid email=${customer.email}');
+        debugPrint(
+          'CUSTOMER_TEST_JOB_CREATE_STARTED uid=$uid email=${customer.email}',
+        );
         _logCustomerTestProfileCheck(customer);
       }
 
@@ -1005,7 +1110,9 @@ class FirestoreService {
         );
       }
 
-      final mediaValidation = await JobMediaLimits.validateFiles(intakeState.pendingMedia);
+      final mediaValidation = await JobMediaLimits.validateFiles(
+        intakeState.pendingMedia,
+      );
       if (!mediaValidation.isValid) {
         throw Exception(mediaValidation.message);
       }
@@ -1027,7 +1134,9 @@ class FirestoreService {
       }
 
       if (!customer.isProfileComplete) {
-        throw Exception('Devam etmek için ad ve soyad bilgilerinizi tamamlayın.');
+        throw Exception(
+          'Devam etmek için ad ve soyad bilgilerinizi tamamlayın.',
+        );
       }
 
       final authUser = FirebaseAuth.instance.currentUser;
@@ -1041,7 +1150,9 @@ class FirestoreService {
         cachedUser: customer,
         candidatePhone: normalizedPhone,
       );
-      debugPrint('[JOB_CREATE] phoneVerified=$phoneVerified normalizedPhone=$normalizedPhone');
+      debugPrint(
+        '[JOB_CREATE] phoneVerified=$phoneVerified normalizedPhone=$normalizedPhone',
+      );
 
       final trustError = TrustValidation.validateCustomerCanCreateJob(
         email: customer.email ?? authUser?.email,
@@ -1058,38 +1169,47 @@ class FirestoreService {
         throw Exception(trustError);
       }
 
-      debugPrint('CUSTOMER_JOB_CREATE_ATTEMPT uid=$uid category=${intakeState.categoryConfig.label}');
+      debugPrint(
+        'CUSTOMER_JOB_CREATE_ATTEMPT uid=$uid category=${intakeState.categoryConfig.label}',
+      );
 
       final serviceName = (intakeState.selectedServiceType ?? '').trim();
       final categoryId = intakeState.categoryConfig.id.trim();
       final serviceId = CategoryMarketplaceRules.deriveServiceId(serviceName);
-      final requiresDiscovery = CategoryMarketplaceRules.requiresDiscoveryForJob(
-        categoryId: categoryId,
-        categoryName: intakeState.categoryConfig.label,
-        serviceId: serviceId.isEmpty ? null : serviceId,
-        serviceName: serviceName.isEmpty ? null : serviceName,
-      );
+      final requiresDiscovery =
+          CategoryMarketplaceRules.requiresDiscoveryForJob(
+            categoryId: categoryId,
+            categoryName: intakeState.categoryConfig.label,
+            serviceId: serviceId.isEmpty ? null : serviceId,
+            serviceName: serviceName.isEmpty ? null : serviceName,
+          );
 
       if (requiresDiscovery) {
-        debugPrint('CUSTOMER_JOB_CREATE_DISCOVERY_REQUIRED category=$categoryId service=$serviceName');
+        debugPrint(
+          'CUSTOMER_JOB_CREATE_DISCOVERY_REQUIRED category=$categoryId service=$serviceName',
+        );
       } else {
-        debugPrint('CUSTOMER_JOB_CREATE_NORMAL category=$categoryId service=$serviceName');
+        debugPrint(
+          'CUSTOMER_JOB_CREATE_NORMAL category=$categoryId service=$serviceName',
+        );
       }
 
       final availability = await ServiceAvailabilityService()
           .checkCustomerServiceAvailability(
-        city: intakeState.city!.trim(),
-        district: intakeState.district!.trim(),
-        neighborhood: intakeState.neighborhood?.trim(),
-        categoryId: categoryId,
-        categoryName: intakeState.categoryConfig.label,
-        serviceId: serviceId.isEmpty ? null : serviceId,
-        serviceName: serviceName.isEmpty ? null : serviceName,
-        requiresDiscovery: requiresDiscovery,
+            city: intakeState.city!.trim(),
+            district: intakeState.district!.trim(),
+            neighborhood: intakeState.neighborhood?.trim(),
+            categoryId: categoryId,
+            categoryName: intakeState.categoryConfig.label,
+            serviceId: serviceId.isEmpty ? null : serviceId,
+            serviceName: serviceName.isEmpty ? null : serviceName,
+            requiresDiscovery: requiresDiscovery,
+          );
+      debugPrint(
+        'CUSTOMER_JOB_CREATE_AVAILABILITY_RESULT '
+        'available=${availability.available} reason=${availability.reasonCode} '
+        'matched=${availability.matchedProviderCount}',
       );
-      debugPrint('CUSTOMER_JOB_CREATE_AVAILABILITY_RESULT '
-          'available=${availability.available} reason=${availability.reasonCode} '
-          'matched=${availability.matchedProviderCount}');
       if (isCustomerTest) {
         debugPrint(
           'CUSTOMER_TEST_AVAILABILITY_RESULT available=${availability.available} '
@@ -1106,7 +1226,9 @@ class FirestoreService {
           'category=${intakeState.categoryConfig.label} requiresDiscovery=$requiresDiscovery '
           'reason=${availability.reasonCode}',
         );
-        throw Exception(availability.message ?? ServiceAvailabilityResult.unavailableMessage);
+        throw Exception(
+          availability.message ?? ServiceAvailabilityResult.unavailableMessage,
+        );
       }
 
       if (requiresDiscovery) {
@@ -1155,7 +1277,8 @@ class FirestoreService {
           jobId: jobId,
           files: intakeState.pendingMedia,
           onItemProgress: (index, itemProgress) {
-            final overall = (index + itemProgress) / intakeState.pendingMedia.length;
+            final overall =
+                (index + itemProgress) / intakeState.pendingMedia.length;
             onUploadProgress?.call(overall.clamp(0.0, 1.0));
           },
         );
@@ -1166,7 +1289,9 @@ class FirestoreService {
         );
         rethrow;
       } catch (e, st) {
-        debugPrint('[createJobWithMedia] upload unexpected: ${e.runtimeType}: $e\n$st');
+        debugPrint(
+          '[createJobWithMedia] upload unexpected: ${e.runtimeType}: $e\n$st',
+        );
         throw JobMediaUploadException(
           userMessage: 'Fotoğraf/video yüklenemedi. Lütfen tekrar dene.',
           debugDetail: '${e.runtimeType}: $e',
@@ -1213,17 +1338,21 @@ class FirestoreService {
           'preferredDateType': intakeState.preferredDateType,
         if (intakeState.preferredTimeRange != null)
           'preferredTimeRange': intakeState.preferredTimeRange,
-        if (intakeState.propertyType != null) 'propertyType': intakeState.propertyType,
+        if (intakeState.propertyType != null)
+          'propertyType': intakeState.propertyType,
         if (intakeState.floor != null) 'floor': intakeState.floor,
         if (intakeState.elevatorAvailable != null)
           'elevatorAvailable': intakeState.elevatorAvailable,
         if (intakeState.parkingAvailable != null)
           'parkingAvailable': intakeState.parkingAvailable,
-        if (intakeState.buildingAge != null) 'buildingAge': intakeState.buildingAge,
+        if (intakeState.buildingAge != null)
+          'buildingAge': intakeState.buildingAge,
         if (intakeState.materialProvidedBy != null)
           'materialProvidedBy': intakeState.materialProvidedBy,
-        if (intakeState.invoiceNeeded != null) 'invoiceNeeded': intakeState.invoiceNeeded,
-        if (intakeState.addressNote != null) 'addressNote': intakeState.addressNote,
+        if (intakeState.invoiceNeeded != null)
+          'invoiceNeeded': intakeState.invoiceNeeded,
+        if (intakeState.addressNote != null)
+          'addressNote': intakeState.addressNote,
         'answers': intakeState.buildAnswersPayload(),
         'siteConditions': intakeState.buildSiteConditions(),
         'discoveryData': intakeState.buildAnswersPayload(),
@@ -1231,13 +1360,61 @@ class FirestoreService {
         if (intakeState.budgetMax != null) 'budgetMax': intakeState.budgetMax,
         if (intakeState.preferredDate != null)
           'scheduledDate': intakeState.preferredDate!.toIso8601String(),
-        if (intakeState.extraNotes != null && intakeState.extraNotes!.trim().isNotEmpty)
+        if (intakeState.extraNotes != null &&
+            intakeState.extraNotes!.trim().isNotEmpty)
           'customerNote': intakeState.extraNotes!.trim(),
         'media': mediaForCallable,
         'mediaCount': mediaForCallable.length,
         'hasMedia': true,
         'photosRequiredStatus': 'completed',
       };
+
+      // Authoritative Super Test run = users/{uid}.activeSuperTestRunId
+      // (just loaded). Never prefer a stale in-memory session run ID.
+      final superTestSession = SuperTestJobCreateSessionResolver.resolve(
+        isTestAccount: customer.isTestAccount == true,
+        isSuperTestAccount: customer.isSuperTestAccount == true,
+        userActiveSuperTestRunId: customer.activeSuperTestRunId,
+        sessionActiveSuperTestRunId: SuperTestSession.activeSuperTestRunId,
+        activePersonaActorKey:
+            SuperTestSession.activePersona?.actorKey ??
+            SuperTestPersona.customer.actorKey,
+      );
+      if (superTestSession.isSuperTestRequest) {
+        if (superTestSession.isDenied) {
+          throw CustomerJobCreateFailure(
+            userMessage:
+                superTestSession.userMessage ??
+                SuperTestJobCreateSessionResolver.missingRunMessage,
+            methodName: 'FirestoreService.createJobWithMedia',
+            functionName: _createCustomerJobFunctionName,
+            region: _customerJobFunctionsRegion,
+            functionCalled: false,
+            reasonCode: superTestSession.denyReasonCode,
+            debugDetails: {
+              'sessionWasStale': superTestSession.sessionWasStale,
+              'activeSuperTestRunId': _redactRunId(
+                customer.activeSuperTestRunId,
+              ),
+              'sessionActiveSuperTestRunId': _redactRunId(
+                SuperTestSession.activeSuperTestRunId,
+              ),
+            },
+          );
+        }
+        final authoritativeRunId = superTestSession.testRunId!.trim();
+        if (superTestSession.sessionWasStale) {
+          debugPrint(
+            '[JOB_CREATE] SUPER_TEST_RUN_STALE_SYNC '
+            'session=${_redactRunId(SuperTestSession.activeSuperTestRunId)} '
+            'authoritative=${_redactRunId(authoritativeRunId)}',
+          );
+        }
+        SuperTestSession.activeSuperTestRunId = authoritativeRunId;
+        callablePayload['isTestData'] = true;
+        callablePayload['actorKey'] = superTestSession.actorKey!;
+        callablePayload['testRunId'] = authoritativeRunId;
+      }
 
       final submitDebug = <String, String?>{
         'city': intakeState.city?.trim(),
@@ -1256,8 +1433,9 @@ class FirestoreService {
       );
 
       try {
-        final functions =
-            FirebaseFunctions.instanceFor(region: _customerJobFunctionsRegion);
+        final functions = FirebaseFunctions.instanceFor(
+          region: _customerJobFunctionsRegion,
+        );
         final response = await functions
             .httpsCallable(_createCustomerJobFunctionName)
             .call(callablePayload);
@@ -1322,14 +1500,20 @@ class FirestoreService {
           requiresDiscovery: createdRequiresDiscovery,
         );
       } on FirebaseFunctionsException catch (e, st) {
-        JobCreateDiagnostics.logFailure(flow: 'createJobWithMedia/callable', error: e, stack: st);
+        JobCreateDiagnostics.logFailure(
+          flow: 'createJobWithMedia/callable',
+          error: e,
+          stack: st,
+        );
         debugPrint(
           '[JOB_CREATE] callable failed jobId=$jobId '
           'function=$_createCustomerJobFunctionName region=$_customerJobFunctionsRegion '
           'code=${e.code} message=${e.message} details=${e.details}\n$st',
         );
         if (isCustomerTest) {
-          debugPrint('CUSTOMER_TEST_JOB_CREATE_CALLABLE_FAILED code=${e.code} details=${e.details}');
+          debugPrint(
+            'CUSTOMER_TEST_JOB_CREATE_CALLABLE_FAILED code=${e.code} details=${e.details}',
+          );
         }
         final storagePaths = mediaForFirestore
             .map((item) => item['storagePath'] as String?)
@@ -1361,8 +1545,14 @@ class FirestoreService {
       } on CustomerJobCreateFailure {
         rethrow;
       } catch (e, st) {
-        JobCreateDiagnostics.logFailure(flow: 'createJobWithMedia/callable', error: e, stack: st);
-        debugPrint('[JOB_CREATE] callable unexpected failure jobId=$jobId: $e\n$st');
+        JobCreateDiagnostics.logFailure(
+          flow: 'createJobWithMedia/callable',
+          error: e,
+          stack: st,
+        );
+        debugPrint(
+          '[JOB_CREATE] callable unexpected failure jobId=$jobId: $e\n$st',
+        );
         final storagePaths = mediaForFirestore
             .map((item) => item['storagePath'] as String?)
             .whereType<String>()
@@ -1538,12 +1728,15 @@ class FirestoreService {
     final controller = StreamController<List<JobCard>>();
     final byStatus = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
     final byRecent = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
-    final byStatusFallback = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
-    final byActiveWorkflow = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+    final byStatusFallback =
+        <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+    final byActiveWorkflow =
+        <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
     final byActiveWorkflowFallback =
         <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
     final byAttention = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
-    final byAttentionFallback = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+    final byAttentionFallback =
+        <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
     var statusFallbackActive = false;
     var activeWorkflowFallbackActive = false;
     var attentionFallbackActive = false;
@@ -1553,7 +1746,8 @@ class FirestoreService {
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? activeSub;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? activeFallbackSub;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? attentionSub;
-    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? attentionFallbackSub;
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?
+    attentionFallbackSub;
 
     void emitMerged() {
       final docs = _mergeProviderOpenJobDocs([
@@ -1578,7 +1772,9 @@ class FirestoreService {
       target
         ..clear()
         ..addEntries(snapshot.docs.map((doc) => MapEntry(doc.id, doc)));
-      debugPrint('ADMIN_LIVE_JOBS_QUERY_${prefix}_COUNT count=${snapshot.docs.length}');
+      debugPrint(
+        'ADMIN_LIVE_JOBS_QUERY_${prefix}_COUNT count=${snapshot.docs.length}',
+      );
       emitMerged();
     }
 
@@ -1595,7 +1791,8 @@ class FirestoreService {
       statusFallbackActive = true;
       fallbackSub = _providerOpenJobsByStatusFallbackQuery().snapshots().listen(
         (snapshot) => ingest(snapshot, 'BY_STATUS_FALLBACK', byStatusFallback),
-        onError: (Object error) => handleStreamError(error, 'BY_STATUS_FALLBACK'),
+        onError: (Object error) =>
+            handleStreamError(error, 'BY_STATUS_FALLBACK'),
       );
     }
 
@@ -1615,10 +1812,17 @@ class FirestoreService {
     void startActiveWorkflowFallback() {
       if (activeWorkflowFallbackActive) return;
       activeWorkflowFallbackActive = true;
-      activeFallbackSub = _adminLiveJobsByActiveWorkflowFallbackQuery().snapshots().listen(
-        (snapshot) => ingest(snapshot, 'BY_ACTIVE_WORKFLOW_FALLBACK', byActiveWorkflowFallback),
-        onError: (Object error) => handleStreamError(error, 'BY_ACTIVE_WORKFLOW_FALLBACK'),
-      );
+      activeFallbackSub = _adminLiveJobsByActiveWorkflowFallbackQuery()
+          .snapshots()
+          .listen(
+            (snapshot) => ingest(
+              snapshot,
+              'BY_ACTIVE_WORKFLOW_FALLBACK',
+              byActiveWorkflowFallback,
+            ),
+            onError: (Object error) =>
+                handleStreamError(error, 'BY_ACTIVE_WORKFLOW_FALLBACK'),
+          );
     }
 
     activeSub = _adminLiveJobsByActiveWorkflowQuery().snapshots().listen(
@@ -1632,10 +1836,14 @@ class FirestoreService {
     void startAttentionFallback() {
       if (attentionFallbackActive) return;
       attentionFallbackActive = true;
-      attentionFallbackSub = _adminLiveJobsByAttentionFallbackQuery().snapshots().listen(
-        (snapshot) => ingest(snapshot, 'BY_ATTENTION_FALLBACK', byAttentionFallback),
-        onError: (Object error) => handleStreamError(error, 'BY_ATTENTION_FALLBACK'),
-      );
+      attentionFallbackSub = _adminLiveJobsByAttentionFallbackQuery()
+          .snapshots()
+          .listen(
+            (snapshot) =>
+                ingest(snapshot, 'BY_ATTENTION_FALLBACK', byAttentionFallback),
+            onError: (Object error) =>
+                handleStreamError(error, 'BY_ATTENTION_FALLBACK'),
+          );
     }
 
     attentionSub = _adminLiveJobsByAttentionQuery().snapshots().listen(
@@ -1681,11 +1889,16 @@ class FirestoreService {
         })
         .map((snapshot) {
           return snapshot.docs
-              .map((doc) => _mapJobForViewer(
-                    {'id': doc.id, ...doc.data()},
-                    isStaffViewer: true,
-                  ))
-              .where((job) => !JobStatusMapper.isTerminal(job.firestoreStatus, job: job))
+              .map(
+                (doc) => _mapJobForViewer({
+                  'id': doc.id,
+                  ...doc.data(),
+                }, isStaffViewer: true),
+              )
+              .where(
+                (job) =>
+                    !JobStatusMapper.isTerminal(job.firestoreStatus, job: job),
+              )
               .toList();
         });
   }
@@ -1721,7 +1934,9 @@ class FirestoreService {
     String? viewerUid,
     bool isStaffViewer = false,
   }) {
-    return _firestore.collection('jobs').doc(jobId).snapshots().asyncMap((doc) async {
+    return _firestore.collection('jobs').doc(jobId).snapshots().asyncMap((
+      doc,
+    ) async {
       if (!doc.exists || doc.data() == null) return null;
       final merged = await _mergePrivateCustomerMap(
         jobId,
@@ -1749,7 +1964,8 @@ class FirestoreService {
     return getUser(uid);
   }
 
-  Future<ProviderJobMatchDiagnosticResult?> diagnoseLatestCustomerProviderMatch({
+  Future<ProviderJobMatchDiagnosticResult?>
+  diagnoseLatestCustomerProviderMatch({
     required String customerEmail,
     required String providerEmail,
   }) async {
@@ -1804,7 +2020,10 @@ class FirestoreService {
       rawJob: rawJob,
       mappedJob: mappedJob,
       jobFetchedByProviderQuery: fetchedByQuery,
-      passedClientPrefilter: !JobStatusMapper.isTerminal(rawJob.firestoreStatus, job: rawJob),
+      passedClientPrefilter: !JobStatusMapper.isTerminal(
+        rawJob.firestoreStatus,
+        job: rawJob,
+      ),
     );
   }
 
@@ -1855,8 +2074,13 @@ class FirestoreService {
     }
 
     try {
-      await _firestore.collection('users').doc(uid).set(payload, SetOptions(merge: true));
-      debugPrint('PROFILE_SAVE_SUCCESS uid=$uid publicDisplayName=$publicDisplayName');
+      await _firestore
+          .collection('users')
+          .doc(uid)
+          .set(payload, SetOptions(merge: true));
+      debugPrint(
+        'PROFILE_SAVE_SUCCESS uid=$uid publicDisplayName=$publicDisplayName',
+      );
     } catch (e, st) {
       debugPrint('PROFILE_SAVE_FAILED uid=$uid error=$e\n$st');
       rethrow;
@@ -1881,12 +2105,14 @@ class FirestoreService {
       throw Exception('Bu işlem için müşteri hesabı gerekir.');
     }
 
-    final requiresDiscovery = data['requiresDiscovery'] == true ||
+    final requiresDiscovery =
+        data['requiresDiscovery'] == true ||
         data['discoveryRequired'] == true ||
         data['status'] == JobStatusValue.discoveryRequired ||
         data['status'] == 'kesif_bekliyor';
-    final nextStatus =
-        requiresDiscovery ? JobStatusValue.discoveryRequired : 'open';
+    final nextStatus = requiresDiscovery
+        ? JobStatusValue.discoveryRequired
+        : 'open';
     final nextOfferStatus = requiresDiscovery
         ? JobOfferStatus.lockedUntilDiscovery
         : JobOfferStatus.waitingOffers;
@@ -1921,7 +2147,10 @@ class FirestoreService {
     return 'Müşteri';
   }
 
-  Stream<List<JobCard>> getJobsByCategory(String category, {String? viewerUid}) {
+  Stream<List<JobCard>> getJobsByCategory(
+    String category, {
+    String? viewerUid,
+  }) {
     final cutoff = _listingCutoffTimestamp();
     return _firestore
         .collection('jobs')
@@ -1932,10 +2161,12 @@ class FirestoreService {
         .snapshots()
         .map((snapshot) {
           return snapshot.docs
-              .map((doc) => _mapJobForViewer(
-                    {'id': doc.id, ...doc.data()},
-                    viewerUid: viewerUid,
-                  ))
+              .map(
+                (doc) => _mapJobForViewer({
+                  'id': doc.id,
+                  ...doc.data(),
+                }, viewerUid: viewerUid),
+              )
               .toList();
         });
   }
@@ -1951,10 +2182,12 @@ class FirestoreService {
         .snapshots()
         .map((snapshot) {
           return snapshot.docs
-              .map((doc) => _mapJobForViewer(
-                    {'id': doc.id, ...doc.data()},
-                    viewerUid: viewerUid,
-                  ))
+              .map(
+                (doc) => _mapJobForViewer({
+                  'id': doc.id,
+                  ...doc.data(),
+                }, viewerUid: viewerUid),
+              )
               .toList();
         });
   }
@@ -1968,11 +2201,10 @@ class FirestoreService {
         .asyncMap((snapshot) async {
           final jobs = <JobCard>[];
           for (final doc in snapshot.docs) {
-            final merged = await _mergePrivateCustomerMap(
-              doc.id,
-              {'id': doc.id, ...doc.data()},
-              viewerUid: providerId,
-            );
+            final merged = await _mergePrivateCustomerMap(doc.id, {
+              'id': doc.id,
+              ...doc.data(),
+            }, viewerUid: providerId);
             jobs.add(_mapJobForViewer(merged, viewerUid: providerId));
           }
           return jobs;
@@ -2075,7 +2307,9 @@ class FirestoreService {
       throw Exception('İş bulunamadı');
     }
 
-    MockPaymentCompletionPolicy.log('JOB_COMPLETE_JOB_BEFORE jobId=$jobId status=${job.firestoreStatus}');
+    MockPaymentCompletionPolicy.log(
+      'JOB_COMPLETE_JOB_BEFORE jobId=$jobId status=${job.firestoreStatus}',
+    );
     MockPaymentCompletionPolicy.log(
       'JOB_COMPLETE_IS_MOCK_PAYMENT=${MockPaymentCompletionPolicy.isMockPaymentJob(job)}',
     );
@@ -2115,7 +2349,8 @@ class FirestoreService {
     batch.set(notifRef, {
       'userId': customerId,
       'title': 'Fiziki keşif önerisi',
-      'body': 'Usta bu iş için ${price.toStringAsFixed(0)} TL bedelle fiziki keşif öneriyor.',
+      'body':
+          'Usta bu iş için ${price.toStringAsFixed(0)} TL bedelle fiziki keşif öneriyor.',
       'jobId': jobId,
       'providerId': providerId,
       'type': 'physical_discovery',
@@ -2133,15 +2368,23 @@ class FirestoreService {
       throw Exception('İş bulunamadı');
     }
 
-    MockPaymentCompletionPolicy.log('JOB_COMPLETE_CLICKED jobId=$jobId via=releasePayment');
-    MockPaymentCompletionPolicy.log('JOB_COMPLETE_PAYMENT_STATUS=${job.paymentStatus.name}');
-    MockPaymentCompletionPolicy.log('JOB_COMPLETE_PAYMENT_PROVIDER=${job.paymentProvider}');
+    MockPaymentCompletionPolicy.log(
+      'JOB_COMPLETE_CLICKED jobId=$jobId via=releasePayment',
+    );
+    MockPaymentCompletionPolicy.log(
+      'JOB_COMPLETE_PAYMENT_STATUS=${job.paymentStatus.name}',
+    );
+    MockPaymentCompletionPolicy.log(
+      'JOB_COMPLETE_PAYMENT_PROVIDER=${job.paymentProvider}',
+    );
     MockPaymentCompletionPolicy.log(
       'JOB_COMPLETE_IS_MOCK_PAYMENT=${MockPaymentCompletionPolicy.isMockPaymentJob(job)}',
     );
 
     if (MockPaymentCompletionPolicy.isMockPaymentJob(job)) {
-      MockPaymentCompletionPolicy.log('JOB_COMPLETE_RELEASE_PAYMENT_SKIPPED_MOCK jobId=$jobId');
+      MockPaymentCompletionPolicy.log(
+        'JOB_COMPLETE_RELEASE_PAYMENT_SKIPPED_MOCK jobId=$jobId',
+      );
       await MockPaymentCompletionService().completeMockJob(job);
       return;
     }
@@ -2150,14 +2393,20 @@ class FirestoreService {
       throw Exception(MockPaymentCompletionPolicy.realPaymentMissingMessage());
     }
 
-    MockPaymentCompletionPolicy.log('JOB_COMPLETE_RELEASE_PAYMENT_STARTED jobId=$jobId real=true');
+    MockPaymentCompletionPolicy.log(
+      'JOB_COMPLETE_RELEASE_PAYMENT_STARTED jobId=$jobId real=true',
+    );
     try {
       await FirebaseFunctions.instance.httpsCallable('approvePayment').call({
         'jobId': jobId,
       });
-      MockPaymentCompletionPolicy.log('JOB_COMPLETE_SUCCESS jobId=$jobId real=true');
+      MockPaymentCompletionPolicy.log(
+        'JOB_COMPLETE_SUCCESS jobId=$jobId real=true',
+      );
     } catch (e) {
-      MockPaymentCompletionPolicy.log('JOB_COMPLETE_RELEASE_PAYMENT_FAILED jobId=$jobId error=$e');
+      MockPaymentCompletionPolicy.log(
+        'JOB_COMPLETE_RELEASE_PAYMENT_FAILED jobId=$jobId error=$e',
+      );
       throw Exception('Ödeme serbest bırakılamadı: $e');
     }
   }
@@ -2170,7 +2419,6 @@ class FirestoreService {
       paymentStatus: PaymentStatus.odemeAlindi,
     );
   }
-
 
   Future<void> updateUser(UserModel user) async {
     try {
@@ -2188,10 +2436,7 @@ class FirestoreService {
     required String phoneNumber,
   }) async {
     try {
-      await syncPhoneVerificationFields(
-        uid: uid,
-        phoneNumberE164: phoneNumber,
-      );
+      await syncPhoneVerificationFields(uid: uid, phoneNumberE164: phoneNumber);
     } catch (e) {
       throw Exception('Telefon doğrulaması kaydedilemedi: $e');
     }
@@ -2226,7 +2471,8 @@ class FirestoreService {
     DateTime? phoneVerifiedAt,
   }) async {
     final normalized =
-        TrustValidation.normalizeTurkishPhone(phoneNumberE164) ?? phoneNumberE164;
+        TrustValidation.normalizeTurkishPhone(phoneNumberE164) ??
+        phoneNumberE164;
     final payload = <String, dynamic>{
       'phoneVerified': true,
       'phoneVerificationRequired': false,
@@ -2244,7 +2490,10 @@ class FirestoreService {
       payload['phoneNumberE164'] = normalized;
     }
 
-    await _firestore.collection('users').doc(uid).set(payload, SetOptions(merge: true));
+    await _firestore
+        .collection('users')
+        .doc(uid)
+        .set(payload, SetOptions(merge: true));
 
     // Providers collection has no customer write rules; sync only for provider accounts.
     try {
@@ -2252,10 +2501,15 @@ class FirestoreService {
       final isProvider =
           userDoc != null && UserModel.parseBool(userDoc['isProvider']) == true;
       if (isProvider) {
-        await _firestore.collection('providers').doc(uid).set(payload, SetOptions(merge: true));
+        await _firestore
+            .collection('providers')
+            .doc(uid)
+            .set(payload, SetOptions(merge: true));
       }
     } catch (e, st) {
-      debugPrint('[syncPhoneVerificationFields] providers sync skipped: $e\n$st');
+      debugPrint(
+        '[syncPhoneVerificationFields] providers sync skipped: $e\n$st',
+      );
     }
   }
 
@@ -2271,7 +2525,10 @@ class FirestoreService {
 
       Map<String, dynamic>? providerData;
       try {
-        final providerDoc = await _firestore.collection('providers').doc(uid).get();
+        final providerDoc = await _firestore
+            .collection('providers')
+            .doc(uid)
+            .get();
         if (providerDoc.exists) providerData = providerDoc.data();
       } catch (e) {
         debugPrint('GET_USER_PROVIDER_MERGE_SKIPPED uid=$uid error=$e');
@@ -2297,7 +2554,9 @@ class FirestoreService {
     DocumentSnapshot<Map<String, dynamic>>? latestProvider;
 
     void emitMerged() {
-      if (latestUser == null || !latestUser!.exists || latestUser!.data() == null) {
+      if (latestUser == null ||
+          !latestUser!.exists ||
+          latestUser!.data() == null) {
         controller.add(null);
         return;
       }
@@ -2310,23 +2569,28 @@ class FirestoreService {
       );
     }
 
-    final userSub = _firestore.collection('users').doc(uid).snapshots().listen(
-      (snapshot) {
-        latestUser = snapshot;
-        emitMerged();
-      },
-      onError: controller.addError,
-    );
+    final userSub = _firestore.collection('users').doc(uid).snapshots().listen((
+      snapshot,
+    ) {
+      latestUser = snapshot;
+      emitMerged();
+    }, onError: controller.addError);
 
-    final providerSub = _firestore.collection('providers').doc(uid).snapshots().listen(
-      (snapshot) {
-        latestProvider = snapshot;
-        if (latestUser != null) emitMerged();
-      },
-      onError: (Object error) {
-        debugPrint('GET_USER_STREAM_PROVIDER_LISTEN_FAILED uid=$uid error=$error');
-      },
-    );
+    final providerSub = _firestore
+        .collection('providers')
+        .doc(uid)
+        .snapshots()
+        .listen(
+          (snapshot) {
+            latestProvider = snapshot;
+            if (latestUser != null) emitMerged();
+          },
+          onError: (Object error) {
+            debugPrint(
+              'GET_USER_STREAM_PROVIDER_LISTEN_FAILED uid=$uid error=$error',
+            );
+          },
+        );
 
     controller.onCancel = () async {
       await userSub.cancel();
@@ -2337,15 +2601,21 @@ class FirestoreService {
   }
 
   Stream<List<UserModel>> getPendingProviderApplications() {
-    debugPrint('ADMIN_LIVE_PROVIDER_APPLICATIONS_STREAM_STARTED path=users '
-        'query=providerStatus==pending_review');
+    debugPrint(
+      'ADMIN_LIVE_PROVIDER_APPLICATIONS_STREAM_STARTED path=users '
+      'query=providerStatus==pending_review',
+    );
     return _firestore
         .collection('users')
         .where('providerStatus', isEqualTo: 'pending_review')
         .snapshots()
         .handleError((Object error, StackTrace stack) {
-          debugPrint('ADMIN_PROVIDER_APPLICATIONS_PERMISSION_DENIED error=$error');
-          debugPrint('ADMIN_PROVIDER_APPLICATIONS_PERMISSION_DENIED stack=$stack');
+          debugPrint(
+            'ADMIN_PROVIDER_APPLICATIONS_PERMISSION_DENIED error=$error',
+          );
+          debugPrint(
+            'ADMIN_PROVIDER_APPLICATIONS_PERMISSION_DENIED stack=$stack',
+          );
         })
         .map((snapshot) {
           debugPrint(
@@ -2376,7 +2646,9 @@ class FirestoreService {
       );
 
       if (!doc.exists || doc.data() == null) {
-        print('[StaffRouting][getStaff] staff doc not found on server: $staffDocPath');
+        print(
+          '[StaffRouting][getStaff] staff doc not found on server: $staffDocPath',
+        );
         return null;
       }
 
@@ -2417,7 +2689,9 @@ class FirestoreService {
       debugPrint('[ProviderReview] approval allowed=false uid mismatch');
       return false;
     }
-    debugPrint('[ProviderReview] approval allowed=true uid=${authority.authUser.uid}');
+    debugPrint(
+      '[ProviderReview] approval allowed=true uid=${authority.authUser.uid}',
+    );
     return true;
   }
 
@@ -2432,7 +2706,9 @@ class FirestoreService {
     debugPrint('StaffAuthCheck staff doc path: $staffDocPath');
 
     if (authUser == null || uid == null) {
-      debugPrint('StaffAuthCheck resolved isStaff: false (auth not ready or signed out)');
+      debugPrint(
+        'StaffAuthCheck resolved isStaff: false (auth not ready or signed out)',
+      );
       return AdminAccessCheckResult(
         adminDocPath: staffDocPath,
         docExists: false,
@@ -2441,7 +2717,9 @@ class FirestoreService {
     }
 
     try {
-      final authority = await StaffAuthorityService.resolveCurrent(authUser: authUser);
+      final authority = await StaffAuthorityService.resolveCurrent(
+        authUser: authUser,
+      );
       final options = Firebase.app().options;
       final staff = authority?.staff;
       final diagnostics = await CrmStaffAccessService.runDiagnostics(authUser);
@@ -2449,7 +2727,9 @@ class FirestoreService {
       final isStaff = authority?.canAccessCrm == true;
       final canApprove = authority?.canApproveProviders == true;
 
-      debugPrint('StaffAuthCheck staff doc exists: ${diagnostics.uidRead.exists}');
+      debugPrint(
+        'StaffAuthCheck staff doc exists: ${diagnostics.uidRead.exists}',
+      );
       debugPrint('StaffAuthCheck resolved canAccessCrm: $isStaff');
       debugPrint('StaffAuthCheck resolved canApproveProviders: $canApprove');
 
@@ -2457,7 +2737,8 @@ class FirestoreService {
         uid: uid,
         email: email,
         adminDocPath: staffDocPath,
-        docExists: diagnostics.uidRead.exists || (diagnostics.bestEmailMatch != null),
+        docExists:
+            diagnostics.uidRead.exists || (diagnostics.bestEmailMatch != null),
         docData: diagnostics.uidRead.data ?? diagnostics.bestEmailMatch?.data,
         rawIsActive: staff?.isActive,
         isAdmin: isStaff,
@@ -2552,15 +2833,12 @@ class FirestoreService {
     }
 
     try {
-      await _firestore.collection('users').doc(uid).set(
-        {
-          ...fields,
-          'reviewedAt': FieldValue.serverTimestamp(),
-          'reviewedBy': effectiveStaffUid,
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
+      await _firestore.collection('users').doc(uid).set({
+        ...fields,
+        'reviewedAt': FieldValue.serverTimestamp(),
+        'reviewedBy': effectiveStaffUid,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') {
         throw Exception(
@@ -2769,7 +3047,6 @@ class FirestoreService {
     }
   }
 
-
   Stream<List<Map<String, dynamic>>> getAllCategories() {
     return _firestore
         .collection('serviceTypes')
@@ -2781,7 +3058,11 @@ class FirestoreService {
             return <String, dynamic>{'id': doc.id, ...data};
           }).toList();
 
-          categories.sort((a, b) => (a['name'] as String? ?? '').compareTo(b['name'] as String? ?? ''));
+          categories.sort(
+            (a, b) => (a['name'] as String? ?? '').compareTo(
+              b['name'] as String? ?? '',
+            ),
+          );
 
           if (categories.isEmpty) {
             return _getDefaultCategories();
@@ -2797,19 +3078,68 @@ class FirestoreService {
 
   List<Map<String, dynamic>> _getDefaultCategories() {
     return [
-      {'id': 'temizlik', 'name': 'Temizlik', 'active': true, 'icon': 'cleaning_services_outlined'},
-      {'id': 'tesisat', 'name': 'Su Tesisatı', 'active': true, 'icon': 'plumbing_outlined'},
-      {'id': 'elektrik', 'name': 'Elektrik', 'active': true, 'icon': 'bolt_outlined'},
-      {'id': 'boya', 'name': 'Boya/Badana', 'active': true, 'icon': 'format_paint_outlined'},
-      {'id': 'montaj', 'name': 'Montaj', 'active': true, 'icon': 'handyman_outlined'},
-      {'id': 'tadilat', 'name': 'Tadilat', 'active': true, 'icon': 'construction_outlined'},
-      {'id': 'beyaz_esya', 'name': 'Beyaz Eşya', 'active': true, 'icon': 'kitchen_outlined'},
-      {'id': 'klima', 'name': 'Kombi ve Klima', 'active': true, 'icon': 'ac_unit_outlined'},
-      {'id': 'peyzaj', 'name': 'Peyzaj', 'active': true, 'icon': 'grass_outlined'},
-      {'id': 'door_window', 'name': 'Kapı / Pencere', 'active': true, 'icon': 'window_outlined'},
+      {
+        'id': 'temizlik',
+        'name': 'Temizlik',
+        'active': true,
+        'icon': 'cleaning_services_outlined',
+      },
+      {
+        'id': 'tesisat',
+        'name': 'Su Tesisatı',
+        'active': true,
+        'icon': 'plumbing_outlined',
+      },
+      {
+        'id': 'elektrik',
+        'name': 'Elektrik',
+        'active': true,
+        'icon': 'bolt_outlined',
+      },
+      {
+        'id': 'boya',
+        'name': 'Boya/Badana',
+        'active': true,
+        'icon': 'format_paint_outlined',
+      },
+      {
+        'id': 'montaj',
+        'name': 'Montaj',
+        'active': true,
+        'icon': 'handyman_outlined',
+      },
+      {
+        'id': 'tadilat',
+        'name': 'Tadilat',
+        'active': true,
+        'icon': 'construction_outlined',
+      },
+      {
+        'id': 'beyaz_esya',
+        'name': 'Beyaz Eşya',
+        'active': true,
+        'icon': 'kitchen_outlined',
+      },
+      {
+        'id': 'klima',
+        'name': 'Kombi ve Klima',
+        'active': true,
+        'icon': 'ac_unit_outlined',
+      },
+      {
+        'id': 'peyzaj',
+        'name': 'Peyzaj',
+        'active': true,
+        'icon': 'grass_outlined',
+      },
+      {
+        'id': 'door_window',
+        'name': 'Kapı / Pencere',
+        'active': true,
+        'icon': 'window_outlined',
+      },
     ];
   }
-
 
   Stream<List<Map<String, dynamic>>> getServiceTypes() {
     return getAllCategories();
@@ -2820,19 +3150,42 @@ class FirestoreService {
     if (snapshot.docs.isNotEmpty) return;
 
     final categories = [
-      "Temizlik", "Su Tesisatı", "Elektrik", "Boya/Badana", "Montaj",
-      "Tadilat", "Beyaz Eşya", "Kombi ve Klima", "Peyzaj", "Kapı / Pencere"
+      "Temizlik",
+      "Su Tesisatı",
+      "Elektrik",
+      "Boya/Badana",
+      "Montaj",
+      "Tadilat",
+      "Beyaz Eşya",
+      "Kombi ve Klima",
+      "Peyzaj",
+      "Kapı / Pencere",
     ];
 
     final subSkills = {
-      "Temizlik": ["Ev temizliği", "Ofis temizliği", "İnşaat sonrası", "Halı/Koltuk yıkama"],
-      "Su Tesisatı": ["Su kaçağı", "Tıkanıklık", "Kombi/Petek", "Doğalgaz tesisat"],
+      "Temizlik": [
+        "Ev temizliği",
+        "Ofis temizliği",
+        "İnşaat sonrası",
+        "Halı/Koltuk yıkama",
+      ],
+      "Su Tesisatı": [
+        "Su kaçağı",
+        "Tıkanıklık",
+        "Kombi/Petek",
+        "Doğalgaz tesisat",
+      ],
       "Elektrik": ["Kısa devre", "Sigorta/kaçak", "Aydınlatma", "Topraklama"],
       "Boya/Badana": ["Düz boya", "Alçı/Sıva", "Duvar kağıdı", "Saten"],
       "Montaj": ["Dolap/Kapı", "TV ünitesi", "Avize/Lamba", "Beyaz eşya"],
       "Tadilat": ["Banyo/WC", "Mutfak", "Zemin/Döşeme", "Çatı"],
       "Beyaz Eşya": ["Çamaşır", "Bulaşık", "Buzdolabı", "Fırın/Setüstü"],
-      "Kombi ve Klima": ["Montaj", "Sökme/Takma", "Gaz dolumu", "Bakım/Temizlik"],
+      "Kombi ve Klima": [
+        "Montaj",
+        "Sökme/Takma",
+        "Gaz dolumu",
+        "Bakım/Temizlik",
+      ],
       "Peyzaj": ["Çim biçme", "Budama", "Sulama sistemi", "Bahçe düzenleme"],
       "Kapı / Pencere": ["Onarım", "Değişim", "Montaj", "Aksesuar"],
     };
@@ -2849,10 +3202,7 @@ class FirestoreService {
         'unitPrice': 0,
         'extraPerRoom': 0,
         'layers': [
-          {
-            'name': 'Genel',
-            'details': skills
-          }
+          {'name': 'Genel', 'details': skills},
         ],
         'updatedAt': FieldValue.serverTimestamp(),
       };
@@ -2866,7 +3216,10 @@ class FirestoreService {
 
   Future<Map<String, dynamic>?> getDiscoveryForm(String categoryId) async {
     try {
-      final doc = await _firestore.collection('discovery_forms').doc(categoryId).get();
+      final doc = await _firestore
+          .collection('discovery_forms')
+          .doc(categoryId)
+          .get();
       if (doc.exists) {
         return doc.data();
       }
@@ -2875,7 +3228,6 @@ class FirestoreService {
       return null;
     }
   }
-
 
   Stream<List<Map<String, dynamic>>> getLegalDocs({String? category}) {
     Query<Map<String, dynamic>> query = _firestore.collection('legal_docs');
@@ -2890,7 +3242,6 @@ class FirestoreService {
     });
   }
 
-
   /// Offer write path (OfferService layer) — `offers/{offerId}`.
   ///
   /// [CLEANZA_CORE_SPEC.md](../../CLEANZA_CORE_SPEC.md) — Bölüm 4, Bölüm 10 (AT-04, AT-06, AT-09).
@@ -2901,10 +3252,16 @@ class FirestoreService {
     String? note,
   }) async {
     const offerPath = 'offers';
-    debugPrint('OFFER_CREATE_STARTED jobId=$jobId providerId=$providerId price=$price');
+    debugPrint(
+      'OFFER_CREATE_STARTED jobId=$jobId providerId=$providerId price=$price',
+    );
     debugPrint('OFFER_CREATE_PATH collection=$offerPath');
-    debugPrint('PROVIDER_TEST_OFFER_STARTED jobId=$jobId providerId=$providerId');
-    debugPrint('PROVIDER_OFFER_ELIGIBILITY_CHECK_STARTED jobId=$jobId providerId=$providerId');
+    debugPrint(
+      'PROVIDER_TEST_OFFER_STARTED jobId=$jobId providerId=$providerId',
+    );
+    debugPrint(
+      'PROVIDER_OFFER_ELIGIBILITY_CHECK_STARTED jobId=$jobId providerId=$providerId',
+    );
     try {
       final job = await getJobById(jobId, viewerUid: providerId);
       debugPrint('OFFER_CREATE_JOB_LOADED jobId=$jobId found=${job != null}');
@@ -2920,7 +3277,9 @@ class FirestoreService {
       }
 
       final provider = await getUser(providerId);
-      debugPrint('OFFER_CREATE_PROVIDER_LOADED providerId=$providerId found=${provider != null}');
+      debugPrint(
+        'OFFER_CREATE_PROVIDER_LOADED providerId=$providerId found=${provider != null}',
+      );
       if (provider == null) {
         throw Exception('Usta profili bulunamadı');
       }
@@ -2929,7 +3288,10 @@ class FirestoreService {
         throw Exception('Bu işlem için onaylı usta hesabı gerekir.');
       }
 
-      final eligibility = ProviderOfferEligibility.evaluate(provider: provider, job: job);
+      final eligibility = ProviderOfferEligibility.evaluate(
+        provider: provider,
+        job: job,
+      );
       debugPrint(
         'OFFER_CREATE_ELIGIBILITY_RESULT allowed=${eligibility.allowed} '
         'code=${eligibility.logCode}',
@@ -2947,7 +3309,9 @@ class FirestoreService {
           allowed: false,
           reason: eligibility.logCode ?? eligibility.userMessage,
         );
-        throw Exception(eligibility.userMessage ?? 'Bu iş için teklif veremezsiniz.');
+        throw Exception(
+          eligibility.userMessage ?? 'Bu iş için teklif veremezsiniz.',
+        );
       }
 
       final existingOffers = await _firestore
@@ -2972,7 +3336,8 @@ class FirestoreService {
         'jobId': jobId,
         'providerId': providerId,
         'customerId': customerId,
-        'providerName': provider.publicDisplayName ?? provider.displayName ?? 'Usta',
+        'providerName':
+            provider.publicDisplayName ?? provider.displayName ?? 'Usta',
         'providerEmail': provider.email,
         'price': pricing.providerAmount,
         'note': note,
@@ -2990,9 +3355,13 @@ class FirestoreService {
       debugPrint(
         'OFFER_CREATE_SUCCESS offerId=${offerRef.id} jobId=$jobId path=$offerPath/${offerRef.id}',
       );
-      debugPrint('PROVIDER_OFFER_CREATED offerId=${offerRef.id} jobId=$jobId providerId=$providerId');
+      debugPrint(
+        'PROVIDER_OFFER_CREATED offerId=${offerRef.id} jobId=$jobId providerId=$providerId',
+      );
       if (isProviderTest) {
-        debugPrint('PROVIDER_TEST_OFFER_CREATE_SUCCESS offerId=${offerRef.id} jobId=$jobId');
+        debugPrint(
+          'PROVIDER_TEST_OFFER_CREATE_SUCCESS offerId=${offerRef.id} jobId=$jobId',
+        );
       }
 
       final nextOfferCount = job.offerCount + 1;
@@ -3019,16 +3388,28 @@ class FirestoreService {
         offerId: offerRef.id,
       );
     } on FirebaseException catch (e) {
-      debugPrint('OFFER_CREATE_FAILED jobId=$jobId providerId=$providerId code=${e.code} message=${e.message}');
+      debugPrint(
+        'OFFER_CREATE_FAILED jobId=$jobId providerId=$providerId code=${e.code} message=${e.message}',
+      );
       if (e.code == 'permission-denied') {
-        debugPrint('PROVIDER_TEST_OFFER_FAILED jobId=$jobId providerId=$providerId reason=permission_denied');
-        throw Exception('Teklif gönderilemedi. Lütfen bilgileri kontrol edip tekrar deneyin.');
+        debugPrint(
+          'PROVIDER_TEST_OFFER_FAILED jobId=$jobId providerId=$providerId reason=permission_denied',
+        );
+        throw Exception(
+          'Teklif gönderilemedi. Lütfen bilgileri kontrol edip tekrar deneyin.',
+        );
       }
-      debugPrint('PROVIDER_TEST_OFFER_FAILED jobId=$jobId providerId=$providerId reason=${e.code}');
+      debugPrint(
+        'PROVIDER_TEST_OFFER_FAILED jobId=$jobId providerId=$providerId reason=${e.code}',
+      );
       rethrow;
     } catch (e) {
-      debugPrint('OFFER_CREATE_FAILED jobId=$jobId providerId=$providerId error=$e');
-      debugPrint('PROVIDER_TEST_OFFER_FAILED jobId=$jobId providerId=$providerId error=$e');
+      debugPrint(
+        'OFFER_CREATE_FAILED jobId=$jobId providerId=$providerId error=$e',
+      );
+      debugPrint(
+        'PROVIDER_TEST_OFFER_FAILED jobId=$jobId providerId=$providerId error=$e',
+      );
       if (e is Exception) rethrow;
       throw Exception('Teklif gönderilemedi: $e');
     }
@@ -3040,7 +3421,9 @@ class FirestoreService {
     required double newPrice,
     String? note,
   }) async {
-    debugPrint('PROVIDER_TEST_OFFER_UPDATE_STARTED offerId=$offerId providerId=$providerId');
+    debugPrint(
+      'PROVIDER_TEST_OFFER_UPDATE_STARTED offerId=$offerId providerId=$providerId',
+    );
     if (newPrice <= 0) {
       throw Exception('Geçerli bir fiyat giriniz');
     }
@@ -3092,11 +3475,15 @@ class FirestoreService {
         'pricing': pricing.toPublicOfferFields()['pricing'],
       });
       if (isProviderTest) {
-        debugPrint('PROVIDER_TEST_OFFER_UPDATE_SUCCESS offerId=$offerId jobId=$jobId');
+        debugPrint(
+          'PROVIDER_TEST_OFFER_UPDATE_SUCCESS offerId=$offerId jobId=$jobId',
+        );
       }
     } on FirebaseException catch (e) {
       if (isProviderTest) {
-        debugPrint('PROVIDER_TEST_OFFER_FAILED offerId=$offerId reason=${e.code}');
+        debugPrint(
+          'PROVIDER_TEST_OFFER_FAILED offerId=$offerId reason=${e.code}',
+        );
       }
       if (e.code == 'permission-denied') {
         throw Exception('Bu teklifi güncelleme yetkiniz yok');
@@ -3115,8 +3502,11 @@ class FirestoreService {
     required List<String> currentServiceIds,
     required List<String> requestedServiceIds,
   }) async {
-    if (requestedServiceIds.length > ProviderServiceLimits.maxServiceCategories) {
-      debugPrint('PROVIDER_SERVICE_LIMIT_ENFORCED providerId=$providerId count=${requestedServiceIds.length}');
+    if (requestedServiceIds.length >
+        ProviderServiceLimits.maxServiceCategories) {
+      debugPrint(
+        'PROVIDER_SERVICE_LIMIT_ENFORCED providerId=$providerId count=${requestedServiceIds.length}',
+      );
       throw Exception(ProviderServiceLimits.limitMessage);
     }
 
@@ -3128,7 +3518,9 @@ class FirestoreService {
       'status': 'pending',
       'createdAt': FieldValue.serverTimestamp(),
     });
-    debugPrint('PROVIDER_SERVICE_CHANGE_REQUEST_CREATED requestId=${ref.id} providerId=$providerId');
+    debugPrint(
+      'PROVIDER_SERVICE_CHANGE_REQUEST_CREATED requestId=${ref.id} providerId=$providerId',
+    );
     return ref.id;
   }
 
@@ -3161,7 +3553,9 @@ class FirestoreService {
   Stream<List<Map<String, dynamic>>> getJobOffers(String jobId) {
     const path = 'offers';
     debugPrint('CUSTOMER_OFFERS_LOAD_STARTED jobId=$jobId');
-    debugPrint('CUSTOMER_OFFERS_LOAD_PATH collection=$path where jobId==$jobId orderBy createdAt desc');
+    debugPrint(
+      'CUSTOMER_OFFERS_LOAD_PATH collection=$path where jobId==$jobId orderBy createdAt desc',
+    );
     return _firestore
         .collection(path)
         .where('jobId', isEqualTo: jobId)
@@ -3174,7 +3568,9 @@ class FirestoreService {
           final offers = snapshot.docs
               .map((doc) => {'id': doc.id, ...doc.data()})
               .toList();
-          debugPrint('CUSTOMER_OFFERS_LOAD_COUNT jobId=$jobId count=${offers.length}');
+          debugPrint(
+            'CUSTOMER_OFFERS_LOAD_COUNT jobId=$jobId count=${offers.length}',
+          );
           return offers;
         });
   }
@@ -3270,11 +3666,18 @@ class FirestoreService {
       throw Exception('Bu iş için durum güncelleme yetkiniz yok');
     }
 
-    final targetStatus = JobLifecycle.providerActionTargetStatus(job.firestoreStatus, job: job);
+    final targetStatus = JobLifecycle.providerActionTargetStatus(
+      job.firestoreStatus,
+      job: job,
+    );
     if (targetStatus == null) {
       throw Exception('Bu aşamada durum güncellenemez');
     }
-    if (!JobLifecycle.canTransition(job.firestoreStatus, targetStatus, job: job)) {
+    if (!JobLifecycle.canTransition(
+      job.firestoreStatus,
+      targetStatus,
+      job: job,
+    )) {
       throw Exception('Geçersiz durum geçişi');
     }
 
@@ -3302,7 +3705,9 @@ class FirestoreService {
       });
     }
 
-    if (targetStatus == JobStatusValue.providerOnTheWay && lat != null && lng != null) {
+    if (targetStatus == JobStatusValue.providerOnTheWay &&
+        lat != null &&
+        lng != null) {
       await updateJobProviderLocation(
         jobId: jobId,
         providerId: providerId,
@@ -3328,8 +3733,12 @@ class FirestoreService {
       throw Exception('OTP onayı bu aşamada yapılamaz');
     }
 
-    MockPaymentCompletionPolicy.log('JOB_COMPLETE_CLICKED jobId=$jobId via=confirmOtp');
-    MockPaymentCompletionPolicy.log('JOB_COMPLETE_PAYMENT_STATUS=${job.paymentStatus.name}');
+    MockPaymentCompletionPolicy.log(
+      'JOB_COMPLETE_CLICKED jobId=$jobId via=confirmOtp',
+    );
+    MockPaymentCompletionPolicy.log(
+      'JOB_COMPLETE_PAYMENT_STATUS=${job.paymentStatus.name}',
+    );
     MockPaymentCompletionPolicy.log(
       'JOB_COMPLETE_IS_MOCK_PAYMENT=${MockPaymentCompletionPolicy.isMockPaymentJob(job)}',
     );
@@ -3356,7 +3765,9 @@ class FirestoreService {
     if (providerId != null && providerId.trim().isNotEmpty) {
       await releaseProviderJobLock(providerId);
     }
-    MockPaymentCompletionPolicy.log('JOB_COMPLETE_SUCCESS jobId=$jobId mock=false');
+    MockPaymentCompletionPolicy.log(
+      'JOB_COMPLETE_SUCCESS jobId=$jobId mock=false',
+    );
   }
 
   /// Provider-driven OTP completion. The accepted provider enters the code the
@@ -3366,7 +3777,9 @@ class FirestoreService {
     required String jobId,
     required String otp,
   }) async {
-    MockPaymentCompletionPolicy.log('JOB_OTP_CONFIRM_CLICKED jobId=$jobId via=providerOtp');
+    MockPaymentCompletionPolicy.log(
+      'JOB_OTP_CONFIRM_CLICKED jobId=$jobId via=providerOtp',
+    );
     try {
       await FirebaseFunctions.instance.httpsCallable('confirmJobOtp').call({
         'jobId': jobId,
@@ -3382,7 +3795,9 @@ class FirestoreService {
   }
 
   Future<void> releaseProviderJobLock(String providerId) async {
-    MockPaymentCompletionPolicy.log('PROVIDER_LOCK_RELEASE_STARTED providerId=$providerId');
+    MockPaymentCompletionPolicy.log(
+      'PROVIDER_LOCK_RELEASE_STARTED providerId=$providerId',
+    );
     final payload = <String, dynamic>{
       'activeJobId': FieldValue.delete(),
       'isLockedByActiveJob': false,
@@ -3391,10 +3806,20 @@ class FirestoreService {
     };
     try {
       final batch = _firestore.batch();
-      batch.set(_firestore.collection('providers').doc(providerId), payload, SetOptions(merge: true));
-      batch.set(_firestore.collection('users').doc(providerId), payload, SetOptions(merge: true));
+      batch.set(
+        _firestore.collection('providers').doc(providerId),
+        payload,
+        SetOptions(merge: true),
+      );
+      batch.set(
+        _firestore.collection('users').doc(providerId),
+        payload,
+        SetOptions(merge: true),
+      );
       await batch.commit();
-      MockPaymentCompletionPolicy.log('PROVIDER_LOCK_RELEASE_SUCCESS providerId=$providerId');
+      MockPaymentCompletionPolicy.log(
+        'PROVIDER_LOCK_RELEASE_SUCCESS providerId=$providerId',
+      );
       debugPrint('PROVIDER_LOCK_RELEASED providerId=$providerId');
     } catch (error) {
       MockPaymentCompletionPolicy.log(
@@ -3403,7 +3828,6 @@ class FirestoreService {
       rethrow;
     }
   }
-
 
   Future<void> sendMessage({
     required String senderId,
@@ -3442,15 +3866,14 @@ class FirestoreService {
         };
       }
 
-      await _firestore.collection('chats').doc(chatId).set(
-        chatUpdate,
-        SetOptions(merge: true),
-      );
+      await _firestore
+          .collection('chats')
+          .doc(chatId)
+          .set(chatUpdate, SetOptions(merge: true));
     } catch (e) {
       throw Exception('Mesaj gönderilemedi: $e');
     }
   }
-
 
   Future<void> updateJobProviderLocation({
     required String jobId,
@@ -3475,7 +3898,9 @@ class FirestoreService {
   }
 
   Stream<Map<String, dynamic>?> watchJobProviderLocation(String jobId) {
-    return _firestore.collection('job_locations').doc(jobId).snapshots().map((doc) {
+    return _firestore.collection('job_locations').doc(jobId).snapshots().map((
+      doc,
+    ) {
       if (!doc.exists) return null;
       return doc.data();
     });
@@ -3510,8 +3935,10 @@ class FirestoreService {
               orElse: () => '',
             );
 
-            final participantNames = data['participantNames'] as Map<String, dynamic>? ?? {};
-            final otherUserName = participantNames[otherUserId] as String? ?? '';
+            final participantNames =
+                data['participantNames'] as Map<String, dynamic>? ?? {};
+            final otherUserName =
+                participantNames[otherUserId] as String? ?? '';
 
             return {
               'id': doc.id,
@@ -3553,7 +3980,6 @@ class FirestoreService {
         .snapshots()
         .map((snapshot) => snapshot.docs.length);
   }
-
 
   Future<void> createReview(ReviewModel review) async {
     try {
@@ -3611,20 +4037,18 @@ class FirestoreService {
     }
   }
 
-
   Stream<List<Map<String, dynamic>>> getProviderPortfolio(String providerId) {
     return _firestore
         .collection('portfolios')
         .where('providerId', isEqualTo: providerId)
         .orderBy('createdAt', descending: true)
         .snapshots()
-        .map((snapshot) => snapshot.docs.map((doc) {
-              final data = doc.data();
-              return {
-                'id': doc.id,
-                ...data,
-              };
-            }).toList());
+        .map(
+          (snapshot) => snapshot.docs.map((doc) {
+            final data = doc.data();
+            return {'id': doc.id, ...data};
+          }).toList(),
+        );
   }
 
   Future<String> addPortfolioItem({
@@ -3657,7 +4081,6 @@ class FirestoreService {
     }
   }
 
-
   Future<String> createWithdrawalRequest({
     required String providerId,
     required double amount,
@@ -3679,19 +4102,20 @@ class FirestoreService {
     }
   }
 
-  Stream<List<Map<String, dynamic>>> getProviderWithdrawalRequests(String providerId) {
+  Stream<List<Map<String, dynamic>>> getProviderWithdrawalRequests(
+    String providerId,
+  ) {
     return _firestore
         .collection('withdrawal_requests')
         .where('providerId', isEqualTo: providerId)
         .orderBy('createdAt', descending: true)
         .snapshots()
-        .map((snapshot) => snapshot.docs.map((doc) {
-              final data = doc.data();
-              return {
-                'id': doc.id,
-                ...data,
-              };
-            }).toList());
+        .map(
+          (snapshot) => snapshot.docs.map((doc) {
+            final data = doc.data();
+            return {'id': doc.id, ...data};
+          }).toList(),
+        );
   }
 
   Future<double> getProviderWithdrawableBalance(String providerId) async {
@@ -3704,7 +4128,8 @@ class FirestoreService {
 
       double totalEarnings = 0;
       for (var doc in completedJobs.docs) {
-        final agreedPrice = (doc.data()['agreedPrice'] as num?)?.toDouble() ?? 0;
+        final agreedPrice =
+            (doc.data()['agreedPrice'] as num?)?.toDouble() ?? 0;
         totalEarnings += agreedPrice;
       }
 
@@ -3740,7 +4165,6 @@ class FirestoreService {
     }
   }
 
-
   Future<String> uploadImage({
     required File file,
     required String path,
@@ -3771,7 +4195,8 @@ class FirestoreService {
   }) async {
     List<String> urls = [];
     for (int i = 0; i < files.length; i++) {
-      final fileName = 'job_${jobId}_${i}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final fileName =
+          'job_${jobId}_${i}_${DateTime.now().millisecondsSinceEpoch}.jpg';
       final url = await uploadImage(
         file: files[i],
         path: 'jobs/$jobId/$fileName',

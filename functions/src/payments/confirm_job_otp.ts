@@ -89,6 +89,15 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
   }
 
   const status = String(job.status ?? '').trim();
+
+  // Idempotent: already closed → deny duplicate completion (Law 17).
+  if (status === 'completed' || job.completedAt != null) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Bu iş zaten tamamlandı',
+    );
+  }
+
   if (status !== 'otp_pending') {
     throw new HttpsError(
       'failed-precondition',
@@ -98,17 +107,25 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
 
   const workflow = (job.workflow as Record<string, unknown> | undefined) ?? {};
   const storedOtp = String(workflow.testOtp ?? '').trim();
-  const acceptedCodes = new Set<string>([FIXED_TEST_OTP]);
+  const mock = isMockPaymentJob(job);
+  const strictSuperTest =
+    job.isTestData === true &&
+    String(job.testRunId ?? '').trim().length > 0 &&
+    mock;
+
+  // FIXED_TEST_OTP is Super Test / mock only — never production (Law 11 + 17).
+  const acceptedCodes = new Set<string>();
   if (storedOtp) {
     acceptedCodes.add(storedOtp);
   }
+  if (strictSuperTest) {
+    acceptedCodes.add(FIXED_TEST_OTP);
+  }
 
-  if (!acceptedCodes.has(otp)) {
+  if (acceptedCodes.size === 0 || !acceptedCodes.has(otp)) {
     console.log('CONFIRM_JOB_OTP_WRONG', { jobId, providerId });
     throw new HttpsError('invalid-argument', 'Onay kodu hatalı.');
   }
-
-  const mock = isMockPaymentJob(job);
   const ts = adminFieldValue().serverTimestamp();
 
   const jobPayload: Record<string, unknown> = {

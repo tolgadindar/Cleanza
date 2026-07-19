@@ -1,0 +1,27 @@
+{
+  "superTestUidSet": true,
+  "jobsAfter": {
+    "scanned": 110,
+    "safe": 0,
+    "blocked": 110,
+    "deleted": 0
+  },
+  "summaryAfter": {
+    "scannedTotal": 587,
+    "safeTotal": 1,
+    "blockedTotal": 586,
+    "deletedTotal": 0,
+    "storageObjectsRemoved": 0,
+    "pointersCleared": 0
+  },
+  "identityAfter": {
+    "authUsers": 51,
+    "userProfiles": 47,
+    "providerDocs": 3,
+    "staffDocs": 2,
+    "adminDocs": 1,
+    "legalTemplates": 26
+  },
+  "freshRunPresent": true,
+  "uidPresent": true
+}

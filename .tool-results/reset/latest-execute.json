@@ -1,0 +1,434 @@
+{
+  "ok": true,
+  "dryRun": false,
+  "idempotencyKey": "a629716c-f0ef-4b0b-902f-0617b0b702af",
+  "auditId": "qmIGnrdo6j6CW2Rike7U",
+  "summary": {
+    "scannedTotal": 910,
+    "safeTotal": 324,
+    "blockedTotal": 586,
+    "deletedTotal": 324,
+    "storageObjectsRemoved": 0,
+    "pointersCleared": 1
+  },
+  "collections": {
+    "jobs": {
+      "scanned": 128,
+      "safe": 18,
+      "blocked": 110,
+      "deleted": 18
+    },
+    "offers": {
+      "scanned": 54,
+      "safe": 0,
+      "blocked": 54,
+      "deleted": 0
+    },
+    "payments": {
+      "scanned": 0,
+      "safe": 0,
+      "blocked": 0,
+      "deleted": 0
+    },
+    "notifications": {
+      "scanned": 268,
+      "safe": 33,
+      "blocked": 235,
+      "deleted": 33
+    },
+    "notification_reminders": {
+      "scanned": 177,
+      "safe": 9,
+      "blocked": 168,
+      "deleted": 9
+    },
+    "tasks": {
+      "scanned": 0,
+      "safe": 0,
+      "blocked": 0,
+      "deleted": 0
+    },
+    "testRuns": {
+      "scanned": 1,
+      "safe": 1,
+      "blocked": 0,
+      "deleted": 1
+    },
+    "accountingEntries": {
+      "scanned": 0,
+      "safe": 0,
+      "blocked": 0,
+      "deleted": 0
+    },
+    "auditLogs": {
+      "scanned": 0,
+      "safe": 0,
+      "blocked": 0,
+      "deleted": 0
+    },
+    "teamProjectPackages": {
+      "scanned": 0,
+      "safe": 0,
+      "blocked": 0,
+      "deleted": 0
+    },
+    "teamProjectOffers": {
+      "scanned": 0,
+      "safe": 0,
+      "blocked": 0,
+      "deleted": 0
+    },
+    "teamProjectIssues": {
+      "scanned": 0,
+      "safe": 0,
+      "blocked": 0,
+      "deleted": 0
+    },
+    "teamProjectRatings": {
+      "scanned": 0,
+      "safe": 0,
+      "blocked": 0,
+      "deleted": 0
+    },
+    "teamInvitations": {
+      "scanned": 0,
+      "safe": 0,
+      "blocked": 0,
+      "deleted": 0
+    },
+    "teamProjects": {
+      "scanned": 0,
+      "safe": 0,
+      "blocked": 0,
+      "deleted": 0
+    },
+    "job_task_logs": {
+      "scanned": 2,
+      "safe": 1,
+      "blocked": 1,
+      "deleted": 1
+    },
+    "job_locations": {
+      "scanned": 1,
+      "safe": 1,
+      "blocked": 0,
+      "deleted": 1
+    },
+    "messages": {
+      "scanned": 12,
+      "safe": 0,
+      "blocked": 12,
+      "deleted": 0
+    },
+    "chats": {
+      "scanned": 4,
+      "safe": 0,
+      "blocked": 4,
+      "deleted": 0
+    },
+    "reviews": {
+      "scanned": 0,
+      "safe": 0,
+      "blocked": 0,
+      "deleted": 0
+    },
+    "legalDocumentInstances": {
+      "scanned": 40,
+      "safe": 40,
+      "blocked": 0,
+      "deleted": 40
+    },
+    "legalAcceptances": {
+      "scanned": 40,
+      "safe": 40,
+      "blocked": 0,
+      "deleted": 40
+    },
+    "legalAuditEvents": {
+      "scanned": 166,
+      "safe": 164,
+      "blocked": 2,
+      "deleted": 164
+    },
+    "contractChangeOrders": {
+      "scanned": 0,
+      "safe": 0,
+      "blocked": 0,
+      "deleted": 0
+    },
+    "legalDisputeCases": {
+      "scanned": 0,
+      "safe": 0,
+      "blocked": 0,
+      "deleted": 0
+    },
+    "protectedPendingActions": {
+      "scanned": 17,
+      "safe": 17,
+      "blocked": 0,
+      "deleted": 17
+    },
+    "projectExecutionModelChangeRequests": {
+      "scanned": 0,
+      "safe": 0,
+      "blocked": 0,
+      "deleted": 0
+    }
+  },
+  "preservedIdentity": {
+    "authUsers": 51,
+    "userProfiles": 47,
+    "providerDocs": 3,
+    "staffDocs": 2,
+    "adminDocs": 1,
+    "legalTemplates": 26
+  },
+  "blockedSamples": [
+    {
+      "path": "jobs/062jQRAmb0KmVZvL5WhZ",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/08ARJqUy5SP0TblKx0tV",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/0Ui6Ij6i2l9AQ6cYAal8",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/0opKHN8B62z0yzDHalDt",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/153LUqJlZQGl2e6MZk8A",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/15n7IyOH7HXTUDTl4VaY",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/1kOPxoQebDvNFXeogPw3",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/32VFA5hhhnQesqM9lAx9",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/38L8KBCuoAQPzZ7Xd7AQ",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/4PIjfzuOs03TIPt31SiO",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/4XYJVqvrqNyKf2eiFuLk",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/5nzjE1CavSy0q9Nrdosb",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/64dc1G96qRv83RDMWjFy",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/7Fg6Dw11bPhB5CRBRNIk",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/7mm6Ow9w5oNOE6vQKJM5",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/87dkVgXI3cGAT7ngkeZQ",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/8HT0WRACTglxWPtBfzC6",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/8M6wMYjZrG9N9YzU4tO4",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/8VtyJOu8S3WaMNXwhkXv",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/98FUMj7d3a6HKmj8tZFL",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/9JzJu9wfC0to4brKiBzE",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/9eNUTW6pIgpwe2TnO9NS",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/A5iUKPqGNy9TlIDcqYeC",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/AexxKeNHbbjVAmjBx6ED",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/BGl5BL9BdZchpgVR8JOZ",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/BlIASbA5CgAE4M4kXBx5",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/CHa3u3NefYkFxLnvMbL6",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/CVKKkD9KJY8t7uXraYZI",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/E9KdDDlwNFMqA6hS1EnT",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/ET84SjwyfqVzFjcO82Ry",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/G2eXuSH4muszXOFKGYjJ",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/Gc0UFqXtFnagAUJ3OFQo",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/Gym8wfVVUiNQgDSrueiy",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/Hsnkl04ojp8DDh4guRXV",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/HymKeecYI5dEl0lsEQM8",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/I2VkwY8vhxDYzntjSUDo",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/IrZvdswO95tqhowDkSU5",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/JAk8sz3rjqmnUiklql54",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/JjwEpNqJmp7Ujzbm3EVN",
+      "reason": "unclassified"
+    },
+    {
+      "path": "jobs/KLW6M24f10Z84avBn7ZR",
+      "reason": "unclassified"
+    }
+  ],
+  "deletedSamples": [
+    "jobs/0W7LBezrwlkwpK5uwqWj",
+    "jobs/1T67OtsDxpJCFCiwM8Xt",
+    "jobs/6kKvWviC5J0dckyIiICH",
+    "jobs/6olrTSvQcoeMzB5U3LCx",
+    "jobs/9U47z8Xl4QTmVJFU3j5A",
+    "jobs/9VmLiKjXnPSlAmjgY3Vt",
+    "jobs/GTxZ8NvsqQkHWiabVpQW",
+    "jobs/RZPgayQSMYnNBOoJAmkC",
+    "jobs/RljMlctqBNxFlWIzALGw",
+    "jobs/bW6OLXx4Y4syeINoZoil",
+    "jobs/buJ0KQfbqvsAI94it3a8",
+    "jobs/loNb7dHqqfa9VdTEAKgr",
+    "jobs/nLGP3q8haShCsFI6aOCB",
+    "jobs/oQYovLeG3AZQY9NUgCJu",
+    "jobs/t6GJrvdwVQVF7dNElI3s",
+    "jobs/wEc920NwF7PJKEYepyVP",
+    "jobs/weG5h5RwQgwvP522xMPF",
+    "jobs/zyvVcxCqzdLlOpqw3lVR",
+    "notifications/4gKsr9RCeZ51S6fCxr1t",
+    "notifications/5IkU1V5Uf6S9MVHMt8q7",
+    "notifications/7fIW3Pai5rLNkFg4h30n",
+    "notifications/83thUYAKk7Qg9zmEcZSG",
+    "notifications/Asw3NIrnwSEicQHzGdNI",
+    "notifications/C8pd3UPqTloOyeSeONYX",
+    "notifications/CfvxTmfiDuNxxFlPhdTz",
+    "notifications/DhQpIIbDFw9gUWFRuESi",
+    "notifications/GvAf50zM4JnM40a5N5bE",
+    "notifications/H1EiFT6SInTd7A4noMhx",
+    "notifications/LDDnpOJkxyybw4wNP4Pc",
+    "notifications/LcpHEoNfL7GnYwqXN4W7",
+    "notifications/MAYOke47tBYrLDTYHScz",
+    "notifications/MMrQDEGLo7PiYI1JbvPk",
+    "notifications/NzHEWq80WZQjFOq1mmfG",
+    "notifications/P3addIl1da39N18ZbBlc",
+    "notifications/RgI7VRCjLG5isxCnuEhl",
+    "notifications/TQlLG0iin0MSy7BxuZCE",
+    "notifications/VjOazWgiUbXWSvNXZRiLdr8gZIG2_offerReceived_ZZOhRWLo1xGfC5SDHUGp",
+    "notifications/VjOazWgiUbXWSvNXZRiLdr8gZIG2_offerReceived_uz6ktm5w9c2yis7bpgeq",
+    "notifications/VjOazWgiUbXWSvNXZRiLdr8gZIG2_offerReceived_waPtdUbiDJTmdrNk3SxB",
+    "notifications/dLKbI61R0RfOJGT67H31",
+    "notifications/gjdSljo7OIN5pLya4ecf",
+    "notifications/iR0RQuB5XV4DBA0AL84G",
+    "notifications/jFARnbz2xDCPcjMUhD9q",
+    "notifications/l1I76n3ARv42eRBMsczL",
+    "notifications/lJ9LsURXose9T5kVyMWi",
+    "notifications/nJkI55NywKztA5n6Xu1H",
+    "notifications/qdqa1Ogbr5iacx4cAnEI",
+    "notifications/tOGezsTZPJmd3dEzk9SD",
+    "notifications/tX8ZlGEZl0x0trOv1BsQ",
+    "notifications/tqu4NZNN1Wyo9n0gmx56",
+    "notifications/xNqE3VTTh8LCwPsZ58m8",
+    "notification_reminders/760rHohGIebOXyICqpr6",
+    "notification_reminders/FXm6tUN3jun94SiiUil1",
+    "notification_reminders/GN2Yn7qkQerXiPCLJ22c",
+    "notification_reminders/HGZE4WFayzzk5I4n3evL",
+    "notification_reminders/NfrLVT49piIBUJ7z8ARo",
+    "notification_reminders/YFu5Yh2A1mruxpgyUC08",
+    "notification_reminders/jUU8Jqyd6xcrpH92yQ3x",
+    "notification_reminders/wLgY5YtyNM7cNTxSqz6E",
+    "notification_reminders/wYMwZrImutizMziLYVlN",
+    "testRuns/IKXdAjHJf0a5xaUwNQ1P",
+    "job_task_logs/JA8ZeHtHfk1qGRy8ISzX",
+    "job_locations/rjC1ogiCNS1J9VSZCpZ6",
+    "legalDocumentInstances/ldi_06bc72bd62f914855b42ba88",
+    "legalDocumentInstances/ldi_082133c6f02f84e9f6ee3bd7",
+    "legalDocumentInstances/ldi_087f303086fe7595656c5684",
+    "legalDocumentInstances/ldi_220f7309f40944479ffb7298",
+    "legalDocumentInstances/ldi_22262966010478872a11c3d7",
+    "legalDocumentInstances/ldi_265a404d51ceb02ece1d",
+    "legalDocumentInstances/ldi_2a910110430123b23879",
+    "legalDocumentInstances/ldi_317b470de06c6fa006ff0033",
+    "legalDocumentInstances/ldi_32bf393bfc3cccaf470ee91b",
+    "legalDocumentInstances/ldi_3ca159c40848b56009a4b613",
+    "legalDocumentInstances/ldi_4bf58c8259597a1f5b545d6c",
+    "legalDocumentInstances/ldi_594bb2e74d67107944f637a4",
+    "legalDocumentInstances/ldi_5b2cb2cd256fad10c500d01d",
+    "legalDocumentInstances/ldi_64a071b51614181f51dd04aa",
+    "legalDocumentInstances/ldi_68bcf8e31fb01eadc77d",
+    "legalDocumentInstances/ldi_692a2bb2211c05fbaef1",
+    "legalDocumentInstances/ldi_712b101b58fb6f4a9246"
+  ],
+  "storageObjectsRemoved": 0,
+  "pointersCleared": 1,
+  "freshSuperTestRunId": "A0UcGSAqdCS9a6Ot7Xvx",
+  "rootCauseNote": "Prior cleanupSuperTestData used limit(800) marker scans, skipped teamProjects without isTestData, omitted payments/legal/private/job children cascades, and UI rehydrated via SuperTestSession + customerId job streams."
+}

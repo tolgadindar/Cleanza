@@ -38,6 +38,7 @@ exports.handleCreateCustomerJobRequest = handleCreateCustomerJobRequest;
 const https_1 = require("firebase-functions/v2/https");
 const admin = __importStar(require("firebase-admin"));
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
 const discovery_rules_1 = require("./discovery_rules");
 const job_create_errors_1 = require("./job_create_errors");
 const job_private_data_1 = require("./job_private_data");
@@ -242,6 +243,64 @@ async function handleCreateCustomerJobRequest(request) {
             ...ctx,
         });
     }
+    const inputIsTestData = input.isTestData === true;
+    const userIsSuperTest = user.isTestAccount === true && user.isSuperTestAccount === true;
+    const isTestData = inputIsTestData || userIsSuperTest;
+    const inputTestRunId = String(input.testRunId ?? '').trim();
+    const activeRunId = String(user.activeSuperTestRunId ?? '').trim();
+    const actorKey = String(input.actorKey ?? '').trim();
+    if (isTestData) {
+        if (user.isTestAccount !== true || user.isSuperTestAccount !== true) {
+            (0, job_create_errors_1.throwJobCreateError)('failed-precondition', {
+                reasonCode: 'super_test_boundary',
+                message: 'Bu işlem yalnızca Super Test hesabı ile yapılabilir.',
+            });
+        }
+        if (!activeRunId) {
+            console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', 'super_test_run_missing', {
+                hasInputRun: Boolean(inputTestRunId),
+            });
+            (0, job_create_errors_1.throwJobCreateError)('failed-precondition', {
+                reasonCode: 'super_test_run_missing',
+                message: 'Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.',
+                debug: {
+                    submittedPresent: Boolean(inputTestRunId),
+                    activePresent: false,
+                },
+            });
+        }
+        if (!inputTestRunId || inputTestRunId !== activeRunId) {
+            console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', 'super_test_run_mismatch', {
+                submittedPresent: Boolean(inputTestRunId),
+                activePresent: Boolean(activeRunId),
+                match: false,
+            });
+            (0, job_create_errors_1.throwJobCreateError)('failed-precondition', {
+                reasonCode: 'super_test_run_mismatch',
+                message: 'Aktif test oturumu güncellendi. Bilgileriniz korundu; lütfen tekrar deneyin.',
+                debug: {
+                    submittedPresent: Boolean(inputTestRunId),
+                    activePresent: Boolean(activeRunId),
+                    match: false,
+                },
+            });
+        }
+        if (actorKey && actorKey !== 'supertest:customer') {
+            (0, job_create_errors_1.throwJobCreateError)('failed-precondition', {
+                reasonCode: 'super_test_actor_mismatch',
+                message: 'Bu işlem için müşteri test rolü gerekli.',
+            });
+        }
+    }
+    await (0, legal_acceptance_assert_1.assertLegalRequirements)({
+        uid,
+        actionKey: legal_acceptance_assert_1.LegalProtectedAction.customerRequestSubmit,
+        isTestData,
+        scope: {
+            categoryId: ctx.categoryId || undefined,
+            serviceId: ctx.serviceId || (0, discovery_rules_1.deriveServiceId)(ctx.serviceName) || undefined,
+        },
+    });
     const city = ctx.city;
     const district = ctx.district;
     const neighborhood = ctx.neighborhood || district;
@@ -330,8 +389,15 @@ async function handleCreateCustomerJobRequest(request) {
     const customerPhone = phoneVerified
         ? String(input.customerPhone ?? user.phoneNumber ?? user.phoneNumberE164 ?? '').trim()
         : '';
-    const discoveryStatus = requiresDiscovery ? 'discovery_required' : 'open';
-    const initialStatus = phoneVerified ? discoveryStatus : 'pending_phone_verification';
+    // Canonical open discovery parent status (selectDiscoveryOperator +
+    // DiscoveryOpenRequestHelper). Legacy alias discovery_required is not used
+    // for new creates — it blocked operator selection on live Phase 03 runs.
+    const discoveryStatus = requiresDiscovery
+        ? 'discovery_request_open'
+        : 'open';
+    const initialStatus = phoneVerified
+        ? discoveryStatus
+        : 'pending_phone_verification';
     const offerStatus = requiresDiscovery ? 'locked_until_discovery' : 'waiting_offers';
     const categoryLabel = categoryName || categoryId;
     const FieldValue = (0, admin_sdk_1.adminFieldValue)();
@@ -361,6 +427,7 @@ async function handleCreateCustomerJobRequest(request) {
         discoveryRequired: requiresDiscovery,
         discoveryReportCompleted: false,
         visibleToDiscoveryProviders: requiresDiscovery,
+        visibleToDiscoveryOperators: requiresDiscovery,
         visibleToNormalProviders: !requiresDiscovery,
         addressLocked: true,
         fullAddressHidden: true,
@@ -383,7 +450,7 @@ async function handleCreateCustomerJobRequest(request) {
         ...pickIntakeFields(input),
     };
     if (requiresDiscovery) {
-        payload.discoveryStatus = 'pending';
+        payload.discoveryStatus = 'waiting_operator_requests';
     }
     if (customerEmail)
         payload.customerEmail = customerEmail;
@@ -393,6 +460,11 @@ async function handleCreateCustomerJobRequest(request) {
         payload.isTestAccount = true;
         if ((0, text_normalize_1.hasText)(user.createdFor))
             payload.createdFor = user.createdFor;
+    }
+    if (isTestData) {
+        payload.isTestData = true;
+        payload.testRunId = inputTestRunId;
+        payload.customerActorKey = 'supertest:customer';
     }
     const scheduledDateRaw = input.scheduledDate;
     if (scheduledDateRaw != null && String(scheduledDateRaw).trim().length > 0) {
@@ -408,6 +480,21 @@ async function handleCreateCustomerJobRequest(request) {
     const jobRef = (0, admin_sdk_1.adminFirestore)().collection('jobs').doc(jobId);
     const existing = await jobRef.get();
     if (existing.exists) {
+        const existingData = existing.data();
+        if (String(existingData?.customerId ?? '') === uid) {
+            console.log('JOB_DOC_CREATE_IDEMPOTENT_REUSE', { jobId, uid });
+            return {
+                success: true,
+                jobId,
+                status: String(existingData?.status ?? initialStatus),
+                offerStatus: String(existingData?.offerStatus ?? offerStatus),
+                requiresDiscovery: existingData?.requiresDiscovery === true || requiresDiscovery,
+                needsPhoneVerification: !phoneVerified,
+                matchedProviderCount: availability.matchedProviderCount,
+                reasonCode: 'available',
+                reused: true,
+            };
+        }
         (0, job_create_errors_1.throwJobCreateError)('already-exists', {
             reasonCode: 'job_create_failed',
             message: 'İş talebi oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.',
@@ -416,13 +503,24 @@ async function handleCreateCustomerJobRequest(request) {
         });
     }
     console.log('JOB_DOC_CREATE_STARTED', { jobId });
+    const userRef = (0, admin_sdk_1.adminFirestore)().collection('users').doc(uid);
+    const FieldValueForUser = (0, admin_sdk_1.adminFieldValue)();
+    const flowType = requiresDiscovery ? 'discovery_request' : 'normal_job';
     try {
-        await jobRef.set(publicPayload);
-        await jobRef.collection('private').doc('customer').set({
+        const batch = (0, admin_sdk_1.adminFirestore)().batch();
+        batch.set(jobRef, publicPayload);
+        batch.set(jobRef.collection('private').doc('customer'), {
             ...privatePayload,
             userId: uid,
-            updatedAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValueForUser.serverTimestamp(),
         });
+        batch.set(userRef, {
+            hasActiveCustomerFlow: true,
+            activeCustomerJobId: jobId,
+            activeCustomerFlowType: flowType,
+            updatedAt: FieldValueForUser.serverTimestamp(),
+        }, { merge: true });
+        await batch.commit();
     }
     catch (error) {
         console.error('JOB_DOC_CREATE_FAILED', { jobId, error });

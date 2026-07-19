@@ -1,21 +1,34 @@
 import '../../core/payment/mock_payment_completion_policy.dart';
 import '../../models/job_card.dart';
+import '../orchestration/current_action_resolver.dart';
+import '../orchestration/current_action_result.dart';
 import 'discovery_flow_constants.dart';
 import 'job_status_mapper.dart';
 
-/// Customer-facing actions surfaced on job detail and waiting screens.
+/// Customer-facing **secondary** utilities (cancel / complaint / close).
+///
+/// Primary business CTAs are owned exclusively by [CurrentActionResolver].
+/// This policy must not independently select the current primary action.
 enum JobCustomerAction {
   cancelRequest,
   requestCancelReview,
   createComplaint,
   closeJob,
+
+  /// Compatibility only — primary path is [CurrentActionResolver].
   completeJob,
+
+  /// Compatibility only — primary path is [CurrentActionResolver].
   confirmOtp,
+
+  /// Compatibility only — primary path is [CurrentActionResolver].
   viewOffers,
   goToDetail,
 }
 
-/// Central rules for which job actions are visible and allowed.
+/// Compatibility adapter for secondary customer utilities.
+///
+/// Primary workflow authority: [CurrentActionResolver] via [primaryDirective].
 class JobActionPolicy {
   JobActionPolicy._();
 
@@ -63,6 +76,29 @@ class JobActionPolicy {
   static const lateStagePolicyTitle = 'İptal politikası';
   static const lateStagePolicyBody =
       'Ödeme sonrası veya aktif işlerde iptal talebi oluşturulur; iade incelemesi gerekebilir.';
+
+  /// Canonical primary directive — never invent a parallel primary here.
+  static CurrentActionResult primaryDirective(
+    JobCard job, {
+    String actorKey = 'supertest:customer',
+    String workspace = 'customer',
+    String? authenticatedUid,
+    bool legalSatisfied = true,
+  }) {
+    return CurrentActionResolver.fromJob(
+      job,
+      base: CurrentActionResolveContext(
+        actorKey: actorKey,
+        workspace: workspace,
+        authenticatedUid: authenticatedUid ?? job.customerId,
+        subjectType: 'job',
+        subjectId: job.id,
+        legalSatisfied: legalSatisfied,
+        isTestData: job.isTestData == true,
+        testRunId: job.testRunId,
+      ),
+    );
+  }
 
   static String label(JobCustomerAction action, {JobCard? job}) {
     switch (action) {
@@ -152,10 +188,12 @@ class JobActionPolicy {
         status == JobStatusValue.projectCompleted;
   }
 
+  /// Offers visibility is informational; primary CTA comes from the resolver.
   static bool canViewOffers(JobCard job) {
-    final status = resolveStatus(job);
-    return JobStatusValue.openForOffers.contains(status) ||
-        status == JobStatusValue.offerReceived;
+    final primary = primaryDirective(job);
+    return primary.currentPrimaryActionKey == CurrentActionKeys.reviewOffers ||
+        JobStatusValue.openForOffers.contains(resolveStatus(job)) ||
+        resolveStatus(job) == JobStatusValue.offerReceived;
   }
 
   static bool canPerform(JobCard job, JobCustomerAction action) {
@@ -169,11 +207,10 @@ class JobActionPolicy {
       case JobCustomerAction.closeJob:
         return canCloseJob(job);
       case JobCustomerAction.completeJob:
-        return canCompleteJob(job);
       case JobCustomerAction.confirmOtp:
-        return false;
       case JobCustomerAction.viewOffers:
-        return canViewOffers(job);
+        // Primary path owned by resolver — adapters must not auto-enable.
+        return false;
       case JobCustomerAction.goToDetail:
         return true;
     }
@@ -188,6 +225,7 @@ class JobActionPolicy {
         action == JobCustomerAction.requestCancelReview;
   }
 
+  /// Secondary utilities only — never primary business workflow actions.
   static List<JobCustomerAction> visibleActions(
     JobCard job, {
     bool compact = false,
@@ -196,12 +234,9 @@ class JobActionPolicy {
     final actions = <JobCustomerAction>[];
 
     if (isAwaitingProviderOtp(job)) {
-      // Provider drives OTP completion; customer only waits (banner in UI).
+      // Provider drives OTP; customer waits (banner). Primary via resolver.
     } else if (status == JobStatusValue.completed ||
         status == JobStatusValue.projectCompleted) {
-      if (job.paymentStage == PaymentStage.releaseable) {
-        actions.add(JobCustomerAction.completeJob);
-      }
       if (canCreateComplaint(job)) {
         actions.add(JobCustomerAction.createComplaint);
       }
@@ -211,9 +246,6 @@ class JobActionPolicy {
         status == JobStatusValue.expired) {
       actions.add(JobCustomerAction.closeJob);
     } else {
-      if (canViewOffers(job) && !compact) {
-        actions.add(JobCustomerAction.viewOffers);
-      }
       if (canCustomerCancel(job)) {
         actions.add(JobCustomerAction.cancelRequest);
       } else if (canCustomerRequestCancelReview(job)) {

@@ -1,0 +1,85 @@
+{
+  "scenario": 6,
+  "base": "http://127.0.0.1:5001",
+  "result": "PASS",
+  "runBefore": "SET",
+  "personas": [
+    {
+      "name": "customer",
+      "switched": true,
+      "via": "ui",
+      "workspaceHint": null,
+      "matchedExpect": true,
+      "hasPaymentCta": false,
+      "hasYolaCik": false
+    },
+    {
+      "name": "provider",
+      "switched": true,
+      "via": "ui",
+      "workspaceHint": null,
+      "matchedExpect": true,
+      "hasPaymentCta": false,
+      "hasYolaCik": false
+    },
+    {
+      "name": "discovery_operator",
+      "switched": true,
+      "via": "ui",
+      "workspaceHint": null,
+      "matchedExpect": true,
+      "hasPaymentCta": false,
+      "hasYolaCik": false
+    },
+    {
+      "name": "team_leader",
+      "switched": true,
+      "via": "ui",
+      "workspaceHint": null,
+      "matchedExpect": true,
+      "hasPaymentCta": false,
+      "hasYolaCik": false
+    },
+    {
+      "name": "team_member",
+      "switched": true,
+      "via": "ui",
+      "workspaceHint": null,
+      "matchedExpect": true,
+      "hasPaymentCta": false,
+      "hasYolaCik": false
+    },
+    {
+      "name": "corporate_requester",
+      "switched": true,
+      "via": "ui",
+      "workspaceHint": null,
+      "matchedExpect": true,
+      "hasPaymentCta": false,
+      "hasYolaCik": false
+    }
+  ],
+  "personaLeaks": 0,
+  "staleCta": 0,
+  "duplicateRun": false,
+  "screenshots": [
+    "s06-01-start.png",
+    "s06-customer.png",
+    "s06-provider.png",
+    "s06-discovery_operator.png",
+    "s06-team_leader.png",
+    "s06-team_member.png",
+    "s06-corporate_requester.png",
+    "s06-back-customer.png"
+  ],
+  "notes": [
+    "customer:ok:ui",
+    "provider:ok:ui",
+    "discovery_operator:ok:ui",
+    "team_leader:ok:ui",
+    "team_member:ok:ui",
+    "corporate_requester:ok:ui"
+  ],
+  "runAfter": "SET",
+  "writtenAt": "2026-07-19T04:12:53.131Z"
+}

@@ -235,7 +235,7 @@ class _ContractReviewScreenState extends State<ContractReviewScreen> {
                 backgroundColor: AppTheme.accentMustard,
                 foregroundColor: AppTheme.backgroundOlive,
               ),
-              child: const Text('Onayla ve İşleme Devam Et'),
+              child: const Text('Sözleşmeleri Kabul Et'),
             ),
             const SizedBox(height: 8),
             OutlinedButton(

@@ -5,6 +5,7 @@ const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const panel_admin_auth_1 = require("../test_accounts/panel_admin_auth");
 const notification_engine_1 = require("../notifications/notification_engine");
+const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 function parseTruthy(value) {
     if (value === true)
@@ -71,34 +72,121 @@ exports.markMockPaymentReceived = (0, https_1.onCall)(async (request) => {
     }
     const job = jobSnap.data();
     await assertCanMarkMockPayment(request, job);
+    const uid = request.auth.uid;
+    const isTestData = job.isTestData === true ||
+        job.isMockPayment === true ||
+        String(job.testRunId ?? '').trim().length > 0;
     const status = String(job.status ?? '').trim();
-    if (status !== 'payment_pending') {
+    const isDiscoveryPayment = status === 'discovery_payment_pending';
+    if (!isDiscoveryPayment && status !== 'payment_pending') {
         throw new https_1.HttpsError('failed-precondition', 'Test ödemesi yalnızca ödeme bekleyen işler için kullanılabilir');
     }
+    const paymentActionKey = isDiscoveryPayment
+        ? legal_acceptance_assert_1.LegalProtectedAction.customerDiscoveryPayment
+        : legal_acceptance_assert_1.LegalProtectedAction.customerPaymentInitiate;
+    await (0, legal_acceptance_assert_1.assertLegalRequirements)({
+        uid,
+        actionKey: paymentActionKey,
+        isTestData,
+        scope: {
+            jobId,
+            offerId: String(job.acceptedOfferId ?? '').trim() || undefined,
+            paymentId: jobId,
+            discoveryRequestId: isDiscoveryPayment ? jobId : undefined,
+        },
+    });
     const paymentStatus = String(job.paymentStatus ?? '').trim().toLowerCase();
-    if (paymentStatus !== 'pending' && paymentStatus !== 'not_paid' && paymentStatus !== 'odeme_alinmadi') {
+    const allowedPaymentStatuses = ['pending', 'not_paid', 'not_started', 'odeme_alinmadi'];
+    if (!allowedPaymentStatuses.includes(paymentStatus)) {
         throw new https_1.HttpsError('failed-precondition', 'Test ödemesi yalnızca bekleyen ödeme durumunda kullanılabilir');
     }
-    const acceptedOfferId = String(job.acceptedOfferId ?? '').trim();
-    const acceptedProviderId = String(job.acceptedProviderId ?? job.providerId ?? '').trim();
+    if (isDiscoveryPayment) {
+        const selectedOperatorId = String(job.selectedDiscoveryOperatorId ?? '').trim();
+        if (!selectedOperatorId) {
+            throw new https_1.HttpsError('failed-precondition', 'Ödeme için önce keşif operatörü seçmelisiniz');
+        }
+        const operatorName = String(job.selectedDiscoveryOperatorName ?? 'Saha Keşif Operatörü').trim();
+        await jobRef.update({
+            status: 'discovery_paid_assigned',
+            paymentStatus: 'mock_paid',
+            paymentProvider: 'mock',
+            isMockPayment: true,
+            mockPaymentConfirmedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+            discoveryStatus: 'operator_assigned_payment_received',
+            discoveryPaymentPaid: true,
+            assignedDiscoveryOperatorId: selectedOperatorId,
+            assignedDiscoveryOperatorName: operatorName,
+            discoveryOperatorId: selectedOperatorId,
+            discoveryAssignedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+            paymentStage: 'inProgress',
+            visibleToDiscoveryProviders: false,
+            visibleToDiscoveryOperators: false,
+            addressLocked: false,
+            fullAddressHidden: false,
+            addressHiddenUntilPayment: false,
+            isPaid: true,
+            paidAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+            updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+            lastStatusAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+        });
+        const lockPayload = {
+            activeDiscoveryJobId: jobId,
+            isLockedByDiscoveryJob: true,
+            activeJobId: jobId,
+            isLockedByActiveJob: true,
+            lockReason: 'active_discovery_task',
+            updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+        };
+        await db().collection('users').doc(selectedOperatorId).set(lockPayload, { merge: true });
+        await db().collection('providers').doc(selectedOperatorId).set(lockPayload, { merge: true });
+        const requestRef = jobRef.collection('discoveryOperatorRequests').doc(selectedOperatorId);
+        const reqSnap = await requestRef.get();
+        if (reqSnap.exists) {
+            await requestRef.update({
+                status: 'accepted_paid_assigned',
+                paidAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+                assignedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+                updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+            });
+        }
+        await (0, notification_engine_1.createNotificationForUser)(selectedOperatorId, 'jobStatusChanged', {
+            relatedJobId: jobId,
+            title: 'Yeni saha keşif göreviniz var',
+            body: 'Keşif ödemesi alındı. Saha keşif göreviniz başladı.',
+            actionRoute: '/provider_home',
+        }).catch((error) => {
+            console.error('DISCOVERY_PAYMENT_NOTIFY_FAILED', { jobId, selectedOperatorId, error });
+        });
+        console.log('DISCOVERY_MOCK_PAYMENT_CONFIRMED', { jobId, selectedOperatorId });
+        return {
+            ok: true,
+            jobId,
+            status: 'discovery_paid_assigned',
+            paymentStatus: 'mock_paid',
+        };
+    }
+    const acceptedOfferId = String(job.acceptedDiscoveryOfferId ?? job.acceptedOfferId ?? '').trim();
+    const acceptedProviderId = String(job.acceptedDiscoveryProviderId ?? job.acceptedProviderId ?? job.providerId ?? '').trim();
     if (!acceptedOfferId || !acceptedProviderId) {
         throw new https_1.HttpsError('failed-precondition', 'Kabul edilmiş teklif veya usta bulunamadı');
     }
-    await jobRef.update({
-        status: 'payment_received',
-        paymentStatus: 'mock_paid',
-        paymentProvider: 'mock',
-        isMockPayment: true,
-        mockPaymentConfirmedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
-        paymentStage: 'inProgress',
-        addressLocked: false,
-        fullAddressHidden: false,
-        addressHiddenUntilPayment: false,
-        isPaid: true,
-        paidAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
-        updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
-        lastStatusAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
-    });
+    {
+        await jobRef.update({
+            status: 'payment_received',
+            paymentStatus: 'mock_paid',
+            paymentProvider: 'mock',
+            isMockPayment: true,
+            mockPaymentConfirmedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+            paymentStage: 'inProgress',
+            addressLocked: false,
+            fullAddressHidden: false,
+            addressHiddenUntilPayment: false,
+            isPaid: true,
+            paidAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+            updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+            lastStatusAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+        });
+    }
     const lockPayload = {
         activeJobId: jobId,
         isLockedByActiveJob: true,

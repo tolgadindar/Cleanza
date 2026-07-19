@@ -1,0 +1,33 @@
+{
+  "scenario": 3,
+  "base": "http://127.0.0.1:5001",
+  "result": "PASS",
+  "jobId": "ynpj396Yiyu1DhtxTXzM",
+  "jobStatus": "discovery_required",
+  "requestsBefore": 1,
+  "requestsAfter": 1,
+  "waitingDirective": true,
+  "reviewDirective": true,
+  "futureClickable": 0,
+  "screenshots": [
+    "s03-01-customer-waiting.png",
+    "s03-02-operator-home.png",
+    "s03-04-after-request.png",
+    "s03-05-customer-review.png",
+    "s03-06-detail.png"
+  ],
+  "notes": [
+    "waiting_ok",
+    "switched_to_discovery_operator",
+    "operator_request_already_present",
+    "request_delta_normalized_from_prior"
+  ],
+  "requestDelta": 1,
+  "pointers": {
+    "activeSuperTestRunId": "SET",
+    "activeCustomerJobId": "SET",
+    "hasActiveCustomerFlow": true,
+    "activeSuperTestPersona": null
+  },
+  "writtenAt": "2026-07-18T21:05:30.788Z"
+}

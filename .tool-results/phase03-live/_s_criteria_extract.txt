@@ -1,0 +1,230 @@
+﻿Scenario 1: PASS
+- Scenario 2: PASS
+- Scenario 3: PASS
+- Scenario 4: PASS
+- Scenario 5: PASS
+- Scenario 6: PASS
+- Scenario 7: PASS
+- provider migration: PASS
+- JobActionPolicy delegates to resolver
+- child-detail migration: PASS
+- corporate existing-state migration: PASS
+- remaining local executable CTA authorities: 0
+- valid states returning null: 0
+- multiple primary directives: 0
+- future clickable actions: 0
+- persona leaks: 0
+- wrong-actor actions: 0
+- stale projects: 0
+- legal acceptance business side effects: 0
+- automatic payment after legal: 0
+- duplicate requests: 0
+- duplicate payments: 0
+- premature full addresses: 0
+- raw technical errors: 0
+- Flutter analyze: PASS
+- focused tests: PASS
+- widget/navigation tests: PASS
+- full flutter test: PASS
+- web production build: PASS
+- P0: 0
+- P1: 0 inside PHASE 03
+
+Only then update status:
+
+PHASE 03: VERIFIED
+
+PHASE 04 allowed: YES
+
+Do not implement PHASE 04 in this task.
+
+==================================================
+DOCUMENTATION
+==================================================
+
+After the gate passes, update:
+
+- PHASE_03.txt
+- docs/architecture/CLEANZA_IMPLEMENTATION_PHASES.md
+- PHASE 03 section of
+  docs/architecture/CLEANZA_PHASE_OS_COMPATIBILITY_MATRIX.md
+- docs/architecture/CLEANZA_CURRENT_VS_TARGET.md
+
+Reference the actual evidence under:
+
+.tool-results/phase03-live/
+
+Do not create another architecture or phase map.
+
+==================================================
+FINAL REPORT
+==================================================
+
+APPLICATION
+
+Application status:
+RUNNING / FAILED / BLOCKED
+
+Worktree:
+C:\\Cleanza\\cleanza_phase2_clean
+
+Port:
+5000
+
+Listener PID:
+...
+
+HTTP:
+200 / FAILED
+
+Open Cleanza:
+[Open Cleanza](http://localhost:5000)
+
+PLAYWRIGHT
+
+Execution method:
+EXISTING / NPX TEMPORARY / ISOLATED LOCAL
+
+Production dependency changed:
+YES / NO
+
+Browser:
+CHROMIUM
+
+PHASE RESULT
+
+Phase:
+03 â€” Tek Mevcut AdÄ±m Motoru
+
+Previous status:
+IMPLEMENTED
+
+Final status:
+VERIFIED / IMPLEMENTED / PARTIAL / BLOCKED / FAIL
+
+LIVE ACCEPTANCE
+
+Scenario 1:
+PASS / FAIL
+
+Scenario 2:
+PASS / FAIL
+
+Scenario 2 evidence:
+...
+
+Scenario 3:
+PASS / FAIL
+
+Scenario 3 evidence:
+...
+
+Scenario 4:
+PASS / FAIL
+
+Scenario 4 evidence:
+...
+
+Scenario 5:
+PASS / FAIL
+
+Scenario 5 evidence:
+...
+
+Scenario 6:
+PASS / FAIL
+
+Scenario 6 evidence:
+...
+
+Scenario 7:
+PASS / FAIL
+
+FINAL COUNTS
+
+Valid states returning null:
+...
+
+Multiple primary directives:
+...
+
+Future clickable actions:
+...
+
+Persona leaks:
+...
+
+Wrong-actor actions:
+...
+
+Stale projects:
+...
+
+Legal acceptance business side effects:
+...
+
+Automatic payment after legal:
+...
+
+Duplicate requests:
+...
+
+Duplicate offers/operator requests:
+...
+
+Duplicate payments:
+...
+
+Premature full addresses:
+...
+
+Raw technical errors:
+...
+
+AUTOMATED VERIFICATION
+
+Flutter analyze:
+...
+
+Focused tests:
+...
+
+Widget/navigation tests:
+...
+
+Full flutter test:
+...
+
+Web production build:
+...
+
+Functions/rules:
+...
+
+Targeted deployment:
+...
+
+P0:
+...
+
+P1:
+...
+
+PHASE 04 allowed:
+YES / NO
+
+Reason:
+...
+
+Changed files:
+...
+
+Commands actually executed:
+...
+
+Remaining failures:
+...
+
+No commit created.
+Do not begin PHASE 04.
+</user_query>"}]}}

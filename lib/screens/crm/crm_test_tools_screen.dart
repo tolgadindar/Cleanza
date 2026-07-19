@@ -12,6 +12,7 @@ import '../../core/test_accounts/test_account_routing.dart';
 import '../../core/test_accounts/test_account_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/firestore_provider.dart';
+import '../../features/auth/controller/auth_provider.dart';
 import '../../models/staff_model.dart';
 import '../super_test_flow_screen.dart';
 import '../teams/team_system_test_center_screen.dart';
@@ -66,12 +67,16 @@ class _CrmTestToolsBody extends ConsumerStatefulWidget {
 
 class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
   static const _testEmails = TestAccountConstants.allEmails;
+  static const _prelaunchConfirmToken = 'CONFIRM_PRELAUNCH_RESET';
 
   bool _loading = false;
   bool _showTechnicalDetails = false;
   String? _error;
   List<Map<String, dynamic>> _results = const [];
   String? _matchDiagnosticText;
+  Map<String, dynamic>? _prelaunchDryRun;
+  Map<String, dynamic>? _prelaunchResult;
+  bool _prelaunchConfirmChecked = false;
 
   Future<void> _repairStuckDiscovery() async {
     setState(() {
@@ -270,6 +275,168 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
   }
 
   Future<void> _runVerify() => _runCallable('checkSimpleTestAccountsHealth');
+
+  Future<void> _runPrelaunchDryRun() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+      _prelaunchDryRun = null;
+    });
+    try {
+      final data = await SuperTestPersonaService()
+          .resetPrelaunchTransactionalData(dryRun: true);
+      if (!mounted) return;
+      setState(() => _prelaunchDryRun = data);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Kuru çalıştırma tamamlandı. Özet aşağıda.'),
+          backgroundColor: AppTheme.accentMustard,
+        ),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _error =
+            'Sıfırlama tamamlanamadı. Hiçbir üye hesabı silinmedi. Ayrıntılar yönetici kaydına eklendi.',
+      );
+      debugPrint('[PRELAUNCH_RESET_DRY] ${e.code} ${e.message}');
+    } catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _error =
+            'Sıfırlama tamamlanamadı. Hiçbir üye hesabı silinmedi. Ayrıntılar yönetici kaydına eklendi.',
+      );
+      debugPrint('[PRELAUNCH_RESET_DRY] $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _runPrelaunchExecute() async {
+    if (!_prelaunchConfirmChecked) {
+      setState(() => _error = 'Yürütmeden önce onay kutusunu işaretleyin.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surfaceOlive,
+        title: const Text(
+          'Ön lansman işlem sıfırlaması',
+          style: TextStyle(color: AppTheme.textCream),
+        ),
+        content: const Text(
+          'Yalnızca onaylı test/ön lansman işlem kayıtları silinecek. '
+          'Üyeler, kimlikler ve kalıcı sistem tanımları korunur. Devam?',
+          style: TextStyle(color: AppTheme.textCream, height: 1.35),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Sıfırla'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() {
+      _loading = true;
+      _error = null;
+      _prelaunchResult = null;
+    });
+    try {
+      final data = await SuperTestPersonaService()
+          .resetPrelaunchTransactionalData(
+            dryRun: false,
+            confirmationToken: _prelaunchConfirmToken,
+            mintFreshRun: true,
+          );
+      if (!mounted) return;
+      // Refresh identity streams without logging out.
+      ref.invalidate(currentUserModelProvider);
+      setState(() => _prelaunchResult = data);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Test işlem geçmişi temizlendi. Üyeler ve kalıcı sistem tanımları korundu.',
+          ),
+          backgroundColor: AppTheme.accentMustard,
+        ),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _error =
+            'Sıfırlama tamamlanamadı. Hiçbir üye hesabı silinmedi. Ayrıntılar yönetici kaydına eklendi.',
+      );
+      debugPrint('[PRELAUNCH_RESET_EXEC] ${e.code} ${e.message}');
+    } catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _error =
+            'Sıfırlama tamamlanamadı. Hiçbir üye hesabı silinmedi. Ayrıntılar yönetici kaydına eklendi.',
+      );
+      debugPrint('[PRELAUNCH_RESET_EXEC] $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Widget _prelaunchSummaryCard(
+    Map<String, dynamic> data, {
+    required String title,
+  }) {
+    final summary = Map<String, dynamic>.from(
+      (data['summary'] as Map?) ?? const {},
+    );
+    final identity = Map<String, dynamic>.from(
+      (data['preservedIdentity'] as Map?) ?? const {},
+    );
+    final blocked = (data['blockedSamples'] as List?)?.length ?? 0;
+    return _sectionCard(
+      title: title,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Taranan: ${summary['scannedTotal'] ?? '—'} · '
+            'Silinebilir: ${summary['safeTotal'] ?? '—'} · '
+            'Engelli/sınıflanmamış: ${summary['blockedTotal'] ?? '—'} · '
+            'Silinen: ${summary['deletedTotal'] ?? '—'}',
+            style: const TextStyle(color: AppTheme.textCream, height: 1.4),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Korunan — Auth: ${identity['authUsers'] ?? '—'}, '
+            'users: ${identity['userProfiles'] ?? '—'}, '
+            'providers: ${identity['providerDocs'] ?? '—'}, '
+            'staff: ${identity['staffDocs'] ?? '—'}, '
+            'admins: ${identity['adminDocs'] ?? '—'}, '
+            'legal templates: ${identity['legalTemplates'] ?? '—'}',
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.85),
+              height: 1.35,
+              fontSize: 12.5,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Engelli örnek sayısı: $blocked · '
+            'Storage silinen: ${data['storageObjectsRemoved'] ?? summary['storageObjectsRemoved'] ?? 0}',
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.75),
+              fontSize: 12.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _loginAsTest({
     required String targetEmail,
@@ -756,17 +923,6 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(
-                  onPressed: _loading
-                      ? null
-                      : () => _runCallable('cleanupSuperTestData'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.orangeAccent,
-                    side: const BorderSide(color: Colors.orangeAccent),
-                  ),
-                  child: const Text('Tüm Test Verilerini Temizle'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton(
                   onPressed: _loading ? null : _repairStuckDiscovery,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.textCream,
@@ -779,6 +935,77 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
               ],
             ),
           ),
+          const SizedBox(height: 16),
+          _sectionCard(
+            title: 'Ön Lansman İşlem Sıfırlama',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Onaylı test/ön lansman işlem kayıtlarını siler. '
+                  'Üyeler, kimlikler, onaylar, kataloglar ve yasal şablonlar korunur. '
+                  'Önce kuru çalıştırma yapın.',
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.8),
+                    height: 1.35,
+                    fontSize: 12.5,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                FilledButton(
+                  onPressed: _loading ? null : _runPrelaunchDryRun,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.accentMustard,
+                    foregroundColor: AppTheme.backgroundOlive,
+                  ),
+                  child: const Text('1) Kuru çalıştırma (silme yok)'),
+                ),
+                const SizedBox(height: 8),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _prelaunchConfirmChecked,
+                  onChanged: _loading
+                      ? null
+                      : (v) => setState(
+                          () => _prelaunchConfirmChecked = v ?? false,
+                        ),
+                  title: const Text(
+                    'Kuru özeti inceledim; yalnızca SAFE test kayıtları silinsin.',
+                    style: TextStyle(color: AppTheme.textCream, fontSize: 13),
+                  ),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  activeColor: AppTheme.accentMustard,
+                ),
+                OutlinedButton(
+                  onPressed: _loading ? null : _runPrelaunchExecute,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.orangeAccent,
+                    side: const BorderSide(color: Colors.orangeAccent),
+                  ),
+                  child: const Text('2) Onaylı sıfırlamayı yürüt'),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Eski “Tüm Test Verilerini Temizle” yerine bu akışı kullanın.',
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.65),
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_prelaunchDryRun != null) ...[
+            const SizedBox(height: 12),
+            _prelaunchSummaryCard(
+              _prelaunchDryRun!,
+              title: 'Kuru çalıştırma özeti',
+            ),
+          ],
+          if (_prelaunchResult != null) ...[
+            const SizedBox(height: 12),
+            _prelaunchSummaryCard(_prelaunchResult!, title: 'Sıfırlama sonucu'),
+          ],
           const SizedBox(height: 16),
           _sectionCard(
             title: 'Gelişmiş Teknik Araçlar',
@@ -928,9 +1155,9 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
             child: Text(
               kReleaseMode
                   ? 'Release derlemesinde test şifresi gösterilmez.\n'
-                      'Test verileri muhasebe toplamlarına varsayılan olarak dahil edilmez.'
+                        'Test verileri muhasebe toplamlarına varsayılan olarak dahil edilmez.'
                   : 'Test şifresi yalnızca debug/profile derlemelerinde kullanılabilir.\n'
-                      'Test verileri muhasebe toplamlarına varsayılan olarak dahil edilmez.',
+                        'Test verileri muhasebe toplamlarına varsayılan olarak dahil edilmez.',
               style: const TextStyle(color: AppTheme.textCream, height: 1.5),
             ),
           ),

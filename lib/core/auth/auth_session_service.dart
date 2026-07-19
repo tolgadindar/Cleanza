@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../firebase/auth_session_cleanup.dart';
-import '../../screens/role_selection_screen.dart';
+import '../routing/auth_route_guard.dart';
 import '../../services/push_notification_service.dart';
 import '../../utils/feedback_utils.dart';
 import 'app_mode.dart';
@@ -22,7 +22,7 @@ class AuthSessionService {
     return PushNotificationService.instance.navigatorKey.currentContext;
   }
 
-  /// Clears auth session and navigates to role selection. Never terminates Firestore.
+  /// Clears auth session and navigates to the public login entry.
   static Future<void> signOut({
     required WidgetRef ref,
     BuildContext? context,
@@ -53,7 +53,7 @@ class AuthSessionService {
       final navContext = _resolveContext(context);
       if (navContext != null) {
         Navigator.of(navContext, rootNavigator: true).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
+          MaterialPageRoute(builder: (_) => const LoginEntryScreen()),
           (_) => false,
         );
       }
@@ -82,7 +82,13 @@ class AuthSessionService {
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF2F3E2E),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         content: Text(message, style: const TextStyle(color: Colors.white70)),
         actions: [
           TextButton(
@@ -91,7 +97,10 @@ class AuthSessionService {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(confirmLabel, style: const TextStyle(color: Colors.redAccent)),
+            child: Text(
+              confirmLabel,
+              style: const TextStyle(color: Colors.redAccent),
+            ),
           ),
         ],
       ),
@@ -110,7 +119,11 @@ class AuthSessionService {
     );
 
     try {
-      await signOut(context: loadingContext, ref: ref, switchAccount: switchAccount);
+      await signOut(
+        context: loadingContext,
+        ref: ref,
+        switchAccount: switchAccount,
+      );
     } catch (_) {
       final errContext = _resolveContext(context);
       if (errContext != null && errContext.mounted) {
@@ -134,7 +147,8 @@ class AuthSessionService {
       ref: ref,
       switchAccount: true,
       title: 'Hesap Değiştir',
-      message: 'Başka bir Google hesabı ile giriş yapmak için oturumun kapatılacak.',
+      message:
+          'Başka bir Google hesabı ile giriş yapmak için oturumun kapatılacak.',
       confirmLabel: 'Hesap Değiştir',
     );
   }

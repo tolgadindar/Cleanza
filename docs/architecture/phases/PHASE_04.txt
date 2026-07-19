@@ -1,0 +1,37 @@
+﻿CLEANZA PHASE 04
+====================
+Exact name (EN): Keşif Yaşam Döngüsü
+Exact name (TR): Keşif Yaşam Döngüsü
+Status: NOT STARTED
+
+Authority
+---------
+1. Product-owner requirements
+2. docs/architecture/CLEANZA_CURSOR_MASTER_SPEC.md
+3. This file (docs/architecture/phases/PHASE_04.txt)
+4. docs/architecture/CLEANZA_CANONICAL_IDS.md
+5. docs/architecture/CLEANZA_CURRENT_VS_TARGET.md (as relevant)
+
+Forbidden
+---------
+- Renaming or reordering this phase
+- Using docs/CLEANZA_18_PHASE_EXECUTION_MAP.md or other deprecated maps
+- Screen-local workflow invention
+- Auto-commit; full Firebase deploy; iyzico before Phase 12
+- Auto-executing business actions after legal acceptance
+
+Scope
+-----
+Discovery K0–K3 lifecycle: operator request, accept, pay, assign, travel, report, decision.
+
+Exit criteria
+-------------
+Canonical discovery flow verified live + tests.
+
+Legal law (all phases)
+----------------------
+Legal acceptance is separate from business execution.
+LegalReturnContext restores navigation/form only — never executes business CTAs.
+
+Before coding this phase, state: phase number/name, object, actor, state,
+next action, backend owner, files, risks, tests, live acceptance.

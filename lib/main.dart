@@ -1,41 +1,45 @@
-import 'package:flutter/material.dart';
+import 'dart:ui';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'firebase_options.dart';
-import 'core/auth/phone_auth_service.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+
+import 'core/auth/phone_auth_service.dart';
+import 'core/error/error_handler.dart';
 import 'core/firebase/firestore_bootstrap.dart';
 import 'core/locality/locality_service.dart';
-import 'core/theme/app_theme.dart';
 import 'core/routing/app_routes.dart';
 import 'core/routing/auth_route_guard.dart';
 import 'core/routing/web_admin_route_listener.dart';
-
-import 'screens/app_startup_router.dart';
-import 'screens/payment_pending_screen.dart';
-import 'screens/job_detail_screen.dart';
-import 'screens/chat_detail_screen.dart';
-import 'services/push_notification_service.dart';
+import 'core/theme/app_theme.dart';
+import 'firebase_options.dart';
 import 'l10n/app_localizations.dart';
-import 'core/error/error_handler.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart';
-import 'dart:ui';
+import 'screens/app_startup_router.dart';
+import 'screens/chat_detail_screen.dart';
+import 'screens/job_detail_screen.dart';
+import 'screens/payment_pending_screen.dart';
+import 'services/push_notification_service.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await PushNotificationService.backgroundMessageHandler(message);
 }
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Enable semantics so Phase 03 Playwright E2E can target stable labels/Keys.
+  if (kIsWeb) {
+    SemanticsBinding.instance.ensureSemantics();
+  }
   AppRoutes.captureStartupRoute();
 
   if (kReleaseMode) {
@@ -44,16 +48,18 @@ void main() async {
     await dotenv.load(fileName: ".env.dev");
   }
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await LocalityService.ensureLoaded();
-  print('[main] Firebase initialized projectId=${Firebase.app().options.projectId}');
+  print(
+    '[main] Firebase initialized projectId=${Firebase.app().options.projectId}',
+  );
 
   if (kIsWeb) {
     try {
       await FirebaseAuth.instance.initializeRecaptchaConfig();
-      debugPrint('[main] initializeRecaptchaConfig OK authDomain=${Firebase.app().options.authDomain}');
+      debugPrint(
+        '[main] initializeRecaptchaConfig OK authDomain=${Firebase.app().options.authDomain}',
+      );
     } catch (e, st) {
       debugPrint('[main] initializeRecaptchaConfig failed: $e\n$st');
     }
@@ -76,11 +82,7 @@ void main() async {
     return true;
   };
 
-  runApp(
-    const ProviderScope(
-      child: CleanzaApp(),
-    ),
-  );
+  runApp(const ProviderScope(child: CleanzaApp()));
 
   Future.microtask(() async {
     try {
@@ -136,7 +138,9 @@ class _CleanzaAppState extends State<CleanzaApp> {
 
   Route<dynamic>? _onGenerateRoute(RouteSettings settings) {
     final normalized = AppRoutes.normalizeRouteName(settings.name);
-    debugPrint('[AppRoutes] generate route requested=$normalized authUid=${FirebaseAuth.instance.currentUser?.uid ?? 'null'}');
+    debugPrint(
+      '[AppRoutes] generate route requested=$normalized authUid=${FirebaseAuth.instance.currentUser?.uid ?? 'null'}',
+    );
 
     switch (normalized.split('?').first) {
       case '/':
@@ -216,17 +220,18 @@ class _CleanzaAppState extends State<CleanzaApp> {
                 GlobalWidgetsLocalizations.delegate,
                 GlobalCupertinoLocalizations.delegate,
               ],
-              supportedLocales: const [
-                Locale('tr', ''),
-                Locale('en', ''),
-              ],
+              supportedLocales: const [Locale('tr', ''), Locale('en', '')],
               locale: const Locale('tr'),
               theme: AppTheme.lightTheme,
               navigatorKey: PushNotificationService.instance.navigatorKey,
               onGenerateInitialRoutes: (initialRouteName) {
-                final normalized = AppRoutes.normalizeRouteName(initialRouteName);
+                final normalized = AppRoutes.normalizeRouteName(
+                  initialRouteName,
+                );
                 final route = _onGenerateRoute(RouteSettings(name: normalized));
-                return [route ?? _defaultStartupRoute(const RouteSettings(name: '/'))];
+                return [
+                  route ?? _defaultStartupRoute(const RouteSettings(name: '/')),
+                ];
               },
               onGenerateRoute: _onGenerateRoute,
               builder: (context, child) {
@@ -240,7 +245,9 @@ class _CleanzaAppState extends State<CleanzaApp> {
                           if (!snapshot.hasData) return const SizedBox.shrink();
 
                           final results = snapshot.data!;
-                          final isOffline = results.contains(ConnectivityResult.none);
+                          final isOffline = results.contains(
+                            ConnectivityResult.none,
+                          );
 
                           if (!isOffline) return const SizedBox.shrink();
 
@@ -251,12 +258,18 @@ class _CleanzaAppState extends State<CleanzaApp> {
                             child: Material(
                               child: Container(
                                 color: Colors.red.shade700,
-                                padding: const EdgeInsets.symmetric(vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 4,
+                                ),
                                 alignment: Alignment.center,
                                 child: const Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Icon(Icons.wifi_off, color: Colors.white, size: 16),
+                                    Icon(
+                                      Icons.wifi_off,
+                                      color: Colors.white,
+                                      size: 16,
+                                    ),
                                     SizedBox(width: 8),
                                     Text(
                                       "İnternet bağlantısı yok",

@@ -20,6 +20,9 @@ class AuthorizedAddressNavigationCard extends StatelessWidget {
     this.showPhone = true,
     this.title = 'Servis Adresi',
     this.showNavigationActions = true,
+
+    /// True only when this viewer has an active package assignment (Law 12).
+    this.isAssignedTeamMember = false,
   });
 
   final JobCard job;
@@ -29,13 +32,18 @@ class AuthorizedAddressNavigationCard extends StatelessWidget {
   final bool showPhone;
   final String title;
   final bool showNavigationActions;
+  final bool isAssignedTeamMember;
 
-  bool get _canSeeFull =>
-      AddressVisibilityPolicy.canViewFullAddress(job, viewerUid: viewerUid);
+  bool get _canSeeFull => AddressVisibilityPolicy.canViewFullAddress(
+    job,
+    viewerUid: viewerUid,
+    isAssignedTeamMember: isAssignedTeamMember,
+  );
 
   bool get _canSeeCoords => AddressVisibilityPolicy.canViewExactCoordinates(
     job,
     viewerUid: viewerUid,
+    isAssignedTeamMember: isAssignedTeamMember,
   );
 
   @override

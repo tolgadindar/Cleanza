@@ -5,6 +5,8 @@ import '../core/marketplace/customer_active_flow.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/project_orchestration.dart';
 import '../core/marketplace/workplan_child_ordering.dart';
+import '../core/errors/safe_user_error.dart';
+import '../core/orchestration/current_action_resolver.dart';
 import '../core/shell/shell_navigation.dart';
 import '../core/theme/app_theme.dart';
 import '../core/time/job_timestamp_formatter.dart';
@@ -15,6 +17,7 @@ import '../services/discovery_flow_service.dart';
 import '../widgets/customer/customer_execution_model_section.dart';
 import '../widgets/customer/customer_job_actions_bar.dart';
 import '../widgets/customer/customer_team_project_section.dart';
+import '../widgets/orchestration/current_action_directive_card.dart';
 import '../core/teams/team_constants.dart';
 import '../core/teams/customer_team_offer_query.dart';
 import '../core/super_test/super_test_gate.dart';
@@ -52,7 +55,7 @@ class CustomerActiveFlowScreen extends ConsumerWidget {
         context,
         Center(
           child: Text(
-            'Hata: $e',
+            SafeUserError.messageFor(e),
             style: const TextStyle(color: AppTheme.textCream),
           ),
         ),
@@ -110,7 +113,7 @@ class CustomerActiveFlowScreen extends ConsumerWidget {
             context,
             Center(
               child: Text(
-                'İş yüklenemedi: $e',
+                SafeUserError.messageFor(e),
                 style: const TextStyle(color: AppTheme.textCream),
               ),
             ),
@@ -406,6 +409,17 @@ class _ActiveJobBody extends ConsumerWidget {
     ProjectOrchestrationSnapshot orch,
   ) {
     final parallel = orch.hasParallelChoice;
+    final directive = CurrentActionResolver.fromOrchestration(orch);
+
+    if (!parallel) {
+      return CurrentActionDirectiveCard(
+        result: directive,
+        onPrimaryAction: directive.isExecutable
+            ? () => _onPrimary(context, ref, orch)
+            : null,
+      );
+    }
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
@@ -418,52 +432,41 @@ class _ActiveJobBody extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            orch.phaseLabel,
-            style: TextStyle(
-              color: AppTheme.textCream.withValues(alpha: 0.65),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            orch.actionTitle,
+            directive.labelTr,
             style: const TextStyle(
               color: AppTheme.textCream,
               fontSize: 20,
               fontWeight: FontWeight.w800,
             ),
           ),
-          if (parallel) ...[
-            const SizedBox(height: 10),
-            ...orch.activeGroup.map(
-              (c) => Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.circle,
-                      size: 8,
-                      color: AppTheme.accentMustard,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        WorkPlanChildOrdering.displayName(
-                          c,
-                          discoveryReport: job.discoveryReport,
-                        ),
-                        style: const TextStyle(color: AppTheme.textCream),
+          const SizedBox(height: 10),
+          ...orch.activeGroup.map(
+            (c) => Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.circle,
+                    size: 8,
+                    color: AppTheme.accentMustard,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      WorkPlanChildOrdering.displayName(
+                        c,
+                        discoveryReport: job.discoveryReport,
                       ),
+                      style: const TextStyle(color: AppTheme.textCream),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
           const SizedBox(height: 10),
           Text(
-            orch.actionExplanation,
+            directive.descriptionTr,
             style: TextStyle(
               color: AppTheme.textCream.withValues(alpha: 0.9),
               height: 1.45,
@@ -471,52 +474,36 @@ class _ActiveJobBody extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          if (parallel) ...[
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => _publishGroup(context, ref, orch, all: true),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.accentMustard,
-                  foregroundColor: AppTheme.backgroundOlive,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-                child: const Text(
-                  'İki İşi Birlikte Aç',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              key: const Key('current_action_primary'),
+              onPressed: () => _publishGroup(context, ref, orch, all: true),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.accentMustard,
+                foregroundColor: AppTheme.backgroundOlive,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: const Text(
+                'İki İşi Birlikte Aç',
+                style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: () => _publishGroup(context, ref, orch, all: false),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppTheme.textCream,
-                  side: BorderSide(
-                    color: AppTheme.accentMustard.withValues(alpha: 0.5),
-                  ),
-                ),
-                child: const Text('Tek Tek İlerle'),
-              ),
-            ),
-          ] else
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => _onPrimary(context, ref, orch),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.accentMustard,
-                  foregroundColor: AppTheme.backgroundOlive,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-                child: Text(
-                  orch.primaryButtonLabel,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: () => _publishGroup(context, ref, orch, all: false),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.textCream,
+                side: BorderSide(
+                  color: AppTheme.accentMustard.withValues(alpha: 0.5),
                 ),
               ),
+              child: const Text('Tek Tek İlerle'),
             ),
+          ),
         ],
       ),
     );

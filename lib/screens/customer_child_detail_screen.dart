@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/errors/safe_user_error.dart';
 import '../core/marketplace/child_job_scope.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/project_orchestration.dart';
 import '../core/marketplace/workplan_child_ordering.dart';
+import '../core/orchestration/current_action_resolver.dart';
+import '../core/orchestration/current_action_result.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
 import '../services/discovery_flow_service.dart';
 import '../utils/feedback_utils.dart';
+import '../widgets/orchestration/current_action_directive_card.dart';
 import 'customer_child_offers_screen.dart';
 import 'payment_pending_screen.dart';
 
@@ -41,7 +45,10 @@ class CustomerChildDetailScreen extends ConsumerWidget {
           child: CircularProgressIndicator(color: AppTheme.accentMustard),
         ),
         error: (e, _) => Center(
-          child: Text('$e', style: const TextStyle(color: AppTheme.textCream)),
+          child: Text(
+            SafeUserError.messageFor(e),
+            style: const TextStyle(color: AppTheme.textCream),
+          ),
         ),
         data: (child) {
           if (child == null) {
@@ -226,116 +233,36 @@ class CustomerChildDetailScreen extends ConsumerWidget {
     ProjectOrchestrationSnapshot? orch,
     bool blocked,
   ) {
-    final st = JobStatusMapper.normalize(child.firestoreStatus);
-    String label = 'Geri Dön';
-    Future<void> Function()? onTap;
-
-    if (!blocked) {
-      if (!child.scopeApprovedByCustomer &&
-          (child.scope != null ||
-              child.scopeSummary != null ||
-              ProjectOrchestration.isScopeApprovalPending(child))) {
-        label = 'Bilgileri Onayla';
-        onTap = () async {
-          await DiscoveryFlowService().approveChildJobScope(
-            childJobId: child.id,
-          );
-          ref.invalidate(jobByIdProvider(child.id));
-          if (context.mounted) {
-            showThemedSnackBar(
-              context,
-              'Kapsam onaylandı.',
-              type: FeedbackType.success,
-            );
-          }
-        };
-      } else if (ProjectOrchestration.isScopeApprovalPending(child) ||
-          WorkPlanChildOrdering.isCandidateForApproval(
-            child,
-            all: orch?.orderedChildren ?? const [],
-          )) {
-        label = 'Teklif Almaya Aç';
-        onTap = () async {
-          await DiscoveryFlowService().approveWorkPlanJobsForPublishing(
-            parentJobId: parentJobId,
-            childJobIds: [child.id],
-          );
-          ref.invalidate(jobByIdProvider(parentJobId));
-          if (context.mounted) {
-            showThemedSnackBar(
-              context,
-              'İş teklif almaya açıldı.',
-              type: FeedbackType.success,
-            );
-          }
-        };
-      } else if (child.offerCount > 0 ||
-          child.offerStatus == JobOfferStatus.offersReceived ||
-          st == JobStatusValue.offerReceived) {
-        label = 'Teklifleri İncele';
-        onTap = () async {
-          if (!context.mounted) return;
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => CustomerChildOffersScreen(
-                parentJobId: parentJobId,
-                childJobId: child.id,
-              ),
-            ),
-          );
-        };
-      } else if (st == JobStatusValue.paymentPending ||
-          child.acceptedOfferId != null) {
-        label = 'Ödemeye Geç';
-        onTap = () async {
-          if (!context.mounted) return;
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => PaymentPendingScreen(
-                jobId: child.id,
-                acceptedOfferId: child.acceptedOfferId,
-                acceptedProviderId: child.acceptedProviderId,
-              ),
-            ),
-          );
-        };
-      }
-    }
+    final directive = _resolveChildDirective(child, orch, blocked);
 
     return Column(
       children: [
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            onPressed: onTap == null
-                ? () => Navigator.pop(context)
-                : () async {
-                    try {
-                      await onTap!();
-                    } catch (e) {
-                      if (context.mounted) {
-                        showThemedSnackBar(
-                          context,
-                          '$e',
-                          type: FeedbackType.error,
-                        );
-                      }
+        CurrentActionDirectiveCard(
+          result: directive,
+          onPrimaryAction: !directive.isExecutable
+              ? null
+              : () async {
+                  try {
+                    await _executeChildDirective(
+                      context,
+                      ref,
+                      child,
+                      orch,
+                      directive,
+                    );
+                  } catch (e) {
+                    if (context.mounted) {
+                      showThemedSnackBar(
+                        context,
+                        SafeUserError.messageFor(e),
+                        type: FeedbackType.error,
+                      );
                     }
-                  },
-            style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.accentMustard,
-              foregroundColor: AppTheme.backgroundOlive,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-            child: Text(
-              label,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
+                  }
+                },
         ),
-        if (!child.scopeApprovedByCustomer) ...[
+        if (!child.scopeApprovedByCustomer &&
+            directive.currentPrimaryActionKey == 'approve_child_scope') ...[
           const SizedBox(height: 8),
           OutlinedButton(
             onPressed: () {
@@ -356,5 +283,136 @@ class CustomerChildDetailScreen extends ConsumerWidget {
         ],
       ],
     );
+  }
+
+  CurrentActionResult _resolveChildDirective(
+    JobCard child,
+    ProjectOrchestrationSnapshot? orch,
+    bool blocked,
+  ) {
+    final base = CurrentActionResolveContext(
+      actorKey: 'supertest:customer',
+      workspace: 'customer',
+      authenticatedUid: child.customerId,
+      subjectType: 'work_package',
+      subjectId: child.id,
+      job: child,
+      isTestData: child.isTestData == true,
+      testRunId: child.testRunId,
+    );
+
+    if (blocked) {
+      return CurrentActionResolver.resolve(
+        CurrentActionResolveContext(
+          actorKey: base.actorKey,
+          workspace: base.workspace,
+          authenticatedUid: base.authenticatedUid,
+          subjectType: base.subjectType,
+          subjectId: child.id,
+          job: child,
+          canonicalStateKey: 'waiting_dependency',
+        ),
+      );
+    }
+
+    if (!child.scopeApprovedByCustomer &&
+        (child.scope != null ||
+            child.scopeSummary != null ||
+            ProjectOrchestration.isScopeApprovalPending(child))) {
+      return const CurrentActionResult(
+        actorKey: 'supertest:customer',
+        workspace: 'customer',
+        subjectType: 'work_package',
+        currentStateKey: 'scope_approval_pending',
+        currentPrimaryActionKey: 'approve_child_scope',
+        labelTr: 'Bilgileri Onayla',
+        descriptionTr: 'Paket kapsamını onaylayın.',
+        isExecutable: true,
+        routeTarget: 'approve_child_scope',
+      );
+    }
+
+    if (ProjectOrchestration.isScopeApprovalPending(child) ||
+        WorkPlanChildOrdering.isCandidateForApproval(
+          child,
+          all: orch?.orderedChildren ?? const [],
+        )) {
+      return const CurrentActionResult(
+        actorKey: 'supertest:customer',
+        workspace: 'customer',
+        subjectType: 'work_package',
+        currentStateKey: 'publish_pending',
+        currentPrimaryActionKey: 'publish_for_offers',
+        labelTr: 'Teklif Almaya Aç',
+        descriptionTr: 'Bu iş paketini tekliflere açın.',
+        isExecutable: true,
+        routeTarget: 'publish_offers',
+      );
+    }
+
+    return CurrentActionResolver.fromJob(child, base: base);
+  }
+
+  Future<void> _executeChildDirective(
+    BuildContext context,
+    WidgetRef ref,
+    JobCard child,
+    ProjectOrchestrationSnapshot? orch,
+    CurrentActionResult directive,
+  ) async {
+    switch (directive.currentPrimaryActionKey) {
+      case 'approve_child_scope':
+        await DiscoveryFlowService().approveChildJobScope(childJobId: child.id);
+        ref.invalidate(jobByIdProvider(child.id));
+        if (context.mounted) {
+          showThemedSnackBar(
+            context,
+            'Kapsam onaylandı.',
+            type: FeedbackType.success,
+          );
+        }
+        return;
+      case 'publish_for_offers':
+        await DiscoveryFlowService().approveWorkPlanJobsForPublishing(
+          parentJobId: parentJobId,
+          childJobIds: [child.id],
+        );
+        ref.invalidate(jobByIdProvider(parentJobId));
+        if (context.mounted) {
+          showThemedSnackBar(
+            context,
+            'İş teklif almaya açıldı.',
+            type: FeedbackType.success,
+          );
+        }
+        return;
+      case CurrentActionKeys.reviewOffers:
+        if (!context.mounted) return;
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CustomerChildOffersScreen(
+              parentJobId: parentJobId,
+              childJobId: child.id,
+            ),
+          ),
+        );
+        return;
+      case CurrentActionKeys.completePayment:
+        if (!context.mounted) return;
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PaymentPendingScreen(
+              jobId: child.id,
+              acceptedOfferId: child.acceptedOfferId,
+              acceptedProviderId: child.acceptedProviderId,
+            ),
+          ),
+        );
+        return;
+      default:
+        if (context.mounted) Navigator.pop(context);
+    }
   }
 }

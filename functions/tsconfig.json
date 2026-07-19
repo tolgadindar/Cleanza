@@ -10,5 +10,8 @@
     "rootDir": "src",
     "outDir": "lib"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": [
+    "src/marketplace/discovery_workplan.ts"
+  ]
 }

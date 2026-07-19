@@ -39,7 +39,7 @@ Backup note: non-compiling `*.dart.bak` under `lib/` and `_backups/` must stay o
 | Project trades | `project_trade_registry.dart` | `needs_*` English tradeIds | Sole trade owner | P2 | later | architecture tests | — |
 | Discovery level K0–K3 | *(new)* `discovery_level_resolver.dart` | `DiscoveryType`, boolean `requiresDiscovery`, pricing `DiscoveryTier` | Typed K0–K3 + deterministic resolver | P0 | 01 (contract only) | `job_flow_architecture_test.dart` | K0–K3 defaults + escalation |
 | Job flow decision | `job_flow_decision_service.dart` | Overlaps DiscoveryRequirementService | Emit/map DiscoveryLevel without rewriting writers | P1 | 04 | job flow tests | Level mapping |
-| Actions | `current_action_facade.dart`, `project_orchestration.dart`, `current_step.dart`, `discovery_operator_execution.dart` | Multiple key namespaces | `canonical_action_registry.dart` vocabulary (no live wire) | P1 | 01 vocab; 03 wire | facade / step / orchestration tests | Unique action IDs |
+| Actions | `current_action_resolver.dart` + `CurrentActionResult`; bridges orch/step/registry; `JobActionPolicy.primaryDirective` delegates | Corporate approval Phase 08 deferred (waiting only) | Live Super Test S1–S7 PASS (2026-07-19) | — | 03 VERIFIED | resolver + policy + provider/corporate + directive tests | Live E2E 1–7 |
 | Legal protected actions | `legal_acceptance_matrix.dart` (`LegalProtectedAction`) | Transaction-type aliases | Already strong; link from action registry | P1 | 02 | legal matrix / scope / coordinator tests | — |
 | Intake schemas | `intake_form_schemas.dart` | Partial service coverage | Per-subcategory schema **references** | P2 | 01 refs; forms later | intake stable field tests | Schema key validation |
 | Discovery schemas | `discovery_form_schemas.dart`, `discovery_form_presets.dart` | String-contains resolve; parallel presets | Point from subcategory registry | P2 | 01 refs; 04 resolve | discovery tests | Key existence |
@@ -69,7 +69,10 @@ DiscoveryLevelResolver (K0–K3 contract)
   └── maps ↔ RequestType / DiscoveryType / JobFlowDecision (later)
 
 CanonicalActionRegistry (vocabulary)
-  └── LegalProtectedAction + CurrentActionFacade (wire later)
+  └── CurrentActionResolver → CurrentActionResult → UI directive card
+      ├── ProjectOrchestration (customer project facts)
+      ├── CurrentStepResolver (field assignment facts)
+      └── LegalProtectedAction (prereq only; no auto-execute)
 ```
 
 ---

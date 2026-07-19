@@ -8,6 +8,7 @@ import '../core/firebase/auth_session_cleanup.dart';
 import '../core/auth/app_mode.dart';
 import '../core/test_accounts/test_account_constants.dart';
 import '../core/routing/app_routes.dart';
+import '../core/routing/auth_route_guard.dart';
 import '../core/routing/post_login_route_resolver.dart';
 import '../core/routing/staff_routing.dart';
 import '../models/user_model.dart';
@@ -27,7 +28,7 @@ class AuthWrapper extends ConsumerWidget {
     return authAsync.when(
       data: (authUser) {
         if (authUser == null) {
-          return const OnboardingScreen();
+          return const LoginEntryScreen();
         }
 
         final staffResolutionAsync = ref.watch(staffRouteResolutionProvider);
@@ -35,7 +36,7 @@ class AuthWrapper extends ConsumerWidget {
         return staffResolutionAsync.when(
           data: (resolution) {
             if (authUser.uid.isEmpty) {
-              return const OnboardingScreen();
+              return const LoginEntryScreen();
             }
 
             resolution.logDebug(source: 'AuthWrapper');
@@ -44,7 +45,8 @@ class AuthWrapper extends ConsumerWidget {
                 !TestAccountConstants.isMatrixEmail(authUser.email)) {
               final decision = PostLoginRouteDecision(
                 route: resolution.finalRoute,
-                reason: resolution.accessResult?.reason ??
+                reason:
+                    resolution.accessResult?.reason ??
                     'active staff admin/agent/owner => ${resolution.finalRoute}',
                 staffResolution: resolution,
               );
@@ -102,9 +104,7 @@ class AuthLoadingScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: CircularProgressIndicator()),
-    );
+    return const Scaffold(body: Center(child: CircularProgressIndicator()));
   }
 }
 

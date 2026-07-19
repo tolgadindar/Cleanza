@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/legal/legal_acceptance_matrix.dart';
 import '../../core/legal/legal_action_context.dart';
-import '../../core/legal/legal_flow_coordinator.dart';
+import '../../core/legal/legal_prerequisite_gate.dart';
 import '../../core/super_test/super_test_persona_service.dart';
 import '../../core/teams/team_constants.dart';
 import '../../core/teams/team_project_status_labels.dart';
@@ -70,9 +70,9 @@ class _CustomerTeamProjectPaymentScreenState
 
     setState(() => _busy = true);
     try {
-      final completed = await LegalFlowCoordinator.runProtected(
-        context: context,
-        ref: ref,
+      final legalOutcome = await LegalPrerequisiteGate.satisfy(
+        context,
+        ref,
         actionKey: LegalProtectedAction.customerTeamPaymentInitiate,
         personaRole: 'customer',
         workspace: 'customer',
@@ -105,14 +105,13 @@ class _CustomerTeamProjectPaymentScreenState
           'offer.customerTotal': project.customerTotal.toStringAsFixed(2),
           'contractDate': DateTime.now().toUtc().toIso8601String(),
         },
-        execute: () async {
-          await ref
-              .read(teamServiceProvider)
-              .markTeamProjectMockPayment(teamProjectId: project.teamProjectId);
-        },
       );
       if (!mounted) return;
-      if (!completed) {
+      if (legalOutcome == LegalGateOutcome.justAccepted) {
+        LegalPrerequisiteGate.showAcceptedSnackBar(context);
+        return;
+      }
+      if (legalOutcome != LegalGateOutcome.alreadySatisfied) {
         showThemedSnackBar(
           context,
           'Devam etmek için gerekli sözleşmeleri inceleyip kabul etmelisiniz.',
@@ -120,6 +119,11 @@ class _CustomerTeamProjectPaymentScreenState
         );
         return;
       }
+
+      await ref
+          .read(teamServiceProvider)
+          .markTeamProjectMockPayment(teamProjectId: project.teamProjectId);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Test proje ödemesi başarılı sayıldı.')),
       );

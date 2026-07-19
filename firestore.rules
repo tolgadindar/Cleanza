@@ -365,6 +365,22 @@ service cloud.firestore {
         || (
           request.auth.uid == job.acceptedProviderId
           && isPaymentSuccessful(job)
+        )
+        || (
+          isPaymentSuccessful(job)
+          && 'assignedDiscoveryOperatorId' in job
+          && job.assignedDiscoveryOperatorId == request.auth.uid
+        )
+        || (
+          isPaymentSuccessful(job)
+          && 'assignedTeamMemberId' in job
+          && job.assignedTeamMemberId == request.auth.uid
+        )
+        || (
+          isPaymentSuccessful(job)
+          && 'addressViewerUids' in job
+          && job.addressViewerUids is list
+          && request.auth.uid in job.addressViewerUids
         );
     }
 

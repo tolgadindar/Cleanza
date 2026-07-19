@@ -73,20 +73,31 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
         throw new https_1.HttpsError('failed-precondition', 'Bu iş için aktif kilit bulunamadı');
     }
     const status = String(job.status ?? '').trim();
+    // Idempotent: already closed → deny duplicate completion (Law 17).
+    if (status === 'completed' || job.completedAt != null) {
+        throw new https_1.HttpsError('failed-precondition', 'Bu iş zaten tamamlandı');
+    }
     if (status !== 'otp_pending') {
         throw new https_1.HttpsError('failed-precondition', 'OTP onayı bu aşamada yapılamaz');
     }
     const workflow = job.workflow ?? {};
     const storedOtp = String(workflow.testOtp ?? '').trim();
-    const acceptedCodes = new Set([FIXED_TEST_OTP]);
+    const mock = isMockPaymentJob(job);
+    const strictSuperTest = job.isTestData === true &&
+        String(job.testRunId ?? '').trim().length > 0 &&
+        mock;
+    // FIXED_TEST_OTP is Super Test / mock only — never production (Law 11 + 17).
+    const acceptedCodes = new Set();
     if (storedOtp) {
         acceptedCodes.add(storedOtp);
     }
-    if (!acceptedCodes.has(otp)) {
+    if (strictSuperTest) {
+        acceptedCodes.add(FIXED_TEST_OTP);
+    }
+    if (acceptedCodes.size === 0 || !acceptedCodes.has(otp)) {
         console.log('CONFIRM_JOB_OTP_WRONG', { jobId, providerId });
         throw new https_1.HttpsError('invalid-argument', 'Onay kodu hatalı.');
     }
-    const mock = isMockPaymentJob(job);
     const ts = (0, admin_sdk_1.adminFieldValue)().serverTimestamp();
     const jobPayload = {
         status: 'completed',

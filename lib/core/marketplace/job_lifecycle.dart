@@ -1,4 +1,6 @@
 import '../../models/job_card.dart';
+import '../orchestration/current_action_resolver.dart';
+import '../orchestration/current_action_result.dart';
 import 'job_status_mapper.dart';
 
 /// Firestore `status` field constants. Prefer [JobStatusValue] for new code.
@@ -39,7 +41,8 @@ class JobLifecycle {
   static const addressUnlockedMessage =
       'Tam adres teklifiniz müşteri tarafından kabul edilirse paylaşılır.';
 
-  static List<String> get customerTimelineSteps => JobStatusMapper.customerTimelineSteps;
+  static List<String> get customerTimelineSteps =>
+      JobStatusMapper.customerTimelineSteps;
 
   static String normalize(String? raw) => JobStatusMapper.normalize(raw);
 
@@ -49,21 +52,69 @@ class JobLifecycle {
   static String customerTimelineLabel(String stepStatus) =>
       JobStatusMapper.customerTimelineLabel(stepStatus);
 
-  static bool isOpenForOffers(String? status) => JobStatusMapper.isOpenForOffers(status);
+  static bool isOpenForOffers(String? status) =>
+      JobStatusMapper.isOpenForOffers(status);
 
-  static bool isAcceptedOrLater(String? status) => JobStatusMapper.isAcceptedOrLater(status);
+  static bool isAcceptedOrLater(String? status) =>
+      JobStatusMapper.isAcceptedOrLater(status);
 
   static bool canTransition(String? from, String to, {JobCard? job}) =>
       JobStatusMapper.canTransition(from, to, job: job);
 
-  static String? providerActionTargetStatus(String? currentStatus, {JobCard? job}) =>
-      JobStatusMapper.providerActionTargetStatus(currentStatus, job: job);
+  static String? providerActionTargetStatus(
+    String? currentStatus, {
+    JobCard? job,
+  }) => JobStatusMapper.providerActionTargetStatus(currentStatus, job: job);
 
-  static String? providerActionButtonLabel(String? currentStatus, {JobCard? job}) =>
-      JobStatusMapper.providerActionButtonLabel(currentStatus, job: job);
+  /// Provider primary CTA label — delegates to [CurrentActionResolver].
+  static String? providerActionButtonLabel(
+    String? currentStatus, {
+    JobCard? job,
+    String? viewerUid,
+  }) {
+    if (job != null) {
+      final directive = providerPrimaryDirective(
+        job,
+        viewerUid: viewerUid ?? job.acceptedProviderId,
+      );
+      if (!directive.isExecutable) return null;
+      return directive.labelTr;
+    }
+    return JobStatusMapper.providerActionButtonLabel(currentStatus, job: job);
+  }
+
+  static CurrentActionResult providerPrimaryDirective(
+    JobCard job, {
+    String? viewerUid,
+    bool assignmentActive = true,
+    bool hasBeforeEvidence = false,
+    bool hasAfterEvidence = false,
+  }) {
+    final uid = viewerUid ?? job.acceptedProviderId;
+    final assigned =
+        uid != null &&
+        uid.isNotEmpty &&
+        (job.acceptedProviderId == null || job.acceptedProviderId == uid);
+    return CurrentActionResolver.fromJob(
+      job,
+      base: CurrentActionResolveContext(
+        actorKey: 'supertest:provider',
+        workspace: 'provider',
+        authenticatedUid: uid,
+        subjectType: 'job',
+        subjectId: job.id,
+        assignmentActive: assignmentActive && assigned,
+        hasBeforeEvidence: hasBeforeEvidence,
+        hasAfterEvidence: hasAfterEvidence,
+        isTestData: job.isTestData == true,
+        testRunId: job.testRunId,
+      ),
+    );
+  }
 
   static int timelineIndex(String? status) =>
       JobStatusMapper.timelineIndexForStatus(status);
 
-  static int timelineIndexForJob(JobCard job) => JobStatusMapper.timelineIndex(job);
+  static int timelineIndexForJob(JobCard job) =>
+      JobStatusMapper.timelineIndex(job);
 }

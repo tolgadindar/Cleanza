@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/layout/customer_flow_layout.dart';
 import '../../core/legal/legal_acceptance_matrix.dart';
-import '../../core/legal/legal_action_gate.dart';
+import '../../core/legal/legal_prerequisite_gate.dart';
 import '../../core/marketplace/category_availability_service.dart';
 import '../../core/marketplace/category_marketplace_rules.dart';
 import '../../core/marketplace/customer_active_flow.dart';
@@ -16,14 +16,19 @@ import '../../core/marketplace/customer_job_create_failure.dart';
 import '../../core/marketplace/discovery_flow_constants.dart';
 import '../../core/marketplace/discovery_pre_create_confirm.dart';
 import '../../core/marketplace/job_flow_decision_service.dart';
+import '../../core/orchestration/current_action_facade.dart';
 import '../../core/services/service_catalog.dart';
 import '../../core/services/service_routing_engine.dart';
-import '../../core/test_accounts/test_account_constants.dart';
+import '../../core/shell/shell_navigation.dart';
+import '../../core/super_test/super_test_active_run_service.dart';
+import '../../core/super_test/super_test_gate.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/trust/trust_validation.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../../features/auth/controller/firestore_provider.dart';
-import '../../screens/job_detail_screen.dart';
+import '../../screens/customer_active_flow_screen.dart';
+import '../../screens/home_screen.dart';
+import '../../services/firestore_service.dart';
 import '../../utils/feedback_utils.dart';
 import '../../widgets/marketplace/structured_address_fields.dart';
 import '../../widgets/phone_verification_gate.dart';
@@ -56,6 +61,8 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   String? _entryBlockMessage;
   bool _mediaValid = false;
   double? _uploadProgress;
+  String? _createdJobId;
+  JobCreateResult? _createdResult;
   final _descriptionController = TextEditingController();
   final _floorController = TextEditingController();
 
@@ -118,6 +125,33 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       });
       return;
     }
+
+    // Law 7: Super Test users must have a server-authored active run
+    // before completing the multi-step form.
+    final user = ref.read(currentUserModelProvider).value;
+    if (user != null && SuperTestGate.isEligibleUser(user)) {
+      final ensure = await SuperTestActiveRunService(ref).ensureActiveRun(
+        user: user,
+        categoryId: _state.categoryConfig.id,
+        categoryName: _state.categoryConfig.label,
+        serviceId: CategoryMarketplaceRules.deriveServiceId(
+          (_state.selectedServiceType ?? '').trim(),
+        ),
+        serviceName: _state.selectedServiceType,
+      );
+      if (!mounted) return;
+      if (!ensure.ok) {
+        setState(() {
+          _checkingEntry = false;
+          _entryBlocked = true;
+          _entryBlockMessage =
+              ensure.userMessage ??
+              SuperTestActiveRunService.formReadyMissingMessage;
+        });
+        return;
+      }
+    }
+
     setState(() => _checkingEntry = false);
   }
 
@@ -255,6 +289,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(
+                            key: const Key('job_create_submit'),
                             onPressed: (_isSubmitting || _isCheckingSubmit)
                                 ? null
                                 : _onCreateJobPressed,
@@ -271,7 +306,11 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : const Text('İş Talebini Oluştur'),
+                                : Text(
+                                    CurrentActionFacade.customerRequestSubmit(
+                                      workspace: 'customer',
+                                    ).primaryLabelTr,
+                                  ),
                           ),
                         ),
                       ],
@@ -628,17 +667,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       );
   }
 
-  bool _shouldShowTechnicalSubmitDetails() {
-    if (kDebugMode) return true;
-    if (kIsWeb) {
-      final host = Uri.base.host.toLowerCase();
-      if (host == 'localhost' || host == '127.0.0.1') return true;
-    }
-    final user = ref.read(currentUserModelProvider).value;
-    if (user?.isTestAccount == true) return true;
-    final email = user?.email.trim().toLowerCase() ?? '';
-    return email == TestAccountConstants.customerEmail;
-  }
+  bool _shouldShowTechnicalSubmitDetails() => false;
 
   void _onCreateJobPressed() {
     if (_isSubmitting || _isCheckingSubmit) return;
@@ -648,16 +677,12 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
 
   String _formatSubmitFailure(Object error) {
     if (error is CustomerJobCreateFailure) {
-      debugPrint(
-        'CUSTOMER_JOB_CREATE_FAILURE ${error.displayMessage(includeTechnical: true)}',
-      );
-      return error.displayMessage(
-        includeTechnical: _shouldShowTechnicalSubmitDetails(),
-      );
+      debugPrint('CUSTOMER_JOB_CREATE_FAILURE ${error.developerSummary}');
+      return error.userMessage;
     }
     if (error is FirebaseException && error.code == 'permission-denied') {
       debugPrint('CUSTOMER_JOB_CREATE_PERMISSION_DENIED_HANDLED');
-      return 'İş talebi oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.';
+      return 'İş talebi oluşturulamadı. Bilgileriniz korundu; lütfen tekrar deneyin.';
     }
     if (error is JobMediaUploadException) {
       return error.displayMessage.isNotEmpty
@@ -667,13 +692,18 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     final raw = error.toString().replaceFirst('Exception: ', '').trim();
     if (raw.contains('Missing or insufficient permissions')) {
       debugPrint('CUSTOMER_JOB_CREATE_PERMISSION_DENIED_HANDLED');
-      return 'İş talebi oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.';
+      return 'İş talebi oluşturulamadı. Bilgileriniz korundu; lütfen tekrar deneyin.';
     }
-    if (raw.startsWith('İş talebi oluşturulamadı')) return raw;
+    if (raw.startsWith('İş talebi oluşturulamadı') ||
+        raw.startsWith('Aktif test oturumu') ||
+        raw.startsWith('Aktif bir Super Test')) {
+      return raw;
+    }
     if (raw.isEmpty) {
-      return 'İş talebi oluşturulamadı: Bilinmeyen hata';
+      return 'İş talebi oluşturulamadı. Bilgileriniz korundu; lütfen tekrar deneyin.';
     }
-    return 'İş talebi oluşturulamadı: $raw';
+    debugPrint('CUSTOMER_JOB_CREATE_UNEXPECTED $raw');
+    return 'İş talebi oluşturulamadı. Bilgileriniz korundu; lütfen tekrar deneyin.';
   }
 
   void _logSubmitContext({
@@ -792,25 +822,35 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       }
     }
 
-    final legalOk = await LegalActionGate.ensureAllowed(
+    final scope = <String, String?>{
+      'categoryId': _state.categoryConfig.id,
+      'serviceId': CategoryMarketplaceRules.deriveServiceId(
+        (_state.selectedServiceType ?? '').trim(),
+      ),
+    };
+    final placeholderData = <String, String>{
+      'customer.fullName': user.legalFullName,
+      'workPackage.title': (_state.selectedServiceType ?? widget.categoryName)
+          .trim(),
+    };
+
+    // Legal acceptance is separate from request creation.
+    final legalOutcome = await LegalPrerequisiteGate.satisfy(
       context,
       ref,
       actionKey: LegalProtectedAction.customerRequestSubmit,
       personaRole: 'customer',
       workspace: 'customer',
-      scope: {
-        'categoryId': _state.categoryConfig.id,
-        'serviceId': CategoryMarketplaceRules.deriveServiceId(
-          (_state.selectedServiceType ?? '').trim(),
-        ),
-      },
-      placeholderData: {
-        'customer.fullName': user.legalFullName,
-        'workPackage.title': (_state.selectedServiceType ?? widget.categoryName)
-            .trim(),
-      },
+      scope: scope,
+      placeholderData: placeholderData,
     );
-    if (!legalOk || !mounted) {
+    if (!mounted) return;
+    if (legalOutcome == LegalGateOutcome.justAccepted) {
+      LegalPrerequisiteGate.showAcceptedSnackBar(context);
+      // Stay on review — user must press "İş Talebini Oluştur" again.
+      return;
+    }
+    if (legalOutcome != LegalGateOutcome.alreadySatisfied) {
       _showSubmitError('Hizmet talebi için gerekli sözleşmeleri kabul edin.');
       return;
     }
@@ -821,26 +861,59 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     });
 
     try {
-      final refreshedUser = ref.read(currentUserModelProvider).value ?? user;
-      final phone = TrustValidation.normalizeTurkishPhone(
-        refreshedUser.phoneNumber ?? authUser.phoneNumber,
-      );
-      debugPrint('[JOB_CREATE] Firestore create started');
-      _logSubmitContext(payloadKeys: _state.submitDebugSnapshot());
-
-      final result = await ref
-          .read(firestoreServiceProvider)
-          .createJobWithMedia(
-            intakeState: _state,
-            customerId: refreshedUser.uid,
-            customerName: refreshedUser.abbreviatedPublicName,
-            customerPhone: phone,
-            onUploadProgress: (progress) {
-              if (mounted) setState(() => _uploadProgress = progress);
-            },
+      if (_createdResult != null && (_createdJobId ?? '').isNotEmpty) {
+        // Idempotent: already created in this wizard session.
+      } else {
+        var refreshedUser = ref.read(currentUserModelProvider).value ?? user;
+        if (SuperTestGate.isEligibleUser(refreshedUser)) {
+          final ensure = await SuperTestActiveRunService(ref).ensureActiveRun(
+            user: refreshedUser,
+            categoryId: _state.categoryConfig.id,
+            categoryName: _state.categoryConfig.label,
+            serviceId: CategoryMarketplaceRules.deriveServiceId(
+              (_state.selectedServiceType ?? '').trim(),
+            ),
+            serviceName: _state.selectedServiceType,
           );
+          if (!ensure.ok) {
+            _showSubmitError(
+              ensure.userMessage ??
+                  SuperTestActiveRunService.formReadyMissingMessage,
+            );
+            return;
+          }
+          refreshedUser =
+              ref.read(currentUserModelProvider).value ?? refreshedUser;
+        }
+        final phone = TrustValidation.normalizeTurkishPhone(
+          refreshedUser.phoneNumber ?? authUser.phoneNumber,
+        );
+        debugPrint('[JOB_CREATE] Firestore create started');
+        _logSubmitContext(payloadKeys: _state.submitDebugSnapshot());
 
-      if (!mounted) return;
+        final created = await ref
+            .read(firestoreServiceProvider)
+            .createJobWithMedia(
+              intakeState: _state,
+              customerId: refreshedUser.uid,
+              customerName: refreshedUser.abbreviatedPublicName,
+              customerPhone: phone,
+              onUploadProgress: (progress) {
+                if (mounted) setState(() => _uploadProgress = progress);
+              },
+            );
+        _createdResult = created;
+        _createdJobId = created.jobId;
+      }
+
+      final result = _createdResult;
+      if (result == null) {
+        _showSubmitError(
+          'İş talebi oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.',
+        );
+        return;
+      }
+
       debugPrint('[JOB_CREATE] Firestore create success jobId=${result.jobId}');
 
       if (result.needsPhoneVerification) {
@@ -850,6 +923,8 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         setState(() => _isCheckingSubmit = true);
         var phoneOk = false;
         try {
+          final refreshedUser =
+              ref.read(currentUserModelProvider).value ?? user;
           phoneOk = await requireVerifiedPhoneBefore(
             context: context,
             ref: ref,
@@ -891,7 +966,6 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       }
 
       ref.invalidate(currentUserModelProvider);
-      // Servis kataloğuna göre müşteriye sade, servis-farkında mesaj göster.
       final routing = ServiceRoutingEngine.resolve(
         categoryName: widget.categoryName,
         serviceName: _state.selectedServiceType,
@@ -899,11 +973,17 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       final successMessage = result.requiresDiscovery
           ? DiscoveryFlowConstants.customerCreateMessage
           : 'İş talebiniz oluşturuldu. ${routing.fulfillmentModel.customerMessage}';
+      if (!mounted) return;
       showThemedSnackBar(context, successMessage, type: FeedbackType.success);
+      if (!mounted) return;
       Navigator.of(context).pop();
       if (!mounted) return;
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: result.jobId)),
+      await WorkspaceShellScope.openOrPush<void>(
+        context: context,
+        title: 'Aktif İşim',
+        selectDestinationId: 'active_job',
+        embeddedPage: const CustomerActiveFlowScreen(embedded: true),
+        fullScreenPage: const HomeScreen(initialDestinationId: 'active_job'),
       );
     } on CustomerJobCreateFailure catch (e, st) {
       debugPrint('[JOB_CREATE] callable create failed: $e\n$st');

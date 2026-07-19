@@ -66,7 +66,7 @@ void main() {
     expect(find.textContaining('İş kapsamını ve bedeli'), findsOneWidget);
     expect(find.textContaining('erken başlamasını'), findsOneWidget);
     expect(find.textContaining('Ticari ileti'), findsOneWidget);
-    expect(find.text('Onayla ve İşleme Devam Et'), findsOneWidget);
+    expect(find.text('Sözleşmeleri Kabul Et'), findsOneWidget);
     expect(find.text('Sözleşmenin Tamamını Gör'), findsOneWidget);
   });
 }

@@ -1,0 +1,16 @@
+﻿Cleanza verification report
+command=open
+overallStatus=PASS
+startedAt=2026-07-18T20:36:36.2591288Z
+completedAt=2026-07-18T20:36:46.7967122Z
+formatResult=N/A
+analyzeResult=N/A
+focusedTestsRun=False passed=0 failed=0
+fullTestsRun=False passed=0 failed=0
+functionsBuild=N/A
+rulesTests=N/A
+deployment=N/A
+runtimeStarted=True port=5000
+failures=
+skippedItems=
+manualAcceptanceRoute=http://localhost:5000

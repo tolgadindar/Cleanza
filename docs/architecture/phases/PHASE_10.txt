@@ -1,0 +1,37 @@
+﻿CLEANZA PHASE 10
+====================
+Exact name (EN): Kanıt, Kalite, Düzeltme, Ek İş ve OTP
+Exact name (TR): Kanıt, Kalite, Düzeltme, Ek İş ve OTP
+Status: NOT STARTED
+
+Authority
+---------
+1. Product-owner requirements
+2. docs/architecture/CLEANZA_CURSOR_MASTER_SPEC.md
+3. This file (docs/architecture/phases/PHASE_10.txt)
+4. docs/architecture/CLEANZA_CANONICAL_IDS.md
+5. docs/architecture/CLEANZA_CURRENT_VS_TARGET.md (as relevant)
+
+Forbidden
+---------
+- Renaming or reordering this phase
+- Using docs/CLEANZA_18_PHASE_EXECUTION_MAP.md or other deprecated maps
+- Screen-local workflow invention
+- Auto-commit; full Firebase deploy; iyzico before Phase 12
+- Auto-executing business actions after legal acceptance
+
+Scope
+-----
+Evidence, quality, correction, Change Order, OTP/closure gates.
+
+Exit criteria
+-------------
+OTP only when gates pass; Bitirdim ≠ final closure.
+
+Legal law (all phases)
+----------------------
+Legal acceptance is separate from business execution.
+LegalReturnContext restores navigation/form only — never executes business CTAs.
+
+Before coding this phase, state: phase number/name, object, actor, state,
+next action, backend owner, files, risks, tests, live acceptance.

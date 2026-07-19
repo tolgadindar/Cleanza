@@ -1,5 +1,7 @@
 import '../../models/job_card.dart';
 import '../../models/user_model.dart';
+import '../orchestration/current_action_resolver.dart';
+import '../orchestration/current_action_result.dart';
 import 'job_status_mapper.dart';
 
 /// Müşteri aktif akış tipleri (users/{id}.activeCustomerFlowType).
@@ -89,63 +91,30 @@ class CustomerActiveFlow {
     }
   }
 
-  /// Primary CTA label for the active flow screen.
-  static String primaryActionLabel(JobCard job) {
-    final st = JobStatusMapper.normalize(job.firestoreStatus);
-    if (st == JobStatusValue.projectCompleted ||
-        st == JobStatusValue.completed) {
-      return 'Tüm iş adımları tamamlandı';
-    }
-    if (st == JobStatusValue.executionModelSelectionPending ||
-        job.customerActionType == 'select_execution_model' ||
-        job.executionModelStatus == 'waiting_customer_selection') {
-      return 'Nasıl ilerleyeceğinizi seçin';
-    }
-    if (st == JobStatusValue.workplanWaitingFirstJobApproval) {
-      return 'İlk İş Adımı Hazır — Teklif Almaya Aç';
-    }
-    if (st == JobStatusValue.teamOfferWaiting) {
-      return 'Uygun ekipler hazırlanıyor';
-    }
-    if (st == JobStatusValue.workplanWaitingCustomerApproval ||
-        st == JobStatusValue.workplanRevisionRequested ||
-        job.customerActionType == 'approve_first_workplan_jobs' ||
-        job.customerActionType == 'approve_next_workplan_jobs') {
-      return 'Keşif Raporunu ve İş Planını İncele';
-    }
-    if (st == JobStatusValue.implementationWorkplanActive) {
-      return 'Sıradaki İş Adımını Gör';
-    }
-    if (st == JobStatusValue.discoveryRequestOpen) {
-      return 'Keşif Operatörlerini Gör';
-    }
-    if (st == JobStatusValue.discoveryPaymentPending) {
-      return 'Keşif Ödemesine Geç';
-    }
-    if (st == JobStatusValue.discoveryPaidAssigned ||
-        st == JobStatusValue.discoveryScheduled) {
-      return 'Keşif Operatörü Bekleniyor';
-    }
-    if (st == JobStatusValue.discoveryOperatorOnTheWay ||
-        st == JobStatusValue.discoveryOperatorArrived) {
-      return 'Keşif Operatörü Yolda';
-    }
-    if (st == JobStatusValue.discoveryInProgress) {
-      return 'Keşif Yapılıyor';
-    }
-    if (st == JobStatusValue.paymentPending) {
-      return 'Ödeme Yap';
-    }
-    if (st == JobStatusValue.offerReceived ||
-        st == JobStatusValue.waitingOffers) {
-      return 'Teklifleri Gör';
-    }
-    if (st == JobStatusValue.providerOnTheWay ||
-        st == JobStatusValue.workStarted ||
-        st == JobStatusValue.offerAccepted) {
-      return 'Usta İş Başında';
-    }
-    return 'İş Detayına Git';
+  /// Primary CTA label — always from [CurrentActionResolver] (Phase 03).
+  static String primaryActionLabel(JobCard job) => resolvePrimary(job).labelTr;
+
+  /// Canonical current directive for a customer job subject.
+  static CurrentActionResult resolvePrimary(
+    JobCard job, {
+    String actorKey = 'supertest:customer',
+    String workspace = 'customer',
+    String? authenticatedUid,
+    bool legalSatisfied = true,
+  }) {
+    return CurrentActionResolver.fromJob(
+      job,
+      base: CurrentActionResolveContext(
+        actorKey: actorKey,
+        workspace: workspace,
+        authenticatedUid: authenticatedUid ?? job.customerId,
+        subjectType: 'job',
+        subjectId: job.id,
+        legalSatisfied: legalSatisfied,
+        isTestData: job.isTestData == true,
+        testRunId: job.testRunId,
+      ),
+    );
   }
 
   static bool showReportReadyCard(JobCard job) {

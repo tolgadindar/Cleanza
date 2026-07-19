@@ -4,6 +4,7 @@ import '../../core/corporate/corporate_dashboard_snapshot.dart';
 import '../../core/corporate/corporate_request_types.dart';
 import '../../core/conduct/contextual_conduct_warning_banner.dart';
 import '../../core/conduct/contextual_warning_catalog.dart';
+import '../../core/orchestration/corporate_current_action.dart';
 import '../../core/services/periodic_maintenance_catalog.dart';
 import '../../services/corporate_recurring_service.dart';
 
@@ -348,7 +349,13 @@ class _CorporateRequestsBodyState extends State<CorporateRequestsBody> {
         ),
         FilledButton(
           onPressed: _busy ? null : _submit,
-          child: Text(_busy ? 'Gönderiliyor…' : 'Talep oluştur'),
+          child: Text(
+            _busy
+                ? 'Gönderiliyor…'
+                : CorporateCurrentAction.createRequestDirective(
+                    actorKey: 'supertest:corporate_requester',
+                  ).labelTr,
+          ),
         ),
         if (_message != null) ...[const SizedBox(height: 12), Text(_message!)],
         const SizedBox(height: 24),

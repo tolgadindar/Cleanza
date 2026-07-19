@@ -1,0 +1,49 @@
+{
+  "scenario": 2,
+  "base": "http://127.0.0.1:5001",
+  "result": "PASS",
+  "beforeJobCount": 1,
+  "pointersBefore": {
+    "activeSuperTestRunId": "SET",
+    "activeCustomerJobId": null,
+    "hasActiveCustomerFlow": false,
+    "activeSuperTestPersona": null
+  },
+  "afterLegalJobCount": 1,
+  "afterSubmitJobCount": 2,
+  "afterRefreshJobCount": 2,
+  "afterHistoryJobCount": 2,
+  "legalShown": false,
+  "primaryCtaCount": 1,
+  "screenshots": [
+    "s02-01-after-login.png",
+    "s02-02-intake.png",
+    "s02-03-before-legal-or-submit.png",
+    "s02-03b-discovery-confirm.png",
+    "s02-06-after-submit.png"
+  ],
+  "notes": [
+    "step0=details1",
+    "step1=details2",
+    "step2=details3",
+    "media_attached",
+    "step3=media",
+    "step4=address",
+    "step5=site",
+    "step6=schedule",
+    "step7=description",
+    "step8=summary",
+    "wizard_phase=summary",
+    "discovery_confirm_shown",
+    "legal_not_shown_documents_may_already_exist"
+  ],
+  "consoleErrorCount": 0,
+  "delta": 1,
+  "pointersAfter": {
+    "activeSuperTestRunId": "SET",
+    "activeCustomerJobId": "SET",
+    "hasActiveCustomerFlow": true,
+    "activeSuperTestPersona": null
+  },
+  "writtenAt": "2026-07-18T20:59:59.274Z"
+}

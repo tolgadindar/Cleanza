@@ -1,0 +1,10 @@
+{
+  "name": "cleanza-phase03-e2e",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Phase 03 live UI verification — development only",
+  "scripts": {
+    "test": "playwright test --config=playwright.config.js",
+    "test:headed": "playwright test --config=playwright.config.js --headed"
+  }
+}

@@ -6,7 +6,7 @@ import '../core/marketplace/job_status_mapper.dart';
 import '../core/conduct/contextual_conduct_warning_banner.dart';
 import '../core/conduct/contextual_warning_catalog.dart';
 import '../core/legal/legal_acceptance_matrix.dart';
-import '../core/legal/legal_action_gate.dart';
+import '../core/legal/legal_prerequisite_gate.dart';
 import '../core/payment/mock_payment_policy.dart';
 import '../core/payment/mock_payment_service.dart';
 import '../core/pricing/customer_offer_pricing.dart';
@@ -315,7 +315,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
     setState(() => _submittingMockPayment = true);
     try {
       final customer = ref.read(currentUserModelProvider).value;
-      final legalOk = await LegalActionGate.ensureAllowed(
+      final legalOutcome = await LegalPrerequisiteGate.satisfy(
         context,
         ref,
         actionKey: LegalProtectedAction.customerPaymentInitiate,
@@ -336,14 +336,17 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
           'estimatedDuration': '—',
         },
       );
-      if (!legalOk) {
-        if (mounted) {
-          showThemedSnackBar(
-            context,
-            'Ödeme için gerekli sözleşmeleri kabul edin.',
-            type: FeedbackType.warning,
-          );
-        }
+      if (!mounted) return;
+      if (legalOutcome == LegalGateOutcome.justAccepted) {
+        LegalPrerequisiteGate.showAcceptedSnackBar(context);
+        return;
+      }
+      if (legalOutcome != LegalGateOutcome.alreadySatisfied) {
+        showThemedSnackBar(
+          context,
+          'Ödeme için gerekli sözleşmeleri kabul edin.',
+          type: FeedbackType.warning,
+        );
         return;
       }
       await MockPaymentService.instance.markMockPaymentReceived(jobId: job.id);

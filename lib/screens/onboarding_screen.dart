@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'role_selection_screen.dart'; 
+import '../core/routing/auth_route_guard.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -23,18 +23,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final List<Map<String, String>> _pages = [
     {
       "title": "Aradığın Hizmet\nBir Tık Uzağında",
-      "desc": "Temizlikten tamirata, ihtiyacın olan tüm hizmetler için güvenilir uzmanlar Cleanza'da.",
-      "image": "assets/images/onboarding1.png" // 1. Görsel
+      "desc":
+          "Temizlikten tamirata, ihtiyacın olan tüm hizmetler için güvenilir uzmanlar Cleanza'da.",
+      "image": "assets/images/onboarding1.png", // 1. Görsel
     },
     {
       "title": "Güvenli Ödeme &\nSabit Fiyat",
-      "desc": "İş bitiminde onay ver, güvenle öde. Tüm süreç Cleanza güvencesi altında.",
-      "image": "assets/images/onboarding2.png" // 2. Görsel
+      "desc":
+          "İş bitiminde onay ver, güvenle öde. Tüm süreç Cleanza güvencesi altında.",
+      "image": "assets/images/onboarding2.png", // 2. Görsel
     },
     {
       "title": "Hizmet Ver &\nKazancını Katla",
-      "desc": "Uzman olduğun alanda iş ilanlarını gör, teklif ver ve kazanmaya başla.",
-      "image": "assets/images/onboarding3.png" // 3. Görsel
+      "desc":
+          "Uzman olduğun alanda iş ilanlarını gör, teklif ver ve kazanmaya başla.",
+      "image": "assets/images/onboarding3.png", // 3. Görsel
     },
   ];
 
@@ -74,7 +77,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ),
                     ),
                   ),
-                  
+
                   // Görsel Slider
                   PageView.builder(
                     controller: _controller,
@@ -160,10 +163,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             duration: const Duration(milliseconds: 300),
                             margin: const EdgeInsets.only(right: 6),
                             height: 8,
-                            width: _currentPage == index ? 24 : 8, // Seçili olan uzar
+                            width: _currentPage == index
+                                ? 24
+                                : 8, // Seçili olan uzar
                             decoration: BoxDecoration(
-                              color: _currentPage == index 
-                                  ? kNavyBlue 
+                              color: _currentPage == index
+                                  ? kNavyBlue
                                   : Colors.grey.shade300,
                               borderRadius: BorderRadius.circular(4),
                             ),
@@ -191,8 +196,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           shadowColor: kNavyBlue.withOpacity(0.4),
                         ),
                         child: Icon(
-                          _currentPage == _pages.length - 1 
-                              ? Icons.check 
+                          _currentPage == _pages.length - 1
+                              ? Icons.check
                               : Icons.arrow_forward,
                           color: Colors.white,
                           size: 28,
@@ -224,7 +229,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _finishOnboarding(BuildContext context) {
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (context) => const RoleSelectionScreen()),
+      MaterialPageRoute(builder: (context) => const LoginEntryScreen()),
     );
   }
 }

@@ -1,0 +1,81 @@
+﻿CLEANZA PHASE 03
+====================
+Exact name (EN): Tek Mevcut Adım Motoru
+Exact name (TR): Tek Mevcut Adım Motoru
+Status: VERIFIED
+
+Live UI verification (2026-07-19 resume after deploy recovery)
+-------------------------------------------------------------
+Playwright: isolated under .tooling/playwright (Chromium), app on :5001 release build.
+Evidence: .tool-results/phase03-live/
+
+- Scenario 1: PASS
+- Scenario 2: PASS
+- Scenario 3: PASS (waiting + operator request delta=1 + review)
+- Scenario 4: PASS (select → discovery_payment_pending; payment explicit; no auto-pay)
+- Scenario 5: PASS (legal accept then mock pay → discovery_paid_assigned)
+- Scenario 6: PASS (6 personas UI; 0 leaks / 0 stale CTAs)
+- Scenario 7: PASS
+
+Targeted Functions deploys (not full project):
+- repairSuperTestRun: PASS (visibility + status canonical + prefer advanced job)
+- createCustomerJobRequest: PASS (visibleToDiscoveryOperators + discovery_request_open)
+- markMockPaymentReceived: PASS (align assert with phase2 generate for Super Test pay)
+
+DNS listing root cause (historical): intermittent ENOTFOUND cloudfunctions.googleapis.com
+
+PHASE 03 VERIFIED: YES
+PHASE 04 allowed: YES (do not auto-start)
+
+1. Product-owner requirements
+2. docs/architecture/CLEANZA_CURSOR_MASTER_SPEC.md
+3. This file (docs/architecture/phases/PHASE_03.txt)
+4. docs/architecture/CLEANZA_CANONICAL_IDS.md
+5. docs/architecture/CLEANZA_CURRENT_VS_TARGET.md (as relevant)
+6. docs/architecture/CLEANZA_PHASE_OS_COMPATIBILITY_MATRIX.md
+
+Forbidden
+---------
+- Renaming or reordering this phase
+- Using docs/CLEANZA_18_PHASE_EXECUTION_MAP.md or other deprecated maps
+- Screen-local workflow invention
+- Auto-commit; full Firebase deploy; iyzico before Phase 12
+- Auto-executing business actions after legal acceptance
+- Implementing Phase 04–10 lifecycles inside this phase
+
+Scope
+-----
+CurrentActionResolver: one primary directive per actor/workspace/subject from
+backend truth. Result: CurrentActionResult. UI: CurrentActionDirectiveCard.
+Bridges ProjectOrchestration + CurrentStepResolver. No duplicate resolver.
+JobActionPolicy reduced to secondary-utility adapter (delegates primary).
+Provider / child-detail / corporate create CTA migrated.
+
+Exit criteria
+-------------
+- one canonical resolver (no parallel)
+- valid states → exactly one directive; null for valid states = 0
+- waiting non-executable; terminal no execution CTAs
+- conflict → safe blocked Turkish message
+- legal acceptance side-effect free; payment remains explicit
+- focused + full tests; web build; live Super Test scenarios 1–7
+- VERIFIED only with automated AND live evidence
+
+Evidence (2026-07-19)
+---------------------
+Automated:
+- flutter analyze: 0 errors
+- focused Phase 03 unit/widget tests PASS
+- functions focused tests PASS
+- flutter test PASS (524 + 3 skipped)
+- flutter build web --release PASS
+Live (.tool-results/phase03-live/): scenarios 1–7 PASS
+Corporate approval chains: deferred Phase 08 (non-executable waiting only)
+
+Legal law (all phases)
+----------------------
+Legal acceptance is separate from business execution.
+LegalReturnContext restores navigation/form only — never executes business CTAs.
+
+Before coding later phases, state: phase number/name, object, actor, state,
+next action, backend owner, files, risks, tests, live acceptance.

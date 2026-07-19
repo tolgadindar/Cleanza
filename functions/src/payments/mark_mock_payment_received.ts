@@ -102,17 +102,6 @@ export const markMockPaymentReceived = onCall(async (request) => {
     job.isMockPayment === true ||
     String(job.testRunId ?? '').trim().length > 0;
 
-  await assertLegalRequirements({
-    uid,
-    actionKey: LegalProtectedAction.customerPaymentInitiate,
-    isTestData,
-    scope: {
-      jobId,
-      offerId: String(job.acceptedOfferId ?? '').trim() || undefined,
-      paymentId: jobId,
-    },
-  });
-
   const status = String(job.status ?? '').trim();
   const isDiscoveryPayment = status === 'discovery_payment_pending';
 
@@ -122,6 +111,22 @@ export const markMockPaymentReceived = onCall(async (request) => {
       'Test ödemesi yalnızca ödeme bekleyen işler için kullanılabilir',
     );
   }
+
+  const paymentActionKey = isDiscoveryPayment
+    ? LegalProtectedAction.customerDiscoveryPayment
+    : LegalProtectedAction.customerPaymentInitiate;
+
+  await assertLegalRequirements({
+    uid,
+    actionKey: paymentActionKey,
+    isTestData,
+    scope: {
+      jobId,
+      offerId: String(job.acceptedOfferId ?? '').trim() || undefined,
+      paymentId: jobId,
+      discoveryRequestId: isDiscoveryPayment ? jobId : undefined,
+    },
+  });
 
   const paymentStatus = String(job.paymentStatus ?? '').trim().toLowerCase();
   const allowedPaymentStatuses = ['pending', 'not_paid', 'not_started', 'odeme_alinmadi'];

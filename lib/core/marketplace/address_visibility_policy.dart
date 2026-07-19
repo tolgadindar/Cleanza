@@ -80,6 +80,25 @@ class AddressVisibilityPolicy {
     );
   }
 
+  static bool isAssignedDiscoveryOperator(JobCard job, String? viewerUid) {
+    if (viewerUid == null || viewerUid.isEmpty) return false;
+    final assigned = job.assignedDiscoveryOperatorId?.trim();
+    return assigned != null && assigned.isNotEmpty && assigned == viewerUid;
+  }
+
+  static bool isAssignedTeamMemberOnJob(JobCard job, String? viewerUid) {
+    if (viewerUid == null || viewerUid.isEmpty) return false;
+    final assigned = job.assignedTeamMemberId?.trim();
+    return assigned != null && assigned.isNotEmpty && assigned == viewerUid;
+  }
+
+  static bool isGrantedAddressViewer(JobCard job, String? viewerUid) {
+    if (viewerUid == null || viewerUid.isEmpty) return false;
+    final uids = job.addressViewerUids;
+    if (uids == null || uids.isEmpty) return false;
+    return uids.contains(viewerUid);
+  }
+
   static bool canProviderSeeCustomerCard(JobCard job, String? viewerUid) {
     if (!isAcceptedProvider(job, viewerUid)) return false;
     if (!_isPaymentSuccessful(job)) return false;
@@ -89,13 +108,23 @@ class AddressVisibilityPolicy {
         status == JobStatusValue.paymentReceived;
   }
 
+  /// Full address after payment for: accepted provider, assigned discovery
+  /// operator, assigned team member, or grant list (Law 10 + Law 12).
+  /// Membership alone must never unlock address ([isAssignedTeamMember]).
   static bool canViewFullAddress(
     JobCard job, {
     String? viewerUid,
     bool isCustomerViewer = false,
+    bool isAssignedTeamMember = false,
   }) {
     if (isCustomerViewer || isJobCustomer(job, viewerUid)) return true;
-    return canProviderSeeCustomerCard(job, viewerUid);
+    if (canProviderSeeCustomerCard(job, viewerUid)) return true;
+    if (!_isPaymentSuccessful(job)) return false;
+    if (isAssignedDiscoveryOperator(job, viewerUid)) return true;
+    if (isAssignedTeamMemberOnJob(job, viewerUid)) return true;
+    if (isGrantedAddressViewer(job, viewerUid)) return true;
+    if (isAssignedTeamMember) return true;
+    return false;
   }
 
   static bool _isPaymentSuccessful(JobCard job) {
@@ -114,11 +143,13 @@ class AddressVisibilityPolicy {
     JobCard job, {
     String? viewerUid,
     bool isCustomerViewer = false,
+    bool isAssignedTeamMember = false,
   }) {
     return canViewFullAddress(
       job,
       viewerUid: viewerUid,
       isCustomerViewer: isCustomerViewer,
+      isAssignedTeamMember: isAssignedTeamMember,
     );
   }
 

@@ -1,0 +1,14 @@
+{
+  "persona": "customer",
+  "startingState": {
+    "activeSuperTestRunId": "SET",
+    "activeCustomerJobId": "SET",
+    "jobsForCustomerCount": 1
+  },
+  "staleMismatchedTestRunJobs": 0,
+  "staleParentPointerMissing": false,
+  "primaryDirectivesExpected": 1,
+  "rawError": 0,
+  "result": "PASS",
+  "note": "One or more live Super Test jobs present — not deleted/reset stale if testRun matches"
+}

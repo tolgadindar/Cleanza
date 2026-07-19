@@ -1,0 +1,32 @@
+{
+  "scenario": 5,
+  "base": "http://127.0.0.1:5001",
+  "result": "PASS",
+  "jobId": "ynpj396Yiyu1DhtxTXzM",
+  "statusBefore": "discovery_payment_pending",
+  "statusAfterPay": "discovery_paid_assigned",
+  "assigned": true,
+  "prematureAddress": false,
+  "futureClickable": 0,
+  "paymentsBefore": 0,
+  "paymentsAfter": 0,
+  "screenshots": [
+    "s05-01-customer-after-pay.png",
+    "s05-02-operator-after-pay.png"
+  ],
+  "notes": [
+    "legal_accepted:customer_framework_agreement",
+    "legal_accepted:payment_terms",
+    "legal_accepted:discovery_service_agreement",
+    "legal_accepted:service_request_summary",
+    "mock_payment_callable_ok",
+    "operator_via_ui"
+  ],
+  "pointers": {
+    "activeSuperTestRunId": "SET",
+    "activeCustomerJobId": "SET",
+    "hasActiveCustomerFlow": true,
+    "activeSuperTestPersona": null
+  },
+  "writtenAt": "2026-07-19T04:08:22.225Z"
+}

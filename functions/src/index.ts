@@ -44,12 +44,29 @@ import {
   checkSimpleTestAccountsHealth,
 } from './test_accounts/seed_test_accounts_callable';
 import { createTestLoginToken } from './test_accounts/create_test_login_token';
+import {
+  createOrRepairSuperTestAccount,
+  ensureSuperTestAccount,
+  startSuperTestRun,
+  repairSuperTestRun,
+  resetSuperTestRun,
+  cleanupSuperTestData,
+  diagnoseSuperTestRun,
+} from './test_accounts/super_test_account';
 import { createCustomerJobRequest } from './marketplace/create_customer_job_request';
 import { checkCustomerServiceAvailability } from './marketplace/check_customer_service_availability_callable';
 import { acceptOfferForJob } from './marketplace/accept_offer_for_job';
 import { markMockPaymentReceived } from './payments/mark_mock_payment_received';
 import { completeMockJobPayment } from './payments/complete_mock_job_payment';
 import { confirmJobOtp } from './payments/confirm_job_otp';
+import {
+  seedLegalTestTemplates,
+  generateLegalDocumentInstance,
+  acceptLegalDocument,
+  verifyLegalDocumentHash,
+} from './legal/contract_engine';
+import { assignTeamProjectMember } from './marketplace/team_assignment_callables';
+import { resetPrelaunchTransactionalData } from './test_accounts/reset_prelaunch_transactional';
 
 export {
   createSubMerchant,
@@ -71,12 +88,25 @@ export {
   checkTestAccountsHealth,
   checkSimpleTestAccountsHealth,
   createTestLoginToken,
+  createOrRepairSuperTestAccount,
+  ensureSuperTestAccount,
+  startSuperTestRun,
+  repairSuperTestRun,
+  resetSuperTestRun,
+  cleanupSuperTestData,
+  diagnoseSuperTestRun,
   createCustomerJobRequest,
   checkCustomerServiceAvailability,
   acceptOfferForJob,
   markMockPaymentReceived,
   completeMockJobPayment,
   confirmJobOtp,
+  seedLegalTestTemplates,
+  generateLegalDocumentInstance,
+  acceptLegalDocument,
+  verifyLegalDocumentHash,
+  assignTeamProjectMember,
+  resetPrelaunchTransactionalData,
 };
 
 admin.initializeApp();

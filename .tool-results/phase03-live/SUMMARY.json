@@ -1,0 +1,39 @@
+{
+  "generatedAt": "2026-07-19T04:20:00.000Z",
+  "phase03Status": "VERIFIED",
+  "worktree": "C:\\Cleanza\\cleanza_phase2_clean",
+  "targetedDeployment": {
+    "repairSuperTestRun": "PASS",
+    "createCustomerJobRequest": "PASS_prior",
+    "markMockPaymentReceived": "PASS_phase03_legal_assert_alignment",
+    "dnsListingFailureRootCause": "intermittent getaddrinfo ENOTFOUND cloudfunctions.googleapis.com (local DNS/AAAA)",
+    "resumeDeploy": "PASS"
+  },
+  "playwright": {
+    "method": "ISOLATED_LOCAL",
+    "path": ".tooling/playwright",
+    "browsersPath": ".tooling/playwright/browsers",
+    "browser": "CHROMIUM",
+    "e2eBase": "http://127.0.0.1:5001",
+    "productionDependencyChanged": false
+  },
+  "scenario1": "PASS",
+  "scenario2": "PASS",
+  "scenario3": "PASS",
+  "scenario4": "PASS",
+  "scenario5": "PASS",
+  "scenario6": "PASS",
+  "scenario7": "PASS",
+  "p0": 0,
+  "p1": 0,
+  "automated": {
+    "flutterAnalyzeErrors": 0,
+    "focusedPhase03Tests": "PASS",
+    "functionsTests": "PASS",
+    "flutterTest": "PASS_524_plus_3",
+    "flutterBuildWeb": "PASS"
+  },
+  "evidenceDir": ".tool-results/phase03-live/",
+  "phase04Allowed": true,
+  "noCommit": true
+}

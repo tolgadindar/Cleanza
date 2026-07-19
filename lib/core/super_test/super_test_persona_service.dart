@@ -1172,13 +1172,18 @@ class SuperTestPersonaService {
     final callable = _functions.httpsCallable('startSuperTestRun');
     final res = await callable.call({'scenarioType': scenarioType});
     final data = Map<String, dynamic>.from(res.data as Map);
+    final testRunId = data['testRunId']?.toString() ?? '';
     SuperTestSession.saveRun(
-      testRunId: data['testRunId']?.toString() ?? '',
+      testRunId: testRunId,
       scenario: data['scenarioName']?.toString() ?? scenarioType,
       step: data['currentStepId']?.toString(),
       parentJobId: data['parentJobId']?.toString(),
       expectedRole: data['currentExpectedRole']?.toString(),
       action: data['currentExpectedAction']?.toString(),
+    );
+    // Authoritative pointer is on users/{uid}; session is a cache only.
+    debugPrint(
+      '[SuperTest] startScenario ok testRunId=${testRunId.isEmpty ? "empty" : "${testRunId.substring(0, testRunId.length.clamp(0, 4))}…"}',
     );
     return data;
   }
@@ -1251,6 +1256,29 @@ class SuperTestPersonaService {
     final res = await callable.call({'testRunId': id});
     SuperTestSession.clearRun();
     return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  /// Canonical admin pre-launch transactional wipe (dry-run default on server).
+  Future<Map<String, dynamic>> resetPrelaunchTransactionalData({
+    required bool dryRun,
+    String? confirmationToken,
+    String? idempotencyKey,
+    bool mintFreshRun = true,
+  }) async {
+    final callable = _functions.httpsCallable(
+      'resetPrelaunchTransactionalData',
+    );
+    final res = await callable.call({
+      'dryRun': dryRun,
+      if (!dryRun && (confirmationToken ?? '').isNotEmpty)
+        'confirmationToken': confirmationToken,
+      if ((idempotencyKey ?? '').isNotEmpty) 'idempotencyKey': idempotencyKey,
+      'mintFreshRun': mintFreshRun,
+    });
+    if (!dryRun) {
+      SuperTestSession.clearRun();
+    }
+    return Map<String, dynamic>.from(res.data as Map? ?? {});
   }
 
   Future<void> hydratePersonaFromUser(WidgetRef ref, UserModel? user) async {

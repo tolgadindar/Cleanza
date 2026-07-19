@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/controller/auth_provider.dart';
 import '../../screens/legal/contract_review_screen.dart';
+import '../../screens/legal/legal_accept_continue_screen.dart';
 import '../../screens/legal/public_legal_documents_screen.dart';
 import '../super_test/super_test_constants.dart';
 import '../super_test/super_test_persona.dart';
@@ -15,6 +16,7 @@ import 'contract_requirement_service.dart';
 import 'legal_acceptance_lookup.dart';
 import 'legal_acceptance_matrix.dart';
 import 'legal_action_context.dart';
+import 'legal_document_prepare.dart';
 import 'legal_document_types.dart';
 import 'legal_template_catalog.dart';
 import 'legal_transaction_scope.dart';
@@ -44,17 +46,14 @@ class LegalGateBlockedException implements Exception {
 
 /// Sequential legal gate for protected client actions.
 ///
-/// Prefer [LegalFlowCoordinator.runProtected] for new entry points: it creates
-/// a durable pending action, shows only missing docs, resumes once, then
-/// consumes. Keep [ensureAllowed] as the inner accept-and-continue primitive.
+/// Prefer [LegalPrerequisiteGate.satisfy] / [LegalFlowCoordinator.ensureLegalPrerequisites]
+/// at business entry points. This gate only collects acceptances — it never
+/// executes request create, payment, offer, or work transitions.
 class LegalActionGate {
   LegalActionGate._();
 
-  /// Returns true when the caller may proceed; false if user cancelled.
-  /// Throws [LegalGateBlockedException] only when [throwOnBlock] is true
-  /// and the user dismisses without accepting.
-  ///
-  /// Deprecated for screen-level routing — use [LegalFlowCoordinator.runProtected].
+  /// Returns true when legal prerequisites are satisfied (already or after accept).
+  /// Does not execute any business action.
   static Future<bool> ensureAllowed(
     BuildContext context,
     WidgetRef ref, {
@@ -183,47 +182,28 @@ class LegalActionGate {
       }
 
       if (!context.mounted) return false;
-      final proceed = await _showBlockerSheet(
-        context,
-        decision: decision,
-        actionKey: actionKey,
-        nextDocumentType: blocking.first,
-        isTestData: isTestData,
-      );
-      if (proceed != true) {
-        if (throwOnBlock) {
-          throw LegalGateBlockedException(
-            actionKey: actionKey,
-            reasonCodes: decision.reasonCodes,
-            blockingDocuments: blocking,
-          );
-        }
-        return false;
-      }
 
-      final docType = blocking.first;
-      if (!context.mounted) return false;
       final frozenDate =
           placeholderData['contractDate']?.trim().isNotEmpty == true
           ? placeholderData['contractDate']!.trim()
           : DateTime.now().toUtc().toIso8601String().substring(0, 10);
-      final accepted = await _reviewOneDocument(
+      final mergedPlaceholders = {
+        'user.fullName': user.legalFullName,
+        'customer.fullName': user.legalFullName,
+        'provider.fullName': user.legalFullName,
+        ...placeholderData,
+        'contractDate': frozenDate,
+      };
+
+      // Flat checklist for all missing docs — accept only, never business execute.
+      final accepted = await _showAcceptanceChecklist(
         context,
         ref,
-        documentType: docType,
+        blockingDocuments: blocking,
         actionKey: actionKey,
         scope: mergedScope,
-        placeholderData: {
-          'user.fullName': user.legalFullName,
-          'customer.fullName': user.legalFullName,
-          'provider.fullName': user.legalFullName,
-          ...placeholderData,
-          'contractDate': frozenDate,
-        },
+        placeholderData: mergedPlaceholders,
         isTestData: isTestData,
-        requireEarlyPerformance:
-            requiresEarlyPerformance &&
-            docType == LegalDocumentType.earlyPerformanceRequest,
       );
       if (accepted != true) {
         if (throwOnBlock) {
@@ -235,8 +215,6 @@ class LegalActionGate {
         }
         return false;
       }
-
-      // Allow Firestore acceptance write to become visible before re-query.
       await Future<void>.delayed(const Duration(milliseconds: 350));
     }
 
@@ -289,6 +267,54 @@ class LegalActionGate {
       }
     }
     return last;
+  }
+
+  static Future<bool?> _showAcceptanceChecklist(
+    BuildContext context,
+    WidgetRef ref, {
+    required List<String> blockingDocuments,
+    required String actionKey,
+    required Map<String, String?> scope,
+    required Map<String, String> placeholderData,
+    required bool isTestData,
+  }) async {
+    try {
+      final prepared = await LegalDocumentPrepare.prepareMissing(
+        ref: ref,
+        documentTypes: blockingDocuments,
+        actionKey: actionKey,
+        scope: scope,
+        placeholderData: placeholderData,
+        isTestData: isTestData,
+      );
+      if (prepared.isEmpty) return false;
+      if (!context.mounted) return false;
+      return Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(
+          builder: (_) => LegalAcceptContinueScreen(
+            documents: prepared,
+            isTestData: isTestData,
+            primaryButtonLabel: 'Sözleşmeleri Kabul Et',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _userFacingGenerateError(
+                e,
+                documentType: blockingDocuments.isEmpty
+                    ? 'document'
+                    : blockingDocuments.first,
+              ),
+            ),
+          ),
+        );
+      }
+      return false;
+    }
   }
 
   static Future<bool?> _showBlockerSheet(

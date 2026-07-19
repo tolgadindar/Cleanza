@@ -109,26 +109,27 @@ void main() {
       );
     });
 
-    test('Turkish action labels are defined', () {
-      final waitingJob = _job(status: JobStatusValue.waitingOffers);
+    test('visibleActions never includes primary workflow actions', () {
+      final offerJob = _job(status: JobStatusValue.offerReceived);
       expect(
-        JobActionPolicy.label(JobCustomerAction.cancelRequest, job: waitingJob),
-        'İşi İptal Et',
-      );
-      expect(JobActionPolicy.label(JobCustomerAction.closeJob), 'Kapat');
-      expect(
-        JobActionPolicy.label(JobCustomerAction.completeJob),
-        'İşi Tamamla',
+        JobActionPolicy.visibleActions(offerJob),
+        isNot(contains(JobCustomerAction.viewOffers)),
       );
       expect(
-        JobActionPolicy.label(JobCustomerAction.confirmOtp),
-        'OTP Onayı Ver',
+        JobActionPolicy.canPerform(offerJob, JobCustomerAction.viewOffers),
+        isFalse,
       );
-      expect(
-        JobActionPolicy.label(JobCustomerAction.viewOffers),
-        'Teklifleri Gör',
+      final primary = JobActionPolicy.primaryDirective(offerJob);
+      expect(primary.currentPrimaryActionKey, isNotEmpty);
+      expect(primary.labelTr, isNotEmpty);
+    });
+
+    test('primaryDirective delegates to CurrentActionResolver', () {
+      final pay = JobActionPolicy.primaryDirective(
+        _job(status: JobStatusValue.paymentPending),
       );
-      expect(JobActionPolicy.label(JobCustomerAction.goToDetail), 'Detaya Git');
+      expect(pay.currentPrimaryActionKey, 'payment_initiate');
+      expect(pay.isExecutable, isTrue);
     });
   });
 

@@ -1,0 +1,48 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+/**
+ * assertLegalRequirements pure helper tests (no Firestore).
+ */
+const node_test_1 = require("node:test");
+const strict_1 = __importDefault(require("node:assert/strict"));
+const legal_acceptance_assert_1 = require("./legal_acceptance_assert");
+(0, node_test_1.describe)('legal_acceptance_assert helpers', () => {
+    (0, node_test_1.it)('matrix includes customer request submit', () => {
+        const { MATRIX, LegalProtectedAction } = legal_acceptance_assert_1.__assertLegalTestHelpers;
+        strict_1.default.ok(MATRIX[LegalProtectedAction.customerRequestSubmit]);
+        strict_1.default.deepEqual(MATRIX[LegalProtectedAction.customerRequestSubmit].requiredDocumentTypes, ['customer_framework_agreement', 'service_request_summary']);
+    });
+    (0, node_test_1.it)('matrix includes offer accept and payment initiate', () => {
+        const { MATRIX, LegalProtectedAction } = legal_acceptance_assert_1.__assertLegalTestHelpers;
+        strict_1.default.ok(MATRIX[LegalProtectedAction.customerOfferAccept]);
+        strict_1.default.ok(MATRIX[LegalProtectedAction.customerPaymentInitiate]);
+        strict_1.default.deepEqual(MATRIX[LegalProtectedAction.customerOfferAccept].requiredDocumentTypes, ['customer_framework_agreement', 'accepted_offer_record']);
+        strict_1.default.deepEqual(MATRIX[LegalProtectedAction.customerPaymentInitiate].requiredDocumentTypes, [
+            'customer_framework_agreement',
+            'payment_terms',
+            'direct_service_agreement',
+        ]);
+    });
+    (0, node_test_1.it)('matrix includes discovery payment without direct_service_agreement', () => {
+        const { MATRIX, LegalProtectedAction } = legal_acceptance_assert_1.__assertLegalTestHelpers;
+        strict_1.default.ok(MATRIX[LegalProtectedAction.customerDiscoveryPayment]);
+        strict_1.default.deepEqual(MATRIX[LegalProtectedAction.customerDiscoveryPayment].requiredDocumentTypes, [
+            'customer_framework_agreement',
+            'payment_terms',
+            'discovery_service_agreement',
+            'service_request_summary',
+        ]);
+        strict_1.default.equal(MATRIX[LegalProtectedAction.customerDiscoveryPayment].requiredDocumentTypes.includes('direct_service_agreement'), false);
+    });
+    (0, node_test_1.it)('scopeMatches allows unset acceptance fields', () => {
+        const ok = legal_acceptance_assert_1.__assertLegalTestHelpers.scopeMatches({ documentType: 'payment_terms' }, { jobId: 'job_1' });
+        strict_1.default.equal(ok, true);
+    });
+    (0, node_test_1.it)('scopeMatches rejects mismatched job/project', () => {
+        const ok = legal_acceptance_assert_1.__assertLegalTestHelpers.scopeMatches({ documentType: 'payment_terms', projectId: 'job_other' }, { jobId: 'job_1' });
+        strict_1.default.equal(ok, false);
+    });
+});

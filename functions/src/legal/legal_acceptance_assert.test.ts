@@ -6,6 +6,15 @@ import assert from 'node:assert/strict';
 import { __assertLegalTestHelpers } from './legal_acceptance_assert';
 
 describe('legal_acceptance_assert helpers', () => {
+  it('matrix includes customer request submit', () => {
+    const { MATRIX, LegalProtectedAction } = __assertLegalTestHelpers;
+    assert.ok(MATRIX[LegalProtectedAction.customerRequestSubmit]);
+    assert.deepEqual(
+      MATRIX[LegalProtectedAction.customerRequestSubmit].requiredDocumentTypes,
+      ['customer_framework_agreement', 'service_request_summary'],
+    );
+  });
+
   it('matrix includes offer accept and payment initiate', () => {
     const { MATRIX, LegalProtectedAction } = __assertLegalTestHelpers;
     assert.ok(MATRIX[LegalProtectedAction.customerOfferAccept]);
@@ -21,6 +30,26 @@ describe('legal_acceptance_assert helpers', () => {
         'payment_terms',
         'direct_service_agreement',
       ],
+    );
+  });
+
+  it('matrix includes discovery payment without direct_service_agreement', () => {
+    const { MATRIX, LegalProtectedAction } = __assertLegalTestHelpers;
+    assert.ok(MATRIX[LegalProtectedAction.customerDiscoveryPayment]);
+    assert.deepEqual(
+      MATRIX[LegalProtectedAction.customerDiscoveryPayment].requiredDocumentTypes,
+      [
+        'customer_framework_agreement',
+        'payment_terms',
+        'discovery_service_agreement',
+        'service_request_summary',
+      ],
+    );
+    assert.equal(
+      MATRIX[
+        LegalProtectedAction.customerDiscoveryPayment
+      ].requiredDocumentTypes.includes('direct_service_agreement'),
+      false,
     );
   });
 

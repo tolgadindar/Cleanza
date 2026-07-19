@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/controller/auth_provider.dart';
+import '../../screens/login_screen.dart';
 import '../../screens/onboarding_screen.dart';
 import '../../screens/role_selection_screen.dart';
+import '../theme/app_theme.dart';
 import 'app_routes.dart';
 import '../../screens/auth_wrapper.dart';
 
@@ -29,10 +31,7 @@ class AuthRouteGuard {
 }
 
 class AuthGateScreen extends ConsumerWidget {
-  const AuthGateScreen({
-    super.key,
-    required this.requestedRoute,
-  });
+  const AuthGateScreen({super.key, required this.requestedRoute});
 
   final String requestedRoute;
 
@@ -42,10 +41,7 @@ class AuthGateScreen extends ConsumerWidget {
     final authAsync = ref.watch(currentUserProvider);
 
     if (authAsync.isLoading) {
-      AuthRouteGuard.log(
-        requestedRoute: normalized,
-        decision: 'loading-auth',
-      );
+      AuthRouteGuard.log(requestedRoute: normalized, decision: 'loading-auth');
       return const AuthLoadingScaffold();
     }
 
@@ -96,14 +92,158 @@ class AuthGateScreen extends ConsumerWidget {
   Widget _buildPublicEntry(String normalized) {
     switch (normalized) {
       case AppRoutes.loginRoute:
+        return const LoginEntryScreen();
       case AppRoutes.roleSelectionRoute:
+        // Explicit legacy route only — not the default logged-out entry.
         return const RoleSelectionScreen();
       case AppRoutes.onboardingRoute:
         return const OnboardingScreen();
       case '/':
       default:
-        return const OnboardingScreen();
+        return const LoginEntryScreen();
     }
+  }
+}
+
+/// Logged-out entry — müşteri, usta/keşif veya kurumsal giriş seçimi.
+class LoginEntryScreen extends StatelessWidget {
+  const LoginEntryScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: CleanzaColors.background,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 24),
+              Center(
+                child: Image.asset(
+                  'assets/images/Welcoming Emblem Logo for Cleanza.png',
+                  width: 120,
+                  height: 120,
+                  fit: BoxFit.contain,
+                ),
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                "Cleanza'ya Giriş",
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: CleanzaColors.textPrimary,
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Devam etmek istediğiniz çalışma alanını seçin.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: CleanzaColors.textPrimary.withValues(alpha: 0.8),
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 32),
+              Expanded(
+                child: ListView(
+                  children: [
+                    _entryCard(
+                      context,
+                      title: 'Müşteri',
+                      subtitle:
+                          'Hizmet talebi oluşturun ve işlerinizi takip edin.',
+                      icon: Icons.person_outline,
+                      userType: 'customer',
+                    ),
+                    const SizedBox(height: 16),
+                    _entryCard(
+                      context,
+                      title: 'Usta / Keşif Operatörü',
+                      subtitle:
+                          'İşleri görüntüleyin, teklif verin veya saha görevlerinizi yönetin.',
+                      icon: Icons.handyman_outlined,
+                      userType: 'provider',
+                    ),
+                    const SizedBox(height: 16),
+                    _entryCard(
+                      context,
+                      title: 'Kurumsal Müşteri',
+                      subtitle:
+                          'Kurumsal talep, onay ve organizasyon çalışma alanı.',
+                      icon: Icons.apartment_outlined,
+                      userType: 'corporate',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _entryCard(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required String userType,
+  }) {
+    return Material(
+      color: CleanzaColors.surface,
+      borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+      child: InkWell(
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => LoginScreen(userType: userType)),
+        ),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Row(
+            children: [
+              Icon(icon, color: CleanzaColors.accentOrange, size: 32),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: CleanzaColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        color: CleanzaColors.textPrimary.withValues(
+                          alpha: 0.75,
+                        ),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.arrow_forward_ios,
+                color: CleanzaColors.textPrimary.withValues(alpha: 0.5),
+                size: 16,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -123,7 +263,7 @@ class PublicAuthEntryScreen extends StatelessWidget {
       requestedRoute: requestedRoute,
       decision: 'render-public-entry reason=$reason',
     );
-    return const RoleSelectionScreen();
+    return const LoginEntryScreen();
   }
 }
 
@@ -132,18 +272,13 @@ class AuthLoadingScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: CircularProgressIndicator()),
-    );
+    return const Scaffold(body: Center(child: CircularProgressIndicator()));
   }
 }
 
 /// Resolves authenticated destination; never queries Firestore when auth is null.
 class AuthenticatedRouteResolver extends ConsumerWidget {
-  const AuthenticatedRouteResolver({
-    super.key,
-    required this.requestedRoute,
-  });
+  const AuthenticatedRouteResolver({super.key, required this.requestedRoute});
 
   final String requestedRoute;
 

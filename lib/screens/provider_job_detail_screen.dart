@@ -9,12 +9,15 @@ import '../core/jobs/job_display_formatter.dart';
 import '../core/conduct/contextual_conduct_warning_banner.dart';
 import '../core/conduct/contextual_warning_catalog.dart';
 import '../core/legal/legal_acceptance_matrix.dart';
-import '../core/legal/legal_action_gate.dart';
+import '../core/legal/legal_prerequisite_gate.dart';
 import '../core/marketplace/provider_job_privacy_view_model.dart';
 import '../core/marketplace/job_address_privacy.dart';
 import '../widgets/marketplace/authorized_address_navigation_card.dart';
 import '../core/marketplace/job_lifecycle.dart';
 import '../core/marketplace/job_status_mapper.dart';
+import '../core/errors/safe_user_error.dart';
+import '../core/orchestration/current_action_result.dart';
+import '../widgets/orchestration/current_action_directive_card.dart';
 import '../core/marketplace/job_kind.dart';
 import '../core/auth/auth_session_service.dart';
 import '../core/payment/mock_payment_completion_policy.dart';
@@ -39,7 +42,6 @@ import '../widgets/phone_verification_gate.dart';
 import '../widgets/marketplace/emergency_badge.dart';
 import '../widgets/marketplace/job_status_chip.dart';
 import '../widgets/marketplace/job_proof_media_capture.dart';
-import '../widgets/marketplace/provider_active_job_workflow.dart';
 import '../services/job_proof_media_service.dart';
 import '../services/discovery_flow_service.dart';
 import '../core/marketplace/discovery_flow_constants.dart';
@@ -318,7 +320,7 @@ class _ProviderJobDetailScreenState
       return;
     }
 
-    final legalOk = await LegalActionGate.ensureAllowed(
+    final legalOutcome = await LegalPrerequisiteGate.satisfy(
       context,
       ref,
       actionKey: LegalProtectedAction.providerOfferSubmit,
@@ -331,14 +333,17 @@ class _ProviderJobDetailScreenState
         'workPackage.title': job.title,
       },
     );
-    if (!legalOk) {
-      if (mounted) {
-        showThemedSnackBar(
-          context,
-          'Teklif göndermek için gerekli sözleşmeleri kabul edin.',
-          type: FeedbackType.warning,
-        );
-      }
+    if (!mounted) return;
+    if (legalOutcome == LegalGateOutcome.justAccepted) {
+      LegalPrerequisiteGate.showAcceptedSnackBar(context);
+      return;
+    }
+    if (legalOutcome != LegalGateOutcome.alreadySatisfied) {
+      showThemedSnackBar(
+        context,
+        'Teklif göndermek için gerekli sözleşmeleri kabul edin.',
+        type: FeedbackType.warning,
+      );
       return;
     }
 
@@ -766,28 +771,58 @@ class _ProviderJobDetailScreenState
         if (showLifecycleActions) ...[
           const SizedBox(height: 12),
           if (widget.activeJobMode)
-            ProviderActiveJobWorkflow(
-              job: job,
-              beforeProofMet: _beforeStartProofMet,
-              afterProofMet: _afterCompletionProofMet,
-              workflowUnlocked: workflowUnlocked,
-              proofMediaSection: _buildProofMediaSection(job),
-              otpSection: _buildOtpConfirmSection(job),
-              lifecycleLabel: JobLifecycle.providerActionButtonLabel(
-                job.firestoreStatus,
-                job: job,
-              ),
-              lifecycleEnabled: _canAdvanceLifecycle(job),
-              lifecycleLoading: _isStageUpdating,
-              lifecycleDisabledReason: _lifecycleDisabledReason(job),
-              onLifecyclePressed: () => _handleLifecycleAction(job),
-              addressNavigation: AuthorizedAddressNavigationCard(
-                job: job,
-                viewerUid: providerUid,
-                title: 'Servis Adresi',
-                showPhone: false,
-                showNavigationActions: true,
-              ),
+            Builder(
+              builder: (context) {
+                final directive = JobLifecycle.providerPrimaryDirective(
+                  job,
+                  viewerUid: providerUid,
+                  assignmentActive:
+                      assignedToCurrentProvider && workflowUnlocked,
+                  hasBeforeEvidence: _beforeStartProofMet,
+                  hasAfterEvidence: _afterCompletionProofMet,
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    CurrentActionDirectiveCard(
+                      result: directive,
+                      onPrimaryAction:
+                          directive.isExecutable &&
+                              _canAdvanceLifecycle(job) &&
+                              !_isStageUpdating
+                          ? () => _handleLifecycleAction(job)
+                          : null,
+                      busy: _isStageUpdating,
+                      addressNavigation:
+                          directive.addressAccess ==
+                              AddressAccessClassification.fullAuthorized
+                          ? AuthorizedAddressNavigationCard(
+                              job: job,
+                              viewerUid: providerUid,
+                              title: 'Servis Adresi',
+                              showPhone: false,
+                              showNavigationActions: true,
+                            )
+                          : null,
+                    ),
+                    if (_beforeStartProofMet ||
+                        JobStatusMapper.resolveStatus(job) ==
+                            JobStatusValue.providerOnTheWay ||
+                        JobStatusMapper.resolveStatus(job) ==
+                            JobStatusValue.workStarted) ...[
+                      const SizedBox(height: 12),
+                      _buildProofMediaSection(job),
+                    ],
+                    if (JobStatusMapper.resolveStatus(job) ==
+                            JobStatusValue.otpPending ||
+                        JobStatusMapper.resolveStatus(job) ==
+                            JobStatusValue.workCompleted) ...[
+                      const SizedBox(height: 12),
+                      _buildOtpConfirmSection(job) ?? const SizedBox.shrink(),
+                    ],
+                  ],
+                );
+              },
             )
           else ...[
             _buildProofMediaSection(job),
@@ -1080,7 +1115,7 @@ class _ProviderJobDetailScreenState
       );
     } catch (e) {
       if (!mounted) return;
-      final message = e.toString().replaceFirst('Exception: ', '');
+      final message = SafeUserError.messageFor(e);
       setState(() => _otpError = message);
       showThemedSnackBar(context, message, type: FeedbackType.error);
     } finally {
@@ -1089,51 +1124,22 @@ class _ProviderJobDetailScreenState
   }
 
   Widget _buildLifecycleActions(JobCard job) {
-    final actionLabel = JobLifecycle.providerActionButtonLabel(
-      job.firestoreStatus,
-      job: job,
+    final directive = JobLifecycle.providerPrimaryDirective(
+      job,
+      viewerUid: FirebaseAuth.instance.currentUser?.uid,
+      assignmentActive: true,
+      hasBeforeEvidence: _beforeStartProofMet,
+      hasAfterEvidence: _afterCompletionProofMet,
     );
-    if (actionLabel == null) {
-      final resolved = JobStatusMapper.resolveStatus(job);
-      if (resolved == JobStatusValue.otpPending) {
-        return _infoBanner('Müşteri onayı bekleniyor');
-      }
-      if (resolved == JobStatusValue.completed) {
-        return _infoBanner('İş tamamlandı');
-      }
-      return const SizedBox.shrink();
-    }
-
-    final canAdvance = _canAdvanceLifecycle(job);
-
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton(
-        onPressed: _isStageUpdating || !canAdvance
-            ? null
-            : () => _handleLifecycleAction(job),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppTheme.accentMustard,
-          foregroundColor: AppTheme.backgroundOlive,
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-        child: _isStageUpdating
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppTheme.backgroundOlive,
-                ),
-              )
-            : Text(
-                actionLabel,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-      ),
+    return CurrentActionDirectiveCard(
+      result: directive,
+      onPrimaryAction:
+          directive.isExecutable &&
+              _canAdvanceLifecycle(job) &&
+              !_isStageUpdating
+          ? () => _handleLifecycleAction(job)
+          : null,
+      busy: _isStageUpdating,
     );
   }
 
