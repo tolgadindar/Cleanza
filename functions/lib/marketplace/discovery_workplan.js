@@ -43,167 +43,8 @@ const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const notification_engine_1 = require("../notifications/notification_engine");
 const project_trade_registry_1 = require("../services/project_trade_registry");
 const discovery_media_validation_1 = require("./discovery_media_validation");
+const discovery_workplan_drafts_1 = require("./discovery_workplan_drafts");
 const db = () => (0, admin_sdk_1.adminFirestore)();
-function extractTradeKeys(report) {
-    if (Array.isArray(report.requiredTradeKeys)) {
-        return report.requiredTradeKeys
-            .map((t) => String(t).trim())
-            .filter((t) => t.length > 0);
-    }
-    const selected = report.selectedTrades;
-    if (Array.isArray(selected)) {
-        return selected
-            .map((t) => {
-            if (typeof t === 'string')
-                return t;
-            if (t && typeof t === 'object') {
-                return String(t.tradeKey ?? '').trim();
-            }
-            return '';
-        })
-            .filter((t) => t.length > 0);
-    }
-    const requiredTrades = report.requiredTrades;
-    if (Array.isArray(requiredTrades)) {
-        return requiredTrades
-            .map((t) => {
-            if (typeof t === 'string')
-                return t;
-            if (t && typeof t === 'object') {
-                return String(t.tradeKey ?? '').trim();
-            }
-            return '';
-        })
-            .filter((t) => t.length > 0);
-    }
-    return [];
-}
-function buildTradeDetails(report) {
-    if (report.tradeDetails && typeof report.tradeDetails === 'object') {
-        const out = {};
-        for (const [k, v] of Object.entries(report.tradeDetails)) {
-            out[k] = String(v ?? '');
-        }
-        return out;
-    }
-    const selected = report.selectedTrades;
-    if (Array.isArray(selected)) {
-        const out = {};
-        for (const item of selected) {
-            if (item && typeof item === 'object') {
-                const m = item;
-                const key = String(m.tradeKey ?? '').trim();
-                if (key)
-                    out[key] = String(m.description ?? '');
-            }
-        }
-        return out;
-    }
-    return {};
-}
-function extractTradeSelections(report) {
-    const tradeDetails = buildTradeDetails(report);
-    const selected = Array.isArray(report.selectedTrades)
-        ? report.selectedTrades
-        : [];
-    const out = [];
-    if (selected.length > 0) {
-        for (const item of selected) {
-            if (!item || typeof item !== 'object')
-                continue;
-            const rawKey = String(item.tradeKey ?? item.tradeId ?? '').trim();
-            const label = String(item.label ?? '').trim();
-            const categoryName = String(item.categoryName ?? '').trim();
-            if (!rawKey && !label && !categoryName)
-                continue;
-            out.push({
-                rawKey: rawKey || label || categoryName,
-                label: label || categoryName || rawKey,
-                categoryName: categoryName || label || rawKey,
-                description: String(item.description ?? tradeDetails[rawKey] ?? ''),
-                priority: typeof item.priority === 'number' ? item.priority : 99,
-            });
-        }
-        return out;
-    }
-    for (const key of extractTradeKeys(report)) {
-        out.push({
-            rawKey: key,
-            label: key,
-            categoryName: key,
-            description: tradeDetails[key] ?? String(report.summary ?? ''),
-            priority: 99,
-        });
-    }
-    return out;
-}
-function resolveSelectionTrade(sel) {
-    return ((0, project_trade_registry_1.resolveProjectTrade)(sel.label) ??
-        (0, project_trade_registry_1.resolveProjectTrade)(sel.categoryName) ??
-        (0, project_trade_registry_1.resolveProjectTrade)(sel.rawKey));
-}
-function buildChildDrafts(_selectedTrades, report) {
-    const selections = extractTradeSelections(report);
-    const resolvedRows = [];
-    const seen = new Set();
-    for (const sel of selections) {
-        const trade = resolveSelectionTrade(sel);
-        const tradeId = trade?.tradeId ??
-            `unresolved_${sel.rawKey || sel.label}`.replace(/\s+/g, '_').toLowerCase();
-        if (seen.has(tradeId))
-            continue;
-        seen.add(tradeId);
-        const catalog = trade ? (0, project_trade_registry_1.resolveCatalogForTrade)(trade) : null;
-        const catalogResolved = Boolean(trade && catalog);
-        const displayName = sel.label ||
-            trade?.displayName ||
-            catalog?.serviceName ||
-            sel.categoryName ||
-            sel.rawKey;
-        resolvedRows.push({
-            sel,
-            trade,
-            tradeId,
-            catalogResolved,
-            categoryId: trade?.categoryId ?? catalog?.serviceId ?? '',
-            serviceId: trade?.serviceId ?? catalog?.serviceId ?? '',
-            displayName,
-            phase: trade?.defaultPhase ?? 2,
-        });
-    }
-    const byPhase = new Map();
-    for (const row of resolvedRows) {
-        const list = byPhase.get(row.phase) ?? [];
-        list.push(row);
-        byPhase.set(row.phase, list);
-    }
-    const sortedPhases = Array.from(byPhase.keys()).sort((a, b) => a - b);
-    const drafts = [];
-    for (let seq = 0; seq < sortedPhases.length; seq++) {
-        const phaseIndex = sortedPhases[seq];
-        const rows = [...(byPhase.get(phaseIndex) ?? [])].sort((a, b) => a.sel.priority - b.sel.priority);
-        const dependsOn = seq === 0 ? null : sortedPhases[seq - 1];
-        for (const row of rows) {
-            drafts.push({
-                tradeKey: row.trade?.tradeId ?? row.sel.rawKey,
-                tradeId: row.tradeId,
-                categoryName: row.displayName,
-                serviceName: row.displayName,
-                categoryId: row.categoryId,
-                serviceId: row.serviceId,
-                phaseIndex,
-                sequenceIndex: seq,
-                dependsOnPhaseIndex: dependsOn,
-                canStartInParallel: rows.length > 1,
-                description: row.sel.description ||
-                    String(report.summary ?? ''),
-                priority: row.sel.priority === 99 ? seq + 1 : row.sel.priority,
-                catalogResolved: row.catalogResolved,
-            });
-        }
-    }
-    return drafts;
-}
 async function releaseOperatorLock(operatorId) {
     const payload = {
         activeDiscoveryJobId: (0, admin_sdk_1.adminFieldValue)().delete(),
@@ -475,8 +316,8 @@ async function createChildDraftsForParent(args) {
         }
         await delBatch.commit();
     }
-    const selectedTrades = [...new Set(extractTradeKeys(report))];
-    const drafts = buildChildDrafts(selectedTrades, report);
+    const selectedTrades = [...new Set((0, discovery_workplan_drafts_1.extractTradeKeys)(report))];
+    const drafts = (0, discovery_workplan_drafts_1.buildChildDrafts)(selectedTrades, report);
     const projectId = jobId;
     const childJobIds = [];
     const phaseToJobIds = new Map();
@@ -588,8 +429,8 @@ exports.submitDiscoveryReportWithWorkplan = (0, https_1.onCall)(async (request) 
     const opSnap = await db().collection('users').doc(uid).get();
     const op = (opSnap.data() ?? {});
     const operatorName = String(op.publicDisplayName ?? op.displayName ?? op.fullName ?? 'Saha Keşif Operatörü').trim();
-    const selectedTrades = [...new Set(extractTradeKeys(report))];
-    const drafts = buildChildDrafts(selectedTrades, report);
+    const selectedTrades = [...new Set((0, discovery_workplan_drafts_1.extractTradeKeys)(report))];
+    const drafts = (0, discovery_workplan_drafts_1.buildChildDrafts)(selectedTrades, report);
     const childJobIds = await createChildDraftsForParent({
         jobId,
         job,
@@ -623,7 +464,7 @@ exports.submitDiscoveryReportWithWorkplan = (0, https_1.onCall)(async (request) 
         submittedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
         requiredTrades: selectedTrades,
         requiredTradeKeys: selectedTrades,
-        tradeDetails: buildTradeDetails(report),
+        tradeDetails: (0, discovery_workplan_drafts_1.buildTradeDetails)(report),
         workPlan: {
             projectId: jobId,
             parentDiscoveryJobId: jobId,
@@ -1430,7 +1271,7 @@ exports.regenerateWorkPlanDrafts = (0, https_1.onCall)(async (request) => {
         operatorId,
         deleteExistingDrafts: true,
     });
-    const drafts = buildChildDrafts([...new Set(extractTradeKeys(report))], report);
+    const drafts = (0, discovery_workplan_drafts_1.buildChildDrafts)([...new Set((0, discovery_workplan_drafts_1.extractTradeKeys)(report))], report);
     const nextOpen = drafts.length > 0
         ? `${drafts[0].sequenceIndex + 1}. ${drafts[0].serviceName}`
         : null;
@@ -1586,7 +1427,7 @@ exports.mapProjectTradesToCatalog = (0, https_1.onCall)(async (request) => {
         throw new https_1.HttpsError('failed-precondition', 'Bu onarım yalnızca test verisi (isTestData + testRunId) için geçerlidir');
     }
     const report = (parent.discoveryReport ?? {});
-    const drafts = buildChildDrafts([], report);
+    const drafts = (0, discovery_workplan_drafts_1.buildChildDrafts)([], report);
     const childrenSnap = await db()
         .collection('jobs')
         .where('parentDiscoveryJobId', '==', parentJobId)
@@ -1619,12 +1460,12 @@ exports.mapProjectTradesToCatalog = (0, https_1.onCall)(async (request) => {
     const operatorId = String(parent.discoveryOperatorId ?? parent.assignedDiscoveryOperatorId ?? uid);
     const phaseToJobIds = new Map();
     for (const c of children) {
-        const trade = (0, project_trade_registry_1.resolveProjectTrade)(c.data.requiredTradeId) ??
-            (0, project_trade_registry_1.resolveProjectTrade)(c.data.requiredTradeName) ??
-            (0, project_trade_registry_1.resolveProjectTrade)(c.data.requiredTrade) ??
-            (0, project_trade_registry_1.resolveProjectTrade)(c.data.tradeKey) ??
-            (0, project_trade_registry_1.resolveProjectTrade)(c.data.categoryName) ??
-            (0, project_trade_registry_1.resolveProjectTrade)(c.data.serviceName);
+        const trade = (0, project_trade_registry_1.resolveProjectTrade)(String(c.data.requiredTradeId ?? '')) ??
+            (0, project_trade_registry_1.resolveProjectTrade)(String(c.data.requiredTradeName ?? '')) ??
+            (0, project_trade_registry_1.resolveProjectTrade)(String(c.data.requiredTrade ?? '')) ??
+            (0, project_trade_registry_1.resolveProjectTrade)(String(c.data.tradeKey ?? '')) ??
+            (0, project_trade_registry_1.resolveProjectTrade)(String(c.data.categoryName ?? '')) ??
+            (0, project_trade_registry_1.resolveProjectTrade)(String(c.data.serviceName ?? ''));
         if (!trade) {
             unresolvedTradeCount += 1;
             batch.update(db().collection('jobs').doc(c.id), {
@@ -1669,9 +1510,9 @@ exports.mapProjectTradesToCatalog = (0, https_1.onCall)(async (request) => {
             continue;
         // Also skip if any child already matches display name loosely
         const already = children.some((c) => {
-            const t = (0, project_trade_registry_1.resolveProjectTrade)(c.data.requiredTradeId) ??
-                (0, project_trade_registry_1.resolveProjectTrade)(c.data.categoryName) ??
-                (0, project_trade_registry_1.resolveProjectTrade)(c.data.requiredTrade);
+            const t = (0, project_trade_registry_1.resolveProjectTrade)(String(c.data.requiredTradeId ?? '')) ??
+                (0, project_trade_registry_1.resolveProjectTrade)(String(c.data.categoryName ?? '')) ??
+                (0, project_trade_registry_1.resolveProjectTrade)(String(c.data.requiredTrade ?? ''));
             return t?.tradeId === draft.tradeId;
         });
         if (already)

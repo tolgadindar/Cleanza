@@ -436,7 +436,11 @@ class _ProviderDiscoveryActiveScreenState
                 final status = JobStatusMapper.normalize(job.firestoreStatus);
                 final formAllowed =
                     status == JobStatusValue.discoveryInProgress ||
-                    status == DiscoveryFlowConstants.statusDiscoveryInProgress;
+                    status ==
+                        DiscoveryFlowConstants.statusDiscoveryInProgress ||
+                    status == JobStatusValue.discoveryOperatorArrived ||
+                    status ==
+                        DiscoveryFlowConstants.statusDiscoveryOperatorArrived;
                 if (!formAllowed) {
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     if (!mounted) return;

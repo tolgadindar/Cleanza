@@ -25,7 +25,7 @@ Source priority:
 | 01 | Architecture Audit and Canonical Registry / Mimari Denetim ve Kanonik Kayıt Sistemi | [PHASE_01.txt](phases/PHASE_01.txt) | **COMPLETED** |
 | 02 | Sözleşme ve İşlem Döngüsü Motoru | [PHASE_02.txt](phases/PHASE_02.txt) | **IMPLEMENTATION COMPLETED — POST-RESET REGRESSION REQUIRED** |
 | 03 | Tek Mevcut Adım Motoru | [PHASE_03.txt](phases/PHASE_03.txt) | **VERIFIED** — live S1–S7 PASS; targeted Functions deploy PASS; P0=0 P1=0 |
-| 04 | Keşif Yaşam Döngüsü | [PHASE_04.txt](phases/PHASE_04.txt) | NOT STARTED |
+| 04 | Keşif Yaşam Döngüsü | [PHASE_04.txt](phases/PHASE_04.txt) | **VERIFIED** — live travel→report→decision PASS; targeted Functions deploy PASS; P0=0 P1=0 |
 | 05 | Doğrudan Hizmet Akışı | [PHASE_05.txt](phases/PHASE_05.txt) | NOT STARTED |
 | 06 | Proje ve İş Paketleri | [PHASE_06.txt](phases/PHASE_06.txt) | NOT STARTED |
 | 07 | Ekip Lideri ve Ekip Üyesi | [PHASE_07.txt](phases/PHASE_07.txt) | NOT STARTED |
@@ -76,7 +76,18 @@ Source priority:
 **Live evidence:** `.tool-results/phase03-live/` — S1/S2/S7 PASS; S3–S5 BLOCKED (Functions deploy + discovery visibility); S6 PARTIAL.  
 **PHASE 04 allowed:** NO until S3–S6 PASS and gate criteria met.
 
-## Phases 04–18
+## Phase 04 — Keşif Yaşam Döngüsü
+
+**File:** [phases/PHASE_04.txt](phases/PHASE_04.txt)  
+**Status:** VERIFIED  
+**Live evidence:** `.tool-results/phase04-live/` — travel, report+decision, negative out-of-order PASS (2026-07-19).  
+**Targeted deploy:** discovery operator + workplan callables including `regenerateWorkPlanDrafts` (not full project).  
+**PHASE 05 allowed:** YES (do not auto-start).  
+**Scope:** Post-assignment discovery ops: travel → arrive → start → report → customer execution-model / revision decision via resolver + existing callables (no second orchestrator).  
+**Client:** `DiscoveryFlowService` depart/arrive/start; operator directive CTAs on provider job detail; discovery active form after arrive/start.  
+**Fix:** `extractTradeSelections` accepts string trade keys so child drafts are created.  
+
+## Phases 05–18
 
 See the matching `phases/PHASE_XX.txt` and master-spec §19. Do not expand or shrink a phase silently. Do not start the next phase before current exit criteria pass.
 

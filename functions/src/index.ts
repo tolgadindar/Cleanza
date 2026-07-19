@@ -67,6 +67,20 @@ import {
 } from './legal/contract_engine';
 import { assignTeamProjectMember } from './marketplace/team_assignment_callables';
 import { resetPrelaunchTransactionalData } from './test_accounts/reset_prelaunch_transactional';
+import {
+  submitDiscoveryOperatorRequest,
+  selectDiscoveryOperator,
+  advanceDiscoveryWorkflow,
+  repairStuckDiscoveryJobs,
+} from './marketplace/discovery_operator_requests';
+import {
+  submitDiscoveryReportWithWorkplan,
+  approveWorkPlanJobsForPublishing,
+  requestWorkPlanRevision,
+  selectCustomerExecutionModel,
+  approveChildJobScope,
+  regenerateWorkPlanDrafts,
+} from './marketplace/discovery_workplan';
 
 export {
   createSubMerchant,
@@ -107,6 +121,16 @@ export {
   verifyLegalDocumentHash,
   assignTeamProjectMember,
   resetPrelaunchTransactionalData,
+  submitDiscoveryOperatorRequest,
+  selectDiscoveryOperator,
+  advanceDiscoveryWorkflow,
+  repairStuckDiscoveryJobs,
+  submitDiscoveryReportWithWorkplan,
+  approveWorkPlanJobsForPublishing,
+  requestWorkPlanRevision,
+  selectCustomerExecutionModel,
+  approveChildJobScope,
+  regenerateWorkPlanDrafts,
 };
 
 admin.initializeApp();

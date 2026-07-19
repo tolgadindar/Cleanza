@@ -18,6 +18,9 @@ exports.LegalProtectedAction = {
     customerPaymentInitiate: 'customer_payment_initiate',
     customerDiscoveryPayment: 'customer_discovery_payment',
     providerOfferSubmit: 'provider_offer_submit',
+    /** Operator travel / start / forms — Phase 04 discovery lifecycle. */
+    discoveryAccept: 'discovery_accept',
+    discoveryReportSubmit: 'discovery_report_submit',
 };
 const MATRIX = {
     [exports.LegalProtectedAction.customerRequestSubmit]: {
@@ -53,6 +56,20 @@ const MATRIX = {
     },
     [exports.LegalProtectedAction.providerOfferSubmit]: {
         requiredDocumentTypes: ['provider_framework_agreement', 'offer_record'],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.discoveryAccept]: {
+        requiredDocumentTypes: [
+            'discovery_operator_framework_agreement',
+            'discovery_service_agreement',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.discoveryReportSubmit]: {
+        requiredDocumentTypes: [
+            'discovery_operator_framework_agreement',
+            'discovery_service_agreement',
+        ],
         blocking: true,
     },
 };

@@ -12,7 +12,7 @@ It is **not** a competing phase plan.
 | Canonical registries (roles, categories, actions, discovery) | 01 | COMPLETED |
 | Legal acceptance matrix + LegalReturnContext (nav/form only) | 02 | IMPLEMENTATION COMPLETED — POST-RESET REGRESSION (auto PASS) |
 | Current Action Resolver — one primary directive | 03 | VERIFIED (live S1–S7 PASS; targeted CF deploy PASS) |
-| Discovery lifecycle | 04 | NOT STARTED |
+| Discovery lifecycle | 04 | VERIFIED (live travel→report→decision PASS; targeted CF deploy PASS) |
 | Direct service flow | 05 | NOT STARTED |
 | Project / work packages | 06 | NOT STARTED |
 | Team leader / member | 07 | NOT STARTED |
@@ -40,3 +40,12 @@ It is **not** a competing phase plan.
 - Does **not** implement Phase 04–10 lifecycle transitions
 - Legal acceptance remains side-effect free (Phase 02 law)
 - Live evidence path: `.tool-results/phase03-live/`
+
+## Phase 04 notes
+
+- Closes discovery ops back half: travel → report → customer decision
+- Callables: `advanceDiscoveryWorkflow`, `submitDiscoveryReportWithWorkplan`, workplan select/approve/revision/`regenerateWorkPlanDrafts`
+- Client: `DiscoveryFlowService` + operator `CurrentActionDirectiveCard` CTAs (no second orchestrator)
+- Legal remains side-effect free; payment remains explicit (Phase 02/03 law)
+- Live evidence path: `.tool-results/phase04-live/`
+- PHASE 05 allowed: YES (do not auto-start)

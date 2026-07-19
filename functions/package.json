@@ -5,7 +5,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "test": "npm run build && node --test lib/pricing/cleanza_pricing.test.js lib/legal/contract_engine.test.js lib/legal/legal_acceptance_assert.test.js lib/services/service_catalog_id_resolver.test.js lib/marketplace/team_leader_authority.test.js lib/marketplace/corporate_recurring_helpers.test.js lib/marketplace/discovery_workflow_order.test.js lib/marketplace/discovery_media_validation.test.js lib/test_accounts/reset_prelaunch_transactional.test.js",
+    "test": "npm run build && node --test lib/pricing/cleanza_pricing.test.js lib/legal/contract_engine.test.js lib/legal/legal_acceptance_assert.test.js lib/services/service_catalog_id_resolver.test.js lib/marketplace/team_leader_authority.test.js lib/marketplace/corporate_recurring_helpers.test.js lib/marketplace/discovery_workflow_order.test.js lib/marketplace/discovery_media_validation.test.js lib/marketplace/discovery_workplan_trade_selection.test.js lib/test_accounts/reset_prelaunch_transactional.test.js",
     "deploy": "npm run build && firebase deploy --only functions"
   },
   "dependencies": {

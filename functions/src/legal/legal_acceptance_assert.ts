@@ -16,6 +16,9 @@ export const LegalProtectedAction = {
   customerPaymentInitiate: 'customer_payment_initiate',
   customerDiscoveryPayment: 'customer_discovery_payment',
   providerOfferSubmit: 'provider_offer_submit',
+  /** Operator travel / start / forms — Phase 04 discovery lifecycle. */
+  discoveryAccept: 'discovery_accept',
+  discoveryReportSubmit: 'discovery_report_submit',
 } as const;
 
 type ActionKey = (typeof LegalProtectedAction)[keyof typeof LegalProtectedAction];
@@ -57,6 +60,20 @@ const MATRIX: Record<
   },
   [LegalProtectedAction.providerOfferSubmit]: {
     requiredDocumentTypes: ['provider_framework_agreement', 'offer_record'],
+    blocking: true,
+  },
+  [LegalProtectedAction.discoveryAccept]: {
+    requiredDocumentTypes: [
+      'discovery_operator_framework_agreement',
+      'discovery_service_agreement',
+    ],
+    blocking: true,
+  },
+  [LegalProtectedAction.discoveryReportSubmit]: {
+    requiredDocumentTypes: [
+      'discovery_operator_framework_agreement',
+      'discovery_service_agreement',
+    ],
     blocking: true,
   },
 };

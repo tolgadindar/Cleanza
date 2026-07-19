@@ -9,224 +9,19 @@ import { createNotificationForUser } from '../notifications/notification_engine'
 import {
   resolveProjectTrade,
   resolveCatalogForTrade,
-  type ProjectTradeDefinition,
 } from '../services/project_trade_registry';
 import {
   assertDiscoveryMediaReady,
   isDiscoveryReportAlreadySubmitted,
 } from './discovery_media_validation';
+import {
+  type ChildDraft,
+  buildChildDrafts,
+  buildTradeDetails,
+  extractTradeKeys,
+} from './discovery_workplan_drafts';
 
 const db = () => adminFirestore();
-
-type ChildDraft = {
-  tradeKey: string;
-  tradeId: string;
-  categoryName: string;
-  serviceName: string;
-  categoryId: string;
-  serviceId: string;
-  phaseIndex: number;
-  sequenceIndex: number;
-  dependsOnPhaseIndex: number | null;
-  canStartInParallel: boolean;
-  description?: string;
-  priority?: number;
-  catalogResolved: boolean;
-};
-
-function extractTradeKeys(report: Record<string, unknown>): string[] {
-  if (Array.isArray(report.requiredTradeKeys)) {
-    return (report.requiredTradeKeys as unknown[])
-      .map((t) => String(t).trim())
-      .filter((t) => t.length > 0);
-  }
-  const selected = report.selectedTrades;
-  if (Array.isArray(selected)) {
-    return selected
-      .map((t) => {
-        if (typeof t === 'string') return t;
-        if (t && typeof t === 'object') {
-          return String((t as Record<string, unknown>).tradeKey ?? '').trim();
-        }
-        return '';
-      })
-      .filter((t) => t.length > 0);
-  }
-  const requiredTrades = report.requiredTrades;
-  if (Array.isArray(requiredTrades)) {
-    return requiredTrades
-      .map((t) => {
-        if (typeof t === 'string') return t;
-        if (t && typeof t === 'object') {
-          return String((t as Record<string, unknown>).tradeKey ?? '').trim();
-        }
-        return '';
-      })
-      .filter((t) => t.length > 0);
-  }
-  return [];
-}
-
-function buildTradeDetails(report: Record<string, unknown>): Record<string, string> {
-  if (report.tradeDetails && typeof report.tradeDetails === 'object') {
-    const out: Record<string, string> = {};
-    for (const [k, v] of Object.entries(report.tradeDetails as Record<string, unknown>)) {
-      out[k] = String(v ?? '');
-    }
-    return out;
-  }
-  const selected = report.selectedTrades;
-  if (Array.isArray(selected)) {
-    const out: Record<string, string> = {};
-    for (const item of selected) {
-      if (item && typeof item === 'object') {
-        const m = item as Record<string, unknown>;
-        const key = String(m.tradeKey ?? '').trim();
-        if (key) out[key] = String(m.description ?? '');
-      }
-    }
-    return out;
-  }
-  return {};
-}
-
-type TradeSelection = {
-  rawKey: string;
-  label: string;
-  categoryName: string;
-  description: string;
-  priority: number;
-};
-
-function extractTradeSelections(report: Record<string, unknown>): TradeSelection[] {
-  const tradeDetails = buildTradeDetails(report);
-  const selected = Array.isArray(report.selectedTrades)
-    ? (report.selectedTrades as Record<string, unknown>[])
-    : [];
-  const out: TradeSelection[] = [];
-
-  if (selected.length > 0) {
-    for (const item of selected) {
-      if (!item || typeof item !== 'object') continue;
-      const rawKey = String(item.tradeKey ?? item.tradeId ?? '').trim();
-      const label = String(item.label ?? '').trim();
-      const categoryName = String(item.categoryName ?? '').trim();
-      if (!rawKey && !label && !categoryName) continue;
-      out.push({
-        rawKey: rawKey || label || categoryName,
-        label: label || categoryName || rawKey,
-        categoryName: categoryName || label || rawKey,
-        description: String(item.description ?? tradeDetails[rawKey] ?? ''),
-        priority: typeof item.priority === 'number' ? item.priority : 99,
-      });
-    }
-    return out;
-  }
-
-  for (const key of extractTradeKeys(report)) {
-    out.push({
-      rawKey: key,
-      label: key,
-      categoryName: key,
-      description: tradeDetails[key] ?? String(report.summary ?? ''),
-      priority: 99,
-    });
-  }
-  return out;
-}
-
-function resolveSelectionTrade(sel: TradeSelection): ProjectTradeDefinition | null {
-  return (
-    resolveProjectTrade(sel.label) ??
-    resolveProjectTrade(sel.categoryName) ??
-    resolveProjectTrade(sel.rawKey)
-  );
-}
-
-function buildChildDrafts(
-  _selectedTrades: string[],
-  report: Record<string, unknown>,
-): ChildDraft[] {
-  const selections = extractTradeSelections(report);
-  const resolvedRows: Array<{
-    sel: TradeSelection;
-    trade: ProjectTradeDefinition | null;
-    tradeId: string;
-    catalogResolved: boolean;
-    categoryId: string;
-    serviceId: string;
-    displayName: string;
-    phase: number;
-  }> = [];
-  const seen = new Set<string>();
-
-  for (const sel of selections) {
-    const trade = resolveSelectionTrade(sel);
-    const tradeId =
-      trade?.tradeId ??
-      `unresolved_${sel.rawKey || sel.label}`.replace(/\s+/g, '_').toLowerCase();
-    if (seen.has(tradeId)) continue;
-    seen.add(tradeId);
-
-    const catalog = trade ? resolveCatalogForTrade(trade) : null;
-    const catalogResolved = Boolean(trade && catalog);
-    const displayName =
-      sel.label ||
-      trade?.displayName ||
-      catalog?.serviceName ||
-      sel.categoryName ||
-      sel.rawKey;
-
-    resolvedRows.push({
-      sel,
-      trade,
-      tradeId,
-      catalogResolved,
-      categoryId: trade?.categoryId ?? catalog?.serviceId ?? '',
-      serviceId: trade?.serviceId ?? catalog?.serviceId ?? '',
-      displayName,
-      phase: trade?.defaultPhase ?? 2,
-    });
-  }
-
-  const byPhase = new Map<number, typeof resolvedRows>();
-  for (const row of resolvedRows) {
-    const list = byPhase.get(row.phase) ?? [];
-    list.push(row);
-    byPhase.set(row.phase, list);
-  }
-
-  const sortedPhases = Array.from(byPhase.keys()).sort((a, b) => a - b);
-  const drafts: ChildDraft[] = [];
-
-  for (let seq = 0; seq < sortedPhases.length; seq++) {
-    const phaseIndex = sortedPhases[seq];
-    const rows = [...(byPhase.get(phaseIndex) ?? [])].sort(
-      (a, b) => a.sel.priority - b.sel.priority,
-    );
-    const dependsOn = seq === 0 ? null : sortedPhases[seq - 1];
-    for (const row of rows) {
-      drafts.push({
-        tradeKey: row.trade?.tradeId ?? row.sel.rawKey,
-        tradeId: row.tradeId,
-        categoryName: row.displayName,
-        serviceName: row.displayName,
-        categoryId: row.categoryId,
-        serviceId: row.serviceId,
-        phaseIndex,
-        sequenceIndex: seq,
-        dependsOnPhaseIndex: dependsOn,
-        canStartInParallel: rows.length > 1,
-        description:
-          row.sel.description ||
-          String(report.summary ?? ''),
-        priority: row.sel.priority === 99 ? seq + 1 : row.sel.priority,
-        catalogResolved: row.catalogResolved,
-      });
-    }
-  }
-  return drafts;
-}
 
 async function releaseOperatorLock(operatorId: string): Promise<void> {
   const payload = {
@@ -1893,12 +1688,12 @@ export const mapProjectTradesToCatalog = onCall(async (request) => {
 
   for (const c of children) {
     const trade =
-      resolveProjectTrade(c.data.requiredTradeId) ??
-      resolveProjectTrade(c.data.requiredTradeName) ??
-      resolveProjectTrade(c.data.requiredTrade) ??
-      resolveProjectTrade(c.data.tradeKey) ??
-      resolveProjectTrade(c.data.categoryName) ??
-      resolveProjectTrade(c.data.serviceName);
+      resolveProjectTrade(String(c.data.requiredTradeId ?? '')) ??
+      resolveProjectTrade(String(c.data.requiredTradeName ?? '')) ??
+      resolveProjectTrade(String(c.data.requiredTrade ?? '')) ??
+      resolveProjectTrade(String(c.data.tradeKey ?? '')) ??
+      resolveProjectTrade(String(c.data.categoryName ?? '')) ??
+      resolveProjectTrade(String(c.data.serviceName ?? ''));
     if (!trade) {
       unresolvedTradeCount += 1;
       batch.update(db().collection('jobs').doc(c.id), {
@@ -1947,9 +1742,9 @@ export const mapProjectTradesToCatalog = onCall(async (request) => {
     // Also skip if any child already matches display name loosely
     const already = children.some((c) => {
       const t =
-        resolveProjectTrade(c.data.requiredTradeId) ??
-        resolveProjectTrade(c.data.categoryName) ??
-        resolveProjectTrade(c.data.requiredTrade);
+        resolveProjectTrade(String(c.data.requiredTradeId ?? '')) ??
+        resolveProjectTrade(String(c.data.categoryName ?? '')) ??
+        resolveProjectTrade(String(c.data.requiredTrade ?? ''));
       return t?.tradeId === draft.tradeId;
     });
     if (already) continue;

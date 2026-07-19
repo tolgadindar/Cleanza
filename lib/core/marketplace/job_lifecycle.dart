@@ -112,6 +112,29 @@ class JobLifecycle {
     );
   }
 
+  /// Discovery operator primary CTA — Phase 04 travel/report directives.
+  static CurrentActionResult discoveryOperatorPrimaryDirective(
+    JobCard job, {
+    required String viewerUid,
+  }) {
+    final assigned =
+        job.assignedDiscoveryOperatorId == viewerUid ||
+        job.selectedDiscoveryOperatorId == viewerUid;
+    return CurrentActionResolver.fromJob(
+      job,
+      base: CurrentActionResolveContext(
+        actorKey: 'supertest:discovery_operator',
+        workspace: 'discovery',
+        authenticatedUid: viewerUid,
+        subjectType: 'job',
+        subjectId: job.id,
+        assignmentActive: assigned,
+        isTestData: job.isTestData == true,
+        testRunId: job.testRunId,
+      ),
+    );
+  }
+
   static int timelineIndex(String? status) =>
       JobStatusMapper.timelineIndexForStatus(status);
 

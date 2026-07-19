@@ -2,7 +2,26 @@
 ====================
 Exact name (EN): Keşif Yaşam Döngüsü
 Exact name (TR): Keşif Yaşam Döngüsü
-Status: NOT STARTED
+Status: VERIFIED
+
+Live verification (2026-07-19)
+------------------------------
+Evidence: .tool-results/phase04-live/
+Job: ynpj396Yiyu1DhtxTXzM (continued from Phase 03 assigned discovery)
+
+- Scenario 1 travel: PASS (negative early arrive blocked; on_the_way → arrived → started → discovery_in_progress)
+- Scenario 2 report + decision: PASS (submitDiscoveryReportWithWorkplan → execution_model_selection_pending; regenerateWorkPlanDrafts childCount=2; selectCustomerExecutionModel step_by_step → workplan_waiting_first_job_approval)
+- Scenario 3 negative out-of-order: PASS (on_the_way/arrived/started blocked post-decision)
+- String selectedTrades fix: extractTradeSelections now accepts plain string trade keys (empty child drafts root cause)
+
+Targeted Functions deploys (not full project):
+- advanceDiscoveryWorkflow, submitDiscoveryOperatorRequest, selectDiscoveryOperator
+- submitDiscoveryReportWithWorkplan, approveWorkPlanJobsForPublishing, requestWorkPlanRevision
+- selectCustomerExecutionModel, approveChildJobScope, repairStuckDiscoveryJobs
+- regenerateWorkPlanDrafts (new export)
+
+PHASE 04 VERIFIED: YES
+PHASE 05 allowed: YES (do not auto-start)
 
 Authority
 ---------
@@ -19,19 +38,31 @@ Forbidden
 - Screen-local workflow invention
 - Auto-commit; full Firebase deploy; iyzico before Phase 12
 - Auto-executing business actions after legal acceptance
+- Restarting or redesigning Phase 03 ProtectedAction / legal / resolver
 
 Scope
 -----
-Discovery K0–K3 lifecycle: operator request, accept, pay, assign, travel, report, decision.
+Discovery ops lifecycle (not catalog rewrite):
+operator request → customer acceptance → payment → assignment →
+travel → report → decision.
+
+Phase 03 verified front half (request→select→pay→assign).
+Phase 04 closes travel→report→customer decision.
 
 Exit criteria
 -------------
-Canonical discovery flow verified live + tests.
+Canonical discovery flow verified live + tests; P0=0; P1=0.
+VERIFIED only with automated AND live evidence — met 2026-07-19.
+
+Automated evidence
+------------------
+- dart format + flutter analyze (0 errors)
+- focused Phase 04 + Phase 03 regression PASS
+- functions build + tests PASS
+- flutter test PASS (530 + 3 skipped)
+- flutter build web --release PASS
 
 Legal law (all phases)
 ----------------------
 Legal acceptance is separate from business execution.
 LegalReturnContext restores navigation/form only — never executes business CTAs.
-
-Before coding this phase, state: phase number/name, object, actor, state,
-next action, backend owner, files, risks, tests, live acceptance.

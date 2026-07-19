@@ -138,6 +138,36 @@ class DiscoveryFlowService {
     await advanceWorkflow(jobId: jobId, step: 'started');
   }
 
+  /// Phase 04 — operator departs toward discovery address.
+  Future<void> departToDiscovery({required String jobId}) async {
+    await advanceWorkflow(jobId: jobId, step: 'on_the_way');
+  }
+
+  /// Phase 04 — operator arrives at site.
+  Future<void> arriveAtDiscovery({required String jobId}) async {
+    await advanceWorkflow(jobId: jobId, step: 'arrived');
+  }
+
+  /// Execute resolver primary key for discovery operator lifecycle.
+  Future<void> executeOperatorDirective({
+    required String jobId,
+    required String actionKey,
+  }) async {
+    switch (actionKey) {
+      case 'discovery_depart':
+        await departToDiscovery(jobId: jobId);
+        return;
+      case 'discovery_arrive':
+        await arriveAtDiscovery(jobId: jobId);
+        return;
+      case 'discovery_start_inspection':
+        await startDiscoveryInspection(jobId: jobId, operatorId: '');
+        return;
+      default:
+        throw Exception('Desteklenmeyen keşif adımı: $actionKey');
+    }
+  }
+
   Future<DiscoveryInspectionState?> loadInspectionDraft(String jobId) async {
     final snap = await _firestore.collection('jobs').doc(jobId).get();
     final data = snap.data();

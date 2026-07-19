@@ -16,6 +16,7 @@ import '../widgets/marketplace/authorized_address_navigation_card.dart';
 import '../core/marketplace/job_lifecycle.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/errors/safe_user_error.dart';
+import '../core/orchestration/current_action_resolver.dart';
 import '../core/orchestration/current_action_result.dart';
 import '../widgets/orchestration/current_action_directive_card.dart';
 import '../core/marketplace/job_kind.dart';
@@ -1616,15 +1617,16 @@ class _ProviderJobDetailScreenState
         pricing?['label']?.toString() ?? job.discoveryTier ?? 'Keşif';
     final assignedToMe = job.assignedDiscoveryOperatorId == operator.uid;
     final status = job.firestoreStatus;
-    final canStart =
-        assignedToMe &&
-        (status == DiscoveryFlowConstants.statusDiscoveryPaidAssigned ||
-            status == DiscoveryFlowConstants.statusDiscoveryScheduled ||
-            status == DiscoveryFlowConstants.statusDiscoveryInProgress ||
-            status == DiscoveryFlowConstants.statusDiscoveryOperatorOnTheWay ||
-            status == DiscoveryFlowConstants.statusDiscoveryOperatorArrived);
     final isRequestOpen =
-        status == DiscoveryFlowConstants.statusDiscoveryRequestOpen;
+        status == DiscoveryFlowConstants.statusDiscoveryRequestOpen ||
+        status == DiscoveryFlowConstants.statusDiscoveryRequired;
+    final directive = JobLifecycle.discoveryOperatorPrimaryDirective(
+      job,
+      viewerUid: operator.uid,
+    );
+    final showAssignedDirective =
+        assignedToMe &&
+        directive.currentPrimaryActionKey != 'discovery_accept_agreement';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1687,25 +1689,26 @@ class _ProviderJobDetailScreenState
             ],
           ),
           const SizedBox(height: 14),
-          if (canStart)
-            ElevatedButton(
-              onPressed: () => Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ProviderDiscoveryActiveScreen(jobId: job.id),
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.accentMustard,
-                foregroundColor: AppTheme.primaryOlive,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-              child: const Text(
-                'Görevi Aç / Keşfe Başla',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
+          if (showAssignedDirective)
+            CurrentActionDirectiveCard(
+              result: directive,
+              busy: _isStageUpdating,
+              onPrimaryAction: directive.isExecutable && !_isStageUpdating
+                  ? () => _handleDiscoveryOperatorDirective(job, directive)
+                  : null,
+              addressNavigation:
+                  directive.addressAccess ==
+                      AddressAccessClassification.fullAuthorized
+                  ? AuthorizedAddressNavigationCard(
+                      job: job,
+                      viewerUid: operator.uid,
+                      title: 'Keşif Adresi',
+                      showPhone: false,
+                      showNavigationActions: true,
+                    )
+                  : null,
             )
-          else if (assignedToMe && !canStart)
+          else if (assignedToMe && !showAssignedDirective)
             const Text(
               'Keşif göreviniz hazırlanıyor.',
               style: TextStyle(color: AppTheme.textCream, fontSize: 13),
@@ -1762,6 +1765,58 @@ class _ProviderJobDetailScreenState
         ],
       ),
     );
+  }
+
+  Future<void> _handleDiscoveryOperatorDirective(
+    JobCard job,
+    CurrentActionResult directive,
+  ) async {
+    final key = directive.currentPrimaryActionKey;
+    setState(() => _isStageUpdating = true);
+    try {
+      if (key == 'discovery_submit_report') {
+        if (!mounted) return;
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ProviderDiscoveryActiveScreen(jobId: job.id),
+          ),
+        );
+      } else if (key == 'discovery_start_inspection') {
+        await DiscoveryFlowService().executeOperatorDirective(
+          jobId: job.id,
+          actionKey: key,
+        );
+        if (!mounted) return;
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ProviderDiscoveryActiveScreen(jobId: job.id),
+          ),
+        );
+      } else {
+        await DiscoveryFlowService().executeOperatorDirective(
+          jobId: job.id,
+          actionKey: key,
+        );
+      }
+      ref.invalidate(jobByIdProvider(job.id));
+      if (!mounted) return;
+      showThemedSnackBar(
+        context,
+        '${directive.labelTr} tamamlandı.',
+        type: FeedbackType.success,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showThemedSnackBar(
+        context,
+        SafeUserError.messageFor(e),
+        type: FeedbackType.error,
+      );
+    } finally {
+      if (mounted) setState(() => _isStageUpdating = false);
+    }
   }
 
   Widget _buildOfferBlocked(
