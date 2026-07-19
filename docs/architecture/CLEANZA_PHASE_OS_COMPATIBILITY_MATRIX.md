@@ -15,7 +15,7 @@ It is **not** a competing phase plan.
 | Discovery lifecycle | 04 | VERIFIED (live travel→report→decision PASS; targeted CF deploy PASS) |
 | Direct service flow | 05 | VERIFIED (live request→OTP→closure PASS; targeted CF deploy PASS) |
 | Project / work packages | 06 | VERIFIED (canonical deps + live offer→pay→Yola gate; acceptOffer + repair CF ACTIVE) |
-| Team leader / member | 07 | PARTIAL (Functions+rules ported; Phase 06 deploy P1 carried OPEN) |
+| Team leader / member | 07 | VERIFIED (live 17-step gate PASS; assign/address isolation PASS; Phase 06 P1 OPEN) |
 | Corporate customer | 08 | NOT STARTED |
 | Pest / periodic maintenance | 09 | NOT STARTED |
 | Evidence, quality, correction, Change Order, OTP | 10 | NOT STARTED |

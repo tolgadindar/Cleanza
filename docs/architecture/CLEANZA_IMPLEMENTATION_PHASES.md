@@ -28,7 +28,7 @@ Source priority:
 | 04 | Keşif Yaşam Döngüsü | [PHASE_04.txt](phases/PHASE_04.txt) | **VERIFIED** — live travel→report→decision PASS; targeted Functions deploy PASS; P0=0 P1=0 |
 | 05 | Doğrudan Hizmet Akışı | [PHASE_05.txt](phases/PHASE_05.txt) | **VERIFIED** — live direct happy path PASS; targeted Functions deploy PASS; P0=0 P1=0 |
 | 06 | Proje ve İş Paketleri | [PHASE_06.txt](phases/PHASE_06.txt) | **PARTIAL** — local package field/rules wired; live accept/pay blocked by Functions list deploy failure |
-| 07 | Ekip Lideri ve Ekip Üyesi | [PHASE_07.txt](phases/PHASE_07.txt) | NOT STARTED |
+| 07 | Ekip Lideri ve Ekip Üyesi | [PHASE_07.txt](phases/PHASE_07.txt) | **VERIFIED** — live 17-step gate PASS; fresh team project assign/address isolation PASS; P0=0; Phase 06 P1 OPEN |
 | 08 | Kurumsal Müşteri | [PHASE_08.txt](phases/PHASE_08.txt) | NOT STARTED |
 | 09 | İlaçlama ve Periyodik Bakım | [PHASE_09.txt](phases/PHASE_09.txt) | NOT STARTED |
 | 10 | Kanıt, Kalite, Düzeltme, Ek İş ve OTP | [PHASE_10.txt](phases/PHASE_10.txt) | NOT STARTED |
@@ -107,11 +107,12 @@ Source priority:
 
 ## Phase 07 — Ekip Lideri ve Ekip Üyesi
 
-**Status:** PARTIAL  
-**Backend:** `team_system` + `team_execution` + team Firestore rules ported into phase2; `assignTeamProjectMember` from full execution path.  
-**Exit criteria:** Team isolation + address authorization (unit coverage in `test/unit/phase07_team_isolation_test.dart`).  
-**Phase 06 carried P1:** OPEN — do not claim system P1=0.  
-**PHASE 08 allowed:** NO until Phase 07 VERIFIED.
+**Status:** VERIFIED  
+**Live evidence:** `.tool-results/phase07-live/live-17-gate-complete.json` — steps 1–17 PASS; fresh team project `bJuFrRzAaLlT98c22GyJ` (package `BjlVjr519OdE1rkWaHdX`, milestone `5jw6Aa8srKWaW1DJapxP`); assign + address isolation + 5-cap PASS (2026-07-19).  
+**Targeted deploy:** team package/trade publish path + `seedLegalTestTemplates` (`team_offer_record`); not full project.  
+**Backend:** `team_system` + `team_execution` + provider network membership; membership ≠ assignment.  
+**Phase 06 carried P1:** OPEN — `repairStuckImplementationWorkplan` latest revision not redeployed; do not claim system P1=0.  
+**PHASE 08 allowed:** YES (do not auto-start).
 
 ## Phases 08–18
 

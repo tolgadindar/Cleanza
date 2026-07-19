@@ -2528,12 +2528,52 @@ export async function publishTeamPackageFromParent(
 ): Promise<string> {
   const packageRef = db().collection('teamProjectPackages').doc();
   const address = (parent.address ?? parent.location ?? {}) as Record<string, unknown>;
-  const requiredTradesRaw = Array.isArray(embedded.requiredTrades)
+  let requiredTradesRaw = Array.isArray(embedded.requiredTrades)
     ? embedded.requiredTrades.map((t) => String(t).trim()).filter(Boolean)
     : [];
-  const requiredTradesNorm = normalizeRequirementList(requiredTradesRaw);
+  // Prefer canonical service ids; if derivation collapsed to placeholders, rebuild
+  // from child work packages / discovery report trade keys.
+  let requiredTradesNorm = normalizeRequirementList(requiredTradesRaw);
+  if (requiredTradesNorm.length === 0) {
+    const {
+      loadCanonicalWorkPackages,
+      requiredTradesFromWorkPackages,
+    } = await import('./project_team_integration');
+    const children = await loadCanonicalWorkPackages(parentJobId);
+    requiredTradesRaw = requiredTradesFromWorkPackages(children);
+    requiredTradesNorm = normalizeRequirementList(requiredTradesRaw);
+  }
+  if (requiredTradesNorm.length === 0) {
+    const report = (parent.discoveryReport ?? {}) as Record<string, unknown>;
+    const fromReport = [
+      ...((Array.isArray(report.requiredTradeKeys)
+        ? report.requiredTradeKeys
+        : []) as unknown[]),
+      ...((Array.isArray(report.requiredTrades)
+        ? report.requiredTrades
+        : []) as unknown[]),
+      ...((Array.isArray(report.tradeKeys) ? report.tradeKeys : []) as unknown[]),
+    ]
+      .map((t) => {
+        if (typeof t === 'string') return t.trim();
+        if (t && typeof t === 'object') {
+          return String(
+            (t as Record<string, unknown>).tradeKey ??
+              (t as Record<string, unknown>).tradeId ??
+              '',
+          ).trim();
+        }
+        return '';
+      })
+      .filter(Boolean);
+    requiredTradesRaw = fromReport;
+    requiredTradesNorm = normalizeRequirementList(requiredTradesRaw);
+  }
   const canonicalTrades =
     requiredTradesNorm.length > 0 ? requiredTradesNorm : requiredTradesRaw;
+  if (canonicalTrades.length === 0) {
+    throw new HttpsError('failed-precondition', 'Gerekli meslekler eksik');
+  }
   const includedWorkPackageIds = Array.isArray(embedded.includedWorkPackageIds)
     ? embedded.includedWorkPackageIds.map((id) => String(id).trim()).filter(Boolean)
     : [];

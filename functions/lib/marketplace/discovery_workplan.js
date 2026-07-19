@@ -1066,6 +1066,9 @@ exports.selectCustomerExecutionModel = (0, https_1.onCall)(async (request) => {
         }
         catch (e) {
             console.error('TEAM_PACKAGE_PUBLISH_FAILED', { parentJobId, error: e });
+            if (e instanceof https_1.HttpsError)
+                throw e;
+            throw new https_1.HttpsError('failed-precondition', 'Ekip paketi açılamadı. Gerekli meslekler veya iş paketleri eksik olabilir.');
         }
     }
     console.log('CUSTOMER_EXECUTION_MODEL_SELECTED', {

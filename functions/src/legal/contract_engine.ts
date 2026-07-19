@@ -151,6 +151,7 @@ function seedTemplates(): Array<Record<string, unknown>> {
     mk('tpl_direct_service_v1', 'direct_service_agreement', 'Doğrudan Hizmet Sözleşmesi', ['customer', 'provider'], ['customer.fullName', 'provider.fullName', 'workPackage.title', 'offer.customerTotal', 'contractDate'], true),
     mk('tpl_work_package_v1', 'work_package_service_agreement', 'İş Paketi Hizmet Sözleşmesi', ['customer', 'provider'], ['customer.fullName', 'provider.fullName', 'project.projectId', 'workPackage.title', 'offer.customerTotal', 'contractDate'], true),
     mk('tpl_team_project_v1', 'team_project_agreement', 'Ekip Proje Sözleşmesi', ['customer', 'team_owner'], ['customer.fullName', 'team.legalPartyName', 'project.projectId', 'offer.customerTotal', 'contractDate'], true),
+    mk('tpl_team_offer_record_v1', 'team_offer_record', 'Ekip Teklif Kaydı', ['customer', 'team_owner'], ['customer.fullName', 'team.legalPartyName', 'project.projectId', 'offer.customerTotal', 'contractDate'], true),
     mk('tpl_early_performance_v1', 'early_performance_request', 'Erken İfa Talebi', ['customer'], ['customer.fullName', 'project.projectId', 'requestedStartDate', 'contractDate']),
     mk('tpl_change_order_v1', 'change_order', 'Değişiklik Emri', ['customer', 'provider'], ['project.projectId', 'workPackage.title', 'oldPrice', 'newPrice', 'changeReason', 'contractDate']),
     mk('tpl_roster_acceptance_v1', 'confirmed_roster_acceptance', 'Kesin Kadro Kabulü', ['team_member'], ['provider.fullName', 'team.legalPartyName', 'project.projectId', 'contractDate']),

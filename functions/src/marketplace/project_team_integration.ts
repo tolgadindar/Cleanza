@@ -37,17 +37,36 @@ export async function loadCanonicalWorkPackages(
   return rows;
 }
 
+/** Prefer explicit trade tokens; skip placeholder catalog ids like `general`. */
+export function pickWorkPackageTradeToken(
+  data: Record<string, unknown>,
+): string {
+  const candidates = [
+    data.requiredTradeId,
+    data.requiredTrade,
+    data.tradeKey,
+    data.tradeId,
+    data.serviceId,
+    data.categoryId,
+    data.requiredTradeName,
+    data.categoryName,
+    data.serviceName,
+  ];
+  for (const cand of candidates) {
+    const s = String(cand ?? '').trim();
+    if (!s) continue;
+    const lower = s.toLowerCase();
+    if (lower === 'general' || lower === 'general_trade') continue;
+    return s;
+  }
+  return '';
+}
+
 export function buildWorkPackageSnapshot(
   children: CanonicalWorkPackage[],
 ): Array<Record<string, unknown>> {
   return children.map((c) => {
-    const rawTrade = String(
-      c.data.serviceId ??
-        c.data.categoryId ??
-        c.data.requiredTrade ??
-        c.data.requiredTradeName ??
-        '',
-    ).trim();
+    const rawTrade = pickWorkPackageTradeToken(c.data);
     const serviceId = resolveCanonicalServiceId(rawTrade);
     return {
       workPackageId: c.id,
@@ -114,18 +133,7 @@ export function buildDependencySnapshot(
 export function requiredTradesFromWorkPackages(
   children: CanonicalWorkPackage[],
 ): string[] {
-  const raw = children
-    .map((c) =>
-      String(
-        c.data.serviceId ??
-          c.data.categoryId ??
-          c.data.requiredTrade ??
-          c.data.requiredTradeName ??
-          c.data.categoryName ??
-          '',
-      ).trim(),
-    )
-    .filter(Boolean);
+  const raw = children.map((c) => pickWorkPackageTradeToken(c.data)).filter(Boolean);
   const canonical = normalizeRequirementList(raw);
   return canonical.length > 0 ? canonical : Array.from(new Set(raw));
 }

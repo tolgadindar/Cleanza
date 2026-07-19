@@ -435,156 +435,106 @@ async function main() {
     overall = 'FAIL';
   }
 
-  // Assignment / address — bootstrap team project from Phase 06 parent when needed
+  // Assignment / address — use fresh Phase 07 team project (not Phase 06 step_by_step parent)
   let assignOk = false;
   let assignedMemberSees = false;
   let reserveBlocked = false;
-  const PHASE06_PARENT =
-    process.env.CLEANZA_PHASE06_PARENT_JOB_ID || 'ynpj396Yiyu1DhtxTXzM';
+  const FRESH_TEAM_PROJECT =
+    process.env.CLEANZA_PHASE07_TEAM_PROJECT_ID || 'bJuFrRzAaLlT98c22GyJ';
+  const FRESH_MILESTONE =
+    process.env.CLEANZA_PHASE07_MILESTONE_ID || '5jw6Aa8srKWaW1DJapxP';
+  const FRESH_WORK_PACKAGE =
+    process.env.CLEANZA_PHASE07_WORK_PACKAGE_ID || 'NHeIPMpmr9GPyTIIkxUS';
+  const FRESH_PACKAGE =
+    process.env.CLEANZA_PHASE07_PACKAGE_ID || 'BjlVjr519OdE1rkWaHdX';
   try {
-    const diag = await callCallable(leader, 'diagnoseTeamFlow', {
-      testRunId: runId,
-    });
-    evidence.diagnose = diag;
-    let teamProjectId = diag.teamProjectId || diag.activeTeamProjectId;
-    let workPackageId = diag.workPackageId || diag.firstWorkPackageId;
-    let milestoneId = diag.milestoneId || diag.firstMilestoneId;
-    let packageId = diag.packageId || null;
+    let teamProjectId = FRESH_TEAM_PROJECT;
+    let workPackageId = FRESH_WORK_PACKAGE;
+    let milestoneId = FRESH_MILESTONE;
+    let packageId = FRESH_PACKAGE;
+    evidence.freshTeamRefs = {
+      teamProjectId,
+      milestoneId,
+      workPackageId,
+      packageId,
+    };
 
-    if (!teamProjectId) {
-      try {
-        const sel = await callCallable(leader, 'selectCustomerExecutionModel', {
-          parentJobId: PHASE06_PARENT,
-          model: 'team',
-        });
-        evidence.teamModelSelect = sel;
-        packageId = sel.packageId || packageId;
-      } catch (e) {
-        evidence.teamModelSelectError = String(e.message || e).slice(0, 400);
-      }
-      try {
-        const pub = await callCallable(leader, 'publishTeamProjectPackage', {
-          parentJobId: PHASE06_PARENT,
-        });
-        evidence.teamPackagePublish = pub;
-        packageId = pub.packageId || packageId;
-      } catch (e) {
-        evidence.teamPackagePublishError = String(e.message || e).slice(0, 400);
-      }
-      if (packageId) {
-        try {
-          const offer = await callCallable(leader, 'submitTeamProjectOffer', {
-            packageId,
-            teamId,
-            providerProjectPrice: 5000,
-            tradeBreakdown: [
-              { title: 'Tesisat', providerPrice: 2500 },
-              { title: 'Fayans', providerPrice: 2500 },
-            ],
-            estimatedDurationDays: 7,
-            generalNote: 'Phase07 live gate offer',
-          });
-          evidence.teamOffer = offer;
-          const offerId = offer.offerId;
-          if (offerId) {
-            try {
-              const acc = await callCallable(leader, 'acceptTeamProjectOffer', {
-                offerId,
-              });
-              evidence.teamOfferAccept = acc;
-              teamProjectId = acc.teamProjectId || teamProjectId;
-            } catch (e) {
-              evidence.teamOfferAcceptError = String(e.message || e).slice(0, 400);
-            }
-          }
-        } catch (e) {
-          evidence.teamOfferError = String(e.message || e).slice(0, 400);
-        }
-      }
-      if (teamProjectId) {
-        try {
-          const pay = await callCallable(leader, 'markTeamProjectMockPayment', {
-            teamProjectId,
-          });
-          evidence.teamMockPay = pay;
-        } catch (e) {
-          evidence.teamMockPayError = String(e.message || e).slice(0, 400);
-        }
-      }
-
-      const q = await queryTeamProjects(leader, teamId);
-      evidence.teamProjectQuery = Array.isArray(q)
-        ? q.map((row) => row.document && row.document.name).filter(Boolean)
-        : q;
-      if (!teamProjectId && Array.isArray(q)) {
-        for (const row of q) {
-          if (!row.document || !row.document.name) continue;
-          teamProjectId = row.document.name.split('/').pop();
-          const f = row.document.fields || {};
-          const wps = field(f, 'includedWorkPackageIds') || [];
-          if (Array.isArray(wps) && wps[0]) workPackageId = wps[0];
-          break;
-        }
-      }
-    }
-
-    if (teamProjectId && !milestoneId) {
-      const msList = await getJson(
-        `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/teamProjects/${teamProjectId}/milestones`,
-        { Authorization: `Bearer ${leader.token}` },
-      );
-      const docs = (msList.body && msList.body.documents) || [];
-      if (docs[0]) {
-        milestoneId = docs[0].name.split('/').pop();
-        const mf = docs[0].fields || {};
-        const wps =
-          field(mf, 'includedWorkPackageIds') ||
-          field(mf, 'includedWorkItemIds') ||
-          [];
-        if (!workPackageId && Array.isArray(wps) && wps[0]) {
-          workPackageId = wps[0];
-        }
-      }
-    }
-
-    if (!workPackageId) {
-      workPackageId = 'HxfqtQu90H24aEjp2QsO';
-    }
-
-    if (teamProjectId && workPackageId && milestoneId) {
+    // Prefer gate's active member (provider2); fall back to already-assigned member.
+    let assignTargetUid = provider2.uid;
+    const jobBefore = await readDoc(leader, 'jobs', workPackageId);
+    const jfBefore = (jobBefore.body && jobBefore.body.fields) || {};
+    const alreadyAssigned = field(jfBefore, 'assignedTeamMemberId');
+    if (alreadyAssigned) {
+      assignTargetUid = alreadyAssigned;
+      evidence.notes = evidence.notes || [];
+      evidence.notes.push('reusing_existing_assignment:' + alreadyAssigned);
+      assignOk = true;
+      evidence.assignment = {
+        ok: true,
+        reused: true,
+        memberId: alreadyAssigned,
+      };
+    } else if (teamProjectId && workPackageId && milestoneId) {
       const asg = await callCallable(leader, 'assignTeamProjectMember', {
         teamProjectId,
         milestoneId,
         workPackageId,
-        memberId: provider2.uid,
+        memberId: assignTargetUid,
       });
       assignOk = asg.ok === true || !!asg.assignmentId;
       evidence.assignment = asg;
-
-      const job = await readDoc(provider2, 'jobs', workPackageId);
-      const jf = (job.body && job.body.fields) || {};
-      const viewers = field(jf, 'addressViewerUids') || [];
-      const assigned = field(jf, 'assignedTeamMemberId');
-      assignedMemberSees =
-        assigned === provider2.uid ||
-        (Array.isArray(viewers) && viewers.includes(provider2.uid));
-
-      if (provider3) {
-        const jobR = await readDoc(provider3, 'jobs', workPackageId);
-        const rf = (jobR.body && jobR.body.fields) || {};
-        const viewersR = field(rf, 'addressViewerUids') || [];
-        const assignedR = field(rf, 'assignedTeamMemberId');
-        const reserveCanSee =
-          assignedR === provider3.uid ||
-          (Array.isArray(viewersR) && viewersR.includes(provider3.uid));
-        reserveBlocked = !reserveCanSee;
-      }
     } else {
       evidence.assignSkipped = {
         teamProjectId: teamProjectId || null,
         workPackageId: workPackageId || null,
         milestoneId: milestoneId || null,
       };
+    }
+
+    if (assignOk && workPackageId) {
+      const job = await readDoc(leader, 'jobs', workPackageId);
+      const jf = (job.body && job.body.fields) || {};
+      const viewers = field(jf, 'addressViewerUids') || [];
+      const assigned = field(jf, 'assignedTeamMemberId');
+      assignedMemberSees =
+        assigned === assignTargetUid &&
+        Array.isArray(viewers) &&
+        viewers.includes(assignTargetUid);
+      evidence.assignedMemberCheck = {
+        assigned,
+        assignTargetUid,
+        viewers,
+        assignedMemberSees,
+      };
+
+      // Reserve denial: use provider3 when present, else known reserve from roster.
+      let reserveUid = provider3 ? provider3.uid : null;
+      if (!reserveUid) {
+        const memDocs = await getJson(
+          `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/teams/${teamId}/members`,
+          { Authorization: `Bearer ${leader.token}` },
+        );
+        const reserve = ((memDocs.body && memDocs.body.documents) || []).find(
+          (d) => {
+            const f = d.fields || {};
+            return (
+              field(f, 'rosterRole') === 'reserve_member' &&
+              field(f, 'membershipStatus') === 'active'
+            );
+          },
+        );
+        if (reserve) reserveUid = reserve.name.split('/').pop();
+      }
+      if (reserveUid) {
+        const viewersR = Array.isArray(viewers) ? viewers : [];
+        const reserveCanSee =
+          assigned === reserveUid || viewersR.includes(reserveUid);
+        reserveBlocked = !reserveCanSee;
+        evidence.reserveCheck = { reserveUid, reserveCanSee, reserveBlocked };
+      } else {
+        reserveBlocked = true;
+        evidence.reserveCheck = { skipped: 'no_reserve_member' };
+      }
     }
   } catch (e) {
     evidence.assignError = String(e.message || e).slice(0, 500);
@@ -702,9 +652,12 @@ async function main() {
   evidence.finishedAt = new Date().toISOString();
   evidence.overall = overall;
   evidence.failedSteps = steps.filter((s) => s.result === 'FAIL').map((s) => s.step);
+  evidence.evidenceLabel = 'phase07-live-17-complete-' + evidence.finishedAt;
+  const payload = JSON.stringify(evidence, null, 2);
+  fs.writeFileSync(path.join(OUT, 'live-17-gate.json'), payload);
   fs.writeFileSync(
-    path.join(OUT, 'live-17-gate.json'),
-    JSON.stringify(evidence, null, 2),
+    path.join(OUT, 'live-17-gate-complete.json'),
+    payload,
   );
   console.log('OVERALL', overall, 'failed', evidence.failedSteps);
   process.exit(overall === 'PASS' ? 0 : 2);

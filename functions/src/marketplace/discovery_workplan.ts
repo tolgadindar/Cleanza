@@ -1210,6 +1210,11 @@ export const selectCustomerExecutionModel = onCall(async (request) => {
       }
     } catch (e) {
       console.error('TEAM_PACKAGE_PUBLISH_FAILED', { parentJobId, error: e });
+      if (e instanceof HttpsError) throw e;
+      throw new HttpsError(
+        'failed-precondition',
+        'Ekip paketi açılamadı. Gerekli meslekler veya iş paketleri eksik olabilir.',
+      );
     }
   }
 

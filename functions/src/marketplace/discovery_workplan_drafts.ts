@@ -129,10 +129,11 @@ export function extractTradeSelections(report: Record<string, unknown>): TradeSe
 }
 
 function resolveSelectionTrade(sel: TradeSelection): ProjectTradeDefinition | null {
+  // Prefer explicit tradeKey/rawKey so English catalog keys win over display labels.
   return (
+    resolveProjectTrade(sel.rawKey) ??
     resolveProjectTrade(sel.label) ??
-    resolveProjectTrade(sel.categoryName) ??
-    resolveProjectTrade(sel.rawKey)
+    resolveProjectTrade(sel.categoryName)
   );
 }
 

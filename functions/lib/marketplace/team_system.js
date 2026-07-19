@@ -1,4 +1,37 @@
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createProjectExecutionModelChangeRequest = exports.repairSubmittedTeamOfferCustomerVisibility = exports.repairActiveSuperTestPackageEligibility = exports.evaluateTeamPackageEligibility = exports.transferTeamLeadership = exports.ensureSuperTestTeam = exports.acceptTeamProjectOffer = exports.submitTeamProjectOffer = exports.publishTeamProjectPackage = exports.adminReviewTeam = exports.submitTeamForReview = exports.respondTeamInvitation = exports.inviteTeamMember = exports.createTeam = void 0;
 exports.publishTeamPackageFromParent = publishTeamPackageFromParent;
@@ -2078,11 +2111,47 @@ exports.repairActiveSuperTestPackageEligibility = (0, https_1.onCall)(async (req
 async function publishTeamPackageFromParent(parentJobId, parent, embedded) {
     const packageRef = db().collection('teamProjectPackages').doc();
     const address = (parent.address ?? parent.location ?? {});
-    const requiredTradesRaw = Array.isArray(embedded.requiredTrades)
+    let requiredTradesRaw = Array.isArray(embedded.requiredTrades)
         ? embedded.requiredTrades.map((t) => String(t).trim()).filter(Boolean)
         : [];
-    const requiredTradesNorm = (0, service_catalog_id_resolver_1.normalizeRequirementList)(requiredTradesRaw);
+    // Prefer canonical service ids; if derivation collapsed to placeholders, rebuild
+    // from child work packages / discovery report trade keys.
+    let requiredTradesNorm = (0, service_catalog_id_resolver_1.normalizeRequirementList)(requiredTradesRaw);
+    if (requiredTradesNorm.length === 0) {
+        const { loadCanonicalWorkPackages, requiredTradesFromWorkPackages, } = await Promise.resolve().then(() => __importStar(require('./project_team_integration')));
+        const children = await loadCanonicalWorkPackages(parentJobId);
+        requiredTradesRaw = requiredTradesFromWorkPackages(children);
+        requiredTradesNorm = (0, service_catalog_id_resolver_1.normalizeRequirementList)(requiredTradesRaw);
+    }
+    if (requiredTradesNorm.length === 0) {
+        const report = (parent.discoveryReport ?? {});
+        const fromReport = [
+            ...(Array.isArray(report.requiredTradeKeys)
+                ? report.requiredTradeKeys
+                : []),
+            ...(Array.isArray(report.requiredTrades)
+                ? report.requiredTrades
+                : []),
+            ...(Array.isArray(report.tradeKeys) ? report.tradeKeys : []),
+        ]
+            .map((t) => {
+            if (typeof t === 'string')
+                return t.trim();
+            if (t && typeof t === 'object') {
+                return String(t.tradeKey ??
+                    t.tradeId ??
+                    '').trim();
+            }
+            return '';
+        })
+            .filter(Boolean);
+        requiredTradesRaw = fromReport;
+        requiredTradesNorm = (0, service_catalog_id_resolver_1.normalizeRequirementList)(requiredTradesRaw);
+    }
     const canonicalTrades = requiredTradesNorm.length > 0 ? requiredTradesNorm : requiredTradesRaw;
+    if (canonicalTrades.length === 0) {
+        throw new https_1.HttpsError('failed-precondition', 'Gerekli meslekler eksik');
+    }
     const includedWorkPackageIds = Array.isArray(embedded.includedWorkPackageIds)
         ? embedded.includedWorkPackageIds.map((id) => String(id).trim()).filter(Boolean)
         : [];

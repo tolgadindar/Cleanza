@@ -120,9 +120,10 @@ function extractTradeSelections(report) {
     return out;
 }
 function resolveSelectionTrade(sel) {
-    return ((0, project_trade_registry_1.resolveProjectTrade)(sel.label) ??
-        (0, project_trade_registry_1.resolveProjectTrade)(sel.categoryName) ??
-        (0, project_trade_registry_1.resolveProjectTrade)(sel.rawKey));
+    // Prefer explicit tradeKey/rawKey so English catalog keys win over display labels.
+    return ((0, project_trade_registry_1.resolveProjectTrade)(sel.rawKey) ??
+        (0, project_trade_registry_1.resolveProjectTrade)(sel.label) ??
+        (0, project_trade_registry_1.resolveProjectTrade)(sel.categoryName));
 }
 function buildChildDrafts(_selectedTrades, report) {
     const selections = extractTradeSelections(report);

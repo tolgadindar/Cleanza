@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.loadCanonicalWorkPackages = loadCanonicalWorkPackages;
+exports.pickWorkPackageTradeToken = pickWorkPackageTradeToken;
 exports.buildWorkPackageSnapshot = buildWorkPackageSnapshot;
 exports.buildPhaseSnapshot = buildPhaseSnapshot;
 exports.buildDependencySnapshot = buildDependencySnapshot;
@@ -36,13 +37,33 @@ async function loadCanonicalWorkPackages(parentJobId) {
     });
     return rows;
 }
+/** Prefer explicit trade tokens; skip placeholder catalog ids like `general`. */
+function pickWorkPackageTradeToken(data) {
+    const candidates = [
+        data.requiredTradeId,
+        data.requiredTrade,
+        data.tradeKey,
+        data.tradeId,
+        data.serviceId,
+        data.categoryId,
+        data.requiredTradeName,
+        data.categoryName,
+        data.serviceName,
+    ];
+    for (const cand of candidates) {
+        const s = String(cand ?? '').trim();
+        if (!s)
+            continue;
+        const lower = s.toLowerCase();
+        if (lower === 'general' || lower === 'general_trade')
+            continue;
+        return s;
+    }
+    return '';
+}
 function buildWorkPackageSnapshot(children) {
     return children.map((c) => {
-        const rawTrade = String(c.data.serviceId ??
-            c.data.categoryId ??
-            c.data.requiredTrade ??
-            c.data.requiredTradeName ??
-            '').trim();
+        const rawTrade = pickWorkPackageTradeToken(c.data);
         const serviceId = (0, service_catalog_id_resolver_1.resolveCanonicalServiceId)(rawTrade);
         return {
             workPackageId: c.id,
@@ -99,14 +120,7 @@ function buildDependencySnapshot(children) {
     }));
 }
 function requiredTradesFromWorkPackages(children) {
-    const raw = children
-        .map((c) => String(c.data.serviceId ??
-        c.data.categoryId ??
-        c.data.requiredTrade ??
-        c.data.requiredTradeName ??
-        c.data.categoryName ??
-        '').trim())
-        .filter(Boolean);
+    const raw = children.map((c) => pickWorkPackageTradeToken(c.data)).filter(Boolean);
     const canonical = (0, service_catalog_id_resolver_1.normalizeRequirementList)(raw);
     return canonical.length > 0 ? canonical : Array.from(new Set(raw));
 }
