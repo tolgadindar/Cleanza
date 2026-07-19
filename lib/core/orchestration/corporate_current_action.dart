@@ -1,11 +1,9 @@
 import 'current_action_resolver.dart';
 import 'current_action_result.dart';
 
-/// Corporate workspace current-action adapter (Phase 03).
+/// Corporate workspace current-action adapter (Phase 08).
 ///
-/// Full corporate approval / budget / recurring lifecycles belong to Phase 08.
-/// The create-request CTA uses the canonical registry id
-/// `corporate_request_create`. Unbuilt approval chains return waiting only.
+/// Shows only the current primary action for the role + request state.
 class CorporateCurrentAction {
   CorporateCurrentAction._();
 
@@ -39,24 +37,146 @@ class CorporateCurrentAction {
     );
   }
 
-  /// Phase 08 deferral — no executable primary for unbuilt approval chains.
-  static CurrentActionResult deferredApprovalWaiting({
+  /// Resolve the single primary CTA for a corporate job + actor role.
+  static CurrentActionResult forJob({
     required String actorKey,
+    required Map<String, dynamic> job,
     String workspace = 'corporate',
+    String role = 'requester',
   }) {
-    return CurrentActionResult(
-      actorKey: actorKey,
-      workspace: workspace,
-      subjectType: 'organization',
-      currentStateKey: 'corporate_approval_deferred_phase08',
-      currentPrimaryActionKey: CurrentActionKeys.waitForCustomer,
-      labelTr: 'Kurumsal onay bekleniyor',
-      descriptionTr:
-          'Kurumsal onay ve bütçe akışı Phase 08 kapsamında tamamlanacaktır.',
-      isExecutable: false,
-      blockingReasonKey: 'deferred_phase_08',
-      safeBlockingMessageTr:
-          'Bu adım henüz aktif değil. Mevcut taleplerinizi listeden takip edin.',
-    );
+    final status = (job['status'] ?? '').toString();
+    final approval = (job['approvalStatus'] ?? '').toString();
+    final payment = (job['paymentStatus'] ?? '').toString();
+    final corporateStatus = (job['corporateStatus'] ?? '').toString();
+    final orgId = (job['organizationId'] ?? '').toString();
+    final jobId = (job['jobId'] ?? job['id'] ?? '').toString();
+
+    if (approval == 'pending' || status == 'approval_required') {
+      if (role == 'approver' ||
+          role == 'organization_owner' ||
+          role == 'organization_admin' ||
+          actorKey == 'supertest:corporate_approver') {
+        return CurrentActionResult(
+          actorKey: actorKey,
+          workspace: workspace,
+          subjectType: 'job',
+          subjectId: jobId,
+          currentStateKey: 'approval_required',
+          currentPrimaryActionKey: 'corporate_approve',
+          labelTr: 'Talebi onayla',
+          descriptionTr: 'Onay kuyruğundaki talebi incele ve karar ver.',
+          isExecutable: true,
+          routeTarget: 'corporate_approve',
+        );
+      }
+      return CurrentActionResult(
+        actorKey: actorKey,
+        workspace: workspace,
+        subjectType: 'job',
+        subjectId: jobId,
+        currentStateKey: 'approval_required',
+        currentPrimaryActionKey: CurrentActionKeys.waitForCustomer,
+        labelTr: 'Onay bekleniyor',
+        descriptionTr: 'Yetkili onaycı talebi inceleyene kadar bekleyin.',
+        isExecutable: false,
+        blockingReasonKey: 'awaiting_approval',
+        safeBlockingMessageTr: 'Onay tamamlanmadan sonraki adımlar açılmaz.',
+      );
+    }
+
+    if (status == 'payment_pending' ||
+        corporateStatus == 'payment_required' ||
+        (approval == 'approved' &&
+            (job['acceptedOfferId'] ?? '').toString().isNotEmpty &&
+            payment != 'odemeAlindi' &&
+            payment != 'paid' &&
+            payment != 'succeeded')) {
+      if (role == 'finance' ||
+          role == 'organization_owner' ||
+          actorKey == 'supertest:corporate_finance') {
+        return CurrentActionResult(
+          actorKey: actorKey,
+          workspace: workspace,
+          subjectType: 'job',
+          subjectId: jobId,
+          currentStateKey: 'payment_required',
+          currentPrimaryActionKey: 'corporate_payment',
+          labelTr: 'Kurumsal mock ödeme',
+          descriptionTr:
+              'Onaylı teklif için finans yetkisiyle mock ödemeyi başlatın.',
+          isExecutable: true,
+          routeTarget: 'corporate_payment',
+        );
+      }
+      return CurrentActionResult(
+        actorKey: actorKey,
+        workspace: workspace,
+        subjectType: 'job',
+        subjectId: jobId,
+        currentStateKey: 'payment_required',
+        currentPrimaryActionKey: CurrentActionKeys.waitForCustomer,
+        labelTr: 'Ödeme bekleniyor',
+        descriptionTr: 'Finans yetkilisi ödemeyi başlatana kadar bekleyin.',
+        isExecutable: false,
+        blockingReasonKey: 'awaiting_finance',
+        safeBlockingMessageTr: 'Ödeme yalnızca finans yetkisiyle yapılır.',
+      );
+    }
+
+    if (status == 'waiting_offers' ||
+        status == 'offer_received' ||
+        corporateStatus == 'offerable') {
+      if (role == 'viewer' || actorKey == 'supertest:corporate_viewer') {
+        return CurrentActionResult(
+          actorKey: actorKey,
+          workspace: workspace,
+          subjectType: 'job',
+          subjectId: jobId,
+          currentStateKey: 'offerable',
+          currentPrimaryActionKey: CurrentActionKeys.waitForCustomer,
+          labelTr: 'Teklifler izleniyor',
+          descriptionTr: 'Görüntüleyici teklif seçemez.',
+          isExecutable: false,
+          blockingReasonKey: 'viewer_readonly',
+          safeBlockingMessageTr: 'Salt okunur erişim.',
+        );
+      }
+      if ((job['acceptedOfferId'] ?? '').toString().isEmpty) {
+        return CurrentActionResult(
+          actorKey: actorKey,
+          workspace: workspace,
+          subjectType: 'job',
+          subjectId: jobId,
+          currentStateKey: 'offerable',
+          currentPrimaryActionKey: 'corporate_offer_accept',
+          labelTr: 'Teklifi seç',
+          descriptionTr: 'Uygun teklifi seçerek ödeme adımına geçin.',
+          isExecutable: true,
+          routeTarget: 'corporate_offer_accept',
+        );
+      }
+    }
+
+    if (payment == 'odemeAlindi' ||
+        payment == 'paid' ||
+        payment == 'succeeded' ||
+        job['corporateMockPaymentCompleted'] == true) {
+      return CurrentActionResult(
+        actorKey: actorKey,
+        workspace: workspace,
+        subjectType: 'job',
+        subjectId: jobId,
+        currentStateKey: 'execution_active',
+        currentPrimaryActionKey: CurrentActionKeys.waitForCustomer,
+        labelTr: 'Uygulama / rapor',
+        descriptionTr:
+            'Ödeme tamamlandı. Atanan sağlayıcı yürütmeyi sürdürüyor.',
+        isExecutable: false,
+        blockingReasonKey: 'execution_in_progress',
+        safeBlockingMessageTr: 'Yürütme ve rapor durumunu buradan izleyin.',
+      );
+    }
+
+    return createRequestDirective(actorKey: actorKey, organizationId: orgId);
   }
 }

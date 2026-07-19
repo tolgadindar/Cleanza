@@ -94,6 +94,8 @@ class CorporateRecurringService {
     String? title,
     String? description,
     double? estimatedAmount,
+    String? actorKey,
+    String? actingRole,
   }) async {
     final callable = _functions.httpsCallable('createCorporateRequest');
     final result = await callable.call(<String, dynamic>{
@@ -104,6 +106,8 @@ class CorporateRecurringService {
       if (title != null) 'title': title,
       if (description != null) 'description': description,
       if (estimatedAmount != null) 'estimatedAmount': estimatedAmount,
+      if (actorKey != null) 'actorKey': actorKey,
+      if (actingRole != null) 'actingRole': actingRole,
     });
     final data = Map<String, dynamic>.from(result.data as Map);
     return data['jobId']?.toString() ?? '';
@@ -112,12 +116,38 @@ class CorporateRecurringService {
   Future<void> approveRequest({
     required String jobId,
     bool approve = true,
+    String? actorKey,
+    String? actingRole,
+    String? organizationId,
   }) async {
     final callable = _functions.httpsCallable('approveCorporateRequest');
     await callable.call(<String, dynamic>{
       'jobId': jobId,
       'decision': approve ? 'approve' : 'reject',
+      if (actorKey != null) 'actorKey': actorKey,
+      if (actingRole != null) 'actingRole': actingRole,
+      if (organizationId != null) 'organizationId': organizationId,
     });
+  }
+
+  Future<Map<String, dynamic>> markCorporateMockPayment({
+    required String jobId,
+    required String organizationId,
+    String? offerId,
+    String? actorKey,
+    String? actingRole,
+    String? idempotencyKey,
+  }) async {
+    final callable = _functions.httpsCallable('markCorporateMockPayment');
+    final result = await callable.call(<String, dynamic>{
+      'jobId': jobId,
+      'organizationId': organizationId,
+      if (offerId != null) 'offerId': offerId,
+      if (actorKey != null) 'actorKey': actorKey,
+      if (actingRole != null) 'actingRole': actingRole,
+      if (idempotencyKey != null) 'idempotencyKey': idempotencyKey,
+    });
+    return Map<String, dynamic>.from(result.data as Map);
   }
 
   Stream<List<CorporateMaintenancePlan>> watchPlans(String organizationId) {

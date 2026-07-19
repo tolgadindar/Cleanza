@@ -44,7 +44,9 @@ class LegalProtectedAction {
   static const corporateRequestCreate = 'corporate_request_create';
   static const corporateApprove = 'corporate_approve';
   static const corporateOfferAccept = 'corporate_offer_accept';
+  static const corporatePayment = 'corporate_payment';
   static const corporateRecurringPlan = 'corporate_recurring_plan';
+  static const corporateFinalDelivery = 'corporate_final_delivery';
   static const pestProviderActivate = 'pest_provider_activate';
   static const pestRequestAccept = 'pest_request_accept';
   static const pestApplicationReport = 'pest_application_report';
@@ -77,7 +79,9 @@ class LegalProtectedAction {
     corporateRequestCreate,
     corporateApprove,
     corporateOfferAccept,
+    corporatePayment,
     corporateRecurringPlan,
+    corporateFinalDelivery,
     pestProviderActivate,
     pestRequestAccept,
     pestApplicationReport,
@@ -576,6 +580,18 @@ class LegalAcceptanceMatrix {
       scopeFields: const ['organizationId', 'jobId', 'offerId'],
     ),
     _row(
+      actionKey: LegalProtectedAction.corporatePayment,
+      workspace: 'corporate',
+      actorRoles: const ['corporate_requester', 'customer'],
+      docs: const [
+        LegalDocumentType.corporateCustomerAgreement,
+        LegalDocumentType.paymentTerms,
+        LegalDocumentType.corporateApprovalRecord,
+      ],
+      scope: LegalAcceptanceScope.transaction,
+      scopeFields: const ['organizationId', 'jobId', 'offerId', 'paymentId'],
+    ),
+    _row(
       actionKey: LegalProtectedAction.corporateRecurringPlan,
       workspace: 'corporate',
       actorRoles: const ['corporate_requester', 'customer'],
@@ -585,6 +601,17 @@ class LegalAcceptanceMatrix {
       ],
       scope: LegalAcceptanceScope.transaction,
       scopeFields: const ['organizationId', 'planId'],
+    ),
+    _row(
+      actionKey: LegalProtectedAction.corporateFinalDelivery,
+      workspace: 'corporate',
+      actorRoles: const ['corporate_requester', 'customer'],
+      docs: const [
+        LegalDocumentType.corporateCustomerAgreement,
+        LegalDocumentType.finalDeliveryRecord,
+      ],
+      scope: LegalAcceptanceScope.transaction,
+      scopeFields: const ['organizationId', 'jobId'],
     ),
     _row(
       actionKey: LegalProtectedAction.pestProviderActivate,

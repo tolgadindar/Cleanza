@@ -269,6 +269,8 @@ class _CorporateRequestsBodyState extends State<CorporateRequestsBody> {
         requestType: _requestType,
         title: _titleCtrl.text.trim().isEmpty ? null : _titleCtrl.text.trim(),
         estimatedAmount: amount,
+        actorKey: 'supertest:corporate_requester',
+        actingRole: 'requester',
       );
       setState(() => _message = 'Talep oluşturuldu: $jobId');
     } catch (e) {

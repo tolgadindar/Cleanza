@@ -368,6 +368,12 @@ class CanonicalActionRegistry {
       protectedActionKey: LegalProtectedAction.corporateOfferAccept,
     ),
     CanonicalActionDefinition(
+      id: 'corporate_payment',
+      domain: 'corporate',
+      labelTr: 'Kurumsal ödeme',
+      protectedActionKey: LegalProtectedAction.corporatePayment,
+    ),
+    CanonicalActionDefinition(
       id: 'corporate_recurring_plan',
       domain: 'corporate',
       labelTr: 'Periyodik plan oluştur',

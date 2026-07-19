@@ -6,6 +6,11 @@ import {
   assertLegalRequirements,
   LegalProtectedAction,
 } from '../legal/legal_acceptance_assert';
+import {
+  membershipCanAcceptOffer,
+  ORG_ROLES,
+  resolveOrgMembership,
+} from './organization_membership';
 
 const db = () => adminFirestore();
 
@@ -18,6 +23,8 @@ export const acceptOfferForJob = onCall(async (request) => {
   const jobId = String(request.data?.jobId ?? '').trim();
   const offerId = String(request.data?.offerId ?? '').trim();
   const providerId = String(request.data?.providerId ?? '').trim();
+  const actorKey = String(request.data?.actorKey ?? '').trim();
+  const actingRole = String(request.data?.actingRole ?? '').trim();
 
   if (!jobId || !offerId || !providerId) {
     throw new HttpsError('invalid-argument', 'jobId, offerId ve providerId gerekli');
@@ -32,23 +39,48 @@ export const acceptOfferForJob = onCall(async (request) => {
   const job = jobSnap.data() as Record<string, unknown>;
   const customerId = String(job.customerId ?? job.userId ?? '');
   const organizationId = String(job.organizationId ?? '').trim();
+  const isCorporate = organizationId.length > 0;
 
-  // Corporate jobs: allow org members with approve rights, else owner customerId.
-  if (organizationId) {
-    const membershipId = `${uid}_${organizationId}`;
-    const memSnap = await db().collection('organizationMembers').doc(membershipId).get();
-    if (!memSnap.exists && customerId !== uid) {
-      throw new HttpsError('permission-denied', 'Bu teklifi yalnızca kurum üyesi kabul edebilir');
+  // Corporate jobs: org membership + offer-accept permission + approval gate.
+  if (isCorporate) {
+    const membership = await resolveOrgMembership(uid, organizationId, {
+      preferredRoles: [
+        ORG_ROLES.requester,
+        ORG_ROLES.admin,
+        ORG_ROLES.owner,
+      ],
+      actorKey: actorKey || undefined,
+      actingRole: actingRole || ORG_ROLES.requester,
+    });
+    if (!membershipCanAcceptOffer(membership)) {
+      throw new HttpsError(
+        'permission-denied',
+        'Bu teklifi kabul etme yetkiniz yok',
+      );
+    }
+    if (
+      actorKey === 'supertest:corporate_viewer' ||
+      actorKey === 'supertest:corporate_finance' ||
+      String(membership.role ?? '') === ORG_ROLES.viewer ||
+      String(membership.role ?? '') === ORG_ROLES.finance
+    ) {
+      throw new HttpsError(
+        'permission-denied',
+        'Görüntüleyici/finans teklif seçemez',
+      );
     }
     const approvalStatus = String(job.approvalStatus ?? 'not_required');
-    if (approvalStatus === 'pending') {
+    if (approvalStatus !== 'approved' && approvalStatus !== 'not_required') {
       throw new HttpsError(
         'failed-precondition',
         'Kurumsal onay tamamlanmadan teklif kabul edilemez',
       );
     }
-    if (approvalStatus === 'rejected') {
-      throw new HttpsError('failed-precondition', 'Talep reddedilmiş');
+    if (job.budgetBlocked === true) {
+      throw new HttpsError(
+        'failed-precondition',
+        'Bütçe engeli nedeniyle teklif kabul edilemez',
+      );
     }
   } else if (customerId !== uid) {
     throw new HttpsError('permission-denied', 'Bu teklifi yalnızca iş sahibi kabul edebilir');
@@ -61,13 +93,20 @@ export const acceptOfferForJob = onCall(async (request) => {
 
   await assertLegalRequirements({
     uid,
-    actionKey: LegalProtectedAction.customerOfferAccept,
+    actionKey: isCorporate
+      ? LegalProtectedAction.corporateOfferAccept
+      : LegalProtectedAction.customerOfferAccept,
     isTestData,
-    // Super Test: scope by parent job (projectId) — offerId on acceptance stubs
-    // may lag UI races; production still binds job + offer + provider.
-    scope: isTestData
-      ? { jobId }
-      : { jobId, offerId, providerId },
+    testRunId: String(job.testRunId ?? '').trim(),
+    scope: isCorporate
+      ? {
+          organizationId,
+          jobId,
+          offerId,
+        }
+      : isTestData
+        ? { jobId }
+        : { jobId, offerId, providerId },
   });
 
   const offerRef = db().collection('offers').doc(offerId);
@@ -147,7 +186,9 @@ export const acceptOfferForJob = onCall(async (request) => {
       providerId,
       acceptedProviderId: providerId,
       acceptedOfferId: offerId,
+      selectedOfferId: offerId,
       status: 'payment_pending',
+      corporateStatus: isCorporate ? 'payment_required' : null,
       offerStatus: 'accepted',
       paymentStage: 'cleanzaEscrow',
       paymentStatus: 'pending',

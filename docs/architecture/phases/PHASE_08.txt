@@ -2,11 +2,11 @@
 ====================
 Exact name (EN): Kurumsal Müşteri
 Exact name (TR): Kurumsal Müşteri
-Status: NOT STARTED
+Status: VERIFIED
 
 Authority
 ---------
-1. Product-owner requirements
+1. Product-owner requirements (MVP decisions 2026-07-19)
 2. docs/architecture/CLEANZA_CURSOR_MASTER_SPEC.md
 3. This file (docs/architecture/phases/PHASE_08.txt)
 4. docs/architecture/CLEANZA_CANONICAL_IDS.md
@@ -19,14 +19,55 @@ Forbidden
 - Screen-local workflow invention
 - Auto-commit; full Firebase deploy; iyzico before Phase 12
 - Auto-executing business actions after legal acceptance
+- Auto-retry repairStuckImplementationWorkplan
+- Phase 09 occurrence generation / pest / official inspection engines
+- Parallel corporate-only provider marketplace
 
-Scope
------
-Org/location, approvals, budget, corporate payment, reports, closure.
+Scope (APPROVED MVP)
+--------------------
+Organization → Branch → Building/Facility → Service Location hierarchy.
+Org-scoped roles: owner, admin, requester, approver, finance, viewer.
+Approval + budget policy (server-side, idempotent reservation ≠ payment).
+Corporate request state machine → existing marketplace offer/pay/assign/execute.
+Legal keys: corporate_onboard, corporate_request_create, corporate_approve,
+corporate_offer_accept, corporate_payment, corporate_recurring_plan,
+corporate_final_delivery where applicable.
+Firestore isolation via Firestore rules (P0).
+Recurring plan shell only (no maintenanceOccurrences in Phase 08).
+Phase 06 carried P1: OPEN (do not claim global P1=0).
 
-Exit criteria
--------------
-Corporate isolation + authorized payment verified.
+Hierarchy
+---------
+Organization → Branch → Building/Facility → Service Location
+Every corporate request: exactly one organizationId + valid serviceLocationId.
+Branch/building derived from service location; no orphan/cross-org parents.
+
+Roles (permission validated independently per action)
+----------------------------------------------------
+organization_owner | organization_admin | requester | approver | finance | viewer
+Do not infer Finance from Requester/Approver. Separation-of-duties for self-approve.
+
+Request states (conceptual)
+---------------------------
+draft → submitted → approval_required → approved → offerable → offer_selected →
+payment_required → payment_successful → assigned → execution_active →
+provider/team_completed → corporate_review_required → completed
+(+ rejected/cancelled as documented)
+
+Payment
+-------
+Protected action key: corporate_payment
+Mock only in Super Test; never iyzico/PayTR/real money; one idempotent payment.
+
+Phase 09 boundary
+-----------------
+Phase 08 may create maintenancePlans + legal accept.
+Phase 08 MUST NOT create maintenanceOccurrences or pest/official engines.
+
+Exit criteria (22-step live Super Test gate)
+--------------------------------------------
+Corporate isolation + authorized payment verified; recurring plan shell without
+Phase 09 occurrence; no production bleed; no duplicates on refresh.
 
 Legal law (all phases)
 ----------------------
@@ -35,3 +76,7 @@ LegalReturnContext restores navigation/form only — never executes business CTA
 
 Before coding this phase, state: phase number/name, object, actor, state,
 next action, backend owner, files, risks, tests, live acceptance.
+
+PHASE 08 VERIFIED: YES (22-step live Super Test gate PASS — evidence `.tool-results/phase08-live/live-22-gate.json`)
+Do not start Phase 09 until product owner allows.
+PHASE 09 allowed: NO until Phase 08 VERIFIED

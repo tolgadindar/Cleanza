@@ -32,6 +32,14 @@ exports.LegalProtectedAction = {
     teamCreate: 'team_create',
     teamMembershipJoin: 'team_membership_join',
     teamLeadershipTransfer: 'team_leadership_transfer',
+    /** Phase 08 — corporate workspace. */
+    corporateOnboard: 'corporate_onboard',
+    corporateRequestCreate: 'corporate_request_create',
+    corporateApprove: 'corporate_approve',
+    corporateOfferAccept: 'corporate_offer_accept',
+    corporatePayment: 'corporate_payment',
+    corporateRecurringPlan: 'corporate_recurring_plan',
+    corporateFinalDelivery: 'corporate_final_delivery',
 };
 const MATRIX = {
     [exports.LegalProtectedAction.customerRequestSubmit]: {
@@ -141,6 +149,60 @@ const MATRIX = {
     },
     [exports.LegalProtectedAction.teamLeadershipTransfer]: {
         requiredDocumentTypes: ['team_owner_framework_agreement'],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.corporateOnboard]: {
+        requiredDocumentTypes: [
+            'platform_membership_agreement',
+            'corporate_customer_agreement',
+            'corporate_authorized_user_agreement',
+            'trust_and_safety_policy',
+            'complaint_and_appeal_policy',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.corporateRequestCreate]: {
+        requiredDocumentTypes: [
+            'corporate_customer_agreement',
+            'service_request_summary',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.corporateApprove]: {
+        requiredDocumentTypes: [
+            'corporate_customer_agreement',
+            'corporate_approval_record',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.corporateOfferAccept]: {
+        requiredDocumentTypes: [
+            'corporate_customer_agreement',
+            'accepted_offer_record',
+            'corporate_approval_record',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.corporatePayment]: {
+        requiredDocumentTypes: [
+            'corporate_customer_agreement',
+            'payment_terms',
+            'corporate_approval_record',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.corporateRecurringPlan]: {
+        requiredDocumentTypes: [
+            'corporate_customer_agreement',
+            'corporate_recurring_plan',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.corporateFinalDelivery]: {
+        requiredDocumentTypes: [
+            'corporate_customer_agreement',
+            'final_delivery_record',
+        ],
         blocking: true,
     },
 };

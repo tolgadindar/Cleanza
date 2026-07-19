@@ -745,7 +745,12 @@ service cloud.firestore {
 
     // --- JOBS ---
     match /jobs/{jobId} {
-      allow read: if isSignedIn();
+      allow read: if isSignedIn() && (
+        !('organizationId' in resource.data)
+        || resource.data.organizationId == null
+        || resource.data.organizationId == ''
+        || canReadCorporateJob(resource.data)
+      );
       allow create: if isSignedIn()
         && !isActiveStaff()
         && isJobOwnerOnCreate()
@@ -1308,6 +1313,187 @@ service cloud.firestore {
         isAdmin()
         || isActiveStaff()
         || resource.data.customerId == request.auth.uid
+      );
+      allow create, update, delete: if false;
+    }
+
+    // --- CORPORATE ORGANIZATION FOUNDATION (Phase 08) ---
+    // Writes are Cloud Functions (Admin SDK) only.
+    function isOrgMemberDoc(organizationId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/organizationMembers/$(request.auth.uid + '_' + organizationId));
+    }
+
+    function isIsolatedTestOrgDoc(data) {
+      return data.isTestData == true
+        && data.testRunId is string
+        && data.testRunId.size() > 0
+        && isSuperTestUser();
+    }
+
+    function canReadOrgById(organizationId) {
+      return isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || isOrgMemberDoc(organizationId)
+        || (
+          exists(/databases/$(database)/documents/organizations/$(organizationId))
+          && (
+            get(/databases/$(database)/documents/organizations/$(organizationId)).data.ownerUserId == request.auth.uid
+            || (
+              'memberIds' in get(/databases/$(database)/documents/organizations/$(organizationId)).data
+              && request.auth.uid in get(/databases/$(database)/documents/organizations/$(organizationId)).data.memberIds
+            )
+          )
+        )
+      );
+    }
+
+    // Corporate jobs: members, parties, or approved marketplace listing for providers.
+    function canReadCorporateJob(data) {
+      return isAdmin()
+        || isActiveStaff()
+        || (
+          'organizationId' in data
+          && canReadOrgById(data.organizationId)
+        )
+        || ('customerId' in data && data.customerId == request.auth.uid)
+        || ('requesterId' in data && data.requesterId == request.auth.uid)
+        || ('providerId' in data && data.providerId == request.auth.uid)
+        || ('acceptedProviderId' in data && data.acceptedProviderId == request.auth.uid)
+        || (
+          isApprovedProviderUser()
+          && data.approvalStatus == 'approved'
+          && data.status in [
+            'waiting_offers',
+            'offer_received',
+            'offer_submitted',
+            'offerable'
+          ]
+        );
+    }
+
+    match /organizations/{organizationId} {
+      allow read: if canReadOrgById(organizationId)
+        || isIsolatedTestOrgDoc(resource.data);
+      allow create, update, delete: if false;
+    }
+
+    match /organizationMembers/{membershipId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || resource.data.userId == request.auth.uid
+        || (
+          'organizationId' in resource.data
+          && canReadOrgById(resource.data.organizationId)
+        )
+        || isIsolatedTestOrgDoc(resource.data)
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /organizationBranches/{branchId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || (
+          'organizationId' in resource.data
+          && canReadOrgById(resource.data.organizationId)
+        )
+        || isIsolatedTestOrgDoc(resource.data)
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /organizationBuildings/{buildingId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || (
+          'organizationId' in resource.data
+          && canReadOrgById(resource.data.organizationId)
+        )
+        || isIsolatedTestOrgDoc(resource.data)
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /organizationServiceLocations/{locationId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || (
+          'organizationId' in resource.data
+          && canReadOrgById(resource.data.organizationId)
+        )
+        || isIsolatedTestOrgDoc(resource.data)
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /corporateApprovals/{approvalId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || (
+          'organizationId' in resource.data
+          && canReadOrgById(resource.data.organizationId)
+        )
+        || isIsolatedTestOrgDoc(resource.data)
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /corporateBudgetReservations/{reservationId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || (
+          'organizationId' in resource.data
+          && canReadOrgById(resource.data.organizationId)
+        )
+        || isIsolatedTestOrgDoc(resource.data)
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /maintenancePlans/{planId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || (
+          'organizationId' in resource.data
+          && canReadOrgById(resource.data.organizationId)
+        )
+        || isIsolatedTestOrgDoc(resource.data)
+      );
+      allow create, update, delete: if false;
+    }
+
+    // Phase 09 will own occurrences; deny client writes now; reads for members if any exist.
+    match /maintenanceOccurrences/{occurrenceId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || (
+          'organizationId' in resource.data
+          && canReadOrgById(resource.data.organizationId)
+        )
+        || isIsolatedTestOrgDoc(resource.data)
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /corporateServiceReports/{recordId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || (
+          'organizationId' in resource.data
+          && canReadOrgById(resource.data.organizationId)
+        )
+        || isIsolatedTestOrgDoc(resource.data)
       );
       allow create, update, delete: if false;
     }

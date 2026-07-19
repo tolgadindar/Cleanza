@@ -87,7 +87,7 @@ class OrganizationPermissions {
           canManageMembers: false,
           canManageLocations: false,
           canCreateRequests: false,
-          canApproveRequests: true,
+          canApproveRequests: false,
           canManageBudget: true,
           canViewReports: true,
           allowedLocationIds: allowedLocationIds,

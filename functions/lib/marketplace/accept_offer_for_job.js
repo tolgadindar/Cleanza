@@ -5,6 +5,7 @@ const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const notification_triggers_helpers_1 = require("../notifications/notification_triggers_helpers");
 const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
+const organization_membership_1 = require("./organization_membership");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 exports.acceptOfferForJob = (0, https_1.onCall)(async (request) => {
     const uid = request.auth?.uid;
@@ -14,6 +15,8 @@ exports.acceptOfferForJob = (0, https_1.onCall)(async (request) => {
     const jobId = String(request.data?.jobId ?? '').trim();
     const offerId = String(request.data?.offerId ?? '').trim();
     const providerId = String(request.data?.providerId ?? '').trim();
+    const actorKey = String(request.data?.actorKey ?? '').trim();
+    const actingRole = String(request.data?.actingRole ?? '').trim();
     if (!jobId || !offerId || !providerId) {
         throw new https_1.HttpsError('invalid-argument', 'jobId, offerId ve providerId gerekli');
     }
@@ -25,19 +28,33 @@ exports.acceptOfferForJob = (0, https_1.onCall)(async (request) => {
     const job = jobSnap.data();
     const customerId = String(job.customerId ?? job.userId ?? '');
     const organizationId = String(job.organizationId ?? '').trim();
-    // Corporate jobs: allow org members with approve rights, else owner customerId.
-    if (organizationId) {
-        const membershipId = `${uid}_${organizationId}`;
-        const memSnap = await db().collection('organizationMembers').doc(membershipId).get();
-        if (!memSnap.exists && customerId !== uid) {
-            throw new https_1.HttpsError('permission-denied', 'Bu teklifi yalnızca kurum üyesi kabul edebilir');
+    const isCorporate = organizationId.length > 0;
+    // Corporate jobs: org membership + offer-accept permission + approval gate.
+    if (isCorporate) {
+        const membership = await (0, organization_membership_1.resolveOrgMembership)(uid, organizationId, {
+            preferredRoles: [
+                organization_membership_1.ORG_ROLES.requester,
+                organization_membership_1.ORG_ROLES.admin,
+                organization_membership_1.ORG_ROLES.owner,
+            ],
+            actorKey: actorKey || undefined,
+            actingRole: actingRole || organization_membership_1.ORG_ROLES.requester,
+        });
+        if (!(0, organization_membership_1.membershipCanAcceptOffer)(membership)) {
+            throw new https_1.HttpsError('permission-denied', 'Bu teklifi kabul etme yetkiniz yok');
+        }
+        if (actorKey === 'supertest:corporate_viewer' ||
+            actorKey === 'supertest:corporate_finance' ||
+            String(membership.role ?? '') === organization_membership_1.ORG_ROLES.viewer ||
+            String(membership.role ?? '') === organization_membership_1.ORG_ROLES.finance) {
+            throw new https_1.HttpsError('permission-denied', 'Görüntüleyici/finans teklif seçemez');
         }
         const approvalStatus = String(job.approvalStatus ?? 'not_required');
-        if (approvalStatus === 'pending') {
+        if (approvalStatus !== 'approved' && approvalStatus !== 'not_required') {
             throw new https_1.HttpsError('failed-precondition', 'Kurumsal onay tamamlanmadan teklif kabul edilemez');
         }
-        if (approvalStatus === 'rejected') {
-            throw new https_1.HttpsError('failed-precondition', 'Talep reddedilmiş');
+        if (job.budgetBlocked === true) {
+            throw new https_1.HttpsError('failed-precondition', 'Bütçe engeli nedeniyle teklif kabul edilemez');
         }
     }
     else if (customerId !== uid) {
@@ -48,13 +65,20 @@ exports.acceptOfferForJob = (0, https_1.onCall)(async (request) => {
         String(job.testRunId ?? '').trim().length > 0;
     await (0, legal_acceptance_assert_1.assertLegalRequirements)({
         uid,
-        actionKey: legal_acceptance_assert_1.LegalProtectedAction.customerOfferAccept,
+        actionKey: isCorporate
+            ? legal_acceptance_assert_1.LegalProtectedAction.corporateOfferAccept
+            : legal_acceptance_assert_1.LegalProtectedAction.customerOfferAccept,
         isTestData,
-        // Super Test: scope by parent job (projectId) — offerId on acceptance stubs
-        // may lag UI races; production still binds job + offer + provider.
-        scope: isTestData
-            ? { jobId }
-            : { jobId, offerId, providerId },
+        testRunId: String(job.testRunId ?? '').trim(),
+        scope: isCorporate
+            ? {
+                organizationId,
+                jobId,
+                offerId,
+            }
+            : isTestData
+                ? { jobId }
+                : { jobId, offerId, providerId },
     });
     const offerRef = db().collection('offers').doc(offerId);
     const offerSnap = await offerRef.get();
@@ -119,7 +143,9 @@ exports.acceptOfferForJob = (0, https_1.onCall)(async (request) => {
             providerId,
             acceptedProviderId: providerId,
             acceptedOfferId: offerId,
+            selectedOfferId: offerId,
             status: 'payment_pending',
+            corporateStatus: isCorporate ? 'payment_required' : null,
             offerStatus: 'accepted',
             paymentStage: 'cleanzaEscrow',
             paymentStatus: 'pending',

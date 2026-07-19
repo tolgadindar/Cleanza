@@ -124,6 +124,16 @@ import {
   sendTeamChannelMessage,
   countMyTeamMemberships,
 } from './marketplace/team_membership_network';
+import { createOrganization } from './marketplace/organization_system';
+import {
+  createMaintenancePlan,
+  setMaintenancePlanStatus,
+  generateMaintenanceOccurrence,
+  createCorporateRequest,
+  approveCorporateRequest,
+  recordCorporateServiceReport,
+} from './marketplace/corporate_recurring_system';
+import { markCorporateMockPayment } from './marketplace/corporate_payment';
 
 export {
   createSubMerchant,
@@ -211,6 +221,14 @@ export {
   approveChildJobScope,
   regenerateWorkPlanDrafts,
   repairStuckImplementationWorkplan,
+  createOrganization,
+  createMaintenancePlan,
+  setMaintenancePlanStatus,
+  generateMaintenanceOccurrence,
+  createCorporateRequest,
+  approveCorporateRequest,
+  recordCorporateServiceReport,
+  markCorporateMockPayment,
 };
 
 admin.initializeApp();
