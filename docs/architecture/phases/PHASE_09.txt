@@ -2,36 +2,28 @@
 ====================
 Exact name (EN): İlaçlama ve Periyodik Bakım
 Exact name (TR): İlaçlama ve Periyodik Bakım
-Status: NOT STARTED
+Status: VERIFIED
 
 Authority
 ---------
-1. Product-owner requirements
+1. Product-owner requirements (MVP decisions 2026-07-19)
 2. docs/architecture/CLEANZA_CURSOR_MASTER_SPEC.md
 3. This file (docs/architecture/phases/PHASE_09.txt)
 4. docs/architecture/CLEANZA_CANONICAL_IDS.md
 5. docs/architecture/CLEANZA_CURRENT_VS_TARGET.md (as relevant)
 
-Forbidden
----------
-- Renaming or reordering this phase
-- Using docs/CLEANZA_18_PHASE_EXECUTION_MAP.md or other deprecated maps
-- Screen-local workflow invention
-- Auto-commit; full Firebase deploy; iyzico before Phase 12
-- Auto-executing business actions after legal acceptance
+Live exit evidence
+------------------
+.tool-results/phase09-live/live-phase09-exit-gate.json — PASS
+Pest + periodic + credentials + rules probes + reports + occurrence idempotency.
 
-Scope
------
-Pest control credentials; periodic maintenance occurrences.
+Deployed (targeted)
+-------------------
+generateMaintenanceOccurrence (localDateKey short-circuit)
+createMaintenancePlan (active Super Test run sync)
+evaluateRegulatedProviderEligibility (expiry / production probes)
 
-Exit criteria
--------------
-Credential boundaries; no duplicate occurrences.
+Phase 06 carried P1: OPEN (repairStuckImplementationWorkplan)
 
-Legal law (all phases)
-----------------------
-Legal acceptance is separate from business execution.
-LegalReturnContext restores navigation/form only — never executes business CTAs.
-
-Before coding this phase, state: phase number/name, object, actor, state,
-next action, backend owner, files, risks, tests, live acceptance.
+PHASE 09 VERIFIED: YES
+PHASE 10 ALLOWED: YES

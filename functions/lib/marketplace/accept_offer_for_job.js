@@ -6,6 +6,7 @@ const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const notification_triggers_helpers_1 = require("../notifications/notification_triggers_helpers");
 const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
 const organization_membership_1 = require("./organization_membership");
+const regulated_credentials_1 = require("./regulated_credentials");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 exports.acceptOfferForJob = (0, https_1.onCall)(async (request) => {
     const uid = request.auth?.uid;
@@ -91,6 +92,13 @@ exports.acceptOfferForJob = (0, https_1.onCall)(async (request) => {
     }
     if (String(offer.providerId ?? '') !== providerId) {
         throw new https_1.HttpsError('failed-precondition', 'Teklif usta bilgisi eşleşmiyor');
+    }
+    // Phase 09: regulated credential gate before assignment path.
+    if ((0, regulated_credentials_1.isPestJob)(job)) {
+        await (0, regulated_credentials_1.assertPestProviderEligible)({ providerId, job });
+    }
+    if ((0, regulated_credentials_1.isPeriodicJob)(job) && (0, regulated_credentials_1.isAuthorizedInspection)(job)) {
+        await (0, regulated_credentials_1.assertPeriodicSpecialistEligible)({ providerId, job });
     }
     const currentStatus = String(job.status ?? '').trim();
     const offerType = String(offer.offerType ?? '').trim();

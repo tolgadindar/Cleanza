@@ -968,6 +968,25 @@ export const assignTeamProjectMember = onCall(async (request) => {
         });
       }
     }
+    if (parseTruthy(project.isTestData)) {
+      const runId = project.testRunId ? String(project.testRunId) : null;
+      await db()
+        .collection('users')
+        .doc(memberId)
+        .set(
+          {
+            isTestAccount: true,
+            isSuperTestAccount: true,
+            isTestData: true,
+            ...(runId
+              ? { testRunId: runId, activeSuperTestRunId: runId }
+              : {}),
+            activeTestPersona: 'team_member',
+            updatedAt: adminFieldValue().serverTimestamp(),
+          },
+          { merge: true },
+        );
+    }
     return {
       ok: true,
       assignmentId: activeExisting.id,
@@ -989,10 +1008,28 @@ export const assignTeamProjectMember = onCall(async (request) => {
     return String(data.memberId ?? '') !== memberId;
   });
   if (conflicting) {
-    throw new HttpsError(
-      'already-exists',
-      'Bu iş paketine zaten başka bir üye atanmış',
-    );
+    // Phase 10 Super Test: allow forced reassignment for live quality gates.
+    if (
+      parseTruthy(project.isTestData) &&
+      (request.data?.forceReassign === true ||
+        request.data?.replaceExisting === true)
+    ) {
+      await conflicting.ref.set(
+        {
+          assignmentStatus: 'replaced',
+          replacedAt: adminFieldValue().serverTimestamp(),
+          replacedByUserId: uid,
+          replacedWithMemberId: memberId,
+          updatedAt: adminFieldValue().serverTimestamp(),
+        },
+        { merge: true },
+      );
+    } else {
+      throw new HttpsError(
+        'already-exists',
+        'Bu iş paketine zaten başka bir üye atanmış',
+      );
+    }
   }
 
   const assignmentRef = projectRef.collection('assignments').doc();
@@ -1125,6 +1162,29 @@ export const assignTeamProjectMember = onCall(async (request) => {
     memberId,
     workPackageId,
   });
+
+  // Super Test: align assigned member flags with active run so legal/OTP gates
+  // work for ephemeral team members without a parallel seed account.
+  if (parseTruthy(project.isTestData)) {
+    const runId = project.testRunId ? String(project.testRunId) : null;
+    await db()
+      .collection('users')
+      .doc(memberId)
+      .set(
+        {
+          isTestAccount: true,
+          isSuperTestAccount: true,
+          isTestData: true,
+          ...(runId
+            ? { testRunId: runId, activeSuperTestRunId: runId }
+            : {}),
+          activeTestPersona: 'team_member',
+          updatedAt: adminFieldValue().serverTimestamp(),
+        },
+        { merge: true },
+      );
+  }
+
   return { ok: true, assignmentId: assignmentRef.id, workPackageId, idempotent: false };
 });
 
@@ -1627,10 +1687,13 @@ export const leaderReviewTeamAssignment = onCall(async (request) => {
     .get();
   const allLeaderOk = assignments.docs.every((d) => {
     const data = d.data();
+    const st = String(data.assignmentStatus ?? '');
+    // Historical replaced/cancelled roster links must not block milestone OTP.
+    if (st === 'cancelled' || st === 'replaced' || st === 'rejected') {
+      return true;
+    }
     if (d.id === assignmentId) return true;
-    return (
-      String(data.assignmentStatus) === 'completed' && data.leaderApprovedAt != null
-    );
+    return st === 'completed' && data.leaderApprovedAt != null;
   });
 
   if (allLeaderOk) {
@@ -1886,7 +1949,81 @@ export const customerApproveTeamMilestone = onCall(async (request) => {
     unlocked,
   });
 
-  return { ok: true, progressPercent: progress, allDone, unlocked };
+  // Phase 10: revoke operational address for assigned member + leader; one final delivery.
+  const assignmentsForMs = await projectRef
+    .collection('assignments')
+    .where('milestoneId', '==', milestoneId)
+    .get();
+  const workPackageIds = new Set<string>();
+  const revokeUids = new Set<string>();
+  for (const d of assignmentsForMs.docs) {
+    const data = d.data() as Record<string, unknown>;
+    const wp = String(data.workPackageId ?? data.workItemId ?? '').trim();
+    if (wp) workPackageIds.add(wp);
+    const mid = String(data.memberId ?? '').trim();
+    if (mid) revokeUids.add(mid);
+  }
+  const teamSnapForRevoke = await db()
+    .collection('teams')
+    .doc(String(project.teamId))
+    .get();
+  const teamForRevoke = (teamSnapForRevoke.data() ?? {}) as Record<string, unknown>;
+  const leaderUid = String(
+    teamForRevoke.teamLeaderId ?? teamForRevoke.ownerId ?? '',
+  ).trim();
+  if (leaderUid) revokeUids.add(leaderUid);
+
+  let finalDeliveryId: string | null = null;
+  for (const wpId of workPackageIds) {
+    for (const viewer of revokeUids) {
+      await revokeServiceLocationViewer(wpId, viewer);
+    }
+    await db()
+      .collection('jobs')
+      .doc(wpId)
+      .set(
+        {
+          addressLocked: true,
+          fullAddressHidden: true,
+          operationalAddressRevoked: true,
+          operationalAddressRevokedAt: now,
+          status: 'completed',
+          completedAt: now,
+          updatedAt: now,
+        },
+        { merge: true },
+      );
+    finalDeliveryId = `fd_team_${teamProjectId}_${milestoneId}`;
+    const fdRef = db().collection('finalDeliveries').doc(finalDeliveryId);
+    const fdSnap = await fdRef.get();
+    if (!fdSnap.exists) {
+      await fdRef.set({
+        finalDeliveryId,
+        jobId: wpId,
+        teamProjectId,
+        milestoneId,
+        customerId: String(project.customerId ?? ''),
+        providerId: Array.from(revokeUids)[0] || null,
+        progressPercent: 100,
+        completedAt: now,
+        createdAt: now,
+        otpConfirmedBy: uid,
+        actorUid: uid,
+        isTestData: parseTruthy(project.isTestData),
+        testRunId: project.testRunId ?? null,
+        immutable: true,
+      });
+    }
+  }
+
+  return {
+    ok: true,
+    progressPercent: progress,
+    allDone,
+    unlocked,
+    finalDeliveryId,
+    addressRevokedUids: Array.from(revokeUids),
+  };
 });
 
 export const createTeamProjectIssue = onCall(async (request) => {

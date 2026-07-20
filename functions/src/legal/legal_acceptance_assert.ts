@@ -38,6 +38,12 @@ export const LegalProtectedAction = {
   corporatePayment: 'corporate_payment',
   corporateRecurringPlan: 'corporate_recurring_plan',
   corporateFinalDelivery: 'corporate_final_delivery',
+  /** Phase 09 — pest / periodic regulated services. */
+  pestProviderActivate: 'pest_provider_activate',
+  pestRequestAccept: 'pest_request_accept',
+  pestApplicationReport: 'pest_application_report',
+  periodicPlanCreate: 'periodic_plan_create',
+  periodicVisitReport: 'periodic_visit_report',
 } as const;
 
 type ActionKey = (typeof LegalProtectedAction)[keyof typeof LegalProtectedAction];
@@ -209,6 +215,36 @@ const MATRIX: Record<
     ],
     blocking: true,
   },
+  [LegalProtectedAction.pestProviderActivate]: {
+    requiredDocumentTypes: [
+      'provider_framework_agreement',
+      'pest_provider_agreement',
+      'trust_and_safety_policy',
+    ],
+    blocking: true,
+  },
+  [LegalProtectedAction.pestRequestAccept]: {
+    requiredDocumentTypes: [
+      'pest_customer_safety_notice',
+      'service_request_summary',
+    ],
+    blocking: true,
+  },
+  [LegalProtectedAction.pestApplicationReport]: {
+    requiredDocumentTypes: [
+      'pest_provider_agreement',
+      'pest_application_report',
+    ],
+    blocking: true,
+  },
+  [LegalProtectedAction.periodicPlanCreate]: {
+    requiredDocumentTypes: ['periodic_maintenance_plan'],
+    blocking: true,
+  },
+  [LegalProtectedAction.periodicVisitReport]: {
+    requiredDocumentTypes: ['periodic_visit_report'],
+    blocking: true,
+  },
 };
 
 export interface AssertLegalRequirementsInput {
@@ -276,6 +312,25 @@ export async function assertLegalRequirements(
     if (!scopeMatches(data, input.scope)) continue;
     const type = String(data.documentType ?? '').trim();
     if (type) accepted.add(type);
+  }
+
+  // Targeted follow-up for missing types (Super Test accounts can exceed the
+  // unscoped 250-doc scan window with historical acceptances).
+  const initiallyMissing = row.requiredDocumentTypes.filter((t) => !accepted.has(t));
+  for (const type of initiallyMissing) {
+    const typed = await db()
+      .collection('legalAcceptances')
+      .where('userId', '==', uid)
+      .where('documentType', '==', type)
+      .where('acceptanceStatus', '==', 'accepted')
+      .limit(40)
+      .get();
+    for (const doc of typed.docs) {
+      const data = doc.data() as Record<string, unknown>;
+      if (!scopeMatches(data, input.scope)) continue;
+      accepted.add(type);
+      break;
+    }
   }
 
   const missing = row.requiredDocumentTypes.filter((t) => !accepted.has(t));

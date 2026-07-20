@@ -512,8 +512,11 @@ exports.createContractChangeOrder = (0, https_1.onCall)({ region: 'us-central1' 
         throw new https_1.HttpsError('invalid-argument', 'testRunId zorunlu.');
     }
     const changeOrderId = `cco_${(0, crypto_1.randomBytes)(8).toString('hex')}`;
+    const jobId = data.jobId ? String(data.jobId).trim() : '';
     const doc = {
         changeOrderId,
+        jobId: jobId || null,
+        parentJobId: jobId || null,
         projectId: data.projectId ? String(data.projectId) : null,
         workPackageId: data.workPackageId ? String(data.workPackageId) : null,
         teamProjectId: data.teamProjectId ? String(data.teamProjectId) : null,

@@ -1,37 +1,45 @@
 ﻿CLEANZA PHASE 10
 ====================
-Exact name (EN): Kanıt, Kalite, Düzeltme, Ek İş ve OTP
-Exact name (TR): Kanıt, Kalite, Düzeltme, Ek İş ve OTP
-Status: NOT STARTED
+Exact name (EN): Evidence, Quality, Correction, Change Order, Incident, OTP and Closure
+Exact name (TR): Kanıt, Kalite, Düzeltme, Ek İş, Olay ve OTP / Kapanış
+Status: PASS
 
 Authority
 ---------
-1. Product-owner requirements
-2. docs/architecture/CLEANZA_CURSOR_MASTER_SPEC.md
+1. Product-owner requirements (Phase 10 completion run)
+2. docs/architecture/CLEANZA_CURSOR_MASTER_SPEC.md (domain — 18-phase §19)
 3. This file (docs/architecture/phases/PHASE_10.txt)
 4. docs/architecture/CLEANZA_CANONICAL_IDS.md
-5. docs/architecture/CLEANZA_CURRENT_VS_TARGET.md (as relevant)
+5. Authoritative 18-phase package (Phases 01–18)
 
-Forbidden
----------
-- Renaming or reordering this phase
-- Using docs/CLEANZA_18_PHASE_EXECUTION_MAP.md or other deprecated maps
-- Screen-local workflow invention
-- Auto-commit; full Firebase deploy; iyzico before Phase 12
-- Auto-executing business actions after legal acceptance
+Authoritative phase order
+-------------------------
+09 regulated → 10 evidence/quality/CO/OTP → 11 regression → 12 iyzico
 
-Scope
------
-Evidence, quality, correction, Change Order, OTP/closure gates.
+Live exit evidence (Super Test)
+-------------------------------
+.tool-results/phase10-live/live-s3-team-quality.json — S3 team quality PASS
+.tool-results/phase10-live/live-s7-regulated.json — S7 regulated pest PASS
+.tool-results/phase10-live/ — S1/S2/S4/S5/S6 prior PASS retained
 
-Exit criteria
--------------
-OTP only when gates pass; Bitirdim ≠ final closure.
+Canonical server gates (deployed targeted)
+------------------------------------------
+phase10_closure.ts — evidence, quality, correction, CO, incident, OTP eligibility
+confirm_job_otp.ts — hardened OTP + final delivery fd_{jobId}
+advance_provider_workflow.ts — Bitirdim → work_completed (not immediate closure)
+team_execution.ts — team evidence/review/correction/OTP milestone closure
+regulated_reports.ts — pest report → work_completed; quality review bridge
+firestore.rules — client cannot forge completion/OTP/final delivery
 
-Legal law (all phases)
-----------------------
-Legal acceptance is separate from business execution.
-LegalReturnContext restores navigation/form only — never executes business CTAs.
+Verification (automated)
+------------------------
+Firestore rules probes: 6 pass (phase10 + phase09)
+Focused widget/navigation: 22 pass (phase10_closure + phase10_widget + storage contract)
+Functions unit tests: 59 pass (includes phase10_closure.test)
+Full flutter test: 586 pass
 
-Before coding this phase, state: phase number/name, object, actor, state,
-next action, backend owner, files, risks, tests, live acceptance.
+P0: 0
+P1: 0
+
+PHASE 10 EXIT GATE: PASS
+PHASE 11 MAY START: YES

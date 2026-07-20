@@ -62,6 +62,20 @@ describe('legal_acceptance_assert helpers', () => {
     );
   });
 
+  it('matrix includes Phase 09 pest and periodic report actions', () => {
+    const { MATRIX, LegalProtectedAction } = __assertLegalTestHelpers;
+    assert.ok(MATRIX[LegalProtectedAction.pestApplicationReport]);
+    assert.ok(MATRIX[LegalProtectedAction.periodicVisitReport]);
+    assert.deepEqual(
+      MATRIX[LegalProtectedAction.pestApplicationReport].requiredDocumentTypes,
+      ['pest_provider_agreement', 'pest_application_report'],
+    );
+    assert.deepEqual(
+      MATRIX[LegalProtectedAction.periodicVisitReport].requiredDocumentTypes,
+      ['periodic_visit_report'],
+    );
+  });
+
   it('scopeMatches allows unset acceptance fields', () => {
     const ok = __assertLegalTestHelpers.scopeMatches(
       { documentType: 'payment_terms' },

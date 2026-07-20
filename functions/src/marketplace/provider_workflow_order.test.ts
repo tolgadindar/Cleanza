@@ -32,11 +32,18 @@ describe('provider workflow order', () => {
     );
   });
 
-  it('denies out-of-order after otp_pending', () => {
-    for (const step of ['on_the_way', 'arrived', 'started', 'completed'] as const) {
+  it('denies out-of-order travel steps after otp_pending', () => {
+    for (const step of ['on_the_way', 'arrived', 'started'] as const) {
       assert.equal(isProviderAdvanceAllowed(step, 'otp_pending'), false, step);
       assert.equal(isProviderAdvanceAllowed(step, 'completed'), false, step);
     }
+  });
+
+  it('Phase 10: Bitirdim is idempotent after review/OTP/closed', () => {
+    assert.equal(isProviderAdvanceIdempotent('completed', 'work_completed'), true);
+    assert.equal(isProviderAdvanceIdempotent('completed', 'otp_pending'), true);
+    assert.equal(isProviderAdvanceIdempotent('completed', 'completed'), true);
+    assert.equal(isProviderAdvanceAllowed('completed', 'otp_pending'), true);
   });
 
   it('treats already-at-target as idempotent', () => {

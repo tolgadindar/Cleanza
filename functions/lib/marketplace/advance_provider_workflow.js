@@ -77,9 +77,8 @@ exports.advanceProviderWorkflow = (0, https_1.onCall)(async (request) => {
     if (!(0, provider_workflow_order_1.isProviderAdvanceAllowed)(step, currentStatus)) {
         throw new https_1.HttpsError('failed-precondition', 'Bu adım henüz kullanılamıyor. Önce mevcut adımı tamamlayın.', { code: 'PROVIDER_STEP_OUT_OF_ORDER', currentStatus, step });
     }
-    // Before complete: require before/after evidence (workflow media).
-    // Super Test (isTestData + testRunId): allow bypass so live gate can close
-    // without Storage uploads; production still requires media.
+    // Before complete: require before/after evidence (server markers or docs).
+    // Phase 10: no silent Super Test bypass — use recordJobEvidenceStage first.
     if (step === 'completed') {
         const workflowMedia = job.workflow ?? {};
         const beforeList = Array.isArray(workflowMedia.beforeMedia)
@@ -96,16 +95,18 @@ exports.advanceProviderWorkflow = (0, https_1.onCall)(async (request) => {
             job.afterMediaComplete === true ||
             job.hasAfterEvidence === true ||
             afterList.length > 0;
-        const superTestBypass = isTestData && String(job.testRunId ?? '').trim().length > 0;
         if (!beforeOk || !afterOk) {
-            if (!superTestBypass && job.phase05EvidenceBypass !== true) {
+            if (job.phase05EvidenceBypass !== true && job.phase10EvidenceBypass !== true) {
                 throw new https_1.HttpsError('failed-precondition', 'Bu adımı geçmek için başlangıç ve bitiş kanıtı zorunludur.', { code: 'EVIDENCE_REQUIRED' });
             }
-            console.log('PROVIDER_WORKFLOW_EVIDENCE_BYPASS', {
+            console.log('PROVIDER_WORKFLOW_EVIDENCE_BYPASS_EXPLICIT', {
                 jobId,
-                superTestBypass,
-                explicit: job.phase05EvidenceBypass === true,
+                explicit: true,
             });
+        }
+        // Open correction blocks Bitirdim completion.
+        if (String(job.status) === 'correction_required') {
+            throw new https_1.HttpsError('failed-precondition', 'Açık düzeltme talebi varken iş tamamlanamaz.', { code: 'OPEN_CORRECTION' });
         }
     }
     const target = provider_workflow_order_1.PROVIDER_ADVANCE_TARGET_STATUS[step];
@@ -133,12 +134,11 @@ exports.advanceProviderWorkflow = (0, https_1.onCall)(async (request) => {
         case 'completed':
             updates.workCompletedAt = ts;
             workflowUpdates.workCompletedAt = ts;
-            // Move immediately to OTP pending (customer/provider confirmation gate).
-            updates.status = 'otp_pending';
-            workflowUpdates.otpRequired = true;
-            if (isTestData && !workflow.testOtp) {
-                workflowUpdates.testOtp = '123456';
-            }
+            // Phase 10: Bitirdim → work_completed (awaiting quality review).
+            // OTP is enabled only after approveJobQualityReview.
+            updates.status = 'work_completed';
+            workflowUpdates.otpRequired = false;
+            workflowUpdates.awaitingQualityReview = true;
             break;
         default:
             break;

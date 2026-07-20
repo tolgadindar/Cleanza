@@ -19,6 +19,8 @@ class JobStatusValue {
   static const providerArrived = 'provider_arrived';
   static const workStarted = 'work_started';
   static const workCompleted = 'work_completed';
+  static const correctionRequired = 'correction_required';
+  static const correctionResubmitted = 'correction_resubmitted';
   static const otpPending = 'otp_pending';
   static const completed = 'completed';
   static const cancelled = 'cancelled';
@@ -188,6 +190,10 @@ class JobStatusMapper {
         return JobStatusValue.workStarted;
       case 'work_completed':
         return JobStatusValue.workCompleted;
+      case 'correction_required':
+        return JobStatusValue.correctionRequired;
+      case 'correction_resubmitted':
+        return JobStatusValue.correctionResubmitted;
       case 'otp_pending':
       case 'work_completed_waiting_otp':
         return JobStatusValue.otpPending;

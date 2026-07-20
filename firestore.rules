@@ -541,9 +541,9 @@ service cloud.firestore {
     }
 
     function isValidCustomerOtpConfirmUpdate(jobData) {
-      return isJobCustomer(jobData)
-        && jobData.status in ['otp_pending', 'work_completed_waiting_otp']
-        && request.resource.data.status == 'completed';
+      // Phase 10: OTP completion is Cloud Function only (confirmJobOtp).
+      // Client writes that set status=completed are denied.
+      return false;
     }
 
     function isValidCustomerCancelUpdate(jobData) {
@@ -1494,6 +1494,170 @@ service cloud.firestore {
           && canReadOrgById(resource.data.organizationId)
         )
         || isIsolatedTestOrgDoc(resource.data)
+      );
+      allow create, update, delete: if false;
+    }
+
+    // Phase 09 — regulated credentials (owner read; CF writes).
+    match /pestControlVerifications/{providerId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || request.auth.uid == providerId
+        || (
+          resource.data.keys().hasAny(['isTestData'])
+          && resource.data.isTestData == true
+          && request.auth.uid != null
+        )
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /providerCapabilities/{capabilityId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || (
+          'providerId' in resource.data
+          && resource.data.providerId == request.auth.uid
+        )
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /pestApplicationReports/{reportId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || (
+          'providerId' in resource.data
+          && resource.data.providerId == request.auth.uid
+        )
+        || (
+          'organizationId' in resource.data
+          && canReadOrgById(resource.data.organizationId)
+        )
+        || isIsolatedTestOrgDoc(resource.data)
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /maintenanceVisitReports/{reportId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || (
+          'providerId' in resource.data
+          && resource.data.providerId == request.auth.uid
+        )
+        || (
+          'organizationId' in resource.data
+          && canReadOrgById(resource.data.organizationId)
+        )
+        || isIsolatedTestOrgDoc(resource.data)
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /reportCorrections/{correctionId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || isIsolatedTestOrgDoc(resource.data)
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /maintenancePlanLocks/{planId} {
+      allow read, create, update, delete: if false;
+    }
+
+    // Phase 10 — server-owned closure artifacts (Admin SDK writes only).
+    match /finalDeliveries/{deliveryId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || resource.data.customerId == request.auth.uid
+        || resource.data.providerId == request.auth.uid
+        || (
+          resource.data.isTestData == true
+          && isSuperTestUser()
+          && resource.data.testRunId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.activeSuperTestRunId
+        )
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /jobEvidence/{evidenceId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || resource.data.uploadedBy == request.auth.uid
+        || (
+          resource.data.isTestData == true
+          && isSuperTestUser()
+          && resource.data.testRunId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.activeSuperTestRunId
+        )
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /jobCorrections/{correctionId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || resource.data.requestedBy == request.auth.uid
+        || (
+          resource.data.isTestData == true
+          && isSuperTestUser()
+          && resource.data.testRunId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.activeSuperTestRunId
+        )
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /jobQualityReviews/{reviewId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || resource.data.reviewerUid == request.auth.uid
+        || (
+          resource.data.isTestData == true
+          && isSuperTestUser()
+          && resource.data.testRunId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.activeSuperTestRunId
+        )
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /jobIncidents/{incidentId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || resource.data.createdBy == request.auth.uid
+        || (
+          resource.data.isTestData == true
+          && isSuperTestUser()
+          && resource.data.testRunId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.activeSuperTestRunId
+        )
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /contractChangeOrders/{changeOrderId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isActiveStaff()
+        || resource.data.requestedByUserId == request.auth.uid
+        || (
+          resource.data.requiredPartyUserIds is list
+          && request.auth.uid in resource.data.requiredPartyUserIds
+        )
+        || (
+          resource.data.isTestData == true
+          && isSuperTestUser()
+          && resource.data.testRunId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.activeSuperTestRunId
+        )
       );
       allow create, update, delete: if false;
     }

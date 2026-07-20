@@ -33,9 +33,9 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.repairActiveSuperTestPackageEligibility = exports.evaluateTeamPackageEligibility = exports.transferTeamLeadership = exports.ensureSuperTestTeam = exports.acceptTeamProjectOffer = exports.submitTeamProjectOffer = exports.publishTeamProjectPackage = exports.adminReviewTeam = exports.submitTeamForReview = exports.respondTeamInvitation = exports.inviteTeamMember = exports.createTeam = exports.assignTeamProjectMember = exports.verifyLegalDocumentHash = exports.acceptLegalDocument = exports.generateLegalDocumentInstance = exports.seedLegalTestTemplates = exports.advanceProviderWorkflow = exports.confirmJobOtp = exports.completeMockJobPayment = exports.markMockPaymentReceived = exports.acceptOfferForJob = exports.checkCustomerServiceAvailability = exports.createCustomerJobRequest = exports.diagnoseSuperTestRun = exports.cleanupSuperTestData = exports.resetSuperTestRun = exports.repairSuperTestRun = exports.startSuperTestRun = exports.ensureSuperTestAccount = exports.createOrRepairSuperTestAccount = exports.createTestLoginToken = exports.checkSimpleTestAccountsHealth = exports.checkTestAccountsHealth = exports.verifyTestAccounts = exports.seedTestAccounts = exports.seedSimpleTestAccounts = exports.sendTestEmailNotification = exports.repairAllUserNotificationSettings = exports.processNotificationReminders = exports.cancelNotificationReminders = exports.dispatchNotification = exports.createInAppNotification = exports.retrieveIyzicoPaymentStatus = exports.iyzicoPaymentCallback = exports.createIyzicoCheckoutSession = exports.approvePayment = exports.verifyPayment = exports.initializePayment = exports.createSubMerchant = void 0;
-exports.onOfferCreated = exports.onJobCreated = exports.sendNotificationToSegment = exports.sendNotificationToUser = exports.syncAdminClaims = exports.pricingStatsManual = exports.pricingStatsCron = exports.markCorporateMockPayment = exports.recordCorporateServiceReport = exports.approveCorporateRequest = exports.createCorporateRequest = exports.generateMaintenanceOccurrence = exports.setMaintenancePlanStatus = exports.createMaintenancePlan = exports.createOrganization = exports.repairStuckImplementationWorkplan = exports.regenerateWorkPlanDrafts = exports.approveChildJobScope = exports.selectCustomerExecutionModel = exports.requestWorkPlanRevision = exports.approveWorkPlanJobsForPublishing = exports.submitDiscoveryReportWithWorkplan = exports.repairStuckDiscoveryJobs = exports.advanceDiscoveryWorkflow = exports.selectDiscoveryOperator = exports.submitDiscoveryOperatorRequest = exports.resetPrelaunchTransactionalData = exports.countMyTeamMemberships = exports.sendTeamChannelMessage = exports.updateMemberAvailability = exports.updateMemberRosterRole = exports.removeTeamMember = exports.leaveTeam = exports.resolveTeamMembershipRequest = exports.withdrawTeamMembershipRequest = exports.submitTeamMembershipRequest = exports.updateTeamRecruitmentStatus = exports.getPublicTeamProfile = exports.listDiscoverableTeams = exports.diagnoseTeamFlow = exports.submitTeamProjectRating = exports.finalizeTeamProject = exports.createTeamProjectIssue = exports.customerApproveTeamMilestone = exports.leaderReviewTeamAssignment = exports.createTeamProjectEvidence = exports.updateTeamAssignmentFieldStatus = exports.markTeamProjectMockPayment = exports.createProjectExecutionModelChangeRequest = exports.repairSubmittedTeamOfferCustomerVisibility = void 0;
-exports.onPaymentStatusUpdated = exports.onUserProviderStatusUpdated = exports.onMessageCreated = exports.onJobStatusUpdated = void 0;
+exports.assignTeamProjectMember = exports.verifyLegalDocumentHash = exports.acceptLegalDocument = exports.generateLegalDocumentInstance = exports.seedLegalTestTemplates = exports.createLegalDisputeCase = exports.createContractChangeOrder = exports.markJobCancellationMockState = exports.rejectContractChangeOrder = exports.activateContractChangeOrderMockPayment = exports.acceptContractChangeOrder = exports.resolveJobIncident = exports.createJobIncident = exports.submitJobCorrection = exports.requestJobCorrection = exports.approveJobQualityReview = exports.recordJobEvidenceStage = exports.advanceProviderWorkflow = exports.confirmJobOtp = exports.completeMockJobPayment = exports.markMockPaymentReceived = exports.acceptOfferForJob = exports.checkCustomerServiceAvailability = exports.createCustomerJobRequest = exports.diagnoseSuperTestRun = exports.cleanupSuperTestData = exports.resetSuperTestRun = exports.repairSuperTestRun = exports.startSuperTestRun = exports.ensureSuperTestAccount = exports.createOrRepairSuperTestAccount = exports.createTestLoginToken = exports.checkSimpleTestAccountsHealth = exports.checkTestAccountsHealth = exports.verifyTestAccounts = exports.seedTestAccounts = exports.seedSimpleTestAccounts = exports.sendTestEmailNotification = exports.repairAllUserNotificationSettings = exports.processNotificationReminders = exports.cancelNotificationReminders = exports.dispatchNotification = exports.createInAppNotification = exports.retrieveIyzicoPaymentStatus = exports.iyzicoPaymentCallback = exports.createIyzicoCheckoutSession = exports.approvePayment = exports.verifyPayment = exports.initializePayment = exports.createSubMerchant = void 0;
+exports.setMaintenancePlanStatus = exports.createMaintenancePlan = exports.createOrganization = exports.repairStuckImplementationWorkplan = exports.regenerateWorkPlanDrafts = exports.approveChildJobScope = exports.selectCustomerExecutionModel = exports.requestWorkPlanRevision = exports.approveWorkPlanJobsForPublishing = exports.submitDiscoveryReportWithWorkplan = exports.repairStuckDiscoveryJobs = exports.advanceDiscoveryWorkflow = exports.selectDiscoveryOperator = exports.submitDiscoveryOperatorRequest = exports.resetPrelaunchTransactionalData = exports.countMyTeamMemberships = exports.sendTeamChannelMessage = exports.updateMemberAvailability = exports.updateMemberRosterRole = exports.removeTeamMember = exports.leaveTeam = exports.resolveTeamMembershipRequest = exports.withdrawTeamMembershipRequest = exports.submitTeamMembershipRequest = exports.updateTeamRecruitmentStatus = exports.getPublicTeamProfile = exports.listDiscoverableTeams = exports.diagnoseTeamFlow = exports.submitTeamProjectRating = exports.finalizeTeamProject = exports.createTeamProjectIssue = exports.customerApproveTeamMilestone = exports.leaderReviewTeamAssignment = exports.createTeamProjectEvidence = exports.updateTeamAssignmentFieldStatus = exports.markTeamProjectMockPayment = exports.createProjectExecutionModelChangeRequest = exports.repairSubmittedTeamOfferCustomerVisibility = exports.repairActiveSuperTestPackageEligibility = exports.evaluateTeamPackageEligibility = exports.transferTeamLeadership = exports.ensureSuperTestTeam = exports.acceptTeamProjectOffer = exports.submitTeamProjectOffer = exports.publishTeamProjectPackage = exports.adminReviewTeam = exports.submitTeamForReview = exports.respondTeamInvitation = exports.inviteTeamMember = exports.createTeam = void 0;
+exports.onPaymentStatusUpdated = exports.onUserProviderStatusUpdated = exports.onMessageCreated = exports.onJobStatusUpdated = exports.onOfferCreated = exports.onJobCreated = exports.sendNotificationToSegment = exports.sendNotificationToUser = exports.syncAdminClaims = exports.pricingStatsManual = exports.pricingStatsCron = exports.acknowledgeRegulatedReport = exports.submitReportCorrection = exports.submitMaintenanceVisitReport = exports.submitPestApplicationReport = exports.evaluateRegulatedProviderEligibility = exports.markCorporateMockPayment = exports.recordCorporateServiceReport = exports.approveCorporateRequest = exports.createCorporateRequest = exports.generateMaintenanceOccurrence = void 0;
 const admin = __importStar(require("firebase-admin"));
 const scheduler_1 = require("firebase-functions/v2/scheduler");
 const https_1 = require("firebase-functions/v2/https");
@@ -93,11 +93,24 @@ const confirm_job_otp_1 = require("./payments/confirm_job_otp");
 Object.defineProperty(exports, "confirmJobOtp", { enumerable: true, get: function () { return confirm_job_otp_1.confirmJobOtp; } });
 const advance_provider_workflow_1 = require("./marketplace/advance_provider_workflow");
 Object.defineProperty(exports, "advanceProviderWorkflow", { enumerable: true, get: function () { return advance_provider_workflow_1.advanceProviderWorkflow; } });
+const phase10_closure_1 = require("./marketplace/phase10_closure");
+Object.defineProperty(exports, "recordJobEvidenceStage", { enumerable: true, get: function () { return phase10_closure_1.recordJobEvidenceStage; } });
+Object.defineProperty(exports, "approveJobQualityReview", { enumerable: true, get: function () { return phase10_closure_1.approveJobQualityReview; } });
+Object.defineProperty(exports, "requestJobCorrection", { enumerable: true, get: function () { return phase10_closure_1.requestJobCorrection; } });
+Object.defineProperty(exports, "submitJobCorrection", { enumerable: true, get: function () { return phase10_closure_1.submitJobCorrection; } });
+Object.defineProperty(exports, "createJobIncident", { enumerable: true, get: function () { return phase10_closure_1.createJobIncident; } });
+Object.defineProperty(exports, "resolveJobIncident", { enumerable: true, get: function () { return phase10_closure_1.resolveJobIncident; } });
+Object.defineProperty(exports, "acceptContractChangeOrder", { enumerable: true, get: function () { return phase10_closure_1.acceptContractChangeOrder; } });
+Object.defineProperty(exports, "activateContractChangeOrderMockPayment", { enumerable: true, get: function () { return phase10_closure_1.activateContractChangeOrderMockPayment; } });
+Object.defineProperty(exports, "rejectContractChangeOrder", { enumerable: true, get: function () { return phase10_closure_1.rejectContractChangeOrder; } });
+Object.defineProperty(exports, "markJobCancellationMockState", { enumerable: true, get: function () { return phase10_closure_1.markJobCancellationMockState; } });
 const contract_engine_1 = require("./legal/contract_engine");
 Object.defineProperty(exports, "seedLegalTestTemplates", { enumerable: true, get: function () { return contract_engine_1.seedLegalTestTemplates; } });
 Object.defineProperty(exports, "generateLegalDocumentInstance", { enumerable: true, get: function () { return contract_engine_1.generateLegalDocumentInstance; } });
 Object.defineProperty(exports, "acceptLegalDocument", { enumerable: true, get: function () { return contract_engine_1.acceptLegalDocument; } });
 Object.defineProperty(exports, "verifyLegalDocumentHash", { enumerable: true, get: function () { return contract_engine_1.verifyLegalDocumentHash; } });
+Object.defineProperty(exports, "createContractChangeOrder", { enumerable: true, get: function () { return contract_engine_1.createContractChangeOrder; } });
+Object.defineProperty(exports, "createLegalDisputeCase", { enumerable: true, get: function () { return contract_engine_1.createLegalDisputeCase; } });
 const reset_prelaunch_transactional_1 = require("./test_accounts/reset_prelaunch_transactional");
 Object.defineProperty(exports, "resetPrelaunchTransactionalData", { enumerable: true, get: function () { return reset_prelaunch_transactional_1.resetPrelaunchTransactionalData; } });
 const discovery_operator_requests_1 = require("./marketplace/discovery_operator_requests");
@@ -163,6 +176,13 @@ Object.defineProperty(exports, "approveCorporateRequest", { enumerable: true, ge
 Object.defineProperty(exports, "recordCorporateServiceReport", { enumerable: true, get: function () { return corporate_recurring_system_1.recordCorporateServiceReport; } });
 const corporate_payment_1 = require("./marketplace/corporate_payment");
 Object.defineProperty(exports, "markCorporateMockPayment", { enumerable: true, get: function () { return corporate_payment_1.markCorporateMockPayment; } });
+const regulated_credentials_1 = require("./marketplace/regulated_credentials");
+Object.defineProperty(exports, "evaluateRegulatedProviderEligibility", { enumerable: true, get: function () { return regulated_credentials_1.evaluateRegulatedProviderEligibility; } });
+const regulated_reports_1 = require("./marketplace/regulated_reports");
+Object.defineProperty(exports, "acknowledgeRegulatedReport", { enumerable: true, get: function () { return regulated_reports_1.acknowledgeRegulatedReport; } });
+Object.defineProperty(exports, "submitMaintenanceVisitReport", { enumerable: true, get: function () { return regulated_reports_1.submitMaintenanceVisitReport; } });
+Object.defineProperty(exports, "submitPestApplicationReport", { enumerable: true, get: function () { return regulated_reports_1.submitPestApplicationReport; } });
+Object.defineProperty(exports, "submitReportCorrection", { enumerable: true, get: function () { return regulated_reports_1.submitReportCorrection; } });
 admin.initializeApp();
 const db = admin.firestore();
 const messaging = admin.messaging();
@@ -407,12 +427,48 @@ exports.onOfferCreated = (0, firestore_1.onDocumentCreated)({ document: 'offers/
     await (0, offer_admin_financials_1.createOfferAdminFinancials)(event.params.offerId, offer).catch((error) => console.error('createOfferAdminFinancials failed', error));
     const jobId = offer.jobId;
     let customerId = offer.customerId;
-    if (!customerId && jobId) {
+    let jobData = null;
+    if (jobId) {
         const jobDoc = await db.collection('jobs').doc(jobId).get();
         if (jobDoc.exists) {
-            const job = jobDoc.data() ?? {};
-            customerId = job.customerId ?? job.userId;
+            jobData = (jobDoc.data() ?? {});
+            if (!customerId) {
+                customerId =
+                    jobData.customerId ??
+                        jobData.userId;
+            }
         }
+    }
+    // Phase 09: reject offers from providers missing regulated credentials.
+    try {
+        const { assertPestProviderEligible, assertPeriodicSpecialistEligible, isPestJob, isPeriodicJob, isAuthorizedInspection } = await Promise.resolve().then(() => __importStar(require('./marketplace/regulated_credentials')));
+        const providerId = String(offer.providerId ?? '').trim();
+        if (providerId && jobData) {
+            if (isPestJob(jobData)) {
+                await assertPestProviderEligible({ providerId, job: jobData });
+            }
+            if (isPeriodicJob(jobData) && isAuthorizedInspection(jobData)) {
+                await assertPeriodicSpecialistEligible({ providerId, job: jobData });
+            }
+        }
+    }
+    catch (credErr) {
+        const message = credErr instanceof Error ? credErr.message : 'Yetki belgesi doğrulanamadı';
+        console.error('REGULATED_OFFER_CREDENTIAL_DENIED', {
+            offerId: event.params.offerId,
+            message,
+        });
+        await db
+            .collection('offers')
+            .doc(event.params.offerId)
+            .set({
+            status: 'rejected',
+            rejectionReason: 'regulated_credential_denied',
+            rejectionMessageTr: message,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true })
+            .catch((e) => console.error('failed to reject ineligible offer', e));
+        return;
     }
     if (!customerId || !jobId) {
         console.error('notifyOfferReceived skipped: missing customerId or jobId', {

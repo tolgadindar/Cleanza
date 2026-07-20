@@ -174,7 +174,20 @@ exports.assignTeamProjectMember = (0, https_1.onCall)(async (request) => {
         return String(data.memberId ?? '') !== memberId;
     });
     if (conflicting) {
-        throw new https_1.HttpsError('already-exists', 'Bu iş paketine zaten başka bir üye atanmış');
+        if (parseTruthy(project.isTestData) &&
+            (request.data?.forceReassign === true ||
+                request.data?.replaceExisting === true)) {
+            await conflicting.ref.set({
+                assignmentStatus: 'replaced',
+                replacedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+                replacedByUserId: uid,
+                replacedWithMemberId: memberId,
+                updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+            }, { merge: true });
+        }
+        else {
+            throw new https_1.HttpsError('already-exists', 'Bu iş paketine zaten başka bir üye atanmış');
+        }
     }
     const assignmentRef = projectRef.collection('assignments').doc();
     await assignmentRef.set({

@@ -66,12 +66,35 @@ void main() {
       expect(d.labelTr, isNotEmpty);
     });
 
-    test('approval deferral is non-executable Phase 08', () {
-      final d = CorporateCurrentAction.deferredApprovalWaiting(
+    test('approver gets Talebi onayla when approval pending', () {
+      final d = CorporateCurrentAction.forJob(
         actorKey: 'supertest:corporate_approver',
+        role: 'approver',
+        job: {
+          'jobId': 'job-1',
+          'organizationId': 'org-1',
+          'status': 'approval_required',
+          'approvalStatus': 'pending',
+        },
+      );
+      expect(d.isExecutable, isTrue);
+      expect(d.currentPrimaryActionKey, 'corporate_approve');
+      expect(d.labelTr, contains('onayla'));
+    });
+
+    test('requester waits while approval pending', () {
+      final d = CorporateCurrentAction.forJob(
+        actorKey: 'supertest:corporate_requester',
+        role: 'requester',
+        job: {
+          'jobId': 'job-1',
+          'organizationId': 'org-1',
+          'status': 'approval_required',
+          'approvalStatus': 'pending',
+        },
       );
       expect(d.isExecutable, isFalse);
-      expect(d.blockingReasonKey, 'deferred_phase_08');
+      expect(d.blockingReasonKey, 'awaiting_approval');
     });
   });
 }

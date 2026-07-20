@@ -40,6 +40,12 @@ exports.LegalProtectedAction = {
     corporatePayment: 'corporate_payment',
     corporateRecurringPlan: 'corporate_recurring_plan',
     corporateFinalDelivery: 'corporate_final_delivery',
+    /** Phase 09 — pest / periodic regulated services. */
+    pestProviderActivate: 'pest_provider_activate',
+    pestRequestAccept: 'pest_request_accept',
+    pestApplicationReport: 'pest_application_report',
+    periodicPlanCreate: 'periodic_plan_create',
+    periodicVisitReport: 'periodic_visit_report',
 };
 const MATRIX = {
     [exports.LegalProtectedAction.customerRequestSubmit]: {
@@ -205,6 +211,36 @@ const MATRIX = {
         ],
         blocking: true,
     },
+    [exports.LegalProtectedAction.pestProviderActivate]: {
+        requiredDocumentTypes: [
+            'provider_framework_agreement',
+            'pest_provider_agreement',
+            'trust_and_safety_policy',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.pestRequestAccept]: {
+        requiredDocumentTypes: [
+            'pest_customer_safety_notice',
+            'service_request_summary',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.pestApplicationReport]: {
+        requiredDocumentTypes: [
+            'pest_provider_agreement',
+            'pest_application_report',
+        ],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.periodicPlanCreate]: {
+        requiredDocumentTypes: ['periodic_maintenance_plan'],
+        blocking: true,
+    },
+    [exports.LegalProtectedAction.periodicVisitReport]: {
+        requiredDocumentTypes: ['periodic_visit_report'],
+        blocking: true,
+    },
 };
 function scopeMatches(acceptance, scope) {
     if (!scope)
@@ -254,6 +290,25 @@ async function assertLegalRequirements(input) {
         const type = String(data.documentType ?? '').trim();
         if (type)
             accepted.add(type);
+    }
+    // Targeted follow-up for missing types (Super Test accounts can exceed the
+    // unscoped 250-doc scan window with historical acceptances).
+    const initiallyMissing = row.requiredDocumentTypes.filter((t) => !accepted.has(t));
+    for (const type of initiallyMissing) {
+        const typed = await db()
+            .collection('legalAcceptances')
+            .where('userId', '==', uid)
+            .where('documentType', '==', type)
+            .where('acceptanceStatus', '==', 'accepted')
+            .limit(40)
+            .get();
+        for (const doc of typed.docs) {
+            const data = doc.data();
+            if (!scopeMatches(data, input.scope))
+                continue;
+            accepted.add(type);
+            break;
+        }
     }
     const missing = row.requiredDocumentTypes.filter((t) => !accepted.has(t));
     if (missing.length > 0) {

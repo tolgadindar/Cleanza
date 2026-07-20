@@ -11,6 +11,13 @@ import {
   ORG_ROLES,
   resolveOrgMembership,
 } from './organization_membership';
+import {
+  assertPeriodicSpecialistEligible,
+  assertPestProviderEligible,
+  isAuthorizedInspection,
+  isPeriodicJob,
+  isPestJob,
+} from './regulated_credentials';
 
 const db = () => adminFirestore();
 
@@ -121,6 +128,14 @@ export const acceptOfferForJob = onCall(async (request) => {
   }
   if (String(offer.providerId ?? '') !== providerId) {
     throw new HttpsError('failed-precondition', 'Teklif usta bilgisi eşleşmiyor');
+  }
+
+  // Phase 09: regulated credential gate before assignment path.
+  if (isPestJob(job)) {
+    await assertPestProviderEligible({ providerId, job });
+  }
+  if (isPeriodicJob(job) && isAuthorizedInspection(job)) {
+    await assertPeriodicSpecialistEligible({ providerId, job });
   }
 
   const currentStatus = String(job.status ?? '').trim();

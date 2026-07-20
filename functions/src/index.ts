@@ -61,10 +61,24 @@ import { completeMockJobPayment } from './payments/complete_mock_job_payment';
 import { confirmJobOtp } from './payments/confirm_job_otp';
 import { advanceProviderWorkflow } from './marketplace/advance_provider_workflow';
 import {
+  recordJobEvidenceStage,
+  approveJobQualityReview,
+  requestJobCorrection,
+  submitJobCorrection,
+  createJobIncident,
+  resolveJobIncident,
+  acceptContractChangeOrder,
+  activateContractChangeOrderMockPayment,
+  rejectContractChangeOrder,
+  markJobCancellationMockState,
+} from './marketplace/phase10_closure';
+import {
   seedLegalTestTemplates,
   generateLegalDocumentInstance,
   acceptLegalDocument,
   verifyLegalDocumentHash,
+  createContractChangeOrder,
+  createLegalDisputeCase,
 } from './legal/contract_engine';
 import { resetPrelaunchTransactionalData } from './test_accounts/reset_prelaunch_transactional';
 import {
@@ -134,6 +148,13 @@ import {
   recordCorporateServiceReport,
 } from './marketplace/corporate_recurring_system';
 import { markCorporateMockPayment } from './marketplace/corporate_payment';
+import { evaluateRegulatedProviderEligibility } from './marketplace/regulated_credentials';
+import {
+  acknowledgeRegulatedReport,
+  submitMaintenanceVisitReport,
+  submitPestApplicationReport,
+  submitReportCorrection,
+} from './marketplace/regulated_reports';
 
 export {
   createSubMerchant,
@@ -169,6 +190,18 @@ export {
   completeMockJobPayment,
   confirmJobOtp,
   advanceProviderWorkflow,
+  recordJobEvidenceStage,
+  approveJobQualityReview,
+  requestJobCorrection,
+  submitJobCorrection,
+  createJobIncident,
+  resolveJobIncident,
+  acceptContractChangeOrder,
+  activateContractChangeOrderMockPayment,
+  rejectContractChangeOrder,
+  markJobCancellationMockState,
+  createContractChangeOrder,
+  createLegalDisputeCase,
   seedLegalTestTemplates,
   generateLegalDocumentInstance,
   acceptLegalDocument,
@@ -229,6 +262,11 @@ export {
   approveCorporateRequest,
   recordCorporateServiceReport,
   markCorporateMockPayment,
+  evaluateRegulatedProviderEligibility,
+  submitPestApplicationReport,
+  submitMaintenanceVisitReport,
+  submitReportCorrection,
+  acknowledgeRegulatedReport,
 };
 
 admin.initializeApp();
@@ -555,13 +593,54 @@ export const onOfferCreated = onDocumentCreated(
 
   const jobId = offer.jobId as string | undefined;
   let customerId = offer.customerId as string | undefined;
+  let jobData: Record<string, unknown> | null = null;
 
-  if (!customerId && jobId) {
+  if (jobId) {
     const jobDoc = await db.collection('jobs').doc(jobId).get();
     if (jobDoc.exists) {
-      const job = jobDoc.data() ?? {};
-      customerId = (job.customerId as string | undefined) ?? (job.userId as string | undefined);
+      jobData = (jobDoc.data() ?? {}) as Record<string, unknown>;
+      if (!customerId) {
+        customerId =
+          (jobData.customerId as string | undefined) ??
+          (jobData.userId as string | undefined);
+      }
     }
+  }
+
+  // Phase 09: reject offers from providers missing regulated credentials.
+  try {
+    const { assertPestProviderEligible, assertPeriodicSpecialistEligible, isPestJob, isPeriodicJob, isAuthorizedInspection } =
+      await import('./marketplace/regulated_credentials');
+    const providerId = String(offer.providerId ?? '').trim();
+    if (providerId && jobData) {
+      if (isPestJob(jobData)) {
+        await assertPestProviderEligible({ providerId, job: jobData });
+      }
+      if (isPeriodicJob(jobData) && isAuthorizedInspection(jobData)) {
+        await assertPeriodicSpecialistEligible({ providerId, job: jobData });
+      }
+    }
+  } catch (credErr: unknown) {
+    const message =
+      credErr instanceof Error ? credErr.message : 'Yetki belgesi doğrulanamadı';
+    console.error('REGULATED_OFFER_CREDENTIAL_DENIED', {
+      offerId: event.params.offerId,
+      message,
+    });
+    await db
+      .collection('offers')
+      .doc(event.params.offerId)
+      .set(
+        {
+          status: 'rejected',
+          rejectionReason: 'regulated_credential_denied',
+          rejectionMessageTr: message,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        },
+        { merge: true },
+      )
+      .catch((e) => console.error('failed to reject ineligible offer', e));
+    return;
   }
 
   if (!customerId || !jobId) {

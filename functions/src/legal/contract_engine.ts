@@ -600,8 +600,11 @@ export const createContractChangeOrder = onCall(
       throw new HttpsError('invalid-argument', 'testRunId zorunlu.');
     }
     const changeOrderId = `cco_${randomBytes(8).toString('hex')}`;
+    const jobId = data.jobId ? String(data.jobId).trim() : '';
     const doc = {
       changeOrderId,
+      jobId: jobId || null,
+      parentJobId: jobId || null,
       projectId: data.projectId ? String(data.projectId) : null,
       workPackageId: data.workPackageId ? String(data.workPackageId) : null,
       teamProjectId: data.teamProjectId ? String(data.teamProjectId) : null,

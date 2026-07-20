@@ -3,7 +3,6 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.completeMockJobPayment = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
-const notification_engine_1 = require("../notifications/notification_engine");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 function isMockPaymentJob(job) {
     return (job.isMockPayment === true ||
@@ -31,6 +30,11 @@ async function assertCanCompleteMockJob(request, job) {
     }
     throw new https_1.HttpsError('permission-denied', 'Bu işlem için yetkiniz yok');
 }
+/**
+ * Phase 10: mock payment *release* helper only.
+ * Closure / OTP must go through confirmJobOtp — this callable does not
+ * invent job completion from otp_pending.
+ */
 exports.completeMockJobPayment = (0, https_1.onCall)(async (request) => {
     const jobId = String(request.data?.jobId ?? '').trim();
     if (!jobId) {
@@ -47,53 +51,38 @@ exports.completeMockJobPayment = (0, https_1.onCall)(async (request) => {
         throw new https_1.HttpsError('failed-precondition', 'Bu işlem yalnızca test ödemeli işler için kullanılabilir');
     }
     const status = String(job.status ?? '').trim();
-    if (status !== 'otp_pending' &&
-        status !== 'work_completed_waiting_otp' &&
-        status !== 'work_completed' &&
-        status !== 'completed') {
-        throw new https_1.HttpsError('failed-precondition', 'İş bu aşamada test ödeme ile tamamlanamaz');
-    }
-    const providerId = String(job.acceptedProviderId ?? job.providerId ?? '').trim();
-    const workflow = job.workflow ?? {};
-    await jobRef.set({
-        status: 'completed',
-        paymentReleaseStatus: 'mock_released',
-        payoutStatus: 'mock_completed',
-        paymentStage: 'released',
-        completedDate: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
-        completedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
-        updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
-        lastStatusAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
-        workflow: {
-            ...workflow,
-            completedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
-            mockPaymentReleasedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
-        },
-    }, { merge: true });
-    if (providerId) {
-        const lockPayload = {
-            activeJobId: (0, admin_sdk_1.adminFieldValue)().delete(),
-            isLockedByActiveJob: false,
-            lockReason: (0, admin_sdk_1.adminFieldValue)().delete(),
-            updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+    if (status === 'completed') {
+        if (String(job.paymentReleaseStatus ?? '') === 'mock_released') {
+            return {
+                ok: true,
+                jobId,
+                status: 'completed',
+                paymentReleaseStatus: 'mock_released',
+                payoutStatus: job.payoutStatus ?? 'mock_completed',
+                idempotent: true,
+            };
+        }
+        // Already closed via OTP — backfill mock release fields only.
+        const workflow = job.workflow ?? {};
+        const ts = (0, admin_sdk_1.adminFieldValue)().serverTimestamp();
+        await jobRef.set({
+            paymentReleaseStatus: 'mock_released',
+            payoutStatus: 'mock_completed',
+            paymentStage: 'released',
+            updatedAt: ts,
+            workflow: {
+                ...workflow,
+                mockPaymentReleasedAt: ts,
+            },
+        }, { merge: true });
+        return {
+            ok: true,
+            jobId,
+            status: 'completed',
+            paymentReleaseStatus: 'mock_released',
+            payoutStatus: 'mock_completed',
+            idempotent: false,
         };
-        await db().collection('users').doc(providerId).set(lockPayload, { merge: true });
-        await db().collection('providers').doc(providerId).set(lockPayload, { merge: true });
-        await (0, notification_engine_1.createNotificationForUser)(providerId, 'jobStatusChanged', {
-            relatedJobId: jobId,
-            title: 'İş tamamlandı',
-            body: 'İş tamamlandı. Yeni işler için müsait durumdasınız.',
-            actionRoute: '/provider_home',
-        }).catch((error) => {
-            console.error('MOCK_JOB_COMPLETE_NOTIFY_FAILED', { jobId, providerId, error });
-        });
     }
-    console.log('MOCK_JOB_PAYMENT_COMPLETED', { jobId, providerId });
-    return {
-        ok: true,
-        jobId,
-        status: 'completed',
-        paymentReleaseStatus: 'mock_released',
-        payoutStatus: 'mock_completed',
-    };
+    throw new https_1.HttpsError('failed-precondition', 'OTP onayı confirmJobOtp çağrısı ile yapılmalıdır.', { code: 'USE_CONFIRM_JOB_OTP' });
 });

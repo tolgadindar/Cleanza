@@ -151,6 +151,9 @@ class CurrentActionKeys {
   static const uploadBeforeEvidence = 'evidence_before';
   static const uploadAfterEvidence = 'evidence_after';
   static const workerComplete = 'execution_complete';
+  static const approveQuality = 'quality_approve';
+  static const requestCorrection = 'quality_request_correction';
+  static const submitCorrection = 'correction_submit';
   static const enterOtp = 'customer_otp';
   static const viewCompletedSummary = 'view_completed_summary';
   static const terminalCompleted = 'terminal_completed';

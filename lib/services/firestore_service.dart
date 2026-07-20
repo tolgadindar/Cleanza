@@ -3726,38 +3726,27 @@ class FirestoreService {
     MockPaymentCompletionPolicy.log(
       'JOB_COMPLETE_CLICKED jobId=$jobId via=confirmOtp',
     );
-    MockPaymentCompletionPolicy.log(
-      'JOB_COMPLETE_PAYMENT_STATUS=${job.paymentStatus.name}',
-    );
-    MockPaymentCompletionPolicy.log(
-      'JOB_COMPLETE_IS_MOCK_PAYMENT=${MockPaymentCompletionPolicy.isMockPaymentJob(job)}',
-    );
 
-    if (otpCode != null &&
-        otpCode.trim().isNotEmpty &&
-        otpCode.trim() != MockPaymentCompletionPolicy.testOtpCode) {
-      throw Exception('OTP kodu hatalı');
+    final otp = (otpCode ?? MockPaymentCompletionPolicy.testOtpCode).trim();
+    if (otp.isEmpty) {
+      throw Exception('Onay kodu gerekli');
     }
 
-    if (MockPaymentCompletionPolicy.isMockPaymentJob(job)) {
-      await MockPaymentCompletionService().completeMockJob(job);
-      return;
+    // Phase 10: all OTP authority lives in confirmJobOtp Cloud Function.
+    try {
+      await FirebaseFunctions.instance.httpsCallable('confirmJobOtp').call({
+        'jobId': jobId,
+        'otp': otp,
+      });
+      MockPaymentCompletionPolicy.log(
+        'JOB_COMPLETE_SUCCESS jobId=$jobId via=confirmJobOtp_cf',
+      );
+    } on FirebaseFunctionsException catch (error) {
+      MockPaymentCompletionPolicy.log(
+        'JOB_COMPLETE_FAILED jobId=$jobId code=${error.code} message=${error.message}',
+      );
+      throw Exception(error.message ?? 'Onay kodu doğrulanamadı.');
     }
-
-    await _firestore.collection('jobs').doc(jobId).update({
-      'status': JobStatusValue.completed,
-      'completedDate': FieldValue.serverTimestamp(),
-      'lastStatusAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-
-    final providerId = job.acceptedProviderId ?? job.providerId;
-    if (providerId != null && providerId.trim().isNotEmpty) {
-      await releaseProviderJobLock(providerId);
-    }
-    MockPaymentCompletionPolicy.log(
-      'JOB_COMPLETE_SUCCESS jobId=$jobId mock=false',
-    );
   }
 
   /// Provider-driven OTP completion. The accepted provider enters the code the

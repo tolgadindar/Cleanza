@@ -25,7 +25,7 @@ class AddressVisibilityPolicy {
     JobStatusValue.workStarted,
     JobStatusValue.workCompleted,
     JobStatusValue.otpPending,
-    JobStatusValue.completed,
+    // Phase 10: completed / cancelled must NOT unlock operational address.
   };
 
   static const _sensitiveFieldKeys = {
@@ -118,6 +118,12 @@ class AddressVisibilityPolicy {
     bool isAssignedTeamMember = false,
   }) {
     if (isCustomerViewer || isJobCustomer(job, viewerUid)) return true;
+    // Phase 10: post-closure operational address is revoked for providers.
+    final resolved = JobStatusMapper.resolveStatus(job);
+    if (resolved == JobStatusValue.completed ||
+        resolved == JobStatusValue.cancelled) {
+      return false;
+    }
     if (canProviderSeeCustomerCard(job, viewerUid)) return true;
     if (!_isPaymentSuccessful(job)) return false;
     if (isAssignedDiscoveryOperator(job, viewerUid)) return true;

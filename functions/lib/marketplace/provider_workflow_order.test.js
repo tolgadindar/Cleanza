@@ -21,11 +21,17 @@ const provider_workflow_order_1 = require("./provider_workflow_order");
         strict_1.default.equal((0, provider_workflow_order_1.isProviderAdvanceAllowed)('started', 'provider_arrived'), true);
         strict_1.default.equal((0, provider_workflow_order_1.isProviderAdvanceAllowed)('started', 'provider_on_the_way'), false);
     });
-    (0, node_test_1.it)('denies out-of-order after otp_pending', () => {
-        for (const step of ['on_the_way', 'arrived', 'started', 'completed']) {
+    (0, node_test_1.it)('denies out-of-order travel steps after otp_pending', () => {
+        for (const step of ['on_the_way', 'arrived', 'started']) {
             strict_1.default.equal((0, provider_workflow_order_1.isProviderAdvanceAllowed)(step, 'otp_pending'), false, step);
             strict_1.default.equal((0, provider_workflow_order_1.isProviderAdvanceAllowed)(step, 'completed'), false, step);
         }
+    });
+    (0, node_test_1.it)('Phase 10: Bitirdim is idempotent after review/OTP/closed', () => {
+        strict_1.default.equal((0, provider_workflow_order_1.isProviderAdvanceIdempotent)('completed', 'work_completed'), true);
+        strict_1.default.equal((0, provider_workflow_order_1.isProviderAdvanceIdempotent)('completed', 'otp_pending'), true);
+        strict_1.default.equal((0, provider_workflow_order_1.isProviderAdvanceIdempotent)('completed', 'completed'), true);
+        strict_1.default.equal((0, provider_workflow_order_1.isProviderAdvanceAllowed)('completed', 'otp_pending'), true);
     });
     (0, node_test_1.it)('treats already-at-target as idempotent', () => {
         strict_1.default.equal((0, provider_workflow_order_1.isProviderAdvanceIdempotent)('on_the_way', 'provider_on_the_way'), true);

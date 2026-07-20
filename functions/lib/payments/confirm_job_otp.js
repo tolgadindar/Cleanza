@@ -6,13 +6,9 @@ const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
 const notification_engine_1 = require("../notifications/notification_engine");
 const discovery_workplan_1 = require("../marketplace/discovery_workplan");
+const phase10_closure_1 = require("../marketplace/phase10_closure");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const FIXED_TEST_OTP = '123456';
-function isMockPaymentJob(job) {
-    return (job.isMockPayment === true ||
-        String(job.paymentStatus ?? '') === 'mock_paid' ||
-        String(job.paymentProvider ?? '') === 'mock');
-}
 /**
  * Reads the provider lock state from either providers/{uid} or users/{uid}.
  * Only these server-owned docs are trusted for the lock gate.
@@ -39,11 +35,9 @@ async function readProviderLock(providerId) {
     return { activeJobId: null, isLocked: false };
 }
 /**
- * Provider-driven OTP completion gate.
- *
- * The accepted provider enters the 6-digit code the customer received.
- * A correct code completes the job and releases the provider lock.
- * A wrong code returns a Turkish error and changes nothing.
+ * Phase 10 OTP completion gate (customer or accepted provider).
+ * Enforces evidence, review, correction, incident, attempt limits,
+ * single final delivery, and address revocation.
  */
 exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
     const uid = request.auth?.uid;
@@ -65,42 +59,71 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
     }
     const job = jobSnap.data();
     const providerId = String(job.acceptedProviderId ?? job.providerId ?? '').trim();
-    // Security: caller must be the accepted provider for this job.
-    if (!providerId || providerId !== uid) {
+    const customerId = String(job.customerId ?? job.userId ?? '').trim();
+    const actorIsProvider = Boolean(providerId && providerId === uid);
+    const actorIsCustomer = Boolean(customerId && customerId === uid);
+    if (!actorIsProvider && !actorIsCustomer) {
         throw new https_1.HttpsError('permission-denied', 'Bu işlem için yetkiniz yok');
     }
-    // Security: provider must be locked to this exact job.
-    const lock = await readProviderLock(providerId);
-    if (lock.activeJobId !== jobId || !lock.isLocked) {
-        throw new https_1.HttpsError('failed-precondition', 'Bu iş için aktif kilit bulunamadı');
+    // Provider path still requires active lock when provider confirms.
+    if (actorIsProvider && !actorIsCustomer) {
+        const lock = await readProviderLock(providerId);
+        if (lock.activeJobId !== jobId || !lock.isLocked) {
+            throw new https_1.HttpsError('failed-precondition', 'Bu iş için aktif kilit bulunamadı');
+        }
     }
-    const status = String(job.status ?? '').trim();
-    // Idempotent: already closed → deny duplicate completion (Law 17).
-    if (status === 'completed' || job.completedAt != null) {
+    const userSnap = await db().collection('users').doc(uid).get();
+    const user = (userSnap.data() ?? {});
+    const activeRun = String(user.activeSuperTestRunId ?? user.activeTestRunId ?? '').trim();
+    const gateCtx = await (0, phase10_closure_1.loadOtpGateContext)(jobId, job);
+    if (gateCtx.hasFinalDelivery && String(job.status) === 'completed') {
         throw new https_1.HttpsError('failed-precondition', 'Bu iş zaten tamamlandı');
     }
-    if (status !== 'otp_pending') {
-        throw new https_1.HttpsError('failed-precondition', 'OTP onayı bu aşamada yapılamaz');
-    }
+    const eligibility = (0, phase10_closure_1.evaluateOtpEligibilityPure)({
+        job,
+        evidenceDocs: gateCtx.evidenceDocs,
+        openCorrectionCount: gateCtx.openCorrectionCount,
+        reviewApproved: gateCtx.reviewApproved,
+        blockingIncidentOpen: gateCtx.blockingIncidentOpen,
+        actorUid: uid,
+        actorIsCustomer,
+        actorIsProvider,
+        activeSuperTestRunId: activeRun,
+    });
     const workflow = job.workflow ?? {};
+    const mock = (0, phase10_closure_1.isMockPaymentJob)(job);
     const storedOtp = String(workflow.testOtp ?? '').trim();
-    const mock = isMockPaymentJob(job);
     const strictSuperTest = job.isTestData === true &&
         String(job.testRunId ?? '').trim().length > 0 &&
         mock;
-    // FIXED_TEST_OTP is Super Test / mock only — never production (Law 11 + 17).
     const acceptedCodes = new Set();
-    if (storedOtp) {
+    if (storedOtp)
         acceptedCodes.add(storedOtp);
-    }
-    if (strictSuperTest) {
+    if (strictSuperTest)
         acceptedCodes.add(FIXED_TEST_OTP);
-    }
+    // Wrong OTP increments attempt counter even when other gates would pass.
     if (acceptedCodes.size === 0 || !acceptedCodes.has(otp)) {
-        console.log('CONFIRM_JOB_OTP_WRONG', { jobId, providerId });
+        const attempts = Number(workflow.otpAttemptCount ?? 0) + 1;
+        await jobRef.set({
+            workflow: {
+                ...workflow,
+                otpAttemptCount: attempts,
+                lastOtpAttemptAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+            },
+            updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+        }, { merge: true });
+        if (attempts >= 5) {
+            throw new https_1.HttpsError('resource-exhausted', 'Onay kodu deneme limiti aşıldı. Destek ile iletişime geçin.');
+        }
+        console.log('CONFIRM_JOB_OTP_WRONG', { jobId, uid, attempts });
         throw new https_1.HttpsError('invalid-argument', 'Onay kodu hatalı.');
     }
-    const customerId = String(job.customerId ?? job.userId ?? '').trim();
+    if (!eligibility.ok) {
+        throw new https_1.HttpsError(eligibility.code === 'UNAUTHORIZED' ? 'permission-denied' : 'failed-precondition', eligibility.message ?? 'OTP onayı bu aşamada yapılamaz', { code: eligibility.code, reasons: eligibility.reasons });
+    }
+    if (gateCtx.hasFinalDelivery) {
+        throw new https_1.HttpsError('failed-precondition', 'Bu iş için teslim kaydı zaten oluşturuldu.', { code: 'DUPLICATE_FINAL_DELIVERY' });
+    }
     const milestoneId = String(request.data?.milestoneId ?? '').trim() ||
         String(job.milestoneId ?? '').trim() ||
         String(job.activeMilestoneId ?? '').trim() ||
@@ -109,7 +132,6 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
     const isTestData = job.isTestData === true ||
         mock ||
         String(job.testRunId ?? '').trim().length > 0;
-    // Legal gate mirrors Flutter customer_final_delivery matrix (OTP + final delivery).
     if (customerId) {
         await (0, legal_acceptance_assert_1.assertLegalRequirements)({
             uid: customerId,
@@ -122,18 +144,29 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
         });
     }
     const ts = (0, admin_sdk_1.adminFieldValue)().serverTimestamp();
+    const delivery = await (0, phase10_closure_1.createFinalDeliveryRecord)({
+        jobId,
+        job,
+        actorUid: uid,
+        otpConfirmedBy: uid,
+    });
     const jobPayload = {
         status: 'completed',
         completedAt: ts,
         completedDate: ts,
         updatedAt: ts,
         lastStatusAt: ts,
+        progressPercent: 100,
+        finalDeliveryId: delivery.finalDeliveryId,
+        operationalAddressRevoked: true,
         workflow: {
             ...workflow,
             otpRequired: true,
             otpConfirmed: true,
+            otpUsedAt: ts,
             customerOtpConfirmedAt: ts,
             completedAt: ts,
+            finalDeliveryId: delivery.finalDeliveryId,
         },
     };
     if (mock) {
@@ -143,15 +176,20 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
         jobPayload.workflow.mockPaymentReleasedAt = ts;
     }
     await jobRef.set(jobPayload, { merge: true });
-    // Release the provider lock on both server-owned docs.
-    const lockPayload = {
-        activeJobId: (0, admin_sdk_1.adminFieldValue)().delete(),
-        isLockedByActiveJob: false,
-        lockReason: (0, admin_sdk_1.adminFieldValue)().delete(),
-        updatedAt: ts,
-    };
-    await db().collection('users').doc(providerId).set(lockPayload, { merge: true });
-    await db().collection('providers').doc(providerId).set(lockPayload, { merge: true });
+    const revoked = await (0, phase10_closure_1.revokeOperationalAddressAccess)(jobId, {
+        ...job,
+        ...jobPayload,
+    });
+    if (providerId) {
+        const lockPayload = {
+            activeJobId: (0, admin_sdk_1.adminFieldValue)().delete(),
+            isLockedByActiveJob: false,
+            lockReason: (0, admin_sdk_1.adminFieldValue)().delete(),
+            updatedAt: ts,
+        };
+        await db().collection('users').doc(providerId).set(lockPayload, { merge: true });
+        await db().collection('providers').doc(providerId).set(lockPayload, { merge: true });
+    }
     await Promise.all([
         customerId
             ? (0, notification_engine_1.createNotificationForUser)(customerId, 'paymentStatus', {
@@ -163,32 +201,41 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
                 console.error('CONFIRM_JOB_OTP_CUSTOMER_NOTIFY_FAILED', { jobId, error });
             })
             : Promise.resolve(null),
-        (0, notification_engine_1.createNotificationForUser)(providerId, 'paymentStatus', {
-            relatedJobId: jobId,
-            title: 'İş tamamlandı. Yeni işler için müsaitsiniz.',
-            body: 'İş kapandı. Yeni işlere teklif verebilirsiniz.',
-            actionRoute: '/provider_home',
-        }).catch((error) => {
-            console.error('CONFIRM_JOB_OTP_PROVIDER_NOTIFY_FAILED', { jobId, error });
-        }),
+        providerId
+            ? (0, notification_engine_1.createNotificationForUser)(providerId, 'paymentStatus', {
+                relatedJobId: jobId,
+                title: 'İş tamamlandı. Yeni işler için müsaitsiniz.',
+                body: 'İş kapandı. Yeni işlere teklif verebilirsiniz.',
+                actionRoute: '/provider_home',
+            }).catch((error) => {
+                console.error('CONFIRM_JOB_OTP_PROVIDER_NOTIFY_FAILED', { jobId, error });
+            })
+            : Promise.resolve(null),
     ]);
-    // Admin / task log entry for auditability.
     await db()
         .collection('job_task_logs')
         .add({
         jobId,
-        providerId,
+        providerId: providerId || null,
         customerId: customerId || null,
         event: 'otp_completed',
         message: 'İş OTP ile tamamlandı.',
+        finalDeliveryId: delivery.finalDeliveryId,
+        addressViewersRevoked: revoked,
         isMockPayment: mock,
         createdAt: ts,
     })
         .catch((error) => {
         console.error('CONFIRM_JOB_OTP_TASKLOG_FAILED', { jobId, error });
     });
-    console.log('CONFIRM_JOB_OTP_SUCCESS', { jobId, providerId, mock });
-    // Phase 06: unlock next dependency-ready packages after child OTP closure.
+    console.log('CONFIRM_JOB_OTP_SUCCESS', {
+        jobId,
+        uid,
+        mock,
+        finalDeliveryId: delivery.finalDeliveryId,
+        deliveryCreated: delivery.created,
+        revoked,
+    });
     const parentId = String(job.parentDiscoveryJobId ?? '').trim();
     let unlockedChildIds = [];
     if (parentId) {
@@ -213,6 +260,9 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
         jobId,
         status: 'completed',
         otpConfirmed: true,
+        finalDeliveryId: delivery.finalDeliveryId,
+        finalDeliveryCreated: delivery.created,
+        addressViewersRevoked: revoked,
         paymentReleaseStatus: mock ? 'mock_released' : null,
         payoutStatus: mock ? 'mock_completed' : null,
         unlockedChildIds,

@@ -23,7 +23,19 @@ export function isProviderAdvanceIdempotent(
   currentStatus: string,
 ): boolean {
   const target = PROVIDER_ADVANCE_TARGET_STATUS[step];
-  return Boolean(target && currentStatus === target);
+  if (target && currentStatus === target) return true;
+  // Phase 10: after Bitirdim the job may sit in review / OTP / closed.
+  if (step === 'completed') {
+    return (
+      currentStatus === 'work_completed' ||
+      currentStatus === 'correction_required' ||
+      currentStatus === 'correction_resubmitted' ||
+      currentStatus === 'otp_pending' ||
+      currentStatus === 'work_completed_waiting_otp' ||
+      currentStatus === 'completed'
+    );
+  }
+  return false;
 }
 
 export function isProviderAdvanceAllowed(

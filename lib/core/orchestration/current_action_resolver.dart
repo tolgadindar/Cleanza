@@ -5,6 +5,7 @@ import '../marketplace/project_orchestration.dart';
 import '../../models/job_card.dart';
 import 'canonical_action_registry.dart';
 import 'current_action_result.dart';
+import 'regulated_current_action.dart';
 
 /// Facts required to resolve one current primary directive (backend truth).
 ///
@@ -161,6 +162,44 @@ class CurrentActionResolver {
         safeBlocking: _safeInactive,
         subjectType: 'workspace',
       );
+    }
+
+    // Phase 09 — regulated pest / periodic primary action (single CTA).
+    if (ctx.job != null) {
+      final jobMap = <String, dynamic>{
+        'jobId': ctx.job!.id,
+        'id': ctx.job!.id,
+        'category':
+            ctx.job!.categoryId ?? ctx.job!.serviceId ?? ctx.job!.category,
+        'serviceId': ctx.job!.serviceId,
+        'status': ctx.job!.firestoreStatus,
+        'paymentStatus': ctx.job!.paymentStatus.name,
+        'acceptedProviderId': ctx.job!.acceptedProviderId,
+        'providerId': ctx.job!.providerId,
+        'acceptedOfferId': ctx.job!.acceptedOfferId,
+        'kind': ctx.job!.toMap()['kind'],
+        'maintenancePlanId': ctx.job!.toMap()['maintenancePlanId'],
+        'maintenanceOccurrenceId': ctx.job!.toMap()['maintenanceOccurrenceId'],
+        'workflowStatus': ctx.job!.toMap()['workflowStatus'],
+        'requestType': ctx.job!.toMap()['requestType'],
+      };
+      final isProviderWorkspace =
+          ctx.workspace == 'provider' ||
+          ctx.actorKey.contains('provider') ||
+          ctx.actorKey.contains('pest') ||
+          ctx.actorKey.contains('periodic');
+      final regulated = isProviderWorkspace
+          ? RegulatedCurrentAction.forProvider(
+              actorKey: ctx.actorKey,
+              job: jobMap,
+              workspace: ctx.workspace,
+            )
+          : RegulatedCurrentAction.forCustomer(
+              actorKey: ctx.actorKey,
+              job: jobMap,
+              workspace: ctx.workspace,
+            );
+      if (regulated != null) return regulated;
     }
 
     if (ctx.orchestration != null) {
@@ -628,6 +667,31 @@ class CurrentActionResolver {
           description: 'Usta işi yürütüyor.',
         );
       case JobStatusValue.workCompleted:
+        return _exec(
+          ctx,
+          CurrentActionKeys.approveQuality,
+          st,
+          'Kaliteyi onayla',
+          'Kanıtları inceleyip onaylayın veya düzeltme isteyin.',
+          route: 'customer_quality_review',
+        );
+      case JobStatusValue.correctionResubmitted:
+        return _exec(
+          ctx,
+          CurrentActionKeys.approveQuality,
+          st,
+          'Düzeltmeyi incele',
+          'Gönderilen düzeltmeyi onaylayın veya yeniden düzeltme isteyin.',
+          route: 'customer_quality_review',
+        );
+      case JobStatusValue.correctionRequired:
+        return _waiting(
+          ctx,
+          actionKey: CurrentActionKeys.waitForCorrection,
+          stateKey: st,
+          label: 'Düzeltme bekleniyor',
+          description: 'Usta düzeltme kanıtını gönderene kadar bekleyin.',
+        );
       case JobStatusValue.otpPending:
         return _exec(
           ctx,
@@ -760,12 +824,23 @@ class CurrentActionResolver {
         );
       case JobStatusValue.otpPending:
       case JobStatusValue.workCompleted:
+      case JobStatusValue.correctionResubmitted:
         return _waiting(
           ctx,
           actionKey: CurrentActionKeys.waitForCustomer,
           stateKey: st,
           label: 'Müşteri onayı bekleniyor',
-          description: 'Müşteri OTP / onayını tamamlayana kadar bekleyin.',
+          description:
+              'Müşteri kalite / OTP onayını tamamlayana kadar bekleyin.',
+        );
+      case JobStatusValue.correctionRequired:
+        return _exec(
+          ctx,
+          CurrentActionKeys.submitCorrection,
+          st,
+          'Düzeltmeyi gönder',
+          'İstenen düzeltme kanıtını yükleyip yeniden gönderin.',
+          route: 'provider_correction',
         );
       case JobStatusValue.completed:
       case JobStatusValue.projectCompleted:
