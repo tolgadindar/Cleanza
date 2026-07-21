@@ -1898,11 +1898,11 @@ export const acceptTeamProjectOffer = onCall(async (request) => {
     uid,
     actionKey: LegalProtectedAction.customerTeamOfferAccept,
     isTestData: parseTruthy(offer.isTestData),
+    testRunId: offer.testRunId ? String(offer.testRunId) : undefined,
     scope: {
       jobId: String(offer.parentJobId ?? '') || null,
       teamOfferId: offerId,
       teamId: String(offer.teamId ?? '') || null,
-      offerId,
     },
   });
 

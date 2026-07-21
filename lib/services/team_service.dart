@@ -487,6 +487,29 @@ class TeamService {
         );
   }
 
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+  watchVisibleMilestoneAssignments({
+    required String teamProjectId,
+    required String milestoneId,
+    required String viewerUid,
+    required bool ownerFacing,
+  }) {
+    if (ownerFacing) {
+      return watchMilestoneAssignments(
+        teamProjectId: teamProjectId,
+        milestoneId: milestoneId,
+      );
+    }
+    return watchMemberAssignments(
+      teamProjectId: teamProjectId,
+      memberId: viewerUid,
+    ).map((docs) {
+      return docs
+          .where((doc) => doc.data()['milestoneId']?.toString() == milestoneId)
+          .toList();
+    });
+  }
+
   /// Evidence docs for an assignment (used by current-step resolver).
   Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
   watchAssignmentEvidence({

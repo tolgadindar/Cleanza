@@ -1,0 +1,1308 @@
+[
+  {
+    "path": "teamProjects/DGLMmYhaS8OfN2EKkuN1",
+    "status": 200,
+    "body": {
+      "name": "projects/cleanza-d4662/databases/(default)/documents/teamProjects/DGLMmYhaS8OfN2EKkuN1",
+      "fields": {
+        "testRunId": {
+          "stringValue": "dEPGjH1gKSwc1hQBX9t5"
+        },
+        "packageId": {
+          "stringValue": "sZbgW806MH5IERucMiuO"
+        },
+        "commissionVat": {
+          "integerValue": "150"
+        },
+        "currentMilestoneIndex": {
+          "integerValue": "1"
+        },
+        "startedAt": {
+          "timestampValue": "2026-07-21T15:00:22.148Z"
+        },
+        "iyzicoFeeGross": {
+          "integerValue": "0"
+        },
+        "selectedTeamOfferId": {
+          "stringValue": "tpo_dc16dbca3a20320c"
+        },
+        "teamNameSnapshot": {
+          "stringValue": "Cleanza Süper Test Ekibi"
+        },
+        "createdAt": {
+          "timestampValue": "2026-07-21T15:00:06.283Z"
+        },
+        "teamProjectId": {
+          "stringValue": "DGLMmYhaS8OfN2EKkuN1"
+        },
+        "estimatedCompletionAt": {
+          "nullValue": null
+        },
+        "progressPercent": {
+          "integerValue": "50"
+        },
+        "projectId": {
+          "stringValue": "iMW1fO215y4TcmoTNVd7"
+        },
+        "projectTitle": {
+          "stringValue": "Phase 07 Fresh Team Project"
+        },
+        "isMockPayment": {
+          "booleanValue": true
+        },
+        "completedAt": {
+          "nullValue": null
+        },
+        "teamLeaderIds": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+              }
+            ]
+          }
+        },
+        "includedPhaseIds": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "phase_3"
+              },
+              {
+                "stringValue": "phase_6"
+              }
+            ]
+          }
+        },
+        "paidAt": {
+          "timestampValue": "2026-07-21T15:00:22.148Z"
+        },
+        "parentJobId": {
+          "stringValue": "iMW1fO215y4TcmoTNVd7"
+        },
+        "updatedAt": {
+          "timestampValue": "2026-07-21T17:07:11.111Z"
+        },
+        "customerActorKey": {
+          "stringValue": "supertest:customer"
+        },
+        "paymentStatus": {
+          "stringValue": "mock_paid"
+        },
+        "teamId": {
+          "stringValue": "1RE3Lma8z0mNjNjVBGrh"
+        },
+        "customerId": {
+          "stringValue": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+        },
+        "cancelledAt": {
+          "nullValue": null
+        },
+        "status": {
+          "stringValue": "in_progress"
+        },
+        "delegationScopeType": {
+          "stringValue": "entire_project"
+        },
+        "cleanzaCommission": {
+          "integerValue": "750"
+        },
+        "paymentProvider": {
+          "stringValue": "mock"
+        },
+        "isTestData": {
+          "booleanValue": true
+        },
+        "projectSummary": {
+          "stringValue": "Fresh Super Test team-mode project for assignment gate 11-13"
+        },
+        "customerTotal": {
+          "integerValue": "5900"
+        },
+        "workPlanSnapshot": {
+          "mapValue": {
+            "fields": {
+              "childJobIds": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "8VLt0CR6a3jWLvEPXzRY"
+                    },
+                    {
+                      "stringValue": "dVmQ1utWE4SsEUQ77TTP"
+                    }
+                  ]
+                }
+              },
+              "childJobDrafts": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "mapValue": {
+                        "fields": {
+                          "categoryId": {
+                            "stringValue": "su_tesisati"
+                          },
+                          "dependsOnTradeIds": {
+                            "arrayValue": {}
+                          },
+                          "categoryName": {
+                            "stringValue": "Tesisat"
+                          },
+                          "dependsOnPhaseIndex": {
+                            "nullValue": null
+                          },
+                          "serviceName": {
+                            "stringValue": "Tesisat"
+                          },
+                          "phaseIndex": {
+                            "integerValue": "3"
+                          },
+                          "catalogResolved": {
+                            "booleanValue": true
+                          },
+                          "tradeKey": {
+                            "stringValue": "plumbing_infrastructure"
+                          },
+                          "tradeId": {
+                            "stringValue": "plumbing_infrastructure"
+                          },
+                          "serviceId": {
+                            "stringValue": "su_tesisati"
+                          },
+                          "description": {
+                            "stringValue": ""
+                          },
+                          "priority": {
+                            "integerValue": "1"
+                          },
+                          "sequenceIndex": {
+                            "integerValue": "0"
+                          },
+                          "canStartInParallel": {
+                            "booleanValue": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "mapValue": {
+                        "fields": {
+                          "canStartInParallel": {
+                            "booleanValue": false
+                          },
+                          "sequenceIndex": {
+                            "integerValue": "1"
+                          },
+                          "priority": {
+                            "integerValue": "2"
+                          },
+                          "serviceId": {
+                            "stringValue": "fayans_seramik"
+                          },
+                          "description": {
+                            "stringValue": ""
+                          },
+                          "phaseIndex": {
+                            "integerValue": "6"
+                          },
+                          "tradeId": {
+                            "stringValue": "tile_ceramic"
+                          },
+                          "tradeKey": {
+                            "stringValue": "tile_ceramic"
+                          },
+                          "catalogResolved": {
+                            "booleanValue": true
+                          },
+                          "serviceName": {
+                            "stringValue": "Fayans"
+                          },
+                          "dependsOnPhaseIndex": {
+                            "integerValue": "3"
+                          },
+                          "categoryName": {
+                            "stringValue": "Fayans"
+                          },
+                          "dependsOnTradeIds": {
+                            "arrayValue": {
+                              "values": [
+                                {
+                                  "stringValue": "plumbing_infrastructure"
+                                }
+                              ]
+                            }
+                          },
+                          "categoryId": {
+                            "stringValue": "fayans_seramik"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "projectId": {
+                "stringValue": "iMW1fO215y4TcmoTNVd7"
+              },
+              "phases": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "integerValue": "3"
+                    },
+                    {
+                      "integerValue": "6"
+                    }
+                  ]
+                }
+              },
+              "parentDiscoveryJobId": {
+                "stringValue": "iMW1fO215y4TcmoTNVd7"
+              }
+            }
+          }
+        },
+        "workPackageSnapshot": {
+          "arrayValue": {
+            "values": [
+              {
+                "mapValue": {
+                  "fields": {
+                    "serviceId": {
+                      "stringValue": "su_tesisati"
+                    },
+                    "dependencyWorkPackageIds": {
+                      "arrayValue": {}
+                    },
+                    "risks": {
+                      "nullValue": null
+                    },
+                    "subcategoryId": {
+                      "nullValue": null
+                    },
+                    "requiredTrade": {
+                      "stringValue": "su_tesisati"
+                    },
+                    "sequenceIndex": {
+                      "integerValue": "0"
+                    },
+                    "quantities": {
+                      "nullValue": null
+                    },
+                    "phaseIndex": {
+                      "integerValue": "3"
+                    },
+                    "workPackageId": {
+                      "stringValue": "8VLt0CR6a3jWLvEPXzRY"
+                    },
+                    "scopeSummary": {
+                      "stringValue": "Tesisat kapsamında çalışma"
+                    },
+                    "phaseId": {
+                      "stringValue": "phase_3"
+                    },
+                    "title": {
+                      "stringValue": "Su tesisatı hatlarının düzenlenmesi"
+                    },
+                    "categoryId": {
+                      "stringValue": "su_tesisati"
+                    },
+                    "estimatedDuration": {
+                      "nullValue": null
+                    },
+                    "requiredTradeName": {
+                      "stringValue": "Su Tesisatı Altyapısı"
+                    },
+                    "measurementUnits": {
+                      "nullValue": null
+                    }
+                  }
+                }
+              },
+              {
+                "mapValue": {
+                  "fields": {
+                    "phaseId": {
+                      "stringValue": "phase_6"
+                    },
+                    "scopeSummary": {
+                      "stringValue": "Fayans kapsamında çalışma"
+                    },
+                    "title": {
+                      "stringValue": "Duvar ve zemin seramik uygulamaları"
+                    },
+                    "categoryId": {
+                      "stringValue": "fayans_seramik"
+                    },
+                    "estimatedDuration": {
+                      "nullValue": null
+                    },
+                    "requiredTradeName": {
+                      "stringValue": "Fayans ve Seramik Uygulaması"
+                    },
+                    "measurementUnits": {
+                      "nullValue": null
+                    },
+                    "serviceId": {
+                      "stringValue": "fayans_seramik"
+                    },
+                    "dependencyWorkPackageIds": {
+                      "arrayValue": {
+                        "values": [
+                          {
+                            "stringValue": "8VLt0CR6a3jWLvEPXzRY"
+                          }
+                        ]
+                      }
+                    },
+                    "risks": {
+                      "nullValue": null
+                    },
+                    "requiredTrade": {
+                      "stringValue": "fayans_seramik"
+                    },
+                    "subcategoryId": {
+                      "nullValue": null
+                    },
+                    "sequenceIndex": {
+                      "integerValue": "1"
+                    },
+                    "quantities": {
+                      "nullValue": null
+                    },
+                    "phaseIndex": {
+                      "integerValue": "6"
+                    },
+                    "workPackageId": {
+                      "stringValue": "dVmQ1utWE4SsEUQ77TTP"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "providerProjectPrice": {
+          "integerValue": "5000"
+        },
+        "milestoneStatus": {
+          "stringValue": "generated"
+        },
+        "requiredTrades": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "su_tesisati"
+              },
+              {
+                "stringValue": "fayans_seramik"
+              }
+            ]
+          }
+        },
+        "includedWorkPackageIds": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "8VLt0CR6a3jWLvEPXzRY"
+              },
+              {
+                "stringValue": "dVmQ1utWE4SsEUQ77TTP"
+              }
+            ]
+          }
+        }
+      },
+      "createTime": "2026-07-21T15:00:06.301913Z",
+      "updateTime": "2026-07-21T17:07:11.144454Z"
+    }
+  },
+  {
+    "path": "teamProjects/DGLMmYhaS8OfN2EKkuN1/milestones/h8t0zaKa6yZABPFFcKi7",
+    "status": 200,
+    "body": {
+      "name": "projects/cleanza-d4662/databases/(default)/documents/teamProjects/DGLMmYhaS8OfN2EKkuN1/milestones/h8t0zaKa6yZABPFFcKi7",
+      "fields": {
+        "customerAmount": {
+          "integerValue": "2950"
+        },
+        "canStartInParallel": {
+          "booleanValue": false
+        },
+        "releasedAt": {
+          "timestampValue": "2026-07-21T17:07:09.837Z"
+        },
+        "requiredCategoryIds": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "tile_ceramic"
+              }
+            ]
+          }
+        },
+        "milestoneId": {
+          "stringValue": "h8t0zaKa6yZABPFFcKi7"
+        },
+        "approvedAt": {
+          "timestampValue": "2026-07-21T17:07:09.837Z"
+        },
+        "sequenceIndex": {
+          "integerValue": "1"
+        },
+        "title": {
+          "stringValue": "Duvar ve zemin seramik uygulamaları"
+        },
+        "createdAt": {
+          "timestampValue": "2026-07-21T15:00:27.608Z"
+        },
+        "teamProjectId": {
+          "stringValue": "DGLMmYhaS8OfN2EKkuN1"
+        },
+        "assignedMemberIds": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "ClIpZQqbz5UtqeTlVz0pB8trhLw1"
+              }
+            ]
+          }
+        },
+        "includedWorkItemIds": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "dVmQ1utWE4SsEUQ77TTP"
+              }
+            ]
+          }
+        },
+        "dependencyMilestoneIds": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "iw7Dm8XA3KV51zSrk2Mh"
+              }
+            ]
+          }
+        },
+        "paymentReleaseStatus": {
+          "stringValue": "mock_released"
+        },
+        "updatedAt": {
+          "timestampValue": "2026-07-21T17:07:09.837Z"
+        },
+        "customerApprovalStatus": {
+          "stringValue": "approved"
+        },
+        "completedAt": {
+          "timestampValue": "2026-07-21T17:07:09.837Z"
+        },
+        "projectId": {
+          "stringValue": "iMW1fO215y4TcmoTNVd7"
+        },
+        "status": {
+          "stringValue": "released"
+        },
+        "providerAmount": {
+          "integerValue": "2500"
+        },
+        "phaseIndex": {
+          "integerValue": "6"
+        },
+        "includedWorkPackageIds": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "dVmQ1utWE4SsEUQ77TTP"
+              }
+            ]
+          }
+        },
+        "description": {
+          "stringValue": "Duvar ve zemin seramik uygulamaları"
+        },
+        "otpRequired": {
+          "booleanValue": true
+        },
+        "otpVerifiedAt": {
+          "timestampValue": "2026-07-21T17:07:09.837Z"
+        },
+        "percentage": {
+          "integerValue": "50"
+        },
+        "assignedLeaderId": {
+          "stringValue": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+        },
+        "startedAt": {
+          "timestampValue": "2026-07-21T16:36:22.848Z"
+        },
+        "phaseIds": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "phase_6"
+              }
+            ]
+          }
+        }
+      },
+      "createTime": "2026-07-21T15:00:27.631880Z",
+      "updateTime": "2026-07-21T17:07:09.864499Z"
+    }
+  },
+  {
+    "path": "teamProjects/DGLMmYhaS8OfN2EKkuN1/assignments/gyLF3jW4E4YyJqFT5eJe",
+    "status": 200,
+    "body": {
+      "name": "projects/cleanza-d4662/databases/(default)/documents/teamProjects/DGLMmYhaS8OfN2EKkuN1/assignments/gyLF3jW4E4YyJqFT5eJe",
+      "fields": {
+        "teamId": {
+          "stringValue": "1RE3Lma8z0mNjNjVBGrh"
+        },
+        "customerApprovedAt": {
+          "nullValue": null
+        },
+        "memberId": {
+          "stringValue": "ClIpZQqbz5UtqeTlVz0pB8trhLw1"
+        },
+        "acceptedAt": {
+          "timestampValue": "2026-07-21T16:35:35.870Z"
+        },
+        "serviceId": {
+          "nullValue": null
+        },
+        "milestoneId": {
+          "stringValue": "h8t0zaKa6yZABPFFcKi7"
+        },
+        "leaderId": {
+          "stringValue": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+        },
+        "qualityChecklist": {
+          "mapValue": {
+            "fields": {
+              "tile_alignment": {
+                "mapValue": {
+                  "fields": {
+                    "required": {
+                      "booleanValue": true
+                    },
+                    "labelTr": {
+                      "stringValue": "Hizalama / kot kontrolü uygun"
+                    },
+                    "passed": {
+                      "booleanValue": true
+                    }
+                  }
+                }
+              },
+              "tile_joints": {
+                "mapValue": {
+                  "fields": {
+                    "passed": {
+                      "booleanValue": true
+                    },
+                    "labelTr": {
+                      "stringValue": "Derz / kenar işçilikleri uygun"
+                    },
+                    "required": {
+                      "booleanValue": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "reviewNotes": {
+          "nullValue": null
+        },
+        "evidenceRefs": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "G0fFgElMZnIGJEgxP8Qb"
+              },
+              {
+                "stringValue": "tdy8Magkls0av7dF46uB"
+              }
+            ]
+          }
+        },
+        "customerVerbalApprovalConfirmedAt": {
+          "timestampValue": "2026-07-21T17:04:33.724Z"
+        },
+        "startedAt": {
+          "timestampValue": "2026-07-21T16:36:21.552Z"
+        },
+        "assignedByUserId": {
+          "stringValue": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+        },
+        "customerVerbalApprovalConfirmed": {
+          "booleanValue": true
+        },
+        "assignedWorkerId": {
+          "stringValue": "ClIpZQqbz5UtqeTlVz0pB8trhLw1"
+        },
+        "isLeaderSelfReview": {
+          "booleanValue": false
+        },
+        "assignmentStatus": {
+          "stringValue": "completed"
+        },
+        "workItemId": {
+          "stringValue": "dVmQ1utWE4SsEUQ77TTP"
+        },
+        "projectId": {
+          "stringValue": "iMW1fO215y4TcmoTNVd7"
+        },
+        "categoryId": {
+          "nullValue": null
+        },
+        "arrivedAt": {
+          "timestampValue": "2026-07-21T16:36:16.067Z"
+        },
+        "isTestData": {
+          "booleanValue": true
+        },
+        "createdAt": {
+          "timestampValue": "2026-07-21T15:00:37.663Z"
+        },
+        "correctionReason": {
+          "stringValue": "Eksik köşe temizliği"
+        },
+        "workPackageId": {
+          "stringValue": "dVmQ1utWE4SsEUQ77TTP"
+        },
+        "correctionRequestedBy": {
+          "stringValue": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+        },
+        "testRunId": {
+          "stringValue": "dEPGjH1gKSwc1hQBX9t5"
+        },
+        "leaderApprovedAt": {
+          "timestampValue": "2026-07-21T17:04:33.724Z"
+        },
+        "enRouteAt": {
+          "timestampValue": "2026-07-21T16:36:11.116Z"
+        },
+        "updatedAt": {
+          "timestampValue": "2026-07-21T17:04:33.724Z"
+        },
+        "assignmentId": {
+          "stringValue": "gyLF3jW4E4YyJqFT5eJe"
+        },
+        "teamProjectId": {
+          "stringValue": "DGLMmYhaS8OfN2EKkuN1"
+        },
+        "memberRole": {
+          "stringValue": "member"
+        },
+        "correctionRequestedAt": {
+          "timestampValue": "2026-07-21T16:47:09.526Z"
+        },
+        "memberNameSnapshot": {
+          "stringValue": "Üye"
+        },
+        "completedAt": {
+          "timestampValue": "2026-07-21T16:59:34.707Z"
+        }
+      },
+      "createTime": "2026-07-21T15:00:37.680658Z",
+      "updateTime": "2026-07-21T17:04:33.753540Z"
+    }
+  },
+  {
+    "path": "teamProjects/DGLMmYhaS8OfN2EKkuN1/evidence?pageSize=100",
+    "status": 200,
+    "body": {
+      "documents": [
+        {
+          "name": "projects/cleanza-d4662/databases/(default)/documents/teamProjects/DGLMmYhaS8OfN2EKkuN1/evidence/G0fFgElMZnIGJEgxP8Qb",
+          "fields": {
+            "projectId": {
+              "stringValue": "iMW1fO215y4TcmoTNVd7"
+            },
+            "note": {
+              "nullValue": null
+            },
+            "testRunId": {
+              "stringValue": "dEPGjH1gKSwc1hQBX9t5"
+            },
+            "downloadUrl": {
+              "stringValue": "test://media/G0fFgElMZnIGJEgxP8Qb"
+            },
+            "evidenceId": {
+              "stringValue": "G0fFgElMZnIGJEgxP8Qb"
+            },
+            "assignmentId": {
+              "stringValue": "gyLF3jW4E4YyJqFT5eJe"
+            },
+            "capturedByMemberId": {
+              "stringValue": "ClIpZQqbz5UtqeTlVz0pB8trhLw1"
+            },
+            "isTestData": {
+              "booleanValue": true
+            },
+            "isLiveCapture": {
+              "booleanValue": false
+            },
+            "isTestMedia": {
+              "booleanValue": true
+            },
+            "milestoneId": {
+              "stringValue": "h8t0zaKa6yZABPFFcKi7"
+            },
+            "workItemId": {
+              "nullValue": null
+            },
+            "capturedAt": {
+              "timestampValue": "2026-07-21T16:38:06.471Z"
+            },
+            "capturedByUserId": {
+              "stringValue": "ClIpZQqbz5UtqeTlVz0pB8trhLw1"
+            },
+            "workPackageId": {
+              "nullValue": null
+            },
+            "evidenceStage": {
+              "stringValue": "before"
+            },
+            "teamProjectId": {
+              "stringValue": "DGLMmYhaS8OfN2EKkuN1"
+            },
+            "createdAt": {
+              "timestampValue": "2026-07-21T16:38:06.471Z"
+            },
+            "storagePath": {
+              "nullValue": null
+            },
+            "evidenceType": {
+              "stringValue": "photo"
+            }
+          },
+          "createTime": "2026-07-21T16:38:06.508408Z",
+          "updateTime": "2026-07-21T16:38:06.508408Z"
+        },
+        {
+          "name": "projects/cleanza-d4662/databases/(default)/documents/teamProjects/DGLMmYhaS8OfN2EKkuN1/evidence/tdy8Magkls0av7dF46uB",
+          "fields": {
+            "evidenceType": {
+              "stringValue": "photo"
+            },
+            "storagePath": {
+              "nullValue": null
+            },
+            "createdAt": {
+              "timestampValue": "2026-07-21T16:40:12.595Z"
+            },
+            "evidenceStage": {
+              "stringValue": "after"
+            },
+            "teamProjectId": {
+              "stringValue": "DGLMmYhaS8OfN2EKkuN1"
+            },
+            "workPackageId": {
+              "nullValue": null
+            },
+            "milestoneId": {
+              "stringValue": "h8t0zaKa6yZABPFFcKi7"
+            },
+            "workItemId": {
+              "nullValue": null
+            },
+            "capturedByUserId": {
+              "stringValue": "ClIpZQqbz5UtqeTlVz0pB8trhLw1"
+            },
+            "capturedAt": {
+              "timestampValue": "2026-07-21T16:40:12.595Z"
+            },
+            "isLiveCapture": {
+              "booleanValue": false
+            },
+            "isTestMedia": {
+              "booleanValue": true
+            },
+            "isTestData": {
+              "booleanValue": true
+            },
+            "capturedByMemberId": {
+              "stringValue": "ClIpZQqbz5UtqeTlVz0pB8trhLw1"
+            },
+            "assignmentId": {
+              "stringValue": "gyLF3jW4E4YyJqFT5eJe"
+            },
+            "evidenceId": {
+              "stringValue": "tdy8Magkls0av7dF46uB"
+            },
+            "downloadUrl": {
+              "stringValue": "test://media/tdy8Magkls0av7dF46uB"
+            },
+            "note": {
+              "nullValue": null
+            },
+            "testRunId": {
+              "stringValue": "dEPGjH1gKSwc1hQBX9t5"
+            },
+            "projectId": {
+              "stringValue": "iMW1fO215y4TcmoTNVd7"
+            }
+          },
+          "createTime": "2026-07-21T16:40:12.682744Z",
+          "updateTime": "2026-07-21T16:40:12.682744Z"
+        }
+      ]
+    }
+  },
+  {
+    "path": "teamProjects/DGLMmYhaS8OfN2EKkuN1/auditLogs?pageSize=100",
+    "status": 403,
+    "body": {
+      "error": {
+        "code": 403,
+        "message": "Missing or insufficient permissions.",
+        "status": "PERMISSION_DENIED"
+      }
+    }
+  },
+  {
+    "path": "finalDeliveries/fd_team_DGLMmYhaS8OfN2EKkuN1_h8t0zaKa6yZABPFFcKi7",
+    "status": 200,
+    "body": {
+      "name": "projects/cleanza-d4662/databases/(default)/documents/finalDeliveries/fd_team_DGLMmYhaS8OfN2EKkuN1_h8t0zaKa6yZABPFFcKi7",
+      "fields": {
+        "customerId": {
+          "stringValue": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+        },
+        "milestoneId": {
+          "stringValue": "h8t0zaKa6yZABPFFcKi7"
+        },
+        "finalDeliveryId": {
+          "stringValue": "fd_team_DGLMmYhaS8OfN2EKkuN1_h8t0zaKa6yZABPFFcKi7"
+        },
+        "isTestData": {
+          "booleanValue": true
+        },
+        "immutable": {
+          "booleanValue": true
+        },
+        "progressPercent": {
+          "integerValue": "100"
+        },
+        "completedAt": {
+          "timestampValue": "2026-07-21T17:07:15.306Z"
+        },
+        "jobId": {
+          "stringValue": "dVmQ1utWE4SsEUQ77TTP"
+        },
+        "testRunId": {
+          "stringValue": "dEPGjH1gKSwc1hQBX9t5"
+        },
+        "otpConfirmedBy": {
+          "stringValue": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+        },
+        "teamProjectId": {
+          "stringValue": "DGLMmYhaS8OfN2EKkuN1"
+        },
+        "providerId": {
+          "stringValue": "ClIpZQqbz5UtqeTlVz0pB8trhLw1"
+        },
+        "createdAt": {
+          "timestampValue": "2026-07-21T17:07:15.306Z"
+        },
+        "actorUid": {
+          "stringValue": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+        }
+      },
+      "createTime": "2026-07-21T17:07:15.332870Z",
+      "updateTime": "2026-07-21T17:07:15.332870Z"
+    }
+  },
+  {
+    "path": "accountingEntries/DGLMmYhaS8OfN2EKkuN1_h8t0zaKa6yZABPFFcKi7_mock_release",
+    "status": 403,
+    "body": {
+      "error": {
+        "code": 403,
+        "message": "Missing or insufficient permissions.",
+        "status": "PERMISSION_DENIED"
+      }
+    }
+  },
+  {
+    "path": "jobs/dVmQ1utWE4SsEUQ77TTP",
+    "status": 200,
+    "body": {
+      "name": "projects/cleanza-d4662/databases/(default)/documents/jobs/dVmQ1utWE4SsEUQ77TTP",
+      "fields": {
+        "measurements": {
+          "nullValue": null
+        },
+        "catalogMappingRequired": {
+          "booleanValue": false
+        },
+        "isMockPayment": {
+          "booleanValue": true
+        },
+        "dependsOnPhaseIndex": {
+          "integerValue": "3"
+        },
+        "scopeApprovedByCustomer": {
+          "booleanValue": false
+        },
+        "teamProjectId": {
+          "stringValue": "DGLMmYhaS8OfN2EKkuN1"
+        },
+        "discoveryRequired": {
+          "booleanValue": false
+        },
+        "lat": {
+          "nullValue": null
+        },
+        "visibleToTeams": {
+          "booleanValue": false
+        },
+        "longitude": {
+          "nullValue": null
+        },
+        "offerStatus": {
+          "stringValue": "not_published_to_individuals"
+        },
+        "createdFromDiscoveryReport": {
+          "booleanValue": true
+        },
+        "sequenceIndex": {
+          "integerValue": "1"
+        },
+        "createdAt": {
+          "timestampValue": "2026-07-21T14:59:26.177Z"
+        },
+        "customerActorKey": {
+          "stringValue": "supertest:customer"
+        },
+        "addressViewerUids": {
+          "arrayValue": {}
+        },
+        "serviceName": {
+          "stringValue": "Fayans"
+        },
+        "parentDiscoveryJobId": {
+          "stringValue": "iMW1fO215y4TcmoTNVd7"
+        },
+        "dependencyJobIds": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "8VLt0CR6a3jWLvEPXzRY"
+              }
+            ]
+          }
+        },
+        "requiresDiscovery": {
+          "booleanValue": false
+        },
+        "addressHiddenUntilPayment": {
+          "booleanValue": false
+        },
+        "customerName": {
+          "stringValue": "Cleanza Süper Test"
+        },
+        "latitude": {
+          "nullValue": null
+        },
+        "privateLocation": {
+          "nullValue": null
+        },
+        "riskNotes": {
+          "nullValue": null
+        },
+        "serviceId": {
+          "stringValue": "fayans_seramik"
+        },
+        "title": {
+          "stringValue": "Duvar ve zemin seramik uygulamaları"
+        },
+        "scopeSummary": {
+          "stringValue": "Fayans kapsamında çalışma"
+        },
+        "categoryId": {
+          "stringValue": "fayans_seramik"
+        },
+        "scope": {
+          "mapValue": {
+            "fields": {
+              "title": {
+                "stringValue": "Duvar ve zemin seramik uygulamaları"
+              },
+              "dependencies": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "Önceki aşama (faz 4) tamamlanmalı"
+                    }
+                  ]
+                }
+              },
+              "categoryId": {
+                "stringValue": "fayans_seramik"
+              },
+              "includedWork": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "Fayans kapsamında keşif raporuna göre çalışma yapılacak."
+                    }
+                  ]
+                }
+              },
+              "phaseIndex": {
+                "integerValue": "6"
+              },
+              "currentCondition": {
+                "nullValue": null
+              },
+              "measurements": {
+                "mapValue": {}
+              },
+              "customerNotes": {
+                "nullValue": null
+              },
+              "quantities": {
+                "arrayValue": {}
+              },
+              "serviceId": {
+                "stringValue": "fayans_seramik"
+              },
+              "exactLocations": {
+                "arrayValue": {}
+              },
+              "workItems": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "Fayans kapsamında keşif raporuna göre çalışma yapılacak."
+                    }
+                  ]
+                }
+              },
+              "estimatedDuration": {
+                "nullValue": null
+              },
+              "operatorNotes": {
+                "stringValue": "Phase 07 team-mode live gate"
+              },
+              "risks": {
+                "arrayValue": {}
+              },
+              "relevantMediaRefs": {
+                "arrayValue": {}
+              },
+              "materialResponsibility": {
+                "nullValue": null
+              },
+              "requestedResult": {
+                "stringValue": "Keşif raporundaki hedef sonuca uygun uygulama"
+              },
+              "sequenceIndex": {
+                "integerValue": "1"
+              },
+              "requiredMaterials": {
+                "arrayValue": {}
+              },
+              "excludedWork": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "Keşif raporunda belirtilmeyen ek işler"
+                    }
+                  ]
+                }
+              },
+              "workArea": {
+                "nullValue": null
+              }
+            }
+          }
+        },
+        "isTestData": {
+          "booleanValue": true
+        },
+        "projectId": {
+          "stringValue": "iMW1fO215y4TcmoTNVd7"
+        },
+        "addressNote": {
+          "nullValue": null
+        },
+        "location": {
+          "stringValue": "Akıncı, Konak, İzmir"
+        },
+        "categoryName": {
+          "stringValue": "Fayans"
+        },
+        "addressLine": {
+          "nullValue": null
+        },
+        "testRunId": {
+          "stringValue": "dEPGjH1gKSwc1hQBX9t5"
+        },
+        "executionOwnerType": {
+          "stringValue": "team"
+        },
+        "executionOwnerId": {
+          "stringValue": "1RE3Lma8z0mNjNjVBGrh"
+        },
+        "description": {
+          "stringValue": ""
+        },
+        "visibleToDiscoveryProviders": {
+          "booleanValue": false
+        },
+        "readyForCustomerApproval": {
+          "booleanValue": false
+        },
+        "district": {
+          "stringValue": "Konak"
+        },
+        "updatedAt": {
+          "timestampValue": "2026-07-21T17:07:14.556Z"
+        },
+        "assignedTeamId": {
+          "stringValue": "1RE3Lma8z0mNjNjVBGrh"
+        },
+        "requiredTradeName": {
+          "stringValue": "Fayans"
+        },
+        "excludedProviderIds": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "ZwkkuBlx0cN139Tifdsok6TRjbR2"
+              }
+            ]
+          }
+        },
+        "requiredTradeId": {
+          "stringValue": "tile_ceramic"
+        },
+        "catalogResolved": {
+          "booleanValue": true
+        },
+        "category": {
+          "stringValue": "Fayans"
+        },
+        "fullAddressHidden": {
+          "booleanValue": true
+        },
+        "lng": {
+          "nullValue": null
+        },
+        "priority": {
+          "integerValue": "2"
+        },
+        "city": {
+          "stringValue": "İzmir"
+        },
+        "addressLocked": {
+          "booleanValue": true
+        },
+        "customerApprovedForPublishing": {
+          "booleanValue": false
+        },
+        "requiredTrade": {
+          "stringValue": "tile_ceramic"
+        },
+        "startedAt": {
+          "timestampValue": "2026-07-21T16:36:22.306Z"
+        },
+        "tradeKey": {
+          "stringValue": "tile_ceramic"
+        },
+        "isDraftFromDiscovery": {
+          "booleanValue": true
+        },
+        "assignedTeamMemberId": {
+          "stringValue": "ClIpZQqbz5UtqeTlVz0pB8trhLw1"
+        },
+        "operationalAddressRevokedAt": {
+          "timestampValue": "2026-07-21T17:07:14.556Z"
+        },
+        "status": {
+          "stringValue": "completed"
+        },
+        "parentJobId": {
+          "stringValue": "iMW1fO215y4TcmoTNVd7"
+        },
+        "phaseIndex": {
+          "integerValue": "6"
+        },
+        "paymentStatus": {
+          "stringValue": "mock_paid"
+        },
+        "completedAt": {
+          "timestampValue": "2026-07-21T17:07:14.556Z"
+        },
+        "operationalAddressRevoked": {
+          "booleanValue": true
+        },
+        "firestoreStatus": {
+          "stringValue": "waiting_customer_otp"
+        },
+        "paymentProvider": {
+          "stringValue": "mock"
+        },
+        "discoveryOperatorId": {
+          "stringValue": "ZwkkuBlx0cN139Tifdsok6TRjbR2"
+        },
+        "fullAddress": {
+          "nullValue": null
+        },
+        "customerId": {
+          "stringValue": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+        },
+        "serviceType": {
+          "stringValue": "Fayans"
+        },
+        "neighborhood": {
+          "stringValue": "Akıncı"
+        },
+        "isProjectChild": {
+          "booleanValue": true
+        },
+        "canStartInParallel": {
+          "booleanValue": false
+        },
+        "visibleToNormalProviders": {
+          "booleanValue": false
+        },
+        "visibleToDiscoveryOperators": {
+          "booleanValue": false
+        }
+      },
+      "createTime": "2026-07-21T14:59:26.225631Z",
+      "updateTime": "2026-07-21T17:07:14.575503Z"
+    }
+  },
+  {
+    "path": "jobs/dVmQ1utWE4SsEUQ77TTP/private/customer",
+    "status": 404,
+    "body": {
+      "error": {
+        "code": 404,
+        "message": "Document \"projects/cleanza-d4662/databases/(default)/documents/jobs/dVmQ1utWE4SsEUQ77TTP/private/customer\" not found.",
+        "status": "NOT_FOUND"
+      }
+    }
+  },
+  {
+    "path": "jobs/dVmQ1utWE4SsEUQ77TTP/private/customer",
+    "status": 404,
+    "body": {
+      "error": {
+        "code": 404,
+        "message": "Document \"projects/cleanza-d4662/databases/(default)/documents/jobs/dVmQ1utWE4SsEUQ77TTP/private/customer\" not found.",
+        "status": "NOT_FOUND"
+      }
+    }
+  }
+]

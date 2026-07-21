@@ -1,5 +1,4 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/user_model.dart';
@@ -10,6 +9,9 @@ import '../../screens/onboarding_screen.dart';
 import '../../screens/provider_home_screen.dart';
 import '../../screens/provider_interview_screen.dart';
 import '../auth/app_mode.dart';
+import '../super_test/super_test_persona.dart';
+import '../super_test/super_test_persona_registry.dart';
+import '../super_test/strict_super_test_canonical_state.dart';
 import '../test_accounts/test_account_constants.dart';
 import 'app_routes.dart';
 import 'staff_routing.dart';
@@ -46,7 +48,9 @@ class PostLoginRouteDecision {
 
   void logDebug({required String source}) {
     staffResolution?.logDebug(source: source);
-    print('[PostLoginRoute][$source] selectedMode=${selectedMode?.name ?? 'null'}');
+    print(
+      '[PostLoginRoute][$source] selectedMode=${selectedMode?.name ?? 'null'}',
+    );
     print('[PostLoginRoute][$source] final route = $route');
     print('[PostLoginRoute][$source] navigation method = internal');
     print('[PostLoginRoute][$source] reason: $reason');
@@ -56,31 +60,88 @@ class PostLoginRouteDecision {
 class PostLoginRouteResolver {
   PostLoginRouteResolver._();
 
+  static SuperTestPersona? strictSuperTestPersona(UserModel? userModel) {
+    return StrictSuperTestCanonicalState.personaFor(userModel);
+  }
+
+  static AppUserMode? effectiveModeForUser(
+    UserModel? userModel, {
+    AppUserMode? sessionMode,
+  }) {
+    final persona = strictSuperTestPersona(userModel);
+    if (persona == null) return sessionMode;
+    switch (SuperTestPersonaRegistry.routePathFor(persona)) {
+      case AppRoutes.customerHomeRoute:
+        return AppUserMode.customer;
+      case AppRoutes.providerHomeRoute:
+        return AppUserMode.provider;
+      default:
+        return sessionMode;
+    }
+  }
+
+  static String? canonicalHomeRouteForStrictSuperTest(UserModel? userModel) {
+    final persona = strictSuperTestPersona(userModel);
+    if (persona == null) {
+      return null;
+    }
+    final route = SuperTestPersonaRegistry.routePathFor(persona);
+    return route == AppRoutes.customerHomeRoute ||
+            route == AppRoutes.providerHomeRoute
+        ? route
+        : null;
+  }
+
+  static bool shouldReconcileCanonicalHomeRoute(
+    UserModel? userModel, {
+    required String requestedRoute,
+    required PostLoginRouteDecision decision,
+  }) {
+    final canonicalRoute = canonicalHomeRouteForStrictSuperTest(userModel);
+    if (canonicalRoute == null || decision.route != canonicalRoute) {
+      return false;
+    }
+    final requested = AppRoutes.normalizePath(requestedRoute);
+    if (requested != AppRoutes.customerHomeRoute &&
+        requested != AppRoutes.providerHomeRoute) {
+      return false;
+    }
+    return requested != canonicalRoute;
+  }
+
   static Future<PostLoginRouteDecision> resolvePostLoginRoute(
     User user, {
     UserModel? userModel,
     StaffRouteResolution? staffResolution,
     AppUserMode? selectedMode,
   }) async {
-    final staff = staffResolution ??
+    final staff =
+        staffResolution ??
         await StaffRouteResolver.resolveFromServer(
           uid: user.uid,
           email: user.email,
         );
     print('[AuthRoute] currentUser.uid: ${user.uid}');
     print('[AuthRoute] currentUser.email: ${user.email ?? 'null'}');
-    print('[AuthRoute] staff doc path: ${staff.staffDocPath} exists: ${staff.staffDocExists}');
+    print(
+      '[AuthRoute] staff doc path: ${staff.staffDocPath} exists: ${staff.staffDocExists}',
+    );
     print('[AuthRoute] staff doc data: ${staff.staffDocData}');
-    print('[AuthRoute] users/${user.uid} loaded in userModel: ${userModel != null}');
+    print(
+      '[AuthRoute] users/${user.uid} loaded in userModel: ${userModel != null}',
+    );
     if (userModel != null) {
-      print('[AuthRoute] user providerStatus=${userModel.providerStatus} isProvider=${userModel.isProvider}');
+      print(
+        '[AuthRoute] user providerStatus=${userModel.providerStatus} isProvider=${userModel.isProvider}',
+      );
       AppModeResolver.logModes(userModel, source: 'resolvePostLoginRoute');
     }
 
     if (staff.canAccessCrm && !TestAccountConstants.isMatrixEmail(user.email)) {
       return PostLoginRouteDecision(
         route: AppRoutes.crmDashboardRoute,
-        reason: staff.accessResult?.reason ??
+        reason:
+            staff.accessResult?.reason ??
             'active staff admin/agent/owner => ${AppRoutes.crmDashboardRoute}',
         staffResolution: staff,
         userModel: userModel,
@@ -88,7 +149,8 @@ class PostLoginRouteResolver {
     }
 
     if (TestAccountConstants.isMatrixEmail(user.email)) {
-      final mode = selectedMode ??
+      final mode =
+          selectedMode ??
           (user.email == TestAccountConstants.customerEmail
               ? AppUserMode.customer
               : AppUserMode.provider);
@@ -130,7 +192,11 @@ class PostLoginRouteResolver {
     }
 
     final mode = selectedMode ?? modes.first;
-    return resolveForMode(userModel, mode: mode, staffResolution: staffResolution);
+    return resolveForMode(
+      userModel,
+      mode: mode,
+      staffResolution: staffResolution,
+    );
   }
 
   static PostLoginRouteDecision resolveForMode(
@@ -150,7 +216,9 @@ class PostLoginRouteResolver {
     }
 
     if (userModel.needsProviderInterview) {
-      print('[AuthRoute] mode=provider interview incomplete => provider-interview');
+      print(
+        '[AuthRoute] mode=provider interview incomplete => provider-interview',
+      );
       return PostLoginRouteDecision(
         route: PostLoginRoutes.providerInterview,
         reason: 'provider mode — interview incomplete',
@@ -184,6 +252,17 @@ class PostLoginRouteResolver {
 
     final user = fallback.userModel;
     if (user == null) return fallback;
+
+    final canonicalMode = effectiveModeForUser(user);
+    if (canonicalMode != null &&
+        (path == AppRoutes.customerHomeRoute ||
+            path == AppRoutes.providerHomeRoute)) {
+      return resolveForMode(
+        user,
+        mode: canonicalMode,
+        staffResolution: fallback.staffResolution,
+      );
+    }
 
     switch (path) {
       case AppRoutes.customerHomeRoute:
@@ -240,7 +319,8 @@ class PostLoginRouteResolver {
     debugPrint('[PostLoginRoute] final route = ${decision.route}');
     debugPrint('[PostLoginRoute] navigation method = internal');
 
-    final browserPath = AppRoutes.decisionRouteToPath(decision.route) ??
+    final browserPath =
+        AppRoutes.decisionRouteToPath(decision.route) ??
         (decision.route.startsWith('/') ? decision.route : null);
     if (browserPath != null) {
       debugPrint('[PostLoginRoute] browser hash sync = $browserPath');
@@ -291,9 +371,7 @@ class PostLoginRouteResolver {
         return;
       default:
         await navigator.pushAndRemoveUntil(
-          MaterialPageRoute(
-            builder: (context) => const OnboardingScreen(),
-          ),
+          MaterialPageRoute(builder: (context) => const OnboardingScreen()),
           (_) => false,
         );
     }

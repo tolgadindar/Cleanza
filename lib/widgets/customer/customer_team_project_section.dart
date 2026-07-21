@@ -15,6 +15,17 @@ import '../../screens/customer/customer_team_project_payment_screen.dart';
 import '../../services/team_service.dart';
 import '../execution/current_step_action_card.dart';
 
+@visibleForTesting
+class CustomerTeamMilestoneListTileSurface extends StatelessWidget {
+  const CustomerTeamMilestoneListTileSurface({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Material(color: Colors.transparent, child: child);
+}
+
 /// Müşteri — ekip proje ödemesi, aşama OTP, final onay.
 class CustomerTeamProjectSection extends ConsumerStatefulWidget {
   const CustomerTeamProjectSection({
@@ -449,20 +460,22 @@ class _CustomerTeamProjectSectionState
                       ),
                     ),
                     ...list.map(
-                      (m) => ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        title: Text(
+                      (m) => CustomerTeamMilestoneListTileSurface(
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: Text(
                           m.title,
                           style: const TextStyle(color: AppTheme.textCream),
-                        ),
-                        subtitle: Text(
+                          ),
+                          subtitle: Text(
                           '${_milestoneStatusLabel(m.status)} · '
                           '%${m.percentage.toStringAsFixed(0)} · '
                           '${m.customerAmount.toStringAsFixed(0)} TL',
                           style: TextStyle(
                             color: AppTheme.textCream.withValues(alpha: 0.65),
                             fontSize: 12,
+                          ),
                           ),
                         ),
                       ),

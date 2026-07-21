@@ -3,7 +3,8 @@
  * Süper test hesabı — tek UID, çoklu persona (Auth switch yok).
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.diagnoseSuperTestRun = exports.removeLegacyTestAccounts = exports.cleanAllTestData = exports.cleanupSuperTestData = exports.resetSuperTestRun = exports.startSuperTestRun = exports.repairSuperTestRun = exports.ensureSuperTestAccount = exports.createOrRepairSuperTestAccount = void 0;
+exports.diagnoseSuperTestRun = exports.removeLegacyTestAccounts = exports.cleanAllTestData = exports.cleanupSuperTestData = exports.resetSuperTestRun = exports.startSuperTestRun = exports.repairSuperTestRun = exports.repairSuperTestPrimaryCategory = exports.ensureSuperTestAccount = exports.createOrRepairSuperTestAccount = exports.SUPER_TEST_PRIMARY_CATEGORY_REPAIR_TARGET_UID = exports.SUPER_TEST_CANONICAL_PRIMARY_CATEGORY = void 0;
+exports.planSuperTestPrimaryCategoryRepair = planSuperTestPrimaryCategoryRepair;
 exports.seedSuperTestAccountCore = seedSuperTestAccountCore;
 const https_1 = require("firebase-functions/v2/https");
 const panel_admin_auth_1 = require("./panel_admin_auth");
@@ -15,6 +16,8 @@ const SUPER_PHONE = '+905550000199';
 const CREATED_FOR = 'cleanza_super_test';
 const SUPER_ORG_DISPLAY_NAME = 'Cleanza Süper Test Kurumu';
 const SUPER_ORG_DOC_ID = 'cleanza_super_test_org';
+exports.SUPER_TEST_CANONICAL_PRIMARY_CATEGORY = 'elektrik';
+exports.SUPER_TEST_PRIMARY_CATEGORY_REPAIR_TARGET_UID = 'VjOazWgiUbXWSvNXZRiLdr8gZIG2';
 const TEST_EMAILS = [
     SUPER_EMAIL,
     'customer.test@cleanza.com.tr',
@@ -51,6 +54,68 @@ const APPROVED = {
     isGlobalTestServiceCoverage: true,
     isGlobalTestLocationCoverage: true,
 };
+/**
+ * Pure guard/patch planner shared by bootstrap, the one-account repair callable,
+ * and focused tests. It never includes activeSuperTestRunId in its patch.
+ */
+function planSuperTestPrimaryCategoryRepair(account, canonicalCategoryIds = [
+    exports.SUPER_TEST_CANONICAL_PRIMARY_CATEGORY,
+]) {
+    const isolated = account.isTestAccount === true &&
+        account.isSuperTestAccount === true &&
+        account.isTestData === true;
+    if (!isolated) {
+        return {
+            eligible: false,
+            changeRequired: false,
+            primaryCategory: null,
+            reason: 'not_isolated_super_test',
+            patch: {},
+        };
+    }
+    if (account.isProduction === true) {
+        return {
+            eligible: false,
+            changeRequired: false,
+            primaryCategory: null,
+            reason: 'production_marker',
+            patch: {},
+        };
+    }
+    const approvedProvider = account.isProvider === true &&
+        account.providerStatus === 'approved' &&
+        account.isProviderApproved === true;
+    if (!approvedProvider) {
+        return {
+            eligible: false,
+            changeRequired: false,
+            primaryCategory: null,
+            reason: 'not_approved_provider',
+            patch: {},
+        };
+    }
+    const allowed = new Set(canonicalCategoryIds
+        .map((value) => String(value).trim())
+        .filter((value) => value.length > 0));
+    allowed.add(exports.SUPER_TEST_CANONICAL_PRIMARY_CATEGORY);
+    const existing = String(account.primaryCategory ?? '').trim();
+    if (existing && allowed.has(existing)) {
+        return {
+            eligible: true,
+            changeRequired: false,
+            primaryCategory: existing,
+            reason: 'eligible_existing_valid',
+            patch: {},
+        };
+    }
+    return {
+        eligible: true,
+        changeRequired: true,
+        primaryCategory: exports.SUPER_TEST_CANONICAL_PRIMARY_CATEGORY,
+        reason: 'eligible_missing_or_invalid',
+        patch: { primaryCategory: exports.SUPER_TEST_CANONICAL_PRIMARY_CATEGORY },
+    };
+}
 const SCENARIO_NAMES = {
     normal_job: 'Normal Elektrik İşi',
     discovery_sequential_project: 'Keşifli Tadilat — Sıralı',
@@ -174,6 +239,10 @@ async function seedSuperTestAccountCore() {
     const catalog = await loadCatalogCoverage();
     const ts = (0, admin_sdk_1.adminTimestamp)().now();
     const fv = (0, admin_sdk_1.adminFieldValue)();
+    const userRef = db().collection('users').doc(uid);
+    const existingUser = await userRef.get();
+    const existingUserData = (existingUser.data() ?? {});
+    const preservedActiveSuperTestRunId = String(existingUserData.activeSuperTestRunId ?? '').trim();
     const userPayload = {
         uid,
         email: SUPER_EMAIL,
@@ -223,7 +292,6 @@ async function seedSuperTestAccountCore() {
         hasActiveCustomerFlow: false,
         activeCustomerJobId: null,
         activeCustomerProjectId: null,
-        activeSuperTestRunId: null,
         activeSuperTestOrganizationId: SUPER_ORG_DOC_ID,
         providerVerification: {
             hasApplicationPermit: true,
@@ -280,8 +348,10 @@ async function seedSuperTestAccountCore() {
         },
         updatedAt: fv.serverTimestamp(),
     };
-    const userRef = db().collection('users').doc(uid);
-    const existingUser = await userRef.get();
+    const primaryCategoryPlan = planSuperTestPrimaryCategoryRepair({ ...existingUserData, ...userPayload }, catalog.categoryIds);
+    if (primaryCategoryPlan.changeRequired) {
+        Object.assign(userPayload, primaryCategoryPlan.patch);
+    }
     if (!existingUser.exists) {
         userPayload.createdAt = ts;
     }
@@ -351,8 +421,8 @@ async function seedSuperTestAccountCore() {
         providerPayload.createdAt = ts;
     }
     await providerRef.set(providerPayload, { merge: true });
-    await ensureSuperTestCorporateOrg(uid, String(userPayload.activeSuperTestRunId ?? ''));
-    await ensureSuperTestRegulatedCredentials(uid, String(userPayload.activeSuperTestRunId ?? ''));
+    await ensureSuperTestCorporateOrg(uid, preservedActiveSuperTestRunId);
+    await ensureSuperTestRegulatedCredentials(uid, preservedActiveSuperTestRunId);
     // Team is ensured via ensureSuperTestTeam callable / client repair; mark pointer.
     await userRef.set({
         superTestTeamSeedRequired: true,
@@ -765,6 +835,54 @@ exports.ensureSuperTestAccount = (0, https_1.onCall)(async (request) => {
     await assertSuperTestOrAdmin(request);
     const result = await seedSuperTestAccountCore();
     return { ok: true, success: true, ...result };
+});
+/**
+ * Phase 11 verification-blocker repair. This callable is deliberately pinned
+ * to the confirmed Super Test UID and active run. Dry-run is the default.
+ */
+exports.repairSuperTestPrimaryCategory = (0, https_1.onCall)(async (request) => {
+    await assertSuperTestOrAdmin(request);
+    const targetUid = String(request.data?.targetUid ?? '').trim();
+    const expectedRunId = String(request.data?.expectedActiveSuperTestRunId ?? '').trim();
+    const dryRun = request.data?.dryRun !== false;
+    if (targetUid !== exports.SUPER_TEST_PRIMARY_CATEGORY_REPAIR_TARGET_UID) {
+        throw new https_1.HttpsError('invalid-argument', 'Bu onarım yalnızca tanımlı Süper Test hesabı için kullanılabilir.');
+    }
+    if (!expectedRunId) {
+        throw new https_1.HttpsError('invalid-argument', 'Beklenen aktif Süper Test run kimliği zorunludur.');
+    }
+    const userRef = db().collection('users').doc(targetUid);
+    const userSnap = await userRef.get();
+    if (!userSnap.exists) {
+        throw new https_1.HttpsError('not-found', 'Süper Test hesabı bulunamadı.');
+    }
+    const account = (userSnap.data() ?? {});
+    const actualRunId = String(account.activeSuperTestRunId ?? '').trim();
+    if (actualRunId !== expectedRunId) {
+        throw new https_1.HttpsError('failed-precondition', 'Aktif Süper Test run kimliği beklenen değerle eşleşmiyor.');
+    }
+    const catalog = await loadCatalogCoverage();
+    const plan = planSuperTestPrimaryCategoryRepair(account, catalog.categoryIds);
+    if (!plan.eligible) {
+        throw new https_1.HttpsError('failed-precondition', 'Hesap yalıtılmış ve onaylı bir Süper Test sağlayıcısı değil.');
+    }
+    if (!dryRun && plan.changeRequired) {
+        await userRef.update({
+            ...plan.patch,
+            updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+        });
+    }
+    return {
+        ok: true,
+        dryRun,
+        targetUid,
+        activeSuperTestRunId: actualRunId,
+        eligible: plan.eligible,
+        changeRequired: plan.changeRequired,
+        changed: !dryRun && plan.changeRequired,
+        primaryCategory: plan.primaryCategory,
+        reason: plan.reason,
+    };
 });
 /** Repair active run + seed without minting a new testRunId / parent job. */
 exports.repairSuperTestRun = (0, https_1.onCall)(async (request) => {

@@ -9,6 +9,7 @@ const PROJECT = 'cleanza-d4662';
 const EMAIL =
   process.env.CLEANZA_SUPERTEST_EMAIL || 'cleanza.supertest@cleanza.com.tr';
 const PASSWORD = process.env.CLEANZA_SUPERTEST_PASSWORD || '';
+const DISCOVERY_OPERATOR_EMAIL = process.env.CLEANZA_DISCOVERY_OPERATOR_EMAIL || '';
 const OUT = path.resolve(__dirname, '../../.tool-results/phase04-live');
 const FORCE_REVISION = process.env.PHASE04_FORCE_REVISION === '1';
 
@@ -173,15 +174,29 @@ function photo(group) {
   ];
 }
 
+async function authEmail(email) {
+  const apiKey = readApiKey();
+  const signIn = await postJson(
+    `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`,
+    { email, password: PASSWORD, returnSecureToken: true },
+  );
+  return { uid: signIn.localId, token: signIn.idToken };
+}
+
 async function main() {
   if (!PASSWORD.trim()) throw new Error('CLEANZA_SUPERTEST_PASSWORD required');
-  const session = await auth();
+  const customerSession = await auth();
+  const operatorSession = DISCOVERY_OPERATOR_EMAIL
+    ? await authEmail(DISCOVERY_OPERATOR_EMAIL)
+    : customerSession;
   const user = await getJson(
-    `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/users/${session.uid}`,
-    { Authorization: `Bearer ${session.token}` },
+    `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/users/${customerSession.uid}`,
+    { Authorization: `Bearer ${customerSession.token}` },
   );
-  const jobId = field(user.fields, 'activeCustomerJobId');
-  let job = await readJob(session, jobId);
+  const jobId =
+    process.env.CLEANZA_DISCOVERY_JOB_ID ||
+    field(user.fields, 'activeCustomerJobId');
+  let job = await readJob(customerSession, jobId);
   const ev = {
     scenario: 'phase04_report_decision',
     jobId,
@@ -198,7 +213,7 @@ async function main() {
     ev.notes.push('resume_after_report:' + job.status);
     ev.afterReport = job.status;
   } else {
-    await patchPersona(session, 'discovery_operator');
+    await patchPersona(operatorSession, 'discovery_operator');
     if (job.status !== 'discovery_in_progress') {
       ev.notes.push('unexpected_status_before_report:' + job.status);
     }
@@ -235,27 +250,27 @@ async function main() {
     };
 
     const submit = await callCallable(
-      session,
+      operatorSession,
       'submitDiscoveryReportWithWorkplan',
       { jobId, report },
     );
     ev.submit = submit.result || submit;
-    job = await readJob(session, jobId);
+    job = await readJob(customerSession, jobId);
     ev.afterReport = job.status;
     ev.notes.push('report_submitted:' + job.status);
     ev.notes.push('child_count:' + (job.childJobIds || []).length);
   }
 
-  await patchPersona(session, 'customer');
+  await patchPersona(customerSession, 'customer');
 
   // If children missing from earlier string-trades bug, regenerate drafts.
-  job = await readJob(session, jobId);
+  job = await readJob(customerSession, jobId);
   if (
     (!job.childJobIds || job.childJobIds.length === 0) &&
     job.status === 'execution_model_selection_pending'
   ) {
     try {
-      const regen = await callCallable(session, 'regenerateWorkPlanDrafts', {
+      const regen = await callCallable(customerSession, 'regenerateWorkPlanDrafts', {
         parentJobId: jobId,
       });
       ev.regen = regen.result || regen;
@@ -264,14 +279,14 @@ async function main() {
           ((ev.regen && ev.regen.childJobIds && ev.regen.childJobIds.length) ||
             0),
       );
-      job = await readJob(session, jobId);
+      job = await readJob(customerSession, jobId);
     } catch (e) {
       ev.notes.push('regen_error:' + String(e.message || e).slice(0, 300));
     }
   }
 
   if (FORCE_REVISION) {
-    const rev = await callCallable(session, 'requestWorkPlanRevision', {
+    const rev = await callCallable(customerSession, 'requestWorkPlanRevision', {
       parentJobId: jobId,
       reason: 'scope_change',
       note: 'Phase 04 live revision decision',
@@ -281,7 +296,7 @@ async function main() {
   } else {
     try {
       const decision = await callCallable(
-        session,
+        customerSession,
         'selectCustomerExecutionModel',
         {
           parentJobId: jobId,
@@ -294,7 +309,7 @@ async function main() {
       ev.notes.push('decision_error:' + String(e.message || e).slice(0, 300));
       // Fallback: customer revision is a valid Phase 04 decision.
       try {
-        const rev = await callCallable(session, 'requestWorkPlanRevision', {
+        const rev = await callCallable(customerSession, 'requestWorkPlanRevision', {
           parentJobId: jobId,
           reason: 'need_clarification',
           note: 'Phase 04 live revision after model-select block',
@@ -309,7 +324,7 @@ async function main() {
     }
   }
 
-  job = await readJob(session, jobId);
+  job = await readJob(customerSession, jobId);
   ev.afterDecision = job.status;
   ev.customerActionType = job.customerActionType;
   const decided =

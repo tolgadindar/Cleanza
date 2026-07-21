@@ -121,6 +121,7 @@ class UserModel {
   final Map<String, dynamic>? providerVerification;
   final bool? isTestAccount;
   final bool? isSuperTestAccount;
+  final bool? isTestData;
   final String? activeTestPersona;
   final String? activeWorkspace;
   final String? activeSuperTestRunId;
@@ -248,6 +249,7 @@ class UserModel {
     this.providerVerification,
     this.isTestAccount,
     this.isSuperTestAccount,
+    this.isTestData,
     this.activeTestPersona,
     this.activeWorkspace,
     this.activeSuperTestRunId,
@@ -892,6 +894,7 @@ class UserModel {
           : null,
       isTestAccount: parseBool(map['isTestAccount']),
       isSuperTestAccount: parseBool(map['isSuperTestAccount']),
+      isTestData: parseBool(map['isTestData']),
       activeTestPersona: map['activeTestPersona'] as String?,
       activeWorkspace: map['activeWorkspace'] as String?,
       activeSuperTestRunId: map['activeSuperTestRunId'] as String?,
@@ -1030,6 +1033,7 @@ class UserModel {
         'providerVerification': providerVerification,
       if (isTestAccount != null) 'isTestAccount': isTestAccount,
       if (isSuperTestAccount != null) 'isSuperTestAccount': isSuperTestAccount,
+      if (isTestData != null) 'isTestData': isTestData,
       if (activeTestPersona != null) 'activeTestPersona': activeTestPersona,
       if (activeWorkspace != null) 'activeWorkspace': activeWorkspace,
       if (activeTestTeamId != null) 'activeTestTeamId': activeTestTeamId,
@@ -1148,6 +1152,7 @@ class UserModel {
     Map<String, dynamic>? providerVerification,
     bool? isTestAccount,
     bool? isSuperTestAccount,
+    bool? isTestData,
     String? activeTestPersona,
     String? activeWorkspace,
     String? activeSuperTestRunId,
@@ -1276,6 +1281,7 @@ class UserModel {
       providerVerification: providerVerification ?? this.providerVerification,
       isTestAccount: isTestAccount ?? this.isTestAccount,
       isSuperTestAccount: isSuperTestAccount ?? this.isSuperTestAccount,
+      isTestData: isTestData ?? this.isTestData,
       activeTestPersona: activeTestPersona ?? this.activeTestPersona,
       activeWorkspace: activeWorkspace ?? this.activeWorkspace,
       activeSuperTestRunId: activeSuperTestRunId ?? this.activeSuperTestRunId,

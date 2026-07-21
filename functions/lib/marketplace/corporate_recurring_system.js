@@ -2,8 +2,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.recordCorporateServiceReport = exports.approveCorporateRequest = exports.createCorporateRequest = exports.generateMaintenanceOccurrence = exports.setMaintenancePlanStatus = exports.createMaintenancePlan = void 0;
 /**
- * Corporate recurring maintenance + request helpers (Phase 08).
- * Plan shell only — occurrence generation blocked until Phase 09.
+ * Corporate recurring maintenance + request helpers.
+ * Phase 08: plan shell. Phase 09: idempotent occurrence generation.
  */
 const https_1 = require("firebase-functions/v2/https");
 const firestore_1 = require("firebase-admin/firestore");
@@ -12,6 +12,7 @@ const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
 const organization_membership_1 = require("./organization_membership");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const PLANS = 'maintenancePlans';
+const OCCURRENCES = 'maintenanceOccurrences';
 const REPORTS = 'corporateServiceReports';
 function assertAuth(request) {
     const uid = request.auth?.uid;
@@ -106,7 +107,23 @@ exports.createMaintenancePlan = (0, https_1.onCall)(async (request) => {
         throw new https_1.HttpsError('not-found', 'Kurum bulunamadı');
     const org = orgSnap.data() || {};
     const isTestData = org.isTestData === true;
-    const testRunId = String(org.testRunId ?? '').trim();
+    const userSnap = await db().collection('users').doc(uid).get();
+    const user = (userSnap.data() || {});
+    const activeRun = String(user.activeSuperTestRunId ?? user.activeTestRunId ?? '').trim();
+    const clientRun = String(request.data?.testRunId ?? '').trim();
+    // Prefer active Super Test run so plan/occurrence match payment isolation.
+    const testRunId = isTestData
+        ? clientRun || activeRun || String(org.testRunId ?? '').trim()
+        : String(org.testRunId ?? '').trim();
+    if (isTestData && testRunId && String(org.testRunId ?? '').trim() !== testRunId) {
+        await db()
+            .collection('organizations')
+            .doc(organizationId)
+            .set({
+            testRunId,
+            updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+        }, { merge: true });
+    }
     const clientPlanId = String(request.data?.planId ?? '').trim();
     const planRef = clientPlanId
         ? db().collection(PLANS).doc(clientPlanId)
@@ -172,9 +189,13 @@ exports.createMaintenancePlan = (0, https_1.onCall)(async (request) => {
             ? String(request.data.displayName)
             : planTypeId,
         categoryId: String(request.data?.categoryId ?? 'periodic_maintenance'),
-        // Phase 08 shell only — no occurrence scheduler.
-        schedulerEnabled: false,
-        phaseBoundary: 'phase_08_plan_shell',
+        // Phase 09: occurrence generation enabled.
+        schedulerEnabled: true,
+        phaseBoundary: 'phase_09_occurrences',
+        planVersion: `v1_${planRef.id}`,
+        maintenanceDomain: kind === 'authorized_periodic_inspection'
+            ? 'authorized_official_control'
+            : 'preventive_periodic_maintenance',
         autoAssignProvider: false,
         isTestData,
         testRunId: isTestData ? testRunId : null,
@@ -212,11 +233,307 @@ exports.setMaintenancePlanStatus = (0, https_1.onCall)(async (request) => {
     return { ok: true, planId, status };
 });
 /**
- * Phase 08 boundary: occurrence generation is deferred to Phase 09.
+ * Phase 09 — idempotent occurrence generation.
+ * Deterministic id: `{planId}_{yyyy-MM-dd}` (plan local timezone).
  */
-exports.generateMaintenanceOccurrence = (0, https_1.onCall)(async () => {
-    throw new https_1.HttpsError('failed-precondition', 'Periyodik ziyaret üretimi Phase 09 kapsamındadır. Phase 08 yalnızca bakım planı kabuğunu oluşturur.');
+exports.generateMaintenanceOccurrence = (0, https_1.onCall)({ region: 'us-central1', invoker: 'public' }, async (request) => {
+    const uid = assertAuth(request);
+    const planId = String(request.data?.planId ?? '').trim();
+    if (!planId)
+        throw new https_1.HttpsError('invalid-argument', 'planId gerekli');
+    const force = request.data?.force === true;
+    const nowMs = typeof request.data?.nowUtcMs === 'number'
+        ? request.data.nowUtcMs
+        : Date.now();
+    const clientPlanVersion = String(request.data?.planVersion ?? '').trim();
+    const requestedLocalDateKey = String(request.data?.localDateKey ?? request.data?.occurrenceLocalDateKey ?? '').trim();
+    const requestedOccurrenceId = String(request.data?.occurrenceId ?? '').trim();
+    const planRef = db().collection(PLANS).doc(planId);
+    const lockRef = db().collection('maintenancePlanLocks').doc(planId);
+    return db().runTransaction(async (tx) => {
+        const planSnap = await tx.get(planRef);
+        if (!planSnap.exists)
+            throw new https_1.HttpsError('not-found', 'Plan bulunamadı');
+        const plan = planSnap.data();
+        const organizationId = String(plan.organizationId ?? '');
+        if (!organizationId) {
+            throw new https_1.HttpsError('failed-precondition', 'Plan kurum ilişkisi eksik');
+        }
+        await (0, organization_membership_1.resolveOrgMembership)(uid, organizationId, {
+            preferredRoles: [
+                organization_membership_1.ORG_ROLES.admin,
+                organization_membership_1.ORG_ROLES.owner,
+                organization_membership_1.ORG_ROLES.requester,
+            ],
+        });
+        const status = String(plan.status ?? 'active');
+        if (status === 'cancelled') {
+            return { ok: false, reason: 'plan_cancelled' };
+        }
+        if (status === 'paused') {
+            return { ok: false, reason: 'plan_paused' };
+        }
+        if (status !== 'active') {
+            return { ok: false, reason: 'plan_not_active' };
+        }
+        const planVersion = String(plan.planVersion ?? `v1_${planId}`);
+        if (clientPlanVersion && clientPlanVersion !== planVersion) {
+            throw new https_1.HttpsError('failed-precondition', 'Plan sürümü güncel değil. Ziyaret oluşturulamadı.', { code: 'STALE_PLAN_VERSION' });
+        }
+        const endUtc = plan.endDateUtc
+            ? Date.parse(String(plan.endDateUtc))
+            : NaN;
+        if (Number.isFinite(endUtc) && nowMs > endUtc) {
+            return { ok: false, reason: 'plan_ended' };
+        }
+        const lockSnap = await tx.get(lockRef);
+        if (lockSnap.exists) {
+            const lock = lockSnap.data() || {};
+            const expires = Number(lock.expiresAtMs ?? 0);
+            const holder = String(lock.holderUid ?? '');
+            if (expires > nowMs && holder && holder !== uid) {
+                return { ok: false, reason: 'concurrent_scheduler_lock' };
+            }
+        }
+        const schedule = (plan.schedule || {});
+        const offsetMinutes = Number(schedule.timeZoneOffsetMinutes ?? 180);
+        const anchorMinutes = Number(schedule.anchorLocalMinutes ?? 9 * 60);
+        const interval = String(schedule.interval ?? 'monthly');
+        const customIntervalDays = typeof schedule.customIntervalDays === 'number'
+            ? schedule.customIntervalDays
+            : undefined;
+        const nextMs = Date.parse(String(plan.nextOccurrenceUtc ?? plan.nextOccurrenceDate ?? ''));
+        if (!Number.isFinite(nextMs)) {
+            throw new https_1.HttpsError('failed-precondition', 'nextOccurrenceUtc geçersiz');
+        }
+        // Idempotent retry of a known slot: check that occurrence first.
+        if (requestedOccurrenceId || requestedLocalDateKey) {
+            const retryId = requestedOccurrenceId ||
+                `${planId}_${requestedLocalDateKey}`;
+            const retryRef = db().collection(OCCURRENCES).doc(retryId);
+            const retrySnap = await tx.get(retryRef);
+            if (retrySnap.exists) {
+                const existing = retrySnap.data() || {};
+                return {
+                    ok: true,
+                    alreadyExisted: true,
+                    occurrenceId: retryId,
+                    reason: 'duplicate_occurrence',
+                    projectId: String(existing.projectId ?? ''),
+                    jobId: String(existing.jobId ?? ''),
+                    workPackageIds: existing.workPackageIds ?? [],
+                    messageTr: 'Bu ziyaret daha önce oluşturulmuş.',
+                };
+            }
+        }
+        if (!force && !isOccurrenceDue(nowMs, nextMs, offsetMinutes)) {
+            return {
+                ok: false,
+                reason: 'not_due',
+                nextOccurrenceUtc: new Date(nextMs).toISOString(),
+            };
+        }
+        const localKey = occurrenceLocalDateKey(nextMs, offsetMinutes);
+        const occurrenceId = `${planId}_${localKey}`;
+        const occRef = db().collection(OCCURRENCES).doc(occurrenceId);
+        const existingOcc = await tx.get(occRef);
+        if (existingOcc.exists) {
+            const existing = existingOcc.data() || {};
+            return {
+                ok: true,
+                alreadyExisted: true,
+                occurrenceId,
+                reason: 'duplicate_occurrence',
+                projectId: String(existing.projectId ?? ''),
+                jobId: String(existing.jobId ?? ''),
+                workPackageIds: existing.workPackageIds ?? [],
+                messageTr: 'Bu ziyaret daha önce oluşturulmuş.',
+            };
+        }
+        tx.set(lockRef, {
+            holderUid: uid,
+            acquiredAtMs: nowMs,
+            expiresAtMs: nowMs + 30000,
+        });
+        const covered = Array.isArray(plan.coveredCategoryIds)
+            ? plan.coveredCategoryIds.map((e) => String(e))
+            : ['elektrik', 'temizlik'];
+        const locationIds = Array.isArray(plan.serviceLocationIds)
+            ? plan.serviceLocationIds.map((e) => String(e))
+            : [];
+        const serviceLocationId = locationIds[0] ?? null;
+        const projectId = `plan:${planId}:occ:${localKey}`;
+        const kind = String(plan.kind ?? 'preventive_maintenance');
+        const maintenanceDomain = kind === 'authorized_periodic_inspection'
+            ? 'authorized_official_control'
+            : 'preventive_periodic_maintenance';
+        const workPackages = covered.map((categoryId) => {
+            const workPackageId = `${occurrenceId}__${categoryId}`;
+            const requiredCapability = kind === 'authorized_periodic_inspection'
+                ? 'authorized_periodic_control_specialist'
+                : categoryId === 'pest_control' || categoryId === 'ilaclama'
+                    ? 'licensed_pest_control'
+                    : null;
+            return {
+                workPackageId,
+                categoryId,
+                displayNameTr: packageLabelTr(categoryId),
+                requiredCapability,
+                autoAssignProvider: false,
+                status: 'open',
+            };
+        });
+        const workPackageIds = workPackages.map((w) => w.workPackageId);
+        const isTestData = plan.isTestData === true;
+        const testRunId = String(plan.testRunId ?? '').trim() || null;
+        const jobRef = db().collection('jobs').doc();
+        tx.set(jobRef, {
+            jobId: jobRef.id,
+            customerId: uid,
+            requesterType: 'organization',
+            requesterId: uid,
+            organizationId,
+            serviceLocationId,
+            title: `Periyodik bakım ${localKey}`,
+            description: `Plan ${planId} occurrence ${localKey}`,
+            category: String(plan.categoryId ?? 'periodic_maintenance'),
+            serviceId: String(plan.categoryId ?? 'periodic_maintenance'),
+            requestType: 'recurring_plan',
+            fulfillmentModel: 'recurring_plan',
+            kind,
+            maintenanceDomain,
+            status: 'waiting_offers',
+            isProjectParent: true,
+            projectId,
+            maintenancePlanId: planId,
+            maintenanceOccurrenceId: occurrenceId,
+            planVersion,
+            workPackageSnapshot: workPackages,
+            autoAssignProvider: false,
+            fullAddressHidden: true,
+            addressLocked: true,
+            addressHiddenUntilPayment: true,
+            createdAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+            updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+            isTestData,
+            testRunId,
+        });
+        tx.set(occRef, {
+            occurrenceId,
+            planId,
+            organizationId,
+            localDateKey: localKey,
+            scheduledUtc: new Date(nextMs).toISOString(),
+            status: 'generated',
+            workPackageIds,
+            workPackages,
+            projectId,
+            jobId: jobRef.id,
+            serviceLocationId,
+            planVersion,
+            kind,
+            maintenanceDomain,
+            idempotencyKey: occurrenceId,
+            categoryId: plan.categoryId ?? 'periodic_maintenance',
+            autoAssignedProvider: false,
+            isTestData,
+            testRunId,
+            createdAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+            createdBy: uid,
+        });
+        const nextAfter = computeNextOccurrenceMs({
+            interval,
+            customIntervalDays,
+            offsetMinutes,
+            anchorMinutes,
+            fromMs: nextMs,
+            lastOccurrenceMs: nextMs,
+            planStartMs: Date.parse(String(plan.planStartUtc ?? '')) || nextMs,
+        });
+        tx.update(planRef, {
+            lastOccurrenceUtc: new Date(nextMs).toISOString(),
+            lastOccurrenceId: occurrenceId,
+            nextOccurrenceUtc: new Date(nextAfter).toISOString(),
+            nextOccurrenceDate: new Date(nextAfter).toISOString(),
+            phaseBoundary: 'phase_09_occurrences',
+            schedulerEnabled: true,
+            updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+        });
+        tx.delete(lockRef);
+        return {
+            ok: true,
+            alreadyExisted: false,
+            occurrenceId,
+            projectId,
+            jobId: jobRef.id,
+            workPackageIds,
+            nextOccurrenceUtc: new Date(nextAfter).toISOString(),
+        };
+    });
 });
+function occurrenceLocalDateKey(utcMs, offsetMinutes) {
+    const p = localParts(utcMs, offsetMinutes);
+    return `${String(p.y).padStart(4, '0')}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
+}
+function isOccurrenceDue(nowMs, nextMs, offsetMinutes) {
+    return (occurrenceLocalDateKey(nowMs, offsetMinutes) >=
+        occurrenceLocalDateKey(nextMs, offsetMinutes));
+}
+function computeNextOccurrenceMs(input) {
+    const baseMs = input.lastOccurrenceMs ?? input.planStartMs;
+    let candidate = localParts(baseMs, input.offsetMinutes);
+    if (input.interval === 'custom') {
+        const days = input.customIntervalDays ?? 0;
+        if (days <= 0) {
+            throw new https_1.HttpsError('invalid-argument', 'customIntervalDays gerekli');
+        }
+        const baseLocalMs = Date.UTC(candidate.y, candidate.m - 1, candidate.d) + days * 86400000;
+        const d = new Date(baseLocalMs);
+        candidate = {
+            y: d.getUTCFullYear(),
+            m: d.getUTCMonth() + 1,
+            d: d.getUTCDate(),
+        };
+    }
+    else {
+        candidate = addMonthsClamped(candidate, monthStep(input.interval));
+    }
+    const fromLocal = localParts(input.fromMs, input.offsetMinutes);
+    for (let guard = 0; guard < 120; guard += 1) {
+        const candMs = toUtcFromLocal(candidate, input.offsetMinutes, input.anchorMinutes);
+        const candKey = `${candidate.y}-${candidate.m}-${candidate.d}`;
+        const fromKey = `${fromLocal.y}-${fromLocal.m}-${fromLocal.d}`;
+        if (candMs > input.fromMs && candKey !== fromKey) {
+            return candMs;
+        }
+        if (input.interval === 'custom') {
+            const days = input.customIntervalDays ?? 1;
+            const next = Date.UTC(candidate.y, candidate.m - 1, candidate.d) + days * 86400000;
+            const d = new Date(next);
+            candidate = {
+                y: d.getUTCFullYear(),
+                m: d.getUTCMonth() + 1,
+                d: d.getUTCDate(),
+            };
+        }
+        else {
+            candidate = addMonthsClamped(candidate, monthStep(input.interval));
+        }
+    }
+    throw new https_1.HttpsError('internal', 'Sonraki ziyaret tarihi hesaplanamadı');
+}
+function packageLabelTr(categoryId) {
+    const map = {
+        elektrik: 'Elektrik bakımı',
+        tesisat: 'Tesisat bakımı',
+        klima: 'HVAC bakımı',
+        temizlik: 'Temizlik paketi',
+        peyzaj: 'Peyzaj bakımı',
+        pest_control: 'Haşere kontrolü',
+        ilaclama: 'Haşere kontrolü',
+    };
+    return map[categoryId] ?? categoryId;
+}
 exports.createCorporateRequest = (0, https_1.onCall)(async (request) => {
     const uid = assertAuth(request);
     const organizationId = String(request.data?.organizationId ?? '').trim();
@@ -606,6 +923,3 @@ exports.recordCorporateServiceReport = (0, https_1.onCall)(async (request) => {
     await ref.set(payload);
     return { ok: true, recordId: ref.id };
 });
-// Keep helpers referenced for TypeScript unused-check stability on schedule math.
-void addMonthsClamped;
-void monthStep;

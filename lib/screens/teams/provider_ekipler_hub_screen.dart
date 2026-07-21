@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/dashboard_access.dart';
+import '../../core/super_test/super_test_persona.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/team_model.dart';
 import '../../services/team_service.dart';
@@ -220,8 +221,12 @@ class _ProviderEkiplerHubScreenState
                         onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) =>
-                                  TeamWorkspaceScreen(teamId: team.teamId),
+                              builder: (_) => TeamWorkspaceScreen(
+                                teamId: team.teamId,
+                                persona: isLeader
+                                    ? SuperTestPersona.teamOwner
+                                    : SuperTestPersona.teamMember,
+                              ),
                             ),
                           );
                         },

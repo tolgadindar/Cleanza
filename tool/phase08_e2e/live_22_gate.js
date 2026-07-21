@@ -750,23 +750,43 @@ async function main() {
     );
   }
 
-  // 20 — No Phase 09 occurrence
-  let occurrenceBlocked = false;
-  try {
-    await callCallable(session, 'generateMaintenanceOccurrence', {
-      planId,
-      force: true,
-    });
-  } catch (e) {
-    occurrenceBlocked = /Phase 09|failed-precondition|ziyaret/i.test(errMsg(e));
-    evidence.occurrenceError = errMsg(e);
+  // 20 — Phase 09 occurrence is controlled and idempotent (Phase 11)
+  let occurrenceOk = false;
+  let occurrenceIdempotent = false;
+  if (planId) {
+    try {
+      const occ1 = await callCallable(session, 'generateMaintenanceOccurrence', {
+        planId,
+        force: true,
+      });
+      occurrenceOk =
+        occ1.ok === true ||
+        !!occ1.occurrenceId ||
+        !!occ1.jobId ||
+        occ1.reason === 'already_exists';
+      const occ2 = await callCallable(session, 'generateMaintenanceOccurrence', {
+        planId,
+        force: false,
+        occurrenceId: occ1.occurrenceId,
+        localDateKey: String(occ1.occurrenceId || '').split('_').slice(-3).join('-'),
+      });
+      occurrenceIdempotent =
+        occ2.duplicate === true ||
+        occ2.idempotent === true ||
+        occ2.alreadyExisted === true ||
+        occ2.reason === 'already_exists' ||
+        (occ1.occurrenceId && occ1.occurrenceId === occ2.occurrenceId);
+      evidence.occurrence = { first: occ1, second: occ2 };
+    } catch (e) {
+      evidence.occurrenceError = errMsg(e);
+    }
   }
   step(
     steps,
     20,
-    'No Phase 09 occurrence is generated',
-    occurrenceBlocked,
-    { occurrenceBlocked },
+    'Maintenance occurrence generation is controlled and idempotent',
+    occurrenceOk && occurrenceIdempotent,
+    { occurrenceOk, occurrenceIdempotent },
   );
 
   // 21 — Refresh creates no duplicates

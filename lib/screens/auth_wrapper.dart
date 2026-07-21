@@ -82,10 +82,14 @@ class AuthWrapper extends ConsumerWidget {
     AppUserMode? selectedMode,
     String route,
   ) {
+    final effectiveMode = PostLoginRouteResolver.effectiveModeForUser(
+      userModel,
+      sessionMode: selectedMode,
+    );
     final decision = PostLoginRouteResolver.resolveNonStaffRoute(
       userModel,
       staffResolution: staffResolution,
-      selectedMode: selectedMode,
+      selectedMode: effectiveMode,
     );
 
     final routedDecision = AppRoutes.isCrmRoute(route)
@@ -95,7 +99,79 @@ class AuthWrapper extends ConsumerWidget {
             requestedRoute: route,
           );
     routedDecision.logDebug(source: 'AuthWrapper');
-    return PostLoginRouteResolver.buildHomeWidget(routedDecision);
+    final home = PostLoginRouteResolver.buildHomeWidget(routedDecision);
+    return CanonicalRouteReconciler(
+      enabled: PostLoginRouteResolver.shouldReconcileCanonicalHomeRoute(
+        userModel,
+        requestedRoute: route,
+        decision: routedDecision,
+      ),
+      requestedRoute: route,
+      decision: routedDecision,
+      child: home,
+    );
+  }
+}
+
+typedef CanonicalRouteNavigation =
+    Future<void> Function(
+      BuildContext context,
+      PostLoginRouteDecision decision,
+    );
+
+/// Replaces a stale strict-Super-Test home route after the correct shell is
+/// already rendered. The one-shot state prevents rebuild loops and duplicate
+/// Navigator/history entries.
+class CanonicalRouteReconciler extends StatefulWidget {
+  const CanonicalRouteReconciler({
+    super.key,
+    required this.enabled,
+    required this.requestedRoute,
+    required this.decision,
+    required this.child,
+    this.navigate,
+  });
+
+  final bool enabled;
+  final String requestedRoute;
+  final PostLoginRouteDecision decision;
+  final Widget child;
+  final CanonicalRouteNavigation? navigate;
+
+  @override
+  State<CanonicalRouteReconciler> createState() =>
+      _CanonicalRouteReconcilerState();
+}
+
+class _CanonicalRouteReconcilerState extends State<CanonicalRouteReconciler> {
+  String? _scheduledRoute;
+
+  @override
+  void didUpdateWidget(CanonicalRouteReconciler oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (AppRoutes.normalizePath(oldWidget.requestedRoute) !=
+        AppRoutes.normalizePath(widget.requestedRoute)) {
+      _scheduledRoute = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final targetRoute = widget.decision.route;
+    if (widget.enabled && _scheduledRoute != targetRoute) {
+      _scheduledRoute = targetRoute;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted ||
+            !widget.enabled ||
+            _scheduledRoute != widget.decision.route) {
+          return;
+        }
+        final navigate =
+            widget.navigate ?? PostLoginRouteResolver.navigateToDecision;
+        await navigate(context, widget.decision);
+      });
+    }
+    return widget.child;
   }
 }
 

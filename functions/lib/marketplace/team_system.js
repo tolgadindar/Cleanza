@@ -1577,11 +1577,11 @@ exports.acceptTeamProjectOffer = (0, https_1.onCall)(async (request) => {
         uid,
         actionKey: legal_acceptance_assert_1.LegalProtectedAction.customerTeamOfferAccept,
         isTestData: parseTruthy(offer.isTestData),
+        testRunId: offer.testRunId ? String(offer.testRunId) : undefined,
         scope: {
             jobId: String(offer.parentJobId ?? '') || null,
             teamOfferId: offerId,
             teamId: String(offer.teamId ?? '') || null,
-            offerId,
         },
     });
     const packageId = String(offer.packageId);

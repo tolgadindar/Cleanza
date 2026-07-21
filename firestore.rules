@@ -194,8 +194,16 @@ service cloud.firestore {
     }
 
     function isValidOwnerProfileUpdate(data) {
-      return isValidNotificationSettingsField(data)
-        && (!('communicationConsent' in data) || isValidCommunicationConsent(data.communicationConsent));
+      let affected = request.resource.data.diff(resource.data).affectedKeys();
+      return (
+          !affected.hasAny(['notificationSettings'])
+          || isValidNotificationSettingsField(data)
+        )
+        && (
+          !affected.hasAny(['communicationConsent'])
+          || !('communicationConsent' in data)
+          || isValidCommunicationConsent(data.communicationConsent)
+        );
     }
 
     function providerProfileServiceFieldsUnchanged() {

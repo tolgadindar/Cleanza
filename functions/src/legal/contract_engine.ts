@@ -399,6 +399,7 @@ export const generateLegalDocumentInstance = onCall(
           projectId: instance.projectId,
           workPackageId: instance.workPackageId,
           offerId: instance.offerId,
+          teamOfferId: instance.teamOfferId ?? instance.offerId,
           teamId: instance.teamId,
           categoryId: instance.categoryId,
           serviceId: instance.serviceId,

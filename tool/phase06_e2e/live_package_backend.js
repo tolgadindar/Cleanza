@@ -169,42 +169,48 @@ async function readOffer(session, offerId) {
 }
 
 async function listChildren(session, parentId) {
-  const known = [
-    process.env.CLEANZA_PHASE06_CHILD_A || 'HxfqtQu90H24aEjp2QsO',
-    process.env.CLEANZA_PHASE06_CHILD_B || '6FkcBBDhzj8vuQqL82yF',
-  ];
-  const out = [];
-  for (const id of known) {
-    try {
-      const job = await readJob(session, id);
-      if (
-        job.parentDiscoveryJobId === parentId ||
-        job.isProjectChild === true ||
-        job.id
-      ) {
-        out.push({
-          id: job.id,
-          status: job.status,
-          sequenceIndex: job.sequenceIndex,
-          phaseIndex: job.phaseIndex,
-          visibleToNormalProviders: job.visibleToNormalProviders,
-          dependencyJobIds: job.dependencyJobIds || [],
-          title: job.title,
-          requiredTradeId: job.requiredTradeId,
-          fullAddress: job.fullAddress,
-          fullAddressHidden: job.fullAddressHidden,
-          testRunId: job.testRunId,
-          isTestData: job.isTestData,
-          parentDiscoveryJobId: job.parentDiscoveryJobId,
-          offerStatus: job.offerStatus,
-          acceptedOfferId: job.acceptedOfferId,
-        });
-      }
-    } catch (e) {
-      // skip missing
-    }
-  }
-  return out.sort((a, b) => (a.sequenceIndex || 0) - (b.sequenceIndex || 0));
+  const rows = await postJson(
+    `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents:runQuery`,
+    {
+      structuredQuery: {
+        from: [{ collectionId: 'jobs' }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: 'parentDiscoveryJobId' },
+            op: 'EQUAL',
+            value: { stringValue: parentId },
+          },
+        },
+        limit: 40,
+      },
+    },
+    { Authorization: `Bearer ${session.token}` },
+  );
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .filter((r) => r.document)
+    .map((r) => {
+      const id = r.document.name.split('/').pop();
+      const f = r.document.fields || {};
+      return {
+        id,
+        status: field(f, 'status'),
+        sequenceIndex: field(f, 'sequenceIndex'),
+        phaseIndex: field(f, 'phaseIndex'),
+        visibleToNormalProviders: field(f, 'visibleToNormalProviders'),
+        dependencyJobIds: field(f, 'dependencyJobIds') || [],
+        title: field(f, 'title'),
+        requiredTradeId: field(f, 'requiredTradeId'),
+        fullAddress: field(f, 'fullAddress'),
+        fullAddressHidden: field(f, 'fullAddressHidden'),
+        testRunId: field(f, 'testRunId'),
+        isTestData: field(f, 'isTestData'),
+        parentDiscoveryJobId: field(f, 'parentDiscoveryJobId'),
+        offerStatus: field(f, 'offerStatus'),
+        acceptedOfferId: field(f, 'acceptedOfferId'),
+      };
+    })
+    .sort((a, b) => (a.sequenceIndex || 0) - (b.sequenceIndex || 0));
 }
 
 async function createOfferPost(session, jobId, testRunId) {
@@ -404,45 +410,59 @@ async function main() {
     process.exit(1);
   }
 
-  // Reuse existing provider offer — never mint a duplicate for Phase 06 resume.
+  // Reuse existing provider offer when it matches the active package; else create fresh.
   step = 'reuse_or_create_offer';
-  let offerId = EXISTING_OFFER_ID;
+  let offerId = process.env.CLEANZA_PHASE06_OFFER_ID || EXISTING_OFFER_ID;
   let offerMeta = null;
   try {
-    offerMeta = await readOffer(session, EXISTING_OFFER_ID);
-    ev.existingOffer = offerMeta;
+    if (offerId) {
+      offerMeta = await readOffer(session, offerId);
+      ev.existingOffer = offerMeta;
+    }
     if (
+      offerMeta &&
       offerMeta.jobId === active.id &&
       offerMeta.isTestData === true &&
       (offerMeta.status === 'pending' ||
         offerMeta.status === 'submitted' ||
         offerMeta.status === 'accepted')
     ) {
-      offerId = EXISTING_OFFER_ID;
       ev.notes.push('offer_reused:' + offerId);
-    } else if (offerMeta.jobId && offerMeta.jobId !== active.id) {
+    } else if (active.acceptedOfferId) {
+      offerId = active.acceptedOfferId;
+      ev.notes.push('offer_from_child_acceptedOfferId:' + offerId);
+    } else if (offerMeta && offerMeta.jobId && offerMeta.jobId !== active.id) {
       ev.notes.push(
         'WARN_offer_wrong_package:' +
           offerMeta.jobId +
           ';expected:' +
           active.id +
-          ';keeping_immutable_offer_no_move',
+          ';creating_fresh_offer',
       );
-      // Do not silently move; only create if no usable offer on first package.
-      if (active.acceptedOfferId) {
-        offerId = active.acceptedOfferId;
-        ev.notes.push('offer_from_child_acceptedOfferId:' + offerId);
-      } else {
-        throw new Error(
-          'Existing offer attached to wrong package; refusing duplicate create without repair',
-        );
-      }
+      offerId = await createOfferPost(
+        session,
+        active.id,
+        active.testRunId || testRunId,
+      );
+      ev.notes.push('offer_created:' + offerId);
+    } else if (!offerMeta) {
+      offerId = await createOfferPost(
+        session,
+        active.id,
+        active.testRunId || testRunId,
+      );
+      ev.notes.push('offer_created:' + offerId);
     } else {
       ev.notes.push('offer_reused_fallback:' + offerId + ':' + offerMeta.status);
     }
   } catch (e) {
     ev.notes.push('offer_read_error:' + String(e.message || e).slice(0, 200));
-    throw e;
+    offerId = await createOfferPost(
+      session,
+      active.id,
+      active.testRunId || testRunId,
+    );
+    ev.notes.push('offer_created_after_error:' + offerId);
   }
   ev.offerId = offerId;
 

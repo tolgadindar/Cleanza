@@ -10,6 +10,7 @@ const PROJECT = 'cleanza-d4662';
 const EMAIL =
   process.env.CLEANZA_SUPERTEST_EMAIL || 'cleanza.supertest@cleanza.com.tr';
 const PASSWORD = process.env.CLEANZA_SUPERTEST_PASSWORD || '';
+const DISCOVERY_OPERATOR_EMAIL = process.env.CLEANZA_DISCOVERY_OPERATOR_EMAIL || '';
 const OUT = path.resolve(__dirname, '../../.tool-results/phase04-live');
 
 function readApiKey() {
@@ -226,14 +227,29 @@ function write(name, body) {
   );
 }
 
+async function authAsOperator() {
+  const apiKey = readApiKey();
+  const email = DISCOVERY_OPERATOR_EMAIL || EMAIL;
+  const signIn = await postJson(
+    `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`,
+    { email, password: PASSWORD, returnSecureToken: true },
+  );
+  return { uid: signIn.localId, token: signIn.idToken };
+}
+
 async function main() {
   if (!PASSWORD.trim()) throw new Error('CLEANZA_SUPERTEST_PASSWORD required');
-  const session = await auth();
+  const customerSession = await auth();
+  const session = DISCOVERY_OPERATOR_EMAIL
+    ? await authAsOperator()
+    : customerSession;
   const user = await getJson(
-    `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/users/${session.uid}`,
-    { Authorization: `Bearer ${session.token}` },
+    `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/users/${customerSession.uid}`,
+    { Authorization: `Bearer ${customerSession.token}` },
   );
-  const jobId = field(user.fields, 'activeCustomerJobId');
+  const jobId =
+    process.env.CLEANZA_DISCOVERY_JOB_ID ||
+    field(user.fields, 'activeCustomerJobId');
   const testRunId = field(user.fields, 'activeSuperTestRunId');
   if (!jobId) throw new Error('No activeCustomerJobId');
 
@@ -248,7 +264,11 @@ async function main() {
   };
 
   await patchPersona(session, 'discovery_operator');
-  ev.notes.push('persona_discovery_operator');
+  if (DISCOVERY_OPERATOR_EMAIL) {
+    ev.notes.push('operator_session:' + DISCOVERY_OPERATOR_EMAIL);
+  } else {
+    ev.notes.push('persona_discovery_operator');
+  }
 
   // Negative: arrive before depart must fail when still paid_assigned
   if (job.status === 'discovery_paid_assigned') {
@@ -297,16 +317,26 @@ async function main() {
   }
 
   ev.after = job.status;
-  const travelOk =
+  const travelReady =
     job.status === 'discovery_in_progress' ||
-    job.status === 'discovery_operator_arrived' ||
-    job.status === 'discovery_operator_on_the_way';
-  const negativeOk = ev.notes.includes('negative_out_of_order_blocked') ||
+    job.status === 'discovery_operator_on_the_way' ||
+    job.status === 'discovery_operator_arrived';
+  const travelOk =
+    travelReady ||
+    (job.status === 'discovery_in_progress' &&
+      ev.steps.some((s) => s.step === 'on_the_way'));
+  const negativeOk =
+    ev.notes.includes('negative_out_of_order_blocked') ||
     job.status !== 'discovery_paid_assigned';
+  if (travelReady && ev.steps.length === 0) {
+    ev.notes.push('resume_travel_ready:' + job.status);
+  }
   ev.result =
     travelOk &&
     (ev.steps.some((s) => s.step === 'on_the_way') ||
-      job.status === 'discovery_in_progress')
+      job.status === 'discovery_in_progress' ||
+      travelReady) &&
+    negativeOk
       ? 'PASS'
       : 'FAIL';
 

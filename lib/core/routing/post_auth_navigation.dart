@@ -1,21 +1,84 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/user_model.dart';
+import '../../features/auth/controller/firestore_provider.dart';
 import '../auth/app_mode.dart';
 import '../payment/mock_payment_policy.dart';
 import '../super_test/super_test_gate.dart';
 import '../super_test/super_test_login_diagnostics.dart';
 import '../super_test/super_test_persona.dart';
 import '../super_test/super_test_persona_service.dart';
+import '../super_test/strict_super_test_canonical_state.dart';
 import '../workspace/canonical_workspace.dart';
 import 'post_login_route_resolver.dart';
 
 /// Resolves post-login / post-register destination with staff-first priority.
 class PostAuthNavigation {
   PostAuthNavigation._();
+
+  static StrictSuperTestPublicLoginResolution?
+  resolveStrictSuperTestPublicLogin(UserModel userModel) {
+    final persona = PostLoginRouteResolver.strictSuperTestPersona(userModel);
+    if (persona == null) {
+      return null;
+    }
+    final mode = switch (persona) {
+      SuperTestPersona.customer => AppUserMode.customer,
+      SuperTestPersona.corporateRequester => AppUserMode.corporate,
+      _ => AppUserMode.provider,
+    };
+    return StrictSuperTestPublicLoginResolution(
+      persona: persona,
+      mode: mode,
+      persistedWorkspace: CanonicalWorkspaceX.fromAppUserMode(mode),
+    );
+  }
+
+  static bool shouldAlignPublicLoginPersona({
+    required StrictSuperTestPublicLoginResolution? strictResolution,
+    required SuperTestPersona? storedPersona,
+    required SuperTestPersona resolvedPersona,
+  }) {
+    if (strictResolution != null) {
+      return false;
+    }
+    return storedPersona == null ||
+        SuperTestPersonaX.canonicalize(storedPersona) != resolvedPersona;
+  }
+
+  static bool appearsStrictSuperTestIdentity(UserModel userModel) {
+    return StrictSuperTestCanonicalState.appearsToBeStrictIdentity(userModel);
+  }
+
+  static Future<ServerAuthoritativePublicLoginDecision>
+  resolveServerAuthoritativePublicLogin({
+    required UserModel loginUserModel,
+    required Future<UserModel?> Function() readServerUser,
+  }) async {
+    UserModel? serverUser;
+    try {
+      serverUser = await readServerUser();
+    } catch (_) {
+      if (appearsStrictSuperTestIdentity(loginUserModel)) {
+        throw const ServerAuthoritativeLoginException();
+      }
+    }
+
+    if (serverUser == null && appearsStrictSuperTestIdentity(loginUserModel)) {
+      throw const ServerAuthoritativeLoginException();
+    }
+
+    final authoritativeUser = serverUser ?? loginUserModel;
+    final strictResolution = resolveStrictSuperTestPublicLogin(
+      authoritativeUser,
+    );
+    return ServerAuthoritativePublicLoginDecision(
+      userModel: authoritativeUser,
+      strictResolution: strictResolution,
+    );
+  }
 
   static Future<void> navigateAfterAuth(
     BuildContext context,
@@ -32,6 +95,18 @@ class PostAuthNavigation {
       );
     } catch (e, st) {
       debugPrint('[PostAuthNavigation] failed: $e\n$st');
+      if (e is ServerAuthoritativeLoginException) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Test hesabı bilgileri sunucudan doğrulanamadı. Lütfen kısa süre sonra tekrar deneyin.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
       SuperTestLoginDiagnostics.log(
         stage: 'post_auth_failed',
         email: FirebaseAuth.instance.currentUser?.email,
@@ -74,27 +149,48 @@ class PostAuthNavigation {
     }
 
     AppUserMode? selectedMode;
+    var routingUserModel = userModel;
 
     if (SuperTestGate.isEligibleUser(userModel)) {
-      final persona = SuperTestLoginDiagnostics.personaForPublicEntry(
-        intended:
-            intendedWorkspace ??
-            CanonicalWorkspaceX.tryParse(userModel.activeWorkspace) ??
-            CanonicalWorkspace.customer,
-        storedPersonaRaw: userModel.activeTestPersona,
+      final authoritative = await resolveServerAuthoritativePublicLogin(
+        loginUserModel: userModel,
+        readServerUser: () async {
+          final data = await ref
+              .read(firestoreServiceProvider)
+              .getUserDocMapFromServer(authUser.uid);
+          if (data == null) return null;
+          return UserModel.fromMap({...data, 'uid': authUser.uid});
+        },
       );
+      routingUserModel = authoritative.userModel;
+      final strictResolution = authoritative.strictResolution;
+      final persona =
+          strictResolution?.persona ??
+          SuperTestLoginDiagnostics.personaForPublicEntry(
+            intended:
+                intendedWorkspace ??
+                CanonicalWorkspaceX.tryParse(
+                  routingUserModel.activeWorkspace,
+                ) ??
+                CanonicalWorkspace.customer,
+            storedPersonaRaw: routingUserModel.activeTestPersona,
+          );
 
       ref.read(activeSuperTestPersonaProvider.notifier).state = persona;
       SuperTestSession.activePersona = persona;
-      selectedMode = switch (persona) {
-        SuperTestPersona.customer => AppUserMode.customer,
-        SuperTestPersona.corporateRequester => AppUserMode.corporate,
-        _ => AppUserMode.provider,
-      };
+      selectedMode =
+          strictResolution?.mode ??
+          switch (persona) {
+            SuperTestPersona.customer => AppUserMode.customer,
+            SuperTestPersona.corporateRequester => AppUserMode.corporate,
+            _ => AppUserMode.provider,
+          };
       ref.read(selectedAppModeProvider.notifier).state = selectedMode;
       ref.read(activeWorkspaceProvider.notifier).state =
           CanonicalWorkspaceX.fromAppUserMode(selectedMode);
-      if (intendedWorkspace != null) {
+      if (strictResolution != null) {
+        await WorkspaceAccess.persist(strictResolution.persistedWorkspace);
+      } else if (intendedWorkspace != null) {
         await WorkspaceAccess.persist(intendedWorkspace);
       }
 
@@ -103,15 +199,20 @@ class PostAuthNavigation {
         email: authUser.email,
         uid: authUser.uid,
         authSucceeded: true,
-        activeTestPersona: userModel.activeTestPersona,
+        activeTestPersona: routingUserModel.activeTestPersona,
         intendedWorkspace: intendedWorkspace?.storageKey,
         resolvedPersona: persona.storageValue,
         activeWorkspace: selectedMode.name,
       );
 
-      final stored = SuperTestPersonaX.tryParse(userModel.activeTestPersona);
-      final needsAlign =
-          stored == null || SuperTestPersonaX.canonicalize(stored) != persona;
+      final stored = SuperTestPersonaX.tryParse(
+        routingUserModel.activeTestPersona,
+      );
+      final needsAlign = shouldAlignPublicLoginPersona(
+        strictResolution: strictResolution,
+        storedPersona: stored,
+        resolvedPersona: persona,
+      );
       if (needsAlign) {
         // Soft align only — full switchPersona invalidates providers and races
         // AuthGate while LoginScreen is still navigating.
@@ -153,7 +254,7 @@ class PostAuthNavigation {
 
     final decision = await PostLoginRouteResolver.resolvePostLoginRoute(
       authUser,
-      userModel: userModel,
+      userModel: routingUserModel,
       selectedMode: selectedMode,
     );
     decision.logDebug(source: 'PostAuthNavigation');
@@ -171,4 +272,32 @@ class PostAuthNavigation {
     }
     await PostLoginRouteResolver.navigateToDecision(context, decision);
   }
+}
+
+class StrictSuperTestPublicLoginResolution {
+  const StrictSuperTestPublicLoginResolution({
+    required this.persona,
+    required this.mode,
+    required this.persistedWorkspace,
+  });
+
+  final SuperTestPersona persona;
+  final AppUserMode mode;
+  final CanonicalWorkspace persistedWorkspace;
+}
+
+class ServerAuthoritativePublicLoginDecision {
+  const ServerAuthoritativePublicLoginDecision({
+    required this.userModel,
+    required this.strictResolution,
+  });
+
+  final UserModel userModel;
+  final StrictSuperTestPublicLoginResolution? strictResolution;
+
+  bool get permitsPersonaAlignment => strictResolution == null;
+}
+
+class ServerAuthoritativeLoginException implements Exception {
+  const ServerAuthoritativeLoginException();
 }

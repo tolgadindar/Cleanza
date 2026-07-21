@@ -336,6 +336,7 @@ exports.generateLegalDocumentInstance = (0, https_1.onCall)({ region: 'us-centra
             projectId: instance.projectId,
             workPackageId: instance.workPackageId,
             offerId: instance.offerId,
+            teamOfferId: instance.teamOfferId ?? instance.offerId,
             teamId: instance.teamId,
             categoryId: instance.categoryId,
             serviceId: instance.serviceId,

@@ -1,0 +1,93 @@
+{
+  "scenario": "phase11_actual_ui_live4_managed_chrome",
+  "testRunId": "dEPGjH1gKSwc1hQBX9t5",
+  "parentJobId": "iMW1fO215y4TcmoTNVd7",
+  "teamProjectId": "DGLMmYhaS8OfN2EKkuN1",
+  "packageId": "sZbgW806MH5IERucMiuO",
+  "teamOfferId": "tpo_dc16dbca3a20320c",
+  "milestoneId": "h8t0zaKa6yZABPFFcKi7",
+  "workPackageId": "dVmQ1utWE4SsEUQ77TTP",
+  "assignmentId": "gyLF3jW4E4YyJqFT5eJe",
+  "finalDeliveryId": "fd_team_DGLMmYhaS8OfN2EKkuN1_h8t0zaKa6yZABPFFcKi7",
+  "activeMemberId": "ClIpZQqbz5UtqeTlVz0pB8trhLw1",
+  "activeMemberEmail": "phase11.live4.depgjh1gkswc1hqbx9t5@cleanza.com.tr",
+  "flutterManagedChrome": true,
+  "singleChromeWindow": true,
+  "freshRunScopedMember": true,
+  "memberApproved": true,
+  "memberOnboardingComplete": true,
+  "memberRenderedWorkspace": "PASS",
+  "correctionRequest": {
+    "pass": true,
+    "reason": "Eksik köşe temizliği",
+    "requestedBy": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "requestedAt": "2026-07-21T16:47:09.526Z"
+  },
+  "teamProviderResponse": {
+    "pass": true,
+    "memberId": "ClIpZQqbz5UtqeTlVz0pB8trhLw1",
+    "assignmentStatus": "completed",
+    "resubmittedAt": "2026-07-21T16:59:34.707Z"
+  },
+  "leaderQualityAcceptance": {
+    "pass": true,
+    "leaderApprovedAt": "2026-07-21T17:04:33.724Z",
+    "requiredChecksPassed": 2,
+    "customerVerbalApprovalConfirmed": true
+  },
+  "customerQualityAcceptance": {
+    "pass": true,
+    "milestoneStatus": "released",
+    "approvedAt": "2026-07-21T17:07:09.837Z",
+    "paymentReleaseStatus": "mock_released"
+  },
+  "refreshProtection": "PASS",
+  "browserBackProtection": "PASS",
+  "retryProtection": {
+    "pass": true,
+    "approvalControlAfterReleaseCount": 0
+  },
+  "duplicateCriticalRecords": {
+    "pass": true,
+    "assignmentCount": 1,
+    "beforeEvidenceCount": 1,
+    "afterEvidenceCount": 1,
+    "finalDeliveryCount": 1,
+    "evidenceIds": [
+      "G0fFgElMZnIGJEgxP8Qb",
+      "tdy8Magkls0av7dF46uB"
+    ]
+  },
+  "closureState": {
+    "pass": true,
+    "workPackageStatus": "completed",
+    "milestoneStatus": "released",
+    "finalDeliveryPresent": true
+  },
+  "postClosureAddressDenial": {
+    "pass": true,
+    "addressLocked": true,
+    "fullAddressHidden": true,
+    "operationalAddressRevoked": true,
+    "addressViewerUids": []
+  },
+  "runtimeErrorsAfterFix": [],
+  "screenshots": [
+    "live4-new-03-member-workspace.png",
+    "live4-new-06-member-accepted.png",
+    "live4-new-07-member-started.png",
+    "live4-new-08-member-submitted.png",
+    "live4-new-09-correction-requested.png",
+    "live4-new-10-correction-resubmitted.png",
+    "live4-new-11-quality-ready.png",
+    "live4-new-12-leader-approved.png",
+    "live4-new-14-customer-otp-ready.png",
+    "live4-new-15-customer-approved.png",
+    "live4-new-18-final-customer-state.png"
+  ],
+  "readOnlyBackendEvidence": "live4-final-readonly.json",
+  "productionDataAffected": false,
+  "paymentProviderCalled": false,
+  "callableEvidenceSubstituted": false,
+  "pass": true
+}

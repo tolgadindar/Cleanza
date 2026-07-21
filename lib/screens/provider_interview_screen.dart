@@ -18,15 +18,28 @@ import '../core/routing/app_mode_navigation.dart';
 import '../core/auth/auth_session_service.dart';
 import '../core/routing/staff_routing.dart';
 
+@visibleForTesting
+class ProviderInterviewListTileSurface extends StatelessWidget {
+  const ProviderInterviewListTileSurface({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Material(color: Colors.transparent, child: child);
+}
+
 class ProviderInterviewScreen extends ConsumerStatefulWidget {
   final UserModel user;
   const ProviderInterviewScreen({super.key, required this.user});
 
   @override
-  ConsumerState<ProviderInterviewScreen> createState() => _ProviderInterviewScreenState();
+  ConsumerState<ProviderInterviewScreen> createState() =>
+      _ProviderInterviewScreenState();
 }
 
-class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScreen> {
+class _ProviderInterviewScreenState
+    extends ConsumerState<ProviderInterviewScreen> {
   static const int _maxCategories = 3;
   static const int _minBioLength = 30;
   static const int _maxDistricts = 5;
@@ -75,8 +88,10 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
   final List<String> _additionalCategories = [];
   final TextEditingController _experienceController = TextEditingController();
   final TextEditingController _bioController = TextEditingController();
-  final TextEditingController _referenceNameController = TextEditingController();
-  final TextEditingController _referencePhoneController = TextEditingController();
+  final TextEditingController _referenceNameController =
+      TextEditingController();
+  final TextEditingController _referencePhoneController =
+      TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
 
   bool _hasQualificationDoc = false;
@@ -153,17 +168,22 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
     _ackDocumentCheck = verification['documentCheckRequired'] == true;
     _ackReferenceCheck = verification['referenceCheckRequired'] == true;
 
-    _serviceCity = TurkishCities.normalizeCity(user.serviceCity) ?? _defaultCity;
+    _serviceCity =
+        TurkishCities.normalizeCity(user.serviceCity) ?? _defaultCity;
     if (user.serviceDistricts != null && user.serviceDistricts!.isNotEmpty) {
       final validDistricts = TurkishCities.districtsForCity(_serviceCity);
       for (final district in user.serviceDistricts!.take(_maxDistricts)) {
-        final normalized = TurkishCities.normalizeDistrict(_serviceCity, district);
+        final normalized = TurkishCities.normalizeDistrict(
+          _serviceCity,
+          district,
+        );
         if (normalized != null && validDistricts.contains(normalized)) {
           _selectedDistricts.add(normalized);
         }
       }
     }
-    if (user.serviceNeighborhoods != null && user.serviceNeighborhoods!.isNotEmpty) {
+    if (user.serviceNeighborhoods != null &&
+        user.serviceNeighborhoods!.isNotEmpty) {
       _neighborhoodController.text = user.serviceNeighborhoods!.join(', ');
     }
     _acceptsEmergencyJobs = user.acceptsEmergencyJobs ?? false;
@@ -183,7 +203,9 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
     super.dispose();
   }
 
-  List<Map<String, dynamic>> _effectiveServiceTypes(List<Map<String, dynamic>> serviceTypes) {
+  List<Map<String, dynamic>> _effectiveServiceTypes(
+    List<Map<String, dynamic>> serviceTypes,
+  ) {
     if (serviceTypes.isNotEmpty) return serviceTypes;
     return _categories.map((name) => {'name': name}).toList();
   }
@@ -211,12 +233,17 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
         actions: [
           IconButton(
             tooltip: 'Müşteri modu',
-            onPressed: () => AppModeNavigation.openCustomerMode(context, ref, user: widget.user),
+            onPressed: () => AppModeNavigation.openCustomerMode(
+              context,
+              ref,
+              user: widget.user,
+            ),
             icon: const Icon(Icons.home_outlined),
           ),
           IconButton(
             tooltip: 'Çıkış Yap',
-            onPressed: () => AuthSessionService.confirmSignOut(context: context, ref: ref),
+            onPressed: () =>
+                AuthSessionService.confirmSignOut(context: context, ref: ref),
             icon: const Icon(Icons.logout),
           ),
         ],
@@ -303,7 +330,9 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
                   height: 4.h,
                   margin: EdgeInsets.only(right: index < 4 ? 6.w : 0),
                   decoration: BoxDecoration(
-                    color: active ? AppTheme.accentMustard : AppTheme.secondaryGrey.withOpacity(0.35),
+                    color: active
+                        ? AppTheme.accentMustard
+                        : AppTheme.secondaryGrey.withOpacity(0.35),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -327,7 +356,11 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.verified_user_outlined, color: AppTheme.accentMustard, size: 22.sp),
+          Icon(
+            Icons.verified_user_outlined,
+            color: AppTheme.accentMustard,
+            size: 22.sp,
+          ),
           SizedBox(width: 10.w),
           Expanded(
             child: Text(
@@ -344,7 +377,11 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
     );
   }
 
-  Widget _buildStep1Categories(ColorScheme colorScheme, List<String> categories, String? loadError) {
+  Widget _buildStep1Categories(
+    ColorScheme colorScheme,
+    List<String> categories,
+    String? loadError,
+  ) {
     return SingleChildScrollView(
       padding: EdgeInsets.all(20.w),
       child: Column(
@@ -368,11 +405,17 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             decoration: BoxDecoration(
               color: AppTheme.surfaceOlive,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppTheme.accentMustard.withOpacity(0.5)),
+              border: Border.all(
+                color: AppTheme.accentMustard.withOpacity(0.5),
+              ),
             ),
             child: Row(
               children: [
-                Icon(Icons.category_outlined, color: AppTheme.accentMustard, size: 20.sp),
+                Icon(
+                  Icons.category_outlined,
+                  color: AppTheme.accentMustard,
+                  size: 20.sp,
+                ),
                 SizedBox(width: 8.w),
                 Text(
                   '$_selectedCount/$_maxCategories uzmanlık seçildi',
@@ -397,7 +440,11 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
               ),
               child: Text(
                 _categoryLimitWarning!,
-                style: TextStyle(color: Colors.red.shade200, fontSize: 13.sp, height: 1.4),
+                style: TextStyle(
+                  color: Colors.red.shade200,
+                  fontSize: 13.sp,
+                  height: 1.4,
+                ),
               ),
             ),
           ],
@@ -412,8 +459,13 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
           ),
           SizedBox(height: 8.h),
           DropdownButtonFormField<String>(
-            value: categories.contains(_primaryCategory) ? _primaryCategory : null,
-            decoration: _inputDecoration(colorScheme, label: 'Ana uzmanlık alanını seç *'),
+            value: categories.contains(_primaryCategory)
+                ? _primaryCategory
+                : null,
+            decoration: _inputDecoration(
+              colorScheme,
+              label: 'Ana uzmanlık alanını seç *',
+            ),
             items: categories
                 .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                 .toList(),
@@ -439,7 +491,10 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
           SizedBox(height: 4.h),
           Text(
             'Ana uzmanlığa ek en fazla 2 alan seçebilirsin.',
-            style: TextStyle(color: colorScheme.onSurface.withOpacity(0.7), fontSize: 13.sp),
+            style: TextStyle(
+              color: colorScheme.onSurface.withOpacity(0.7),
+              fontSize: 13.sp,
+            ),
           ),
           SizedBox(height: 12.h),
           Wrap(
@@ -452,13 +507,17 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
               return ChoiceChip(
                 label: Text(cat),
                 selected: selected,
-                onSelected: atLimit ? null : (val) => _toggleAdditionalCategory(cat, val),
+                onSelected: atLimit
+                    ? null
+                    : (val) => _toggleAdditionalCategory(cat, val),
                 selectedColor: AppTheme.accentMustard,
                 disabledColor: AppTheme.surfaceOlive.withOpacity(0.6),
                 labelStyle: TextStyle(
                   color: atLimit
                       ? AppTheme.secondaryGrey
-                      : (selected ? AppTheme.backgroundOlive : AppTheme.textCream),
+                      : (selected
+                            ? AppTheme.backgroundOlive
+                            : AppTheme.textCream),
                   fontWeight: FontWeight.w600,
                 ),
                 backgroundColor: AppTheme.surfaceOlive,
@@ -511,7 +570,10 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
           SizedBox(height: 8.h),
           Text(
             'Profesyonel geçmişini net ve güven verici şekilde paylaş.',
-            style: TextStyle(color: colorScheme.onSurface.withOpacity(0.75), fontSize: 13.sp),
+            style: TextStyle(
+              color: colorScheme.onSurface.withOpacity(0.75),
+              fontSize: 13.sp,
+            ),
           ),
           SizedBox(height: 20.h),
           TextField(
@@ -519,7 +581,11 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             style: TextStyle(color: colorScheme.onSurface),
-            decoration: _inputDecoration(colorScheme, label: 'Deneyim yılı *', hint: 'Örn: 8'),
+            decoration: _inputDecoration(
+              colorScheme,
+              label: 'Deneyim yılı *',
+              hint: 'Örn: 8',
+            ),
           ),
           SizedBox(height: 16.h),
           TextField(
@@ -551,7 +617,8 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             decoration: _inputDecoration(
               colorScheme,
               label: 'Kısa profesyonel tanıtım *',
-              hint: 'Uzmanlık alanın, çalışma tarzın ve deneyiminden bahset (en az 30 karakter).',
+              hint:
+                  'Uzmanlık alanın, çalışma tarzın ve deneyiminden bahset (en az 30 karakter).',
             ),
           ),
           SizedBox(height: 6.h),
@@ -586,7 +653,10 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
           SizedBox(height: 8.h),
           Text(
             'Belge yükleme altyapısı hazırlanıyor. Şimdilik belgelerin elinde olduğunu onaylaman yeterli.',
-            style: TextStyle(color: colorScheme.onSurface.withOpacity(0.75), fontSize: 13.sp),
+            style: TextStyle(
+              color: colorScheme.onSurface.withOpacity(0.75),
+              fontSize: 13.sp,
+            ),
           ),
           SizedBox(height: 12.h),
           _buildDocCheckbox(
@@ -631,7 +701,10 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
           SizedBox(height: 8.h),
           Text(
             'Opsiyonel — ek güven için referans bilgisi paylaşabilirsin.',
-            style: TextStyle(color: colorScheme.onSurface.withOpacity(0.75), fontSize: 13.sp),
+            style: TextStyle(
+              color: colorScheme.onSurface.withOpacity(0.75),
+              fontSize: 13.sp,
+            ),
           ),
           SizedBox(height: 12.h),
           _buildDocCheckbox(
@@ -650,13 +723,17 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             helperText:
                 'Esnaf odası, sanatkârlar odası veya bağlı olduğun meslek odasından alınan kayıt belgesi kullanılabilir.',
             value: _hasChamberRegistration,
-            onChanged: (v) => setState(() => _hasChamberRegistration = v ?? false),
+            onChanged: (v) =>
+                setState(() => _hasChamberRegistration = v ?? false),
           ),
           SizedBox(height: 12.h),
           TextField(
             controller: _referenceNameController,
             style: TextStyle(color: colorScheme.onSurface),
-            decoration: _inputDecoration(colorScheme, label: 'Referans kişi adı (opsiyonel)'),
+            decoration: _inputDecoration(
+              colorScheme,
+              label: 'Referans kişi adı (opsiyonel)',
+            ),
           ),
           _buildFieldHelper(
             colorScheme,
@@ -667,7 +744,10 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             controller: _referencePhoneController,
             keyboardType: TextInputType.phone,
             style: TextStyle(color: colorScheme.onSurface),
-            decoration: _inputDecoration(colorScheme, label: 'Referans kişi telefon numarası (opsiyonel)'),
+            decoration: _inputDecoration(
+              colorScheme,
+              label: 'Referans kişi telefon numarası (opsiyonel)',
+            ),
           ),
           _buildFieldHelper(
             colorScheme,
@@ -694,11 +774,17 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             decoration: BoxDecoration(
               color: AppTheme.surfaceOlive,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppTheme.accentMustard.withOpacity(0.5)),
+              border: Border.all(
+                color: AppTheme.accentMustard.withOpacity(0.5),
+              ),
             ),
             child: Row(
               children: [
-                Icon(Icons.map_outlined, color: AppTheme.accentMustard, size: 20.sp),
+                Icon(
+                  Icons.map_outlined,
+                  color: AppTheme.accentMustard,
+                  size: 20.sp,
+                ),
                 SizedBox(width: 8.w),
                 Text(
                   '${_selectedDistricts.length}/$_maxDistricts ilçe seçildi',
@@ -723,7 +809,11 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
               ),
               child: Text(
                 _districtLimitWarning!,
-                style: TextStyle(color: Colors.red.shade200, fontSize: 13.sp, height: 1.4),
+                style: TextStyle(
+                  color: Colors.red.shade200,
+                  fontSize: 13.sp,
+                  height: 1.4,
+                ),
               ),
             ),
           ],
@@ -748,8 +838,12 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
               if (val == null) return;
               setState(() {
                 _serviceCity = val;
-                final validDistricts = TurkishCities.districtsForCity(val).toSet();
-                _selectedDistricts.removeWhere((d) => !validDistricts.contains(d));
+                final validDistricts = TurkishCities.districtsForCity(
+                  val,
+                ).toSet();
+                _selectedDistricts.removeWhere(
+                  (d) => !validDistricts.contains(d),
+                );
               });
             },
           ),
@@ -765,7 +859,10 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
           SizedBox(height: 4.h),
           Text(
             'Hizmet verebileceğin en fazla 5 ilçeyi seç. En az 1 ilçe zorunludur.',
-            style: TextStyle(color: colorScheme.onSurface.withOpacity(0.75), fontSize: 13.sp),
+            style: TextStyle(
+              color: colorScheme.onSurface.withOpacity(0.75),
+              fontSize: 13.sp,
+            ),
           ),
           SizedBox(height: 12.h),
           Wrap(
@@ -773,17 +870,22 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             runSpacing: 10,
             children: _izmirDistricts.map((district) {
               final selected = _selectedDistricts.contains(district);
-              final atLimit = _selectedDistricts.length >= _maxDistricts && !selected;
+              final atLimit =
+                  _selectedDistricts.length >= _maxDistricts && !selected;
               return ChoiceChip(
                 label: Text(district),
                 selected: selected,
-                onSelected: atLimit ? null : (val) => _toggleDistrict(district, val),
+                onSelected: atLimit
+                    ? null
+                    : (val) => _toggleDistrict(district, val),
                 selectedColor: AppTheme.accentMustard,
                 disabledColor: AppTheme.surfaceOlive.withOpacity(0.6),
                 labelStyle: TextStyle(
                   color: atLimit
                       ? AppTheme.secondaryGrey
-                      : (selected ? AppTheme.backgroundOlive : AppTheme.textCream),
+                      : (selected
+                            ? AppTheme.backgroundOlive
+                            : AppTheme.textCream),
                   fontWeight: FontWeight.w600,
                 ),
                 backgroundColor: AppTheme.surfaceOlive,
@@ -892,30 +994,39 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
     return Container(
       margin: EdgeInsets.only(bottom: 8.h),
       decoration: BoxDecoration(
-        color: value ? AppTheme.accentMustard.withOpacity(0.08) : AppTheme.surfaceOlive,
+        color: value
+            ? AppTheme.accentMustard.withOpacity(0.08)
+            : AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: value ? AppTheme.accentMustard.withOpacity(0.45) : AppTheme.secondaryGrey.withOpacity(0.3),
+          color: value
+              ? AppTheme.accentMustard.withOpacity(0.45)
+              : AppTheme.secondaryGrey.withOpacity(0.3),
         ),
       ),
-      child: SwitchListTile(
-        value: value,
-        onChanged: onChanged,
-        activeThumbColor: AppTheme.backgroundOlive,
-        activeTrackColor: AppTheme.accentMustard,
-        title: Text(
-          title,
-          style: TextStyle(
-            color: colorScheme.onSurface,
-            fontWeight: FontWeight.w600,
-            fontSize: 14.sp,
+      child: ProviderInterviewListTileSurface(
+        child: SwitchListTile(
+          value: value,
+          onChanged: onChanged,
+          activeThumbColor: AppTheme.backgroundOlive,
+          activeTrackColor: AppTheme.accentMustard,
+          title: Text(
+            title,
+            style: TextStyle(
+              color: colorScheme.onSurface,
+              fontWeight: FontWeight.w600,
+              fontSize: 14.sp,
+            ),
           ),
+          subtitle: Text(
+            subtitle,
+            style: TextStyle(
+              color: colorScheme.onSurface.withOpacity(0.65),
+              fontSize: 12.sp,
+            ),
+          ),
+          contentPadding: EdgeInsets.symmetric(horizontal: 12.w),
         ),
-        subtitle: Text(
-          subtitle,
-          style: TextStyle(color: colorScheme.onSurface.withOpacity(0.65), fontSize: 12.sp),
-        ),
-        contentPadding: EdgeInsets.symmetric(horizontal: 12.w),
       ),
     );
   }
@@ -937,7 +1048,10 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
           SizedBox(height: 8.h),
           Text(
             'Başvurun Cleanza yetkilisi tarafından incelenecektir. Aşağıdaki kontroller zorunludur.',
-            style: TextStyle(color: colorScheme.onSurface.withOpacity(0.75), fontSize: 13.sp),
+            style: TextStyle(
+              color: colorScheme.onSurface.withOpacity(0.75),
+              fontSize: 13.sp,
+            ),
           ),
           SizedBox(height: 16.h),
           _buildDocCheckbox(
@@ -945,7 +1059,8 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             title: 'Yetkili görüşmesi zorunlu',
             subtitle: 'Onay sürecinde Cleanza yetkilisi seninle görüşecek',
             value: _ackOfficialInterview,
-            onChanged: (v) => setState(() => _ackOfficialInterview = v ?? false),
+            onChanged: (v) =>
+                setState(() => _ackOfficialInterview = v ?? false),
           ),
           _buildDocCheckbox(
             colorScheme,
@@ -985,18 +1100,42 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Başvuru özeti', style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.bold)),
+          Text(
+            'Başvuru özeti',
+            style: TextStyle(
+              color: AppTheme.accentMustard,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           SizedBox(height: 10.h),
           _summaryRow('Ana uzmanlık', _primaryCategory ?? '—'),
-          _summaryRow('Ek uzmanlıklar', _additionalCategories.isEmpty ? '—' : _additionalCategories.join(', ')),
-          _summaryRow('Deneyim', _experienceController.text.trim().isEmpty ? '—' : '${_experienceController.text.trim()} yıl'),
+          _summaryRow(
+            'Ek uzmanlıklar',
+            _additionalCategories.isEmpty
+                ? '—'
+                : _additionalCategories.join(', '),
+          ),
+          _summaryRow(
+            'Deneyim',
+            _experienceController.text.trim().isEmpty
+                ? '—'
+                : '${_experienceController.text.trim()} yıl',
+          ),
           _summaryRow('Hizmet ili', _serviceCity),
-          _summaryRow('Hizmet ilçeleri', _selectedDistricts.isEmpty ? '—' : _selectedDistricts.join(', ')),
+          _summaryRow(
+            'Hizmet ilçeleri',
+            _selectedDistricts.isEmpty ? '—' : _selectedDistricts.join(', '),
+          ),
           _summaryRow(
             'Mahalle / bölge',
-            _parsedNeighborhoods().isEmpty ? '—' : _parsedNeighborhoods().join(', '),
+            _parsedNeighborhoods().isEmpty
+                ? '—'
+                : _parsedNeighborhoods().join(', '),
           ),
-          _summaryRow('Zorunlu belgeler', _requiredDocsComplete ? 'Tamamlandı' : 'Eksik'),
+          _summaryRow(
+            'Zorunlu belgeler',
+            _requiredDocsComplete ? 'Tamamlandı' : 'Eksik',
+          ),
         ],
       ),
     );
@@ -1010,10 +1149,20 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
         children: [
           SizedBox(
             width: 120.w,
-            child: Text(label, style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 13.sp)),
+            child: Text(
+              label,
+              style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 13.sp),
+            ),
           ),
           Expanded(
-            child: Text(value, style: TextStyle(color: AppTheme.textCream, fontSize: 13.sp, fontWeight: FontWeight.w600)),
+            child: Text(
+              value,
+              style: TextStyle(
+                color: AppTheme.textCream,
+                fontSize: 13.sp,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),
@@ -1023,7 +1172,11 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
   bool get _requiredDocsComplete =>
       _hasQualificationDoc && _hasIdentityDoc && _hasPortfolioPhotos;
 
-  Widget _buildFieldHelper(ColorScheme colorScheme, String text, {bool isRequired = false}) {
+  Widget _buildFieldHelper(
+    ColorScheme colorScheme,
+    String text, {
+    bool isRequired = false,
+  }) {
     return Padding(
       padding: EdgeInsets.only(left: 4.w, top: 6.h, bottom: 2.h),
       child: Text(
@@ -1049,8 +1202,12 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
     bool isRequired = false,
   }) {
     final borderColor = isRequired
-        ? (value ? AppTheme.accentMustard.withOpacity(0.55) : AppTheme.accentMustard.withOpacity(0.28))
-        : (value ? AppTheme.accentMustard.withOpacity(0.55) : AppTheme.secondaryGrey.withOpacity(0.3));
+        ? (value
+              ? AppTheme.accentMustard.withOpacity(0.55)
+              : AppTheme.accentMustard.withOpacity(0.28))
+        : (value
+              ? AppTheme.accentMustard.withOpacity(0.55)
+              : AppTheme.secondaryGrey.withOpacity(0.3));
 
     return Container(
       margin: EdgeInsets.only(bottom: isRequired ? 12.h : 10.h),
@@ -1059,51 +1216,58 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
             ? AppTheme.accentMustard.withOpacity(isRequired ? 0.1 : 0.08)
             : AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: borderColor,
-          width: isRequired ? 1.2 : 1,
-        ),
+        border: Border.all(color: borderColor, width: isRequired ? 1.2 : 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CheckboxListTile(
-            value: value,
-            onChanged: onChanged,
-            activeColor: AppTheme.accentMustard,
-            checkColor: AppTheme.backgroundOlive,
-            title: Text(
-              title,
-              style: TextStyle(
-                color: colorScheme.onSurface,
-                fontWeight: isRequired ? FontWeight.w700 : FontWeight.w600,
-                fontSize: 14.sp,
+          ProviderInterviewListTileSurface(
+            child: CheckboxListTile(
+              value: value,
+              onChanged: onChanged,
+              activeColor: AppTheme.accentMustard,
+              checkColor: AppTheme.backgroundOlive,
+              title: Text(
+                title,
+                style: TextStyle(
+                  color: colorScheme.onSurface,
+                  fontWeight: isRequired ? FontWeight.w700 : FontWeight.w600,
+                  fontSize: 14.sp,
+                ),
               ),
-            ),
-            subtitle: Text(
-              subtitle,
-              style: TextStyle(
-                color: isRequired
-                    ? AppTheme.accentMustard.withOpacity(0.85)
-                    : colorScheme.onSurface.withOpacity(0.65),
-                fontSize: 12.sp,
-                fontWeight: isRequired ? FontWeight.w600 : FontWeight.normal,
+              subtitle: Text(
+                subtitle,
+                style: TextStyle(
+                  color: isRequired
+                      ? AppTheme.accentMustard.withOpacity(0.85)
+                      : colorScheme.onSurface.withOpacity(0.65),
+                  fontSize: 12.sp,
+                  fontWeight: isRequired ? FontWeight.w600 : FontWeight.normal,
+                ),
               ),
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: EdgeInsets.symmetric(horizontal: 8.w),
             ),
-            controlAffinity: ListTileControlAffinity.leading,
-            contentPadding: EdgeInsets.symmetric(horizontal: 8.w),
           ),
           if (helperText != null)
             Padding(
               padding: EdgeInsets.fromLTRB(52.w, 0, 14.w, 12.h),
-              child: _buildFieldHelper(colorScheme, helperText, isRequired: isRequired),
+              child: _buildFieldHelper(
+                colorScheme,
+                helperText,
+                isRequired: isRequired,
+              ),
             ),
         ],
       ),
     );
   }
 
-  InputDecoration _inputDecoration(ColorScheme colorScheme, {required String label, String? hint}) {
+  InputDecoration _inputDecoration(
+    ColorScheme colorScheme, {
+    required String label,
+    String? hint,
+  }) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
@@ -1128,7 +1292,9 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
       padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 20.h),
       decoration: BoxDecoration(
         color: AppTheme.surfaceOlive,
-        border: Border(top: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.25))),
+        border: Border(
+          top: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.25)),
+        ),
       ),
       child: Row(
         children: [
@@ -1138,9 +1304,13 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
                 onPressed: _isSaving ? null : _goBack,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppTheme.textCream,
-                  side: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.5)),
+                  side: BorderSide(
+                    color: AppTheme.secondaryGrey.withOpacity(0.5),
+                  ),
                   padding: EdgeInsets.symmetric(vertical: 14.h),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: const Text('Geri'),
               ),
@@ -1149,12 +1319,16 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
           Expanded(
             flex: _currentStep == 0 ? 1 : 2,
             child: ElevatedButton(
-              onPressed: _isSaving ? null : (_currentStep == 4 ? _saveSurvey : _goNext),
+              onPressed: _isSaving
+                  ? null
+                  : (_currentStep == 4 ? _saveSurvey : _goNext),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.accentMustard,
                 foregroundColor: AppTheme.backgroundOlive,
                 padding: EdgeInsets.symmetric(vertical: 14.h),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               child: _isSaving
                   ? SizedBox(
@@ -1162,11 +1336,15 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
                       width: 20.w,
                       child: const CircularProgressIndicator(
                         strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(AppTheme.textCream),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppTheme.textCream,
+                        ),
                       ),
                     )
                   : Text(
-                      _currentStep == 4 ? 'Başvuruyu Ön İncelemeye Gönder' : 'Devam Et',
+                      _currentStep == 4
+                          ? 'Başvuruyu Ön İncelemeye Gönder'
+                          : 'Devam Et',
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
@@ -1179,7 +1357,10 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
 
   void _goBack() {
     if (_currentStep <= 0) return;
-    _pageController.previousPage(duration: const Duration(milliseconds: 280), curve: Curves.easeInOut);
+    _pageController.previousPage(
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeInOut,
+    );
   }
 
   void _goNext() {
@@ -1188,7 +1369,10 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
       showThemedSnackBar(context, error, type: FeedbackType.error);
       return;
     }
-    _pageController.nextPage(duration: const Duration(milliseconds: 280), curve: Curves.easeInOut);
+    _pageController.nextPage(
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeInOut,
+    );
   }
 
   String? _validateStep(int step) {
@@ -1205,7 +1389,9 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
         }
         return null;
       case 1:
-        final phoneError = TrustValidation.validateTurkishPhone(_phoneController.text.trim());
+        final phoneError = TrustValidation.validateTurkishPhone(
+          _phoneController.text.trim(),
+        );
         if (phoneError != null) return phoneError;
         final expText = _experienceController.text.trim();
         if (expText.isEmpty) {
@@ -1315,18 +1501,28 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
       };
 
       final neighborhoods = _parsedNeighborhoods();
-      final serviceAreas = _selectedDistricts.map((d) => '$_serviceCity/$d').toList();
-      final refreshedUser = ref.read(currentUserModelProvider).valueOrNull ?? widget.user;
-      final normalizedPhone = TrustValidation.normalizeTurkishPhone(_phoneController.text.trim());
-      final storedPhone = TrustValidation.normalizeTurkishPhone(refreshedUser.phoneNumber);
-      final phoneChanged = normalizedPhone != null &&
+      final serviceAreas = _selectedDistricts
+          .map((d) => '$_serviceCity/$d')
+          .toList();
+      final refreshedUser =
+          ref.read(currentUserModelProvider).valueOrNull ?? widget.user;
+      final normalizedPhone = TrustValidation.normalizeTurkishPhone(
+        _phoneController.text.trim(),
+      );
+      final storedPhone = TrustValidation.normalizeTurkishPhone(
+        refreshedUser.phoneNumber,
+      );
+      final phoneChanged =
+          normalizedPhone != null &&
           storedPhone != null &&
           normalizedPhone != storedPhone;
 
       final updated = widget.user.copyWith(
         phoneNumber: normalizedPhone ?? refreshedUser.phoneNumber,
         phoneVerified: phoneChanged ? false : true,
-        phoneVerifiedAt: phoneChanged ? null : (refreshedUser.phoneVerifiedAt ?? DateTime.now()),
+        phoneVerifiedAt: phoneChanged
+            ? null
+            : (refreshedUser.phoneVerifiedAt ?? DateTime.now()),
         serviceCategories: selectedCategories,
         profession: _primaryCategory,
         primaryCategory: _primaryCategory,
@@ -1357,30 +1553,30 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
 
       await firestore.updateUser(updated);
 
-      await FirebaseFirestore.instance.collection('users').doc(widget.user.uid).set(
-        {
-          'selectedCategories': selectedCategories,
-          'serviceCity': _serviceCity,
-          'serviceDistricts': _selectedDistricts,
-          'serviceNeighborhoods': neighborhoods,
-          'serviceAreas': serviceAreas,
-          'acceptsEmergencyJobs': _acceptsEmergencyJobs,
-          'acceptsDiscoveryJobs': _acceptsDiscoveryJobs,
-          'acceptsScheduledJobs': _acceptsScheduledJobs,
-          'roles': FieldValue.arrayUnion(['provider']),
-          'isProvider': true,
-          'isProviderApproved': false,
-          'providerStatus': 'pending_review',
-          'providerTier': ProviderTier.applicant,
-          'canBid': false,
-          'canDoDiscovery': false,
-          'canReceiveEmergencyJobs': false,
-          'canReceiveScheduledJobs': false,
-          'documentsRequired': true,
-          'interviewCompleted': true,
-        },
-        SetOptions(merge: true),
-      );
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.user.uid)
+          .set({
+            'selectedCategories': selectedCategories,
+            'serviceCity': _serviceCity,
+            'serviceDistricts': _selectedDistricts,
+            'serviceNeighborhoods': neighborhoods,
+            'serviceAreas': serviceAreas,
+            'acceptsEmergencyJobs': _acceptsEmergencyJobs,
+            'acceptsDiscoveryJobs': _acceptsDiscoveryJobs,
+            'acceptsScheduledJobs': _acceptsScheduledJobs,
+            'roles': FieldValue.arrayUnion(['provider']),
+            'isProvider': true,
+            'isProviderApproved': false,
+            'providerStatus': 'pending_review',
+            'providerTier': ProviderTier.applicant,
+            'canBid': false,
+            'canDoDiscovery': false,
+            'canReceiveEmergencyJobs': false,
+            'canReceiveScheduledJobs': false,
+            'documentsRequired': true,
+            'interviewCompleted': true,
+          }, SetOptions(merge: true));
 
       if (mounted) {
         showThemedSnackBar(
@@ -1396,7 +1592,11 @@ class _ProviderInterviewScreenState extends ConsumerState<ProviderInterviewScree
       }
     } catch (e) {
       if (mounted) {
-        showThemedSnackBar(context, 'Başvuru kaydedilemedi: $e', type: FeedbackType.error);
+        showThemedSnackBar(
+          context,
+          'Başvuru kaydedilemedi: $e',
+          type: FeedbackType.error,
+        );
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);

@@ -2455,6 +2455,21 @@ class FirestoreService {
     }
   }
 
+  /// Server-authoritative user read for security-sensitive login decisions.
+  /// Never falls back to the local cache.
+  Future<Map<String, dynamic>?> getUserDocMapFromServer(String uid) async {
+    try {
+      final doc = await _firestore
+          .collection('users')
+          .doc(uid)
+          .get(const GetOptions(source: Source.server));
+      if (!doc.exists) return null;
+      return doc.data();
+    } catch (e) {
+      throw Exception('Sunucu kullanıcı bilgisi okunamadı: $e');
+    }
+  }
+
   Future<Map<String, dynamic>?> getProviderDocMap(String uid) async {
     try {
       final doc = await _firestore.collection('providers').doc(uid).get();

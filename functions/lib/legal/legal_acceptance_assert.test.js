@@ -57,4 +57,24 @@ const legal_acceptance_assert_1 = require("./legal_acceptance_assert");
         const ok = legal_acceptance_assert_1.__assertLegalTestHelpers.scopeMatches({ documentType: 'payment_terms', projectId: 'job_other' }, { jobId: 'job_1' });
         strict_1.default.equal(ok, false);
     });
+    (0, node_test_1.it)('scopeMatches maps teamOfferId to offerId on acceptance', () => {
+        const { scopeMatches } = legal_acceptance_assert_1.__assertLegalTestHelpers;
+        strict_1.default.equal(scopeMatches({ documentType: 'team_project_agreement', offerId: 'tpo_abc' }, { teamOfferId: 'tpo_abc', jobId: 'job_1' }), true);
+        strict_1.default.equal(scopeMatches({ documentType: 'team_project_agreement', offerId: 'tpo_old' }, { teamOfferId: 'tpo_new', jobId: 'job_1' }), false);
+    });
+    (0, node_test_1.it)('matrix requires team_project_agreement for team offer submit', () => {
+        const { MATRIX, LegalProtectedAction } = legal_acceptance_assert_1.__assertLegalTestHelpers;
+        strict_1.default.deepEqual(MATRIX[LegalProtectedAction.teamOfferSubmit].requiredDocumentTypes, ['team_owner_framework_agreement', 'team_project_agreement']);
+    });
+    (0, node_test_1.it)('scopedAcceptanceQueries includes project and offer scope', () => {
+        const { scopedAcceptanceQueries } = legal_acceptance_assert_1.__assertLegalTestHelpers;
+        const q = scopedAcceptanceQueries('uid', 'team_project_agreement', {
+            jobId: 'job_1',
+            teamOfferId: 'tpo_1',
+            teamId: 'team_1',
+        });
+        strict_1.default.ok(q.some((r) => r.field === 'projectId' && r.value === 'job_1'));
+        strict_1.default.ok(q.some((r) => r.field === 'offerId' && r.value === 'tpo_1'));
+        strict_1.default.ok(q.some((r) => r.field === 'teamId' && r.value === 'team_1'));
+    });
 });

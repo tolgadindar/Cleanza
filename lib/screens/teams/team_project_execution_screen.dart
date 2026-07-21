@@ -23,11 +23,13 @@ class TeamProjectExecutionScreen extends ConsumerStatefulWidget {
     super.key,
     required this.teamId,
     required this.teamProjectId,
+    this.persona,
     this.embedded = false,
   });
 
   final String teamId;
   final String teamProjectId;
+  final SuperTestPersona? persona;
   final bool embedded;
 
   @override
@@ -59,7 +61,7 @@ class _TeamProjectExecutionScreenState
   }
 
   bool get _isOwnerFacing {
-    final persona = ref.watch(activeSuperTestPersonaProvider);
+    final persona = widget.persona ?? ref.watch(activeSuperTestPersonaProvider);
     if (persona == null) return true;
     final canonical = SuperTestPersonaX.canonicalize(persona);
     if (canonical == SuperTestPersona.teamMember) return false;
@@ -235,10 +237,13 @@ class _TeamProjectExecutionScreenState
                                     m.status ==
                                         TeamMilestoneStatus.readyToStart))
                               StreamBuilder(
-                                stream: service.watchMilestoneAssignments(
-                                  teamProjectId: widget.teamProjectId,
-                                  milestoneId: m.milestoneId,
-                                ),
+                                stream: service
+                                    .watchVisibleMilestoneAssignments(
+                                      teamProjectId: widget.teamProjectId,
+                                      milestoneId: m.milestoneId,
+                                      viewerUid: uid ?? '',
+                                      ownerFacing: ownerFacing,
+                                    ),
                                 builder: (context, preSnap) {
                                   final existing = preSnap.data ?? const [];
                                   if (existing.isNotEmpty) {
@@ -255,9 +260,11 @@ class _TeamProjectExecutionScreenState
                                 },
                               ),
                             StreamBuilder(
-                              stream: service.watchMilestoneAssignments(
+                              stream: service.watchVisibleMilestoneAssignments(
                                 teamProjectId: widget.teamProjectId,
                                 milestoneId: m.milestoneId,
+                                viewerUid: uid ?? '',
+                                ownerFacing: ownerFacing,
                               ),
                               builder: (context, aSnap) {
                                 final docs = aSnap.data ?? const [];

@@ -11,19 +11,53 @@ const EMAIL =
   process.env.CLEANZA_SUPERTEST_EMAIL || 'cleanza.supertest@cleanza.com.tr';
 const PASSWORD =
   process.env.CLEANZA_SUPERTEST_PASSWORD || 'CleanzaTest123!';
-const MEMBER_EMAIL =
-  process.env.CLEANZA_PROVIDER2_EMAIL || 'provider.test@cleanza.com.tr';
 const MEMBER_PASSWORD =
   process.env.CLEANZA_PROVIDER2_PASSWORD || PASSWORD;
 const OUT = path.resolve(__dirname, '../../.tool-results/phase10-live');
+const FIXTURE_PATH = path.resolve(
+  __dirname,
+  '../../.tool-results/phase11-live/live4-fixture.json',
+);
 
-const TEAM_ID = process.env.CLEANZA_PHASE07_TEAM_ID || '1RE3Lma8z0mNjNjVBGrh';
+function loadFixture() {
+  if (fs.existsSync(FIXTURE_PATH)) {
+    try {
+      return JSON.parse(fs.readFileSync(FIXTURE_PATH, 'utf8'));
+    } catch (_) {}
+  }
+  return null;
+}
+
+const fixture = loadFixture();
+const MEMBER_EMAIL =
+  process.env.CLEANZA_TEAM_MEMBER_EMAIL ||
+  process.env.CLEANZA_PROVIDER2_EMAIL ||
+  fixture?.activeMemberEmail ||
+  'phase11.active.member@cleanza.com.tr';
+const STALE_TEAM_PROJECT = 'bJuFrRzAaLlT98c22GyJ';
+const TEAM_ID =
+  process.env.CLEANZA_PHASE07_TEAM_ID ||
+  fixture?.teamId ||
+  '1RE3Lma8z0mNjNjVBGrh';
 const TEAM_PROJECT =
-  process.env.CLEANZA_PHASE07_TEAM_PROJECT_ID || 'bJuFrRzAaLlT98c22GyJ';
+  process.env.CLEANZA_PHASE07_TEAM_PROJECT_ID ||
+  process.env.CLEANZA_TEAM_PROJECT_ID ||
+  fixture?.teamProjectId ||
+  null;
 const MILESTONE =
-  process.env.CLEANZA_PHASE07_MILESTONE_ID || '5jw6Aa8srKWaW1DJapxP';
+  process.env.CLEANZA_PHASE07_MILESTONE_ID ||
+  process.env.CLEANZA_MILESTONE_ID ||
+  fixture?.milestoneId ||
+  null;
 const WORK_PACKAGE =
-  process.env.CLEANZA_PHASE07_WORK_PACKAGE_ID || 'NHeIPMpmr9GPyTIIkxUS';
+  process.env.CLEANZA_PHASE07_WORK_PACKAGE_ID ||
+  process.env.CLEANZA_WORK_PACKAGE_ID ||
+  fixture?.workPackageId ||
+  null;
+const FIXTURE_MEMBER_UID =
+  process.env.CLEANZA_TEAM_MEMBER_UID || fixture?.activeMemberId || null;
+const FIXTURE_TEST_RUN_ID =
+  process.env.CLEANZA_TEST_RUN_ID || fixture?.testRunId || null;
 
 function readApiKey() {
   return fs
@@ -108,6 +142,55 @@ function field(fields, key) {
 
 function soft(e) {
   return String(e.message || e).slice(0, 280);
+}
+
+function patchJson(url, body, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const data = JSON.stringify(body);
+    const req = https.request(
+      {
+        hostname: u.hostname,
+        path: u.pathname + u.search,
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(data),
+          ...headers,
+        },
+      },
+      (res) => {
+        let raw = '';
+        res.on('data', (c) => (raw += c));
+        res.on('end', () => {
+          if (res.statusCode >= 400) {
+            reject(new Error(String(raw).slice(0, 400)));
+            return;
+          }
+          resolve(raw);
+        });
+      },
+    );
+    req.on('error', reject);
+    req.write(data);
+    req.end();
+  });
+}
+
+async function patchUserTestRun(session, testRunId) {
+  const mask =
+    'updateMask.fieldPaths=activeSuperTestRunId&updateMask.fieldPaths=testRunId&updateMask.fieldPaths=updatedAt';
+  await patchJson(
+    `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/users/${session.uid}?${mask}`,
+    {
+      fields: {
+        activeSuperTestRunId: { stringValue: testRunId },
+        testRunId: { stringValue: testRunId },
+        updatedAt: { timestampValue: new Date().toISOString() },
+      },
+    },
+    { Authorization: `Bearer ${session.token}` },
+  );
 }
 
 async function auth(email, password) {
@@ -216,7 +299,36 @@ async function main() {
     failures: [],
     pass: false,
     writtenAt: new Date().toISOString(),
+    fixturePath: fs.existsSync(FIXTURE_PATH) ? FIXTURE_PATH : null,
   };
+
+  if (!TEAM_PROJECT || !MILESTONE || !WORK_PACKAGE) {
+    report.failures.push(
+      'missing_fresh_fixture: set CLEANZA_PHASE11_LIVE4=1 and run bootstrap_fresh_team_project.js',
+    );
+    fs.writeFileSync(
+      path.join(OUT, 'live-s3-team-quality.json'),
+      JSON.stringify(report, null, 2),
+    );
+    console.error('FAIL', report.failures.join('; '));
+    process.exit(2);
+  }
+  if (
+    TEAM_PROJECT === STALE_TEAM_PROJECT &&
+    process.env.CLEANZA_ALLOW_STALE_LIVE4 !== '1'
+  ) {
+    report.failures.push(
+      'stale_team_project_blocked:' +
+        STALE_TEAM_PROJECT +
+        ' (completed assignment immutability)',
+    );
+    fs.writeFileSync(
+      path.join(OUT, 'live-s3-team-quality.json'),
+      JSON.stringify(report, null, 2),
+    );
+    console.error('FAIL', report.failures.join('; '));
+    process.exit(2);
+  }
 
   const customer = await auth(EMAIL, PASSWORD);
   const userDocEarly = await getJson(
@@ -224,13 +336,18 @@ async function main() {
     { Authorization: `Bearer ${customer.token}` },
   );
   const testRunId =
+    FIXTURE_TEST_RUN_ID ||
     field((userDocEarly.body && userDocEarly.body.fields) || {}, 'activeSuperTestRunId') ||
     field((userDocEarly.body && userDocEarly.body.fields) || {}, 'activeTestRunId') ||
     `phase10_s3_${Date.now()}`;
   report.testRunId = testRunId;
+  report.fixture = fixture || null;
 
-  // Prefer a distinct Super Test-capable member. Fallback: ephemeral provider.
+  // Prefer fixture member from fresh bootstrap; avoid forceReassign on completed work.
   let member;
+  if (FIXTURE_MEMBER_UID) {
+    report.notes.push('fixture_member_uid:' + FIXTURE_MEMBER_UID);
+  }
   try {
     member = await auth(MEMBER_EMAIL, MEMBER_PASSWORD);
   } catch (_) {
@@ -313,21 +430,24 @@ async function main() {
   report.milestoneId = MILESTONE;
   report.workPackageId = WORK_PACKAGE;
 
-  // Ensure assignment exists for member (Super Test may force-reassign)
-  let assignmentId = null;
-  try {
-    const asg = await call(customer, 'assignTeamProjectMember', {
-      teamProjectId: TEAM_PROJECT,
-      milestoneId: MILESTONE,
-      workPackageId: WORK_PACKAGE,
-      memberId: member.uid,
-      replaceExisting: true,
-      forceReassign: true,
-    });
-    assignmentId = asg.assignmentId || asg.id;
-    report.notes.push('assign:' + JSON.stringify(asg).slice(0, 160));
-  } catch (e) {
-    report.notes.push('assign_soft:' + soft(e));
+  // Ensure assignment exists for fixture member (no forceReassign — immutability preserved)
+  let assignmentId = fixture?.assignmentId || null;
+  if (!assignmentId) {
+    try {
+      const asg = await call(customer, 'assignTeamProjectMember', {
+        teamProjectId: TEAM_PROJECT,
+        milestoneId: MILESTONE,
+        workPackageId: WORK_PACKAGE,
+        memberId: member.uid,
+        replaceExisting: false,
+      });
+      assignmentId = asg.assignmentId || asg.id;
+      report.notes.push('assign:' + JSON.stringify(asg).slice(0, 160));
+    } catch (e) {
+      report.notes.push('assign_soft:' + soft(e));
+    }
+  } else {
+    report.notes.push('fixture_assignment:' + assignmentId);
   }
 
   // Discover existing assignment for this milestone / work package
@@ -371,29 +491,10 @@ async function main() {
         field(existing.fields || {}, 'assignmentStatus'),
     );
     if (assignedUid && assignedUid !== member.uid) {
-      try {
-        const re = await call(customer, 'assignTeamProjectMember', {
-          teamProjectId: TEAM_PROJECT,
-          milestoneId: MILESTONE,
-          workPackageId: WORK_PACKAGE,
-          memberId: member.uid,
-          replaceExisting: true,
-          forceReassign: true,
-        });
-        assignmentId = re.assignmentId || assignmentId;
-        report.notes.push('reassign:' + JSON.stringify(re).slice(0, 160));
-      } catch (eRe) {
-        report.notes.push('reassign_soft:' + soft(eRe));
-        if (assignedUid === customer.uid) {
-          member = customer;
-          report.actors.teamMember = customer.uid;
-          report.notes.push('leader_self_member_fallback');
-        } else {
-          report.failures.push(
-            'assignment_locked_to_other_member:' + assignedUid,
-          );
-        }
-      }
+      report.failures.push(
+        'assignment_locked_to_other_member:' + assignedUid,
+      );
+      report.notes.push('reassign_blocked_immutability');
     }
   }
 
@@ -424,6 +525,35 @@ async function main() {
     report.failures.push('wrong_actor_en_route_allowed');
   } catch (e) {
     report.notes.push('wrong_actor_denied:' + soft(e));
+  }
+
+  // Wrong testRunId denial: member with mismatched activeSuperTestRunId
+  try {
+    await call(customer, 'startSuperTestRun', {
+      scenarioType: 'discovery_parallel_project',
+    });
+    const wrong = await call(customer, 'startSuperTestRun', {
+      scenarioType: 'normal_job',
+    });
+    const wrongId = wrong.testRunId || wrong.activeSuperTestRunId;
+    try {
+      await call(member, 'repairSuperTestRun', { testRunId: wrongId });
+    } catch (_) {}
+    await call(member, 'updateTeamAssignmentFieldStatus', {
+      teamProjectId: TEAM_PROJECT,
+      assignmentId,
+      action: 'accept',
+    });
+    report.failures.push('wrong_testrun_accept_allowed');
+  } catch (e) {
+    report.notes.push('wrong_testrun_denied:' + soft(e));
+  } finally {
+    try {
+      await call(customer, 'repairSuperTestRun', { testRunId });
+      await call(member, 'repairSuperTestRun', { testRunId });
+    } catch (eRestore) {
+      report.notes.push('restore_testrun_soft:' + soft(eRestore));
+    }
   }
 
   // Legal for assignment accept

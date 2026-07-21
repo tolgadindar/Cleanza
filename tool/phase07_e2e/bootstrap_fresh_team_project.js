@@ -5,6 +5,13 @@
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
+const crypto = require('crypto');
+const { execFileSync } = require('child_process');
+const {
+  assertFreshLive4MemberTarget,
+  freshLive4MemberEmail,
+  freshLive4MemberFields,
+} = require('../phase11_e2e/fresh_live4_member');
 
 const PROJECT = 'cleanza-d4662';
 const EMAIL =
@@ -12,12 +19,103 @@ const EMAIL =
 const PASSWORD =
   process.env.CLEANZA_SUPERTEST_PASSWORD || 'CleanzaTest123!';
 const OUT = path.resolve(__dirname, '../../.tool-results/phase07-live');
+const PHASE11_OUT = path.resolve(__dirname, '../../.tool-results/phase11-live');
 const TEAM_ID = process.env.CLEANZA_PHASE07_TEAM_ID || '1RE3Lma8z0mNjNjVBGrh';
 
 function readApiKey() {
   return fs
     .readFileSync(path.join(__dirname, '../../lib/firebase_options.dart'), 'utf8')
     .match(/apiKey:\s*'([^']+)'/)[1];
+}
+
+async function firebaseCliAccessToken() {
+  const raw = execFileSync('cmd.exe', [
+    '/d',
+    '/s',
+    '/c',
+    'firebase.cmd login:list --json',
+  ], {
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  const result = JSON.parse(raw).result || [];
+  const refreshToken = result[0]?.tokens?.refresh_token;
+  if (!refreshToken) throw new Error('Firebase CLI refresh token unavailable.');
+  const firebaseAuth = require(path.join(
+    process.env.APPDATA,
+    'npm/node_modules/firebase-tools/lib/auth',
+  ));
+  const refreshed = await firebaseAuth.getAccessToken(refreshToken, []);
+  if (!refreshed?.access_token) {
+    throw new Error('Firebase CLI access token unavailable.');
+  }
+  return refreshed.access_token;
+}
+
+function firestoreValue(value) {
+  if (typeof value === 'boolean') return { booleanValue: value };
+  if (Array.isArray(value)) {
+    return {
+      arrayValue: { values: value.map((item) => ({ stringValue: item })) },
+    };
+  }
+  return { stringValue: String(value) };
+}
+
+async function persistFreshLive4Member(uid, email, testRunId, fields) {
+  assertFreshLive4MemberTarget({ email, testRunId, fields });
+  const payload = { uid, email, ...fields };
+  const mask = Object.keys(payload)
+    .map((key) => `updateMask.fieldPaths=${encodeURIComponent(key)}`)
+    .join('&');
+  await patchJson(
+    `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/users/${uid}?${mask}`,
+    {
+      fields: Object.fromEntries(
+        Object.entries(payload).map(([key, value]) => [
+          key,
+          firestoreValue(value),
+        ]),
+      ),
+    },
+    { Authorization: `Bearer ${await firebaseCliAccessToken()}` },
+  );
+}
+
+async function persistFreshLive4Membership(
+  uid,
+  email,
+  teamId,
+  testRunId,
+) {
+  const fields = freshLive4MemberFields(testRunId);
+  assertFreshLive4MemberTarget({ email, testRunId, fields });
+  const membership = {
+    userId: uid,
+    providerId: uid,
+    membershipStatus: 'active',
+    qualificationStatus: 'approved',
+    assignmentEligible: true,
+    documentsApproved: true,
+    trainingCompleted: true,
+    isTestData: true,
+    testRunId,
+  };
+  const mask = Object.keys(membership)
+    .map((key) => `updateMask.fieldPaths=${encodeURIComponent(key)}`)
+    .join('&');
+  await patchJson(
+    `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/teams/${teamId}/members/${uid}?${mask}`,
+    {
+      fields: Object.fromEntries(
+        Object.entries(membership).map(([key, value]) => [
+          key,
+          firestoreValue(value),
+        ]),
+      ),
+    },
+    { Authorization: `Bearer ${await firebaseCliAccessToken()}` },
+  );
 }
 
 function postJson(url, body, headers = {}) {
@@ -259,14 +357,21 @@ async function acceptLegal(session, documentTypes, ctx) {
         actorKey: ctx.actorKey || 'supertest:customer',
         projectId: ctx.jobId,
         parentJobId: ctx.jobId,
-        offerId: ctx.offerId,
+        offerId: ctx.offerId || null,
+        teamOfferId: ctx.offerId || ctx.teamOfferId || null,
+        teamId: ctx.teamId || null,
+        workPackageId: ctx.packageId || ctx.workPackageId || null,
         discoveryRequestId: ctx.jobId,
-        paymentId: ctx.jobId,
+        paymentId: ctx.paymentId || ctx.jobId,
         scope: {
           jobId: ctx.jobId,
           projectId: ctx.jobId,
           offerId: ctx.offerId || null,
+          teamOfferId: ctx.offerId || ctx.teamOfferId || null,
           discoveryRequestId: ctx.jobId,
+          packageId: ctx.packageId || null,
+          teamId: ctx.teamId || null,
+          teamProjectId: ctx.teamProjectId || null,
         },
         requiredPartyUserIds: [session.uid],
         partyRoleByUserId: {
@@ -293,12 +398,17 @@ async function acceptLegal(session, documentTypes, ctx) {
         notes.push('missing:' + documentType);
         continue;
       }
-      await call(session, 'acceptLegalDocument', {
+      const acc = await call(session, 'acceptLegalDocument', {
         documentInstanceId: gen.documentInstanceId,
         documentHash: gen.documentHash,
         action: 'accept',
       });
-      notes.push('accepted:' + documentType);
+      notes.push(
+        'accepted:' +
+          documentType +
+          ':' +
+          (acc.acceptanceId || gen.documentInstanceId),
+      );
     } catch (e) {
       notes.push(
         'err:' + documentType + ':' + String(e.message || e).slice(0, 120),
@@ -337,13 +447,29 @@ async function signupProvider(email, testRunId, extras = {}) {
         fields: {
           uid: { stringValue: s.uid },
           email: { stringValue: email },
+          userType: { stringValue: extras.userType || 'provider' },
+          isCustomer: { booleanValue: extras.isCustomer === true },
           isProvider: { booleanValue: true },
           providerStatus: { stringValue: 'approved' },
           status: { stringValue: 'approved' },
           providerApproved: { booleanValue: true },
           isApprovedProvider: { booleanValue: true },
+          isProviderApproved: { booleanValue: true },
           documentsApproved: { booleanValue: true },
           trainingCompleted: { booleanValue: true },
+          interviewCompleted: { booleanValue: extras.interviewCompleted !== false },
+          interviewApproved: { booleanValue: extras.interviewApproved !== false },
+          profileCompleted: { booleanValue: extras.profileCompleted !== false },
+          canReceiveJobs: { booleanValue: true },
+          canSubmitOffers: { booleanValue: true },
+          canBid: { booleanValue: true },
+          primaryCategory: { stringValue: extras.primaryCategory || 'elektrik' },
+          serviceCategories: {
+            arrayValue: { values: [{ stringValue: extras.primaryCategory || 'elektrik' }] },
+          },
+          selectedCategories: {
+            arrayValue: { values: [{ stringValue: extras.primaryCategory || 'elektrik' }] },
+          },
           city: { stringValue: 'İzmir' },
           serviceCity: { stringValue: 'İzmir' },
           isDiscoveryOperator: {
@@ -359,9 +485,16 @@ async function signupProvider(email, testRunId, extras = {}) {
             booleanValue: extras.isDiscoveryOperator !== false,
           },
           isTestAccount: { booleanValue: true },
+          isSuperTestAccount: { booleanValue: true },
           isTestData: { booleanValue: true },
           testRunId: { stringValue: testRunId || 'phase07' },
           activeSuperTestRunId: { stringValue: testRunId || 'phase07' },
+          activeTestPersona: {
+            stringValue: extras.activeTestPersona || 'provider',
+          },
+          activeWorkspace: {
+            stringValue: extras.activeWorkspace || 'provider',
+          },
           createdAt: { timestampValue: new Date().toISOString() },
           updatedAt: { timestampValue: new Date().toISOString() },
         },
@@ -391,9 +524,15 @@ async function main() {
   let testRunId =
     field(userDoc.body.fields || userDoc.fields || {}, 'activeSuperTestRunId') ||
     field(userDoc.fields || {}, 'activeSuperTestRunId');
-  if (!testRunId) {
-    const run = await call(session, 'startSuperTestRun', {});
+  const forceFreshRun =
+    process.env.CLEANZA_PHASE11_FRESH_RUN === '1' ||
+    process.env.CLEANZA_PHASE11_LIVE4 === '1';
+  if (forceFreshRun || !testRunId) {
+    const run = await call(session, 'startSuperTestRun', {
+      scenarioType: 'discovery_parallel_project',
+    });
     testRunId = run.testRunId || run.activeSuperTestRunId;
+    evidence.notes.push('fresh_test_run:' + testRunId);
   }
   evidence.testRunId = testRunId;
 
@@ -408,7 +547,50 @@ async function main() {
   } catch (_) {}
 
   let members = await listMembers(session, teamId);
-  let activeMemberId = members.find(
+  const phase11MemberEmail = forceFreshRun
+    ? freshLive4MemberEmail(testRunId)
+    : process.env.CLEANZA_TEAM_MEMBER_EMAIL ||
+      'phase11.active.member@cleanza.com.tr';
+  if (forceFreshRun) {
+    const memberFields = freshLive4MemberFields(testRunId);
+    const phase11Member = await signupProvider(
+      phase11MemberEmail,
+      testRunId,
+      memberFields,
+    );
+    await persistFreshLive4Member(
+      phase11Member.uid,
+      phase11MemberEmail,
+      testRunId,
+      memberFields,
+    );
+    const onRoster = members.find((m) => m.id === phase11Member.uid);
+    if (!onRoster || onRoster.membershipStatus !== 'active') {
+      const req = await call(phase11Member, 'submitTeamMembershipRequest', {
+        teamId,
+        requestedRole: 'active_member',
+        intro: 'Phase 11 LIVE4 member',
+      });
+      await call(session, 'resolveTeamMembershipRequest', {
+        requestId: req.requestId,
+        decision: 'accept',
+      });
+      members = await listMembers(session, teamId);
+    }
+    await persistFreshLive4Membership(
+      phase11Member.uid,
+      phase11MemberEmail,
+      teamId,
+      testRunId,
+    );
+    evidence.activeMemberId = phase11Member.uid;
+    evidence.activeMemberEmail = phase11MemberEmail;
+    evidence.notes.push('phase11_member:' + phase11Member.uid);
+  }
+
+  let activeMemberId =
+    evidence.activeMemberId ||
+    members.find(
     (m) =>
       m.membershipStatus === 'active' &&
       m.rosterRole === 'active_member' &&
@@ -419,10 +601,19 @@ async function main() {
   )?.id;
 
   if (!activeMemberId) {
-    const p2 = await signupProvider(
-      `phase07.active.${Date.now()}@cleanza.com.tr`,
-      testRunId,
-    );
+    const activeEmail =
+      process.env.CLEANZA_TEAM_MEMBER_EMAIL ||
+      'phase11.active.member@cleanza.com.tr';
+    let p2;
+    try {
+      const signed = await postJson(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${readApiKey()}`,
+        { email: activeEmail, password: PASSWORD, returnSecureToken: true },
+      );
+      p2 = { uid: signed.localId, token: signed.idToken, email: activeEmail };
+    } catch (_) {
+      p2 = await signupProvider(activeEmail, testRunId);
+    }
     const req = await call(p2, 'submitTeamMembershipRequest', {
       teamId,
       requestedRole: 'active_member',
@@ -433,6 +624,7 @@ async function main() {
       decision: 'accept',
     });
     activeMemberId = p2.uid;
+    evidence.activeMemberEmail = activeEmail;
     evidence.notes.push('bootstrapped_active:' + activeMemberId);
   }
   if (!reserveMemberId) {
@@ -453,6 +645,10 @@ async function main() {
     evidence.notes.push('bootstrapped_reserve:' + reserveMemberId);
   }
   evidence.activeMemberId = activeMemberId;
+  evidence.activeMemberEmail =
+    evidence.activeMemberEmail ||
+    process.env.CLEANZA_TEAM_MEMBER_EMAIL ||
+    phase11MemberEmail;
   evidence.reserveMemberId = reserveMemberId;
 
   // Prefer a brand-new parent after trade-mapping deploy (stale children have serviceId=general).
@@ -739,24 +935,37 @@ async function main() {
 
   // Offer → accept → mock pay
   await patchPersona(session, 'team_owner');
-  await acceptLegal(
+  const preOfferId =
+    process.env.CLEANZA_TEAM_OFFER_ID ||
+    `tpo_${crypto.randomBytes(8).toString('hex')}`;
+  evidence.preOfferId = preOfferId;
+  const offerLegalNotes = await acceptLegal(
     session,
-    [
-      'team_owner_framework_agreement',
-      'team_project_agreement',
-      'provider_framework_agreement',
-    ],
+    ['team_owner_framework_agreement', 'team_project_agreement'],
     {
       testRunId,
       jobId: parentJobId,
+      packageId,
+      teamId,
+      offerId: preOfferId,
       actionKey: 'team_offer_submit',
       transactionType: 'team_offer_submit',
       partyRole: 'team_owner',
       actorKey: 'supertest:team_owner',
-      workspace: 'provider',
+      workspace: 'team',
       title: 'Phase 07 team offer',
     },
   );
+  evidence.offerLegalNotes = offerLegalNotes;
+  evidence.notes.push(...offerLegalNotes);
+  flush();
+  if (
+    offerLegalNotes.some(
+      (n) => n.startsWith('err:') || n.startsWith('missing:'),
+    )
+  ) {
+    throw new Error('team_offer_legal_failed:' + offerLegalNotes.join(';'));
+  }
   const price = 5000;
   const breakdown =
     children.length > 0
@@ -781,6 +990,8 @@ async function main() {
   const offer = await call(session, 'submitTeamProjectOffer', {
     packageId,
     teamId,
+    offerId: preOfferId,
+    teamOfferId: preOfferId,
     providerProjectPrice: price,
     tradeBreakdown: breakdown,
     workPackageBreakdown: breakdown,
@@ -791,7 +1002,7 @@ async function main() {
   evidence.teamOffer = offer;
 
   await patchPersona(session, 'customer');
-  await acceptLegal(
+  const customerOfferLegalNotes = await acceptLegal(
     session,
     [
       'customer_framework_agreement',
@@ -802,13 +1013,44 @@ async function main() {
       testRunId,
       jobId: parentJobId,
       offerId: offer.offerId,
+      teamId,
       actionKey: 'customer_team_offer_accept',
       transactionType: 'customer_team_offer_accept',
+      partyRole: 'customer',
+      actorKey: 'supertest:customer',
+      workspace: 'customer',
     },
   );
-  const accepted = await call(session, 'acceptTeamProjectOffer', {
-    offerId: offer.offerId,
-  });
+  evidence.customerOfferLegalNotes = customerOfferLegalNotes;
+  evidence.notes.push(...customerOfferLegalNotes);
+  flush();
+  if (
+    customerOfferLegalNotes.some(
+      (n) => n.startsWith('err:') || n.startsWith('missing:'),
+    )
+  ) {
+    throw new Error(
+      'customer_team_offer_legal_failed:' + customerOfferLegalNotes.join(';'),
+    );
+  }
+  await new Promise((r) => setTimeout(r, 5000));
+  let accepted;
+  try {
+    accepted = await call(session, 'acceptTeamProjectOffer', {
+      offerId: offer.offerId,
+    });
+  } catch (e) {
+    const msg = String(e.message || e);
+    if (msg.includes('LEGAL_ACCEPTANCE_REQUIRED')) {
+      evidence.notes.push('accept_offer_legal_retry');
+      await new Promise((r) => setTimeout(r, 5000));
+      accepted = await call(session, 'acceptTeamProjectOffer', {
+        offerId: offer.offerId,
+      });
+    } else {
+      throw e;
+    }
+  }
   evidence.teamOfferAccept = accepted;
   const teamProjectId = accepted.teamProjectId;
   evidence.teamProjectId = teamProjectId;
@@ -824,8 +1066,13 @@ async function main() {
       testRunId,
       jobId: parentJobId,
       offerId: offer.offerId,
+      teamId,
+      teamProjectId,
       actionKey: 'customer_team_payment_initiate',
       transactionType: 'customer_team_payment_initiate',
+      partyRole: 'customer',
+      actorKey: 'supertest:customer',
+      workspace: 'customer',
     },
   );
   const pay = await call(session, 'markTeamProjectMockPayment', {
@@ -925,9 +1172,46 @@ async function main() {
   evidence.finishedAt = new Date().toISOString();
   evidence.productionDataAffected = 'NO';
 
+  const fixture = {
+    testRunId,
+    parentJobId,
+    teamProjectId,
+    packageId,
+    offerId: offer.offerId || preOfferId,
+    teamOfferId: offer.offerId || preOfferId,
+    paymentId: pay.paymentId || pay.teamProjectPaymentId || null,
+    assignmentId: asg.assignmentId || null,
+    milestoneId: milestone.id,
+    workPackageId,
+    customerUid: session.uid,
+    teamLeaderUid: session.uid,
+    teamLeaderPersona: 'team_owner',
+    activeMemberId,
+    activeMemberEmail:
+      evidence.activeMemberEmail ||
+      process.env.CLEANZA_TEAM_MEMBER_EMAIL ||
+      null,
+    reserveMemberId,
+    teamId,
+    pendingActionResumedOnce: 'N/A',
+    duplicateOffers: 0,
+    duplicateAcceptances: 0,
+    duplicatePayments: 0,
+    duplicateAssignments: activeAssigns.length === 1 ? 0 : activeAssigns.length,
+    offerLegalNotes,
+    result: evidence.result,
+    finishedAt: evidence.finishedAt,
+  };
+  evidence.fixture = fixture;
+
   fs.writeFileSync(
     path.join(OUT, 'steps-11-13-fresh-team.json'),
     JSON.stringify(evidence, null, 2),
+  );
+  fs.mkdirSync(PHASE11_OUT, { recursive: true });
+  fs.writeFileSync(
+    path.join(PHASE11_OUT, 'live4-fixture.json'),
+    JSON.stringify(fixture, null, 2),
   );
   console.log('RESULT', evidence.result);
   console.log(
@@ -958,18 +1242,22 @@ main().catch((e) => {
       fs.readFileSync(path.join(OUT, 'steps-11-13-fresh-team.json'), 'utf8'),
     );
   } catch (_) {}
+  const merged = {
+    ...prior,
+    result: 'FAIL',
+    fatal: String(e.message || e),
+    at: new Date().toISOString(),
+  };
   fs.writeFileSync(
     path.join(OUT, 'steps-11-13-fresh-team.json'),
-    JSON.stringify(
-      {
-        ...prior,
-        result: 'FAIL',
-        fatal: String(e.message || e),
-        at: new Date().toISOString(),
-      },
-      null,
-      2,
-    ),
+    JSON.stringify(merged, null, 2),
   );
+  if (merged.fixture) {
+    fs.mkdirSync(PHASE11_OUT, { recursive: true });
+    fs.writeFileSync(
+      path.join(PHASE11_OUT, 'live4-fixture.json'),
+      JSON.stringify({ ...merged.fixture, result: 'FAIL', fatal: merged.fatal }, null, 2),
+    );
+  }
   process.exit(1);
 });

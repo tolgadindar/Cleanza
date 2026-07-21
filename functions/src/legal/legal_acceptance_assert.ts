@@ -262,16 +262,59 @@ export interface AssertLegalRequirementsResult {
   acceptedDocumentTypes: string[];
 }
 
+function scopeFieldValue(
+  acceptance: Record<string, unknown>,
+  field: string,
+): unknown {
+  if (field === 'jobId' || field === 'parentJobId') {
+    return acceptance.projectId ?? acceptance.jobId ?? acceptance.parentJobId;
+  }
+  if (field === 'teamOfferId') {
+    return acceptance.teamOfferId ?? acceptance.offerId;
+  }
+  return acceptance[field];
+}
+
 function scopeMatches(
   acceptance: Record<string, unknown>,
   scope: Record<string, string | null | undefined> | undefined,
 ): boolean {
   if (!scope) return true;
+
+  const transactionRootKeys = [
+    'jobId',
+    'projectId',
+    'parentJobId',
+    'paymentId',
+    'discoveryRequestId',
+    'discoveryId',
+  ];
+  const scopeRoots = new Set<string>();
+  const acceptanceRoots = new Set<string>();
+  for (const key of transactionRootKeys) {
+    const expected = (scope[key] ?? '').toString().trim();
+    if (expected) scopeRoots.add(expected);
+    const actualRaw = scopeFieldValue(acceptance, key);
+    if (actualRaw == null) continue;
+    const actual = String(actualRaw).trim();
+    if (actual) acceptanceRoots.add(actual);
+  }
+  if (scopeRoots.size > 0 && acceptanceRoots.size > 0) {
+    let intersects = false;
+    for (const root of scopeRoots) {
+      if (acceptanceRoots.has(root)) {
+        intersects = true;
+        break;
+      }
+    }
+    if (!intersects) return false;
+  }
+
   for (const [field, expectedRaw] of Object.entries(scope)) {
+    if (transactionRootKeys.includes(field)) continue;
     const expected = (expectedRaw ?? '').toString().trim();
     if (!expected) continue;
-    const key = field === 'jobId' ? 'projectId' : field;
-    const actualRaw = acceptance[key] ?? acceptance[field];
+    const actualRaw = scopeFieldValue(acceptance, field);
     if (actualRaw == null) continue;
     const actual = String(actualRaw).trim();
     if (actual && actual !== expected) return false;
@@ -279,9 +322,127 @@ function scopeMatches(
   return true;
 }
 
+function testRunMatches(
+  acceptance: Record<string, unknown>,
+  input: AssertLegalRequirementsInput,
+): boolean {
+  if (input.isTestData !== true) return true;
+  const expected = String(input.testRunId ?? '').trim();
+  if (!expected) return true;
+  const actual = String(acceptance.testRunId ?? '').trim();
+  if (!actual) return true;
+  return actual === expected;
+}
+
+function acceptanceMatches(
+  acceptance: Record<string, unknown>,
+  input: AssertLegalRequirementsInput,
+): boolean {
+  return testRunMatches(acceptance, input) && scopeMatches(acceptance, input.scope);
+}
+
+function scopedAcceptanceQueries(
+  uid: string,
+  _type: string,
+  scope: Record<string, string | null | undefined> | undefined,
+  testRunId?: string,
+  isTestData?: boolean,
+): Array<{
+  field: string;
+  value: string;
+}> {
+  const queries: Array<{ field: string; value: string }> = [];
+  const jobId = (scope?.jobId ?? '').toString().trim();
+  const teamOfferId = (scope?.teamOfferId ?? '').toString().trim();
+  const teamId = (scope?.teamId ?? '').toString().trim();
+  const runId = (testRunId ?? '').toString().trim();
+  if (isTestData === true && runId) {
+    queries.push({ field: 'testRunId', value: runId });
+  }
+  if (jobId) queries.push({ field: 'projectId', value: jobId });
+  if (teamOfferId) {
+    queries.push({ field: 'offerId', value: teamOfferId });
+    queries.push({ field: 'teamOfferId', value: teamOfferId });
+  }
+  if (teamId) queries.push({ field: 'teamId', value: teamId });
+  return queries;
+}
+
 /**
  * Reads legalAcceptances for uid and throws if matrix requirements are unmet.
  */
+async function collectAcceptedDocumentTypes(
+  input: AssertLegalRequirementsInput,
+  row: { requiredDocumentTypes: string[] },
+): Promise<Set<string>> {
+  const uid = input.uid.trim();
+  const accepted = new Set<string>();
+
+  const snap = await db()
+    .collection('legalAcceptances')
+    .where('userId', '==', uid)
+    .where('acceptanceStatus', '==', 'accepted')
+    .limit(250)
+    .get();
+
+  for (const doc of snap.docs) {
+    const data = doc.data() as Record<string, unknown>;
+    if (!acceptanceMatches(data, input)) continue;
+    const type = String(data.documentType ?? '').trim();
+    if (type) accepted.add(type);
+  }
+
+  const initiallyMissing = row.requiredDocumentTypes.filter((t) => !accepted.has(t));
+  for (const type of initiallyMissing) {
+    let found = false;
+    for (const scoped of scopedAcceptanceQueries(
+      uid,
+      type,
+      input.scope,
+      input.testRunId,
+      input.isTestData === true,
+    )) {
+      const scopedSnap = await db()
+        .collection('legalAcceptances')
+        .where('userId', '==', uid)
+        .where('documentType', '==', type)
+        .where('acceptanceStatus', '==', 'accepted')
+        .where(scoped.field, '==', scoped.value)
+        .limit(20)
+        .get();
+      for (const doc of scopedSnap.docs) {
+        const data = doc.data() as Record<string, unknown>;
+        if (!acceptanceMatches(data, input)) continue;
+        accepted.add(type);
+        found = true;
+        break;
+      }
+      if (found) break;
+    }
+    if (found) continue;
+
+    const typed = await db()
+      .collection('legalAcceptances')
+      .where('userId', '==', uid)
+      .where('documentType', '==', type)
+      .where('acceptanceStatus', '==', 'accepted')
+      .limit(80)
+      .get();
+    for (const doc of typed.docs) {
+      const data = doc.data() as Record<string, unknown>;
+      if (!acceptanceMatches(data, input)) continue;
+      accepted.add(type);
+      break;
+    }
+  }
+
+  return accepted;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function assertLegalRequirements(
   input: AssertLegalRequirementsInput,
 ): Promise<AssertLegalRequirementsResult> {
@@ -299,37 +460,14 @@ export async function assertLegalRequirements(
     return { ok: true, actionKey, acceptedDocumentTypes: [] };
   }
 
-  const snap = await db()
-    .collection('legalAcceptances')
-    .where('userId', '==', uid)
-    .where('acceptanceStatus', '==', 'accepted')
-    .limit(250)
-    .get();
-
-  const accepted = new Set<string>();
-  for (const doc of snap.docs) {
-    const data = doc.data() as Record<string, unknown>;
-    if (!scopeMatches(data, input.scope)) continue;
-    const type = String(data.documentType ?? '').trim();
-    if (type) accepted.add(type);
-  }
-
-  // Targeted follow-up for missing types (Super Test accounts can exceed the
-  // unscoped 250-doc scan window with historical acceptances).
-  const initiallyMissing = row.requiredDocumentTypes.filter((t) => !accepted.has(t));
-  for (const type of initiallyMissing) {
-    const typed = await db()
-      .collection('legalAcceptances')
-      .where('userId', '==', uid)
-      .where('documentType', '==', type)
-      .where('acceptanceStatus', '==', 'accepted')
-      .limit(40)
-      .get();
-    for (const doc of typed.docs) {
-      const data = doc.data() as Record<string, unknown>;
-      if (!scopeMatches(data, input.scope)) continue;
-      accepted.add(type);
-      break;
+  const attempts = input.isTestData === true ? 3 : 1;
+  let accepted = new Set<string>();
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    accepted = await collectAcceptedDocumentTypes(input, row);
+    const missing = row.requiredDocumentTypes.filter((t) => !accepted.has(t));
+    if (missing.length === 0) break;
+    if (attempt < attempts - 1) {
+      await sleep(1200);
     }
   }
 
@@ -359,5 +497,9 @@ export async function assertLegalRequirements(
 export const __assertLegalTestHelpers = {
   MATRIX,
   LegalProtectedAction,
+  scopeFieldValue,
   scopeMatches,
+  testRunMatches,
+  acceptanceMatches,
+  scopedAcceptanceQueries,
 };

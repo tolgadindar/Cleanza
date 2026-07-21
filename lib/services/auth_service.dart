@@ -10,6 +10,7 @@ import 'package:crypto/crypto.dart';
 import '../core/crm/staff_authority_service.dart';
 import '../core/firebase/firestore_bootstrap.dart';
 import '../core/test_accounts/test_account_constants.dart';
+import '../core/super_test/strict_super_test_login_write_policy.dart';
 import '../core/trust/trust_validation.dart';
 import '../models/user_model.dart';
 
@@ -41,7 +42,8 @@ class AuthService {
       );
 
       if (credential.user != null) {
-        final safeDisplayName = (displayName != null && displayName.trim().isNotEmpty)
+        final safeDisplayName =
+            (displayName != null && displayName.trim().isNotEmpty)
             ? displayName.trim()
             : email.split('@').first; // isim boşsa email'den üret
 
@@ -49,9 +51,13 @@ class AuthService {
         await credential.user!.updateDisplayName(safeDisplayName);
         // Telefon zorunlu: OTP credential yoksa hata fırlat
         if (phoneCredential == null) {
-          throw Exception('Telefon doğrulaması zorunlu. Lütfen SMS kodunu doğrulayın.');
+          throw Exception(
+            'Telefon doğrulaması zorunlu. Lütfen SMS kodunu doğrulayın.',
+          );
         }
-        final normalizedPhone = TrustValidation.normalizeTurkishPhone(phoneNumber);
+        final normalizedPhone = TrustValidation.normalizeTurkishPhone(
+          phoneNumber,
+        );
         if (normalizedPhone == null) {
           throw Exception('Geçerli bir telefon numarası gir.');
         }
@@ -106,12 +112,15 @@ class AuthService {
       if (credential.user != null) {
         final normalizedEmail = email.trim().toLowerCase();
         final existingUser = await getUserById(credential.user!.uid);
-        final isSeededTestAccount = existingUser?.isTestAccount == true ||
+        final isSeededTestAccount =
+            existingUser?.isTestAccount == true ||
             TestAccountConstants.isMatrixEmail(normalizedEmail) ||
             TestAccountConstants.isMatrixEmail(credential.user!.email);
         if (!credential.user!.emailVerified && !isSeededTestAccount) {
           await credential.user!.sendEmailVerification();
-          throw Exception('E-postanızı doğrulayın. Gelen kutusunu kontrol edin.');
+          throw Exception(
+            'E-postanızı doğrulayın. Gelen kutusunu kontrol edin.',
+          );
         }
         return _resolvePostLoginUserModel(
           credential.user!,
@@ -224,7 +233,9 @@ class AuthService {
     String? registrationPhone,
   }) async {
     try {
-      debugPrint('DEBUG: signInWithGoogle started forceAccountPicker=$forceAccountPicker');
+      debugPrint(
+        'DEBUG: signInWithGoogle started forceAccountPicker=$forceAccountPicker',
+      );
       final GoogleSignIn googleSignIn = GoogleSignIn(scopes: ['email']);
 
       if (forceAccountPicker) {
@@ -251,8 +262,11 @@ class AuthService {
 
       debugPrint('DEBUG: Getting authentication...');
       // Google auth credential al
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-      debugPrint('DEBUG: Got authentication, accessToken: ${googleAuth.accessToken != null}, idToken: ${googleAuth.idToken != null}');
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
+      debugPrint(
+        'DEBUG: Got authentication, accessToken: ${googleAuth.accessToken != null}, idToken: ${googleAuth.idToken != null}',
+      );
 
       final credential = GoogleAuthProvider.credential(
         accessToken: googleAuth.accessToken,
@@ -260,7 +274,9 @@ class AuthService {
       );
 
       // Firebase'e giriş yap
-      final UserCredential userCredential = await _auth.signInWithCredential(credential);
+      final UserCredential userCredential = await _auth.signInWithCredential(
+        credential,
+      );
       final User? firebaseUser = userCredential.user;
 
       if (firebaseUser == null) {
@@ -294,9 +310,13 @@ class AuthService {
         uid: firebaseUser.uid,
         email: firebaseUser.email ?? '',
         phoneNumber: normalizedPhone,
-        phoneVerified: normalizedPhone != null && firebaseUser.phoneNumber != null,
+        phoneVerified:
+            normalizedPhone != null && firebaseUser.phoneNumber != null,
         phoneVerificationRequired: normalizedPhone == null,
-        displayName: firebaseUser.displayName ?? firebaseUser.email?.split('@').first ?? 'Kullanıcı',
+        displayName:
+            firebaseUser.displayName ??
+            firebaseUser.email?.split('@').first ??
+            'Kullanıcı',
         photoUrl: firebaseUser.photoURL,
         userType: userType,
         roles: [userType],
@@ -350,13 +370,14 @@ class AuthService {
       );
 
       // Firebase credential oluştur
-      final oauthCredential = OAuthProvider('apple.com').credential(
-        idToken: appleCredential.identityToken,
-        rawNonce: rawNonce,
-      );
+      final oauthCredential = OAuthProvider(
+        'apple.com',
+      ).credential(idToken: appleCredential.identityToken, rawNonce: rawNonce);
 
       // Firebase'e giriş yap
-      final UserCredential userCredential = await _auth.signInWithCredential(oauthCredential);
+      final UserCredential userCredential = await _auth.signInWithCredential(
+        oauthCredential,
+      );
       final User? firebaseUser = userCredential.user;
 
       if (firebaseUser == null) {
@@ -378,8 +399,8 @@ class AuthService {
           await _auth.signOut();
           throw Exception(
             userType == 'customer'
-              ? 'Bu Apple hesabı usta olarak kayıtlı. Müşteri girişi yapılamaz.'
-              : 'Bu Apple hesabı müşteri olarak kayıtlı. Usta girişi yapılamaz.'
+                ? 'Bu Apple hesabı usta olarak kayıtlı. Müşteri girişi yapılamaz.'
+                : 'Bu Apple hesabı müşteri olarak kayıtlı. Usta girişi yapılamaz.',
           );
         }
         return existingUser;
@@ -395,10 +416,15 @@ class AuthService {
 
       // İsim bilgisi Apple'dan gelebilir (sadece ilk girişte)
       String? displayName;
-      if (appleCredential.givenName != null || appleCredential.familyName != null) {
-        displayName = '${appleCredential.givenName ?? ''} ${appleCredential.familyName ?? ''}'.trim();
+      if (appleCredential.givenName != null ||
+          appleCredential.familyName != null) {
+        displayName =
+            '${appleCredential.givenName ?? ''} ${appleCredential.familyName ?? ''}'
+                .trim();
       }
-      displayName = displayName?.isNotEmpty == true ? displayName : (firebaseUser.email?.split('@').first ?? 'Kullanıcı');
+      displayName = displayName?.isNotEmpty == true
+          ? displayName
+          : (firebaseUser.email?.split('@').first ?? 'Kullanıcı');
 
       // Yeni kullanıcı - Firestore'a kaydet
       final newUser = UserModel(
@@ -430,13 +456,6 @@ class AuthService {
     }
   }
 
-  List<String> _rolesFromUser(UserModel user) {
-    if (user.roles != null && user.roles!.isNotEmpty) {
-      return List<String>.from(user.roles!);
-    }
-    return [user.userType];
-  }
-
   Future<bool> _isActiveStaffAccount(String uid) async {
     final authority = await StaffAuthorityService.resolveCurrent();
     return authority?.canAccessCrm == true && authority!.authUser.uid == uid;
@@ -462,7 +481,9 @@ class AuthService {
       );
     }
 
-    final authority = await StaffAuthorityService.resolveCurrent(authUser: authUser);
+    final authority = await StaffAuthorityService.resolveCurrent(
+      authUser: authUser,
+    );
     if (authority?.canAccessCrm == true) {
       print(
         '[StaffRouting][AuthService] active staff sign-in without users/${authUser.uid} — '
@@ -497,66 +518,25 @@ class AuthService {
       );
       return existingUser;
     }
-    final currentRoles = _rolesFromUser(existingUser);
 
-    if (currentRoles.contains(requestedUserType)) {
-      final updatedUser = existingUser.copyWith(userType: requestedUserType);
-      try {
-        await _firestore.collection('users').doc(existingUser.uid).update({
-          'userType': requestedUserType,
-          'updatedAt': DateTime.now(),
-        });
-      } catch (e) {
-        if (existingUser.isTestAccount == true ||
-            TestAccountConstants.isMatrixEmail(existingUser.email)) {
-          debugPrint('[AuthService] test account userType update skipped: $e');
-        } else {
-          rethrow;
-        }
-      }
-      return updatedUser;
-    }
-
-    final updatedRoles = [...currentRoles, requestedUserType];
-    final roleUpdate = {
-      'roles': updatedRoles,
-      'isCustomer': updatedRoles.contains('customer'),
-      'isProvider': updatedRoles.contains('provider'),
-      'userType': requestedUserType,
-      'updatedAt': DateTime.now(),
-    };
-
-    try {
-      await _firestore.collection('users').doc(existingUser.uid).update(roleUpdate);
-    } catch (e) {
-      if (existingUser.isTestAccount == true ||
-          TestAccountConstants.isMatrixEmail(existingUser.email)) {
-        debugPrint('[AuthService] test account role update skipped: $e');
-        return existingUser.copyWith(
-          userType: requestedUserType,
-          roles: updatedRoles,
-          isCustomer: updatedRoles.contains('customer'),
-          isProvider: updatedRoles.contains('provider'),
-          updatedAt: DateTime.now(),
-        );
-      }
-      rethrow;
-    }
-
-    return existingUser.copyWith(
-      userType: requestedUserType,
-      roles: updatedRoles,
-      isCustomer: updatedRoles.contains('customer'),
-      isProvider: updatedRoles.contains('provider'),
-      updatedAt: DateTime.now(),
+    return StrictSuperTestLoginWritePolicy.resolveAndApply(
+      loginUser: existingUser,
+      requestedUserType: requestedUserType,
+      readAuthoritativeUser: () => getUserById(existingUser.uid),
+      writeUserFields: (fields) =>
+          _firestore.collection('users').doc(existingUser.uid).update(fields),
     );
   }
 
   // Nonce oluşturma
   String _generateNonce([int length = 32]) {
-    const charset = '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
+    const charset =
+        '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
     final random = Random.secure();
-    return List.generate(length, (_) => charset[random.nextInt(charset.length)]).join();
+    return List.generate(
+      length,
+      (_) => charset[random.nextInt(charset.length)],
+    ).join();
   }
 
   // SHA256 hash
@@ -594,4 +574,3 @@ class AuthService {
     }
   }
 }
-

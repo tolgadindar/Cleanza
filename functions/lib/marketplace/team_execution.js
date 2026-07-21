@@ -69,6 +69,23 @@ async function loadUser(uid) {
         throw new https_1.HttpsError('not-found', 'Kullanıcı bulunamadı');
     return snap.data();
 }
+/** Super Test isolation: deny when actor active run or claimed run ≠ project testRunId. */
+async function assertTeamProjectTestRunBoundary(uid, project, requestTestRunId) {
+    if (!parseTruthy(project.isTestData))
+        return;
+    const projectRun = String(project.testRunId ?? '').trim();
+    if (!projectRun)
+        return;
+    const claimed = String(requestTestRunId ?? '').trim();
+    if (claimed && claimed !== projectRun) {
+        throw new https_1.HttpsError('failed-precondition', 'Bu test kaydı aktif test çalıştırmasına ait değil.', { code: 'TEST_RUN_MISMATCH' });
+    }
+    const user = await loadUser(uid);
+    const active = String(user.activeSuperTestRunId ?? user.activeTestRunId ?? '').trim();
+    if (!active || active === projectRun)
+        return;
+    throw new https_1.HttpsError('failed-precondition', 'Bu test kaydı aktif test çalıştırmasına ait değil.', { code: 'TEST_RUN_MISMATCH' });
+}
 async function createInApp(params) {
     await db()
         .collection('notifications')
@@ -484,6 +501,7 @@ exports.markTeamProjectMockPayment = (0, https_1.onCall)(async (request) => {
         uid,
         actionKey: legal_acceptance_assert_1.LegalProtectedAction.customerTeamPaymentInitiate,
         isTestData: true,
+        testRunId: activeRun,
         scope: {
             jobId: parentJobId || null,
             teamProjectId,
@@ -1020,6 +1038,14 @@ exports.updateTeamAssignmentFieldStatus = (0, https_1.onCall)(async (request) =>
     if (String(a.memberId) !== uid) {
         throw new https_1.HttpsError('permission-denied', 'Bu görev size ait değil');
     }
+    const projectSnapEarly = await db()
+        .collection('teamProjects')
+        .doc(teamProjectId)
+        .get();
+    if (!projectSnapEarly.exists) {
+        throw new https_1.HttpsError('not-found', 'Proje bulunamadı');
+    }
+    await assertTeamProjectTestRunBoundary(uid, projectSnapEarly.data(), request.data?.testRunId);
     const st = String(a.assignmentStatus ?? '');
     const has = (field) => a[field] != null;
     const accepted = has('acceptedAt') ||
@@ -1199,6 +1225,7 @@ exports.createTeamProjectEvidence = (0, https_1.onCall)(async (request) => {
     if (!projectSnap.exists)
         throw new https_1.HttpsError('not-found', 'Proje bulunamadı');
     const project = projectSnap.data();
+    await assertTeamProjectTestRunBoundary(uid, project, request.data?.testRunId);
     if (isTestMedia && !parseTruthy(project.isTestData)) {
         throw new https_1.HttpsError('permission-denied', 'Test medyası yalnızca test projelerinde');
     }
@@ -1296,6 +1323,7 @@ exports.leaderReviewTeamAssignment = (0, https_1.onCall)(async (request) => {
         throw new https_1.HttpsError('not-found', 'Proje bulunamadı');
     const project = projectSnap.data();
     const teamId = String(project.teamId);
+    await assertTeamProjectTestRunBoundary(uid, project, request.data?.testRunId);
     await (0, team_leader_authority_1.assertTeamLeader)(teamId, uid);
     const teamSnap = await db().collection('teams').doc(teamId).get();
     const team = (teamSnap.data() ?? {});
@@ -1499,6 +1527,7 @@ exports.customerApproveTeamMilestone = (0, https_1.onCall)(async (request) => {
     if (String(project.customerId) !== uid) {
         throw new https_1.HttpsError('permission-denied', 'Yalnızca müşteri onaylayabilir');
     }
+    await assertTeamProjectTestRunBoundary(uid, project, request.data?.testRunId);
     const msRef = projectRef.collection('milestones').doc(milestoneId);
     const msSnap = await msRef.get();
     if (!msSnap.exists)

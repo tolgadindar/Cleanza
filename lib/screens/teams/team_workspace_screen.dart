@@ -343,6 +343,7 @@ class _TeamWorkspaceScreenState extends ConsumerState<TeamWorkspaceScreen> {
                 teamId: teamId,
                 teamProjectId: teamProjectId,
                 embedded: true,
+                persona: _persona,
               ),
             );
           },

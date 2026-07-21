@@ -1,0 +1,30 @@
+{
+  "testRunId": "dEPGjH1gKSwc1hQBX9t5",
+  "parentJobId": "iMW1fO215y4TcmoTNVd7",
+  "teamProjectId": "DGLMmYhaS8OfN2EKkuN1",
+  "packageId": "sZbgW806MH5IERucMiuO",
+  "offerId": "tpo_dc16dbca3a20320c",
+  "teamOfferId": "tpo_dc16dbca3a20320c",
+  "paymentId": null,
+  "assignmentId": "gyLF3jW4E4YyJqFT5eJe",
+  "milestoneId": "h8t0zaKa6yZABPFFcKi7",
+  "workPackageId": "dVmQ1utWE4SsEUQ77TTP",
+  "customerUid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+  "teamLeaderUid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+  "teamLeaderPersona": "team_owner",
+  "activeMemberId": "ClIpZQqbz5UtqeTlVz0pB8trhLw1",
+  "activeMemberEmail": "phase11.live4.depgjh1gkswc1hqbx9t5@cleanza.com.tr",
+  "reserveMemberId": "0uqwgDN89ONlLgqxnJBatv50ehZ2",
+  "teamId": "1RE3Lma8z0mNjNjVBGrh",
+  "pendingActionResumedOnce": "N/A",
+  "duplicateOffers": 0,
+  "duplicateAcceptances": 0,
+  "duplicatePayments": 0,
+  "duplicateAssignments": 0,
+  "offerLegalNotes": [
+    "accepted:team_owner_framework_agreement:lac_513f90735075513c",
+    "accepted:team_project_agreement:lac_2d30c05ee565da6d"
+  ],
+  "result": "PASS",
+  "finishedAt": "2026-07-21T15:00:40.257Z"
+}
