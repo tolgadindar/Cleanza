@@ -45,3 +45,10 @@ export async function retrieveCheckoutForm(
     client.checkoutForm.retrieve(requestBody, callback);
   });
 }
+
+export function callIyzico<T>(
+  operation: (request: Record<string, unknown>, callback: (err: unknown, result: T) => void) => void,
+  request: Record<string, unknown>,
+): Promise<T> {
+  return promisifyIyzico((callback) => operation(request, callback));
+}

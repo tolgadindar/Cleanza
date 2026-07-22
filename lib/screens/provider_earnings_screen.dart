@@ -5,25 +5,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import '../utils/feedback_utils.dart';
-import 'tax_settings_screen.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../core/auth/dashboard_access.dart';
 import '../core/theme/app_theme.dart';
+import '../services/provider_finance_service.dart';
 
 class ProviderEarningsScreen extends ConsumerStatefulWidget {
   const ProviderEarningsScreen({super.key});
 
   @override
-  ConsumerState<ProviderEarningsScreen> createState() => _ProviderEarningsScreenState();
+  ConsumerState<ProviderEarningsScreen> createState() =>
+      _ProviderEarningsScreenState();
 }
 
-class _ProviderEarningsScreenState extends ConsumerState<ProviderEarningsScreen> {
+class _ProviderEarningsScreenState
+    extends ConsumerState<ProviderEarningsScreen> {
   @override
   Widget build(BuildContext context) {
-    return ProviderDashboardGate(
-      child: _buildEarningsContent(context),
-    );
+    return ProviderDashboardGate(child: _buildEarningsContent(context));
   }
 
   Widget _buildEarningsContent(BuildContext context) {
@@ -39,21 +39,41 @@ class _ProviderEarningsScreenState extends ConsumerState<ProviderEarningsScreen>
       return Scaffold(
         backgroundColor: AppTheme.backgroundOlive,
         appBar: AppBar(
-          title: const Text("Kazanç & Bakiye", style: TextStyle(color: AppTheme.textCream)),
+          title: const Text(
+            "Kazanç & Bakiye",
+            style: TextStyle(color: AppTheme.textCream),
+          ),
           backgroundColor: AppTheme.backgroundOlive,
         ),
-        body: Center(child: Text("Giriş yapmalısınız", style: TextStyle(color: AppTheme.textCream))),
+        body: Center(
+          child: Text(
+            "Giriş yapmalısınız",
+            style: TextStyle(color: AppTheme.textCream),
+          ),
+        ),
       );
     }
 
-    final balanceAsync = ref.watch(providerWithdrawableBalanceProvider(currentUser.uid));
-    final completedJobsAsync = ref.watch(providerCompletedJobsCountProvider(currentUser.uid));
-    final withdrawalsAsync = ref.watch(providerWithdrawalRequestsProvider(currentUser.uid));
+    final balanceAsync = ref.watch(
+      providerWithdrawableBalanceProvider(currentUser.uid),
+    );
+    final completedJobsAsync = ref.watch(
+      providerCompletedJobsCountProvider(currentUser.uid),
+    );
+    final withdrawalsAsync = ref.watch(
+      providerWithdrawalRequestsProvider(currentUser.uid),
+    );
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
       appBar: AppBar(
-        title: const Text("Kazanç & Bakiye", style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold)),
+        title: const Text(
+          "Kazanç & Bakiye",
+          style: TextStyle(
+            color: AppTheme.textCream,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         backgroundColor: AppTheme.backgroundOlive,
         elevation: 0,
         centerTitle: false,
@@ -75,28 +95,58 @@ class _ProviderEarningsScreenState extends ConsumerState<ProviderEarningsScreen>
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(20),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.25), blurRadius: 15, offset: const Offset(0, 8))],
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.25),
+                    blurRadius: 15,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
               child: Column(
                 children: [
-                  const Text("Toplam Çekilebilir Bakiye", style: TextStyle(color: AppTheme.textCream, fontSize: 14)),
+                  const Text(
+                    "Toplam Çekilebilir Bakiye",
+                    style: TextStyle(color: AppTheme.textCream, fontSize: 14),
+                  ),
                   SizedBox(height: 8.h),
                   balanceAsync.when(
                     data: (balance) => Text(
                       "₺${balance.toStringAsFixed(2)}",
-                      style: const TextStyle(color: AppTheme.textCream, fontSize: 36, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: AppTheme.textCream,
+                        fontSize: 36,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                    loading: () => const Text("...", style: TextStyle(color: AppTheme.textCream, fontSize: 36)),
-                    error: (_, __) => const Text("₺0,00", style: TextStyle(color: AppTheme.textCream, fontSize: 36)),
+                    loading: () => const Text(
+                      "...",
+                      style: TextStyle(color: AppTheme.textCream, fontSize: 36),
+                    ),
+                    error: (_, __) => const Text(
+                      "₺0,00",
+                      style: TextStyle(color: AppTheme.textCream, fontSize: 36),
+                    ),
                   ),
                   SizedBox(height: 4.h),
                   completedJobsAsync.when(
                     data: (count) => Text(
-                      count > 0 ? "$count tamamlanmış iş" : "Henüz tamamlanmış iş yok",
-                      style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+                      count > 0
+                          ? "$count tamamlanmış iş"
+                          : "Henüz tamamlanmış iş yok",
+                      style: const TextStyle(
+                        color: AppTheme.textCream,
+                        fontSize: 12,
+                      ),
                     ),
-                    loading: () => const Text("Yükleniyor...", style: TextStyle(color: AppTheme.textCream, fontSize: 12)),
-                    error: (_, __) => const Text("", style: TextStyle(color: AppTheme.textCream, fontSize: 12)),
+                    loading: () => const Text(
+                      "Yükleniyor...",
+                      style: TextStyle(color: AppTheme.textCream, fontSize: 12),
+                    ),
+                    error: (_, __) => const Text(
+                      "",
+                      style: TextStyle(color: AppTheme.textCream, fontSize: 12),
+                    ),
                   ),
                   SizedBox(height: 24.h),
                   Row(
@@ -106,39 +156,42 @@ class _ProviderEarningsScreenState extends ConsumerState<ProviderEarningsScreen>
                           onPressed: () {
                             final user = userAsync.value;
                             if (user == null) {
-                              showThemedSnackBar(context, "Giriş yapmalısınız", type: FeedbackType.error);
+                              showThemedSnackBar(
+                                context,
+                                "Giriş yapmalısınız",
+                                type: FeedbackType.error,
+                              );
                               return;
                             }
-                            
-                            // IBAN kontrolü
-                            if (user.iban == null || user.iban!.isEmpty) {
-                              showThemedSnackBar(context, "IBAN ekleyin: Vergi & Ödeme Bilgileri", type: FeedbackType.error);
-                              Navigator.push(context, MaterialPageRoute(builder: (_) => const TaxSettingsScreen()));
-                              return;
-                            }
-                            
+
                             // Bakiye ve iş kontrolü
                             final balance = balanceAsync.value ?? 0;
                             final completedJobs = completedJobsAsync.value ?? 0;
-                            
+
                             if (completedJobs == 0) {
-                              showThemedSnackBar(context, "Para çekmek için önce en az 1 iş tamamlamalısınız", type: FeedbackType.warning);
+                              showThemedSnackBar(
+                                context,
+                                "Para çekmek için önce en az 1 iş tamamlamalısınız",
+                                type: FeedbackType.warning,
+                              );
                               return;
                             }
-                            
+
                             if (balance <= 0) {
-                              showThemedSnackBar(context, "Çekilebilir bakiyeniz bulunmuyor", type: FeedbackType.warning);
+                              showThemedSnackBar(
+                                context,
+                                "Çekilebilir bakiyeniz bulunmuyor",
+                                type: FeedbackType.warning,
+                              );
                               return;
                             }
-                            
+
                             // Çekim sayfasını aç
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => WithdrawalRequestScreen(
-                                  maxAmount: balance,
-                                  iban: user.iban!,
-                                ),
+                                builder: (_) =>
+                                    WithdrawalRequestScreen(maxAmount: balance),
                               ),
                             );
                           },
@@ -148,7 +201,9 @@ class _ProviderEarningsScreenState extends ConsumerState<ProviderEarningsScreen>
                             backgroundColor: AppTheme.accentMustard,
                             foregroundColor: AppTheme.textCream,
                             padding: EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
                           ),
                         ),
                       ),
@@ -161,7 +216,14 @@ class _ProviderEarningsScreenState extends ConsumerState<ProviderEarningsScreen>
             SizedBox(height: 30.h),
 
             // 2. ÇEKİM TALEPLERİ BAŞLIĞI
-            const Text("Para Çekim Talepleri", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textCream)),
+            const Text(
+              "Para Çekim Talepleri",
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textCream,
+              ),
+            ),
             SizedBox(height: 16.h),
 
             // 3. TALEPLER LİSTESİ
@@ -174,16 +236,26 @@ class _ProviderEarningsScreenState extends ConsumerState<ProviderEarningsScreen>
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.receipt_long_outlined, size: 60, color: AppTheme.textCream),
+                          Icon(
+                            Icons.receipt_long_outlined,
+                            size: 60,
+                            color: AppTheme.textCream,
+                          ),
                           SizedBox(height: 16),
                           Text(
                             "Henüz çekim talebi yok",
-                            style: TextStyle(color: AppTheme.textCream, fontSize: 16),
+                            style: TextStyle(
+                              color: AppTheme.textCream,
+                              fontSize: 16,
+                            ),
                           ),
                           SizedBox(height: 8),
                           Text(
                             "Para çektiğinizde talepleriniz burada görünecek",
-                            style: TextStyle(color: AppTheme.textCream, fontSize: 12),
+                            style: TextStyle(
+                              color: AppTheme.textCream,
+                              fontSize: 12,
+                            ),
                             textAlign: TextAlign.center,
                           ),
                         ],
@@ -203,8 +275,13 @@ class _ProviderEarningsScreenState extends ConsumerState<ProviderEarningsScreen>
                   },
                 );
               },
-              loading: () => Center(child: CircularProgressIndicator(color: AppTheme.textCream)),
-              error: (err, _) => Text("Hata: $err", style: const TextStyle(color: AppTheme.textCream)),
+              loading: () => Center(
+                child: CircularProgressIndicator(color: AppTheme.textCream),
+              ),
+              error: (err, _) => Text(
+                "Hata: $err",
+                style: const TextStyle(color: AppTheme.textCream),
+              ),
             ),
           ],
         ),
@@ -216,12 +293,11 @@ class _ProviderEarningsScreenState extends ConsumerState<ProviderEarningsScreen>
     final amount = (request['amount'] as num?)?.toDouble() ?? 0;
     final status = request['status'] as String? ?? 'pending';
     final createdAt = request['createdAt']?.toDate() as DateTime?;
-    final iban = request['iban'] as String? ?? '';
-    
+
     Color statusColor;
     String statusText;
     IconData statusIcon;
-    
+
     switch (status) {
       case 'approved':
         statusColor = Colors.green;
@@ -238,23 +314,25 @@ class _ProviderEarningsScreenState extends ConsumerState<ProviderEarningsScreen>
         statusText = 'Bekliyor';
         statusIcon = Icons.hourglass_empty;
     }
-    
+
     final dateFormatter = DateFormat('dd.MM.yyyy HH:mm');
     final dateText = createdAt != null ? dateFormatter.format(createdAt) : '';
-    
+
     return Container(
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
         color: AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
+        border: Border.all(
+          color: AppTheme.secondaryGrey.withValues(alpha: 0.3),
+        ),
       ),
       child: Row(
         children: [
           Container(
             padding: EdgeInsets.all(10.w),
             decoration: BoxDecoration(
-              color: statusColor.withOpacity(0.15),
+              color: statusColor.withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
             child: Icon(statusIcon, color: statusColor, size: 24),
@@ -266,17 +344,27 @@ class _ProviderEarningsScreenState extends ConsumerState<ProviderEarningsScreen>
               children: [
                 Text(
                   "₺${amount.toStringAsFixed(2)}",
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AppTheme.textCream),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                    color: AppTheme.textCream,
+                  ),
                 ),
                 SizedBox(height: 4.h),
                 Text(
-                  "IBAN: ...${iban.length > 8 ? iban.substring(iban.length - 8) : iban}",
-                  style: TextStyle(color: AppTheme.textCream.withOpacity(0.7), fontSize: 12),
+                  'Güvenli ödeme hesabı',
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.7),
+                    fontSize: 12,
+                  ),
                 ),
                 SizedBox(height: 4.h),
                 Text(
                   dateText,
-                  style: TextStyle(color: AppTheme.textCream.withOpacity(0.6), fontSize: 11),
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.6),
+                    fontSize: 11,
+                  ),
                 ),
               ],
             ),
@@ -284,12 +372,16 @@ class _ProviderEarningsScreenState extends ConsumerState<ProviderEarningsScreen>
           Container(
             padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: statusColor.withOpacity(0.15),
+              color: statusColor.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
               statusText,
-              style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 12),
+              style: TextStyle(
+                color: statusColor,
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+              ),
             ),
           ),
         ],
@@ -301,19 +393,16 @@ class _ProviderEarningsScreenState extends ConsumerState<ProviderEarningsScreen>
 // Para Çekim Talebi Oluşturma Sayfası
 class WithdrawalRequestScreen extends ConsumerStatefulWidget {
   final double maxAmount;
-  final String iban;
 
-  const WithdrawalRequestScreen({
-    super.key,
-    required this.maxAmount,
-    required this.iban,
-  });
+  const WithdrawalRequestScreen({super.key, required this.maxAmount});
 
   @override
-  ConsumerState<WithdrawalRequestScreen> createState() => _WithdrawalRequestScreenState();
+  ConsumerState<WithdrawalRequestScreen> createState() =>
+      _WithdrawalRequestScreenState();
 }
 
-class _WithdrawalRequestScreenState extends ConsumerState<WithdrawalRequestScreen> {
+class _WithdrawalRequestScreenState
+    extends ConsumerState<WithdrawalRequestScreen> {
   final TextEditingController _amountController = TextEditingController();
   bool _isSubmitting = false;
 
@@ -326,44 +415,59 @@ class _WithdrawalRequestScreenState extends ConsumerState<WithdrawalRequestScree
   Future<void> _submitRequest() async {
     final amountText = _amountController.text.trim().replaceAll(',', '.');
     final amount = double.tryParse(amountText);
-    
+
     if (amount == null || amount <= 0) {
-      showThemedSnackBar(context, "Geçerli bir tutar girin", type: FeedbackType.error);
+      showThemedSnackBar(
+        context,
+        "Geçerli bir tutar girin",
+        type: FeedbackType.error,
+      );
       return;
     }
-    
+
     if (amount > widget.maxAmount) {
-      showThemedSnackBar(context, "Maksimum çekilebilir tutar: ₺${widget.maxAmount.toStringAsFixed(2)}", type: FeedbackType.error);
+      showThemedSnackBar(
+        context,
+        "Maksimum çekilebilir tutar: ₺${widget.maxAmount.toStringAsFixed(2)}",
+        type: FeedbackType.error,
+      );
       return;
     }
 
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) {
-      showThemedSnackBar(context, "Giriş yapmalısınız", type: FeedbackType.error);
+      showThemedSnackBar(
+        context,
+        "Giriş yapmalısınız",
+        type: FeedbackType.error,
+      );
       return;
     }
 
     setState(() => _isSubmitting = true);
 
     try {
-      final firestoreService = ref.read(firestoreServiceProvider);
-      await firestoreService.createWithdrawalRequest(
-        providerId: currentUser.uid,
-        amount: amount,
-        iban: widget.iban,
-      );
+      await ProviderFinanceService().createWithdrawalRequest(amount);
 
       // Provider'ları yenile
       ref.invalidate(providerWithdrawalRequestsProvider(currentUser.uid));
       ref.invalidate(providerWithdrawableBalanceProvider(currentUser.uid));
 
       if (mounted) {
-        showThemedSnackBar(context, "Çekim talebiniz oluşturuldu!", type: FeedbackType.success);
+        showThemedSnackBar(
+          context,
+          "Çekim talebiniz oluşturuldu!",
+          type: FeedbackType.success,
+        );
         Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
-        showThemedSnackBar(context, "Talep oluşturulamadı: $e", type: FeedbackType.error);
+        showThemedSnackBar(
+          context,
+          "Talep oluşturulamadı: $e",
+          type: FeedbackType.error,
+        );
       }
     } finally {
       if (mounted) {
@@ -377,7 +481,13 @@ class _WithdrawalRequestScreenState extends ConsumerState<WithdrawalRequestScree
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
       appBar: AppBar(
-        title: const Text("Para Çek", style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold)),
+        title: const Text(
+          "Para Çek",
+          style: TextStyle(
+            color: AppTheme.textCream,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         backgroundColor: AppTheme.backgroundOlive,
         elevation: 0,
         iconTheme: const IconThemeData(color: AppTheme.textCream),
@@ -394,15 +504,24 @@ class _WithdrawalRequestScreenState extends ConsumerState<WithdrawalRequestScree
               decoration: BoxDecoration(
                 color: AppTheme.surfaceOlive,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
+                border: Border.all(
+                  color: AppTheme.secondaryGrey.withValues(alpha: 0.3),
+                ),
               ),
               child: Column(
                 children: [
-                  const Text("Çekilebilir Bakiye", style: TextStyle(color: AppTheme.textCream, fontSize: 14)),
+                  const Text(
+                    "Çekilebilir Bakiye",
+                    style: TextStyle(color: AppTheme.textCream, fontSize: 14),
+                  ),
                   SizedBox(height: 8.h),
                   Text(
                     "₺${widget.maxAmount.toStringAsFixed(2)}",
-                    style: const TextStyle(color: AppTheme.accentMustard, fontSize: 32, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      color: AppTheme.accentMustard,
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ],
               ),
@@ -411,30 +530,55 @@ class _WithdrawalRequestScreenState extends ConsumerState<WithdrawalRequestScree
             SizedBox(height: 24.h),
 
             // Tutar Girişi
-            const Text("Çekmek İstediğiniz Tutar", style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold)),
+            const Text(
+              "Çekmek İstediğiniz Tutar",
+              style: TextStyle(
+                color: AppTheme.textCream,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             SizedBox(height: 12.h),
             TextField(
               controller: _amountController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(color: AppTheme.textCream, fontSize: 24, fontWeight: FontWeight.bold),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              style: const TextStyle(
+                color: AppTheme.textCream,
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
               decoration: InputDecoration(
                 prefixText: "₺ ",
-                prefixStyle: const TextStyle(color: AppTheme.textCream, fontSize: 24, fontWeight: FontWeight.bold),
+                prefixStyle: const TextStyle(
+                  color: AppTheme.textCream,
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
                 hintText: "0.00",
-                hintStyle: TextStyle(color: AppTheme.textCream.withOpacity(0.4)),
+                hintStyle: TextStyle(
+                  color: AppTheme.textCream.withValues(alpha: 0.4),
+                ),
                 filled: true,
                 fillColor: AppTheme.surfaceOlive,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.3)),
+                  borderSide: BorderSide(
+                    color: AppTheme.secondaryGrey.withValues(alpha: 0.3),
+                  ),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.3)),
+                  borderSide: BorderSide(
+                    color: AppTheme.secondaryGrey.withValues(alpha: 0.3),
+                  ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppTheme.accentMustard, width: 2),
+                  borderSide: const BorderSide(
+                    color: AppTheme.accentMustard,
+                    width: 2,
+                  ),
                 ),
               ),
             ),
@@ -448,29 +592,44 @@ class _WithdrawalRequestScreenState extends ConsumerState<WithdrawalRequestScree
                 onPressed: () {
                   _amountController.text = widget.maxAmount.toStringAsFixed(2);
                 },
-                child: const Text("Tümünü Çek", style: TextStyle(color: AppTheme.accentMustard)),
+                child: const Text(
+                  "Tümünü Çek",
+                  style: TextStyle(color: AppTheme.accentMustard),
+                ),
               ),
             ),
 
             SizedBox(height: 24.h),
 
-            // IBAN Bilgisi
+            // Protected payment account status
             Container(
               width: double.infinity,
               padding: EdgeInsets.all(16.w),
               decoration: BoxDecoration(
                 color: AppTheme.surfaceOlive,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
+                border: Border.all(
+                  color: AppTheme.secondaryGrey.withValues(alpha: 0.3),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text("Ödeme Yapılacak IBAN", style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold, fontSize: 12)),
+                  const Text(
+                    "Ödeme hesabı",
+                    style: TextStyle(
+                      color: AppTheme.textCream,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
                   SizedBox(height: 8.h),
                   Text(
-                    widget.iban,
-                    style: TextStyle(color: AppTheme.textCream.withOpacity(0.9), fontSize: 14, letterSpacing: 1),
+                    'Onaylı gizli finans profiliniz kullanılacaktır.',
+                    style: TextStyle(
+                      color: AppTheme.textCream.withValues(alpha: 0.9),
+                      fontSize: 14,
+                    ),
                   ),
                 ],
               ),
@@ -483,14 +642,20 @@ class _WithdrawalRequestScreenState extends ConsumerState<WithdrawalRequestScree
               width: double.infinity,
               padding: EdgeInsets.all(16.w),
               decoration: BoxDecoration(
-                color: AppTheme.accentMustard.withOpacity(0.1),
+                color: AppTheme.accentMustard.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.accentMustard.withOpacity(0.3)),
+                border: Border.all(
+                  color: AppTheme.accentMustard.withValues(alpha: 0.3),
+                ),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.info_outline, color: AppTheme.accentMustard, size: 20),
+                  const Icon(
+                    Icons.info_outline,
+                    color: AppTheme.accentMustard,
+                    size: 20,
+                  ),
                   SizedBox(width: 12.w),
                   Expanded(
                     child: Column(
@@ -498,12 +663,20 @@ class _WithdrawalRequestScreenState extends ConsumerState<WithdrawalRequestScree
                       children: [
                         const Text(
                           "Ödeme Süresi",
-                          style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.bold, fontSize: 14),
+                          style: TextStyle(
+                            color: AppTheme.accentMustard,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                         SizedBox(height: 4.h),
                         Text(
                           "Çekim talebiniz onaylandıktan sonra 2-5 iş günü içerisinde hesabınıza yatırılacaktır.",
-                          style: TextStyle(color: AppTheme.textCream.withOpacity(0.85), fontSize: 13, height: 1.4),
+                          style: TextStyle(
+                            color: AppTheme.textCream.withValues(alpha: 0.85),
+                            fontSize: 13,
+                            height: 1.4,
+                          ),
                         ),
                       ],
                     ),
@@ -523,16 +696,27 @@ class _WithdrawalRequestScreenState extends ConsumerState<WithdrawalRequestScree
                   backgroundColor: AppTheme.accentMustard,
                   foregroundColor: AppTheme.textCream,
                   padding: EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   disabledBackgroundColor: Colors.grey,
                 ),
                 child: _isSubmitting
                     ? const SizedBox(
                         height: 20,
                         width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
-                    : const Text("Çekim Talebi Oluştur", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    : const Text(
+                        "Çekim Talebi Oluştur",
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
               ),
             ),
           ],

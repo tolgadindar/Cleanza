@@ -1,315 +1,184 @@
 import * as admin from 'firebase-admin';
-import { CallableRequest, onCall, HttpsError } from 'firebase-functions/v2/https';
-import { assertIyzicoConfigured, readIyzicoConfig } from './iyzico_config';
-import { createIyzicoClient, initializeCheckoutForm } from './iyzico_client';
-import {
-  calculateCleanzaPricing,
-  pricingFieldsForFirestore,
-  readProviderAmountFromOffer,
-  roundMoney,
-  type CleanzaPricingResult,
-} from '../pricing/cleanza_pricing';
+import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
+import { assertLegalRequirements, LegalProtectedAction } from '../legal/legal_acceptance_assert';
+import { calculateCleanzaPricing, readProviderAmountFromOffer } from '../pricing/cleanza_pricing';
 import { readFinanceConfig } from '../pricing/finance_config';
-import {
-  db,
-  paymentResponsePayload,
-  resolveClientIp,
-  type PaymentPurpose,
-} from './payment_helpers';
+import { assertIyzicoConfigured, IYZICO_API_KEY, IYZICO_SECRET_KEY, readIyzicoConfig } from './iyzico_config';
+import { createIyzicoClient, initializeCheckoutForm } from './iyzico_client';
+import { assertMoneyEquation, isStrictIsolatedTest, minorToMoney, moneyToMinor } from './phase12_domain';
+import { resolveClientIp } from './payment_helpers';
+import { assertPrivateFinanceIsolation, isApprovedFinanceProfile } from './provider_finance_private';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const Iyzipay = require('iyzipay');
 
-type CheckoutRequest = {
-  jobId?: string;
-  amount?: number;
-  providerId?: string;
-  offerId?: string;
-  purpose?: PaymentPurpose;
-};
+type CheckoutRequest = { jobId?: string; offerId?: string; purpose?: string };
+const db = () => admin.firestore();
 
-function splitName(fullName: string | undefined): { name: string; surname: string } {
-  const trimmed = (fullName ?? '').trim();
-  if (!trimmed) {
-    return { name: 'Musteri', surname: 'Cleanza' };
-  }
-  const parts = trimmed.split(/\s+/);
-  if (parts.length === 1) {
-    return { name: parts[0], surname: 'Cleanza' };
-  }
-  return {
-    name: parts.slice(0, -1).join(' '),
-    surname: parts[parts.length - 1],
-  };
+function required(data: Record<string, unknown>, key: string, message: string): string {
+  const value = String(data[key] ?? '').trim();
+  if (!value) throw new HttpsError('failed-precondition', message);
+  return value;
 }
 
-async function resolveAuthoritativeCheckoutAmount(params: {
-  purpose?: PaymentPurpose;
-  offerId?: string;
-  clientAmount: number;
-}): Promise<{
-  chargeAmount: number;
-  providerAmount?: number;
-  pricing?: CleanzaPricingResult;
-  priceMismatchRejected: boolean;
-}> {
-  if (params.purpose !== 'offer_accept' || !params.offerId) {
+function splitName(fullName: string) {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) throw new HttpsError('failed-precondition', 'Ödeme için ad ve soyad bilgisi gereklidir.');
+  return { name: parts.slice(0, -1).join(' '), surname: parts[parts.length - 1] };
+}
+
+export async function createIyzicoCheckoutSessionHandler(request: CallableRequest<CheckoutRequest>) {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
+  const uid = request.auth.uid;
+  const jobId = String(request.data?.jobId ?? '').trim();
+  const offerId = String(request.data?.offerId ?? '').trim();
+  if (!jobId || !offerId) throw new HttpsError('invalid-argument', 'İş ve teklif bilgisi zorunludur.');
+
+  const [jobSnap, offerSnap, userSnap] = await Promise.all([
+    db().collection('jobs').doc(jobId).get(),
+    db().collection('offers').doc(offerId).get(),
+    db().collection('users').doc(uid).get(),
+  ]);
+  if (!jobSnap.exists || !offerSnap.exists) throw new HttpsError('not-found', 'Ödeme kapsamı bulunamadı.');
+  const job = jobSnap.data() ?? {};
+  const offer = offerSnap.data() ?? {};
+  const user = userSnap.data() ?? {};
+  if (String(job.customerId ?? job.userId ?? '') !== uid) throw new HttpsError('permission-denied', 'Bu ödeme için yetkiniz yok.');
+  if (String(offer.jobId ?? '') !== jobId) throw new HttpsError('failed-precondition', 'Teklif iş ilişkisi doğrulanamadı.');
+  const providerId = String(offer.providerId ?? '').trim();
+  if (!providerId) throw new HttpsError('failed-precondition', 'Usta ilişkisi doğrulanamadı.');
+  const selectedOffer = String(job.acceptedOfferId ?? job.selectedOfferId ?? '').trim();
+  if (selectedOffer && selectedOffer !== offerId) throw new HttpsError('failed-precondition', 'Seçili teklif doğrulanamadı.');
+
+  const testRunId = String(job.testRunId ?? '').trim();
+  if (job.isTestData === true && (
+    !isStrictIsolatedTest(user, testRunId) ||
+    offer.isTestData !== true ||
+    String(offer.testRunId ?? '') !== testRunId
+  )) {
+    throw new HttpsError('permission-denied', 'Test ödeme izolasyonu doğrulanamadı.');
+  }
+  await assertLegalRequirements({
+    uid,
+    actionKey: LegalProtectedAction.customerPaymentInitiate,
+    isTestData: job.isTestData === true,
+    testRunId,
+    scope: { jobId, offerId },
+  });
+
+  const providerFinance = await db().collection('providerFinancePrivate').doc(providerId).get();
+  const subMerchantKey = String(providerFinance.data()?.subMerchantKey ?? '').trim();
+  if (!providerFinance.exists || !subMerchantKey) {
+    throw new HttpsError('failed-precondition', 'Ustanın iyzico ödeme hesabı hazır değil.');
+  }
+  assertPrivateFinanceIsolation(providerFinance.data() ?? {}, providerId, testRunId);
+  if (!isApprovedFinanceProfile(providerFinance.data() ?? {})) {
+    throw new HttpsError('failed-precondition', 'Ustanın vergi ve ödeme profili henüz onaylanmadı.');
+  }
+
+  const providerMinor = moneyToMinor(readProviderAmountFromOffer(offer));
+  const pricing = calculateCleanzaPricing(providerMinor / 100, await readFinanceConfig());
+  const grossMinor = moneyToMinor(pricing.customerTotal);
+  const platformMinor = grossMinor - providerMinor;
+  assertMoneyEquation(grossMinor, platformMinor, providerMinor);
+
+  const paymentId = `iyz_${jobId}_${offerId}`;
+  const paymentRef = db().collection('payments').doc(paymentId);
+  const privateRef = db().collection('paymentPrivate').doc(paymentId);
+  const existing = await paymentRef.get();
+  const existingPrivate = await privateRef.get();
+  const expiresAt = existingPrivate.data()?.checkoutExpiresAt?.toMillis?.() ?? 0;
+  if (existing.exists && ['awaiting_customer_payment', 'verification_pending'].includes(String(existing.data()?.state)) && expiresAt > Date.now()) {
     return {
-      chargeAmount: roundMoney(params.clientAmount),
-      priceMismatchRejected: false,
+      paymentIntentId: paymentId,
+      paymentPageUrl: existingPrivate.data()?.paymentPageUrl ?? null,
+      expiresAt: existingPrivate.data()?.checkoutExpiresAt ?? null,
+      state: existing.data()?.state,
+      idempotent: true,
     };
   }
 
-  const offerDoc = await db().collection('offers').doc(params.offerId).get();
-  if (!offerDoc.exists) {
-    throw new HttpsError('not-found', 'Teklif bulunamadı.');
-  }
-
-  const offer = offerDoc.data() ?? {};
-  const providerAmount = readProviderAmountFromOffer(offer);
-  if (providerAmount <= 0) {
-    throw new HttpsError('failed-precondition', 'Teklif tutarı geçersiz.');
-  }
-
-  const financeConfig = await readFinanceConfig();
-  const pricing = calculateCleanzaPricing(providerAmount, financeConfig);
-  const clientAmount = roundMoney(params.clientAmount);
-  const priceMismatchRejected = Math.abs(clientAmount - pricing.customerTotal) > 0.001;
-
-  if (priceMismatchRejected) {
-    console.log('CLIENT_PRICE_MISMATCH_FIXED', {
-      offerId: params.offerId,
-      clientAmount,
-      serverAmount: pricing.customerTotal,
-    });
-  }
-
-  console.log('CUSTOMER_TOTAL_USED_FOR_PAYMENT', {
-    amount: pricing.customerTotal,
-    offerId: params.offerId,
+  const leaseUntil = admin.firestore.Timestamp.fromMillis(Date.now() + 120000);
+  const acquired = await db().runTransaction(async (transaction) => {
+    const current = await transaction.get(paymentRef);
+    const data = current.data() ?? {};
+    const activeLease = data.state === 'initialization_pending' &&
+      Number(data.initializationLeaseUntil?.toMillis?.() ?? 0) > Date.now();
+    if (activeLease) return false;
+    transaction.set(paymentRef, {
+      paymentIntentId: paymentId,
+      customerId: uid,
+      providerId,
+      jobId,
+      offerId,
+      state: 'initialization_pending',
+      initializationLeaseUntil: leaseUntil,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    }, {merge: true});
+    return true;
   });
-  console.log('PROVIDER_AMOUNT_PRESERVED', {
-    amount: providerAmount,
-    offerId: params.offerId,
-  });
-
-  return {
-    chargeAmount: pricing.customerTotal,
-    providerAmount,
-    pricing,
-    priceMismatchRejected,
-  };
-}
-
-export async function createIyzicoCheckoutSessionHandler(
-  request: CallableRequest<CheckoutRequest>,
-) {
-  if (!request.auth) {
-    throw new HttpsError('unauthenticated', 'Giriş gerekli.');
+  if (!acquired) {
+    return {paymentIntentId: paymentId, paymentPageUrl: null, state: 'initialization_pending', idempotent: true};
   }
 
-  const { jobId, amount, providerId, offerId, purpose } = request.data ?? {};
-  if (!jobId || amount == null) {
-    throw new HttpsError('invalid-argument', 'jobId ve amount zorunludur.');
-  }
-
-  const numericAmount = Number(amount);
-  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-    throw new HttpsError('invalid-argument', 'Geçersiz ödeme tutarı.');
-  }
+  const fullName = required(user, 'fullName', 'Ödeme için ad soyad bilgisi gereklidir.');
+  const { name, surname } = splitName(fullName);
+  const identityNumber = required(user, 'identityNumber', 'Ödeme için doğrulanmış kimlik bilgisi gereklidir.');
+  const phone = required(user, 'phoneNumber', 'Ödeme için doğrulanmış telefon gereklidir.');
+  const email = required(user, 'email', 'Ödeme için doğrulanmış e-posta gereklidir.');
+  const address = required(user, 'verifiedAddress', 'Ödeme için doğrulanmış fatura adresi gereklidir.');
+  const city = required(user, 'city', 'Ödeme için şehir bilgisi gereklidir.');
 
   const config = readIyzicoConfig();
   assertIyzicoConfigured(config);
-
-  const uid = request.auth.uid;
-  const jobDoc = await db().collection('jobs').doc(jobId).get();
-  if (!jobDoc.exists) {
-    throw new HttpsError('not-found', 'İş bulunamadı.');
-  }
-
-  const job = jobDoc.data() ?? {};
-  const customerId = (job.customerId as string | undefined) ?? (job.userId as string | undefined);
-  if (customerId !== uid) {
-    throw new HttpsError('permission-denied', 'Bu iş için ödeme başlatamazsınız.');
-  }
-
-  const resolved = await resolveAuthoritativeCheckoutAmount({
-    purpose,
-    offerId: offerId ?? undefined,
-    clientAmount: numericAmount,
-  });
-  const chargeAmount = resolved.chargeAmount;
-
-  console.log('IYZICO_SANDBOX_CHECKOUT_STARTED', {
-    uid,
-    jobId,
-    amount: chargeAmount,
-    clientAmount: roundMoney(numericAmount),
-    providerAmount: resolved.providerAmount ?? null,
-    providerId: providerId ?? null,
-    purpose: purpose ?? null,
-    priceMismatchRejected: resolved.priceMismatchRejected,
-  });
-
-  const userDoc = await db().collection('users').doc(uid).get();
-  const user = userDoc.data() ?? {};
-  const { name, surname } = splitName(
-    (user.displayName as string | undefined) ??
-      (user.fullName as string | undefined) ??
-      request.auth.token.name,
-  );
-
-  const paymentRef = db().collection('payments').doc();
-  const paymentId = paymentRef.id;
-  const conversationId = paymentId;
   const now = admin.firestore.FieldValue.serverTimestamp();
-  const formattedAmount = chargeAmount.toFixed(2);
-  const clientIp = resolveClientIp(request.rawRequest);
-
-  const paymentDraft: Record<string, unknown> = {
-    userId: uid,
+  const conversationId = `conv_${paymentId}`;
+  const basketId = `basket_${paymentId}`;
+  await paymentRef.set({
+    paymentIntentId: paymentId,
     customerId: uid,
+    providerId,
     jobId,
-    providerId: providerId ?? null,
-    offerId: offerId ?? null,
-    purpose: purpose ?? null,
-    amount: chargeAmount,
+    offerId,
+    grossMinor,
+    platformCommissionMinor: platformMinor,
+    providerAmountMinor: providerMinor,
     currency: 'TRY',
     provider: 'iyzico',
-    status: 'pending',
-    iyzicoConversationId: conversationId,
-    source: 'customer_app',
-    createdAt: now,
+    environment: 'sandbox',
+    state: 'initialization_pending',
+    testRunId: testRunId || null,
+    isTestData: job.isTestData === true,
+    createdAt: existing.exists ? existing.data()?.createdAt ?? now : now,
     updatedAt: now,
-  };
+  }, { merge: true });
 
-  if (resolved.providerAmount != null) {
-    paymentDraft.providerAmount = resolved.providerAmount;
+  const result = await initializeCheckoutForm(createIyzicoClient(config), {
+    locale: Iyzipay.LOCALE.TR,
+    conversationId,
+    price: minorToMoney(grossMinor),
+    paidPrice: minorToMoney(grossMinor),
+    currency: Iyzipay.CURRENCY.TRY,
+    basketId,
+    paymentGroup: Iyzipay.PAYMENT_GROUP.PRODUCT,
+    callbackUrl: config.callbackUrl,
+    enabledInstallments: [1, 2, 3, 6, 9],
+    buyer: { id: uid, name, surname, gsmNumber: phone, email, identityNumber, registrationAddress: address, ip: resolveClientIp(request.rawRequest), city, country: 'Turkey' },
+    billingAddress: { contactName: fullName, city, country: 'Turkey', address },
+    basketItems: [{ id: paymentId, name: String(job.title ?? 'Cleanza Hizmeti'), category1: 'Hizmet', itemType: Iyzipay.BASKET_ITEM_TYPE.VIRTUAL, price: minorToMoney(grossMinor), subMerchantKey, subMerchantPrice: minorToMoney(providerMinor) }],
+  });
+  if (result.status !== 'success' || !result.token || !result.paymentPageUrl) {
+    await paymentRef.update({ state: 'failed', updatedAt: now });
+    throw new HttpsError('failed-precondition', 'Ödeme sayfası başlatılamadı. Lütfen tekrar deneyin.');
   }
-  if (resolved.pricing) {
-    Object.assign(paymentDraft, pricingFieldsForFirestore(resolved.pricing));
-  }
-  if (resolved.priceMismatchRejected) {
-    paymentDraft.priceMismatchRejected = true;
-  }
-
-  await paymentRef.set(paymentDraft);
-
-  try {
-    const iyzipay = createIyzicoClient(config);
-    const requestBody = {
-      locale: Iyzipay.LOCALE.TR,
-      conversationId,
-      price: formattedAmount,
-      paidPrice: formattedAmount,
-      currency: Iyzipay.CURRENCY.TRY,
-      basketId: jobId,
-      paymentGroup: Iyzipay.PAYMENT_GROUP.PRODUCT,
-      callbackUrl: config.callbackUrl,
-      enabledInstallments: [1, 2, 3, 6, 9],
-      buyer: {
-        id: uid,
-        name,
-        surname,
-        gsmNumber: (user.phoneNumber as string | undefined) ?? '+905555555555',
-        email:
-          (user.email as string | undefined) ??
-          request.auth.token.email ??
-          'musteri@cleanza.app',
-        identityNumber: '11111111111',
-        lastLoginDate: '2023-01-01 12:00:00',
-        registrationDate: '2023-01-01 12:00:00',
-        registrationAddress: (job.publicLocationText as string | undefined) ?? 'Turkiye',
-        ip: clientIp,
-        city: (job.city as string | undefined) ?? 'Istanbul',
-        country: 'Turkey',
-        zipCode: '34000',
-      },
-      shippingAddress: {
-        contactName: `${name} ${surname}`.trim(),
-        city: (job.city as string | undefined) ?? 'Istanbul',
-        country: 'Turkey',
-        address: (job.publicLocationText as string | undefined) ?? 'Turkiye',
-        zipCode: '34000',
-      },
-      billingAddress: {
-        contactName: `${name} ${surname}`.trim(),
-        city: (job.city as string | undefined) ?? 'Istanbul',
-        country: 'Turkey',
-        address: (job.publicLocationText as string | undefined) ?? 'Turkiye',
-        zipCode: '34000',
-      },
-      basketItems: [
-        {
-          id: jobId,
-          name: 'Cleanza Hizmet Odemesi',
-          category1: 'Hizmet',
-          itemType: Iyzipay.BASKET_ITEM_TYPE.VIRTUAL,
-          price: formattedAmount,
-        },
-      ],
-    };
-
-    const result = await initializeCheckoutForm(iyzipay, requestBody);
-    if (result.status !== 'success' || !result.token) {
-      console.log('IYZICO_SANDBOX_CHECKOUT_FAILED', {
-        paymentId,
-        jobId,
-        errorMessage: result.errorMessage ?? 'unknown',
-      });
-      await paymentRef.update({
-        status: 'failed',
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
-      throw new HttpsError(
-        'internal',
-        'Ödeme işlemi başlatılamadı. Lütfen daha sonra tekrar deneyin.',
-      );
-    }
-
-    const paymentPageUrl =
-      result.paymentPageUrl ??
-      `https://sandbox-cpp.iyzipay.com?token=${result.token}&lang=tr`;
-
-    await paymentRef.update({
-      iyzicoToken: result.token,
-      paymentPageUrl,
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    });
-
-    console.log('IYZICO_SANDBOX_CHECKOUT_SUCCESS', {
-      paymentId,
-      jobId,
-      hasPaymentPageUrl: Boolean(paymentPageUrl),
-      amount: chargeAmount,
-    });
-
-    const saved = (await paymentRef.get()).data() ?? paymentDraft;
-    return paymentResponsePayload(paymentId, saved);
-  } catch (error) {
-    console.error('IYZICO_SANDBOX_CHECKOUT_FAILED', {
-      paymentId,
-      jobId,
-      error,
-    });
-    await paymentRef.set(
-      {
-        ...paymentDraft,
-        status: 'failed',
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      },
-      { merge: true },
-    );
-
-    if (error instanceof HttpsError) {
-      throw error;
-    }
-
-    throw new HttpsError(
-      'internal',
-      'Ödeme işlemi başlatılamadı. Lütfen daha sonra tekrar deneyin.',
-    );
-  }
+  const checkoutExpiresAt = admin.firestore.Timestamp.fromMillis(Date.now() + Number(result.tokenExpireTime ?? 1800) * 1000);
+  await privateRef.set({ paymentIntentId: paymentId, iyzicoToken: result.token, paymentPageUrl: result.paymentPageUrl, checkoutExpiresAt, conversationId, basketId, createdAt: now, updatedAt: now });
+  await paymentRef.update({ state: 'awaiting_customer_payment', checkoutExpiresAt, updatedAt: now });
+  await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: 'payment_initialized', correlationId: conversationId, environment: 'sandbox', isTestData: job.isTestData === true, testRunId: testRunId || null, createdAt: now });
+  return { paymentIntentId: paymentId, paymentPageUrl: result.paymentPageUrl, expiresAt: checkoutExpiresAt, state: 'awaiting_customer_payment', idempotent: false };
 }
 
-export const createIyzicoCheckoutSession = onCall(createIyzicoCheckoutSessionHandler);
+export const createIyzicoCheckoutSession = onCall(
+  { secrets: [IYZICO_API_KEY, IYZICO_SECRET_KEY], enforceAppCheck: true },
+  createIyzicoCheckoutSessionHandler,
+);

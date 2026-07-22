@@ -14,6 +14,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'core/auth/phone_auth_service.dart';
 import 'core/error/error_handler.dart';
+import 'core/firebase/app_check_bootstrap.dart';
 import 'core/firebase/firestore_bootstrap.dart';
 import 'core/locality/locality_service.dart';
 import 'core/routing/app_routes.dart';
@@ -49,6 +50,7 @@ void main() async {
   }
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await configureFirebaseAppCheck();
   await LocalityService.ensureLoaded();
   print(
     '[main] Firebase initialized projectId=${Firebase.app().options.projectId}',

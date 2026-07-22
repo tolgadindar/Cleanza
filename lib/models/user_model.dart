@@ -373,8 +373,9 @@ class UserModel {
   }
 
   bool get isProviderActive {
-    if (providerStatus == 'suspended' || providerStatus == 'rejected')
+    if (providerStatus == 'suspended' || providerStatus == 'rejected') {
       return false;
+    }
     return isApprovedProvider;
   }
 
@@ -435,16 +436,18 @@ class UserModel {
   bool get canDoDiscoveryResolved {
     final parsed = parseBool(canDoDiscovery);
     if (parsed != null) return parsed;
-    if (isApprovedProvider && resolvedProviderTier == ProviderTier.discovery)
+    if (isApprovedProvider && resolvedProviderTier == ProviderTier.discovery) {
       return true;
+    }
     return false;
   }
 
   bool get canReceiveEmergencyJobsResolved {
     final parsed = parseBool(canReceiveEmergencyJobs);
     if (parsed != null) return parsed;
-    if (isApprovedProvider && resolvedProviderTier == ProviderTier.emergency)
+    if (isApprovedProvider && resolvedProviderTier == ProviderTier.emergency) {
       return true;
+    }
     return false;
   }
 
@@ -471,8 +474,9 @@ class UserModel {
 
   bool get resolvedIsActive {
     if (parseBool(isActive) == false) return false;
-    if (providerStatus == 'suspended' || providerStatus == 'rejected')
+    if (providerStatus == 'suspended' || providerStatus == 'rejected') {
       return false;
+    }
     return true;
   }
 
@@ -717,8 +721,9 @@ class UserModel {
         final city = item['city']?.toString().trim();
         final district = item['district']?.toString().trim();
         final neighborhood = item['neighborhood']?.toString().trim();
-        if (neighborhood != null && neighborhood.isNotEmpty)
+        if (neighborhood != null && neighborhood.isNotEmpty) {
           strings.add(neighborhood);
+        }
         if (district != null && district.isNotEmpty) strings.add(district);
         if (city != null && city.isNotEmpty) strings.add(city);
       }
@@ -985,12 +990,8 @@ class UserModel {
       'workHours': workHours,
       'address': address,
       'location': location,
-      'iban': iban,
-      'isTaxPayer': isTaxPayer,
-      'taxNumber': taxNumber,
-      'taxOffice': taxOffice,
-      'companyName': companyName,
-      'identityNumber': identityNumber,
+      // Legacy finance fields remain readable for migration only. New writes are
+      // exclusively handled by providerFinancePrivate trusted callables.
       'city': city,
       'district': district,
       'favoriteProviders': favoriteProviders,

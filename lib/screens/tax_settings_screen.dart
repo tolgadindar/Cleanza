@@ -1,316 +1,252 @@
 import 'package:flutter/material.dart';
-
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import '../features/auth/controller/firestore_provider.dart';
-import '../features/auth/controller/auth_provider.dart';
-import '../core/theme/app_theme.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 
-class TaxSettingsScreen extends ConsumerStatefulWidget {
+import '../core/theme/app_theme.dart';
+import '../services/provider_finance_service.dart';
+
+class TaxSettingsScreen extends StatefulWidget {
   const TaxSettingsScreen({super.key});
 
   @override
-  ConsumerState<TaxSettingsScreen> createState() => _TaxSettingsScreenState();
+  State<TaxSettingsScreen> createState() => _TaxSettingsScreenState();
 }
 
-class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
-  // Varsayılan: Usta vergi mükellefi DEĞİL (En güvenli mod)
-  bool _isTaxPayer = false;
-  bool _isSubmitting = false;
-  final _companyNameController = TextEditingController();
-  final _taxNumberController = TextEditingController();
-  final _taxOfficeController = TextEditingController();
-  final _identityController = TextEditingController();
-  final _ibanController = TextEditingController();
+class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
+  static const _types = <String, String>{
+    'LIMITED_OR_JOINT_STOCK_COMPANY': 'Limited / anonim şirket',
+    'PRIVATE_COMPANY': 'Şahıs şirketi',
+    'PERSONAL_NON_TAXPAYER': 'Vergi mükellefi olmayan bireysel hizmet veren',
+  };
+  static const _labels = <String, String>{
+    'legalCompanyTitle': 'Resmî ticaret sicil unvanı',
+    'registeredTitle': 'Kayıtlı unvan / tam yasal ad',
+    'taxOffice': 'Vergi dairesi',
+    'taxNumber': 'Vergi numarası',
+    'identityNumber': 'Kimlik numarası',
+    'iban': 'IBAN',
+    'verifiedAddress': 'Doğrulanmış tam adres',
+    'contactName': 'Ad',
+    'contactSurname': 'Soyad',
+    'email': 'E-posta',
+    'phoneNumber': 'Telefon',
+  };
+
+  final _service = ProviderFinanceService();
+  final _formKey = GlobalKey<FormState>();
+  final Map<String, TextEditingController> _controllers = {};
+  String _type = 'LIMITED_OR_JOINT_STOCK_COMPANY';
+  String _reviewStatus = 'draft';
+  bool _declaration = false;
+  bool _consent = false;
+  bool _busy = true;
+
+  List<String> get _fields {
+    if (_type == 'LIMITED_OR_JOINT_STOCK_COMPANY') {
+      return const [
+        'legalCompanyTitle',
+        'taxOffice',
+        'taxNumber',
+        'iban',
+        'verifiedAddress',
+        'contactName',
+        'contactSurname',
+        'email',
+        'phoneNumber',
+      ];
+    }
+    if (_type == 'PRIVATE_COMPANY') {
+      return const [
+        'registeredTitle',
+        'taxOffice',
+        'taxNumber',
+        'iban',
+        'verifiedAddress',
+        'email',
+        'phoneNumber',
+      ];
+    }
+    return const [
+      'contactName',
+      'contactSurname',
+      'identityNumber',
+      'iban',
+      'verifiedAddress',
+      'email',
+      'phoneNumber',
+    ];
+  }
 
   @override
   void initState() {
     super.initState();
-    // Kullanıcı bilgilerini doldur
-    Future.microtask(() {
-      final user = ref.read(currentUserModelProvider).value;
-      if (user != null) {
-        setState(() {
-          _isTaxPayer = user.isTaxPayer ?? false;
-          _companyNameController.text = user.companyName ?? '';
-          _taxNumberController.text = user.taxNumber ?? '';
-          _taxOfficeController.text = user.taxOffice ?? '';
-          _identityController.text = user.identityNumber ?? '';
-          _ibanController.text = user.iban ?? '';
-        });
-      }
-    });
+    for (final key in _labels.keys) {
+      _controllers[key] = TextEditingController();
+    }
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final profile = await _service.loadMaskedProfile();
+      if (!mounted) return;
+      setState(() {
+        if (_types.containsKey(profile.legalStatus)) {
+          _type = profile.legalStatus!;
+        }
+        _reviewStatus = profile.reviewStatus;
+        _busy = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
   void dispose() {
-    _companyNameController.dispose();
-    _taxNumberController.dispose();
-    _taxOfficeController.dispose();
-    _identityController.dispose();
-    _ibanController.dispose();
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_type == 'PERSONAL_NON_TAXPAYER' && (!_declaration || !_consent)) {
+      _message('Beyan ve gider pusulası onayı zorunludur.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final values = <String, dynamic>{'legalStatus': _type};
+      for (final field in _fields) {
+        values[field] = _controllers[field]!.text.trim();
+      }
+      if (_type == 'PERSONAL_NON_TAXPAYER') {
+        values['expenseVoucherDeclaration'] = _declaration;
+        values['expenseVoucherConsent'] = _consent;
+      }
+      final result = await _service.save(values);
+      if (!mounted) return;
+      setState(() => _reviewStatus = result.reviewStatus);
+      _message('Bilgiler güvenli incelemeye gönderildi.');
+    } catch (_) {
+      _message('Bilgiler kaydedilemedi. Lütfen tekrar deneyin.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _ensureSandboxSubMerchant() async {
+    setState(() => _busy = true);
+    try {
+      final ok = await _service.ensureSandboxSubMerchant();
+      if (mounted) {
+        _message(
+          ok
+              ? 'Sandbox ödeme hesabı hazır.'
+              : 'Sandbox ödeme hesabı hazırlanamadı.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        _message('Sandbox ödeme hesabı hazırlanamadı. Lütfen tekrar deneyin.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _message(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text("Vergi ve Ödeme Bilgileri", style: TextStyle(color: AppTheme.textCream)),
-        backgroundColor: AppTheme.backgroundOlive,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textCream),
-      ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.all(20.w),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 1. UYARI KUTUSU
-            Container(
-              padding: EdgeInsets.all(16.w),
-              decoration: BoxDecoration(
-                color: AppTheme.surfaceOlive,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.35)),
-              ),
-              child: Row(
+      appBar: AppBar(title: const Text('Vergi ve Ödeme Bilgileri')),
+      body: _busy
+          ? const Center(child: CircularProgressIndicator())
+          : Form(
+              key: _formKey,
+              child: ListView(
+                padding: EdgeInsets.all(20.w),
                 children: [
-                  const Icon(Icons.info_outline, color: AppTheme.accentMustard),
-                  SizedBox(width: 12.w),
-                  const Expanded(
-                    child: Text(
-                      "Ödemelerinizi eksiksiz alabilmek için yasal bilgilerinizi doldurmanız zorunludur.",
-                      style: TextStyle(fontSize: 13, color: AppTheme.textCream),
+                  Text(
+                    'Durum: $_reviewStatus',
+                    style: const TextStyle(
+                      color: AppTheme.textCream,
+                      fontWeight: FontWeight.bold,
                     ),
+                  ),
+                  SizedBox(height: 16.h),
+                  DropdownButtonFormField<String>(
+                    initialValue: _type,
+                    dropdownColor: AppTheme.surfaceOlive,
+                    style: const TextStyle(color: AppTheme.textCream),
+                    decoration: const InputDecoration(labelText: 'Yasal statü'),
+                    items: _types.entries
+                        .map(
+                          (e) => DropdownMenuItem(
+                            value: e.key,
+                            child: Text(e.value),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) => setState(() => _type = value!),
+                  ),
+                  SizedBox(height: 16.h),
+                  ..._fields.map(
+                    (field) => Padding(
+                      padding: EdgeInsets.only(bottom: 12.h),
+                      child: TextFormField(
+                        controller: _controllers[field],
+                        obscureText:
+                            field == 'taxNumber' ||
+                            field == 'identityNumber' ||
+                            field == 'iban',
+                        style: const TextStyle(color: AppTheme.textCream),
+                        decoration: InputDecoration(labelText: _labels[field]),
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                            ? 'Bu alan zorunludur'
+                            : null,
+                      ),
+                    ),
+                  ),
+                  if (_type == 'PERSONAL_NON_TAXPAYER') ...[
+                    CheckboxListTile(
+                      value: _declaration,
+                      onChanged: (v) =>
+                          setState(() => _declaration = v == true),
+                      title: const Text(
+                        'Vergi mükellefiyeti beyanım doğrudur.',
+                      ),
+                    ),
+                    CheckboxListTile(
+                      value: _consent,
+                      onChanged: (v) => setState(() => _consent = v == true),
+                      title: const Text(
+                        'Muhasebe incelemesi ve gider pusulası sürecini onaylıyorum.',
+                      ),
+                    ),
+                  ],
+                  ElevatedButton(
+                    onPressed: _busy ? null : _save,
+                    child: const Text('Güvenli incelemeye gönder'),
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    onPressed: _busy ? null : _ensureSandboxSubMerchant,
+                    child: const Text('Sandbox ödeme hesabını hazırla'),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Bu bilgiler yalnızca yetkili sunucu işlemleriyle saklanır. Onay tamamlanmadan ödeme uygunluğu verilmez.',
+                    style: TextStyle(color: AppTheme.textCream),
                   ),
                 ],
               ),
             ),
-            
-            SizedBox(height: 30.h),
-
-            // 2. VERGİ MÜKELLEFİYETİ SORUSU (KRİTİK ALAN)
-            const Text("Vergi Durumu", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.textCream)),
-            SizedBox(height: 10.h),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              activeColor: AppTheme.accentMustard,
-              title: const Text("Vergi Mükellefiyim (Şirketim Var)", style: TextStyle(color: AppTheme.textCream)),
-              subtitle: Text(
-                _isTaxPayer 
-                  ? "Fatura keseceğim. (Stopaj Kesilmez)" 
-                  : "Şirketim yok. (Gider Pusulası ile %20 Stopaj kesilir)",
-                style: TextStyle(color: _isTaxPayer ? Colors.green : Colors.orange, fontWeight: FontWeight.bold),
-              ),
-              value: _isTaxPayer,
-              onChanged: (val) {
-                setState(() => _isTaxPayer = val);
-              },
-            ),
-
-            const Divider(height: 40),
-
-            // 3. DİNAMİK FORMLAR
-            if (_isTaxPayer) ...[
-              // Şirketi Olanlar İçin
-              _buildTextField("Şirket Ünvanı", "Örn: Yılmaz Tesisat Ltd. Şti.", controller: _companyNameController),
-              SizedBox(height: 16.h),
-              _buildTextField("Vergi Numarası", "10 haneli vergi no", controller: _taxNumberController, keyboardType: TextInputType.number),
-              SizedBox(height: 16.h),
-              _buildTextField("Vergi Dairesi", "Örn: Karşıyaka VD", controller: _taxOfficeController),
-            ] else ...[
-              // Şirketi Olmayanlar İçin (Stopajlı)
-              _buildTextField("Ad Soyad", "Kimlikteki gibi", controller: _companyNameController),
-              SizedBox(height: 16.h),
-              _buildTextField("T.C. Kimlik No", "11 haneli TCKN", controller: _identityController, keyboardType: TextInputType.number),
-              SizedBox(height: 8.h),
-              Text(
-                "* Gider pusulası düzenlenebilmesi için TCKN zorunludur.",
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-              ),
-            ],
-
-            const Divider(height: 40),
-
-            // 4. IBAN BİLGİSİ
-            const Text("Banka Bilgileri", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            SizedBox(height: 16.h),
-            _buildTextField("IBAN", "TR00 0000 0000 0000 0000 0000 00", controller: _ibanController),
-            SizedBox(height: 8.h),
-            Container(
-              padding: EdgeInsets.all(12.w),
-              decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.orange.withOpacity(0.3)),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.warning_amber_rounded, color: Colors.orange.shade700, size: 20),
-                  SizedBox(width: 8.w),
-                  const Expanded(
-                    child: Text(
-                      "IBAN, kendi adınıza kayıtlı hesap olmalıdır. Başkası adına hesaba ödeme yapılamaz.",
-                      style: TextStyle(fontSize: 12, color: AppTheme.textCream),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            SizedBox(height: 40.h),
-
-            // KAYDET BUTONU
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _isSubmitting ? null : () async {
-                  final current = FirebaseAuth.instance.currentUser;
-                  if (current == null) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text("Giriş yapmalısınız")),
-                    );
-                    return;
-                  }
-
-                  setState(() => _isSubmitting = true);
-
-                  try {
-                    final user = ref.read(currentUserModelProvider).value;
-                    if (user == null) {
-                      throw Exception("Kullanıcı bilgisi alınamadı");
-                    }
-
-                    // 1. Verileri Hazırla
-                    final bool isTaxPayer = _isTaxPayer;
-                    final String? companyName = isTaxPayer ? _companyNameController.text.trim() : null;
-                    final String? taxNumber = isTaxPayer ? _taxNumberController.text.trim() : null;
-                    final String? taxOffice = isTaxPayer ? _taxOfficeController.text.trim() : null;
-                    final String? identityNumber = isTaxPayer ? null : _identityController.text.trim();
-                    final String? iban = _ibanController.text.trim();
-
-                    if (iban == null || iban.isEmpty) {
-                      throw Exception("IBAN zorunludur.");
-                    }
-                    
-                    // IBAN Validation: TR ile başlamalı ve 26 karakter olmalı
-                    final cleanIban = iban.replaceAll(' ', '').toUpperCase();
-                    if (!cleanIban.startsWith('TR')) {
-                      throw Exception("IBAN 'TR' ile başlamalıdır.");
-                    }
-                    if (cleanIban.length != 26) {
-                      throw Exception("IBAN 26 karakter olmalıdır (TR dahil).");
-                    }
-                    
-                    // TCKN Validation: 11 haneli olmalı
-                    if (!isTaxPayer) {
-                      if (identityNumber == null || identityNumber.isEmpty) {
-                        throw Exception("TCKN zorunludur.");
-                      }
-                      final cleanTckn = identityNumber.replaceAll(' ', '');
-                      if (cleanTckn.length != 11 || !RegExp(r'^\d{11}$').hasMatch(cleanTckn)) {
-                        throw Exception("TCKN tam olarak 11 haneli rakamlardan oluşmalıdır.");
-                      }
-                    }
-
-                    // 2. Firestore Update (Önce lokal kaydet)
-                    final updatedUser = user.copyWith(
-                      isTaxPayer: isTaxPayer,
-                      companyName: companyName,
-                      taxNumber: taxNumber,
-                      taxOffice: taxOffice,
-                      identityNumber: identityNumber,
-                      iban: iban,
-                      updatedAt: DateTime.now(),
-                    );
-                    await ref.read(firestoreServiceProvider).updateUser(updatedUser);
-                    
-                    // 3. Cloud Function ile Iyzico Sub-Merchant Oluştur
-                    // İsim Soyisim ayrıştırma (Basit)
-                    String name = user.displayName ?? "Isim";
-                    String surname = "Soyad";
-                    if (name.contains(" ")) {
-                       final parts = name.split(" ");
-                       if (parts.length > 1) {
-                         surname = parts.last;
-                         name = parts.sublist(0, parts.length - 1).join(" ");
-                       }
-                    }
-
-                    await FirebaseFunctions.instance.httpsCallable('createSubMerchant').call({
-                      'name': isTaxPayer ? companyName : name, 
-                      'surname': surname,
-                      'email': user.email,
-                      'gsmNumber': user.phoneNumber ?? '+905555555555',
-                      'iban': iban,
-                      'address': user.address ?? 'Adres girilmemis',
-                      'identityNumber': identityNumber ?? '11111111111', 
-                      'taxOffice': taxOffice,
-                      'taxNumber': taxNumber,
-                    });
-
-                    ref.invalidate(currentUserModelProvider);
-
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text("Bilgiler ve Ödeme Hesabı kaydedildi!")),
-                      );
-                      Navigator.pop(context);
-                    }
-                  } catch (e) {
-                    debugPrint(e.toString());
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text("Hata: $e")),
-                      );
-                    }
-                  } finally {
-                    if (mounted) setState(() => _isSubmitting = false);
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.accentMustard,
-                  foregroundColor: AppTheme.textCream,
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: _isSubmitting 
-                  ? const CircularProgressIndicator(color: Colors.white)
-                  : const Text("Bilgileri Kaydet", style: TextStyle(color: AppTheme.textCream, fontSize: 16, fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTextField(String label, String hint, {TextEditingController? controller, TextInputType? keyboardType}) {
-    return TextField(
-      controller: controller,
-      keyboardType: keyboardType,
-      style: const TextStyle(color: AppTheme.textCream),
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        labelStyle: TextStyle(color: AppTheme.textCream.withOpacity(0.8)),
-        hintStyle: TextStyle(color: AppTheme.textCream.withOpacity(0.6)),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.4)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppTheme.accentMustard, width: 1.5),
-        ),
-        filled: true,
-        fillColor: AppTheme.surfaceOlive,
-      ),
     );
   }
 }

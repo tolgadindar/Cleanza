@@ -39,8 +39,6 @@ class PaymentRepository {
           .httpsCallable('createIyzicoCheckoutSession');
       final result = await callable.call(<String, dynamic>{
         'jobId': jobId,
-        'amount': amount,
-        if (providerId != null) 'providerId': providerId,
         if (offerId != null) 'offerId': offerId,
         if (purpose != null) 'purpose': purpose,
       });

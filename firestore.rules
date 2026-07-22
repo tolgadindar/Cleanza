@@ -1049,12 +1049,33 @@ service cloud.firestore {
       allow write: if isSignedIn() && isAcceptedProviderForJob(jobDoc(jobId));
     }
 
-    // --- PAYMENTS (iyzico skeleton) ---
+    // --- PAYMENTS (Phase 12; server-authoritative sanitized view) ---
     match /payments/{paymentId} {
-      allow read: if isPaymentOwner(resource.data) || isActiveAdmin();
-      allow create: if isValidPaymentCreate();
-      allow update: if isActiveAdmin();
-      allow delete: if false;
+      // Owners use the sanitized retrieveIyzicoPaymentStatus callable; the
+      // canonical record also contains marketplace split fields.
+      allow read: if isActiveAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /paymentPrivate/{paymentId} {
+      allow read, write: if false;
+    }
+
+    match /providerFinancePrivate/{providerId} {
+      allow read, write: if false;
+    }
+
+    match /expenseVouchersPrivate/{voucherId} {
+      allow read, write: if false;
+    }
+
+    match /privateCounters/{counterId} {
+      allow read, write: if false;
+    }
+
+    match /paymentAuditEvents/{eventId} {
+      allow read: if isActiveAdmin();
+      allow create, update, delete: if false;
     }
 
     // --- EMERGENCY NOTIFICATIONS ---

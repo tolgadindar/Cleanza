@@ -10,6 +10,16 @@ enum PaymentTransactionStatus {
 
   static PaymentTransactionStatus fromString(String? raw) {
     if (raw == null || raw.isEmpty) return PaymentTransactionStatus.pending;
+    if (raw == 'paid_held' || raw == 'provider_release_approved') {
+      return PaymentTransactionStatus.paid;
+    }
+    if (raw == 'awaiting_customer_payment' ||
+        raw == 'verification_pending' ||
+        raw == 'fraud_review' ||
+        raw == 'initialization_pending' ||
+        raw == 'release_pending') {
+      return PaymentTransactionStatus.pending;
+    }
     return PaymentTransactionStatus.values.firstWhere(
       (value) => value.name == raw,
       orElse: () => PaymentTransactionStatus.pending,
@@ -71,10 +81,14 @@ class PaymentTransaction {
       customerId: map['customerId'] as String? ?? map['userId'] as String? ?? '',
       jobId: map['jobId'] as String? ?? '',
       providerId: map['providerId'] as String?,
-      amount: (map['amount'] as num?)?.toDouble() ?? 0,
+      amount:
+          (map['amount'] as num?)?.toDouble() ??
+          ((map['grossMinor'] as num?)?.toDouble() ?? 0) / 100,
       currency: map['currency'] as String? ?? 'TRY',
       provider: map['provider'] as String? ?? 'iyzico',
-      status: PaymentTransactionStatus.fromString(map['status'] as String?),
+      status: PaymentTransactionStatus.fromString(
+        map['state'] as String? ?? map['status'] as String?,
+      ),
       iyzicoToken: map['iyzicoToken'] as String?,
       iyzicoPaymentId: map['iyzicoPaymentId'] as String?,
       iyzicoConversationId: map['iyzicoConversationId'] as String?,
@@ -88,7 +102,11 @@ class PaymentTransaction {
 
   factory PaymentTransaction.fromCallableResult(Map<dynamic, dynamic> data) {
     final map = Map<String, dynamic>.from(data);
-    final id = map['paymentId'] as String? ?? map['id'] as String? ?? '';
+    final id =
+        map['paymentIntentId'] as String? ??
+        map['paymentId'] as String? ??
+        map['id'] as String? ??
+        '';
     return PaymentTransaction.fromMap(id, map);
   }
 
