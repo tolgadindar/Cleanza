@@ -65,19 +65,13 @@ export async function assertPanelAdmin(request: CallableRequest): Promise<void> 
     return;
   }
 
-  if (uid === SUPER_ADMIN_UID || (email && PANEL_ADMIN_EMAILS.has(email))) {
-    return;
-  }
-
   if (email) {
     const whitelistDoc = await db().collection('admin_whitelist').doc(email).get();
-    if (whitelistDoc.exists) {
+    if (whitelistDoc.exists && isActiveAdminOrOwnerDoc(
+      whitelistDoc.data() as Record<string, unknown>,
+    )) {
       return;
     }
-  }
-
-  if (request.auth?.token?.admin === true) {
-    return;
   }
 
   throw new HttpsError('permission-denied', 'Bu işlemi yapma yetkiniz yok.');

@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -91,6 +92,7 @@ class LegalPrerequisiteGate {
 
     final snapshot = await LegalAcceptanceLookup.forUser(
       user.uid,
+      authenticatedUserId: FirebaseAuth.instance.currentUser?.uid ?? '',
       scope: mergedScope,
     );
     final before = TransactionContractGate.evaluateAction(

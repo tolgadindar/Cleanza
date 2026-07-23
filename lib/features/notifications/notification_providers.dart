@@ -24,11 +24,11 @@ final userNotificationSettingsBootstrapProvider =
 });
 
 final userNotificationsProvider =
-    StreamProvider.family<List<AppNotification>, String>((ref, uid) {
+    StreamProvider.autoDispose.family<List<AppNotification>, String>((ref, uid) {
   return ref.watch(notificationServiceProvider).watchUserNotifications(uid);
 });
 
 final unreadNotificationCountProvider =
-    StreamProvider.family<int, String>((ref, uid) {
+    StreamProvider.autoDispose.family<int, String>((ref, uid) {
   return ref.watch(notificationServiceProvider).watchUnreadCount(uid);
 });

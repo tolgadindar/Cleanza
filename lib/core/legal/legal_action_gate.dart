@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -68,7 +69,12 @@ class LegalActionGate {
     LegalActionContext? actionContext,
     bool retainContextOnSuccess = false,
   }) async {
-    final user = ref.read(currentUserModelProvider).valueOrNull;
+    final authenticatedUid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
+    var user = ref.read(currentUserModelProvider).valueOrNull;
+    if (authenticatedUid.isNotEmpty && user?.uid != authenticatedUid) {
+      ref.invalidate(currentUserModelProvider);
+      user = await ref.read(currentUserModelProvider.future);
+    }
     if (user == null) {
       LegalActionContext.clear();
       if (throwOnBlock) {
@@ -80,6 +86,10 @@ class LegalActionGate {
           ],
         );
       }
+      return false;
+    }
+    if (authenticatedUid.isEmpty || user.uid != authenticatedUid) {
+      LegalActionContext.clear();
       return false;
     }
 
@@ -141,6 +151,7 @@ class LegalActionGate {
 
       final snapshot = await _snapshotWithRetry(
         user.uid,
+        authenticatedUid,
         mergedScope,
         minAttempts: attempt > 0 ? 2 : 1,
       );
@@ -255,13 +266,18 @@ class LegalActionGate {
 
   static Future<LegalAcceptanceSnapshot> _snapshotWithRetry(
     String userId,
+    String authenticatedUserId,
     Map<String, String?> scope, {
     int minAttempts = 1,
   }) async {
     LegalAcceptanceSnapshot last = LegalAcceptanceSnapshot.empty;
     final attempts = minAttempts.clamp(1, 5);
     for (var i = 0; i < attempts; i++) {
-      last = await LegalAcceptanceLookup.forUser(userId, scope: scope);
+      last = await LegalAcceptanceLookup.forUser(
+        userId,
+        authenticatedUserId: authenticatedUserId,
+        scope: scope,
+      );
       if (i < attempts - 1) {
         await Future<void>.delayed(Duration(milliseconds: 250 * (i + 1)));
       }

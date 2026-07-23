@@ -7,6 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:crypto/crypto.dart';
+import '../core/auth/google_sign_in_lifecycle.dart';
 import '../core/crm/staff_authority_service.dart';
 import '../core/firebase/firestore_bootstrap.dart';
 import '../core/test_accounts/test_account_constants.dart';
@@ -138,8 +139,7 @@ class AuthService {
   // Çıkış yap
   Future<void> signOut() async {
     try {
-      final GoogleSignIn googleSignIn = GoogleSignIn();
-      await googleSignIn.signOut();
+      await GoogleSignInLifecycle.instance.signOut();
       await _auth.signOut();
     } catch (e) {
       throw Exception('Çıkış işlemi başarısız: $e');
@@ -226,50 +226,21 @@ class AuthService {
     }
   }
 
-  // Google ile giriş
-  Future<UserModel?> signInWithGoogle({
+  /// Completes Firebase authentication from the supported plugin event.
+  Future<UserModel?> completeGoogleSignIn({
+    required GoogleSignInAccount googleUser,
     required String userType,
-    bool forceAccountPicker = false,
     String? registrationPhone,
   }) async {
     try {
-      debugPrint(
-        'DEBUG: signInWithGoogle started forceAccountPicker=$forceAccountPicker',
-      );
-      final GoogleSignIn googleSignIn = GoogleSignIn(scopes: ['email']);
-
-      if (forceAccountPicker) {
-        try {
-          await googleSignIn.disconnect();
-        } catch (e) {
-          debugPrint('DEBUG: Google disconnect before picker (ignored): $e');
-        }
+      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+      if (googleAuth.idToken == null || googleAuth.idToken!.isEmpty) {
+        throw Exception(
+          'Google kimlik belirteci alınamadı. Lütfen tekrar deneyin.',
+        );
       }
-
-      // Önce mevcut Google oturumunu kapat - böylece hesap seçimi yapılır
-      await googleSignIn.signOut();
-
-      debugPrint('DEBUG: Calling googleSignIn.signIn()...');
-      // Google hesabı seç
-      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
-      debugPrint('DEBUG: googleSignIn.signIn() returned: $googleUser');
-
-      if (googleUser == null) {
-        // Kullanıcı iptal etti
-        debugPrint('DEBUG: googleUser is null - returning null');
-        return null;
-      }
-
-      debugPrint('DEBUG: Getting authentication...');
-      // Google auth credential al
-      final GoogleSignInAuthentication googleAuth =
-          await googleUser.authentication;
-      debugPrint(
-        'DEBUG: Got authentication, accessToken: ${googleAuth.accessToken != null}, idToken: ${googleAuth.idToken != null}',
-      );
 
       final credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
         idToken: googleAuth.idToken,
       );
 
@@ -282,6 +253,11 @@ class AuthService {
       if (firebaseUser == null) {
         throw Exception('Google ile giriş başarısız');
       }
+
+      await _auth
+          .authStateChanges()
+          .firstWhere((user) => user?.uid == firebaseUser.uid)
+          .timeout(const Duration(seconds: 10));
 
       // Firestore'da kullanıcı var mı kontrol et
       final existingUser = await getUserById(firebaseUser.uid);
@@ -334,7 +310,7 @@ class AuthService {
     } on FirebaseAuthException catch (e) {
       throw _handleAuthException(e);
     } catch (e) {
-      if (_isGoogleSignInCancelled(e)) {
+      if (_isGoogleSignInCancelled(e) && _auth.currentUser == null) {
         debugPrint('DEBUG: Google sign-in cancelled: $e');
         return null;
       }

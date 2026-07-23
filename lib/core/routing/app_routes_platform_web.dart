@@ -28,3 +28,10 @@ void writeBrowserRouteImpl(String route) {
 
   html.window.history.replaceState(null, '', newUrl);
 }
+
+String? readBrowserQueryParamImpl(String key) {
+  final hash = html.window.location.hash.trim();
+  final queryStart = hash.indexOf('?');
+  if (queryStart < 0) return null;
+  return Uri.splitQueryString(hash.substring(queryStart + 1))[key];
+}

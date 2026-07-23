@@ -61,17 +61,11 @@ async function assertPanelAdmin(request) {
     if (staffDoc.exists && isActiveAdminOrOwnerDoc(staffDoc.data())) {
         return;
     }
-    if (uid === exports.SUPER_ADMIN_UID || (email && exports.PANEL_ADMIN_EMAILS.has(email))) {
-        return;
-    }
     if (email) {
         const whitelistDoc = await db().collection('admin_whitelist').doc(email).get();
-        if (whitelistDoc.exists) {
+        if (whitelistDoc.exists && isActiveAdminOrOwnerDoc(whitelistDoc.data())) {
             return;
         }
-    }
-    if (request.auth?.token?.admin === true) {
-        return;
     }
     throw new https_1.HttpsError('permission-denied', 'Bu işlemi yapma yetkiniz yok.');
 }

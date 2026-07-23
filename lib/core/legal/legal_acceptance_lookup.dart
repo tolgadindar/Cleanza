@@ -51,11 +51,15 @@ class LegalAcceptanceLookup {
 
   static Future<LegalAcceptanceSnapshot> forUser(
     String userId, {
+    required String authenticatedUserId,
     Map<String, String?> scope = const {},
     FirebaseFirestore? firestore,
   }) async {
     final uid = userId.trim();
     if (uid.isEmpty) return LegalAcceptanceSnapshot.empty;
+    if (authenticatedUserId.trim() != uid) {
+      throw const CrossUidLegalAcceptanceQueryException();
+    }
 
     final db = firestore ?? FirebaseFirestore.instance;
     final snap = await db
@@ -239,4 +243,8 @@ class LegalAcceptanceLookup {
     // Scope filtering already applied in [forUser].
     return full;
   }
+}
+
+class CrossUidLegalAcceptanceQueryException implements Exception {
+  const CrossUidLegalAcceptanceQueryException();
 }

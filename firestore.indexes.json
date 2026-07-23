@@ -1,6 +1,60 @@
 {
   "indexes": [
     {
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "isTestData", "order": "ASCENDING" },
+        { "fieldPath": "providerStatus", "order": "ASCENDING" },
+        { "fieldPath": "serviceCity", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "isTestData", "order": "ASCENDING" },
+        { "fieldPath": "providerStatus", "order": "ASCENDING" },
+        { "fieldPath": "serviceNeighborhoods", "arrayConfig": "CONTAINS" }
+      ]
+    },
+    {
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "isTestData", "order": "ASCENDING" },
+        { "fieldPath": "providerStatus", "order": "ASCENDING" },
+        { "fieldPath": "serviceCategories", "arrayConfig": "CONTAINS" }
+      ]
+    },
+    {
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "isTestData", "order": "ASCENDING" },
+        { "fieldPath": "providerStatus", "order": "ASCENDING" },
+        { "fieldPath": "availableNow", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "isTestData", "order": "ASCENDING" },
+        { "fieldPath": "providerStatus", "order": "ASCENDING" },
+        { "fieldPath": "canReceiveEmergencyJobs", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "isTestData", "order": "ASCENDING" },
+        { "fieldPath": "providerStatus", "order": "ASCENDING" },
+        { "fieldPath": "capacityRemaining", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "jobs",
       "queryScope": "COLLECTION",
       "fields": [

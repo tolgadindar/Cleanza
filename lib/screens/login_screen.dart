@@ -1,12 +1,20 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import '../core/auth/google_sign_in_button.dart';
+import '../core/auth/google_sign_in_lifecycle.dart';
 import '../core/routing/post_auth_navigation.dart';
 import '../core/auth/app_mode.dart';
 import '../core/auth/auth_persistence.dart';
 import '../core/auth/login_preferences.dart';
+import '../core/crm/staff_authority_service.dart';
+import '../core/firebase/auth_session_cleanup.dart';
 import '../core/legal/legal_acceptance_matrix.dart';
 import '../core/legal/legal_action_gate.dart';
 import '../core/legal/legal_public_policy_links.dart';
@@ -38,11 +46,39 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _isLoading = false;
   bool _rememberMe = true;
   bool _prefsLoaded = false;
+  StreamSubscription<GoogleSignInAccount>? _googleAccountSubscription;
+  StreamSubscription<Object>? _googleErrorSubscription;
 
   @override
   void initState() {
     super.initState();
     _loadLoginPreferences();
+    unawaited(_initializeGoogleSignIn());
+  }
+
+  Future<void> _initializeGoogleSignIn() async {
+    _googleAccountSubscription ??= GoogleSignInLifecycle
+        .instance
+        .signedInAccounts
+        .listen(_completeGoogleSignIn);
+    _googleErrorSubscription ??= GoogleSignInLifecycle
+        .instance
+        .authenticationErrors
+        .listen(_handleGoogleAuthenticationError);
+    try {
+      await GoogleSignInLifecycle.instance.initialize();
+    } catch (_) {
+      if (kIsWeb) rethrow;
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_googleAccountSubscription?.cancel());
+    unawaited(_googleErrorSubscription?.cancel());
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadLoginPreferences() async {
@@ -72,6 +108,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     UserModel userModel, {
     bool requirePublicLegal = false,
   }) async {
+    final authUser = FirebaseAuth.instance.currentUser;
+    if (authUser == null || userModel.uid != authUser.uid) {
+      throw StateError('Authenticated profile could not be verified.');
+    }
+
+    if (requirePublicLegal) {
+      final staffAuthority = await StaffAuthorityService.resolveCurrent(
+        authUser: authUser,
+      );
+      if (staffAuthority?.canAccessCrm == true) {
+        if (!mounted) return;
+        await PostAuthNavigation.navigateAfterAuth(
+          context,
+          ref,
+          userModel,
+          intendedWorkspace: _workspace,
+        );
+        return;
+      }
+    }
+
     ref.read(selectedAppModeProvider.notifier).state = _workspace.asAppUserMode;
     ref.read(activeWorkspaceProvider.notifier).state = _workspace;
     await WorkspaceAccess.persist(_workspace);
@@ -342,26 +399,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: OutlinedButton(
-                          onPressed: _isLoading ? null : _handleGoogleSignIn,
-                          style: socialButtonStyle,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.g_mobiledata,
-                                size: 28,
-                                color: AppTheme.textCream,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                "Google",
-                                style: TextStyle(
-                                  color: AppTheme.textCream,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
+                        child: SizedBox(
+                          height: 48,
+                          child: Center(
+                            child: buildGoogleSignInButton(
+                              enabled: !_isLoading,
+                            ),
                           ),
                         ),
                       ),
@@ -518,43 +561,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  Future<void> _handleGoogleSignIn() async {
-    debugPrint('>>> _handleGoogleSignIn CALLED');
+  Future<void> _completeGoogleSignIn(GoogleSignInAccount googleUser) async {
+    if (!mounted || _isLoading) return;
     setState(() => _isLoading = true);
-
     try {
-      debugPrint('>>> Calling authController.signInWithGoogle...');
-      final authController = ref.read(authControllerProvider);
-      final userModel = await authController.signInWithGoogle(
-        userType: _authUserType,
-        forceAccountPicker: true,
-      );
-
-      if (!mounted) return;
-      if (userModel == null) {
-        showThemedSnackBar(
-          context,
-          'Google girişi iptal edildi.',
-          type: FeedbackType.warning,
-        );
-        return;
-      }
-
+      final userModel = await ref
+          .read(authControllerProvider)
+          .completeGoogleSignIn(
+            googleUser: googleUser,
+            userType: _authUserType,
+          );
+      if (!mounted || userModel == null) return;
+      AuthSessionCleanup.beforeUidTransition(ref);
       await _navigateAfterAuth(userModel, requirePublicLegal: true);
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
-      final message = e.toString().replaceFirst('Exception: ', '');
-      final isCancelled = message.toLowerCase().contains('iptal');
       showThemedSnackBar(
         context,
-        isCancelled ? 'Google girişi iptal edildi.' : message,
-        type: isCancelled ? FeedbackType.warning : FeedbackType.error,
+        error.toString().replaceFirst('Exception: ', ''),
+        type: FeedbackType.error,
       );
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _handleGoogleAuthenticationError(Object error) {
+    if (!mounted || FirebaseAuth.instance.currentUser != null) return;
+    showThemedSnackBar(
+      context,
+      'Google ile giriş tamamlanamadı. Lütfen tekrar deneyin.',
+      type: FeedbackType.error,
+    );
   }
 
   Future<void> _handleAppleSignIn() async {

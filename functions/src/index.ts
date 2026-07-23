@@ -162,8 +162,28 @@ import {
   submitPestApplicationReport,
   submitReportCorrection,
 } from './marketplace/regulated_reports';
+import {
+  getAdminControlCenterSnapshot,
+  executeAdminControlAction,
+} from './admin/admin_control_center';
+import {
+  adminGlobalSearch,
+  getAdminProviderMap,
+  getAdminEmergencyCandidates,
+  correctAdminCustomerIdentity,
+  sendAdminEmergencyInvitation,
+  getAdminOperationalLocation,
+} from './admin/admin_operations';
 
 export {
+  getAdminControlCenterSnapshot,
+  executeAdminControlAction,
+  adminGlobalSearch,
+  getAdminProviderMap,
+  getAdminEmergencyCandidates,
+  correctAdminCustomerIdentity,
+  sendAdminEmergencyInvitation,
+  getAdminOperationalLocation,
   createIyzicoCheckoutSession,
   iyzicoPaymentCallback,
   retrieveIyzicoPaymentStatus,

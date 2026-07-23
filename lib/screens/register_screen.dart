@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
 import '../core/routing/post_auth_navigation.dart';
+import '../core/auth/google_sign_in_button.dart';
+import '../core/auth/google_sign_in_lifecycle.dart';
+import '../core/crm/staff_authority_service.dart';
+import '../core/firebase/auth_session_cleanup.dart';
 import '../core/legal/legal_acceptance_matrix.dart';
 import '../core/legal/legal_action_gate.dart';
 import '../core/legal/legal_public_policy_links.dart';
@@ -14,7 +20,6 @@ import 'login_screen.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../core/theme/app_theme.dart';
 import '../utils/feedback_utils.dart';
-import '../core/trust/trust_validation.dart';
 import '../core/utils/validation_utils.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -51,11 +56,41 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _isVerifyingPhone = false;
   bool _isOtpDialogOpen = false;
   String _completePhoneNumber = ''; // E.164 formatında tam numara
+  StreamSubscription<GoogleSignInAccount>? _googleAccountSubscription;
+  StreamSubscription<Object>? _googleErrorSubscription;
 
   @override
   void initState() {
     super.initState();
     _selectedUserType = widget.userType; // Eğer role_selection'dan geliyorsa
+    unawaited(_initializeGoogleSignIn());
+  }
+
+  Future<void> _initializeGoogleSignIn() async {
+    _googleAccountSubscription ??= GoogleSignInLifecycle
+        .instance
+        .signedInAccounts
+        .listen(_completeGoogleSignIn);
+    _googleErrorSubscription ??= GoogleSignInLifecycle
+        .instance
+        .authenticationErrors
+        .listen(_handleGoogleAuthenticationError);
+    try {
+      await GoogleSignInLifecycle.instance.initialize();
+    } catch (_) {
+      if (kIsWeb) rethrow;
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_googleAccountSubscription?.cancel());
+    unawaited(_googleErrorSubscription?.cancel());
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _phoneController.dispose();
+    super.dispose();
   }
 
   Future<bool> _startPhoneVerification(String phone) async {
@@ -188,15 +223,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       },
     );
     return result ?? false;
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    _phoneController.dispose();
-    super.dispose();
   }
 
   @override
@@ -459,28 +485,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   children: [
                     // Google Butonu
                     Expanded(
-                      child: OutlinedButton(
-                        onPressed: _isLoading || _selectedUserType == null
-                            ? null
-                            : _handleGoogleSignIn,
-                        style: socialButtonStyle,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.g_mobiledata,
-                              size: 28,
-                              color: AppTheme.textCream,
-                            ),
-                            SizedBox(width: 8.w),
-                            Text(
-                              "Google",
-                              style: TextStyle(
-                                color: AppTheme.textCream,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
+                      child: SizedBox(
+                        height: 48,
+                        child: Center(
+                          child: buildGoogleSignInButton(
+                            enabled: !_isLoading && _selectedUserType != null,
+                          ),
                         ),
                       ),
                     ),
@@ -654,6 +664,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   Future<void> _navigateAfterAuth(UserModel userModel) async {
     if (!mounted) return;
+    final authUser = FirebaseAuth.instance.currentUser;
+    if (authUser == null || userModel.uid != authUser.uid) {
+      throw StateError('Authenticated profile could not be verified.');
+    }
+    final staffAuthority = await StaffAuthorityService.resolveCurrent(
+      authUser: authUser,
+    );
+    if (staffAuthority?.canAccessCrm == true) {
+      if (!mounted) return;
+      await PostAuthNavigation.navigateAfterAuth(context, ref, userModel);
+      return;
+    }
     final allowed = await LegalActionGate.ensureAllowed(
       context,
       ref,
@@ -669,41 +691,39 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     await PostAuthNavigation.navigateAfterAuth(context, ref, userModel);
   }
 
-  Future<void> _handleGoogleSignIn() async {
-    if (_selectedUserType == null) {
-      showThemedSnackBar(
-        context,
-        'Lütfen hesap türü seçin',
-        type: FeedbackType.error,
-      );
-      return;
-    }
-
+  Future<void> _completeGoogleSignIn(GoogleSignInAccount googleUser) async {
+    if (!mounted || _isLoading || _selectedUserType == null) return;
     setState(() => _isLoading = true);
-
     try {
-      final authController = ref.read(authControllerProvider);
-      final userModel = await authController.signInWithGoogle(
-        userType: _selectedUserType!,
-        forceAccountPicker: true,
-      );
-
+      final userModel = await ref
+          .read(authControllerProvider)
+          .completeGoogleSignIn(
+            googleUser: googleUser,
+            userType: _selectedUserType!,
+          );
       if (userModel != null && mounted) {
+        AuthSessionCleanup.beforeUidTransition(ref);
         await _navigateAfterAuth(userModel);
       }
-    } catch (e) {
-      if (mounted) {
-        showThemedSnackBar(
-          context,
-          e.toString().replaceFirst('Exception: ', ''),
-          type: FeedbackType.error,
-        );
-      }
+    } catch (error) {
+      if (!mounted) return;
+      showThemedSnackBar(
+        context,
+        error.toString().replaceFirst('Exception: ', ''),
+        type: FeedbackType.error,
+      );
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _handleGoogleAuthenticationError(Object error) {
+    if (!mounted || FirebaseAuth.instance.currentUser != null) return;
+    showThemedSnackBar(
+      context,
+      'Google ile giriş tamamlanamadı. Lütfen tekrar deneyin.',
+      type: FeedbackType.error,
+    );
   }
 
   Future<void> _handleAppleSignIn() async {

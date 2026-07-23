@@ -1,13 +1,13 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 
 import '../firebase/auth_session_cleanup.dart';
 import '../routing/auth_route_guard.dart';
 import '../../services/push_notification_service.dart';
 import '../../utils/feedback_utils.dart';
 import 'app_mode.dart';
+import 'google_sign_in_lifecycle.dart';
 
 /// Single logout / session reset entry point for the whole app.
 class AuthSessionService {
@@ -36,18 +36,20 @@ class AuthSessionService {
       AuthSessionCleanup.beforeSignOut(ref);
       ref.read(selectedAppModeProvider.notifier).state = null;
 
-      final googleSignIn = GoogleSignIn();
       if (switchAccount) {
         try {
-          await googleSignIn.disconnect();
+          await GoogleSignInLifecycle.instance.disconnect();
         } catch (e) {
           print('[AuthSession] Google disconnect (ignored): $e');
         }
       }
-      await googleSignIn.signOut();
+      await GoogleSignInLifecycle.instance.signOut();
       await FirebaseAuth.instance.signOut();
 
-      AuthSessionCleanup.afterSignOut(ref);
+      // All ref-backed providers were invalidated before the awaited sign-out.
+      // The initiating widget may be disposed by the auth-state transition, so
+      // using its WidgetRef again here is unsafe and can leave the public login
+      // flow reporting a false failure after Firebase Auth already succeeded.
       print('[AuthSession] signOut complete uid=null');
 
       final navContext = _resolveContext(context);

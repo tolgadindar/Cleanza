@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../../../core/firebase/auth_session_cleanup.dart';
 import '../../../services/auth_service.dart';
 import '../../../models/user_model.dart';
@@ -97,20 +98,16 @@ class AuthController {
     }
   }
 
-  Future<UserModel?> signInWithGoogle({
+  Future<UserModel?> completeGoogleSignIn({
+    required GoogleSignInAccount googleUser,
     required String userType,
-    bool forceAccountPicker = false,
     String? registrationPhone,
-  }) async {
-    try {
-      return await _authService.signInWithGoogle(
-        userType: userType,
-        forceAccountPicker: forceAccountPicker,
-        registrationPhone: registrationPhone,
-      );
-    } catch (e) {
-      rethrow;
-    }
+  }) {
+    return _authService.completeGoogleSignIn(
+      googleUser: googleUser,
+      userType: userType,
+      registrationPhone: registrationPhone,
+    );
   }
 
   // Apple ile giriş
