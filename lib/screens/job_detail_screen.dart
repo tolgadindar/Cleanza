@@ -19,6 +19,7 @@ import '../core/marketplace/job_kind.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/provider_rating_resolver.dart';
 import '../core/marketplace/provider_summary_builder.dart';
+import '../core/payment/checkout_identity.dart';
 import '../core/payment/mock_payment_completion_policy.dart';
 import '../core/payment/mock_payment_policy.dart';
 import '../core/payment/mock_payment_service.dart';
@@ -974,10 +975,9 @@ class JobDetailScreen extends ConsumerWidget {
   ) async {
     await PaymentService.instance.tryStartCheckout(
       context,
-      jobId: job.id,
+      job: job,
       amount: job.physicalDiscoveryPrice!,
-      customerId: currentUser.uid,
-      purpose: 'physical_discovery',
+      purpose: CheckoutIdentityResolver.physicalDiscoveryPurpose,
     );
   }
 }
@@ -985,18 +985,21 @@ class JobDetailScreen extends ConsumerWidget {
 class PaymentCheckoutScreen extends ConsumerWidget {
   final String jobId;
   final String providerId;
+  final String offerId;
   final double price;
 
   const PaymentCheckoutScreen({
     super.key,
     required this.jobId,
     required this.providerId,
+    required this.offerId,
     required this.price,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
+    final jobAsync = ref.watch(jobByIdProvider(jobId));
     return Scaffold(
       appBar: AppBar(
         title: const Text("Ödeme"),
@@ -1081,15 +1084,21 @@ class PaymentCheckoutScreen extends ConsumerWidget {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () async {
-                  await PaymentService.instance.tryStartCheckout(
-                    context,
-                    jobId: jobId,
-                    amount: price,
-                    providerId: providerId,
-                    purpose: 'checkout',
-                  );
-                },
+                onPressed: jobAsync.maybeWhen(
+                  data: (job) => job == null
+                      ? null
+                      : () async {
+                          await PaymentService.instance.tryStartCheckout(
+                            context,
+                            job: job,
+                            amount: price,
+                            offerId: offerId,
+                            providerId: providerId,
+                            purpose: 'checkout',
+                          );
+                        },
+                  orElse: () => null,
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: colorScheme.primary,
                   foregroundColor: colorScheme.onPrimary,
@@ -1371,6 +1380,7 @@ class _DiscoveryFixedPaymentSectionState
     final canMock = MockPaymentPolicy.canUseMockPayment(
       customer: customer,
       staff: staff,
+      job: widget.job,
     );
 
     final pricing = DiscoveryPricing.fromMap(widget.job.discoveryPricing);

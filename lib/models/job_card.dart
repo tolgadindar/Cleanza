@@ -112,6 +112,8 @@ class JobCard {
   final String? requesterActorKey;
   final String? createdByActorKey;
   final String? paymentProvider;
+  final String? paymentIntentId;
+  final String? paymentState;
   final String? paymentReleaseStatus;
   final String? payoutStatus;
   final DateTime? mockPaymentConfirmedAt;
@@ -274,6 +276,8 @@ class JobCard {
     this.requesterActorKey,
     this.createdByActorKey,
     this.paymentProvider,
+    this.paymentIntentId,
+    this.paymentState,
     this.paymentReleaseStatus,
     this.payoutStatus,
     this.mockPaymentConfirmedAt,
@@ -675,6 +679,8 @@ class JobCard {
           map['customerActorKey'] as String?,
       createdByActorKey: map['createdByActorKey'] as String?,
       paymentProvider: map['paymentProvider'] as String?,
+      paymentIntentId: map['paymentIntentId'] as String?,
+      paymentState: map['paymentState'] as String?,
       paymentReleaseStatus: map['paymentReleaseStatus'] as String?,
       payoutStatus: map['payoutStatus'] as String?,
       mockPaymentConfirmedAt: _readDate(map['mockPaymentConfirmedAt']),
@@ -906,6 +912,8 @@ class JobCard {
       if (requesterActorKey != null) 'requesterActorKey': requesterActorKey,
       if (createdByActorKey != null) 'createdByActorKey': createdByActorKey,
       if (paymentProvider != null) 'paymentProvider': paymentProvider,
+      if (paymentIntentId != null) 'paymentIntentId': paymentIntentId,
+      if (paymentState != null) 'paymentState': paymentState,
       if (paymentReleaseStatus != null)
         'paymentReleaseStatus': paymentReleaseStatus,
       if (payoutStatus != null) 'payoutStatus': payoutStatus,
@@ -1102,6 +1110,8 @@ class JobCard {
     String? requesterActorKey,
     String? createdByActorKey,
     String? paymentProvider,
+    String? paymentIntentId,
+    String? paymentState,
     String? paymentReleaseStatus,
     String? payoutStatus,
     DateTime? mockPaymentConfirmedAt,
@@ -1258,6 +1268,8 @@ class JobCard {
       requesterActorKey: requesterActorKey ?? this.requesterActorKey,
       createdByActorKey: createdByActorKey ?? this.createdByActorKey,
       paymentProvider: paymentProvider ?? this.paymentProvider,
+      paymentIntentId: paymentIntentId ?? this.paymentIntentId,
+      paymentState: paymentState ?? this.paymentState,
       paymentReleaseStatus: paymentReleaseStatus ?? this.paymentReleaseStatus,
       payoutStatus: payoutStatus ?? this.payoutStatus,
       mockPaymentConfirmedAt:

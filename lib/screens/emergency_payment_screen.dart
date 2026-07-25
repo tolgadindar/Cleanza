@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../core/payment/payment_messages.dart';
 import '../core/theme/app_theme.dart';
+import '../features/auth/controller/firestore_provider.dart';
 import '../services/payment_service.dart';
 
 class EmergencyPaymentScreen extends ConsumerStatefulWidget {
@@ -11,6 +12,7 @@ class EmergencyPaymentScreen extends ConsumerStatefulWidget {
   final String providerName;
   final String providerId;
   final String jobId;
+  final String offerId;
 
   const EmergencyPaymentScreen({
     super.key,
@@ -18,23 +20,36 @@ class EmergencyPaymentScreen extends ConsumerStatefulWidget {
     required this.providerName,
     required this.providerId,
     required this.jobId,
+    required this.offerId,
   });
 
   @override
-  ConsumerState<EmergencyPaymentScreen> createState() => _EmergencyPaymentScreenState();
+  ConsumerState<EmergencyPaymentScreen> createState() =>
+      _EmergencyPaymentScreenState();
 }
 
-class _EmergencyPaymentScreenState extends ConsumerState<EmergencyPaymentScreen> {
+class _EmergencyPaymentScreenState
+    extends ConsumerState<EmergencyPaymentScreen> {
   bool _isProcessing = false;
 
   Future<void> _startPaymentProcess() async {
+    final job = ref.read(jobByIdProvider(widget.jobId)).value;
+    if (job == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('İş bulunamadı.')));
+      return;
+    }
+
     setState(() => _isProcessing = true);
 
     try {
       await PaymentService.instance.tryStartCheckout(
         context,
-        jobId: widget.jobId,
+        job: job,
         amount: widget.amount,
+        offerId: widget.offerId,
         providerId: widget.providerId,
         purpose: 'emergency',
       );
@@ -56,7 +71,10 @@ class _EmergencyPaymentScreenState extends ConsumerState<EmergencyPaymentScreen>
         ),
         title: const Text(
           'Güvenli Ödeme',
-          style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: AppTheme.textCream,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
       body: Column(
@@ -89,7 +107,9 @@ class _EmergencyPaymentScreenState extends ConsumerState<EmergencyPaymentScreen>
                             Text(
                               'Ödenecek Tutar',
                               style: TextStyle(
-                                color: AppTheme.backgroundOlive.withValues(alpha: 0.8),
+                                color: AppTheme.backgroundOlive.withValues(
+                                  alpha: 0.8,
+                                ),
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -108,7 +128,9 @@ class _EmergencyPaymentScreenState extends ConsumerState<EmergencyPaymentScreen>
                         Container(
                           padding: EdgeInsets.all(10.w),
                           decoration: BoxDecoration(
-                            color: AppTheme.backgroundOlive.withValues(alpha: 0.1),
+                            color: AppTheme.backgroundOlive.withValues(
+                              alpha: 0.1,
+                            ),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(

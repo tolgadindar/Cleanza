@@ -19,7 +19,23 @@ class PaymentMessages {
   static const checkoutStartFailed =
       'Ödeme işlemi başlatılamadı. Lütfen daha sonra tekrar deneyin.';
 
+  static const missingAcceptedOffer =
+      'Kabul edilen teklif bulunamadı. Ödeme başlatılamıyor.';
+
+  static const offerMismatch =
+      'Seçili teklif doğrulanamadı. Ödeme başlatılamıyor.';
+
   static const verificationFailed = 'Ödeme doğrulanamadı.';
+
+  static const paymentVerifying = 'Ödeme doğrulanıyor...';
+
+  static const paymentHeld = 'Ödeme alındı ve güvenli havuzda bekletiliyor.';
+
+  static const paymentFraudReview =
+      'Ödeme güvenlik incelemesinde. Destek ekibi bilgilendirildi.';
+
+  static const paymentPollingTimeout =
+      'Ödeme doğrulaması zaman aşımına uğradı. İş detayından durumu kontrol edin.';
 
   static const received = 'Ödeme Alındı';
 

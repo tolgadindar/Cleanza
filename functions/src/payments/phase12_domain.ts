@@ -105,3 +105,37 @@ export function validateRetrievedPayment(
   if (!matches) throw safePaymentError();
   return sanitized;
 }
+
+export type PaymentJobLinkageDecision = 'noop' | 'apply';
+
+export function resolvePaymentJobLinkage(
+  job: {
+    paymentIntentId?: unknown;
+    paymentProvider?: unknown;
+    paymentState?: unknown;
+  },
+  incoming: { paymentIntentId: string; paymentState: string },
+): PaymentJobLinkageDecision {
+  const existingIntent = String(job.paymentIntentId ?? '').trim();
+  const existingProvider = String(job.paymentProvider ?? '').trim();
+  const existingState = String(job.paymentState ?? '').trim();
+
+  if (existingIntent && existingIntent !== incoming.paymentIntentId) {
+    throw new Error('CONFLICTING_PAYMENT_IDENTITY');
+  }
+  if (
+    existingProvider &&
+    existingProvider !== 'iyzico' &&
+    existingProvider !== 'mock'
+  ) {
+    throw new Error('CONFLICTING_PAYMENT_PROVIDER');
+  }
+  if (
+    existingIntent === incoming.paymentIntentId &&
+    existingProvider === 'iyzico' &&
+    existingState === incoming.paymentState
+  ) {
+    return 'noop';
+  }
+  return 'apply';
+}

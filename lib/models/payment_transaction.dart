@@ -49,6 +49,7 @@ class PaymentTransaction {
     this.updatedAt,
     this.paidAt,
     this.source = 'customer_app',
+    this.rawState,
   });
 
   final String id;
@@ -69,6 +70,9 @@ class PaymentTransaction {
   final DateTime? paidAt;
   final String source;
 
+  /// Canonical backend payment state (e.g. paid_held).
+  final String? rawState;
+
   bool get isPaid => status == PaymentTransactionStatus.paid;
   bool get isPending => status == PaymentTransactionStatus.pending;
   bool get hasCheckoutUrl =>
@@ -78,7 +82,8 @@ class PaymentTransaction {
     return PaymentTransaction(
       id: id,
       userId: map['userId'] as String? ?? map['customerId'] as String? ?? '',
-      customerId: map['customerId'] as String? ?? map['userId'] as String? ?? '',
+      customerId:
+          map['customerId'] as String? ?? map['userId'] as String? ?? '',
       jobId: map['jobId'] as String? ?? '',
       providerId: map['providerId'] as String?,
       amount:
@@ -89,6 +94,7 @@ class PaymentTransaction {
       status: PaymentTransactionStatus.fromString(
         map['state'] as String? ?? map['status'] as String?,
       ),
+      rawState: map['state'] as String? ?? map['status'] as String?,
       iyzicoToken: map['iyzicoToken'] as String?,
       iyzicoPaymentId: map['iyzicoPaymentId'] as String?,
       iyzicoConversationId: map['iyzicoConversationId'] as String?,
@@ -122,7 +128,8 @@ class PaymentTransaction {
       'status': status.firestoreValue,
       if (iyzicoToken != null) 'iyzicoToken': iyzicoToken,
       if (iyzicoPaymentId != null) 'iyzicoPaymentId': iyzicoPaymentId,
-      if (iyzicoConversationId != null) 'iyzicoConversationId': iyzicoConversationId,
+      if (iyzicoConversationId != null)
+        'iyzicoConversationId': iyzicoConversationId,
       if (paymentPageUrl != null) 'paymentPageUrl': paymentPageUrl,
       if (createdAt != null) 'createdAt': Timestamp.fromDate(createdAt!),
       if (updatedAt != null) 'updatedAt': Timestamp.fromDate(updatedAt!),

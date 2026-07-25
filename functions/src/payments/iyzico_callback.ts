@@ -2,7 +2,7 @@ import * as admin from 'firebase-admin';
 import { onRequest } from 'firebase-functions/v2/https';
 import { assertIyzicoConfigured, IYZICO_API_KEY, IYZICO_SECRET_KEY, readIyzicoConfig } from './iyzico_config';
 import { createIyzicoClient } from './iyzico_client';
-import { applyPaidJobSideEffects, verifyCheckoutToken } from './payment_helpers';
+import { applyPaidJobSideEffects, linkVerifiedPaymentToJob, verifyCheckoutToken } from './payment_helpers';
 import { mapVerifiedState, validateRetrievedPayment } from './phase12_domain';
 
 const db = () => admin.firestore();
@@ -31,6 +31,9 @@ export async function verifyIyzicoCallbackHandler(req: any, res: any) {
     const intent = intentSnap.data() ?? {};
     if (intent.state === 'paid_held' || intent.state === 'provider_release_approved') {
       await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: 'callback_replay_ignored', environment: 'sandbox', createdAt: admin.firestore.FieldValue.serverTimestamp() });
+      if (intent.state === 'paid_held') {
+        await linkVerifiedPaymentToJob({ jobId: String(intent.jobId), paymentIntentId: paymentId, paymentState: 'paid_held' });
+      }
       return res.status(200).send(page(true));
     }
     const config = readIyzicoConfig();
@@ -53,7 +56,7 @@ export async function verifyIyzicoCallbackHandler(req: any, res: any) {
     await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: state === 'paid_held' ? 'payment_verified' : state === 'fraud_review' ? 'fraud_review' : 'payment_failed', environment: 'sandbox', createdAt: now });
     if (state === 'paid_held') {
       await applyPaidJobSideEffects({ jobId: String(intent.jobId), providerId: String(intent.providerId), offerId: String(intent.offerId), purpose: 'offer_accept', providerAmount: Number(intent.providerAmountMinor) / 100 });
-      await db().collection('jobs').doc(String(intent.jobId)).set({paymentState: 'paid_held', updatedAt: now}, {merge: true});
+      await linkVerifiedPaymentToJob({ jobId: String(intent.jobId), paymentIntentId: paymentId, paymentState: 'paid_held' });
     }
     return res.status(200).send(page(state === 'paid_held'));
   } catch (error) {

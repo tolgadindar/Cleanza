@@ -7,8 +7,10 @@ import '../core/conduct/contextual_conduct_warning_banner.dart';
 import '../core/conduct/contextual_warning_catalog.dart';
 import '../core/legal/legal_acceptance_matrix.dart';
 import '../core/legal/legal_prerequisite_gate.dart';
+import '../core/payment/iyzico_sandbox_payment_policy.dart';
 import '../core/payment/mock_payment_policy.dart';
 import '../core/payment/mock_payment_service.dart';
+import '../core/payment/payment_status_poller.dart';
 import '../core/pricing/customer_offer_pricing.dart';
 import '../core/theme/app_theme.dart';
 import '../core/users/public_display_name.dart';
@@ -16,6 +18,7 @@ import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
 import '../models/user_model.dart';
+import '../services/payment_service.dart';
 import '../utils/feedback_utils.dart';
 import '../widgets/payment/payment_success_dialog.dart';
 import 'job_detail_screen.dart';
@@ -42,6 +45,7 @@ class PaymentPendingScreen extends ConsumerStatefulWidget {
 
 class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
   var _submittingMockPayment = false;
+  var _submittingIyzicoPayment = false;
   var _openedLogged = false;
 
   @override
@@ -143,6 +147,12 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
       staff: staff,
       isOwner: isOwner,
     );
+    final iyzicoVisible =
+        IyzicoSandboxPaymentPolicy.evaluateSandboxCheckoutButton(
+          job: job,
+          customer: customer,
+          isOwner: isOwner,
+        );
 
     if (!_openedLogged) {
       _openedLogged = true;
@@ -218,8 +228,14 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
             ),
           ),
           SizedBox(height: 24.h),
+          if (iyzicoVisible.visible)
+            _buildIyzicoSandboxCard(
+              job,
+              customerTotal ?? widget.customerTotal ?? job.agreedPrice ?? 0,
+              offerId!,
+            ),
           if (mockVisible.visible) _buildMockPaymentCard(job),
-          if (!mockVisible.visible && isOwner)
+          if (!mockVisible.visible && !iyzicoVisible.visible && isOwner)
             Container(
               padding: EdgeInsets.all(14.w),
               decoration: BoxDecoration(
@@ -253,6 +269,120 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildIyzicoSandboxCard(JobCard job, double amount, String offerId) {
+    return Container(
+      margin: EdgeInsets.only(bottom: 16.h),
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppTheme.accentMustard.withValues(alpha: 0.55),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'iyzico Sandbox Ödeme',
+            style: TextStyle(
+              color: AppTheme.textCream,
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+            ),
+          ),
+          SizedBox(height: 8.h),
+          const Text(
+            'Gerçek iyzico sandbox ödeme akışını test etmek için kullanın.',
+            style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+          ),
+          SizedBox(height: 12.h),
+          ElevatedButton(
+            onPressed: _submittingIyzicoPayment
+                ? null
+                : () => _confirmIyzicoPayment(job, amount, offerId),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.accentMustard,
+              foregroundColor: AppTheme.primaryOlive,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            child: _submittingIyzicoPayment
+                ? const SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text(
+                    'iyzico ile Öde',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmIyzicoPayment(
+    JobCard job,
+    double amount,
+    String offerId,
+  ) async {
+    setState(() => _submittingIyzicoPayment = true);
+    try {
+      final customer = ref.read(currentUserModelProvider).value;
+      final legalOutcome = await LegalPrerequisiteGate.satisfy(
+        context,
+        ref,
+        actionKey: LegalProtectedAction.customerPaymentInitiate,
+        personaRole: 'customer',
+        workspace: 'customer',
+        scope: {'jobId': job.id, 'offerId': offerId, 'paymentId': job.id},
+        placeholderData: {
+          'customer.fullName': customer?.legalFullName ?? 'Müşteri',
+          'provider.fullName': job.acceptedProviderId ?? 'Usta',
+          'workPackage.title': job.title,
+          'offer.customerTotal': amount.toStringAsFixed(2),
+          'materialResponsibility': 'Müşteri',
+          'estimatedDuration': '—',
+        },
+      );
+      if (!mounted) return;
+      if (legalOutcome == LegalGateOutcome.justAccepted) {
+        LegalPrerequisiteGate.showAcceptedSnackBar(context);
+        return;
+      }
+      if (legalOutcome != LegalGateOutcome.alreadySatisfied) {
+        showThemedSnackBar(
+          context,
+          'Ödeme için gerekli sözleşmeleri kabul edin.',
+          type: FeedbackType.warning,
+        );
+        return;
+      }
+
+      final outcome = await PaymentService.instance.tryStartCheckoutAndPoll(
+        context,
+        job: job,
+        amount: amount,
+        offerId: offerId,
+        purpose: 'offer_accept',
+      );
+      if (!mounted) return;
+      if (outcome == PaymentPollOutcome.paidHeld) {
+        ref.invalidate(jobByIdProvider(job.id));
+        final viewJob = await PaymentSuccessDialog.show(context);
+        if (!mounted) return;
+        if (viewJob == true) {
+          _openJobDetail(context);
+        } else {
+          Navigator.of(context).pop();
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _submittingIyzicoPayment = false);
+    }
   }
 
   Widget _buildMockPaymentCard(JobCard job) {

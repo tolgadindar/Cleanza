@@ -27,6 +27,7 @@ import '../core/marketplace/safe_job_mapper.dart';
 import '../core/marketplace/job_lifecycle.dart';
 import '../core/payment/mock_payment_completion_policy.dart';
 import '../core/payment/mock_payment_completion_service.dart';
+import '../core/payment/payment_repository.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/provider_job_match_diagnostic.dart';
 import '../core/marketplace/provider_job_matcher.dart';
@@ -2397,9 +2398,15 @@ class FirestoreService {
       'JOB_COMPLETE_RELEASE_PAYMENT_STARTED jobId=$jobId real=true',
     );
     try {
-      await FirebaseFunctions.instance.httpsCallable('approvePayment').call({
-        'jobId': jobId,
-      });
+      final paymentIntentId = job.paymentIntentId?.trim();
+      if (paymentIntentId == null || paymentIntentId.isEmpty) {
+        throw Exception(
+          MockPaymentCompletionPolicy.realPaymentMissingMessage(),
+        );
+      }
+      await const PaymentRepository().approveProviderRelease(
+        paymentIntentId: paymentIntentId,
+      );
       MockPaymentCompletionPolicy.log(
         'JOB_COMPLETE_SUCCESS jobId=$jobId real=true',
       );

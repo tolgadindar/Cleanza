@@ -20,7 +20,7 @@ class AcceptOfferResult {
 /// Server-side offer acceptance — provider lock requires admin SDK.
 class AcceptOfferService {
   AcceptOfferService({FirebaseFunctions? functions})
-      : _functions = functions ?? FirebaseFunctions.instance;
+    : _functions = functions ?? FirebaseFunctions.instance;
 
   static final AcceptOfferService instance = AcceptOfferService();
 

@@ -1,6 +1,7 @@
 import * as admin from 'firebase-admin';
 import type { IyzicoClient } from './iyzico_client';
 import { retrieveCheckoutForm } from './iyzico_client';
+import { resolvePaymentJobLinkage } from './phase12_domain';
 
 export const db = () => admin.firestore();
 
@@ -151,6 +152,34 @@ async function acceptOfferAfterPayment(params: {
 
   batch.update(db().collection('jobs').doc(jobId), jobUpdate);
   await batch.commit();
+}
+
+export async function linkVerifiedPaymentToJob(params: {
+  jobId: string;
+  paymentIntentId: string;
+  paymentState: string;
+}): Promise<void> {
+  const jobRef = db().collection('jobs').doc(params.jobId);
+  await db().runTransaction(async (transaction) => {
+    const snap = await transaction.get(jobRef);
+    if (!snap.exists) return;
+    const decision = resolvePaymentJobLinkage(snap.data() ?? {}, {
+      paymentIntentId: params.paymentIntentId,
+      paymentState: params.paymentState,
+    });
+    if (decision === 'noop') return;
+
+    transaction.set(
+      jobRef,
+      {
+        paymentProvider: 'iyzico',
+        paymentIntentId: params.paymentIntentId,
+        paymentState: params.paymentState,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+  });
 }
 
 export async function markJobPaid(jobId: string, providerId?: string) {

@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('Phase 12 canonical and private payment records are server-only', () {
-    final rules = File('firestore.rules').readAsStringSync();
+    final rules = File('firestore.rules')
+        .readAsStringSync()
+        .replaceAll('\r\n', '\n');
     expect(
       rules,
       contains('match /payments/{paymentId} {\n      // Owners use the sanitized'),

@@ -22,24 +22,33 @@ class PaymentRepository {
 
   Future<PaymentTransaction> createCheckoutSession({
     required String jobId,
+    required String offerId,
     required double amount,
     String? providerId,
-    String? offerId,
     String? purpose,
   }) async {
-    debugPrint('IYZICO_SANDBOX_CHECKOUT_STARTED jobId=$jobId amount=$amount');
+    debugPrint(
+      'IYZICO_SANDBOX_CHECKOUT_STARTED jobId=$jobId offerId=$offerId amount=$amount',
+    );
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
       debugPrint('IYZICO_SANDBOX_CHECKOUT_FAILED reason=auth_required');
       throw PaymentServiceException('Bu işlem için giriş yapmalısınız.');
     }
 
+    final normalizedOfferId = offerId.trim();
+    if (normalizedOfferId.isEmpty) {
+      debugPrint('IYZICO_SANDBOX_CHECKOUT_FAILED reason=missing_offer_id');
+      throw PaymentServiceException(PaymentMessages.missingAcceptedOffer);
+    }
+
     try {
-      final callable = FirebaseFunctions.instanceFor(region: _region)
-          .httpsCallable('createIyzicoCheckoutSession');
+      final callable = FirebaseFunctions.instanceFor(
+        region: _region,
+      ).httpsCallable('createIyzicoCheckoutSession');
       final result = await callable.call(<String, dynamic>{
         'jobId': jobId,
-        if (offerId != null) 'offerId': offerId,
+        'offerId': normalizedOfferId,
         if (purpose != null) 'purpose': purpose,
       });
 
@@ -76,8 +85,9 @@ class PaymentRepository {
     }
 
     try {
-      final callable = FirebaseFunctions.instanceFor(region: _region)
-          .httpsCallable('retrieveIyzicoPaymentStatus');
+      final callable = FirebaseFunctions.instanceFor(
+        region: _region,
+      ).httpsCallable('retrieveIyzicoPaymentStatus');
       final result = await callable.call(<String, dynamic>{
         'paymentId': paymentId,
       });
@@ -141,6 +151,25 @@ class PaymentRepository {
       case 'not-found':
       default:
         return PaymentMessages.verificationFailed;
+    }
+  }
+
+  Future<void> approveProviderRelease({required String paymentIntentId}) async {
+    final id = paymentIntentId.trim();
+    if (id.isEmpty) {
+      throw PaymentServiceException(PaymentMessages.verificationFailed);
+    }
+
+    try {
+      final callable = FirebaseFunctions.instanceFor(
+        region: _region,
+      ).httpsCallable('approveIyzicoProviderRelease');
+      await callable.call(<String, dynamic>{'paymentIntentId': id});
+    } on FirebaseFunctionsException catch (e, st) {
+      debugPrint(
+        'PAYMENT_RELEASE_FAILED code=${e.code} message=${e.message}\n$st',
+      );
+      throw PaymentServiceException('Ödeme serbest bırakılamadı.');
     }
   }
 }

@@ -38,11 +38,13 @@ exports.turkishStatusLabel = turkishStatusLabel;
 exports.resolveClientIp = resolveClientIp;
 exports.findPaymentByIyzicoToken = findPaymentByIyzicoToken;
 exports.applyPaidJobSideEffects = applyPaidJobSideEffects;
+exports.linkVerifiedPaymentToJob = linkVerifiedPaymentToJob;
 exports.markJobPaid = markJobPaid;
 exports.verifyCheckoutToken = verifyCheckoutToken;
 exports.paymentResponsePayload = paymentResponsePayload;
 const admin = __importStar(require("firebase-admin"));
 const iyzico_client_1 = require("./iyzico_client");
+const phase12_domain_1 = require("./phase12_domain");
 const db = () => admin.firestore();
 exports.db = db;
 function turkishStatusLabel(status) {
@@ -155,6 +157,26 @@ async function acceptOfferAfterPayment(params) {
     }
     batch.update((0, exports.db)().collection('jobs').doc(jobId), jobUpdate);
     await batch.commit();
+}
+async function linkVerifiedPaymentToJob(params) {
+    const jobRef = (0, exports.db)().collection('jobs').doc(params.jobId);
+    await (0, exports.db)().runTransaction(async (transaction) => {
+        const snap = await transaction.get(jobRef);
+        if (!snap.exists)
+            return;
+        const decision = (0, phase12_domain_1.resolvePaymentJobLinkage)(snap.data() ?? {}, {
+            paymentIntentId: params.paymentIntentId,
+            paymentState: params.paymentState,
+        });
+        if (decision === 'noop')
+            return;
+        transaction.set(jobRef, {
+            paymentProvider: 'iyzico',
+            paymentIntentId: params.paymentIntentId,
+            paymentState: params.paymentState,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true });
+    });
 }
 async function markJobPaid(jobId, providerId) {
     const update = {

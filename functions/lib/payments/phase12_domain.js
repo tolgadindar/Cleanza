@@ -10,6 +10,7 @@ exports.isStrictIsolatedTest = isStrictIsolatedTest;
 exports.safePaymentError = safePaymentError;
 exports.assertReversalAllowed = assertReversalAllowed;
 exports.validateRetrievedPayment = validateRetrievedPayment;
+exports.resolvePaymentJobLinkage = resolvePaymentJobLinkage;
 const https_1 = require("firebase-functions/v2/https");
 exports.PHASE12_STATES = [
     'initialization_pending',
@@ -105,4 +106,23 @@ function validateRetrievedPayment(intent, secret, result) {
     if (!matches)
         throw safePaymentError();
     return sanitized;
+}
+function resolvePaymentJobLinkage(job, incoming) {
+    const existingIntent = String(job.paymentIntentId ?? '').trim();
+    const existingProvider = String(job.paymentProvider ?? '').trim();
+    const existingState = String(job.paymentState ?? '').trim();
+    if (existingIntent && existingIntent !== incoming.paymentIntentId) {
+        throw new Error('CONFLICTING_PAYMENT_IDENTITY');
+    }
+    if (existingProvider &&
+        existingProvider !== 'iyzico' &&
+        existingProvider !== 'mock') {
+        throw new Error('CONFLICTING_PAYMENT_PROVIDER');
+    }
+    if (existingIntent === incoming.paymentIntentId &&
+        existingProvider === 'iyzico' &&
+        existingState === incoming.paymentState) {
+        return 'noop';
+    }
+    return 'apply';
 }

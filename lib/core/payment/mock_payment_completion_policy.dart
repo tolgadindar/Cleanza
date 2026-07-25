@@ -32,9 +32,25 @@ class MockPaymentCompletionPolicy {
         job.paymentStatus == PaymentStatus.isTamamlandi;
   }
 
+  static const compatibleIyzicoStates = <String>{
+    'paid_held',
+    'release_pending',
+    'provider_release_approved',
+  };
+
   static bool hasRealPaymentRecord(JobCard job) {
-    // Extend when payment ids are stored on JobCard.
-    return false;
+    if (isMockPaymentJob(job)) return false;
+    if (!isRealIyzicoPayment(job)) return false;
+
+    final paymentIntentId = job.paymentIntentId?.trim();
+    if (paymentIntentId == null || paymentIntentId.isEmpty) return false;
+
+    final paymentState = job.paymentState?.trim().toLowerCase();
+    if (paymentState == null || paymentState.isEmpty) return false;
+    if (!compatibleIyzicoStates.contains(paymentState)) return false;
+
+    if (!paymentIntentId.contains(job.id)) return false;
+    return true;
   }
 
   static bool canCallRealPaymentRelease(JobCard job) {

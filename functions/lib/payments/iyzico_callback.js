@@ -68,6 +68,9 @@ async function verifyIyzicoCallbackHandler(req, res) {
         const intent = intentSnap.data() ?? {};
         if (intent.state === 'paid_held' || intent.state === 'provider_release_approved') {
             await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: 'callback_replay_ignored', environment: 'sandbox', createdAt: admin.firestore.FieldValue.serverTimestamp() });
+            if (intent.state === 'paid_held') {
+                await (0, payment_helpers_1.linkVerifiedPaymentToJob)({ jobId: String(intent.jobId), paymentIntentId: paymentId, paymentState: 'paid_held' });
+            }
             return res.status(200).send(page(true));
         }
         const config = (0, iyzico_config_1.readIyzicoConfig)();
@@ -90,7 +93,7 @@ async function verifyIyzicoCallbackHandler(req, res) {
         await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: state === 'paid_held' ? 'payment_verified' : state === 'fraud_review' ? 'fraud_review' : 'payment_failed', environment: 'sandbox', createdAt: now });
         if (state === 'paid_held') {
             await (0, payment_helpers_1.applyPaidJobSideEffects)({ jobId: String(intent.jobId), providerId: String(intent.providerId), offerId: String(intent.offerId), purpose: 'offer_accept', providerAmount: Number(intent.providerAmountMinor) / 100 });
-            await db().collection('jobs').doc(String(intent.jobId)).set({ paymentState: 'paid_held', updatedAt: now }, { merge: true });
+            await (0, payment_helpers_1.linkVerifiedPaymentToJob)({ jobId: String(intent.jobId), paymentIntentId: paymentId, paymentState: 'paid_held' });
         }
         return res.status(200).send(page(state === 'paid_held'));
     }

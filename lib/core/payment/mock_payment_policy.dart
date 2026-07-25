@@ -37,13 +37,30 @@ class MockPaymentPolicy {
   static bool canUseMockPayment({
     UserModel? customer,
     StaffModel? staff,
+    JobCard? job,
   }) {
     if (staff != null && staff.isAdminRole && staff.canAccessCrm) return true;
-    if (customer == null) return false;
-    if (customer.isTestAccount == true) return true;
-    final email = customer.email.trim().toLowerCase();
-    if (email == TestAccountConstants.customerEmail) return true;
-    return isLocalhostOrDebug();
+    if (customer == null || job == null) return false;
+    return _isSuperTestIsolated(customer: customer, job: job);
+  }
+
+  static bool _isSuperTestIsolated({
+    required UserModel customer,
+    required JobCard job,
+  }) {
+    if (job.isTestData != true) return false;
+    final jobRunId = job.testRunId?.trim();
+    if (jobRunId == null || jobRunId.isEmpty) return false;
+    final userRunId = customer.activeSuperTestRunId?.trim();
+    if (customer.isTestAccount != true ||
+        customer.isSuperTestAccount != true ||
+        customer.isTestData != true ||
+        userRunId == null ||
+        userRunId.isEmpty ||
+        userRunId != jobRunId) {
+      return false;
+    }
+    return TestAccountConstants.isSuperTestEmail(customer.email);
   }
 
   static bool isAwaitingPayment(JobCard job) {
@@ -83,27 +100,38 @@ class MockPaymentPolicy {
     if (!isAwaitingPayment(job)) {
       final status = JobStatusMapper.normalize(job.firestoreStatus);
       if (status != JobStatusValue.paymentPending) {
-        return const MockPaymentButtonVisibility.hidden('job_not_payment_pending');
+        return const MockPaymentButtonVisibility.hidden(
+          'job_not_payment_pending',
+        );
       }
       if (job.paymentStatus != PaymentStatus.pending &&
           job.paymentStatus != PaymentStatus.odemeAlinmadi) {
-        return const MockPaymentButtonVisibility.hidden('paymentStatus_not_pending');
+        return const MockPaymentButtonVisibility.hidden(
+          'paymentStatus_not_pending',
+        );
       }
-      return const MockPaymentButtonVisibility.hidden('job_not_awaiting_payment');
+      return const MockPaymentButtonVisibility.hidden(
+        'job_not_awaiting_payment',
+      );
     }
 
     final acceptedOfferId = job.acceptedOfferId?.trim();
     if (acceptedOfferId == null || acceptedOfferId.isEmpty) {
-      return const MockPaymentButtonVisibility.hidden('missing_acceptedOfferId');
+      return const MockPaymentButtonVisibility.hidden(
+        'missing_acceptedOfferId',
+      );
     }
 
     final acceptedProviderId =
         job.acceptedProviderId?.trim() ?? job.providerId?.trim();
     if (acceptedProviderId == null || acceptedProviderId.isEmpty) {
-      return const MockPaymentButtonVisibility.hidden('missing_acceptedProviderId');
+      return const MockPaymentButtonVisibility.hidden(
+        'missing_acceptedProviderId',
+      );
     }
 
-    if (!isOwner && !(staff != null && staff.isAdminRole && staff.canAccessCrm)) {
+    if (!isOwner &&
+        !(staff != null && staff.isAdminRole && staff.canAccessCrm)) {
       return const MockPaymentButtonVisibility.hidden('user_not_customer');
     }
 
@@ -115,20 +143,11 @@ class MockPaymentPolicy {
       return const MockPaymentButtonVisibility.hidden('not_test_account');
     }
 
-    if (customer.isTestAccount == true) {
+    if (_isSuperTestIsolated(customer: customer, job: job)) {
       return const MockPaymentButtonVisibility.visible();
     }
 
-    final email = customer.email.trim().toLowerCase();
-    if (email == TestAccountConstants.customerEmail) {
-      return const MockPaymentButtonVisibility.visible();
-    }
-
-    if (isLocalhostOrDebug()) {
-      return const MockPaymentButtonVisibility.visible();
-    }
-
-    return const MockPaymentButtonVisibility.hidden('not_test_account');
+    return const MockPaymentButtonVisibility.hidden('not_super_test_account');
   }
 }
 
@@ -136,7 +155,8 @@ class MockPaymentButtonVisibility {
   const MockPaymentButtonVisibility._(this.visible, this.hiddenReason);
 
   const MockPaymentButtonVisibility.visible() : this._(true, null);
-  const MockPaymentButtonVisibility.hidden(String reason) : this._(false, reason);
+  const MockPaymentButtonVisibility.hidden(String reason)
+    : this._(false, reason);
 
   final bool visible;
   final String? hiddenReason;

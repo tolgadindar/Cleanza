@@ -43,3 +43,9 @@ const phase12_domain_1 = require("./phase12_domain");
     for (const bad of [{ ...valid, basketId: 'other' }, { ...valid, price: '119.00' }, { ...valid, conversationId: 'other' }])
         strict_1.default.throws(() => (0, phase12_domain_1.validateRetrievedPayment)(intent, secret, bad));
 });
+(0, node_test_1.default)('payment job linkage is idempotent and rejects conflicting identities', () => {
+    strict_1.default.equal((0, phase12_domain_1.resolvePaymentJobLinkage)({ paymentIntentId: 'iyz_job_offer', paymentProvider: 'iyzico', paymentState: 'paid_held' }, { paymentIntentId: 'iyz_job_offer', paymentState: 'paid_held' }), 'noop');
+    strict_1.default.equal((0, phase12_domain_1.resolvePaymentJobLinkage)({}, { paymentIntentId: 'iyz_job_offer', paymentState: 'paid_held' }), 'apply');
+    strict_1.default.throws(() => (0, phase12_domain_1.resolvePaymentJobLinkage)({ paymentIntentId: 'iyz_job_other', paymentProvider: 'iyzico' }, { paymentIntentId: 'iyz_job_offer', paymentState: 'paid_held' }));
+    strict_1.default.throws(() => (0, phase12_domain_1.resolvePaymentJobLinkage)({ paymentProvider: 'paytr' }, { paymentIntentId: 'iyz_job_offer', paymentState: 'paid_held' }));
+});

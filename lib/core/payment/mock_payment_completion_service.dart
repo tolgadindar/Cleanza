@@ -5,12 +5,14 @@ import 'mock_payment_completion_policy.dart';
 
 class MockPaymentCompletionService {
   MockPaymentCompletionService({FirebaseFunctions? functions})
-      : _functions = functions ?? FirebaseFunctions.instance;
+    : _functions = functions ?? FirebaseFunctions.instance;
 
   final FirebaseFunctions _functions;
 
   Future<void> completeMockJob(JobCard job) async {
-    MockPaymentCompletionPolicy.log('JOB_COMPLETE_RELEASE_PAYMENT_STARTED jobId=${job.id}');
+    MockPaymentCompletionPolicy.log(
+      'JOB_COMPLETE_RELEASE_PAYMENT_STARTED jobId=${job.id}',
+    );
     MockPaymentCompletionPolicy.log(
       'JOB_COMPLETE_PAYMENT_STATUS=${job.paymentStatus.name} '
       'provider=${job.paymentProvider} mock=${job.isMockPayment}',
@@ -27,7 +29,9 @@ class MockPaymentCompletionService {
       await _functions.httpsCallable('completeMockJobPayment').call({
         'jobId': job.id,
       });
-      MockPaymentCompletionPolicy.log('JOB_COMPLETE_SUCCESS jobId=${job.id} mock=true');
+      MockPaymentCompletionPolicy.log(
+        'JOB_COMPLETE_SUCCESS jobId=${job.id} mock=true',
+      );
     } on FirebaseFunctionsException catch (error) {
       MockPaymentCompletionPolicy.log(
         'JOB_COMPLETE_RELEASE_PAYMENT_FAILED jobId=${job.id} '

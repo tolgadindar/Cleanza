@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertMoneyEquation, assertReversalAllowed, isStrictIsolatedTest, mapVerifiedState, moneyToMinor, sanitizeIyzicoResult, validateRetrievedPayment } from './phase12_domain';
+import { assertMoneyEquation, assertReversalAllowed, isStrictIsolatedTest, mapVerifiedState, moneyToMinor, resolvePaymentJobLinkage, sanitizeIyzicoResult, validateRetrievedPayment } from './phase12_domain';
 
 test('money is decimal-safe and equation enforced', () => {
   assert.equal(moneyToMinor('5900.10'), 590010);
@@ -42,4 +42,30 @@ test('retrieve validation rejects amount, basket, conversation and token cross-u
   const valid = { status: 'success', paymentStatus: 'SUCCESS', fraudStatus: 1, conversationId: 'conv', basketId: 'basket', currency: 'TRY', price: '120.00', paidPrice: '120.00', itemTransactions: [{ itemId: 'intent', subMerchantPrice: '100.00', paymentTransactionId: 'tx' }] };
   assert.equal(validateRetrievedPayment(intent, secret, valid).paymentTransactionId, 'tx');
   for (const bad of [{ ...valid, basketId: 'other' }, { ...valid, price: '119.00' }, { ...valid, conversationId: 'other' }]) assert.throws(() => validateRetrievedPayment(intent, secret, bad));
+});
+
+test('payment job linkage is idempotent and rejects conflicting identities', () => {
+  assert.equal(
+    resolvePaymentJobLinkage(
+      { paymentIntentId: 'iyz_job_offer', paymentProvider: 'iyzico', paymentState: 'paid_held' },
+      { paymentIntentId: 'iyz_job_offer', paymentState: 'paid_held' },
+    ),
+    'noop',
+  );
+  assert.equal(
+    resolvePaymentJobLinkage({}, { paymentIntentId: 'iyz_job_offer', paymentState: 'paid_held' }),
+    'apply',
+  );
+  assert.throws(() =>
+    resolvePaymentJobLinkage(
+      { paymentIntentId: 'iyz_job_other', paymentProvider: 'iyzico' },
+      { paymentIntentId: 'iyz_job_offer', paymentState: 'paid_held' },
+    ),
+  );
+  assert.throws(() =>
+    resolvePaymentJobLinkage(
+      { paymentProvider: 'paytr' },
+      { paymentIntentId: 'iyz_job_offer', paymentState: 'paid_held' },
+    ),
+  );
 });
