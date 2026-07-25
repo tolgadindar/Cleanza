@@ -45,6 +45,8 @@ import '../widgets/marketplace/job_status_chip.dart';
 import '../widgets/marketplace/job_proof_media_capture.dart';
 import '../services/job_proof_media_service.dart';
 import '../services/discovery_flow_service.dart';
+import '../services/payment_verification_service.dart';
+import '../services/provider_payment_release_service.dart';
 import '../core/marketplace/discovery_flow_constants.dart';
 import '../widgets/provider/job_media_thumbnail.dart';
 import 'provider_discovery_active_screen.dart';
@@ -74,6 +76,7 @@ class _ProviderJobDetailScreenState
   bool _isUpdatingOffer = false;
   bool _isWithdrawingOffer = false;
   bool _isStageUpdating = false;
+  bool _isReleaseRequesting = false;
   bool _isRequestingDiscovery = false;
   bool _isConfirmingOtp = false;
   String? _otpError;
@@ -2070,14 +2073,117 @@ class _ProviderJobDetailScreenState
       return const SizedBox.shrink();
     }
 
-    // Temel senaryoda usta, işi tamamladığında müşterinin onayına gönderir.
-    if (job.paymentStage == PaymentStage.releaseable ||
-        job.paymentStage == PaymentStage.released ||
-        job.paymentStage == PaymentStage.dispute) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isMock = MockPaymentCompletionPolicy.isMockPaymentJob(job);
+    final releaseCompleted =
+        MockPaymentCompletionPolicy.isProviderReleaseCompleted(job);
+
+    if (job.paymentStage == PaymentStage.dispute) {
       return const SizedBox.shrink();
     }
 
-    final colorScheme = Theme.of(context).colorScheme;
+    if (job.paymentStage == PaymentStage.releaseable ||
+        job.paymentStage == PaymentStage.released) {
+      if (isMock || releaseCompleted) {
+        return const SizedBox.shrink();
+      }
+      if (!MockPaymentCompletionPolicy.canShowProviderReleaseRequest(job)) {
+        return Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(12.w),
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceOlive.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            'Müşteri onayı tamamlandıktan sonra ödeme aktarımını talep edebilirsiniz.',
+            style: TextStyle(
+              color: colorScheme.onBackground.withValues(alpha: 0.85),
+              fontSize: 13,
+              height: 1.35,
+            ),
+          ),
+        );
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Ödeme aktarımı',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: colorScheme.onBackground,
+            ),
+          ),
+          SizedBox(height: 8.h),
+          ElevatedButton.icon(
+            onPressed: _isReleaseRequesting
+                ? null
+                : () async {
+                    setState(() => _isReleaseRequesting = true);
+                    try {
+                      await ProviderPaymentReleaseService.instance
+                          .requestRelease(jobId: job.id);
+                      if (context.mounted) {
+                        showThemedSnackBar(
+                          context,
+                          'Ödeme aktarım talebi alındı.',
+                          type: FeedbackType.success,
+                        );
+                      }
+                    } on PaymentVerificationException catch (e) {
+                      if (context.mounted) {
+                        showThemedSnackBar(
+                          context,
+                          e.message,
+                          type: FeedbackType.error,
+                        );
+                      }
+                    } catch (_) {
+                      if (context.mounted) {
+                        showThemedSnackBar(
+                          context,
+                          'Ödeme aktarımı talep edilemedi.',
+                          type: FeedbackType.error,
+                        );
+                      }
+                    } finally {
+                      if (mounted) {
+                        setState(() => _isReleaseRequesting = false);
+                      }
+                    }
+                  },
+            icon: _isReleaseRequesting
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        AppTheme.textCream,
+                      ),
+                    ),
+                  )
+                : const Icon(Icons.payments_outlined),
+            label: Text(
+              _isReleaseRequesting
+                  ? 'Talep gönderiliyor...'
+                  : 'Ödeme Aktarımını Talep Et',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: colorScheme.primary,
+              foregroundColor: colorScheme.onPrimary,
+              padding: EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -557,6 +557,27 @@ class JobDetailScreen extends ConsumerWidget {
 
     if (job.paymentStage == PaymentStage.releaseable) {
       final isMock = MockPaymentCompletionPolicy.isMockPaymentJob(job);
+      if (!isMock) {
+        return Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(12.w),
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceOlive.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: AppTheme.secondaryGrey.withValues(alpha: 0.4),
+            ),
+          ),
+          child: Text(
+            MockPaymentCompletionPolicy.providerReleasePendingMessage(),
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.9),
+              fontSize: 13,
+              height: 1.35,
+            ),
+          ),
+        );
+      }
       return Row(
         children: [
           Expanded(
@@ -569,9 +590,7 @@ class JobDetailScreen extends ConsumerWidget {
                   if (context.mounted) {
                     showThemedSnackBar(
                       context,
-                      isMock
-                          ? 'Test ödemesi tamamlandı. İş kapatıldı.'
-                          : 'Ödeme ustaya aktarıldı.',
+                      'Test ödemesi tamamlandı. İş kapatıldı.',
                       type: FeedbackType.success,
                     );
                     _showSuccessAnimation(context);
@@ -580,16 +599,14 @@ class JobDetailScreen extends ConsumerWidget {
                   if (context.mounted) {
                     showThemedSnackBar(
                       context,
-                      isMock
-                          ? 'İş tamamlanamadı: $e'
-                          : 'Ödeme serbest bırakılamadı: $e',
+                      'İş tamamlanamadı: $e',
                       type: FeedbackType.error,
                     );
                   }
                 }
               },
               icon: const Icon(Icons.check_circle),
-              label: Text(isMock ? 'Test Ödemesini Tamamla' : 'Ödemeyi Onayla'),
+              label: const Text('Test Ödemesini Tamamla'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: colorScheme.primary,
                 foregroundColor: colorScheme.onPrimary,

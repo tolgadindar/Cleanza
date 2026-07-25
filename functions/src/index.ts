@@ -13,6 +13,7 @@ import {
 } from './payments/payment_status';
 import { ensureIyzicoSubMerchant } from './payments/iyzico_submerchant';
 import { approveIyzicoProviderRelease } from './payments/iyzico_release';
+import { verifyIyzicoPaymentForJob } from './payments/payment_verification';
 import { reverseIyzicoPayment } from './payments/iyzico_reversal';
 import {
   getProviderFinanceProfile,
@@ -211,6 +212,7 @@ export {
   retrieveIyzicoPaymentStatus,
   ensureIyzicoSubMerchant,
   approveIyzicoProviderRelease,
+  verifyIyzicoPaymentForJob,
   reverseIyzicoPayment,
   getProviderFinanceProfile,
   saveProviderFinanceProfile,

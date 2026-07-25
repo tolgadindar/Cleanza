@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../models/job_card.dart';
+import '../../services/payment_verification_service.dart';
 import '../marketplace/job_status_mapper.dart';
 
 /// Mock payment job completion — skip real iyzico/escrow release.
@@ -38,23 +39,39 @@ class MockPaymentCompletionPolicy {
     'provider_release_approved',
   };
 
-  static bool hasRealPaymentRecord(JobCard job) {
+  /// Synchronous job hints only — never authoritative for release decisions.
+  static bool hasPaymentLinkageHints(JobCard job) {
     if (isMockPaymentJob(job)) return false;
     if (!isRealIyzicoPayment(job)) return false;
-
     final paymentIntentId = job.paymentIntentId?.trim();
-    if (paymentIntentId == null || paymentIntentId.isEmpty) return false;
-
     final paymentState = job.paymentState?.trim().toLowerCase();
-    if (paymentState == null || paymentState.isEmpty) return false;
-    if (!compatibleIyzicoStates.contains(paymentState)) return false;
-
-    if (!paymentIntentId.contains(job.id)) return false;
-    return true;
+    return paymentIntentId != null &&
+        paymentIntentId.isNotEmpty &&
+        paymentState != null &&
+        paymentState.isNotEmpty &&
+        compatibleIyzicoStates.contains(paymentState);
   }
 
-  static bool canCallRealPaymentRelease(JobCard job) {
-    return isRealIyzicoPayment(job) && hasRealPaymentRecord(job);
+  @Deprecated('Use PaymentVerificationService.verifyForJob instead')
+  static bool hasRealPaymentRecord(JobCard job) => false;
+
+  static Future<bool> verifyRealPaymentForJob(
+    String jobId, {
+    String purpose = 'release',
+  }) async {
+    final result = await PaymentVerificationService.instance.verifyForJob(
+      jobId: jobId,
+      purpose: purpose,
+    );
+    return result.valid;
+  }
+
+  static bool canShowProviderReleaseRequest(JobCard job) {
+    if (isMockPaymentJob(job)) return false;
+    if (!isRealIyzicoPayment(job)) return false;
+    if (!hasPaymentLinkageHints(job)) return false;
+    final state = job.paymentState?.trim().toLowerCase();
+    return state == 'paid_held' || state == 'release_pending';
   }
 
   static bool isAlreadyMockReleased(JobCard job) {
@@ -65,7 +82,16 @@ class MockPaymentCompletionPolicy {
             JobStatusMapper.resolveStatus(job) == JobStatusValue.completed);
   }
 
+  static bool isProviderReleaseCompleted(JobCard job) {
+    return job.paymentState == 'provider_release_approved' ||
+        job.paymentStage == PaymentStage.released;
+  }
+
   static String realPaymentMissingMessage() {
     return 'Ödeme kaydı bulunamadı. Lütfen admin desteği alın.';
+  }
+
+  static String providerReleasePendingMessage() {
+    return 'İş tamamlandı. Ödeme aktarımı usta tarafından talep edilecek.';
   }
 }

@@ -311,26 +311,32 @@ class CustomerJobActionsBar extends ConsumerWidget {
 
     if (status == JobStatusValue.completed &&
         job.paymentStage == PaymentStage.releaseable) {
-      try {
-        if (MockPaymentCompletionPolicy.isMockPaymentJob(job)) {
+      if (MockPaymentCompletionPolicy.isMockPaymentJob(job)) {
+        try {
           await ref.read(firestoreServiceProvider).releasePayment(job.id);
-        } else {
-          await ref.read(firestoreServiceProvider).releasePayment(job.id);
+          ref.invalidate(jobByIdProvider(job.id));
+          if (!context.mounted) return;
+          showThemedSnackBar(
+            context,
+            'Test ödemesi tamamlandı. İş kapatıldı.',
+            type: FeedbackType.success,
+          );
+          onCompleted?.call();
+        } catch (e) {
+          if (!context.mounted) return;
+          showThemedSnackBar(
+            context,
+            'İş tamamlanamadı: $e',
+            type: FeedbackType.error,
+          );
         }
-        ref.invalidate(jobByIdProvider(job.id));
-        if (!context.mounted) return;
-        final message = MockPaymentCompletionPolicy.isMockPaymentJob(job)
-            ? 'Test ödemesi tamamlandı. İş kapatıldı.'
-            : 'Ödeme ustaya aktarıldı.';
-        showThemedSnackBar(context, message, type: FeedbackType.success);
-        onCompleted?.call();
-      } catch (e) {
-        if (!context.mounted) return;
+      } else if (context.mounted) {
         showThemedSnackBar(
           context,
-          'İş tamamlanamadı: $e',
-          type: FeedbackType.error,
+          MockPaymentCompletionPolicy.providerReleasePendingMessage(),
+          type: FeedbackType.info,
         );
+        onCompleted?.call();
       }
       return;
     }

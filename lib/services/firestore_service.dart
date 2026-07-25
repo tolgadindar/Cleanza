@@ -27,7 +27,6 @@ import '../core/marketplace/safe_job_mapper.dart';
 import '../core/marketplace/job_lifecycle.dart';
 import '../core/payment/mock_payment_completion_policy.dart';
 import '../core/payment/mock_payment_completion_service.dart';
-import '../core/payment/payment_repository.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/provider_job_match_diagnostic.dart';
 import '../core/marketplace/provider_job_matcher.dart';
@@ -2382,40 +2381,22 @@ class FirestoreService {
       'JOB_COMPLETE_IS_MOCK_PAYMENT=${MockPaymentCompletionPolicy.isMockPaymentJob(job)}',
     );
 
-    if (MockPaymentCompletionPolicy.isMockPaymentJob(job)) {
+    if (!MockPaymentCompletionPolicy.isMockPaymentJob(job)) {
       MockPaymentCompletionPolicy.log(
-        'JOB_COMPLETE_RELEASE_PAYMENT_SKIPPED_MOCK jobId=$jobId',
+        'JOB_COMPLETE_RELEASE_PAYMENT_BLOCKED_NON_MOCK jobId=$jobId',
       );
-      await MockPaymentCompletionService().completeMockJob(job);
-      return;
-    }
-
-    if (!MockPaymentCompletionPolicy.canCallRealPaymentRelease(job)) {
-      throw Exception(MockPaymentCompletionPolicy.realPaymentMissingMessage());
+      throw Exception(
+        MockPaymentCompletionPolicy.providerReleasePendingMessage(),
+      );
     }
 
     MockPaymentCompletionPolicy.log(
-      'JOB_COMPLETE_RELEASE_PAYMENT_STARTED jobId=$jobId real=true',
+      'JOB_COMPLETE_RELEASE_PAYMENT_STARTED jobId=$jobId mock=true',
     );
-    try {
-      final paymentIntentId = job.paymentIntentId?.trim();
-      if (paymentIntentId == null || paymentIntentId.isEmpty) {
-        throw Exception(
-          MockPaymentCompletionPolicy.realPaymentMissingMessage(),
-        );
-      }
-      await const PaymentRepository().approveProviderRelease(
-        paymentIntentId: paymentIntentId,
-      );
-      MockPaymentCompletionPolicy.log(
-        'JOB_COMPLETE_SUCCESS jobId=$jobId real=true',
-      );
-    } catch (e) {
-      MockPaymentCompletionPolicy.log(
-        'JOB_COMPLETE_RELEASE_PAYMENT_FAILED jobId=$jobId error=$e',
-      );
-      throw Exception('Ödeme serbest bırakılamadı: $e');
-    }
+    await MockPaymentCompletionService().completeMockJob(job);
+    MockPaymentCompletionPolicy.log(
+      'JOB_COMPLETE_SUCCESS jobId=$jobId mock=true',
+    );
   }
 
   Future<void> openDispute(String jobId) async {

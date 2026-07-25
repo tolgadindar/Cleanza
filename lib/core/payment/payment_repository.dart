@@ -154,7 +154,10 @@ class PaymentRepository {
     }
   }
 
-  Future<void> approveProviderRelease({required String paymentIntentId}) async {
+  Future<void> approveProviderRelease({
+    required String paymentIntentId,
+    String? jobId,
+  }) async {
     final id = paymentIntentId.trim();
     if (id.isEmpty) {
       throw PaymentServiceException(PaymentMessages.verificationFailed);
@@ -164,7 +167,10 @@ class PaymentRepository {
       final callable = FirebaseFunctions.instanceFor(
         region: _region,
       ).httpsCallable('approveIyzicoProviderRelease');
-      await callable.call(<String, dynamic>{'paymentIntentId': id});
+      await callable.call(<String, dynamic>{
+        'paymentIntentId': id,
+        if (jobId != null && jobId.trim().isNotEmpty) 'jobId': jobId.trim(),
+      });
     } on FirebaseFunctionsException catch (e, st) {
       debugPrint(
         'PAYMENT_RELEASE_FAILED code=${e.code} message=${e.message}\n$st',

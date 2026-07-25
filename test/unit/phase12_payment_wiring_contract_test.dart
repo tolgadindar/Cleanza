@@ -10,7 +10,6 @@ import 'package:cleanza/core/payment/payment_status_poller.dart';
 import 'package:cleanza/core/test_accounts/test_account_constants.dart';
 import 'package:cleanza/models/job_card.dart';
 import 'package:cleanza/models/user_model.dart';
-import 'package:cleanza/services/payment_reversal_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 JobCard _paymentPendingJob({
@@ -175,29 +174,54 @@ void main() {
   });
 
   group('MockPaymentCompletionPolicy', () {
-    test('hasRealPaymentRecord requires consistent iyzico linkage', () {
+    test('hasPaymentLinkageHints never uses substring payment id matching', () {
       final linked = _paymentPendingJob().copyWith(
         paymentProvider: 'iyzico',
         paymentIntentId: 'iyz_job-1_offer-1',
         paymentState: 'paid_held',
         paymentStatus: PaymentStatus.odemeAlindi,
       );
-      expect(MockPaymentCompletionPolicy.hasRealPaymentRecord(linked), isTrue);
+      expect(MockPaymentCompletionPolicy.hasPaymentLinkageHints(linked), isTrue);
 
-      final conflicting = linked.copyWith(
-        paymentIntentId: 'iyz_other_job_offer',
+      final deceptiveId = linked.copyWith(
+        paymentIntentId: 'iyz_job-1_other-job-offer',
       );
       expect(
-        MockPaymentCompletionPolicy.hasRealPaymentRecord(conflicting),
-        isFalse,
+        MockPaymentCompletionPolicy.hasPaymentLinkageHints(deceptiveId),
+        isTrue,
+        reason: 'Hints are non-authoritative; server verifies exact linkage',
       );
+      expect(MockPaymentCompletionPolicy.hasRealPaymentRecord(deceptiveId), isFalse);
 
       final mockJob = linked.copyWith(
         isMockPayment: true,
         paymentProvider: 'mock',
       );
+      expect(MockPaymentCompletionPolicy.hasPaymentLinkageHints(mockJob), isFalse);
+    });
+
+    test('provider release button only for real iyzico held states', () {
+      final eligible = _paymentPendingJob().copyWith(
+        paymentProvider: 'iyzico',
+        paymentIntentId: 'iyz_job-1_offer-1',
+        paymentState: 'paid_held',
+        paymentStatus: PaymentStatus.odemeAlindi,
+        paymentStage: PaymentStage.releaseable,
+      );
       expect(
-        MockPaymentCompletionPolicy.hasRealPaymentRecord(mockJob),
+        MockPaymentCompletionPolicy.canShowProviderReleaseRequest(eligible),
+        isTrue,
+      );
+
+      final wrongOfferState = eligible.copyWith(paymentState: 'fraud_review');
+      expect(
+        MockPaymentCompletionPolicy.canShowProviderReleaseRequest(wrongOfferState),
+        isFalse,
+      );
+
+      final mockJob = eligible.copyWith(isMockPayment: true, paymentProvider: 'mock');
+      expect(
+        MockPaymentCompletionPolicy.canShowProviderReleaseRequest(mockJob),
         isFalse,
       );
     });
@@ -222,21 +246,49 @@ void main() {
   });
 
   group('Active release flow', () {
-    test(
-      'firestore service uses approveIyzicoProviderRelease not approvePayment',
-      () {
-        final firestoreSource = File(
-          'lib/services/firestore_service.dart',
-        ).readAsStringSync();
-        final repositorySource = File(
-          'lib/core/payment/payment_repository.dart',
-        ).readAsStringSync();
-        expect(firestoreSource, isNot(contains("'approvePayment'")));
-        expect(firestoreSource, contains('paymentIntentId'));
-        expect(firestoreSource, contains('PaymentRepository'));
-        expect(repositorySource, contains('approveIyzicoProviderRelease'));
-      },
-    );
+    test('customer firestore releasePayment is mock-only', () {
+      final firestoreSource = File(
+        'lib/services/firestore_service.dart',
+      ).readAsStringSync();
+      expect(firestoreSource, isNot(contains("'approvePayment'")));
+      expect(firestoreSource, isNot(contains('approveProviderRelease')));
+      expect(firestoreSource, contains('isMockPaymentJob'));
+      expect(firestoreSource, contains('providerReleasePendingMessage'));
+    });
+
+    test('provider release service calls approveIyzicoProviderRelease', () {
+      final providerSource = File(
+        'lib/services/provider_payment_release_service.dart',
+      ).readAsStringSync();
+      final repositorySource = File(
+        'lib/core/payment/payment_repository.dart',
+      ).readAsStringSync();
+      expect(providerSource, contains('approveProviderRelease'));
+      expect(providerSource, contains('verifyForJob'));
+      expect(repositorySource, contains('approveIyzicoProviderRelease'));
+    });
+
+    test('customer UI does not route completion into provider release callable', () {
+      final customerBar = File(
+        'lib/widgets/customer/customer_job_actions_bar.dart',
+      ).readAsStringSync();
+      final jobDetail = File(
+        'lib/screens/job_detail_screen.dart',
+      ).readAsStringSync();
+      expect(customerBar, isNot(contains('approveProviderRelease')));
+      expect(customerBar, isNot(contains('ProviderPaymentReleaseService')));
+      expect(jobDetail, isNot(contains('approveProviderRelease')));
+      expect(jobDetail, contains('providerReleasePendingMessage'));
+    });
+
+    test('provider job detail exposes release request for assigned provider', () {
+      final providerDetail = File(
+        'lib/screens/provider_job_detail_screen.dart',
+      ).readAsStringSync();
+      expect(providerDetail, contains('ProviderPaymentReleaseService'));
+      expect(providerDetail, contains('Ödeme Aktarımını Talep Et'));
+      expect(providerDetail, contains('canShowProviderReleaseRequest'));
+    });
 
     test('payment repository requires offerId for checkout', () {
       final source = File(
@@ -246,12 +298,24 @@ void main() {
       expect(source, contains("'offerId': normalizedOfferId"));
     });
 
-    test('legacy payment_functions is not exported from functions index', () {
+    test('payment verification callable is exported from functions index', () {
       final index = File('functions/src/index.ts').readAsStringSync();
       expect(index, isNot(contains('payment_functions')));
       expect(index, isNot(contains('approvePayment')));
       expect(index, contains('approveIyzicoProviderRelease'));
+      expect(index, contains('verifyIyzicoPaymentForJob'));
       expect(index, contains('reverseIyzicoPayment'));
+    });
+
+    test('server payment verification rejects substring-only linkage', () {
+      final verificationSource = File(
+        'functions/src/payments/payment_verification.ts',
+      ).readAsStringSync();
+      expect(verificationSource, contains('PAYMENT_JOB_MISMATCH'));
+      expect(verificationSource, contains('paymentJobId !== jobId'));
+      expect(verificationSource, contains('PAYMENT_INTENT_MISMATCH'));
+      expect(verificationSource, contains('jobPaymentIntentId !== paymentId'));
+      expect(verificationSource, contains('OFFER_MISMATCH'));
     });
   });
 
