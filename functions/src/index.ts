@@ -174,6 +174,18 @@ import {
   sendAdminEmergencyInvitation,
   getAdminOperationalLocation,
 } from './admin/admin_operations';
+import {
+  ensureProtectedSuperAdmin,
+  getAdminStaffList,
+  getAdminStaffDetail,
+  createStaffAccount,
+  updateStaffProfile,
+  updateStaffPermissions,
+  suspendStaffAccount,
+  reactivateStaffAccount,
+  terminateStaffAccount,
+  revokeStaffSessions,
+} from './admin/staff_management';
 
 export {
   getAdminControlCenterSnapshot,
@@ -184,6 +196,16 @@ export {
   correctAdminCustomerIdentity,
   sendAdminEmergencyInvitation,
   getAdminOperationalLocation,
+  ensureProtectedSuperAdmin,
+  getAdminStaffList,
+  getAdminStaffDetail,
+  createStaffAccount,
+  updateStaffProfile,
+  updateStaffPermissions,
+  suspendStaffAccount,
+  reactivateStaffAccount,
+  terminateStaffAccount,
+  revokeStaffSessions,
   createIyzicoCheckoutSession,
   iyzicoPaymentCallback,
   retrieveIyzicoPaymentStatus,

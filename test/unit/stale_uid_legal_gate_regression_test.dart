@@ -5,15 +5,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cleanza/core/legal/legal_acceptance_lookup.dart';
 
 void main() {
-  test('cross-UID legal acceptance query fails before Firestore access', () async {
-    expect(
-      () => LegalAcceptanceLookup.forUser(
-        'previous-provider-uid',
-        authenticatedUserId: 'current-admin-uid',
-      ),
-      throwsA(isA<CrossUidLegalAcceptanceQueryException>()),
-    );
-  });
+  test(
+    'cross-UID legal acceptance query fails before Firestore access',
+    () async {
+      expect(
+        () => LegalAcceptanceLookup.forUser(
+          'previous-provider-uid',
+          authenticatedUserId: 'current-admin-uid',
+        ),
+        throwsA(isA<CrossUidLegalAcceptanceQueryException>()),
+      );
+    },
+  );
 
   test('active staff bypass is before the public account legal gate', () {
     for (final path in [
@@ -47,7 +50,10 @@ void main() {
     expect(cleanup, contains('beforeUidTransition'));
     expect(cleanup, contains('ref.invalidate(currentUserModelProvider)'));
     expect(cleanup, contains('ref.invalidate(userNotificationsProvider)'));
-    expect(cleanup, contains('ref.invalidate(unreadNotificationCountProvider)'));
+    expect(
+      cleanup,
+      contains('ref.invalidate(unreadNotificationCountProvider)'),
+    );
   });
 
   test('legal gate waits for a profile matching the Firebase UID', () {

@@ -10,6 +10,7 @@ enum CrmSection {
   accounting,
   expenseVouchers,
   disputes,
+  staffManagement,
   securityAudit,
   systemHealth,
 }
@@ -25,6 +26,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.accounting => 'Muhasebe',
     CrmSection.expenseVouchers => 'Gider Pusulaları',
     CrmSection.disputes => 'Uyuşmazlıklar',
+    CrmSection.staffManagement => 'Çalışanlar',
     CrmSection.securityAudit => 'Güvenlik ve Denetim',
     CrmSection.systemHealth => 'Sistem Sağlığı',
   };
@@ -39,6 +41,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.accounting => Icons.account_balance_wallet_outlined,
     CrmSection.expenseVouchers => Icons.receipt_long_outlined,
     CrmSection.disputes => Icons.gavel_outlined,
+    CrmSection.staffManagement => Icons.badge_outlined,
     CrmSection.securityAudit => Icons.security_outlined,
     CrmSection.systemHealth => Icons.monitor_heart_outlined,
   };

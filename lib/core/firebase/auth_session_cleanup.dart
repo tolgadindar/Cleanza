@@ -11,7 +11,9 @@ class AuthSessionCleanup {
   AuthSessionCleanup._();
 
   static void beforeSignOut(WidgetRef ref) {
-    print('[AuthSessionCleanup] invalidating auth-related providers (pre signOut)');
+    print(
+      '[AuthSessionCleanup] invalidating auth-related providers (pre signOut)',
+    );
     _invalidateAll(ref);
   }
 

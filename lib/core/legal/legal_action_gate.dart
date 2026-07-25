@@ -69,7 +69,8 @@ class LegalActionGate {
     LegalActionContext? actionContext,
     bool retainContextOnSuccess = false,
   }) async {
-    final authenticatedUid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
+    final authenticatedUid =
+        FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
     var user = ref.read(currentUserModelProvider).valueOrNull;
     if (authenticatedUid.isNotEmpty && user?.uid != authenticatedUid) {
       ref.invalidate(currentUserModelProvider);

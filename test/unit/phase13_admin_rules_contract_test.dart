@@ -74,4 +74,16 @@ void main() {
       expect(indexes, contains('"fieldPath": "$field"'));
     }
   });
+
+  test('staff collection blocks direct client permission writes', () {
+    expect(
+      rules,
+      contains(
+        RegExp(
+          r'match /staff/\{staffId\}\s*\{[\s\S]*allow update: if false;',
+          multiLine: true,
+        ),
+      ),
+    );
+  });
 }

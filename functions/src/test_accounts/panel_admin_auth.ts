@@ -1,11 +1,13 @@
 import * as admin from 'firebase-admin';
 import { CallableRequest, HttpsError } from 'firebase-functions/v2/https';
 import { adminFirestore } from './admin_sdk';
+import { assertStaffPermission, loadStaffContext } from '../admin/staff_permissions';
 
 const db = () => adminFirestore();
 
 export const SUPER_ADMIN_UID = 'dXtNiK0DTmVuFN5A7ORRJfNrJtd2';
 export const SUPER_ADMIN_EMAIL = 'cleanza.app@gmail.com';
+export const PROTECTED_SUPER_ADMIN_UID = '43Dzs7UYFZSdFgLlXuq2n7CM39k1';
 export const PANEL_ADMIN_EMAILS = new Set([
   SUPER_ADMIN_EMAIL,
   'tolgaadindaar3535@gmail.com',
@@ -42,18 +44,28 @@ function parseTruthyFlag(value: unknown): boolean {
 
 function isActiveAdminOrOwnerDoc(data: Record<string, unknown> | undefined): boolean {
   if (!data) return false;
-  const role = String(data.role ?? '').trim().toLowerCase();
-  return (role === 'admin' || role === 'owner') && parseTruthyFlag(data.isActive);
+  const role = String(data.role ?? data.roleTemplate ?? '').trim().toLowerCase();
+  const active = parseTruthyFlag(data.isActive) || parseTruthyFlag(data.active)
+    || String(data.employmentStatus ?? data.status ?? '').toLowerCase() === 'active';
+  return (role === 'admin' || role === 'owner' || role === 'super_admin') && active;
 }
 
-/** Mirrors web-admin + CRM staff admin access. */
+/** CRM / admin callable gate — prefers granular staff permissions, keeps legacy fallbacks. */
 export async function assertPanelAdmin(request: CallableRequest): Promise<void> {
   const uid = request.auth?.uid;
-  if (!uid) {
-    throw new HttpsError('unauthenticated', 'Giriş gerekli');
+  if (!uid) throw new HttpsError('unauthenticated', 'Giriş gerekli');
+
+  try {
+    const ctx = await loadStaffContext(request);
+    assertStaffPermission(ctx, 'crm.access');
+    return;
+  } catch (error) {
+    if (error instanceof HttpsError && error.code !== 'permission-denied') throw error;
   }
 
   const email = (request.auth?.token?.email as string | undefined)?.toLowerCase();
+
+  if (uid === PROTECTED_SUPER_ADMIN_UID) return;
 
   const adminDoc = await db().collection('admins').doc(uid).get();
   if (adminDoc.exists && isActiveAdminOrOwnerDoc(adminDoc.data() as Record<string, unknown>)) {

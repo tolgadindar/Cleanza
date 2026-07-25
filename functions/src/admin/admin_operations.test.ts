@@ -191,7 +191,7 @@ test('provider becoming full after ranking cannot receive invitation', () => {
 
 test('trusted emergency and exact-location paths enforce audit and duplicate denial', () => {
   const source = readFileSync('src/admin/admin_operations.ts', 'utf8');
-  assert.match(source, /await assertPanelAdmin\(request\)/);
+  assert.match(source, /await assertAdminPermission\(request,/);
   assert.match(source, /if \(existing\.exists\).*already-exists/);
   assert.match(source, /action: 'emergency_invitation_sent'/);
   assert.match(source, /action: 'exact_operational_location_access'/);

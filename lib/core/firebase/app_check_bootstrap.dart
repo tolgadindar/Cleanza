@@ -8,9 +8,20 @@ Future<void> configureFirebaseAppCheck() async {
   if (!kIsWeb || !kDebugMode) return;
 
   enableLocalWebAppCheckDebugToken();
-  await FirebaseAppCheck.instance.activate(
-    webProvider: ReCaptchaV3Provider('localhost-debug-only'),
-  );
-  await FirebaseAppCheck.instance.setTokenAutoRefreshEnabled(true);
-  await FirebaseAppCheck.instance.getToken(true);
+  try {
+    await FirebaseAppCheck.instance.activate(
+      webProvider: ReCaptchaV3Provider('localhost-debug-only'),
+    );
+    await FirebaseAppCheck.instance.setTokenAutoRefreshEnabled(true);
+    try {
+      await FirebaseAppCheck.instance.getToken(true);
+    } catch (e, st) {
+      // Hard refresh can fail before reCAPTCHA is ready; do not block app startup.
+      debugPrint('[AppCheck] getToken prefetch skipped: $e\n$st');
+    }
+  } catch (e, st) {
+    debugPrint(
+      '[AppCheck] activate skipped (non-fatal for local web): $e\n$st',
+    );
+  }
 }

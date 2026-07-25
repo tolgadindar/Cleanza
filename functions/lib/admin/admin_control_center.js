@@ -11,6 +11,7 @@ const firestore_1 = require("firebase-admin/firestore");
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const panel_admin_auth_1 = require("../test_accounts/panel_admin_auth");
+const staff_permissions_1 = require("./staff_permissions");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const ADMIN_SAFE_KEYS = new Set([
     'id', 'providerId', 'customerId', 'jobId', 'paymentId', 'voucherId', 'status',
@@ -107,15 +108,43 @@ function collectionFor(kind) {
         return 'payments';
     throw new https_1.HttpsError('invalid-argument', 'İşlem türü geçersiz.');
 }
-async function executeControlAction(request) {
+function permissionForControlAction(kind, nextStatus) {
+    if (kind === 'provider') {
+        if (nextStatus === 'suspended')
+            return 'providers.suspend';
+        if (nextStatus === 'approved')
+            return 'providers.reactivate';
+        return 'providers.approve';
+    }
+    if (kind === 'finance')
+        return 'accounting.review';
+    if (kind === 'payment')
+        return 'accounting.review';
+    if (kind === 'expense_voucher')
+        return 'vouchers.manage';
+    throw new https_1.HttpsError('invalid-argument', 'İşlem türü geçersiz.');
+}
+async function assertAdminPermission(request, permission) {
+    try {
+        const ctx = await (0, staff_permissions_1.loadStaffContext)(request);
+        (0, staff_permissions_1.assertStaffPermission)(ctx, permission);
+        return;
+    }
+    catch (error) {
+        if (error instanceof https_1.HttpsError && error.code !== 'permission-denied')
+            throw error;
+    }
     await (0, panel_admin_auth_1.assertPanelAdmin)(request);
+}
+async function executeControlAction(request) {
     const body = (request.data ?? {});
     const kind = String(body.kind ?? '');
-    const targetId = String(body.targetId ?? '').trim();
     const nextStatus = String(body.nextStatus ?? '').trim();
+    await assertAdminPermission(request, permissionForControlAction(kind, nextStatus));
     const environment = String(body.environment ?? '');
     const testRunId = String(body.testRunId ?? '').trim() || undefined;
     const reason = String(body.reason ?? '').trim();
+    const targetId = String(body.targetId ?? '').trim();
     if (!targetId || !nextStatus || !reason || !['sandbox', 'live'].includes(environment)) {
         throw new https_1.HttpsError('invalid-argument', 'Zorunlu işlem bilgileri eksik.');
     }
@@ -159,7 +188,7 @@ async function count(query) {
     return (await query.count().get()).data().count;
 }
 async function getControlCenterSnapshot(request) {
-    await (0, panel_admin_auth_1.assertPanelAdmin)(request);
+    await assertAdminPermission(request, 'dashboard.read');
     const body = (request.data ?? {});
     const environment = String(body.environment ?? 'sandbox');
     if (!['sandbox', 'live'].includes(environment))

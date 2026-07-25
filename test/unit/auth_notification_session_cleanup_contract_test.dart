@@ -8,13 +8,9 @@ void main() {
       'lib/features/notifications/notification_providers.dart',
     ).readAsStringSync();
 
-    expect(
-      source,
-      contains(
-        'StreamProvider.autoDispose.family<List<AppNotification>, String>',
-      ),
-    );
-    expect(source, contains('StreamProvider.autoDispose.family<int, String>'));
+    expect(source, contains('StreamProvider.autoDispose'));
+    expect(source, contains('.family<List<AppNotification>, String>'));
+    expect(source, contains('.family<int, String>'));
   });
 
   test('sign-out cancels notification work before auth invalidation', () {

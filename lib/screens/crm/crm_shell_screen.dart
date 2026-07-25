@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/auth_session_service.dart';
 import '../../core/routing/app_routes_browser.dart' as browser;
+import '../../services/staff_management_service.dart';
+import '../../core/crm/crm_permission_guard.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/staff_model.dart';
 import 'crm_access_gate.dart';
@@ -20,6 +22,7 @@ import 'crm_section_url_sync_stub.dart'
     if (dart.library.html) 'crm_section_url_sync_web.dart';
 import 'crm_debug_nav_stub.dart'
     if (dart.library.html) 'crm_debug_nav_web.dart';
+import 'crm_staff_management_screen.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 
 class CrmShellScreen extends ConsumerWidget {
@@ -41,6 +44,7 @@ class _CrmShellBody extends ConsumerStatefulWidget {
 class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
   CrmSection _section = CrmSection.dashboard;
   CrmJobsTabPreset _jobsTab = CrmJobsTabPreset.all;
+  static bool _ownerBootstrapScheduled = false;
 
   @override
   void initState() {
@@ -50,14 +54,38 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     if (kDebugMode) {
       exposeCrmSectionNavigator(_navigateFromDebugHook);
     }
+    _scheduleProtectedOwnerBootstrapOnce();
+  }
+
+  void _scheduleProtectedOwnerBootstrapOnce() {
+    if (_ownerBootstrapScheduled) return;
+    final staff = widget.staff;
+    if (!staff.isProtectedSuperAdmin &&
+        staff.uid != StaffModel.protectedSuperAdminUid) {
+      return;
+    }
+    _ownerBootstrapScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await StaffManagementService().ensureProtectedSuperAdmin();
+      } catch (_) {
+        /* server bootstrap is best-effort; nav uses protected owner UID */
+      }
+    });
   }
 
   void _navigateFromDebugHook(String section) {
     final mapped = switch (section.trim().toLowerCase()) {
       'customers' || 'musteriler' => CrmSection.customers,
       'providers' || 'ustalar' => CrmSection.providers,
-      'provider-map' || 'provider_map' || 'providermap' => CrmSection.providerMap,
+      'provider-map' ||
+      'provider_map' ||
+      'providermap' => CrmSection.providerMap,
       'jobs' || 'isler' => CrmSection.jobs,
+      'staff' ||
+      'staffmanagement' ||
+      'calisanlar' ||
+      'çalışanlar' => CrmSection.staffManagement,
       'dashboard' => CrmSection.dashboard,
       _ => null,
     };
@@ -77,6 +105,11 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       'provider_map' ||
       'providermap' => CrmSection.providerMap,
       'jobs' || 'isler' => CrmSection.jobs,
+      'staff' ||
+      'staffmanagement' ||
+      'staff_management' ||
+      'calisanlar' ||
+      'çalışanlar' => CrmSection.staffManagement,
       'dashboard' => CrmSection.dashboard,
       _ => null,
     };
@@ -89,7 +122,15 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     }
   }
 
+  List<CrmSection> get _visibleSections => CrmSection.values
+      .where(
+        (section) =>
+            CrmPermissionGuard.sectionAllowed(widget.staff, section.name),
+      )
+      .toList();
+
   void _go(CrmSection section, {CrmJobsTabPreset? jobsTab}) {
+    if (!CrmPermissionGuard.sectionAllowed(widget.staff, section.name)) return;
     setState(() {
       _section = section;
       if (jobsTab != null) _jobsTab = jobsTab;
@@ -98,6 +139,15 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
 
   @override
   Widget build(BuildContext context) {
+    final visibleSections = _visibleSections;
+    if (visibleSections.isNotEmpty && !visibleSections.contains(_section)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (!visibleSections.contains(_section)) {
+          setState(() => _section = visibleSections.first);
+        }
+      });
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         final useRail = constraints.maxWidth >= 1000;
@@ -178,29 +228,35 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     );
   }
 
-  Widget _rail() => NavigationRail(
-    backgroundColor: AppTheme.surfaceOlive,
-    selectedIndex: _section.index,
-    onDestinationSelected: (index) => _go(CrmSection.values[index]),
-    labelType: NavigationRailLabelType.all,
-    selectedIconTheme: const IconThemeData(color: AppTheme.accentMustard),
-    selectedLabelTextStyle: const TextStyle(
-      color: AppTheme.accentMustard,
-      fontSize: 10,
-    ),
-    unselectedIconTheme: const IconThemeData(color: AppTheme.secondaryGrey),
-    unselectedLabelTextStyle: const TextStyle(
-      color: AppTheme.secondaryGrey,
-      fontSize: 10,
-    ),
-    destinations: [
-      for (final section in CrmSection.values)
-        NavigationRailDestination(
-          icon: Icon(section.icon),
-          label: Text(section.title),
-        ),
-    ],
-  );
+  Widget _rail() {
+    final sections = _visibleSections;
+    final selectedIndex = sections
+        .indexOf(_section)
+        .clamp(0, sections.length - 1);
+    return NavigationRail(
+      backgroundColor: AppTheme.surfaceOlive,
+      selectedIndex: selectedIndex,
+      onDestinationSelected: (index) => _go(sections[index]),
+      labelType: NavigationRailLabelType.all,
+      selectedIconTheme: const IconThemeData(color: AppTheme.accentMustard),
+      selectedLabelTextStyle: const TextStyle(
+        color: AppTheme.accentMustard,
+        fontSize: 10,
+      ),
+      unselectedIconTheme: const IconThemeData(color: AppTheme.secondaryGrey),
+      unselectedLabelTextStyle: const TextStyle(
+        color: AppTheme.secondaryGrey,
+        fontSize: 10,
+      ),
+      destinations: [
+        for (final section in sections)
+          NavigationRailDestination(
+            icon: Icon(section.icon),
+            label: Text(section.title),
+          ),
+      ],
+    );
+  }
 
   Widget _drawer() => Drawer(
     backgroundColor: AppTheme.surfaceOlive,
@@ -216,7 +272,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
               ),
             ),
           ),
-          for (final section in CrmSection.values)
+          for (final section in _visibleSections)
             ListTile(
               selected: section == _section,
               leading: Icon(
@@ -259,6 +315,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       title: 'Uyuşmazlıklar',
       subtitle: 'Açık uyuşmazlıklar ve kalite düzeltme süreçleri',
     ),
+    CrmSection.staffManagement => CrmStaffManagementScreen(staff: widget.staff),
     CrmSection.securityAudit => const CrmPlaceholderSection(
       title: 'Güvenlik ve Denetim',
       subtitle: 'Değiştirilemez işlem ve konum erişim kayıtları',

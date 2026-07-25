@@ -40,6 +40,10 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <script>
+    // Local web: enable App Check debug before Flutter bootstrap (Phase 13 CRM callables).
+    self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

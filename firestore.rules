@@ -32,16 +32,34 @@ service cloud.firestore {
       return role in ['owner', 'admin', 'super_admin', 'staff', 'agent'];
     }
 
+    function staffEmploymentActive(data) {
+      let status = data.employmentStatus != null
+        ? data.employmentStatus
+        : data.status;
+      return status != 'suspended'
+        && status != 'terminated'
+        && staffDataActive(data);
+    }
+
     function isActiveStaff() {
       return isSignedIn()
         && staffDocExists()
-        && staffDataActive(staffDoc().data)
+        && staffEmploymentActive(staffDoc().data)
         && staffRoleAllowed(staffDoc().data.role);
     }
 
     function staffHasPermission(permission) {
       return isActiveStaff()
         && staffDoc().data.permissions[permission] == true;
+    }
+
+    function staffHasCrmAccess() {
+      return isActiveStaff() && (
+        staffDoc().data.canAccessCrm == true
+        || staffHasPermission('crm.access')
+        || staffHasPermission('dashboard.read')
+        || staffDoc().data.role in ['owner', 'admin', 'super_admin']
+      );
     }
 
     function canStaffApproveProviders() {
@@ -653,10 +671,13 @@ service cloud.firestore {
       allow get: if request.auth != null && (
         request.auth.uid == staffId
         || resource.data.email == request.auth.token.email
+        || resource.data.corporateEmail == request.auth.token.email
+        || (isStaffAdmin() && staffHasPermission('staff.read'))
       );
       allow list: if request.auth != null && (
         resource.data.email == request.auth.token.email
-        || isStaffAdmin()
+        || resource.data.corporateEmail == request.auth.token.email
+        || (isStaffAdmin() && staffHasPermission('staff.read'))
       );
       allow create: if isOwner(staffId)
         && request.resource.data.email == request.auth.token.email
@@ -664,22 +685,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/staff/$(request.resource.data.migratedFromStaffId))
         && get(/databases/$(database)/documents/staff/$(request.resource.data.migratedFromStaffId)).data.email == request.auth.token.email
         && staffRoleAllowed(request.resource.data.role);
-      allow update: if (isOwner(staffId) && staffDocExists())
-        || (
-          isStaffAdmin()
-          && staffRoleAllowed(request.resource.data.role)
-          && request.resource.data.diff(resource.data).changedKeys().hasOnly([
-            'permissions',
-            'role',
-            'isActive',
-            'active',
-            'canAccessCrm',
-            'canApproveProviders',
-            'displayName',
-            'updatedAt',
-            'status'
-          ])
-        );
+      allow update: if false;
       allow delete: if false;
     }
 

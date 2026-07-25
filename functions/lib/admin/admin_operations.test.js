@@ -173,7 +173,7 @@ const admin_operations_1 = require("./admin_operations");
 });
 (0, node_test_1.default)('trusted emergency and exact-location paths enforce audit and duplicate denial', () => {
     const source = (0, node_fs_1.readFileSync)('src/admin/admin_operations.ts', 'utf8');
-    strict_1.default.match(source, /await assertPanelAdmin\(request\)/);
+    strict_1.default.match(source, /await assertAdminPermission\(request,/);
     strict_1.default.match(source, /if \(existing\.exists\).*already-exists/);
     strict_1.default.match(source, /action: 'emergency_invitation_sent'/);
     strict_1.default.match(source, /action: 'exact_operational_location_access'/);

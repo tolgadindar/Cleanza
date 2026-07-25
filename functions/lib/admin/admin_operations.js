@@ -24,6 +24,7 @@ const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const panel_admin_auth_1 = require("../test_accounts/panel_admin_auth");
 const admin_control_center_1 = require("./admin_control_center");
+const staff_permissions_1 = require("./staff_permissions");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const MAX_QUERY_LIMIT = 100;
 function normalizeTurkishSearch(value) {
@@ -216,6 +217,18 @@ function environmentFrom(body) {
         throw new https_1.HttpsError('invalid-argument', 'Ortam geçersiz.');
     return environment;
 }
+async function assertAdminPermission(request, permission) {
+    try {
+        const ctx = await (0, staff_permissions_1.loadStaffContext)(request);
+        (0, staff_permissions_1.assertStaffPermission)(ctx, permission);
+        return;
+    }
+    catch (error) {
+        if (error instanceof https_1.HttpsError && error.code !== 'permission-denied')
+            throw error;
+    }
+    await (0, panel_admin_auth_1.assertPanelAdmin)(request);
+}
 async function audit(request, fields) {
     await db().collection('adminAuditEvents').add({
         actorUid: request.auth.uid,
@@ -225,7 +238,7 @@ async function audit(request, fields) {
     });
 }
 async function searchAdminRecords(request) {
-    await (0, panel_admin_auth_1.assertPanelAdmin)(request);
+    await assertAdminPermission(request, 'customers.read');
     const body = (request.data ?? {});
     const environment = environmentFrom(body);
     const needle = normalizeTurkishSearch(body.query);
@@ -265,7 +278,7 @@ async function searchAdminRecords(request) {
     return { environment, query: needle, bounded: true, limit: MAX_QUERY_LIMIT, results: results.slice(0, 50) };
 }
 async function getProviderMapData(request) {
-    await (0, panel_admin_auth_1.assertPanelAdmin)(request);
+    await assertAdminPermission(request, 'provider_map.read');
     const body = (request.data ?? {});
     const environment = environmentFrom(body);
     const testRunId = String(body.testRunId ?? '').trim() || undefined;
@@ -304,7 +317,7 @@ async function getProviderMapData(request) {
     return { environment, bounded: true, limit, providers, coverage };
 }
 async function getEmergencyCandidates(request) {
-    await (0, panel_admin_auth_1.assertPanelAdmin)(request);
+    await assertAdminPermission(request, 'emergency.read');
     const body = (request.data ?? {});
     const environment = environmentFrom(body);
     const jobId = String(body.jobId ?? '').trim();
@@ -362,7 +375,7 @@ async function getEmergencyCandidates(request) {
     return { jobId, category, environment, bounded: true, limit: MAX_QUERY_LIMIT, candidates, exclusions };
 }
 async function correctCustomerIdentity(request) {
-    await (0, panel_admin_auth_1.assertPanelAdmin)(request);
+    await assertAdminPermission(request, 'customers.update_identity');
     const body = (request.data ?? {});
     const environment = environmentFrom(body);
     const targetId = String(body.customerId ?? '').trim();
@@ -387,7 +400,7 @@ async function correctCustomerIdentity(request) {
     return { ok: true };
 }
 async function sendEmergencyInvitation(request) {
-    await (0, panel_admin_auth_1.assertPanelAdmin)(request);
+    await assertAdminPermission(request, 'emergency.invite');
     const body = (request.data ?? {});
     const environment = environmentFrom(body);
     const jobId = String(body.jobId ?? '').trim();
@@ -423,7 +436,7 @@ async function sendEmergencyInvitation(request) {
     return { ok: true, invitationId: invitationRef.id };
 }
 async function getAuthorizedOperationalLocation(request) {
-    await (0, panel_admin_auth_1.assertPanelAdmin)(request);
+    await assertAdminPermission(request, 'operational_location.read');
     const body = (request.data ?? {});
     const environment = environmentFrom(body);
     const jobId = String(body.jobId ?? '').trim();

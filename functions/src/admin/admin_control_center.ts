@@ -3,6 +3,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { onCall, CallableRequest, HttpsError } from 'firebase-functions/v2/https';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { assertPanelAdmin } from '../test_accounts/panel_admin_auth';
+import { assertStaffPermission, loadStaffContext, PermissionScope } from './staff_permissions';
 
 type Json = Record<string, unknown>;
 type Environment = 'sandbox' | 'live';
@@ -99,15 +100,38 @@ function collectionFor(kind: string): string {
   throw new HttpsError('invalid-argument', 'İşlem türü geçersiz.');
 }
 
-export async function executeControlAction(request: CallableRequest): Promise<Json> {
+function permissionForControlAction(kind: string, nextStatus: string): PermissionScope {
+  if (kind === 'provider') {
+    if (nextStatus === 'suspended') return 'providers.suspend';
+    if (nextStatus === 'approved') return 'providers.reactivate';
+    return 'providers.approve';
+  }
+  if (kind === 'finance') return 'accounting.review';
+  if (kind === 'payment') return 'accounting.review';
+  if (kind === 'expense_voucher') return 'vouchers.manage';
+  throw new HttpsError('invalid-argument', 'İşlem türü geçersiz.');
+}
+
+async function assertAdminPermission(request: CallableRequest, permission: PermissionScope): Promise<void> {
+  try {
+    const ctx = await loadStaffContext(request);
+    assertStaffPermission(ctx, permission);
+    return;
+  } catch (error) {
+    if (error instanceof HttpsError && error.code !== 'permission-denied') throw error;
+  }
   await assertPanelAdmin(request);
+}
+
+export async function executeControlAction(request: CallableRequest): Promise<Json> {
   const body = (request.data ?? {}) as Json;
   const kind = String(body.kind ?? '');
-  const targetId = String(body.targetId ?? '').trim();
   const nextStatus = String(body.nextStatus ?? '').trim();
+  await assertAdminPermission(request, permissionForControlAction(kind, nextStatus));
   const environment = String(body.environment ?? '') as Environment;
   const testRunId = String(body.testRunId ?? '').trim() || undefined;
   const reason = String(body.reason ?? '').trim();
+  const targetId = String(body.targetId ?? '').trim();
   if (!targetId || !nextStatus || !reason || !['sandbox', 'live'].includes(environment)) {
     throw new HttpsError('invalid-argument', 'Zorunlu işlem bilgileri eksik.');
   }
@@ -151,7 +175,7 @@ async function count(query: FirebaseFirestore.Query): Promise<number> {
 }
 
 export async function getControlCenterSnapshot(request: CallableRequest): Promise<Json> {
-  await assertPanelAdmin(request);
+  await assertAdminPermission(request, 'dashboard.read');
   const body = (request.data ?? {}) as Json;
   const environment = String(body.environment ?? 'sandbox') as Environment;
   if (!['sandbox', 'live'].includes(environment)) throw new HttpsError('invalid-argument', 'Ortam geçersiz.');

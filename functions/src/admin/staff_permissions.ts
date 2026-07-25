@@ -1,0 +1,328 @@
+import * as admin from 'firebase-admin';
+import { CallableRequest, HttpsError } from 'firebase-functions/v2/https';
+import { adminFirestore } from '../test_accounts/admin_sdk';
+
+const db = () => adminFirestore();
+
+/** Authorized owner — protected super_admin (Phase 13 agent access control). */
+export const PROTECTED_SUPER_ADMIN_UID = '43Dzs7UYFZSdFgLlXuq2n7CM39k1';
+
+export const PERMISSION_SCOPES = [
+  'crm.access',
+  'dashboard.read',
+  'customers.read',
+  'customers.update_identity',
+  'customers.suspend',
+  'providers.read',
+  'providers.review',
+  'providers.approve',
+  'providers.suspend',
+  'providers.reactivate',
+  'provider_map.read',
+  'operational_location.read',
+  'jobs.read',
+  'jobs.assign',
+  'jobs.correct',
+  'emergency.read',
+  'emergency.invite',
+  'emergency.reassign',
+  'payments.read_masked',
+  'accounting.review',
+  'vouchers.manage',
+  'disputes.manage',
+  'quality.manage',
+  'market_locations.read',
+  'market_locations.manage',
+  'audit.read',
+  'staff.read',
+  'staff.create',
+  'staff.update',
+  'staff.permissions_manage',
+  'staff.suspend',
+  'staff.terminate',
+  'staff.sessions_revoke',
+] as const;
+
+export type PermissionScope = (typeof PERMISSION_SCOPES)[number];
+
+export const ROLE_TEMPLATES = [
+  'super_admin',
+  'operations_manager',
+  'customer_support_agent',
+  'provider_operations_agent',
+  'emergency_dispatch_agent',
+  'accounting_agent',
+  'dispute_agent',
+  'quality_control_agent',
+  'read_only_auditor',
+] as const;
+
+export type RoleTemplate = (typeof ROLE_TEMPLATES)[number];
+
+export const STAFF_MANAGEMENT_PERMISSIONS: PermissionScope[] = [
+  'staff.read',
+  'staff.create',
+  'staff.update',
+  'staff.permissions_manage',
+  'staff.suspend',
+  'staff.terminate',
+  'staff.sessions_revoke',
+];
+
+const ROLE_DEFAULTS: Record<RoleTemplate, PermissionScope[]> = {
+  super_admin: [...PERMISSION_SCOPES],
+  operations_manager: [
+    'crm.access',
+    'dashboard.read',
+    'customers.read',
+    'customers.update_identity',
+    'customers.suspend',
+    'providers.read',
+    'providers.review',
+    'providers.approve',
+    'providers.suspend',
+    'providers.reactivate',
+    'provider_map.read',
+    'operational_location.read',
+    'jobs.read',
+    'jobs.assign',
+    'jobs.correct',
+    'emergency.read',
+    'emergency.invite',
+    'emergency.reassign',
+    'payments.read_masked',
+    'accounting.review',
+    'vouchers.manage',
+    'disputes.manage',
+    'quality.manage',
+    'market_locations.read',
+    'market_locations.manage',
+    'audit.read',
+    'staff.read',
+    'staff.update',
+  ],
+  customer_support_agent: [
+    'crm.access',
+    'dashboard.read',
+    'customers.read',
+    'jobs.read',
+  ],
+  provider_operations_agent: [
+    'crm.access',
+    'providers.read',
+    'providers.review',
+    'provider_map.read',
+    'jobs.read',
+  ],
+  emergency_dispatch_agent: [
+    'crm.access',
+    'emergency.read',
+    'emergency.invite',
+    'provider_map.read',
+    'operational_location.read',
+  ],
+  accounting_agent: [
+    'crm.access',
+    'payments.read_masked',
+    'accounting.review',
+    'vouchers.manage',
+  ],
+  dispute_agent: [
+    'crm.access',
+    'disputes.manage',
+    'jobs.read',
+    'audit.read',
+  ],
+  quality_control_agent: [
+    'crm.access',
+    'jobs.read',
+    'quality.manage',
+  ],
+  read_only_auditor: [
+    'dashboard.read',
+    'audit.read',
+    'customers.read',
+    'providers.read',
+    'jobs.read',
+    'payments.read_masked',
+  ],
+};
+
+export function permissionsMapFromScopes(scopes: readonly PermissionScope[]): Record<string, boolean> {
+  const map: Record<string, boolean> = {};
+  for (const scope of PERMISSION_SCOPES) map[scope] = false;
+  for (const scope of scopes) map[scope] = true;
+  return map;
+}
+
+export function defaultPermissionsForRoleTemplate(template: string): Record<string, boolean> {
+  const key = String(template ?? '').trim() as RoleTemplate;
+  if (!(key in ROLE_DEFAULTS)) {
+    return permissionsMapFromScopes(ROLE_DEFAULTS.customer_support_agent);
+  }
+  return permissionsMapFromScopes(ROLE_DEFAULTS[key]);
+}
+
+export function mergePermissionOverrides(
+  template: string,
+  overrides: Record<string, unknown> | undefined | null,
+): Record<string, boolean> {
+  const base = defaultPermissionsForRoleTemplate(template);
+  if (!overrides || typeof overrides !== 'object') return base;
+  const merged = { ...base };
+  for (const scope of PERMISSION_SCOPES) {
+    if (overrides[scope] === true) merged[scope] = true;
+    if (overrides[scope] === false) merged[scope] = false;
+  }
+  return merged;
+}
+
+export type StaffContext = {
+  uid: string;
+  email: string;
+  staffId: string;
+  roleTemplate: string;
+  employmentStatus: string;
+  isProtectedSuperAdmin: boolean;
+  permissions: Record<string, boolean>;
+  permissionsVersion: number;
+  sessionVersion: number;
+  environment: 'sandbox' | 'live';
+  isTestData: boolean;
+  testRunId: string;
+  raw: Record<string, unknown>;
+};
+
+function parseTruthy(value: unknown): boolean {
+  if (value === true || value === 1) return true;
+  if (typeof value === 'string') {
+    const n = value.trim().toLowerCase();
+    return n === 'true' || n === '1';
+  }
+  return false;
+}
+
+export function isStaffEmploymentActive(data: Record<string, unknown>): boolean {
+  const status = String(data.employmentStatus ?? data.status ?? 'active').trim().toLowerCase();
+  if (status === 'suspended' || status === 'terminated') return false;
+  if (status === 'invited') return parseTruthy(data.isActive) || parseTruthy(data.active);
+  return status === 'active' || parseTruthy(data.isActive) || parseTruthy(data.active);
+}
+
+export function sanitizeStaffProjection(id: string, data: Record<string, unknown>) {
+  const permissions = mergePermissionOverrides(
+    String(data.roleTemplate ?? data.role ?? 'customer_support_agent'),
+    data.permissions as Record<string, unknown> | undefined,
+  );
+  return {
+    staffId: id,
+    firstName: String(data.firstName ?? '').trim(),
+    lastName: String(data.lastName ?? '').trim(),
+    corporateEmail: String(data.corporateEmail ?? data.email ?? '').trim().toLowerCase(),
+    roleTemplate: String(data.roleTemplate ?? data.role ?? 'customer_support_agent'),
+    permissions,
+    teamId: String(data.teamId ?? '').trim() || null,
+    supervisorId: String(data.supervisorId ?? '').trim() || null,
+    employmentStatus: String(data.employmentStatus ?? data.status ?? 'active'),
+    isActive: isStaffEmploymentActive(data),
+    permissionsVersion: Number(data.permissionsVersion ?? 0) || 0,
+    sessionVersion: Number(data.sessionVersion ?? 0) || 0,
+    createdAt: data.createdAt ?? null,
+    createdBy: String(data.createdBy ?? '').trim() || null,
+    updatedAt: data.updatedAt ?? null,
+    lastLoginAt: data.lastLoginAt ?? null,
+    suspendedAt: data.suspendedAt ?? null,
+    terminatedAt: data.terminatedAt ?? null,
+    environment: data.isTestData === true ? 'sandbox' : 'live',
+    isTestData: data.isTestData === true,
+    testRunId: String(data.testRunId ?? '').trim(),
+    isProtectedSuperAdmin: data.isProtectedSuperAdmin === true || id === PROTECTED_SUPER_ADMIN_UID,
+    permissionSummary: PERMISSION_SCOPES.filter((s) => permissions[s]).length,
+    assignedWorkloadSummary: Number(data.assignedOpenTasks ?? 0) || 0,
+    lastPermissionChangeAt: data.lastPermissionChangeAt ?? null,
+  };
+}
+
+export async function loadStaffContext(request: CallableRequest): Promise<StaffContext> {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
+
+  const snap = await db().collection('staff').doc(uid).get();
+  if (!snap.exists) throw new HttpsError('permission-denied', 'Personel kaydı bulunamadı.');
+  const data = snap.data() ?? {};
+  if (!isStaffEmploymentActive(data)) {
+    throw new HttpsError('permission-denied', 'Personel hesabı aktif değil.');
+  }
+  const tokenSession = Number(request.auth?.token?.sessionVersion ?? 0);
+  const docSession = Number(data.sessionVersion ?? 0);
+  if (docSession > 0 && tokenSession > 0 && tokenSession < docSession) {
+    throw new HttpsError('permission-denied', 'Oturum geçersiz. Lütfen yeniden giriş yapın.');
+  }
+  const roleTemplate = String(data.roleTemplate ?? data.role ?? 'customer_support_agent');
+  const permissions = mergePermissionOverrides(roleTemplate, data.permissions as Record<string, unknown>);
+  const isProtected = data.isProtectedSuperAdmin === true || uid === PROTECTED_SUPER_ADMIN_UID;
+  if (isProtected) {
+    for (const scope of PERMISSION_SCOPES) permissions[scope] = true;
+  }
+  return {
+    uid,
+    email: String(data.corporateEmail ?? data.email ?? request.auth?.token?.email ?? '').toLowerCase(),
+    staffId: uid,
+    roleTemplate,
+    employmentStatus: String(data.employmentStatus ?? data.status ?? 'active'),
+    isProtectedSuperAdmin: isProtected,
+    permissions,
+    permissionsVersion: Number(data.permissionsVersion ?? 0) || 0,
+    sessionVersion: docSession,
+    environment: data.isTestData === true ? 'sandbox' : 'live',
+    isTestData: data.isTestData === true,
+    testRunId: String(data.testRunId ?? '').trim(),
+    raw: data,
+  };
+}
+
+export function assertStaffPermission(ctx: StaffContext, permission: PermissionScope): void {
+  if (ctx.isProtectedSuperAdmin) return;
+  if (ctx.permissions[permission] === true) return;
+  if (permission === 'crm.access' && ctx.permissions['dashboard.read'] === true) return;
+  throw new HttpsError('permission-denied', 'Bu işlem için yetkiniz yok.');
+}
+
+export function assertStaffManagementPermission(ctx: StaffContext, permission: PermissionScope): void {
+  assertStaffPermission(ctx, permission);
+  if (!STAFF_MANAGEMENT_PERMISSIONS.includes(permission)) return;
+  if (ctx.isProtectedSuperAdmin) return;
+  if (ctx.permissions['staff.permissions_manage'] === true) return;
+  throw new HttpsError('permission-denied', 'Personel yönetimi yetkisi gerekli.');
+}
+
+export async function countActiveProtectedSuperAdmins(excludeUid?: string): Promise<number> {
+  const snap = await db().collection('staff')
+    .where('employmentStatus', '==', 'active')
+    .where('isProtectedSuperAdmin', '==', true)
+    .get();
+  return snap.docs.filter((d) => d.id !== excludeUid).length;
+}
+
+export async function writeStaffAudit(entry: Record<string, unknown>): Promise<string> {
+  const ref = db().collection('adminAuditEvents').doc();
+  await ref.set({
+    ...entry,
+    targetType: entry.targetType ?? 'staff',
+    serverTimestamp: admin.firestore.FieldValue.serverTimestamp(),
+  });
+  return ref.id;
+}
+
+export async function revokeStaffRefreshTokens(uid: string): Promise<void> {
+  await admin.auth().revokeRefreshTokens(uid);
+}
+
+export async function bumpStaffSessionVersion(uid: string, current?: number): Promise<number> {
+  const next = (Number(current ?? 0) || 0) + 1;
+  await db().collection('staff').doc(uid).set({
+    sessionVersion: next,
+    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+  }, { merge: true });
+  return next;
+}

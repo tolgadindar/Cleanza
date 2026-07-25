@@ -4,6 +4,7 @@ import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { assertPanelAdmin } from '../test_accounts/panel_admin_auth';
 import { assertEnvironmentIsolation } from './admin_control_center';
+import { assertStaffPermission, loadStaffContext, PermissionScope } from './staff_permissions';
 
 type Json = Record<string, unknown>;
 type Environment = 'sandbox' | 'live';
@@ -207,6 +208,17 @@ function environmentFrom(body: Json): Environment {
   return environment;
 }
 
+async function assertAdminPermission(request: CallableRequest, permission: PermissionScope): Promise<void> {
+  try {
+    const ctx = await loadStaffContext(request);
+    assertStaffPermission(ctx, permission);
+    return;
+  } catch (error) {
+    if (error instanceof HttpsError && error.code !== 'permission-denied') throw error;
+  }
+  await assertPanelAdmin(request);
+}
+
 async function audit(request: CallableRequest, fields: Json): Promise<void> {
   await db().collection('adminAuditEvents').add({
     actorUid: request.auth!.uid,
@@ -217,7 +229,7 @@ async function audit(request: CallableRequest, fields: Json): Promise<void> {
 }
 
 export async function searchAdminRecords(request: CallableRequest): Promise<Json> {
-  await assertPanelAdmin(request);
+  await assertAdminPermission(request, 'customers.read');
   const body = (request.data ?? {}) as Json;
   const environment = environmentFrom(body);
   const needle = normalizeTurkishSearch(body.query);
@@ -256,7 +268,7 @@ export async function searchAdminRecords(request: CallableRequest): Promise<Json
 }
 
 export async function getProviderMapData(request: CallableRequest): Promise<Json> {
-  await assertPanelAdmin(request);
+  await assertAdminPermission(request, 'provider_map.read');
   const body = (request.data ?? {}) as Json;
   const environment = environmentFrom(body);
   const testRunId = String(body.testRunId ?? '').trim() || undefined;
@@ -294,7 +306,7 @@ export async function getProviderMapData(request: CallableRequest): Promise<Json
 }
 
 export async function getEmergencyCandidates(request: CallableRequest): Promise<Json> {
-  await assertPanelAdmin(request);
+  await assertAdminPermission(request, 'emergency.read');
   const body = (request.data ?? {}) as Json;
   const environment = environmentFrom(body);
   const jobId = String(body.jobId ?? '').trim();
@@ -350,7 +362,7 @@ export async function getEmergencyCandidates(request: CallableRequest): Promise<
 }
 
 export async function correctCustomerIdentity(request: CallableRequest): Promise<Json> {
-  await assertPanelAdmin(request);
+  await assertAdminPermission(request, 'customers.update_identity');
   const body = (request.data ?? {}) as Json;
   const environment = environmentFrom(body);
   const targetId = String(body.customerId ?? '').trim();
@@ -374,7 +386,7 @@ export async function correctCustomerIdentity(request: CallableRequest): Promise
 }
 
 export async function sendEmergencyInvitation(request: CallableRequest): Promise<Json> {
-  await assertPanelAdmin(request);
+  await assertAdminPermission(request, 'emergency.invite');
   const body = (request.data ?? {}) as Json;
   const environment = environmentFrom(body);
   const jobId = String(body.jobId ?? '').trim();
@@ -406,7 +418,7 @@ export async function sendEmergencyInvitation(request: CallableRequest): Promise
 }
 
 export async function getAuthorizedOperationalLocation(request: CallableRequest): Promise<Json> {
-  await assertPanelAdmin(request);
+  await assertAdminPermission(request, 'operational_location.read');
   const body = (request.data ?? {}) as Json;
   const environment = environmentFrom(body);
   const jobId = String(body.jobId ?? '').trim();
