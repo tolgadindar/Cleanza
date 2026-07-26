@@ -1354,6 +1354,73 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    match /price_observations/{observationId} {
+      allow read: if isActiveStaff() && staffHasPermission('pricing.read');
+      allow create, update, delete: if false;
+    }
+
+    match /price_market_segments/{segmentId} {
+      allow read: if isActiveStaff() && staffHasPermission('pricing.read');
+      allow create, update, delete: if false;
+    }
+
+    match /price_estimates/{estimateId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /price_model_versions/{versionId} {
+      allow read: if isActiveStaff() && staffHasPermission('pricing.read');
+      allow create, update, delete: if false;
+    }
+
+    match /price_outlier_reviews/{reviewId} {
+      allow read: if isActiveStaff() && staffHasPermission('pricing.outliers.review');
+      allow create, update, delete: if false;
+    }
+
+    match /fixed_price_candidates/{candidateId} {
+      allow read: if isActiveStaff() && staffHasPermission('pricing.fixed_packages.manage');
+      allow create, update, delete: if false;
+    }
+
+    match /fixed_price_packages/{packageId} {
+      allow read: if isActiveStaff() && staffHasPermission('pricing.fixed_packages.manage');
+      allow create, update, delete: if false;
+    }
+
+    match /campaign_definitions/{campaignId} {
+      allow read: if isActiveStaff() && staffHasPermission('campaigns.read');
+      allow create, update, delete: if false;
+    }
+
+    match /campaign_redemptions/{redemptionId} {
+      allow read: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid
+        || (isActiveStaff() && staffHasPermission('campaigns.read'))
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /growth_experiments/{experimentId} {
+      allow read: if isActiveStaff() && staffHasPermission('growth.analytics.read');
+      allow create, update, delete: if false;
+    }
+
+    match /referral_records/{referralId} {
+      allow read: if isSignedIn() && (
+        resource.data.referrerId == request.auth.uid
+        || resource.data.referredId == request.auth.uid
+        || (isActiveStaff() && staffHasPermission('referrals.read'))
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /pricing_audit_events/{eventId} {
+      allow read: if isActiveStaff() && staffHasPermission('pricing.read');
+      allow create, update, delete: if false;
+    }
+
     // --- JOB TASK LOGS (read-only for staff) ---
     match /job_task_logs/{logId} {
       allow read: if isActiveStaff();

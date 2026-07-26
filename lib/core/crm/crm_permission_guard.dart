@@ -119,6 +119,22 @@ class CrmPermissionGuard {
   static bool canRefundApprove(StaffModel staff) =>
       _has(staff, 'refunds.approve') || staff.isAdminRole;
 
+  static bool canPricingRead(StaffModel staff) =>
+      _has(staff, 'pricing.read') ||
+      _has(staff, 'pricing.manage') ||
+      staff.isAdminRole;
+
+  static bool canPricingManage(StaffModel staff) =>
+      _has(staff, 'pricing.manage') || staff.isAdminRole;
+
+  static bool canCampaignsManage(StaffModel staff) =>
+      _has(staff, 'campaigns.manage') || staff.isAdminRole;
+
+  static bool canGrowthAnalytics(StaffModel staff) =>
+      _has(staff, 'growth.analytics.read') ||
+      _has(staff, 'campaigns.manage') ||
+      staff.isAdminRole;
+
   static bool canFollowUps(StaffModel staff) =>
       _has(staff, 'followups.read') ||
       _has(staff, 'followups.manage') ||
@@ -150,6 +166,7 @@ class CrmPermissionGuard {
       'tasks' => canViewTasks(staff),
       'followUps' => canFollowUps(staff),
       'disputes' => canDisputes(staff) || canReadCases(staff),
+      'pricingGrowth' => canPricingRead(staff),
       'qualityControl' => canQualityControl(staff),
       'scheduling' => canViewSchedule(staff),
       'marketLocations' => _has(staff, 'market_locations.read'),

@@ -82,6 +82,15 @@ export const PERMISSION_SCOPES = [
   'compensation.approve',
   'release_hold.manage',
   'critical_incidents.manage',
+  'pricing.read',
+  'pricing.manage',
+  'pricing.outliers.review',
+  'pricing.fixed_packages.manage',
+  'campaigns.read',
+  'campaigns.manage',
+  'campaigns.approve',
+  'referrals.read',
+  'growth.analytics.read',
 ] as const;
 
 export type PermissionScope = (typeof PERMISSION_SCOPES)[number];
@@ -168,6 +177,15 @@ const ROLE_DEFAULTS: Record<RoleTemplate, PermissionScope[]> = {
     'academy.content.manage',
     'academy.assessment.manage',
     'academy.certifications.manage',
+    'pricing.read',
+    'pricing.manage',
+    'pricing.outliers.review',
+    'pricing.fixed_packages.manage',
+    'campaigns.read',
+    'campaigns.manage',
+    'campaigns.approve',
+    'referrals.read',
+    'growth.analytics.read',
   ],
   customer_support_agent: [
     'crm.access',
@@ -400,6 +418,9 @@ export function staffHasPermission(ctx: StaffContext, permission: PermissionScop
   if (permission.startsWith('provider_quality.') && ctx.permissions['quality.manage'] === true) return true;
   if (permission.startsWith('academy.') && ctx.permissions['quality.manage'] === true) return true;
   if (permission.startsWith('disputes.') && ctx.permissions['disputes.manage'] === true) return true;
+  if (permission.startsWith('pricing.') && ctx.permissions['pricing.manage'] === true) return true;
+  if (['campaigns.read', 'campaigns.approve', 'referrals.read', 'growth.analytics.read'].includes(permission)
+    && ctx.permissions['campaigns.manage'] === true) return true;
   if (['damage.review', 'correction.manage', 'refunds.review', 'refunds.approve', 'compensation.review', 'compensation.approve', 'release_hold.manage', 'critical_incidents.manage', 'warranty.manage'].includes(permission)
     && ctx.permissions['disputes.manage'] === true) return true;
   if (permission === 'crm.access' && ctx.permissions['dashboard.read'] === true) return true;
