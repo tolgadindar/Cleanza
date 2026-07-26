@@ -41,6 +41,21 @@ export const PERMISSION_SCOPES = [
   'staff.suspend',
   'staff.terminate',
   'staff.sessions_revoke',
+  'cases.read',
+  'cases.create',
+  'cases.assign',
+  'cases.update',
+  'cases.close',
+  'cases.escalate',
+  'cases.reopen',
+  'tasks.read',
+  'tasks.create',
+  'tasks.assign',
+  'tasks.complete',
+  'followups.read',
+  'followups.manage',
+  'supervisor.read',
+  'supervisor.manage',
 ] as const;
 
 export type PermissionScope = (typeof PERMISSION_SCOPES)[number];
@@ -100,12 +115,35 @@ const ROLE_DEFAULTS: Record<RoleTemplate, PermissionScope[]> = {
     'audit.read',
     'staff.read',
     'staff.update',
+    'cases.read',
+    'cases.create',
+    'cases.assign',
+    'cases.update',
+    'cases.close',
+    'cases.escalate',
+    'cases.reopen',
+    'tasks.read',
+    'tasks.create',
+    'tasks.assign',
+    'tasks.complete',
+    'followups.read',
+    'followups.manage',
+    'supervisor.read',
+    'supervisor.manage',
   ],
   customer_support_agent: [
     'crm.access',
     'dashboard.read',
     'customers.read',
     'jobs.read',
+    'cases.read',
+    'cases.create',
+    'cases.update',
+    'tasks.read',
+    'tasks.create',
+    'tasks.complete',
+    'followups.read',
+    'followups.manage',
   ],
   provider_operations_agent: [
     'crm.access',
@@ -132,11 +170,23 @@ const ROLE_DEFAULTS: Record<RoleTemplate, PermissionScope[]> = {
     'disputes.manage',
     'jobs.read',
     'audit.read',
+    'cases.read',
+    'cases.update',
+    'cases.close',
+    'cases.reopen',
+    'tasks.read',
+    'tasks.create',
+    'tasks.complete',
   ],
   quality_control_agent: [
     'crm.access',
     'jobs.read',
     'quality.manage',
+    'cases.read',
+    'cases.update',
+    'tasks.read',
+    'tasks.create',
+    'tasks.complete',
   ],
   read_only_auditor: [
     'dashboard.read',
@@ -282,10 +332,16 @@ export async function loadStaffContext(request: CallableRequest): Promise<StaffC
 }
 
 export function assertStaffPermission(ctx: StaffContext, permission: PermissionScope): void {
-  if (ctx.isProtectedSuperAdmin) return;
-  if (ctx.permissions[permission] === true) return;
-  if (permission === 'crm.access' && ctx.permissions['dashboard.read'] === true) return;
-  throw new HttpsError('permission-denied', 'Bu işlem için yetkiniz yok.');
+  if (!staffHasPermission(ctx, permission)) {
+    throw new HttpsError('permission-denied', 'Bu işlem için yetkiniz yok.');
+  }
+}
+
+export function staffHasPermission(ctx: StaffContext, permission: PermissionScope): boolean {
+  if (ctx.isProtectedSuperAdmin) return true;
+  if (ctx.permissions[permission] === true) return true;
+  if (permission === 'crm.access' && ctx.permissions['dashboard.read'] === true) return true;
+  return false;
 }
 
 export function assertStaffManagementPermission(ctx: StaffContext, permission: PermissionScope): void {

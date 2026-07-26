@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../models/staff_model.dart';
 import '../../services/admin_operations_service.dart';
+import 'crm_customer_360_screen.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 
 class CrmCustomersScreen extends StatefulWidget {
-  const CrmCustomersScreen({super.key});
+  const CrmCustomersScreen({super.key, this.staff});
+
+  final StaffModel? staff;
 
   @override
   State<CrmCustomersScreen> createState() => _CrmCustomersScreenState();
@@ -222,10 +226,32 @@ class _CrmCustomersScreenState extends State<CrmCustomersScreen> {
                               ),
                             Align(
                               alignment: Alignment.centerLeft,
-                              child: OutlinedButton.icon(
-                                onPressed: () => _correctIdentity(row),
-                                icon: const Icon(Icons.edit_note_outlined),
-                                label: const Text('Kimlik düzelt'),
+                              child: Wrap(
+                                spacing: 8,
+                                children: [
+                                  OutlinedButton.icon(
+                                    onPressed: widget.staff == null
+                                        ? null
+                                        : () {
+                                            Navigator.of(context).push(
+                                              MaterialPageRoute(
+                                                builder: (_) => CrmCustomer360Screen(
+                                                  staff: widget.staff!,
+                                                  customerId: row['id']?.toString() ?? '',
+                                                  initialName: row['fullName']?.toString(),
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                    icon: const Icon(Icons.person_search_outlined),
+                                    label: const Text('Müşteri 360'),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: () => _correctIdentity(row),
+                                    icon: const Icon(Icons.edit_note_outlined),
+                                    label: const Text('Kimlik düzelt'),
+                                  ),
+                                ],
                               ),
                             ),
                           ],

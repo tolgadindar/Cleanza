@@ -217,6 +217,41 @@
         { "fieldPath": "targetId", "order": "ASCENDING" },
         { "fieldPath": "serverTimestamp", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "crm_cases",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "environment", "order": "ASCENDING" },
+        { "fieldPath": "testRunId", "order": "ASCENDING" },
+        { "fieldPath": "assignedAgentId", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "crm_cases",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "environment", "order": "ASCENDING" },
+        { "fieldPath": "testRunId", "order": "ASCENDING" },
+        { "fieldPath": "queue", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "crm_case_activities",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "caseId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "crm_tasks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "environment", "order": "ASCENDING" },
+        { "fieldPath": "testRunId", "order": "ASCENDING" },
+        { "fieldPath": "assignedAgentId", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

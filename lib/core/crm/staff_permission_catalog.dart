@@ -36,6 +36,21 @@ class StaffPermissionCatalog {
     'staff.suspend',
     'staff.terminate',
     'staff.sessions_revoke',
+    'cases.read',
+    'cases.create',
+    'cases.assign',
+    'cases.update',
+    'cases.close',
+    'cases.escalate',
+    'cases.reopen',
+    'tasks.read',
+    'tasks.create',
+    'tasks.assign',
+    'tasks.complete',
+    'followups.read',
+    'followups.manage',
+    'supervisor.read',
+    'supervisor.manage',
   ];
 
   static const roleTemplates = <String>[
@@ -96,6 +111,21 @@ class StaffPermissionCatalog {
     'staff.suspend': 'Personel askıya alma',
     'staff.terminate': 'Personel sonlandırma',
     'staff.sessions_revoke': 'Oturum iptali',
+    'cases.read': 'Destek kaydı görüntüleme',
+    'cases.create': 'Destek kaydı oluşturma',
+    'cases.assign': 'Destek kaydı atama',
+    'cases.update': 'Destek kaydı güncelleme',
+    'cases.close': 'Destek kaydı kapatma',
+    'cases.escalate': 'Destek kaydı eskalasyonu',
+    'cases.reopen': 'Destek kaydı yeniden açma',
+    'tasks.read': 'Görev görüntüleme',
+    'tasks.create': 'Görev oluşturma',
+    'tasks.assign': 'Görev atama',
+    'tasks.complete': 'Görev tamamlama',
+    'followups.read': 'Takip görüntüleme',
+    'followups.manage': 'Takip yönetimi',
+    'supervisor.read': 'Süpervizör paneli',
+    'supervisor.manage': 'Süpervizör müdahalesi',
   };
 
   static Map<String, bool> emptyPermissions() {

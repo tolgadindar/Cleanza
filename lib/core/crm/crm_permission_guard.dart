@@ -29,7 +29,24 @@ class CrmPermissionGuard {
       _has(staff, 'jobs.correct') || staff.isAdminRole;
 
   static bool canAssignTasks(StaffModel staff) =>
-      _has(staff, 'jobs.assign') || staff.isAdminRole;
+      _has(staff, 'tasks.assign') ||
+      _has(staff, 'jobs.assign') ||
+      staff.isAdminRole;
+
+  static bool canViewTasks(StaffModel staff) =>
+      _has(staff, 'tasks.read') || canAssignTasks(staff);
+
+  static bool canManageCases(StaffModel staff) =>
+      _has(staff, 'cases.create') ||
+      _has(staff, 'cases.update') ||
+      _has(staff, 'cases.assign') ||
+      staff.isAdminRole;
+
+  static bool canReadCases(StaffModel staff) =>
+      _has(staff, 'cases.read') || canManageCases(staff);
+
+  static bool canSupervise(StaffModel staff) =>
+      _has(staff, 'supervisor.read') || _has(staff, 'supervisor.manage') || staff.isAdminRole;
 
   static bool canManageStaff(StaffModel staff) =>
       _has(staff, 'staff.read') || staff.isProtectedSuperAdmin;
@@ -52,20 +69,40 @@ class CrmPermissionGuard {
   static bool canEmergencyInvite(StaffModel staff) =>
       _has(staff, 'emergency.invite') || staff.isAdminRole;
 
+  static bool canEmergencyRead(StaffModel staff) =>
+      _has(staff, 'emergency.read') || canEmergencyInvite(staff);
+
+  static bool canQualityControl(StaffModel staff) =>
+      _has(staff, 'quality.manage') || staff.isAdminRole;
+
+  static bool canDisputes(StaffModel staff) =>
+      _has(staff, 'disputes.manage') || staff.isAdminRole;
+
+  static bool canFollowUps(StaffModel staff) =>
+      _has(staff, 'followups.read') || _has(staff, 'followups.manage') || canViewTasks(staff);
+
   static bool sectionAllowed(StaffModel staff, String sectionKey) {
     if (!staff.canAccessCrm) return false;
     if (staff.isProtectedSuperAdmin) return true;
     return switch (sectionKey) {
       'dashboard' => _has(staff, 'dashboard.read'),
+      'myQueue' => canReadCases(staff) || canViewTasks(staff),
       'customers' => canViewCustomers(staff),
       'providers' => _has(staff, 'providers.read') || staff.canApproveProviders,
       'providerMap' => canViewProviderMap(staff),
       'jobs' || 'offers' => canViewJobs(staff),
+      'emergencyDispatch' => canEmergencyRead(staff),
+      'supportCases' => canReadCases(staff),
+      'tasks' => canViewTasks(staff),
+      'followUps' => canFollowUps(staff),
+      'disputes' => canDisputes(staff) || canReadCases(staff),
+      'qualityControl' => canQualityControl(staff),
+      'marketLocations' => _has(staff, 'market_locations.read'),
+      'staffManagement' => canManageStaff(staff),
+      'supervisor' => canSupervise(staff),
       'taskQueue' => canAssignTasks(staff) || canViewJobs(staff),
       'accounting' => canViewAccounting(staff),
       'payments' => canViewPayments(staff),
-      'staffManagement' => canManageStaff(staff),
-      'marketLocations' => _has(staff, 'market_locations.read'),
       'securityAudit' => canViewAuditLogs(staff),
       _ => canViewJobs(staff),
     };

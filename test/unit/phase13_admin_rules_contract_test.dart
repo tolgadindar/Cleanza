@@ -86,4 +86,14 @@ void main() {
       ),
     );
   });
+
+  test('crm cases tasks and activities are server-authoritative', () {
+    expect(rules, contains("match /crm_cases/{caseId}"));
+    expect(rules, contains("match /crm_case_activities/{activityId}"));
+    expect(rules, contains("match /crm_tasks/{taskId}"));
+    expect(rules, contains("staffHasPermission('cases.read')"));
+    expect(rules, contains("allow create, update, delete: if false;"));
+    expect(indexes, contains('"collectionGroup": "crm_cases"'));
+    expect(indexes, contains('"collectionGroup": "crm_tasks"'));
+  });
 }

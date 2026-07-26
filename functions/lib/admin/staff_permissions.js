@@ -41,6 +41,7 @@ exports.isStaffEmploymentActive = isStaffEmploymentActive;
 exports.sanitizeStaffProjection = sanitizeStaffProjection;
 exports.loadStaffContext = loadStaffContext;
 exports.assertStaffPermission = assertStaffPermission;
+exports.staffHasPermission = staffHasPermission;
 exports.assertStaffManagementPermission = assertStaffManagementPermission;
 exports.countActiveProtectedSuperAdmins = countActiveProtectedSuperAdmins;
 exports.writeStaffAudit = writeStaffAudit;
@@ -86,6 +87,21 @@ exports.PERMISSION_SCOPES = [
     'staff.suspend',
     'staff.terminate',
     'staff.sessions_revoke',
+    'cases.read',
+    'cases.create',
+    'cases.assign',
+    'cases.update',
+    'cases.close',
+    'cases.escalate',
+    'cases.reopen',
+    'tasks.read',
+    'tasks.create',
+    'tasks.assign',
+    'tasks.complete',
+    'followups.read',
+    'followups.manage',
+    'supervisor.read',
+    'supervisor.manage',
 ];
 exports.ROLE_TEMPLATES = [
     'super_admin',
@@ -138,12 +154,35 @@ const ROLE_DEFAULTS = {
         'audit.read',
         'staff.read',
         'staff.update',
+        'cases.read',
+        'cases.create',
+        'cases.assign',
+        'cases.update',
+        'cases.close',
+        'cases.escalate',
+        'cases.reopen',
+        'tasks.read',
+        'tasks.create',
+        'tasks.assign',
+        'tasks.complete',
+        'followups.read',
+        'followups.manage',
+        'supervisor.read',
+        'supervisor.manage',
     ],
     customer_support_agent: [
         'crm.access',
         'dashboard.read',
         'customers.read',
         'jobs.read',
+        'cases.read',
+        'cases.create',
+        'cases.update',
+        'tasks.read',
+        'tasks.create',
+        'tasks.complete',
+        'followups.read',
+        'followups.manage',
     ],
     provider_operations_agent: [
         'crm.access',
@@ -170,11 +209,23 @@ const ROLE_DEFAULTS = {
         'disputes.manage',
         'jobs.read',
         'audit.read',
+        'cases.read',
+        'cases.update',
+        'cases.close',
+        'cases.reopen',
+        'tasks.read',
+        'tasks.create',
+        'tasks.complete',
     ],
     quality_control_agent: [
         'crm.access',
         'jobs.read',
         'quality.manage',
+        'cases.read',
+        'cases.update',
+        'tasks.read',
+        'tasks.create',
+        'tasks.complete',
     ],
     read_only_auditor: [
         'dashboard.read',
@@ -300,13 +351,18 @@ async function loadStaffContext(request) {
     };
 }
 function assertStaffPermission(ctx, permission) {
+    if (!staffHasPermission(ctx, permission)) {
+        throw new https_1.HttpsError('permission-denied', 'Bu işlem için yetkiniz yok.');
+    }
+}
+function staffHasPermission(ctx, permission) {
     if (ctx.isProtectedSuperAdmin)
-        return;
+        return true;
     if (ctx.permissions[permission] === true)
-        return;
+        return true;
     if (permission === 'crm.access' && ctx.permissions['dashboard.read'] === true)
-        return;
-    throw new https_1.HttpsError('permission-denied', 'Bu işlem için yetkiniz yok.');
+        return true;
+    return false;
 }
 function assertStaffManagementPermission(ctx, permission) {
     assertStaffPermission(ctx, permission);

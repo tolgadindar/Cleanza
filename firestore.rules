@@ -1153,6 +1153,26 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // --- CRM CASES / TASKS (server-authoritative) ---
+    match /crm_cases/{caseId} {
+      allow read: if isActiveStaff() && staffHasPermission('cases.read');
+      allow create, update, delete: if false;
+    }
+
+    match /crm_case_activities/{activityId} {
+      allow read: if isActiveStaff() && staffHasPermission('cases.read');
+      allow create, update, delete: if false;
+    }
+
+    match /crm_tasks/{taskId} {
+      allow read: if isActiveStaff() && staffHasPermission('tasks.read');
+      allow create, update, delete: if false;
+    }
+
+    match /crm_counters/{counterId} {
+      allow read, write: if false;
+    }
+
     // --- JOB TASK LOGS (read-only for staff) ---
     match /job_task_logs/{logId} {
       allow read: if isActiveStaff();

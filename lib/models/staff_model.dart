@@ -82,6 +82,8 @@ class StaffModel {
     this.permissionsVersion = 0,
     this.sessionVersion = 0,
     this.isProtectedSuperAdmin = false,
+    this.testRunId,
+    this.environment = 'live',
   });
 
   final String uid;
@@ -98,6 +100,8 @@ class StaffModel {
   final int permissionsVersion;
   final int sessionVersion;
   final bool isProtectedSuperAdmin;
+  final String? testRunId;
+  final String environment;
 
   bool hasPermission(String scope) =>
       isProtectedSuperAdmin || permissions.has(scope);
@@ -193,6 +197,8 @@ class StaffModel {
       sessionVersion: (map['sessionVersion'] as num?)?.toInt() ?? 0,
       isProtectedSuperAdmin:
           map['isProtectedSuperAdmin'] == true || uid == protectedSuperAdminUid,
+      testRunId: map['testRunId']?.toString(),
+      environment: map['isTestData'] == true ? 'sandbox' : 'live',
     );
   }
 }

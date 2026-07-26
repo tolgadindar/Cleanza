@@ -11,9 +11,12 @@ import '../../core/theme/app_theme.dart';
 import '../../models/staff_model.dart';
 import 'crm_access_gate.dart';
 import 'crm_accounting_screen.dart';
-import 'crm_command_center_screen.dart';
+import 'crm_agent_dashboard_screen.dart';
+import 'crm_agent_tasks_screen.dart';
+import 'crm_cases_screen.dart';
 import 'crm_customers_screen.dart';
 import 'crm_jobs_screen.dart';
+import 'crm_my_queue_screen.dart';
 import 'crm_placeholder_section.dart';
 import 'crm_provider_map_screen.dart';
 import 'crm_providers_section.dart';
@@ -24,6 +27,7 @@ import 'crm_debug_nav_stub.dart'
     if (dart.library.html) 'crm_debug_nav_web.dart';
 import 'crm_staff_management_screen.dart';
 import 'crm_market_locations_screen.dart';
+import 'crm_supervisor_screen.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 
 class CrmShellScreen extends ConsumerWidget {
@@ -131,12 +135,27 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     }
   }
 
-  List<CrmSection> get _visibleSections => CrmSection.values
-      .where(
-        (section) =>
-            CrmPermissionGuard.sectionAllowed(widget.staff, section.name),
-      )
-      .toList();
+  List<CrmSection> get _visibleSections =>
+      [
+            ...CrmSectionX.primaryNav,
+            if (CrmPermissionGuard.canSupervise(widget.staff))
+              CrmSection.supervisor,
+            if (CrmPermissionGuard.canViewProviderMap(widget.staff))
+              CrmSection.providerMap,
+            if (CrmPermissionGuard.canViewPayments(widget.staff))
+              CrmSection.payments,
+            if (CrmPermissionGuard.canViewAccounting(widget.staff))
+              CrmSection.accounting,
+            if (CrmPermissionGuard.canManagePayouts(widget.staff))
+              CrmSection.expenseVouchers,
+            if (CrmPermissionGuard.canViewAuditLogs(widget.staff))
+              CrmSection.securityAudit,
+          ]
+          .where(
+            (section) =>
+                CrmPermissionGuard.sectionAllowed(widget.staff, section.name),
+          )
+          .toList();
 
   void _go(CrmSection section, {CrmJobsTabPreset? jobsTab}) {
     if (!CrmPermissionGuard.sectionAllowed(widget.staff, section.name)) return;
@@ -305,11 +324,34 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
   );
 
   Widget _body() => switch (_section) {
-    CrmSection.dashboard => const CrmCommandCenterScreen(),
-    CrmSection.customers => const CrmCustomersScreen(),
+    CrmSection.dashboard => CrmAgentDashboardScreen(staff: widget.staff),
+    CrmSection.myQueue => CrmMyQueueScreen(staff: widget.staff),
+    CrmSection.customers => CrmCustomersScreen(staff: widget.staff),
     CrmSection.providers => CrmProvidersSection(staff: widget.staff),
     CrmSection.providerMap => const CrmProviderMapScreen(),
     CrmSection.jobs => CrmJobsScreen(initialTab: _jobsTab),
+    CrmSection.emergencyDispatch => const CrmProviderMapScreen(),
+    CrmSection.supportCases => CrmCasesScreen(staff: widget.staff),
+    CrmSection.tasks => CrmAgentTasksScreen(staff: widget.staff),
+    CrmSection.followUps => CrmAgentTasksScreen(
+      staff: widget.staff,
+      view: 'today',
+    ),
+    CrmSection.disputes => CrmCasesScreen(
+      staff: widget.staff,
+      caseTypeFilter: 'dispute',
+      queue: 'disputes',
+      title: 'Uyuşmazlıklar',
+    ),
+    CrmSection.qualityControl => CrmCasesScreen(
+      staff: widget.staff,
+      caseTypeFilter: 'quality_problem',
+      queue: 'quality_control',
+      title: 'Kalite Kontrol',
+    ),
+    CrmSection.staffManagement => CrmStaffManagementScreen(staff: widget.staff),
+    CrmSection.marketLocations => CrmMarketLocationsScreen(staff: widget.staff),
+    CrmSection.supervisor => CrmSupervisorScreen(staff: widget.staff),
     CrmSection.payments => const CrmPlaceholderSection(
       title: 'Ödemeler',
       subtitle:
@@ -320,12 +362,6 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       title: 'Gider Pusulaları',
       subtitle: 'Muhasebe inceleme, imza, kanıt ve ödeme yetkilendirme',
     ),
-    CrmSection.disputes => const CrmPlaceholderSection(
-      title: 'Uyuşmazlıklar',
-      subtitle: 'Açık uyuşmazlıklar ve kalite düzeltme süreçleri',
-    ),
-    CrmSection.staffManagement => CrmStaffManagementScreen(staff: widget.staff),
-    CrmSection.marketLocations => CrmMarketLocationsScreen(staff: widget.staff),
     CrmSection.securityAudit => const CrmPlaceholderSection(
       title: 'Güvenlik ve Denetim',
       subtitle: 'Değiştirilemez işlem ve konum erişim kayıtları',
