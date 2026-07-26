@@ -137,4 +137,21 @@ describe('Phase 10 OTP eligibility', () => {
     });
     assert.equal(r.ok, true);
   });
+
+  it('allows iyzico paid_held closure', () => {
+    const r = evaluateOtpEligibilityPure({
+      ...base,
+      job: {
+        status: 'otp_pending',
+        isTestData: true,
+        testRunId: 'run_a',
+        paymentStatus: 'odemeAlindi',
+        paymentState: 'paid_held',
+        isPaid: true,
+        qualityApproved: true,
+      },
+      activeSuperTestRunId: 'run_a',
+    });
+    assert.equal(r.ok, true);
+  });
 });

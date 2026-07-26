@@ -143,7 +143,7 @@ async function acceptOfferAfterPayment(params: {
     jobUpdate.acceptedProviderId = providerId;
     jobUpdate.acceptedOfferId = resolvedOfferId;
     jobUpdate.offerStatus = 'offerAccepted';
-    jobUpdate.status = 'offerAccepted';
+    jobUpdate.status = 'payment_received';
   }
 
   if (resolvedPrice != null && resolvedPrice > 0) {

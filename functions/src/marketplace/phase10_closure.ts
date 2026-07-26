@@ -224,10 +224,13 @@ export function evaluateOtpEligibilityPure(params: {
 
   const paymentOk =
     isMockPaymentJob(job) ||
+    String(job.paymentStatus ?? '') === 'odemeAlindi' ||
     String(job.paymentStatus ?? '') === 'odeme_alindi' ||
     String(job.paymentStatus ?? '') === 'mock_paid' ||
     String(job.paymentStage ?? '') === 'paid' ||
-    String(job.paymentStage ?? '') === 'captured';
+    String(job.paymentStage ?? '') === 'captured' ||
+    String(job.paymentState ?? '') === 'paid_held' ||
+    job.isPaid === true;
   if (!paymentOk) {
     return {
       ok: false,

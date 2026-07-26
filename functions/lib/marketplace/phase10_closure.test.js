@@ -125,4 +125,20 @@ const phase10_closure_1 = require("./phase10_closure");
         });
         strict_1.default.equal(r.ok, true);
     });
+    (0, node_test_1.it)('allows iyzico paid_held closure', () => {
+        const r = (0, phase10_closure_1.evaluateOtpEligibilityPure)({
+            ...base,
+            job: {
+                status: 'otp_pending',
+                isTestData: true,
+                testRunId: 'run_a',
+                paymentStatus: 'odemeAlindi',
+                paymentState: 'paid_held',
+                isPaid: true,
+                qualityApproved: true,
+            },
+            activeSuperTestRunId: 'run_a',
+        });
+        strict_1.default.equal(r.ok, true);
+    });
 });
