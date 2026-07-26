@@ -38,12 +38,18 @@
 
   <title>cleanza</title>
   <link rel="manifest" href="manifest.json">
+  <script>
+    (function () {
+      var host = window.location.hostname;
+      if (host !== 'localhost' && host !== '127.0.0.1') return;
+      try {
+        var token = localStorage.getItem('cleanza_app_check_debug_token');
+        if (token) self.FIREBASE_APPCHECK_DEBUG_TOKEN = token;
+      } catch (_) {}
+    })();
+  </script>
 </head>
 <body>
-  <script>
-    // Local web: enable App Check debug before Flutter bootstrap (Phase 13 CRM callables).
-    self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
-  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

@@ -222,6 +222,21 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+  bool get _selectedIsProtectedOwner =>
+      _selected?.isProtectedSuperAdmin == true ||
+      _selected?.summary.staffId == StaffModel.protectedSuperAdminUid;
+
+  bool get _selectedIsSelf => _selected?.summary.staffId == widget.staff.uid;
+
+  bool get _detailMutationsLocked =>
+      _selectedIsProtectedOwner || _selectedIsSelf;
+
+  bool _canSuspendSelected(AdminStaffDetail detail) =>
+      !_detailMutationsLocked && detail.summary.employmentStatus == 'active';
+
+  bool _canReactivateSelected(AdminStaffDetail detail) =>
+      !_detailMutationsLocked && detail.summary.employmentStatus == 'suspended';
+
   @override
   Widget build(BuildContext context) {
     if (!CrmPermissionGuard.canManageStaff(widget.staff)) {
@@ -355,6 +370,10 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
         ),
       );
     }
+    final protectedOwner = _selectedIsProtectedOwner;
+    final mutationsLocked = _detailMutationsLocked;
+    final canSuspend = _canSuspendSelected(detail);
+    final canReactivate = _canReactivateSelected(detail);
     return Card(
       color: AppTheme.surfaceOlive,
       child: Padding(
@@ -375,6 +394,19 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
                 color: AppTheme.textCream.withValues(alpha: 0.75),
               ),
             ),
+            if (protectedOwner) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'Korumalı süper yönetici: askıya alma, sonlandırma ve yetki düşürme devre dışıdır.',
+                style: TextStyle(color: AppTheme.accentMustard, fontSize: 12),
+              ),
+            ] else if (_selectedIsSelf) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'Kendi kaydınızda durum ve yetki değişikliği yapılamaz.',
+                style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+              ),
+            ],
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _roleTemplate,
@@ -391,8 +423,10 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
                     ),
                   )
                   .toList(),
-              onChanged: (value) =>
-                  setState(() => _roleTemplate = value ?? _roleTemplate),
+              onChanged: mutationsLocked
+                  ? null
+                  : (value) =>
+                        setState(() => _roleTemplate = value ?? _roleTemplate),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -426,9 +460,11 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
                         ),
                       ),
                       value: _permissionToggles[scope] == true,
-                      onChanged: (value) => setState(() {
-                        _permissionToggles[scope] = value == true;
-                      }),
+                      onChanged: mutationsLocked
+                          ? null
+                          : (value) => setState(() {
+                              _permissionToggles[scope] = value == true;
+                            }),
                     ),
                   ),
               ],
@@ -438,34 +474,38 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                Semantics(
-                  label: 'staff-save-permissions',
-                  button: true,
-                  child: ElevatedButton(
-                    onPressed: _savePermissions,
-                    child: const Text('Yetkileri kaydet'),
+                if (!mutationsLocked)
+                  Semantics(
+                    label: 'staff-save-permissions',
+                    button: true,
+                    child: ElevatedButton(
+                      onPressed: _loading ? null : _savePermissions,
+                      child: const Text('Yetkileri kaydet'),
+                    ),
                   ),
-                ),
-                Semantics(
-                  label: 'staff-suspend',
-                  button: true,
-                  child: OutlinedButton(
-                    onPressed: _suspendSelected,
-                    child: const Text('Askıya al'),
+                if (canSuspend)
+                  Semantics(
+                    label: 'staff-suspend',
+                    button: true,
+                    child: OutlinedButton(
+                      onPressed: _loading ? null : _suspendSelected,
+                      child: const Text('Askıya al'),
+                    ),
                   ),
-                ),
-                Semantics(
-                  label: 'staff-reactivate',
-                  button: true,
-                  child: OutlinedButton(
-                    onPressed: _reactivateSelected,
-                    child: const Text('Yeniden etkinleştir'),
+                if (canReactivate)
+                  Semantics(
+                    label: 'staff-reactivate',
+                    button: true,
+                    child: OutlinedButton(
+                      onPressed: _loading ? null : _reactivateSelected,
+                      child: const Text('Yeniden etkinleştir'),
+                    ),
                   ),
-                ),
-                OutlinedButton(
-                  onPressed: _revokeSessionsSelected,
-                  child: const Text('Oturumları iptal et'),
-                ),
+                if (!mutationsLocked)
+                  OutlinedButton(
+                    onPressed: _loading ? null : _revokeSessionsSelected,
+                    child: const Text('Oturumları iptal et'),
+                  ),
               ],
             ),
             const SizedBox(height: 16),

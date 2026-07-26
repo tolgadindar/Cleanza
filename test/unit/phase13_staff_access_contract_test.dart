@@ -104,4 +104,18 @@ void main() {
     );
     expect(CrmPermissionGuard.canEmergencyInvite(dispatch), isTrue);
   });
+
+  test('protected owner cannot be suspended through model identity', () {
+    final owner = StaffModel.fromMap(StaffModel.protectedSuperAdminUid, {
+      'email': 'tolgaadindaar3535@gmail.com',
+      'roleTemplate': 'super_admin',
+      'employmentStatus': 'active',
+      'isActive': true,
+      'isProtectedSuperAdmin': true,
+      'canAccessCrm': true,
+    });
+    expect(owner.isProtectedSuperAdmin, isTrue);
+    expect(owner.employmentStatus, 'active');
+    expect(owner.canAccessCrm, isTrue);
+  });
 }
