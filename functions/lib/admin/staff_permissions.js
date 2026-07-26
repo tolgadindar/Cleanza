@@ -102,6 +102,10 @@ exports.PERMISSION_SCOPES = [
     'followups.manage',
     'supervisor.read',
     'supervisor.manage',
+    'schedule.read',
+    'schedule.manage',
+    'schedule.reschedule',
+    'schedule.backup_activate',
 ];
 exports.ROLE_TEMPLATES = [
     'super_admin',
@@ -169,6 +173,10 @@ const ROLE_DEFAULTS = {
         'followups.manage',
         'supervisor.read',
         'supervisor.manage',
+        'schedule.read',
+        'schedule.manage',
+        'schedule.reschedule',
+        'schedule.backup_activate',
     ],
     customer_support_agent: [
         'crm.access',
@@ -190,6 +198,10 @@ const ROLE_DEFAULTS = {
         'providers.review',
         'provider_map.read',
         'jobs.read',
+        'schedule.read',
+        'schedule.manage',
+        'schedule.reschedule',
+        'schedule.backup_activate',
     ],
     emergency_dispatch_agent: [
         'crm.access',

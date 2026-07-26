@@ -81,6 +81,15 @@ class CrmPermissionGuard {
   static bool canFollowUps(StaffModel staff) =>
       _has(staff, 'followups.read') || _has(staff, 'followups.manage') || canViewTasks(staff);
 
+  static bool canViewSchedule(StaffModel staff) =>
+      _has(staff, 'schedule.read') || canManageJobs(staff);
+
+  static bool canManageSchedule(StaffModel staff) =>
+      _has(staff, 'schedule.manage') || _has(staff, 'schedule.reschedule') || staff.isAdminRole;
+
+  static bool canActivateBackup(StaffModel staff) =>
+      _has(staff, 'schedule.backup_activate') || canManageJobs(staff);
+
   static bool sectionAllowed(StaffModel staff, String sectionKey) {
     if (!staff.canAccessCrm) return false;
     if (staff.isProtectedSuperAdmin) return true;
@@ -97,6 +106,7 @@ class CrmPermissionGuard {
       'followUps' => canFollowUps(staff),
       'disputes' => canDisputes(staff) || canReadCases(staff),
       'qualityControl' => canQualityControl(staff),
+      'scheduling' => canViewSchedule(staff),
       'marketLocations' => _has(staff, 'market_locations.read'),
       'staffManagement' => canManageStaff(staff),
       'supervisor' => canSupervise(staff),

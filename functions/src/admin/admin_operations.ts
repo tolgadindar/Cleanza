@@ -411,6 +411,29 @@ export async function sendEmergencyInvitation(request: CallableRequest): Promise
     const invitationFailure = emergencyInvitationEligibilityFailure(projected, job, category, body.approximateDistanceKm);
     if (invitationFailure === 'FULL_CAPACITY') throw new HttpsError('failed-precondition', 'Usta kapasitesi dolu.');
     if (invitationFailure != null) throw new HttpsError('failed-precondition', 'Usta bu acil iş için uygun değil.');
+    const { validateSchedulingAssignment, recordSchedulingDenial } = await import('../marketplace/scheduling_system');
+    const schedulingValidation = await validateSchedulingAssignment({
+      providerId,
+      job: { ...job, id: jobId },
+      environment,
+      testRunId,
+      isEmergency: true,
+      excludeJobId: jobId,
+    });
+    if (!schedulingValidation.ok) {
+      await recordSchedulingDenial({
+        actorId: request.auth!.uid,
+        actorRole: 'emergency_dispatch',
+        action: 'emergency_invitation_denied',
+        jobId,
+        providerId,
+        reason: schedulingValidation.reason,
+        environment,
+        testRunId: testRunId ?? null,
+        correlationId: randomUUID(),
+      });
+      throw new HttpsError('failed-precondition', schedulingValidation.reason);
+    }
     tx.create(invitationRef, { jobId, providerId, status: 'pending', acceptanceDeadline: body.acceptanceDeadline ?? null, requiredEquipment: job.requiredEquipment ?? [], isTestData: job.isTestData === true, testRunId: testRunId ?? null, environment, createdAt: FieldValue.serverTimestamp(), createdByAdminUid: request.auth!.uid });
     tx.create(auditRef, { actorUid: request.auth!.uid, action: 'emergency_invitation_sent', targetType: 'emergency_invitation', targetId: invitationRef.id, before: null, after: { jobId, providerId, status: 'pending' }, reason, environment, testRunId: testRunId ?? null, correlationId: randomUUID(), serverTimestamp: FieldValue.serverTimestamp() });
   });

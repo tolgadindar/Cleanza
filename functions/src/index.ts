@@ -212,6 +212,19 @@ import {
   reassignSuspendedAgentWork,
   getSupervisorCrmSnapshot,
 } from './admin/crm_workspace';
+import {
+  getProviderCalendar,
+  updateProviderAvailability,
+  getJobSchedulingOptions,
+  assignScheduledProvider,
+  rescheduleJob,
+  getProviderCapacity,
+  getBackupProviderCandidates,
+  activateBackupProvider,
+  getAdminScheduleOverview,
+  resolveScheduleConflict,
+  getCustomerAppointment,
+} from './marketplace/scheduling_system';
 
 export {
   getAdminControlCenterSnapshot,
@@ -253,6 +266,17 @@ export {
   listCrmTasks,
   reassignSuspendedAgentWork,
   getSupervisorCrmSnapshot,
+  getProviderCalendar,
+  updateProviderAvailability,
+  getJobSchedulingOptions,
+  assignScheduledProvider,
+  rescheduleJob,
+  getProviderCapacity,
+  getBackupProviderCandidates,
+  activateBackupProvider,
+  getAdminScheduleOverview,
+  resolveScheduleConflict,
+  getCustomerAppointment,
   createIyzicoCheckoutSession,
   iyzicoPaymentCallback,
   retrieveIyzicoPaymentStatus,

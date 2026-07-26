@@ -19,6 +19,7 @@ import '../core/marketplace/provider_job_matcher.dart';
 import '../core/time/turkish_relative_time.dart';
 import '../widgets/provider/job_listing_card.dart';
 import '../widgets/provider/provider_empty_state_card.dart';
+import 'provider/provider_schedule_screen.dart';
 import '../widgets/provider/provider_permission_grid.dart';
 import '../core/auth/auth_session_service.dart';
 import '../core/routing/app_mode_navigation.dart';
@@ -187,6 +188,15 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Müsaitlik',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ProviderScheduleScreen()),
+              );
+            },
+            icon: const Icon(Icons.calendar_month_outlined),
+          ),
           const NotificationBellButton(),
           TextButton.icon(
             onPressed: () =>

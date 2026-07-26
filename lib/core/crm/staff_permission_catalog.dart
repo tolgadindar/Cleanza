@@ -51,6 +51,10 @@ class StaffPermissionCatalog {
     'followups.manage',
     'supervisor.read',
     'supervisor.manage',
+    'schedule.read',
+    'schedule.manage',
+    'schedule.reschedule',
+    'schedule.backup_activate',
   ];
 
   static const roleTemplates = <String>[
@@ -126,6 +130,10 @@ class StaffPermissionCatalog {
     'followups.manage': 'Takip yönetimi',
     'supervisor.read': 'Süpervizör paneli',
     'supervisor.manage': 'Süpervizör müdahalesi',
+    'schedule.read': 'Takvim görüntüleme',
+    'schedule.manage': 'Takvim yönetimi',
+    'schedule.reschedule': 'Yeniden planlama',
+    'schedule.backup_activate': 'Yedek usta devreye alma',
   };
 
   static Map<String, bool> emptyPermissions() {

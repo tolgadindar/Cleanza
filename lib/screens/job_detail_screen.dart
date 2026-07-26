@@ -17,6 +17,7 @@ import '../core/marketplace/customer_job_status_banner.dart';
 import '../core/marketplace/job_address_privacy.dart';
 import '../core/marketplace/job_kind.dart';
 import '../core/marketplace/job_status_mapper.dart';
+import '../core/jobs/job_display_formatter.dart';
 import '../core/marketplace/provider_rating_resolver.dart';
 import '../core/marketplace/provider_summary_builder.dart';
 import '../core/payment/checkout_identity.dart';
@@ -25,6 +26,7 @@ import '../core/payment/mock_payment_policy.dart';
 import '../core/payment/mock_payment_service.dart';
 import '../core/pricing/customer_offer_pricing.dart';
 import '../core/users/public_display_name.dart';
+import '../widgets/customer/customer_appointment_card.dart';
 import '../widgets/customer/customer_job_status_panel.dart';
 import '../widgets/customer/customer_job_timeline.dart';
 import '../widgets/customer/incoming_provider_offer_card.dart';
@@ -165,6 +167,20 @@ class JobDetailScreen extends ConsumerWidget {
                     JobStatusMapper.urgencyLabel(job),
                   ),
               ],
+            ),
+
+            SizedBox(height: 28.h),
+            _buildSectionTitle('Randevu'),
+            SizedBox(height: 10.h),
+            CustomerAppointmentCard(
+              appointment: {
+                'appointmentDate': job.scheduledDate?.toIso8601String(),
+                'providerAssigned': job.acceptedProviderId != null && job.acceptedProviderId!.isNotEmpty,
+                'providerStatusLabel': job.acceptedProviderId != null && job.acceptedProviderId!.isNotEmpty
+                    ? 'Usta atandı'
+                    : 'Atama süreci devam ediyor',
+                'canReschedule': job.status != JobStatus.completed && job.status != JobStatus.cancelled,
+              },
             ),
 
             SizedBox(height: 28.h),
@@ -407,7 +423,11 @@ class JobDetailScreen extends ConsumerWidget {
                   Divider(color: AppTheme.secondaryGrey.withOpacity(0.5)),
                   SizedBox(height: 20.h),
 
-                  _infoRow(Icons.calendar_today, "Tarih", "Bugün, 14:30"),
+                  _infoRow(
+                    Icons.calendar_today,
+                    "Tarih",
+                    JobDisplayFormatter.formatDatePreference(null),
+                  ),
                   SizedBox(height: 16.h),
                   _infoRow(
                     Icons.location_on_outlined,

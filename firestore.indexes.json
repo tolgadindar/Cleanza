@@ -252,6 +252,30 @@
         { "fieldPath": "testRunId", "order": "ASCENDING" },
         { "fieldPath": "assignedAgentId", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "job_scheduling",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "activeProviderId", "order": "ASCENDING" },
+        { "fieldPath": "testRunId", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "job_scheduling",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "environment", "order": "ASCENDING" },
+        { "fieldPath": "testRunId", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "provider_schedule_blocks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "providerId", "order": "ASCENDING" },
+        { "fieldPath": "startAt", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

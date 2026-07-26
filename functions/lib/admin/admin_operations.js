@@ -1,4 +1,37 @@
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getAdminOperationalLocation = exports.sendAdminEmergencyInvitation = exports.correctAdminCustomerIdentity = exports.getAdminEmergencyCandidates = exports.getAdminProviderMap = exports.adminGlobalSearch = void 0;
 exports.normalizeTurkishSearch = normalizeTurkishSearch;
@@ -430,6 +463,29 @@ async function sendEmergencyInvitation(request) {
             throw new https_1.HttpsError('failed-precondition', 'Usta kapasitesi dolu.');
         if (invitationFailure != null)
             throw new https_1.HttpsError('failed-precondition', 'Usta bu acil iş için uygun değil.');
+        const { validateSchedulingAssignment, recordSchedulingDenial } = await Promise.resolve().then(() => __importStar(require('../marketplace/scheduling_system')));
+        const schedulingValidation = await validateSchedulingAssignment({
+            providerId,
+            job: { ...job, id: jobId },
+            environment,
+            testRunId,
+            isEmergency: true,
+            excludeJobId: jobId,
+        });
+        if (!schedulingValidation.ok) {
+            await recordSchedulingDenial({
+                actorId: request.auth.uid,
+                actorRole: 'emergency_dispatch',
+                action: 'emergency_invitation_denied',
+                jobId,
+                providerId,
+                reason: schedulingValidation.reason,
+                environment,
+                testRunId: testRunId ?? null,
+                correlationId: (0, crypto_1.randomUUID)(),
+            });
+            throw new https_1.HttpsError('failed-precondition', schedulingValidation.reason);
+        }
         tx.create(invitationRef, { jobId, providerId, status: 'pending', acceptanceDeadline: body.acceptanceDeadline ?? null, requiredEquipment: job.requiredEquipment ?? [], isTestData: job.isTestData === true, testRunId: testRunId ?? null, environment, createdAt: firestore_1.FieldValue.serverTimestamp(), createdByAdminUid: request.auth.uid });
         tx.create(auditRef, { actorUid: request.auth.uid, action: 'emergency_invitation_sent', targetType: 'emergency_invitation', targetId: invitationRef.id, before: null, after: { jobId, providerId, status: 'pending' }, reason, environment, testRunId: testRunId ?? null, correlationId: (0, crypto_1.randomUUID)(), serverTimestamp: firestore_1.FieldValue.serverTimestamp() });
     });

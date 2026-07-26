@@ -56,6 +56,10 @@ export const PERMISSION_SCOPES = [
   'followups.manage',
   'supervisor.read',
   'supervisor.manage',
+  'schedule.read',
+  'schedule.manage',
+  'schedule.reschedule',
+  'schedule.backup_activate',
 ] as const;
 
 export type PermissionScope = (typeof PERMISSION_SCOPES)[number];
@@ -130,6 +134,10 @@ const ROLE_DEFAULTS: Record<RoleTemplate, PermissionScope[]> = {
     'followups.manage',
     'supervisor.read',
     'supervisor.manage',
+    'schedule.read',
+    'schedule.manage',
+    'schedule.reschedule',
+    'schedule.backup_activate',
   ],
   customer_support_agent: [
     'crm.access',
@@ -151,6 +159,10 @@ const ROLE_DEFAULTS: Record<RoleTemplate, PermissionScope[]> = {
     'providers.review',
     'provider_map.read',
     'jobs.read',
+    'schedule.read',
+    'schedule.manage',
+    'schedule.reschedule',
+    'schedule.backup_activate',
   ],
   emergency_dispatch_agent: [
     'crm.access',

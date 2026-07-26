@@ -1173,6 +1173,33 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // --- SCHEDULING / CAPACITY (Phase 14, server-authoritative) ---
+    match /provider_calendars/{providerId} {
+      allow read: if isSignedIn()
+        && (request.auth.uid == providerId || (isActiveStaff() && staffHasPermission('jobs.read')));
+      allow create, update, delete: if false;
+    }
+
+    match /provider_schedule_blocks/{blockId} {
+      allow read: if isSignedIn()
+        && (resource.data.providerId == request.auth.uid || (isActiveStaff() && staffHasPermission('jobs.read')));
+      allow create, update, delete: if false;
+    }
+
+    match /job_scheduling/{jobId} {
+      allow read: if isSignedIn() && (
+        (isActiveStaff() && staffHasPermission('jobs.read'))
+        || resource.data.activeProviderId == request.auth.uid
+        || resource.data.primaryProviderId == request.auth.uid
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /schedule_audit_events/{eventId} {
+      allow read: if isActiveStaff() && staffHasPermission('audit.read');
+      allow create, update, delete: if false;
+    }
+
     // --- JOB TASK LOGS (read-only for staff) ---
     match /job_task_logs/{logId} {
       allow read: if isActiveStaff();

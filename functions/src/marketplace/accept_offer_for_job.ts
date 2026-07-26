@@ -167,6 +167,14 @@ export const acceptOfferForJob = onCall(async (request) => {
   }
 
   const agreedPrice = typeof offer.price === 'number' ? offer.price : null;
+  // Phase 14: server-side capacity and schedule validation before lock.
+  const { assertOfferSchedulingCapacity } = await import('./scheduling_system');
+  const schedulingValidation = await assertOfferSchedulingCapacity(
+    providerId,
+    { ...job, id: jobId },
+    offer,
+  );
+
   const batch = db().batch();
 
   const offersSnap = await db().collection('offers').where('jobId', '==', jobId).get();
@@ -226,6 +234,18 @@ export const acceptOfferForJob = onCall(async (request) => {
   };
   batch.set(db().collection('users').doc(providerId), lockPayload, { merge: true });
   batch.set(db().collection('providers').doc(providerId), lockPayload, { merge: true });
+  batch.set(db().collection('job_scheduling').doc(jobId), {
+    jobId,
+    ...schedulingValidation.schedule,
+    primaryProviderId: providerId,
+    activeProviderId: providerId,
+    activeSlot: 'primary',
+    scheduleStatus: 'assigned',
+    environment: isTestData ? 'sandbox' : 'live',
+    isTestData,
+    testRunId: String(job.testRunId ?? '').trim(),
+    updatedAt: adminFieldValue().serverTimestamp(),
+  }, { merge: true });
 
   await batch.commit();
 
