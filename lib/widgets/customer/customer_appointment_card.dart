@@ -18,6 +18,10 @@ class CustomerAppointmentCard extends StatelessWidget {
     final arrivalEnd = appointment['arrivalWindowEnd'];
     final date = appointment['appointmentDate'];
 
+    final badges = List<String>.from(
+      appointment['trustBadges'] as List? ?? const [],
+    );
+
     return Card(
       color: AppTheme.surfaceOlive,
       child: Padding(
@@ -50,6 +54,24 @@ class CustomerAppointmentCard extends StatelessWidget {
               assigned ? status : 'Usta atanıyor',
               style: const TextStyle(color: AppTheme.textCream),
             ),
+            if (badges.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: badges
+                    .map(
+                      (badge) => Chip(
+                        label: Text(
+                          badge,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
             if (canReschedule) ...[
               const SizedBox(height: 12),
               OutlinedButton(

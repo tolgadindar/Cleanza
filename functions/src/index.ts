@@ -225,6 +225,25 @@ import {
   resolveScheduleConflict,
   getCustomerAppointment,
 } from './marketplace/scheduling_system';
+import {
+  getProviderTrustProfile,
+  recalculateProviderTrust,
+  recordProviderTrustEvent,
+  getAdminProviderQualityQueue,
+  getAdminProviderQualityDetail,
+  applyProviderQualityAction,
+  getCustomerProviderTrustBadges,
+} from './marketplace/provider_trust_system';
+import {
+  listAcademyCourses,
+  getAcademyCourse,
+  enrollProviderInCourse,
+  submitAcademyAssessment,
+  getProviderAcademyStatus,
+  issueProviderCertification,
+  revokeProviderCertification,
+  getProviderCompetencyEligibility,
+} from './marketplace/provider_academy_system';
 
 export {
   getAdminControlCenterSnapshot,
@@ -277,6 +296,21 @@ export {
   getAdminScheduleOverview,
   resolveScheduleConflict,
   getCustomerAppointment,
+  getProviderTrustProfile,
+  recalculateProviderTrust,
+  recordProviderTrustEvent,
+  getAdminProviderQualityQueue,
+  getAdminProviderQualityDetail,
+  applyProviderQualityAction,
+  getCustomerProviderTrustBadges,
+  listAcademyCourses,
+  getAcademyCourse,
+  enrollProviderInCourse,
+  submitAcademyAssessment,
+  getProviderAcademyStatus,
+  issueProviderCertification,
+  revokeProviderCertification,
+  getProviderCompetencyEligibility,
   createIyzicoCheckoutSession,
   iyzicoPaymentCallback,
   retrieveIyzicoPaymentStatus,

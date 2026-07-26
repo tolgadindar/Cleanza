@@ -1,4 +1,37 @@
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getCustomerAppointment = exports.resolveScheduleConflict = exports.getAdminScheduleOverview = exports.activateBackupProvider = exports.getBackupProviderCandidates = exports.getProviderCapacity = exports.rescheduleJob = exports.assignScheduledProvider = exports.getJobSchedulingOptions = exports.updateProviderAvailability = exports.getProviderCalendar = void 0;
 exports.intervalsOverlap = intervalsOverlap;
@@ -438,6 +471,20 @@ function providerEligibilityFailure(provider, category) {
         return 'Kategori uyumsuz.';
     return null;
 }
+async function providerTrustEligibilityFailure(provider, params) {
+    const { validateProviderOperationalEligibility } = await Promise.resolve().then(() => __importStar(require('./provider_eligibility')));
+    const category = text(params.job.category ?? params.job.primaryCategory);
+    const result = await validateProviderOperationalEligibility(provider, {
+        providerId: params.providerId,
+        category,
+        environment: params.environment,
+        testRunId: params.testRunId,
+        isEmergency: params.isEmergency === true,
+        isHighValue: Number(params.job.totalPrice ?? params.job.price ?? 0) >= 5000,
+        jobId: text(params.job.id ?? params.job.jobId),
+    });
+    return result.ok ? null : result.reason;
+}
 async function recordSchedulingDenial(entry) {
     await writeScheduleDenialAudit(entry);
 }
@@ -482,6 +529,15 @@ async function validateSchedulingAssignment(params) {
     const eligibility = providerEligibilityFailure(provider, category);
     if (eligibility)
         return { ok: false, reason: eligibility };
+    const trustEligibility = await providerTrustEligibilityFailure(provider, {
+        providerId: params.providerId,
+        job: params.job,
+        environment: params.environment,
+        testRunId: params.testRunId,
+        isEmergency: params.isEmergency,
+    });
+    if (trustEligibility)
+        return { ok: false, reason: trustEligibility };
     const calendar = {
         ...defaultCalendar(params.providerId, params.environment, text(params.testRunId)),
         ...(await loadCalendar(params.providerId)),

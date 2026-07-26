@@ -20,6 +20,7 @@ import '../core/time/turkish_relative_time.dart';
 import '../widgets/provider/job_listing_card.dart';
 import '../widgets/provider/provider_empty_state_card.dart';
 import 'provider/provider_schedule_screen.dart';
+import 'provider/provider_academy_screen.dart';
 import '../widgets/provider/provider_permission_grid.dart';
 import '../core/auth/auth_session_service.dart';
 import '../core/routing/app_mode_navigation.dart';
@@ -189,10 +190,23 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Cleanza Akademi',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ProviderAcademyScreen(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.school_outlined),
+          ),
+          IconButton(
             tooltip: 'Müsaitlik',
             onPressed: () {
               Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ProviderScheduleScreen()),
+                MaterialPageRoute(
+                  builder: (_) => const ProviderScheduleScreen(),
+                ),
               );
             },
             icon: const Icon(Icons.calendar_month_outlined),

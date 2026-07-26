@@ -55,6 +55,14 @@ class StaffPermissionCatalog {
     'schedule.manage',
     'schedule.reschedule',
     'schedule.backup_activate',
+    'provider_quality.read',
+    'provider_quality.review',
+    'provider_quality.restrict',
+    'provider_quality.promote',
+    'academy.manage',
+    'academy.content.manage',
+    'academy.assessment.manage',
+    'academy.certifications.manage',
   ];
 
   static const roleTemplates = <String>[
@@ -134,6 +142,14 @@ class StaffPermissionCatalog {
     'schedule.manage': 'Takvim yönetimi',
     'schedule.reschedule': 'Yeniden planlama',
     'schedule.backup_activate': 'Yedek usta devreye alma',
+    'provider_quality.read': 'Usta kalite görüntüleme',
+    'provider_quality.review': 'Usta kalite inceleme',
+    'provider_quality.restrict': 'Usta kısıtlama',
+    'provider_quality.promote': 'Usta terfi',
+    'academy.manage': 'Akademi yönetimi',
+    'academy.content.manage': 'Akademi içerik yönetimi',
+    'academy.assessment.manage': 'Akademi sınav yönetimi',
+    'academy.certifications.manage': 'Sertifika yönetimi',
   };
 
   static Map<String, bool> emptyPermissions() {

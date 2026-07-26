@@ -1200,6 +1200,76 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // --- TRUST / QUALITY / ACADEMY (Phase 15, server-authoritative) ---
+    match /provider_trust_profiles/{providerId} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == providerId
+        || (isActiveStaff() && staffHasPermission('provider_quality.read'))
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /provider_trust_events/{eventId} {
+      allow read: if isActiveStaff() && staffHasPermission('provider_quality.read');
+      allow create, update, delete: if false;
+    }
+
+    match /provider_trust_audit_events/{eventId} {
+      allow read: if isActiveStaff() && staffHasPermission('audit.read');
+      allow create, update, delete: if false;
+    }
+
+    match /provider_quality_reviews/{reviewId} {
+      allow read: if isActiveStaff() && staffHasPermission('provider_quality.read');
+      allow create, update, delete: if false;
+    }
+
+    match /academy_courses/{courseId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /academy_modules/{moduleId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /academy_enrollments/{enrollmentId} {
+      allow read: if isSignedIn() && (
+        resource.data.providerId == request.auth.uid
+        || (isActiveStaff() && staffHasPermission('academy.manage'))
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /academy_attempts/{attemptId} {
+      allow read: if isSignedIn() && (
+        resource.data.providerId == request.auth.uid
+        || (isActiveStaff() && staffHasPermission('academy.manage'))
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /academy_assessment_keys/{courseId} {
+      allow read, write: if false;
+    }
+
+    match /provider_certifications/{certificationId} {
+      allow read: if isSignedIn() && (
+        resource.data.providerId == request.auth.uid
+        || (isActiveStaff() && staffHasPermission('academy.certifications.manage'))
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /provider_competencies/{competencyId} {
+      allow read: if isSignedIn() && (
+        resource.data.providerId == request.auth.uid
+        || (isActiveStaff() && staffHasPermission('provider_quality.read'))
+      );
+      allow create, update, delete: if false;
+    }
+
     // --- JOB TASK LOGS (read-only for staff) ---
     match /job_task_logs/{logId} {
       allow read: if isActiveStaff();

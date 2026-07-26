@@ -462,6 +462,30 @@ function providerEligibilityFailure(provider: Json, category: string): string | 
   return null;
 }
 
+async function providerTrustEligibilityFailure(
+  provider: Json,
+  params: {
+    providerId: string;
+    job: Json;
+    environment: Environment;
+    testRunId?: string;
+    isEmergency?: boolean;
+  },
+): Promise<string | null> {
+  const { validateProviderOperationalEligibility } = await import('./provider_eligibility');
+  const category = text(params.job.category ?? params.job.primaryCategory);
+  const result = await validateProviderOperationalEligibility(provider, {
+    providerId: params.providerId,
+    category,
+    environment: params.environment,
+    testRunId: params.testRunId,
+    isEmergency: params.isEmergency === true,
+    isHighValue: Number(params.job.totalPrice ?? params.job.price ?? 0) >= 5000,
+    jobId: text(params.job.id ?? params.job.jobId),
+  });
+  return result.ok ? null : result.reason;
+}
+
 export async function recordSchedulingDenial(entry: Json): Promise<void> {
   await writeScheduleDenialAudit(entry);
 }
@@ -528,6 +552,14 @@ export async function validateSchedulingAssignment(params: {
   const category = text(params.job.category ?? params.job.primaryCategory);
   const eligibility = providerEligibilityFailure(provider, category);
   if (eligibility) return { ok: false, reason: eligibility };
+  const trustEligibility = await providerTrustEligibilityFailure(provider, {
+    providerId: params.providerId,
+    job: params.job,
+    environment: params.environment,
+    testRunId: params.testRunId,
+    isEmergency: params.isEmergency,
+  });
+  if (trustEligibility) return { ok: false, reason: trustEligibility };
 
   const calendar = {
     ...defaultCalendar(params.providerId, params.environment, text(params.testRunId)),

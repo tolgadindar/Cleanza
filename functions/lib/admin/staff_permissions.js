@@ -106,6 +106,14 @@ exports.PERMISSION_SCOPES = [
     'schedule.manage',
     'schedule.reschedule',
     'schedule.backup_activate',
+    'provider_quality.read',
+    'provider_quality.review',
+    'provider_quality.restrict',
+    'provider_quality.promote',
+    'academy.manage',
+    'academy.content.manage',
+    'academy.assessment.manage',
+    'academy.certifications.manage',
 ];
 exports.ROLE_TEMPLATES = [
     'super_admin',
@@ -177,6 +185,14 @@ const ROLE_DEFAULTS = {
         'schedule.manage',
         'schedule.reschedule',
         'schedule.backup_activate',
+        'provider_quality.read',
+        'provider_quality.review',
+        'provider_quality.restrict',
+        'provider_quality.promote',
+        'academy.manage',
+        'academy.content.manage',
+        'academy.assessment.manage',
+        'academy.certifications.manage',
     ],
     customer_support_agent: [
         'crm.access',
@@ -233,6 +249,12 @@ const ROLE_DEFAULTS = {
         'crm.access',
         'jobs.read',
         'quality.manage',
+        'provider_quality.read',
+        'provider_quality.review',
+        'provider_quality.restrict',
+        'provider_quality.promote',
+        'academy.manage',
+        'academy.certifications.manage',
         'cases.read',
         'cases.update',
         'tasks.read',
@@ -371,6 +393,10 @@ function staffHasPermission(ctx, permission) {
     if (ctx.isProtectedSuperAdmin)
         return true;
     if (ctx.permissions[permission] === true)
+        return true;
+    if (permission.startsWith('provider_quality.') && ctx.permissions['quality.manage'] === true)
+        return true;
+    if (permission.startsWith('academy.') && ctx.permissions['quality.manage'] === true)
         return true;
     if (permission === 'crm.access' && ctx.permissions['dashboard.read'] === true)
         return true;

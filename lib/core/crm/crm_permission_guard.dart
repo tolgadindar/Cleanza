@@ -46,7 +46,9 @@ class CrmPermissionGuard {
       _has(staff, 'cases.read') || canManageCases(staff);
 
   static bool canSupervise(StaffModel staff) =>
-      _has(staff, 'supervisor.read') || _has(staff, 'supervisor.manage') || staff.isAdminRole;
+      _has(staff, 'supervisor.read') ||
+      _has(staff, 'supervisor.manage') ||
+      staff.isAdminRole;
 
   static bool canManageStaff(StaffModel staff) =>
       _has(staff, 'staff.read') || staff.isProtectedSuperAdmin;
@@ -73,19 +75,41 @@ class CrmPermissionGuard {
       _has(staff, 'emergency.read') || canEmergencyInvite(staff);
 
   static bool canQualityControl(StaffModel staff) =>
-      _has(staff, 'quality.manage') || staff.isAdminRole;
+      _has(staff, 'quality.manage') ||
+      canProviderQualityRead(staff) ||
+      staff.isAdminRole;
+
+  static bool canProviderQualityRead(StaffModel staff) =>
+      _has(staff, 'provider_quality.read') ||
+      _has(staff, 'quality.manage') ||
+      staff.isAdminRole;
+
+  static bool canProviderQualityRestrict(StaffModel staff) =>
+      _has(staff, 'provider_quality.restrict') ||
+      _has(staff, 'quality.manage') ||
+      staff.isAdminRole;
+
+  static bool canProviderQualityPromote(StaffModel staff) =>
+      _has(staff, 'provider_quality.promote') || staff.isAdminRole;
+
+  static bool canAcademyManage(StaffModel staff) =>
+      _has(staff, 'academy.manage') || staff.isAdminRole;
 
   static bool canDisputes(StaffModel staff) =>
       _has(staff, 'disputes.manage') || staff.isAdminRole;
 
   static bool canFollowUps(StaffModel staff) =>
-      _has(staff, 'followups.read') || _has(staff, 'followups.manage') || canViewTasks(staff);
+      _has(staff, 'followups.read') ||
+      _has(staff, 'followups.manage') ||
+      canViewTasks(staff);
 
   static bool canViewSchedule(StaffModel staff) =>
       _has(staff, 'schedule.read') || canManageJobs(staff);
 
   static bool canManageSchedule(StaffModel staff) =>
-      _has(staff, 'schedule.manage') || _has(staff, 'schedule.reschedule') || staff.isAdminRole;
+      _has(staff, 'schedule.manage') ||
+      _has(staff, 'schedule.reschedule') ||
+      staff.isAdminRole;
 
   static bool canActivateBackup(StaffModel staff) =>
       _has(staff, 'schedule.backup_activate') || canManageJobs(staff);

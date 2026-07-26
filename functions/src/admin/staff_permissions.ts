@@ -60,6 +60,14 @@ export const PERMISSION_SCOPES = [
   'schedule.manage',
   'schedule.reschedule',
   'schedule.backup_activate',
+  'provider_quality.read',
+  'provider_quality.review',
+  'provider_quality.restrict',
+  'provider_quality.promote',
+  'academy.manage',
+  'academy.content.manage',
+  'academy.assessment.manage',
+  'academy.certifications.manage',
 ] as const;
 
 export type PermissionScope = (typeof PERMISSION_SCOPES)[number];
@@ -138,6 +146,14 @@ const ROLE_DEFAULTS: Record<RoleTemplate, PermissionScope[]> = {
     'schedule.manage',
     'schedule.reschedule',
     'schedule.backup_activate',
+    'provider_quality.read',
+    'provider_quality.review',
+    'provider_quality.restrict',
+    'provider_quality.promote',
+    'academy.manage',
+    'academy.content.manage',
+    'academy.assessment.manage',
+    'academy.certifications.manage',
   ],
   customer_support_agent: [
     'crm.access',
@@ -194,6 +210,12 @@ const ROLE_DEFAULTS: Record<RoleTemplate, PermissionScope[]> = {
     'crm.access',
     'jobs.read',
     'quality.manage',
+    'provider_quality.read',
+    'provider_quality.review',
+    'provider_quality.restrict',
+    'provider_quality.promote',
+    'academy.manage',
+    'academy.certifications.manage',
     'cases.read',
     'cases.update',
     'tasks.read',
@@ -352,6 +374,8 @@ export function assertStaffPermission(ctx: StaffContext, permission: PermissionS
 export function staffHasPermission(ctx: StaffContext, permission: PermissionScope): boolean {
   if (ctx.isProtectedSuperAdmin) return true;
   if (ctx.permissions[permission] === true) return true;
+  if (permission.startsWith('provider_quality.') && ctx.permissions['quality.manage'] === true) return true;
+  if (permission.startsWith('academy.') && ctx.permissions['quality.manage'] === true) return true;
   if (permission === 'crm.access' && ctx.permissions['dashboard.read'] === true) return true;
   return false;
 }
