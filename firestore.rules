@@ -1421,6 +1421,68 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // --- PHASE 18 AI GOVERNANCE (server-write only) ---
+    match /ai_conversations/{conversationId} {
+      allow read: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid
+        || (isActiveStaff() && staffHasPermission('ai.prompts.read'))
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /ai_messages/{messageId} {
+      allow read: if isActiveStaff() && staffHasPermission('ai.prompts.read');
+      allow create, update, delete: if false;
+    }
+
+    match /ai_assistance_runs/{runId} {
+      allow read: if isActiveStaff() && staffHasPermission('ai.prompts.read');
+      allow create, update, delete: if false;
+    }
+
+    match /ai_recommendations/{recommendationId} {
+      allow read: if isActiveStaff() && staffHasPermission('ai.copilot.use');
+      allow create, update, delete: if false;
+    }
+
+    match /ai_moderation_events/{eventId} {
+      allow read: if isActiveStaff() && staffHasPermission('ai.moderation.review');
+      allow create, update, delete: if false;
+    }
+
+    match /ai_risk_events/{eventId} {
+      allow read: if isActiveStaff() && staffHasPermission('ai.risk.review');
+      allow create, update, delete: if false;
+    }
+
+    match /ai_feedback/{feedbackId} {
+      allow read: if isActiveStaff() && staffHasPermission('ai.feedback.read');
+      allow create, update, delete: if false;
+    }
+
+    match /ai_prompt_versions/{versionId} {
+      allow read: if isActiveStaff() && staffHasPermission('ai.prompts.read');
+      allow create, update, delete: if false;
+    }
+
+    match /ai_model_policies/{policyId} {
+      allow read: if isActiveStaff() && staffHasPermission('ai.prompts.read');
+      allow create, update, delete: if false;
+    }
+
+    match /ai_audit_events/{eventId} {
+      allow read: if isActiveStaff() && (
+        staffHasPermission('audit.read')
+        || staffHasPermission('ai.prompts.read')
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /pilot_readiness_checks/{checkId} {
+      allow read: if isActiveStaff() && staffHasPermission('pilot_readiness.read');
+      allow create, update, delete: if false;
+    }
+
     // --- JOB TASK LOGS (read-only for staff) ---
     match /job_task_logs/{logId} {
       allow read: if isActiveStaff();

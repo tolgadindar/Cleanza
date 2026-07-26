@@ -29,6 +29,8 @@ import 'crm_staff_management_screen.dart';
 import 'crm_market_locations_screen.dart';
 import 'crm_disputes_workspace_screen.dart';
 import 'crm_pricing_growth_screen.dart';
+import 'crm_ai_copilot_screen.dart';
+import 'crm_pilot_readiness_screen.dart';
 import 'crm_quality_control_screen.dart';
 import 'crm_schedule_screen.dart';
 import 'crm_supervisor_screen.dart';
@@ -347,6 +349,8 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     CrmSection.scheduling => CrmScheduleScreen(staff: widget.staff),
     CrmSection.staffManagement => CrmStaffManagementScreen(staff: widget.staff),
     CrmSection.marketLocations => CrmMarketLocationsScreen(staff: widget.staff),
+    CrmSection.aiCopilot => CrmAiCopilotScreen(staff: widget.staff),
+    CrmSection.pilotReadiness => CrmPilotReadinessScreen(staff: widget.staff),
     CrmSection.supervisor => CrmSupervisorScreen(staff: widget.staff),
     CrmSection.payments => const CrmPlaceholderSection(
       title: 'Ödemeler',

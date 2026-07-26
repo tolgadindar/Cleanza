@@ -374,6 +374,32 @@
         { "fieldPath": "referrerId", "order": "ASCENDING" },
         { "fieldPath": "code", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "ai_assistance_runs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "testRunId", "order": "ASCENDING" },
+        { "fieldPath": "environment", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "ai_moderation_events",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "testRunId", "order": "ASCENDING" },
+        { "fieldPath": "riskLevel", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "pilot_readiness_checks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "environment", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

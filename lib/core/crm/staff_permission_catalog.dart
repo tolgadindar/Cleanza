@@ -86,6 +86,18 @@ class StaffPermissionCatalog {
     'academy.content.manage',
     'academy.assessment.manage',
     'academy.certifications.manage',
+    'ai.customer_assistant.use',
+    'ai.provider_assistant.use',
+    'ai.copilot.use',
+    'ai.moderation.review',
+    'ai.risk.review',
+    'ai.prompts.read',
+    'ai.prompts.manage',
+    'ai.feedback.read',
+    'pilot_readiness.read',
+    'pilot_readiness.evaluate',
+    'pilot_launch.approve',
+    'pilot_monitoring.read',
   ];
 
   static const roleTemplates = <String>[
@@ -196,6 +208,18 @@ class StaffPermissionCatalog {
     'academy.content.manage': 'Akademi içerik yönetimi',
     'academy.assessment.manage': 'Akademi sınav yönetimi',
     'academy.certifications.manage': 'Sertifika yönetimi',
+    'ai.customer_assistant.use': 'Müşteri AI asistanı',
+    'ai.provider_assistant.use': 'Usta AI asistanı',
+    'ai.copilot.use': 'Agent AI Copilot',
+    'ai.moderation.review': 'AI moderasyon inceleme',
+    'ai.risk.review': 'AI risk inceleme',
+    'ai.prompts.read': 'AI prompt okuma',
+    'ai.prompts.manage': 'AI prompt yönetimi',
+    'ai.feedback.read': 'AI geri bildirim okuma',
+    'pilot_readiness.read': 'Pilot hazırlık görüntüleme',
+    'pilot_readiness.evaluate': 'Pilot hazırlık değerlendirme',
+    'pilot_launch.approve': 'Pilot lansman onayı',
+    'pilot_monitoring.read': 'Pilot izleme',
   };
 
   static Map<String, bool> emptyPermissions() {

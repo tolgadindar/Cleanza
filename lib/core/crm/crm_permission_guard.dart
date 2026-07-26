@@ -135,6 +135,21 @@ class CrmPermissionGuard {
       _has(staff, 'campaigns.manage') ||
       staff.isAdminRole;
 
+  static bool canUseAiCopilot(StaffModel staff) =>
+      _has(staff, 'ai.copilot.use') || staff.isAdminRole;
+
+  static bool canViewPilotReadiness(StaffModel staff) =>
+      _has(staff, 'pilot_readiness.read') || staff.isAdminRole;
+
+  static bool canEvaluatePilotReadiness(StaffModel staff) =>
+      _has(staff, 'pilot_readiness.evaluate') || staff.isAdminRole;
+
+  static bool canApprovePilotLaunch(StaffModel staff) =>
+      _has(staff, 'pilot_launch.approve') || staff.isProtectedSuperAdmin;
+
+  static bool canViewPilotMonitoring(StaffModel staff) =>
+      _has(staff, 'pilot_monitoring.read') || canViewPilotReadiness(staff);
+
   static bool canFollowUps(StaffModel staff) =>
       _has(staff, 'followups.read') ||
       _has(staff, 'followups.manage') ||
@@ -170,6 +185,8 @@ class CrmPermissionGuard {
       'qualityControl' => canQualityControl(staff),
       'scheduling' => canViewSchedule(staff),
       'marketLocations' => _has(staff, 'market_locations.read'),
+      'aiCopilot' => canUseAiCopilot(staff),
+      'pilotReadiness' => canViewPilotReadiness(staff),
       'staffManagement' => canManageStaff(staff),
       'supervisor' => canSupervise(staff),
       'taskQueue' => canAssignTasks(staff) || canViewJobs(staff),

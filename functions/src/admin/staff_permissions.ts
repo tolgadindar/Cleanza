@@ -91,6 +91,18 @@ export const PERMISSION_SCOPES = [
   'campaigns.approve',
   'referrals.read',
   'growth.analytics.read',
+  'ai.customer_assistant.use',
+  'ai.provider_assistant.use',
+  'ai.copilot.use',
+  'ai.moderation.review',
+  'ai.risk.review',
+  'ai.prompts.read',
+  'ai.prompts.manage',
+  'ai.feedback.read',
+  'pilot_readiness.read',
+  'pilot_readiness.evaluate',
+  'pilot_launch.approve',
+  'pilot_monitoring.read',
 ] as const;
 
 export type PermissionScope = (typeof PERMISSION_SCOPES)[number];
@@ -186,6 +198,15 @@ const ROLE_DEFAULTS: Record<RoleTemplate, PermissionScope[]> = {
     'campaigns.approve',
     'referrals.read',
     'growth.analytics.read',
+    'ai.copilot.use',
+    'ai.moderation.review',
+    'ai.risk.review',
+    'ai.prompts.read',
+    'ai.feedback.read',
+    'pilot_readiness.read',
+    'pilot_readiness.evaluate',
+    'pilot_launch.approve',
+    'pilot_monitoring.read',
   ],
   customer_support_agent: [
     'crm.access',
@@ -200,6 +221,8 @@ const ROLE_DEFAULTS: Record<RoleTemplate, PermissionScope[]> = {
     'tasks.complete',
     'followups.read',
     'followups.manage',
+    'ai.copilot.use',
+    'ai.feedback.read',
   ],
   provider_operations_agent: [
     'crm.access',
@@ -421,6 +444,9 @@ export function staffHasPermission(ctx: StaffContext, permission: PermissionScop
   if (permission.startsWith('pricing.') && ctx.permissions['pricing.manage'] === true) return true;
   if (['campaigns.read', 'campaigns.approve', 'referrals.read', 'growth.analytics.read'].includes(permission)
     && ctx.permissions['campaigns.manage'] === true) return true;
+  if (permission.startsWith('ai.') && ctx.permissions['ai.prompts.manage'] === true) return true;
+  if (permission.startsWith('pilot_') && ctx.permissions['pilot_launch.approve'] === true) return true;
+  if (permission === 'pilot_monitoring.read' && ctx.permissions['pilot_readiness.read'] === true) return true;
   if (['damage.review', 'correction.manage', 'refunds.review', 'refunds.approve', 'compensation.review', 'compensation.approve', 'release_hold.manage', 'critical_incidents.manage', 'warranty.manage'].includes(permission)
     && ctx.permissions['disputes.manage'] === true) return true;
   if (permission === 'crm.access' && ctx.permissions['dashboard.read'] === true) return true;

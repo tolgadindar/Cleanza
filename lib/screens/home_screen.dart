@@ -8,6 +8,7 @@ import '../models/address_model.dart';
 import '../screens/address_screen.dart';
 // Detay sayfası importu
 import '../features/job_create/job_intake_wizard_screen.dart';
+import 'customer/customer_ai_assistant_screen.dart';
 // Acil Usta Ekranı importu
 import 'emergency_screen.dart';
 import 'emergency_job_waiting_screen.dart';
@@ -322,6 +323,47 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             // --- BAŞLIK KISMI GÜNCELLENDİ (PROFİL FOTO EKLENDİ) ---
             _buildHeader(ref),
+
+            SizedBox(height: 12.h),
+            InkWell(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const CustomerAiAssistantScreen(),
+                  ),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceOlive,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppTheme.accentMustard.withOpacity(0.4),
+                  ),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.smart_toy_outlined,
+                      color: AppTheme.accentMustard,
+                    ),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Akıllı asistan ile hızlı talep taslağı oluşturun',
+                        style: TextStyle(
+                          color: AppTheme.textCream,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, color: AppTheme.secondaryGrey),
+                  ],
+                ),
+              ),
+            ),
 
             if (pendingPaymentCount > 0) ...[
               SizedBox(height: 16.h),

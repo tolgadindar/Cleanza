@@ -21,6 +21,7 @@ import '../widgets/provider/job_listing_card.dart';
 import '../widgets/provider/provider_empty_state_card.dart';
 import 'provider/provider_schedule_screen.dart';
 import 'provider/provider_academy_screen.dart';
+import 'provider/provider_ai_assistant_screen.dart';
 import '../widgets/provider/provider_permission_grid.dart';
 import '../core/auth/auth_session_service.dart';
 import '../core/routing/app_mode_navigation.dart';
@@ -189,6 +190,17 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Usta Asistanı',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ProviderAiAssistantScreen(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.smart_toy_outlined),
+          ),
           IconButton(
             tooltip: 'Cleanza Akademi',
             onPressed: () {
