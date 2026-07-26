@@ -21,6 +21,7 @@ import {
   ORG_ROLES,
   permissionsForRole,
 } from './organization_membership';
+import { assertMarketLocationAllowed } from '../admin/market_location_management';
 
 const db = () => adminFirestore();
 
@@ -139,6 +140,25 @@ export const createOrganization = onCall(async (request) => {
   const isTest =
     parseTruthy(user.isTestAccount) && parseTruthy(user.isSuperTestAccount);
   const testRunId = String(user.activeSuperTestRunId ?? '').trim() || null;
+
+  const serviceCity = String(request.data?.serviceCity ?? branchCity ?? '').trim();
+  const serviceDistrict = String(request.data?.serviceDistrict ?? branchDistrict ?? '').trim();
+  if (serviceCity && serviceDistrict) {
+    try {
+      await assertMarketLocationAllowed({
+        city: serviceCity,
+        district: serviceDistrict,
+        action: 'corporate_onboarding',
+        environment: isTest ? 'sandbox' : 'live',
+        testRunId: isTest ? testRunId ?? undefined : undefined,
+      });
+    } catch (error) {
+      const message = error instanceof Error
+        ? error.message
+        : 'Kurumsal hizmetler bu bölgede henüz aktif değil.';
+      throw new HttpsError('failed-precondition', message);
+    }
+  }
 
   const stableId = (prefix: string, suffix: string) => {
     const hash = createHash('sha256')

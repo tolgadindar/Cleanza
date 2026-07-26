@@ -14,7 +14,9 @@ export type JobCreateReasonCode =
   | 'super_test_run_mismatch'
   | 'super_test_run_missing'
   | 'super_test_actor_mismatch'
-  | 'legal_acceptance_required';
+  | 'legal_acceptance_required'
+  | 'market_location_denied'
+  | 'market_emergency_denied';
 
 export type JobCreateErrorDetails = {
   reasonCode: JobCreateReasonCode;

@@ -8,6 +8,7 @@ import { createIyzicoClient, initializeCheckoutForm } from './iyzico_client';
 import { assertMoneyEquation, isStrictIsolatedTest, minorToMoney, moneyToMinor } from './phase12_domain';
 import { resolveClientIp } from './payment_helpers';
 import { assertPrivateFinanceIsolation, isApprovedFinanceProfile } from './provider_finance_private';
+import { assertMarketLocationAllowed } from '../admin/market_location_management';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const Iyzipay = require('iyzipay');
@@ -74,6 +75,18 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
   assertPrivateFinanceIsolation(providerFinance.data() ?? {}, providerId, testRunId);
   if (!isApprovedFinanceProfile(providerFinance.data() ?? {})) {
     throw new HttpsError('failed-precondition', 'Ustanın vergi ve ödeme profili henüz onaylanmadı.');
+  }
+
+  const serviceCity = String(job.city ?? '').trim();
+  const serviceDistrict = String(job.district ?? '').trim();
+  if (serviceCity && serviceDistrict) {
+    await assertMarketLocationAllowed({
+      city: serviceCity,
+      district: serviceDistrict,
+      action: 'checkout_init',
+      environment: job.isTestData === true ? 'sandbox' : 'live',
+      testRunId: job.isTestData === true ? String(job.testRunId ?? '').trim() || undefined : undefined,
+    });
   }
 
   const providerMinor = moneyToMinor(readProviderAmountFromOffer(offer));

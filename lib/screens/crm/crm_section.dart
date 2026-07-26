@@ -11,6 +11,7 @@ enum CrmSection {
   expenseVouchers,
   disputes,
   staffManagement,
+  marketLocations,
   securityAudit,
   systemHealth,
 }
@@ -27,6 +28,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.expenseVouchers => 'Gider Pusulaları',
     CrmSection.disputes => 'Uyuşmazlıklar',
     CrmSection.staffManagement => 'Çalışanlar',
+    CrmSection.marketLocations => 'Lokasyon Yönetimi',
     CrmSection.securityAudit => 'Güvenlik ve Denetim',
     CrmSection.systemHealth => 'Sistem Sağlığı',
   };
@@ -42,6 +44,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.expenseVouchers => Icons.receipt_long_outlined,
     CrmSection.disputes => Icons.gavel_outlined,
     CrmSection.staffManagement => Icons.badge_outlined,
+    CrmSection.marketLocations => Icons.location_city_outlined,
     CrmSection.securityAudit => Icons.security_outlined,
     CrmSection.systemHealth => Icons.monitor_heart_outlined,
   };

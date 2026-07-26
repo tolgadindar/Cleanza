@@ -1,0 +1,367 @@
+import 'package:flutter/material.dart';
+
+import '../../core/crm/crm_permission_guard.dart';
+import '../../core/theme/app_theme.dart';
+import '../../models/staff_model.dart';
+import '../../services/market_location_service.dart';
+import 'widgets/crm_dashboard_widgets.dart';
+
+class CrmMarketLocationsScreen extends StatefulWidget {
+  const CrmMarketLocationsScreen({super.key, required this.staff});
+
+  final StaffModel staff;
+
+  @override
+  State<CrmMarketLocationsScreen> createState() =>
+      _CrmMarketLocationsScreenState();
+}
+
+class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
+  final _service = MarketLocationService();
+  static const _testRunId = 'AeZFpUZSoFhXpJxG0pWG';
+  bool _loading = true;
+  String? _error;
+  List<MarketCitySummary> _cities = const [];
+  MarketCitySummary? _selectedCity;
+  List<MarketDistrictSummary> _districts = const [];
+  IzmirPilotStatus? _pilot;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCities();
+  }
+
+  Future<void> _loadCities() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final cities = await _service.listCities(
+        environment: 'sandbox',
+        testRunId: _testRunId,
+      );
+      final pilot = await _service.getIzmirPilotStatus(
+        environment: 'sandbox',
+        testRunId: _testRunId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _cities = cities;
+        _pilot = pilot;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Pazar konumları yüklenemedi.';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _openCity(MarketCitySummary city) async {
+    setState(() {
+      _selectedCity = city;
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final detail = await _service.loadCityDetail(
+        city: city.city,
+        environment: 'sandbox',
+        testRunId: _testRunId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _districts = detail.districts;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Şehir detayı yüklenemedi.';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _toggleDistrict(
+    MarketDistrictSummary district, {
+    required bool enableCustomers,
+  }) async {
+    if (!CrmPermissionGuard.canManageLocations(widget.staff)) return;
+    final reason = await _promptReason(
+      enableCustomers
+          ? 'Bölge müşteri erişimi aç'
+          : 'Bölge müşteri erişimi kapat',
+    );
+    if (reason == null) return;
+    await _service.updateDistrictSettings(
+      city: district.city,
+      district: district.district,
+      reason: reason,
+      consumerOnboarding: enableCustomers,
+      corporateOnboarding: enableCustomers,
+      providerOnboarding: true,
+      normalJobs: enableCustomers,
+      emergencyJobs: enableCustomers,
+      marketState: enableCustomers ? 'customer_pilot' : 'provider_only',
+      environment: 'sandbox',
+      testRunId: _testRunId,
+    );
+    if (_selectedCity != null) {
+      await _openCity(_selectedCity!);
+    }
+    await _loadCities();
+  }
+
+  Future<String?> _promptReason(String title) async {
+    final ctrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surfaceOlive,
+        title: Text(title, style: const TextStyle(color: AppTheme.textCream)),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 2,
+          style: const TextStyle(color: AppTheme.textCream),
+          decoration: const InputDecoration(labelText: 'Gerekçe / not'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Onayla'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || ctrl.text.trim().length < 3) return null;
+    return ctrl.text.trim();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!CrmPermissionGuard.sectionAllowed(widget.staff, 'marketLocations')) {
+      return const Center(
+        child: CrmEmptyState(
+          message: 'Bu işlem için yetkiniz yok.',
+          icon: Icons.lock_outline,
+        ),
+      );
+    }
+    if (_loading && _cities.isEmpty) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppTheme.accentMustard),
+      );
+    }
+    if (_error != null && _cities.isEmpty) {
+      return Center(
+        child: CrmQueryErrorCard(
+          queryName: 'Lokasyon Yönetimi',
+          error: Exception(_error ?? 'unknown'),
+          onRetry: _loadCities,
+        ),
+      );
+    }
+    if (_selectedCity != null) {
+      return _buildCityDetail();
+    }
+    return _buildCityList();
+  }
+
+  Widget _buildCityList() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_pilot?.pilotReviewRequired == true)
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: CrmStatusChip(
+              label:
+                  _pilot!.pilotReviewMessage ??
+                  'PİLOT HEDEFİ TAMAMLANDI — YÖNETİCİ İNCELEMESİ GEREKİYOR',
+              color: Colors.orange,
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(
+            'İzmir pilotu: ${_pilot?.cleanJobsCompleted ?? 0} / ${_pilot?.targetCleanJobs ?? 20} temiz iş',
+            style: const TextStyle(
+              color: AppTheme.textCream,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.all(12),
+            itemCount: _cities.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final city = _cities[index];
+              return ListTile(
+                tileColor: AppTheme.surfaceOlive,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                title: Text(
+                  city.city,
+                  style: const TextStyle(color: AppTheme.textCream),
+                ),
+                subtitle: Text(
+                  'Durum: ${city.marketState} • Müşteri ilçe: ${city.enabledConsumerDistrictCount} • Kurumsal ilçe: ${city.enabledCorporateDistrictCount}',
+                  style: const TextStyle(
+                    color: AppTheme.secondaryGrey,
+                    fontSize: 12,
+                  ),
+                ),
+                trailing: const Icon(
+                  Icons.chevron_right,
+                  color: AppTheme.secondaryGrey,
+                ),
+                onTap: () => _openCity(city),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCityDetail() {
+    final city = _selectedCity!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              IconButton(
+                onPressed: () => setState(() => _selectedCity = null),
+                icon: const Icon(Icons.arrow_back, color: AppTheme.textCream),
+              ),
+              Expanded(
+                child: Text(
+                  '${city.city} — İlçe kontrolleri',
+                  style: const TextStyle(
+                    color: AppTheme.textCream,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_loading)
+          const Expanded(
+            child: Center(
+              child: CircularProgressIndicator(color: AppTheme.accentMustard),
+            ),
+          )
+        else
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.all(12),
+              itemCount: _districts.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final district = _districts[index];
+                final enabled =
+                    district.consumerOnboarding && district.corporateOnboarding;
+                return Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceOlive,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: enabled
+                          ? Colors.green.withValues(alpha: 0.35)
+                          : AppTheme.secondaryGrey.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        district.district,
+                        style: const TextStyle(
+                          color: AppTheme.textCream,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Müşteri: ${district.consumerOnboarding ? 'açık' : 'kapalı'} • Kurumsal: ${district.corporateOnboarding ? 'açık' : 'kapalı'} • Usta başvurusu: ${district.providerOnboarding ? 'açık' : 'kapalı'}',
+                        style: const TextStyle(
+                          color: AppTheme.secondaryGrey,
+                          fontSize: 12,
+                        ),
+                      ),
+                      if (district.lastChangeReason != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Son değişiklik: ${district.lastChangeReason}',
+                          style: const TextStyle(
+                            color: AppTheme.secondaryGrey,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          if (CrmPermissionGuard.canManageLocations(
+                            widget.staff,
+                          ))
+                            Semantics(
+                              label: 'market-district-enable',
+                              button: true,
+                              child: OutlinedButton(
+                                onPressed: enabled
+                                    ? null
+                                    : () => _toggleDistrict(
+                                        district,
+                                        enableCustomers: true,
+                                      ),
+                                child: const Text('Müşteri/Kurumsal aç'),
+                              ),
+                            ),
+                          if (CrmPermissionGuard.canManageLocations(
+                            widget.staff,
+                          ))
+                            Semantics(
+                              label: 'market-district-disable',
+                              button: true,
+                              child: OutlinedButton(
+                                onPressed: !enabled
+                                    ? null
+                                    : () => _toggleDistrict(
+                                        district,
+                                        enableCustomers: false,
+                                      ),
+                                child: const Text('Müşteri/Kurumsal kapat'),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}

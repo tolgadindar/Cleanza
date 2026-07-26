@@ -6,6 +6,7 @@ exports.checkCustomerServiceAvailabilityServer = checkCustomerServiceAvailabilit
 const provider_match_helpers_1 = require("./provider_match_helpers");
 const discovery_rules_1 = require("./discovery_rules");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const market_location_management_1 = require("../admin/market_location_management");
 exports.UNAVAILABLE_MESSAGE = 'Bu bölgede bu hizmet için henüz aktif ustamız bulunmamaktadır.';
 exports.DISCOVERY_UNAVAILABLE_MESSAGE = 'Bu bölgede keşif hizmeti verebilecek aktif ustamız bulunmamaktadır.';
 exports.MISSING_LOCATION_MESSAGE = 'Önce hizmet konumunuzu seçin.';
@@ -62,6 +63,26 @@ async function resolveServiceAvailability(input) {
             reasonCode: 'missing_location',
             message: exports.MISSING_LOCATION_MESSAGE,
         };
+    }
+    if (!input.skipMarketCheck) {
+        const market = await (0, market_location_management_1.resolveMarketEligibilityForAddress)({
+            city,
+            district,
+            action: 'normal_job',
+            environment: input.environment ?? 'live',
+            testRunId: input.testRunId,
+        });
+        if (!market.allowed) {
+            return {
+                available: false,
+                requiresDiscovery: false,
+                matchedProviderCount: 0,
+                matchedDiscoveryProviderCount: 0,
+                matchedProviderIds: [],
+                reasonCode: 'market_closed',
+                message: market.message,
+            };
+        }
     }
     const requiresDiscovery = (0, discovery_rules_1.requiresDiscoveryForJob)({
         categoryId,

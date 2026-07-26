@@ -45,6 +45,7 @@ const iyzico_client_1 = require("./iyzico_client");
 const phase12_domain_1 = require("./phase12_domain");
 const payment_helpers_1 = require("./payment_helpers");
 const provider_finance_private_1 = require("./provider_finance_private");
+const market_location_management_1 = require("../admin/market_location_management");
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const Iyzipay = require('iyzipay');
 const db = () => admin.firestore();
@@ -109,6 +110,17 @@ async function createIyzicoCheckoutSessionHandler(request) {
     (0, provider_finance_private_1.assertPrivateFinanceIsolation)(providerFinance.data() ?? {}, providerId, testRunId);
     if (!(0, provider_finance_private_1.isApprovedFinanceProfile)(providerFinance.data() ?? {})) {
         throw new https_1.HttpsError('failed-precondition', 'Ustanın vergi ve ödeme profili henüz onaylanmadı.');
+    }
+    const serviceCity = String(job.city ?? '').trim();
+    const serviceDistrict = String(job.district ?? '').trim();
+    if (serviceCity && serviceDistrict) {
+        await (0, market_location_management_1.assertMarketLocationAllowed)({
+            city: serviceCity,
+            district: serviceDistrict,
+            action: 'checkout_init',
+            environment: job.isTestData === true ? 'sandbox' : 'live',
+            testRunId: job.isTestData === true ? String(job.testRunId ?? '').trim() || undefined : undefined,
+        });
     }
     const providerMinor = (0, phase12_domain_1.moneyToMinor)((0, cleanza_pricing_1.readProviderAmountFromOffer)(offer));
     const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(providerMinor / 100, await (0, finance_config_1.readFinanceConfig)());

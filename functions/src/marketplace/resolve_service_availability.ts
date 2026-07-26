@@ -11,13 +11,15 @@ import {
 } from './provider_match_helpers';
 import { requiresDiscoveryForJob } from './discovery_rules';
 import { adminFirestore } from '../test_accounts/admin_sdk';
+import { resolveMarketEligibilityForAddress } from '../admin/market_location_management';
 
 export type AvailabilityReasonCode =
   | 'available'
   | 'no_provider'
   | 'no_discovery_provider'
   | 'missing_location'
-  | 'missing_category';
+  | 'missing_category'
+  | 'market_closed';
 
 export type ServiceAvailabilityResult = {
   available: boolean;
@@ -49,6 +51,9 @@ export type ResolveServiceAvailabilityInput = {
   serviceName?: string | null;
   categoryMetadata?: Record<string, unknown> | null;
   trace?: boolean;
+  environment?: 'sandbox' | 'live';
+  testRunId?: string;
+  skipMarketCheck?: boolean;
 };
 
 async function loadApprovedProviders(): Promise<ProviderUserDoc[]> {
@@ -111,6 +116,27 @@ export async function resolveServiceAvailability(
       reasonCode: 'missing_location',
       message: MISSING_LOCATION_MESSAGE,
     };
+  }
+
+  if (!input.skipMarketCheck) {
+    const market = await resolveMarketEligibilityForAddress({
+      city,
+      district,
+      action: 'normal_job',
+      environment: input.environment ?? 'live',
+      testRunId: input.testRunId,
+    });
+    if (!market.allowed) {
+      return {
+        available: false,
+        requiresDiscovery: false,
+        matchedProviderCount: 0,
+        matchedDiscoveryProviderCount: 0,
+        matchedProviderIds: [],
+        reasonCode: 'market_closed',
+        message: market.message,
+      };
+    }
   }
 
   const requiresDiscovery = requiresDiscoveryForJob({

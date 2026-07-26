@@ -65,8 +65,7 @@ class CrmPermissionGuard {
       'accounting' => canViewAccounting(staff),
       'payments' => canViewPayments(staff),
       'staffManagement' => canManageStaff(staff),
-      'settings' => false,
-      'locations' => _has(staff, 'market_locations.read'),
+      'marketLocations' => _has(staff, 'market_locations.read'),
       'securityAudit' => canViewAuditLogs(staff),
       _ => canViewJobs(staff),
     };

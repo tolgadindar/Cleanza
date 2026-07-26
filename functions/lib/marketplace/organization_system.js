@@ -10,6 +10,7 @@ const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
 const organization_membership_1 = require("./organization_membership");
+const market_location_management_1 = require("../admin/market_location_management");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const ORG_TYPES = new Set([
     'company',
@@ -94,6 +95,25 @@ exports.createOrganization = (0, https_1.onCall)(async (request) => {
         '').trim() || 'Yetkili Kullanıcı';
     const isTest = parseTruthy(user.isTestAccount) && parseTruthy(user.isSuperTestAccount);
     const testRunId = String(user.activeSuperTestRunId ?? '').trim() || null;
+    const serviceCity = String(request.data?.serviceCity ?? branchCity ?? '').trim();
+    const serviceDistrict = String(request.data?.serviceDistrict ?? branchDistrict ?? '').trim();
+    if (serviceCity && serviceDistrict) {
+        try {
+            await (0, market_location_management_1.assertMarketLocationAllowed)({
+                city: serviceCity,
+                district: serviceDistrict,
+                action: 'corporate_onboarding',
+                environment: isTest ? 'sandbox' : 'live',
+                testRunId: isTest ? testRunId ?? undefined : undefined,
+            });
+        }
+        catch (error) {
+            const message = error instanceof Error
+                ? error.message
+                : 'Kurumsal hizmetler bu bölgede henüz aktif değil.';
+            throw new https_1.HttpsError('failed-precondition', message);
+        }
+    }
     const stableId = (prefix, suffix) => {
         const hash = (0, node_crypto_1.createHash)('sha256')
             .update(`${uid}|${idempotencyKey}|${suffix}`, 'utf8')

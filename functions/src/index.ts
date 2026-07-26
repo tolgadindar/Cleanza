@@ -187,6 +187,13 @@ import {
   terminateStaffAccount,
   revokeStaffSessions,
 } from './admin/staff_management';
+import {
+  getAdminMarketLocations,
+  getAdminMarketLocationDetail,
+  updateMarketLocationSettings,
+  getMarketEligibility,
+  getIzmirPilotStatus,
+} from './admin/market_location_management';
 
 export {
   getAdminControlCenterSnapshot,
@@ -207,6 +214,11 @@ export {
   reactivateStaffAccount,
   terminateStaffAccount,
   revokeStaffSessions,
+  getAdminMarketLocations,
+  getAdminMarketLocationDetail,
+  updateMarketLocationSettings,
+  getMarketEligibility,
+  getIzmirPilotStatus,
   createIyzicoCheckoutSession,
   iyzicoPaymentCallback,
   retrieveIyzicoPaymentStatus,

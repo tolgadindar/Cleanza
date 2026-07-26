@@ -23,6 +23,7 @@ import 'crm_section_url_sync_stub.dart'
 import 'crm_debug_nav_stub.dart'
     if (dart.library.html) 'crm_debug_nav_web.dart';
 import 'crm_staff_management_screen.dart';
+import 'crm_market_locations_screen.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 
 class CrmShellScreen extends ConsumerWidget {
@@ -86,6 +87,10 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       'staffmanagement' ||
       'calisanlar' ||
       'çalışanlar' => CrmSection.staffManagement,
+      'marketlocations' ||
+      'market_locations' ||
+      'lokasyon' ||
+      'lokasyonlar' => CrmSection.marketLocations,
       'dashboard' => CrmSection.dashboard,
       _ => null,
     };
@@ -110,6 +115,10 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       'staff_management' ||
       'calisanlar' ||
       'çalışanlar' => CrmSection.staffManagement,
+      'marketlocations' ||
+      'market_locations' ||
+      'lokasyon' ||
+      'lokasyonlar' => CrmSection.marketLocations,
       'dashboard' => CrmSection.dashboard,
       _ => null,
     };
@@ -316,6 +325,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       subtitle: 'Açık uyuşmazlıklar ve kalite düzeltme süreçleri',
     ),
     CrmSection.staffManagement => CrmStaffManagementScreen(staff: widget.staff),
+    CrmSection.marketLocations => CrmMarketLocationsScreen(staff: widget.staff),
     CrmSection.securityAudit => const CrmPlaceholderSection(
       title: 'Güvenlik ve Denetim',
       subtitle: 'Değiştirilemez işlem ve konum erişim kayıtları',

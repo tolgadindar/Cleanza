@@ -43,6 +43,7 @@ const discovery_rules_1 = require("./discovery_rules");
 const job_create_errors_1 = require("./job_create_errors");
 const job_private_data_1 = require("./job_private_data");
 const resolve_service_availability_1 = require("./resolve_service_availability");
+const market_location_management_1 = require("../admin/market_location_management");
 const text_normalize_1 = require("./text_normalize");
 const INTAKE_FIELD_KEYS = new Set([
     'title',
@@ -345,6 +346,24 @@ async function handleCreateCustomerJobRequest(request) {
             ...ctx,
         });
     }
+    const isEmergency = input.isEmergency === true;
+    try {
+        await (0, market_location_management_1.assertMarketLocationAllowed)({
+            city,
+            district,
+            action: isEmergency ? 'emergency_job' : 'normal_job',
+            environment: isTestData ? 'sandbox' : 'live',
+            testRunId: isTestData ? (inputTestRunId || activeRunId || undefined) : undefined,
+        });
+    }
+    catch (error) {
+        const message = error instanceof Error ? error.message : resolve_service_availability_1.UNAVAILABLE_MESSAGE;
+        (0, job_create_errors_1.throwJobCreateError)('failed-precondition', {
+            reasonCode: isEmergency ? 'market_emergency_denied' : 'market_location_denied',
+            message,
+            ...ctx,
+        });
+    }
     const media = validateMedia(input.media);
     const availability = await (0, resolve_service_availability_1.resolveServiceAvailability)({
         city,
@@ -358,6 +377,9 @@ async function handleCreateCustomerJobRequest(request) {
             ? input.categoryMetadata
             : null,
         trace: true,
+        environment: isTestData ? 'sandbox' : 'live',
+        testRunId: isTestData ? (inputTestRunId || activeRunId || undefined) : undefined,
+        skipMarketCheck: true,
     });
     console.log('CUSTOMER_CREATE_DEBUG_MATCHED_PROVIDERS', {
         count: availability.matchedProviderIds.length,

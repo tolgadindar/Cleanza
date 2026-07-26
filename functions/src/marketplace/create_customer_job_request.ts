@@ -15,6 +15,7 @@ import {
   resolveServiceAvailability,
   UNAVAILABLE_MESSAGE,
 } from './resolve_service_availability';
+import { assertMarketLocationAllowed } from '../admin/market_location_management';
 import { hasText } from './text_normalize';
 
 const INTAKE_FIELD_KEYS = new Set([
@@ -336,6 +337,24 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
     });
   }
 
+  const isEmergency = input.isEmergency === true;
+  try {
+    await assertMarketLocationAllowed({
+      city,
+      district,
+      action: isEmergency ? 'emergency_job' : 'normal_job',
+      environment: isTestData ? 'sandbox' : 'live',
+      testRunId: isTestData ? (inputTestRunId || activeRunId || undefined) : undefined,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : UNAVAILABLE_MESSAGE;
+    throwJobCreateError('failed-precondition', {
+      reasonCode: isEmergency ? 'market_emergency_denied' : 'market_location_denied',
+      message,
+      ...ctx,
+    });
+  }
+
   const media = validateMedia(input.media);
   const availability = await resolveServiceAvailability({
     city,
@@ -350,6 +369,9 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
         ? (input.categoryMetadata as Record<string, unknown>)
         : null,
     trace: true,
+    environment: isTestData ? 'sandbox' : 'live',
+    testRunId: isTestData ? (inputTestRunId || activeRunId || undefined) : undefined,
+    skipMarketCheck: true,
   });
 
   console.log('CUSTOMER_CREATE_DEBUG_MATCHED_PROVIDERS', {
