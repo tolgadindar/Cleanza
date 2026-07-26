@@ -3,7 +3,7 @@ import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https
 import { callIyzico, createIyzicoClient } from './iyzico_client';
 import { assertIyzicoConfigured, IYZICO_API_KEY, IYZICO_SECRET_KEY, readIyzicoConfig } from './iyzico_config';
 import {
-  assertJobClosureForRelease,
+  assertJobClosureForReleaseWithHolds,
   assertProviderReleaseActor,
   PaymentVerificationError,
   validatePaymentRecordForJob,
@@ -86,7 +86,7 @@ export async function approveIyzicoProviderReleaseHandler(
   ]);
 
   try {
-    assertJobClosureForRelease(job, !deliverySnap.empty, !correctionSnap.empty);
+    await assertJobClosureForReleaseWithHolds(job, !deliverySnap.empty, !correctionSnap.empty, jobId, paymentId);
   } catch (error) {
     if (error instanceof PaymentVerificationError) {
       throw new HttpsError('failed-precondition', error.message);

@@ -114,6 +114,20 @@ exports.PERMISSION_SCOPES = [
     'academy.content.manage',
     'academy.assessment.manage',
     'academy.certifications.manage',
+    'disputes.read',
+    'disputes.triage',
+    'disputes.evidence.review',
+    'disputes.decide',
+    'disputes.reopen',
+    'warranty.manage',
+    'damage.review',
+    'correction.manage',
+    'refunds.review',
+    'refunds.approve',
+    'compensation.review',
+    'compensation.approve',
+    'release_hold.manage',
+    'critical_incidents.manage',
 ];
 exports.ROLE_TEMPLATES = [
     'super_admin',
@@ -235,6 +249,15 @@ const ROLE_DEFAULTS = {
     dispute_agent: [
         'crm.access',
         'disputes.manage',
+        'disputes.read',
+        'disputes.triage',
+        'disputes.evidence.review',
+        'disputes.decide',
+        'disputes.reopen',
+        'damage.review',
+        'correction.manage',
+        'refunds.review',
+        'release_hold.manage',
         'jobs.read',
         'audit.read',
         'cases.read',
@@ -397,6 +420,11 @@ function staffHasPermission(ctx, permission) {
     if (permission.startsWith('provider_quality.') && ctx.permissions['quality.manage'] === true)
         return true;
     if (permission.startsWith('academy.') && ctx.permissions['quality.manage'] === true)
+        return true;
+    if (permission.startsWith('disputes.') && ctx.permissions['disputes.manage'] === true)
+        return true;
+    if (['damage.review', 'correction.manage', 'refunds.review', 'refunds.approve', 'compensation.review', 'compensation.approve', 'release_hold.manage', 'critical_incidents.manage', 'warranty.manage'].includes(permission)
+        && ctx.permissions['disputes.manage'] === true)
         return true;
     if (permission === 'crm.access' && ctx.permissions['dashboard.read'] === true)
         return true;

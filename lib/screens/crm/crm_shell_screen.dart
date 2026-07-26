@@ -27,6 +27,7 @@ import 'crm_debug_nav_stub.dart'
     if (dart.library.html) 'crm_debug_nav_web.dart';
 import 'crm_staff_management_screen.dart';
 import 'crm_market_locations_screen.dart';
+import 'crm_disputes_workspace_screen.dart';
 import 'crm_quality_control_screen.dart';
 import 'crm_schedule_screen.dart';
 import 'crm_supervisor_screen.dart';
@@ -339,12 +340,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       staff: widget.staff,
       view: 'today',
     ),
-    CrmSection.disputes => CrmCasesScreen(
-      staff: widget.staff,
-      caseTypeFilter: 'dispute',
-      queue: 'disputes',
-      title: 'Uyuşmazlıklar',
-    ),
+    CrmSection.disputes => CrmDisputesWorkspaceScreen(staff: widget.staff),
     CrmSection.qualityControl => CrmQualityControlScreen(staff: widget.staff),
     CrmSection.scheduling => CrmScheduleScreen(staff: widget.staff),
     CrmSection.staffManagement => CrmStaffManagementScreen(staff: widget.staff),

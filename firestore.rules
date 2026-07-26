@@ -1270,6 +1270,90 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Phase 16 — warranty, damage, dispute (server-write-only).
+    match /job_warranties/{jobId} {
+      allow read: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid
+        || resource.data.providerId == request.auth.uid
+        || (isActiveStaff() && staffHasPermission('disputes.read'))
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /warranty_claims/{claimId} {
+      allow read: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid
+        || resource.data.providerId == request.auth.uid
+        || (isActiveStaff() && staffHasPermission('disputes.read'))
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /damage_reports/{reportId} {
+      allow read: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid
+        || resource.data.providerId == request.auth.uid
+        || resource.data.reporterId == request.auth.uid
+        || (isActiveStaff() && staffHasPermission('damage.review'))
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /dispute_cases/{disputeId} {
+      allow read: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid
+        || resource.data.providerId == request.auth.uid
+        || (isActiveStaff() && staffHasPermission('disputes.read'))
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /dispute_evidence/{evidenceId} {
+      allow read: if isSignedIn() && (
+        (isActiveStaff() && staffHasPermission('disputes.evidence.review'))
+        || resource.data.uploaderId == request.auth.uid
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /dispute_decisions/{decisionId} {
+      allow read: if isActiveStaff() && staffHasPermission('disputes.read');
+      allow create, update, delete: if false;
+    }
+
+    match /resolution_actions/{actionId} {
+      allow read: if isActiveStaff() && staffHasPermission('disputes.read');
+      allow create, update, delete: if false;
+    }
+
+    match /compensation_records/{recordId} {
+      allow read: if isActiveStaff() && (
+        staffHasPermission('refunds.review')
+        || staffHasPermission('compensation.review')
+        || staffHasPermission('payments.read_masked')
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /correction_jobs/{correctionJobId} {
+      allow read: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid
+        || resource.data.providerId == request.auth.uid
+        || (isActiveStaff() && staffHasPermission('correction.manage'))
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /provider_release_holds/{holdId} {
+      allow read: if isActiveStaff() && staffHasPermission('release_hold.manage');
+      allow create, update, delete: if false;
+    }
+
+    match /incident_audit_events/{eventId} {
+      allow read: if isActiveStaff() && staffHasPermission('audit.read');
+      allow create, update, delete: if false;
+    }
+
     // --- JOB TASK LOGS (read-only for staff) ---
     match /job_task_logs/{logId} {
       allow read: if isActiveStaff();

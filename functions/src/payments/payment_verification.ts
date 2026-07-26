@@ -73,6 +73,21 @@ export function assertJobClosureForRelease(
   }
 }
 
+export async function assertJobClosureForReleaseWithHolds(
+  job: Record<string, unknown>,
+  deliveryExists: boolean,
+  hasOpenCorrections: boolean,
+  jobId: string,
+  paymentId?: string,
+): Promise<void> {
+  assertJobClosureForRelease(job, deliveryExists, hasOpenCorrections);
+  const { getActiveReleaseHolds } = await import('../marketplace/dispute_release_holds');
+  const holds = await getActiveReleaseHolds(jobId, paymentId);
+  if (holds.length > 0) {
+    throw new PaymentVerificationError('RELEASE_HOLD_ACTIVE', 'Ödeme serbest bırakma beklemesi aktif.');
+  }
+}
+
 export function assertProviderReleaseActor(
   job: Record<string, unknown>,
   payment: Record<string, unknown>,

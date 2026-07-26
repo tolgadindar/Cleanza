@@ -96,7 +96,28 @@ class CrmPermissionGuard {
       _has(staff, 'academy.manage') || staff.isAdminRole;
 
   static bool canDisputes(StaffModel staff) =>
-      _has(staff, 'disputes.manage') || staff.isAdminRole;
+      _has(staff, 'disputes.manage') ||
+      canDisputesRead(staff) ||
+      staff.isAdminRole;
+
+  static bool canDisputesRead(StaffModel staff) =>
+      _has(staff, 'disputes.read') ||
+      _has(staff, 'disputes.manage') ||
+      staff.isAdminRole;
+
+  static bool canDisputesTriage(StaffModel staff) =>
+      _has(staff, 'disputes.triage') ||
+      _has(staff, 'disputes.manage') ||
+      staff.isAdminRole;
+
+  static bool canDisputesDecide(StaffModel staff) =>
+      _has(staff, 'disputes.decide') || staff.isAdminRole;
+
+  static bool canReleaseHoldManage(StaffModel staff) =>
+      _has(staff, 'release_hold.manage') || staff.isAdminRole;
+
+  static bool canRefundApprove(StaffModel staff) =>
+      _has(staff, 'refunds.approve') || staff.isAdminRole;
 
   static bool canFollowUps(StaffModel staff) =>
       _has(staff, 'followups.read') ||

@@ -109,7 +109,7 @@ async function approveIyzicoProviderReleaseHandler(request) {
         db().collection('jobCorrections').where('jobId', '==', jobId).where('status', 'in', ['open', 'resubmitted', 'in_progress']).limit(1).get(),
     ]);
     try {
-        (0, payment_verification_1.assertJobClosureForRelease)(job, !deliverySnap.empty, !correctionSnap.empty);
+        await (0, payment_verification_1.assertJobClosureForReleaseWithHolds)(job, !deliverySnap.empty, !correctionSnap.empty, jobId, paymentId);
     }
     catch (error) {
         if (error instanceof payment_verification_1.PaymentVerificationError) {

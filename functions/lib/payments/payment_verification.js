@@ -36,6 +36,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.verifyIyzicoPaymentForJob = exports.PaymentVerificationError = exports.RELEASE_BLOCKED_PAYMENT_STATES = exports.DISPLAY_ELIGIBLE_PAYMENT_STATES = exports.RELEASE_ELIGIBLE_PAYMENT_STATES = exports.PAYMENT_PROVIDER_IYZICO = void 0;
 exports.jobOtpConfirmed = jobOtpConfirmed;
 exports.assertJobClosureForRelease = assertJobClosureForRelease;
+exports.assertJobClosureForReleaseWithHolds = assertJobClosureForReleaseWithHolds;
 exports.assertProviderReleaseActor = assertProviderReleaseActor;
 exports.validatePaymentRecordForJob = validatePaymentRecordForJob;
 exports.verifyIyzicoPaymentForJobHandler = verifyIyzicoPaymentForJobHandler;
@@ -97,6 +98,14 @@ function assertJobClosureForRelease(job, deliveryExists, hasOpenCorrections) {
     }
     if (readString(job.paymentStage) === 'dispute') {
         throw new PaymentVerificationError('JOB_IN_DISPUTE', 'İtiraz açıkken ödeme bırakılamaz.');
+    }
+}
+async function assertJobClosureForReleaseWithHolds(job, deliveryExists, hasOpenCorrections, jobId, paymentId) {
+    assertJobClosureForRelease(job, deliveryExists, hasOpenCorrections);
+    const { getActiveReleaseHolds } = await Promise.resolve().then(() => __importStar(require('../marketplace/dispute_release_holds')));
+    const holds = await getActiveReleaseHolds(jobId, paymentId);
+    if (holds.length > 0) {
+        throw new PaymentVerificationError('RELEASE_HOLD_ACTIVE', 'Ödeme serbest bırakma beklemesi aktif.');
     }
 }
 function assertProviderReleaseActor(job, payment, actorUid) {
