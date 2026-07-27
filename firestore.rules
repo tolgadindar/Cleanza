@@ -2088,5 +2088,13 @@ service cloud.firestore {
       );
       allow create, update, delete: if false;
     }
+
+    // Web P2 Step 3 — server-only abuse protection (Functions admin SDK).
+    match /abuse_rate_limits/{docId} {
+      allow read, write: if false;
+    }
+    match /abuse_audit_events/{docId} {
+      allow read, write: if false;
+    }
   }
 }

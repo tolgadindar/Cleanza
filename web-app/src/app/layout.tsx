@@ -23,14 +23,14 @@ export const metadata: Metadata = {
     address: false,
     telephone: false,
   },
-  metadataBase: new URL("https://cleanza.com"),
+  metadataBase: new URL("https://cleanza.com.tr"),
   alternates: {
     canonical: "/",
   },
   openGraph: {
     title: "Cleanza - Hizmet Platformu | Usta Bul, Teklif Al",
     description: "Temizlik, tadilat, tesisat ve daha fazlası için dakikalar içinde usta bul. Güvenli ödeme, 7/24 destek.",
-    url: "https://cleanza.com",
+    url: "https://cleanza.com.tr",
     siteName: "Cleanza",
     locale: "tr_TR",
     type: "website",
@@ -84,8 +84,8 @@ export default function RootLayout({
               "@context": "https://schema.org",
               "@type": "Organization",
               name: "Cleanza",
-              url: "https://cleanza.com",
-              logo: "https://cleanza.com/logo.png",
+              url: "https://cleanza.com.tr",
+              logo: "https://cleanza.com.tr/logo.png",
               description: "Bağımsız hizmet sağlayıcılarla müşterileri buluşturan güvenilir platform",
               contactPoint: {
                 "@type": "ContactPoint",

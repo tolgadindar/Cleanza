@@ -1,72 +1,74 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import { LegalPage, legalPageMetadata } from "@/components/LegalPage";
 
-export default function GizlilikSozlesmesi() {
-    return (
-        <div className="min-h-screen bg-[#07090d] text-white selection:bg-cyan-500/30">
-            <header className="mx-auto max-w-4xl px-6 pt-20 pb-10">
-                <Link href="/" className="mb-8 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors">
-                    ← Ana Sayfaya Dön
-                </Link>
-                <h1 className="text-4xl font-bold tracking-tight sm:text-5xl bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">
-                    Gizlilik Sözleşmesi
-                </h1>
-            </header>
+export const metadata: Metadata = legalPageMetadata({
+  title: "Gizlilik",
+  description: "Gizlilik ve KVKK bilgilendirmesi.",
+  path: "/gizlilik",
+});
 
-            <main className="mx-auto max-w-4xl px-6 pb-20">
-                <div className="prose prose-invert prose-slate max-w-none space-y-8 text-slate-300 leading-relaxed">
-                    <section className="backdrop-card rounded-3xl border border-white/10 bg-white/5 p-8 sm:p-10">
-                        <h2 className="text-2xl font-semibold text-white mb-4">1. Giriş</h2>
-                        <p>
-                            İşbu Gizlilik Sözleşmesi, Cleanza platformunun ("Platform") kullanıcılarının ("Kullanıcı") kişisel verilerinin toplanması, kullanımı ve korunmasına ilişkin esasları belirler. Cleanza, kullanıcı gizliliğine azami önem verir ve 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) ile uyumludur.
-                        </p>
-                    </section>
+export default function GizlilikPage() {
+  return (
+    <LegalPage
+      title="Gizlilik Sözleşmesi"
+      description="Kişisel verilerinizin toplanması, kullanımı ve korunmasına ilişkin bilgilendirme."
+      breadcrumbLabel="Gizlilik"
+    >
+      <section className="backdrop-card rounded-3xl p-6 sm:p-8">
+        <h2 className="text-xl font-semibold text-white">1. Giriş</h2>
+        <p className="mt-3 text-white/85">
+          İşbu metin, Cleanza platformunun kullanıcılarının kişisel verilerinin toplanması, kullanımı ve
+          korunmasına ilişkin esasları açıklar. Cleanza, 6698 sayılı Kişisel Verilerin Korunması Kanunu
+          (KVKK) kapsamında veri güvenliğine önem verir.
+        </p>
+      </section>
 
-                    <section>
-                        <h2 className="text-2xl font-semibold text-white mb-4">2. Toplanan Veriler</h2>
-                        <p>Platformumuzu kullandığınızda aşağıdaki veriler toplanabilir:</p>
-                        <ul className="list-disc pl-5 mt-4 space-y-2">
-                            <li>Kimlik Bilgileri (Ad, soyad)</li>
-                            <li>İletişim Bilgileri (E-posta adresi, telefon numarası)</li>
-                            <li>Konum Verileri (Hizmet talebi için gerekli adres bilgisi)</li>
-                            <li>İşlem Bilgileri (Hizmet talepleri, teklifler, ödeme geçmişi)</li>
-                            <li>Teknik Veriler (IP adresi, cihaz bilgileri, kullanım istatistikleri)</li>
-                        </ul>
-                    </section>
+      <section>
+        <h2 className="text-xl font-semibold text-white">2. Toplanan veriler</h2>
+        <ul className="mt-3 list-disc space-y-2 pl-5 text-white/85">
+          <li>Kimlik bilgileri (ad, soyad)</li>
+          <li>İletişim bilgileri (e-posta, telefon)</li>
+          <li>Konum ve adres bilgileri (hizmet talebi için)</li>
+          <li>İşlem bilgileri (talepler, teklifler, ödeme kayıtları)</li>
+          <li>Teknik veriler (IP, cihaz, oturum günlükleri)</li>
+        </ul>
+      </section>
 
-                    <section>
-                        <h2 className="text-2xl font-semibold text-white mb-4">3. Verilerin Kullanım Amacı</h2>
-                        <p>Toplanan veriler aşağıdaki amaçlarla kullanılır:</p>
-                        <ul className="list-disc pl-5 mt-4 space-y-2">
-                            <li>Hizmet taleplerinin ulaştırılması ve teklif sürecinin yönetilmesi</li>
-                            <li>Ödeme işlemlerinin güvenli bir şekilde gerçekleştirilmesi</li>
-                            <li>Kullanıcı desteği sağlanması ve teknik sorunların giderilmesi</li>
-                            <li>Yasal yükümlülüklerin yerine getirilmesi</li>
-                            <li>Platformun geliştirilmesi ve kişiselleştirilmiş deneyim sunulması</li>
-                        </ul>
-                    </section>
+      <section>
+        <h2 className="text-xl font-semibold text-white">3. Kullanım amaçları</h2>
+        <ul className="mt-3 list-disc space-y-2 pl-5 text-white/85">
+          <li>Hizmet taleplerinin yönetimi ve eşleştirme</li>
+          <li>Ödeme işlemlerinin güvenli şekilde yürütülmesi</li>
+          <li>Destek ve teknik sorun giderme</li>
+          <li>Yasal yükümlülüklerin yerine getirilmesi</li>
+          <li>Platform güvenliği ve kötüye kullanım önleme</li>
+        </ul>
+      </section>
 
-                    <section>
-                        <h2 className="text-2xl font-semibold text-white mb-4">4. Veri Paylaşımı</h2>
-                        <p>
-                            Kişisel verileriniz, yalnızca hizmetin ifası için gerekli olan durumlarda (örneğin; teklifi kabul edilen hizmet sağlayıcı ile iletişim bilgilerinin paylaşılması) veya yasal zorunluluklar çerçevesinde yetkili mercilerle paylaşılır. Ödeme bilgileri, doğrudan <strong>iyzico</strong> güvenli ödeme altyapısı üzerinden işlenir; Cleanza tam kart bilgilerini saklamaz.
-                        </p>
-                    </section>
+      <section>
+        <h2 className="text-xl font-semibold text-white">4. Veri paylaşımı</h2>
+        <p className="mt-3 text-white/85">
+          Verileriniz yalnızca hizmetin ifası için gerekli olduğunda (örneğin kabul edilen teklif sonrası
+          iletişim) veya yasal zorunluluk halinde paylaşılır. Ödeme bilgileri güvenli ödeme altyapısı
+          üzerinden işlenir; tam kart bilgileri Cleanza tarafından saklanmaz.
+        </p>
+      </section>
 
-                    <section>
-                        <h2 className="text-2xl font-semibold text-white mb-4">5. Veri Güvenliği</h2>
-                        <p>
-                            Verileriniz, yetkisiz erişimi engellemek amacıyla endüstri standartlarında güvenlik önlemleri ve şifreleme yöntemleri ile korunmaktadır.
-                        </p>
-                    </section>
+      <section>
+        <h2 className="text-xl font-semibold text-white">5. Çerezler</h2>
+        <p className="mt-3 text-white/85">
+          Kamu web sitesinde üçüncü taraf analitik veya pazarlama çerezi aktif değildir. Uygulama oturumu
+          için gerekli teknik çerezler kullanılabilir. Pazarlama çerezleri için önceden onay alınmaz.
+        </p>
+      </section>
 
-                    <section>
-                        <h2 className="text-2xl font-semibold text-white mb-4">6. Kullanıcı Hakları</h2>
-                        <p>
-                            Kullanıcılar, KVKK kapsamında verilerine erişme, düzeltme talep etme, silme ve işlenmesine itiraz etme haklarına sahiptir. Bu talepleriniz için bize destek kanallarımız üzerinden ulaşabilirsiniz.
-                        </p>
-                    </section>
-                </div>
-            </main>
-        </div>
-    );
+      <section>
+        <h2 className="text-xl font-semibold text-white">6. Haklarınız</h2>
+        <p className="mt-3 text-white/85">
+          KVKK kapsamında erişim, düzeltme, silme ve itiraz haklarınızı destek e-posta kanallarımız
+          üzerinden kullanabilirsiniz.
+        </p>
+      </section>
+    </LegalPage>
+  );
 }

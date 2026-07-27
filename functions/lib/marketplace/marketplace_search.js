@@ -7,6 +7,8 @@ exports.searchMarketplaceProvidersHandler = searchMarketplaceProvidersHandler;
  */
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
+const app_check_policy_1 = require("../security/app_check_policy");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const PAGE_SIZE = 20;
@@ -65,8 +67,15 @@ function sanitizeCategoryResult(categoryId, title) {
     return { categoryId, title, resultType: 'category' };
 }
 async function searchMarketplaceProvidersHandler(request) {
-    if (!(0, phone_verification_core_1.text)(request.auth?.uid))
+    (0, app_check_policy_1.observeAppCheckToken)(request, 'searchMarketplaceProviders');
+    const uid = (0, phone_verification_core_1.text)(request.auth?.uid);
+    if (!uid)
         throw new https_1.HttpsError('unauthenticated', 'Giriş gerekli.');
+    await (0, abuse_rate_limit_1.assertUserRateLimit)({
+        subjectId: uid,
+        action: 'searchMarketplaceProviders',
+        ...abuse_rate_limit_1.RATE_LIMITS.searchMarketplaceProviders,
+    });
     const query = (0, phone_verification_core_1.text)(request.data?.query);
     const city = (0, phone_verification_core_1.text)(request.data?.city);
     const district = (0, phone_verification_core_1.text)(request.data?.district);

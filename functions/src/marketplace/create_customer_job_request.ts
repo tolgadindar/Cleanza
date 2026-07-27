@@ -23,6 +23,8 @@ import {
   loadTrustedPhoneState,
 } from '../identity/phone_verification_core';
 import { claimVerifiedPhoneIdentity } from '../identity/phone_identity_registry';
+import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
+import { observeAppCheckToken } from '../security/app_check_policy';
 
 const INTAKE_FIELD_KEYS = new Set([
   'title',
@@ -170,6 +172,7 @@ function validateMedia(media: unknown): Array<Record<string, unknown>> {
 }
 
 export async function handleCreateCustomerJobRequest(request: CallableRequest) {
+  observeAppCheckToken(request, 'createCustomerJobRequest');
   const input = (request.data ?? {}) as Record<string, unknown>;
   const ctx = jobCreateContext(input);
 
@@ -190,6 +193,12 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
   }
 
   const uid = request.auth.uid;
+
+  await assertUserRateLimit({
+    subjectId: uid,
+    action: 'createCustomerJobRequest',
+    ...RATE_LIMITS.createCustomerJobRequest,
+  });
 
   console.log('CUSTOMER_CREATE_DEBUG_USER', {
     uid,

@@ -8,6 +8,7 @@ import { assertEnvironmentIsolation } from '../admin/admin_control_center';
 import { assertStaffPermission, loadStaffContext } from '../admin/staff_permissions';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { recordProviderTrustEventInternal, recalculateProviderTrustInternal } from './provider_trust_system';
+import { observeAppCheckToken } from '../security/app_check_policy';
 
 type Json = Record<string, unknown>;
 type Environment = 'sandbox' | 'live';
@@ -565,6 +566,7 @@ function mergeCatalogCourseState(
 }
 
 export async function getProviderAcademyStatusHandler(request: CallableRequest) {
+  observeAppCheckToken(request, 'getProviderAcademyStatus');
   const uid = text(request.auth?.uid);
   if (!uid) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
   const providerId = text(request.data?.providerId) || uid;

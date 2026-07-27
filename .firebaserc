@@ -5,14 +5,14 @@
   "targets": {
     "cleanza-d4662": {
       "hosting": {
-        "admin": [
-          "cleanza-d4662"
+        "landing": [
+          "cleanza-landing"
         ],
         "app": [
           "cleanza-app-35ca2"
         ],
-        "landing": [
-          "cleanza-landing"
+        "admin": [
+          "cleanza-d4662"
         ]
       }
     }

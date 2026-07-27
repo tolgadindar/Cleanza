@@ -3,6 +3,8 @@
  */
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { adminFirestore } from '../test_accounts/admin_sdk';
+import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
+import { observeAppCheckToken } from '../security/app_check_policy';
 import { text } from '../identity/phone_verification_core';
 
 const db = () => adminFirestore();
@@ -62,7 +64,15 @@ function sanitizeCategoryResult(categoryId: string, title: string) {
 }
 
 export async function searchMarketplaceProvidersHandler(request: CallableRequest) {
-  if (!text(request.auth?.uid)) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
+  observeAppCheckToken(request, 'searchMarketplaceProviders');
+  const uid = text(request.auth?.uid);
+  if (!uid) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
+
+  await assertUserRateLimit({
+    subjectId: uid,
+    action: 'searchMarketplaceProviders',
+    ...RATE_LIMITS.searchMarketplaceProviders,
+  });
 
   const query = text(request.data?.query);
   const city = text(request.data?.city);

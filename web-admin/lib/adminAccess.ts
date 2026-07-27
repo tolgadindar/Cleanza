@@ -144,8 +144,9 @@ export function canRunAdminDashboardQueries(access: AdminAccessState): boolean {
   return access.status === 'authorized' && Boolean(access.uid);
 }
 
-export function canShowTestToolsNav(access: AdminAccessState): boolean {
-  return canRunAdminDashboardQueries(access) && access.canUseTestTools;
+export function canShowTestToolsNav(_access: AdminAccessState): boolean {
+  // Web P2: legacy web-admin test tools retired; Flutter CRM is canonical.
+  return false;
 }
 
 export function logDashboardQuerySkipped(queryKey: unknown) {

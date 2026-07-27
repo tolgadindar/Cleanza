@@ -13,6 +13,8 @@ const crypto_1 = require("crypto");
 const firestore_1 = require("firebase-admin/firestore");
 const https_1 = require("firebase-functions/v2/https");
 const ai_core_1 = require("../ai/ai_core");
+const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
+const app_check_policy_1 = require("../security/app_check_policy");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 function text(value) {
@@ -158,9 +160,15 @@ async function writeUrgentWorkflow(params) {
     });
 }
 async function sendPlatformMessageHandler(request) {
+    (0, app_check_policy_1.observeAppCheckToken)(request, 'sendPlatformMessage');
     const senderId = text(request.auth?.uid);
     if (!senderId)
         throw new https_1.HttpsError('unauthenticated', 'Giriş yapmanız gerekiyor.');
+    await (0, abuse_rate_limit_1.assertUserRateLimit)({
+        subjectId: senderId,
+        action: 'sendPlatformMessage',
+        ...abuse_rate_limit_1.RATE_LIMITS.sendPlatformMessage,
+    });
     const receiverId = text(request.data?.receiverId);
     const rawText = text(request.data?.text);
     const jobId = text(request.data?.jobId) || null;
@@ -282,9 +290,15 @@ async function isBlocked(senderId, receiverId) {
         (blockedBy === senderId && blockedUser === receiverId));
 }
 async function reportPlatformMessageHandler(request) {
+    (0, app_check_policy_1.observeAppCheckToken)(request, 'reportPlatformMessage');
     const reporterId = text(request.auth?.uid);
     if (!reporterId)
         throw new https_1.HttpsError('unauthenticated', 'Giriş yapmanız gerekiyor.');
+    await (0, abuse_rate_limit_1.assertUserRateLimit)({
+        subjectId: reporterId,
+        action: 'reportPlatformMessage',
+        ...abuse_rate_limit_1.RATE_LIMITS.reportPlatformMessage,
+    });
     const messageId = text(request.data?.messageId);
     const reason = text(request.data?.reason) || 'unspecified';
     const severity = text(request.data?.severity) || 'medium';
@@ -334,9 +348,15 @@ async function reportPlatformMessageHandler(request) {
     return { ok: true, reportId: reportRef.id };
 }
 async function blockPlatformParticipantHandler(request) {
+    (0, app_check_policy_1.observeAppCheckToken)(request, 'blockPlatformParticipant');
     const blockerId = text(request.auth?.uid);
     if (!blockerId)
         throw new https_1.HttpsError('unauthenticated', 'Giriş yapmanız gerekiyor.');
+    await (0, abuse_rate_limit_1.assertUserRateLimit)({
+        subjectId: blockerId,
+        action: 'blockPlatformParticipant',
+        ...abuse_rate_limit_1.RATE_LIMITS.blockPlatformParticipant,
+    });
     const blockedUserId = text(request.data?.blockedUserId);
     if (!blockedUserId)
         throw new https_1.HttpsError('invalid-argument', 'Engellenecek kullanıcı gerekli.');
@@ -354,6 +374,7 @@ async function blockPlatformParticipantHandler(request) {
     return { ok: true, chatId };
 }
 async function getPlatformUnreadCountHandler(request) {
+    (0, app_check_policy_1.observeAppCheckToken)(request, 'getPlatformUnreadCount');
     const uid = text(request.auth?.uid);
     if (!uid)
         throw new https_1.HttpsError('unauthenticated', 'Giriş yapmanız gerekiyor.');
@@ -370,6 +391,7 @@ async function getPlatformUnreadCountHandler(request) {
     return { ok: true, totalUnread: snap.size, byChat };
 }
 async function markPlatformMessagesReadHandler(request) {
+    (0, app_check_policy_1.observeAppCheckToken)(request, 'markPlatformMessagesRead');
     const readerId = text(request.auth?.uid);
     if (!readerId)
         throw new https_1.HttpsError('unauthenticated', 'Giriş yapmanız gerekiyor.');

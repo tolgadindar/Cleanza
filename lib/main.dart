@@ -15,8 +15,6 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'core/auth/phone_auth_service.dart';
 import 'core/error/error_handler.dart';
 import 'core/firebase/app_check_bootstrap.dart';
-import 'core/firebase/app_check_debug_stub.dart'
-    if (dart.library.js_interop) 'core/firebase/app_check_debug_web.dart';
 import 'core/firebase/firestore_bootstrap.dart';
 import 'core/locality/locality_service.dart';
 import 'core/routing/app_routes.dart';
@@ -53,12 +51,15 @@ void main() async {
     await dotenv.load(fileName: ".env.dev");
   }
 
-  if (kIsWeb && kDebugMode) {
-    enableLocalWebAppCheckDebugToken();
-  }
-
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  await configureFirebaseAppCheck();
+  try {
+    await configureFirebaseAppCheck();
+  } on AppCheckConfigurationException catch (e) {
+    if (kReleaseMode) {
+      Error.throwWithStackTrace(e, StackTrace.current);
+    }
+    debugPrint('[AppCheck] configuration skipped in non-release: $e');
+  }
   await LocalityService.ensureLoaded();
   print(
     '[main] Firebase initialized projectId=${Firebase.app().options.projectId}',

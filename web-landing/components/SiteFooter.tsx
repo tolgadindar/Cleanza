@@ -1,0 +1,81 @@
+import Link from "next/link";
+import CtaButton from "./CtaButton";
+import { APP_LINKS, EMAIL_INFO, EMAIL_SUPPORT, LEGAL_ENTITY_PLACEHOLDER } from "@/lib/site";
+
+export default function SiteFooter() {
+  const year = new Date().getFullYear();
+
+  return (
+    <footer className="mx-auto mb-12 max-w-6xl px-6">
+      <div className="backdrop-card relative overflow-hidden rounded-3xl p-8 sm:p-10">
+        <div className="absolute inset-0 bg-gradient-to-r from-[var(--accent)]/10 via-transparent to-white/5" />
+        <div className="relative flex flex-col gap-10 text-white">
+          <div className="flex flex-col gap-4">
+            <h2 className="text-2xl font-bold sm:text-3xl">Cleanza ile başlayın</h2>
+            <p className="max-w-2xl text-sm text-white/80 sm:text-base">
+              Hizmet talebi oluşturmak, teklif almak veya usta olarak başvurmak için web uygulamasını kullanın.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <CtaButton href={APP_LINKS.customerLogin}>Hizmet Al</CtaButton>
+              <CtaButton href={APP_LINKS.providerLogin} variant="secondary">
+                Usta Olarak Katıl
+              </CtaButton>
+            </div>
+          </div>
+
+          <div className="grid gap-8 border-t border-white/10 pt-8 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <h3 className="mb-3 text-lg font-semibold">Platform</h3>
+              <nav className="flex flex-col gap-2 text-sm text-white/75">
+                <Link href="/hizmetler">Hizmetler</Link>
+                <Link href="/nasil-calisir">Nasıl Çalışır</Link>
+                <Link href="/fiyat-arastir">Fiyat Araştır</Link>
+                <Link href="/hizmet-bolgeleri">Hizmet Bölgeleri</Link>
+                <Link href="/sss">SSS</Link>
+              </nav>
+            </div>
+            <div>
+              <h3 className="mb-3 text-lg font-semibold">Güven</h3>
+              <nav className="flex flex-col gap-2 text-sm text-white/75">
+                <Link href="/guvenlik">Güvenlik</Link>
+                <Link href="/garanti-ve-uyusmazlik">Garanti ve Uyuşmazlık</Link>
+                <Link href="/ustalar-icin">Ustalar İçin</Link>
+              </nav>
+            </div>
+            <div>
+              <h3 className="mb-3 text-lg font-semibold">Yasal</h3>
+              <nav className="flex flex-col gap-2 text-sm text-white/75">
+                <Link href="/hakkimizda">Hakkımızda</Link>
+                <Link href="/gizlilik">Gizlilik</Link>
+                <Link href="/mesafeli-satis">Mesafeli Satış</Link>
+                <Link href="/teslimat-iade">Teslimat ve İade</Link>
+              </nav>
+            </div>
+            <div>
+              <h3 className="mb-3 text-lg font-semibold">İletişim</h3>
+              <div className="flex flex-col gap-1 text-sm text-white/75">
+                <a href={`mailto:${EMAIL_INFO}`}>{EMAIL_INFO}</a>
+                <a href={`mailto:${EMAIL_SUPPORT}`}>{EMAIL_SUPPORT}</a>
+                <p className="mt-3 text-xs text-white/60">
+                  Telefon destek hattı Netgsm aktivasyonu sonrası duyurulacaktır.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="border-t border-white/10 pt-6 text-xs text-white/55">
+            <p>
+              Ticari ünvan: {LEGAL_ENTITY_PLACEHOLDER}. Cleanza bir hizmet sağlayıcı değil; bağımsız
+              ustalar ile müşterileri buluşturan teknoloji platformudur.
+            </p>
+            <p className="mt-2">
+              Bu sitede yalnızca oturum için gerekli teknik çerezler kullanılabilir; üçüncü taraf
+              analitik veya pazarlama çerezi aktif değildir.
+            </p>
+            <p className="mt-4">© {year} Cleanza. Tüm hakları saklıdır.</p>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}

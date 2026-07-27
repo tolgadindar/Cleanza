@@ -297,7 +297,7 @@ Cleanza, bağımsız hizmet sağlayıcılar ile kullanıcıları buluşturan bir
 Hesap kapatma talebi veya mevzuat süresi dolduğunda veriler silinir/anomize edilir. Loglar makul süre saklanır.
 
 6) Rights
-KVKK/GDPR kapsamındaki erişim, düzeltme, silme, itiraz ve veri taşınabilirliği hakları için: destek@cleanza.com
+KVKK/GDPR kapsamındaki erişim, düzeltme, silme, itiraz ve veri taşınabilirliği hakları için: destek@cleanza.com.tr
 
 7) Security
 Veriler transit ve at-rest şifrelenir; erişimler yetki kontrollüdür. SMS/eposta doğrulaması ve davranışsal kontroller dolandırıcılık riskine karşı uygulanır.

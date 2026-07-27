@@ -5,7 +5,9 @@ import { createHash } from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { adminFirestore } from '../test_accounts/admin_sdk';
+import { observeAppCheckToken } from '../security/app_check_policy';
 import { isValidTurkishMobileE164, normalizePhoneE164, text } from './phone_verification_core';
+import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
 
 const db = () => adminFirestore();
 
@@ -94,8 +96,15 @@ export async function auditLegacyPhoneDuplicates(): Promise<{
 }
 
 export async function claimVerifiedPhoneHandler(request: CallableRequest) {
+  observeAppCheckToken(request, 'claimVerifiedPhone');
   const uid = text(request.auth?.uid);
   if (!uid) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
+
+  await assertUserRateLimit({
+    subjectId: uid,
+    action: 'claimVerifiedPhone',
+    ...RATE_LIMITS.claimVerifiedPhone,
+  });
   const phoneE164 = text(request.data?.phoneE164) || normalizePhoneE164(request.auth?.token?.phone_number);
   const roles = Array.isArray(request.data?.roles)
     ? (request.data.roles as unknown[]).map((r) => text(r)).filter(Boolean)

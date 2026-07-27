@@ -14,8 +14,8 @@ void main() {
 
     expect(html, contains('cleanza_app_check_debug_token'));
     expect(html, isNot(contains('FIREBASE_APPCHECK_DEBUG_TOKEN = true')));
-    expect(html, contains("host !== 'localhost'"));
-    expect(html, contains("host !== '127.0.0.1'"));
+    expect(html, contains("host === 'localhost'"));
+    expect(html, contains("host === '127.0.0.1'"));
     expect(
       html.indexOf('cleanza_app_check_debug_token'),
       lessThan(html.indexOf('flutter_bootstrap.js')),
@@ -27,5 +27,8 @@ void main() {
 
     expect(bootstrap, contains('enableLocalWebAppCheckDebugToken()'));
     expect(bootstrap, contains('kDebugMode'));
+    expect(bootstrap, contains('AppCheckConfigurationException'));
+    expect(bootstrap, contains('AppCheckConfig.recaptchaSiteKey'));
+    expect(bootstrap, contains('AndroidProvider.playIntegrity'));
   });
 }

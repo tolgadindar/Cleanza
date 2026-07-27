@@ -1,12 +1,11 @@
 {
-    "name": "cleanza",
-    "short_name": "cleanza",
+    "name": "Cleanza",
+    "short_name": "Cleanza",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#2F3E2E",
+    "theme_color": "#2F3E2E",
+    "description": "Temizlik, tadilat ve hizmet talepleriniz için Cleanza müşteri ve usta uygulaması.",
     "prefer_related_applications": false,
     "icons": [
         {

@@ -1,4 +1,4 @@
-export const TEST_ACCOUNT_PASSWORD = 'CleanzaTest123!';
+/** Test account emails for local archaeology only — password must come from env, never hardcoded. */
 export const TEST_CREATED_FOR = 'cleanza_simple_test';
 
 export const TEST_ACCOUNT_EMAILS = [

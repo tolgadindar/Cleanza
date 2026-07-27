@@ -9,6 +9,8 @@ import {
   type Environment,
   type ModerationAction,
 } from '../ai/ai_core';
+import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
+import { observeAppCheckToken } from '../security/app_check_policy';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 
 const db = () => adminFirestore();
@@ -185,8 +187,15 @@ async function writeUrgentWorkflow(params: {
 }
 
 export async function sendPlatformMessageHandler(request: CallableRequest) {
+  observeAppCheckToken(request, 'sendPlatformMessage');
   const senderId = text(request.auth?.uid);
   if (!senderId) throw new HttpsError('unauthenticated', 'Giriş yapmanız gerekiyor.');
+
+  await assertUserRateLimit({
+    subjectId: senderId,
+    action: 'sendPlatformMessage',
+    ...RATE_LIMITS.sendPlatformMessage,
+  });
 
   const receiverId = text(request.data?.receiverId);
   const rawText = text(request.data?.text);
@@ -321,8 +330,15 @@ async function isBlocked(senderId: string, receiverId: string): Promise<boolean>
 }
 
 export async function reportPlatformMessageHandler(request: CallableRequest) {
+  observeAppCheckToken(request, 'reportPlatformMessage');
   const reporterId = text(request.auth?.uid);
   if (!reporterId) throw new HttpsError('unauthenticated', 'Giriş yapmanız gerekiyor.');
+
+  await assertUserRateLimit({
+    subjectId: reporterId,
+    action: 'reportPlatformMessage',
+    ...RATE_LIMITS.reportPlatformMessage,
+  });
 
   const messageId = text(request.data?.messageId);
   const reason = text(request.data?.reason) || 'unspecified';
@@ -376,8 +392,15 @@ export async function reportPlatformMessageHandler(request: CallableRequest) {
 }
 
 export async function blockPlatformParticipantHandler(request: CallableRequest) {
+  observeAppCheckToken(request, 'blockPlatformParticipant');
   const blockerId = text(request.auth?.uid);
   if (!blockerId) throw new HttpsError('unauthenticated', 'Giriş yapmanız gerekiyor.');
+
+  await assertUserRateLimit({
+    subjectId: blockerId,
+    action: 'blockPlatformParticipant',
+    ...RATE_LIMITS.blockPlatformParticipant,
+  });
 
   const blockedUserId = text(request.data?.blockedUserId);
   if (!blockedUserId) throw new HttpsError('invalid-argument', 'Engellenecek kullanıcı gerekli.');
@@ -398,6 +421,7 @@ export async function blockPlatformParticipantHandler(request: CallableRequest) 
 }
 
 export async function getPlatformUnreadCountHandler(request: CallableRequest) {
+  observeAppCheckToken(request, 'getPlatformUnreadCount');
   const uid = text(request.auth?.uid);
   if (!uid) throw new HttpsError('unauthenticated', 'Giriş yapmanız gerekiyor.');
 
@@ -416,6 +440,7 @@ export async function getPlatformUnreadCountHandler(request: CallableRequest) {
 }
 
 export async function markPlatformMessagesReadHandler(request: CallableRequest) {
+  observeAppCheckToken(request, 'markPlatformMessagesRead');
   const readerId = text(request.auth?.uid);
   if (!readerId) throw new HttpsError('unauthenticated', 'Giriş yapmanız gerekiyor.');
 

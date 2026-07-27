@@ -1,47 +1,47 @@
 <!DOCTYPE html>
-<html>
+<html lang="tr">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Cleanza ile temizlik, tadilat ve hizmet taleplerinizi oluşturun; ustalardan teklif alın, işinizi güvenle takip edin.">
+  <meta name="theme-color" content="#2F3E2E">
   <meta name="google-signin-client_id" content="257449390490-3357cnu0e17iksodnmfkeoee7p401iv1.apps.googleusercontent.com">
 
-  <!-- Local dev: Flutter web debug (DDC) requires eval. Strict CSP disabled for development. -->
-  <!--
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://www.googleapis.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https: wss:;">
-  -->
+  <!-- Flutter web (CanvasKit) requires unsafe-eval / wasm-unsafe-eval today.
+       Staged CSP hardening: see docs/architecture/WEB_P2_HOSTING_DEPLOY_RUNBOOK.md -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-eval' 'unsafe-inline' 'wasm-unsafe-eval' https: blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https: blob:; font-src 'self' data: https:; connect-src 'self' https: wss: blob:; worker-src 'self' blob:; frame-src https:;">
 
-  <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="cleanza">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Cleanza">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>cleanza</title>
+  <title>Cleanza</title>
   <link rel="manifest" href="manifest.json">
+
   <script>
     (function () {
-      var host = window.location.hostname;
-      if (host !== 'localhost' && host !== '127.0.0.1') return;
+      var host = (window.location.hostname || '').toLowerCase();
+      var isLocal = host === 'localhost' || host === '127.0.0.1';
+      var isAdminHost = host === 'admin.cleanza.com.tr' || host.indexOf('admin.') === 0;
+
+      if (isAdminHost) {
+        var robots = document.createElement('meta');
+        robots.name = 'robots';
+        robots.content = 'noindex, nofollow';
+        document.head.appendChild(robots);
+
+        var hash = window.location.hash || '';
+        if (!hash || hash === '#' || hash === '#/') {
+          window.location.replace(window.location.origin + '/#/crm/dashboard');
+        }
+      }
+
+      if (!isLocal) return;
       try {
         var token = localStorage.getItem('cleanza_app_check_debug_token');
         if (token) self.FIREBASE_APPCHECK_DEBUG_TOKEN = token;

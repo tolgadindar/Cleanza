@@ -14,7 +14,9 @@ const crypto_1 = require("crypto");
 const firestore_1 = require("firebase-admin/firestore");
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const app_check_policy_1 = require("../security/app_check_policy");
 const phone_verification_core_1 = require("./phone_verification_core");
+const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 function phoneIdentityKey(phoneE164) {
     return (0, crypto_1.createHash)('sha256').update(phoneE164).digest('hex');
@@ -82,9 +84,15 @@ async function auditLegacyPhoneDuplicates() {
     return { duplicateGroups, totalClaims: snap.size };
 }
 async function claimVerifiedPhoneHandler(request) {
+    (0, app_check_policy_1.observeAppCheckToken)(request, 'claimVerifiedPhone');
     const uid = (0, phone_verification_core_1.text)(request.auth?.uid);
     if (!uid)
         throw new https_1.HttpsError('unauthenticated', 'Giriş gerekli.');
+    await (0, abuse_rate_limit_1.assertUserRateLimit)({
+        subjectId: uid,
+        action: 'claimVerifiedPhone',
+        ...abuse_rate_limit_1.RATE_LIMITS.claimVerifiedPhone,
+    });
     const phoneE164 = (0, phone_verification_core_1.text)(request.data?.phoneE164) || (0, phone_verification_core_1.normalizePhoneE164)(request.auth?.token?.phone_number);
     const roles = Array.isArray(request.data?.roles)
         ? request.data.roles.map((r) => (0, phone_verification_core_1.text)(r)).filter(Boolean)

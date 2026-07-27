@@ -5,6 +5,8 @@ import { randomUUID } from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { adminFirestore } from '../test_accounts/admin_sdk';
+import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
+import { observeAppCheckToken } from '../security/app_check_policy';
 import { text } from '../identity/phone_verification_core';
 
 const db = () => adminFirestore();
@@ -18,8 +20,15 @@ function estimatesCol(uid: string) {
 }
 
 export async function saveCustomerPriceEstimateHandler(request: CallableRequest) {
+  observeAppCheckToken(request, 'saveCustomerPriceEstimate');
   const uid = text(request.auth?.uid);
   if (!uid) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
+
+  await assertUserRateLimit({
+    subjectId: uid,
+    action: 'saveCustomerPriceEstimate',
+    ...RATE_LIMITS.saveCustomerPriceEstimate,
+  });
 
   const estimate = request.data?.estimate;
   if (!estimate || typeof estimate !== 'object') {

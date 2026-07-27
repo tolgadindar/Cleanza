@@ -54,6 +54,7 @@ const admin_control_center_1 = require("../admin/admin_control_center");
 const staff_permissions_1 = require("../admin/staff_permissions");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const provider_trust_system_1 = require("./provider_trust_system");
+const app_check_policy_1 = require("../security/app_check_policy");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const MAX_QUERY = 50;
 const DEFAULT_PASS_SCORE = 70;
@@ -562,6 +563,7 @@ function mergeCatalogCourseState(course, enrollments, certifications) {
     };
 }
 async function getProviderAcademyStatusHandler(request) {
+    (0, app_check_policy_1.observeAppCheckToken)(request, 'getProviderAcademyStatus');
     const uid = text(request.auth?.uid);
     if (!uid)
         throw new https_1.HttpsError('unauthenticated', 'Giriş gerekli.');

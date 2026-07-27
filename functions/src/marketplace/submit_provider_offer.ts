@@ -5,14 +5,23 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { assertLegalRequirements, LegalProtectedAction } from '../legal/legal_acceptance_assert';
 import { calculateCleanzaPricing, pricingFieldsForFirestore } from '../pricing/cleanza_pricing';
+import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
+import { observeAppCheckToken } from '../security/app_check_policy';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { assertProviderCanSubmitOffer, text } from '../identity/phone_verification_core';
 
 const db = () => adminFirestore();
 
 export async function submitProviderOfferHandler(request: CallableRequest) {
+  observeAppCheckToken(request, 'submitProviderOffer');
   const providerId = text(request.auth?.uid);
   if (!providerId) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
+
+  await assertUserRateLimit({
+    subjectId: providerId,
+    action: 'submitProviderOffer',
+    ...RATE_LIMITS.submitProviderOffer,
+  });
 
   await assertProviderCanSubmitOffer(providerId, request.auth?.token?.phone_number as string | undefined);
 

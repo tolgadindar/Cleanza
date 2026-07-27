@@ -48,6 +48,8 @@ const text_normalize_1 = require("./text_normalize");
 const customer_open_jobs_policy_1 = require("./customer_open_jobs_policy");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
 const phone_identity_registry_1 = require("../identity/phone_identity_registry");
+const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
+const app_check_policy_1 = require("../security/app_check_policy");
 const INTAKE_FIELD_KEYS = new Set([
     'title',
     'description',
@@ -193,6 +195,7 @@ function validateMedia(media) {
     return normalized;
 }
 async function handleCreateCustomerJobRequest(request) {
+    (0, app_check_policy_1.observeAppCheckToken)(request, 'createCustomerJobRequest');
     const input = (request.data ?? {});
     const ctx = (0, job_create_errors_1.jobCreateContext)(input);
     console.log('CREATE_CUSTOMER_JOB_REQUEST_ENTERED', {
@@ -210,6 +213,11 @@ async function handleCreateCustomerJobRequest(request) {
         });
     }
     const uid = request.auth.uid;
+    await (0, abuse_rate_limit_1.assertUserRateLimit)({
+        subjectId: uid,
+        action: 'createCustomerJobRequest',
+        ...abuse_rate_limit_1.RATE_LIMITS.createCustomerJobRequest,
+    });
     console.log('CUSTOMER_CREATE_DEBUG_USER', {
         uid,
         email: request.auth.token.email ?? null,
