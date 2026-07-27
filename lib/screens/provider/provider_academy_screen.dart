@@ -43,15 +43,29 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
     }
   }
 
-  Future<void> _startCourse(String courseId) async {
+  List<Map<String, dynamic>> get _catalogCourses =>
+      List<Map<String, dynamic>>.from(
+        _status?['catalogCourses'] as List? ?? const [],
+      );
+
+  Map<String, dynamic> get _summary =>
+      Map<String, dynamic>.from(_status?['summary'] as Map? ?? {});
+
+  Future<void> _startCourse(Map<String, dynamic> course) async {
+    final courseId = '${course['courseId']}';
+    final status = '${course['status'] ?? 'not_started'}';
     setState(() => _loading = true);
-    await _service.enrollProviderInCourse({'courseId': courseId});
-    final course = await _service.getAcademyCourse(courseId: courseId);
+    if (status == 'not_started') {
+      await _service.enrollProviderInCourse({'courseId': courseId});
+    }
+    final coursePayload = await _service.getAcademyCourse(courseId: courseId);
     final assessment = Map<String, dynamic>.from(
-      course['assessment'] as Map? ?? {},
+      coursePayload['assessment'] as Map? ?? {},
     );
     setState(() {
-      _activeCourse = Map<String, dynamic>.from(course['course'] as Map? ?? {});
+      _activeCourse = Map<String, dynamic>.from(
+        coursePayload['course'] as Map? ?? course,
+      );
       _questions = List<Map<String, dynamic>>.from(
         assessment['questions'] as List? ?? const [],
       );
@@ -95,15 +109,17 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading)
+    if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     if (_error != null) return Scaffold(body: Center(child: Text(_error!)));
     if (_activeCourse != null) return _buildAssessment();
+
     final sections = Map<String, dynamic>.from(
       _status?['sections'] as Map? ?? {},
     );
     final required = List<Map<String, dynamic>>.from(
-      sections['required'] as List? ?? const [],
+      sections['required'] as List? ?? _catalogCourses,
     );
     final inProgress = List<Map<String, dynamic>>.from(
       sections['inProgress'] as List? ?? const [],
@@ -111,6 +127,7 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
     final completed = List<Map<String, dynamic>>.from(
       sections['completed'] as List? ?? const [],
     );
+
     return DefaultTabController(
       length: 5,
       child: Scaffold(
@@ -129,10 +146,10 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
         ),
         body: TabBarView(
           children: [
-            _courseList(required, emptyLabel: 'Tüm zorunlu eğitimler tamam'),
+            _mandatoryCatalogList(required),
             _courseList(inProgress, emptyLabel: 'Devam eden eğitim yok'),
             _courseList(completed, emptyLabel: 'Tamamlanan eğitim yok'),
-            _courseList(required, actionLabel: 'Sınava gir'),
+            _examList(required),
             _certList(),
           ],
         ),
@@ -140,28 +157,70 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
     );
   }
 
+  Widget _mandatoryCatalogList(List<Map<String, dynamic>> items) {
+    if (_summary['catalogConfigured'] != true) {
+      return const Center(
+        child: Text('Yapılandırılmış zorunlu eğitim bulunmuyor.'),
+      );
+    }
+    if (_summary['allMandatoryCompleted'] == true) {
+      return const Center(child: Text('Tüm zorunlu eğitimler tamamlandı.'));
+    }
+    if (items.isEmpty) {
+      return const Center(
+        child: Text('Zorunlu eğitimler hazır. Başlamak için bir kurs seçin.'),
+      );
+    }
+    return _courseList(items, emptyLabel: 'Zorunlu eğitim bulunamadı');
+  }
+
   Widget _courseList(
     List<Map<String, dynamic>> items, {
     String? emptyLabel,
-    String actionLabel = 'Başla',
+    String? actionLabel,
   }) {
-    if (items.isEmpty) return Center(child: Text(emptyLabel ?? 'Kayıt yok'));
+    if (items.isEmpty) {
+      return Center(child: Text(emptyLabel ?? 'Kayıt yok'));
+    }
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: items.length,
       separatorBuilder: (_, __) => const Divider(height: 1),
       itemBuilder: (context, index) {
         final item = items[index];
-        final courseId = '${item['courseId']}';
+        final title = '${item['title'] ?? item['courseId']}';
+        final description = '${item['description'] ?? ''}'.trim();
+        final uiAction = actionLabel ?? '${item['uiAction'] ?? 'Başla'}';
+        final completed = '${item['status']}' == 'completed';
         return ListTile(
-          title: Text(courseId),
-          subtitle: Text('Durum: ${item['status'] ?? 'enrolled'}'),
-          trailing: FilledButton(
-            onPressed: () => _startCourse(courseId),
-            child: Text(actionLabel),
-          ),
+          title: Text(title),
+          subtitle: description.isEmpty
+              ? Text('Durum: ${item['status'] ?? 'not_started'}')
+              : Text('$description\nDurum: ${item['status'] ?? 'not_started'}'),
+          isThreeLine: description.isNotEmpty,
+          trailing: completed
+              ? const Chip(label: Text('Tamamlandı'))
+              : FilledButton(
+                  onPressed: () => _startCourse(item),
+                  child: Text(uiAction),
+                ),
         );
       },
+    );
+  }
+
+  Widget _examList(List<Map<String, dynamic>> items) {
+    final examReady = items
+        .where(
+          (c) =>
+              '${c['status']}' == 'enrolled' ||
+              '${c['status']}' == 'in_progress',
+        )
+        .toList();
+    return _courseList(
+      examReady,
+      emptyLabel: 'Sınava girilecek eğitim yok',
+      actionLabel: 'Sınava Gir',
     );
   }
 
@@ -170,12 +229,17 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
       _status?['certifications'] as List? ?? const [],
     );
     if (certs.isEmpty) return const Center(child: Text('Sertifika yok'));
+    final titleByCourse = {
+      for (final c in _catalogCourses) '${c['courseId']}': '${c['title']}',
+    };
     return ListView.builder(
       itemCount: certs.length,
       itemBuilder: (_, i) {
         final c = certs[i];
+        final courseId = '${c['courseId']}';
+        final title = titleByCourse[courseId] ?? courseId;
         return ListTile(
-          title: Text('${c['courseId']}'),
+          title: Text(title),
           subtitle: Text('Durum: ${c['status']} • Puan: ${c['score'] ?? '-'}'),
         );
       },
@@ -199,32 +263,35 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
                   children: [
                     Text(
                       '${q['prompt']}',
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 8),
                     if (type == 'multiple_choice')
                       ...List<String>.from(
                         q['options'] as List? ?? const [],
                       ).asMap().entries.map(
-                        (e) => RadioListTile<int>(
-                          value: e.key,
+                        (entry) => RadioListTile<int>(
+                          value: entry.key,
                           groupValue: _answers[id] as int?,
                           onChanged: (v) => setState(() => _answers[id] = v),
-                          title: Text(e.value),
+                          title: Text(entry.value),
                         ),
                       )
                     else
                       Row(
                         children: [
-                          TextButton(
-                            onPressed: () =>
+                          ChoiceChip(
+                            label: const Text('Doğru'),
+                            selected: _answers[id] == true,
+                            onSelected: (_) =>
                                 setState(() => _answers[id] = true),
-                            child: const Text('Doğru'),
                           ),
-                          TextButton(
-                            onPressed: () =>
+                          const SizedBox(width: 8),
+                          ChoiceChip(
+                            label: const Text('Yanlış'),
+                            selected: _answers[id] == false,
+                            onSelected: (_) =>
                                 setState(() => _answers[id] = false),
-                            child: const Text('Yanlış'),
                           ),
                         ],
                       ),
@@ -233,9 +300,10 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
               ),
             );
           }),
+          const SizedBox(height: 12),
           FilledButton(
             onPressed: _submitAssessment,
-            child: const Text('Gönder'),
+            child: const Text('Sınavı Gönder'),
           ),
         ],
       ),

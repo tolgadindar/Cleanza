@@ -19,7 +19,9 @@ final firestoreServiceProvider = Provider<FirestoreService>((ref) {
   return FirestoreService();
 });
 
-final emergencyRequestServiceProvider = Provider<EmergencyRequestService>((ref) {
+final emergencyRequestServiceProvider = Provider<EmergencyRequestService>((
+  ref,
+) {
   return EmergencyRequestService(ref.watch(firestoreServiceProvider));
 });
 
@@ -35,8 +37,10 @@ final pendingJobsProvider = StreamProvider<List<JobCard>>((ref) {
 });
 
 // Jobs Provider - Kategoriye göre
-final jobsByCategoryProvider =
-    StreamProvider.family<List<JobCard>, String>((ref, category) {
+final jobsByCategoryProvider = StreamProvider.family<List<JobCard>, String>((
+  ref,
+  category,
+) {
   final firestoreService = ref.watch(firestoreServiceProvider);
   final viewerUid = FirebaseAuth.instance.currentUser?.uid;
   return firestoreService.getJobsByCategory(category, viewerUid: viewerUid);
@@ -50,22 +54,25 @@ final urgentJobsProvider = StreamProvider<List<JobCard>>((ref) {
 });
 
 // Customer Jobs Provider - Müşterinin işleri
-final customerJobsProvider =
-    StreamProvider.family<List<JobCard>, String>((ref, customerId) {
+final customerJobsProvider = StreamProvider.family<List<JobCard>, String>((
+  ref,
+  customerId,
+) {
   final firestoreService = ref.watch(firestoreServiceProvider);
   return firestoreService.getCustomerJobs(customerId);
 });
 
 // Provider Jobs Provider - Ustanın aldığı işler
-final providerJobsProvider =
-    StreamProvider.family<List<JobCard>, String>((ref, providerId) {
+final providerJobsProvider = StreamProvider.family<List<JobCard>, String>((
+  ref,
+  providerId,
+) {
   final firestoreService = ref.watch(firestoreServiceProvider);
   return firestoreService.getProviderJobs(providerId);
 });
 
 // Single Job Provider (real-time)
-final jobByIdProvider =
-    StreamProvider.family<JobCard?, String>((ref, jobId) {
+final jobByIdProvider = StreamProvider.family<JobCard?, String>((ref, jobId) {
   final firestoreService = ref.watch(firestoreServiceProvider);
   final viewerUid = FirebaseAuth.instance.currentUser?.uid;
   final staff = ref.watch(currentStaffProvider).valueOrNull;
@@ -77,13 +84,19 @@ final jobByIdProvider =
 });
 
 // User Provider
-final userByIdProvider = FutureProvider.family<UserModel?, String>((ref, uid) async {
+final userByIdProvider = FutureProvider.family<UserModel?, String>((
+  ref,
+  uid,
+) async {
   final firestoreService = ref.watch(firestoreServiceProvider);
   return await firestoreService.getUser(uid);
 });
 
 // User Stream Provider (real-time)
-final userStreamProvider = StreamProvider.family<UserModel?, String>((ref, uid) {
+final userStreamProvider = StreamProvider.family<UserModel?, String>((
+  ref,
+  uid,
+) {
   final firestoreService = ref.watch(firestoreServiceProvider);
   return firestoreService.getUserStream(uid);
 });
@@ -108,7 +121,9 @@ final currentStaffProvider = StreamProvider<StaffModel?>((ref) {
 });
 
 // Pending provider applications (staff review)
-final pendingProviderApplicationsProvider = StreamProvider<List<UserModel>>((ref) {
+final pendingProviderApplicationsProvider = StreamProvider<List<UserModel>>((
+  ref,
+) {
   final staff = ref.watch(currentStaffProvider).valueOrNull;
   if (staff == null || !staff.canAccessCrm) {
     return const Stream.empty();
@@ -127,7 +142,9 @@ final adminLiveJobsProvider = StreamProvider<List<JobCard>>((ref) {
 });
 
 // Admin CRM — canlı teklifler
-final adminLiveOffersProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
+final adminLiveOffersProvider = StreamProvider<List<Map<String, dynamic>>>((
+  ref,
+) {
   final staff = ref.watch(currentStaffProvider).valueOrNull;
   if (staff == null || !staff.canAccessCrm) {
     return const Stream.empty();
@@ -156,16 +173,16 @@ final adminLiveProvidersProvider = StreamProvider<List<UserModel>>((ref) {
 // Providers by Category
 final providersByCategoryProvider =
     StreamProvider.family<List<UserModel>, String>((ref, category) {
-  final firestoreService = ref.watch(firestoreServiceProvider);
-  return firestoreService.getProvidersByCategory(category);
-});
+      final firestoreService = ref.watch(firestoreServiceProvider);
+      return firestoreService.getProvidersByCategory(category);
+    });
 
 // Job Offers Provider
 final jobOffersProvider =
     StreamProvider.family<List<Map<String, dynamic>>, String>((ref, jobId) {
-  final firestoreService = ref.watch(firestoreServiceProvider);
-  return firestoreService.getJobOffers(jobId);
-});
+      final firestoreService = ref.watch(firestoreServiceProvider);
+      return firestoreService.getJobOffers(jobId);
+    });
 
 class ProviderJobOfferKey {
   const ProviderJobOfferKey({required this.jobId, required this.providerId});
@@ -185,26 +202,32 @@ class ProviderJobOfferKey {
 
 /// Provider's own pending offer for a job (reliable button state).
 final providerPendingOfferProvider =
-    StreamProvider.family<Map<String, dynamic>?, ProviderJobOfferKey>((ref, key) {
-  final firestoreService = ref.watch(firestoreServiceProvider);
-  return firestoreService.watchProviderPendingOffer(
-    jobId: key.jobId,
-    providerId: key.providerId,
-  );
-});
+    StreamProvider.family<Map<String, dynamic>?, ProviderJobOfferKey>((
+      ref,
+      key,
+    ) {
+      final firestoreService = ref.watch(firestoreServiceProvider);
+      return firestoreService.watchProviderPendingOffer(
+        jobId: key.jobId,
+        providerId: key.providerId,
+      );
+    });
 
 // Provider Offers Provider (ustanın verdiği teklifler)
 final providerOffersProvider =
-    StreamProvider.family<List<Map<String, dynamic>>, String>((ref, providerId) {
-  final access = ref.watch(providerDashboardAccessProvider);
-  if (shouldSkipProviderDashboardQuery(access, 'providerOffers') ||
-      access.userId != providerId) {
-    return const Stream.empty();
-  }
-  logProviderDashboardQueryStarted('providerOffers', providerId);
-  final firestoreService = ref.watch(firestoreServiceProvider);
-  return firestoreService.getProviderOffers(providerId);
-});
+    StreamProvider.family<List<Map<String, dynamic>>, String>((
+      ref,
+      providerId,
+    ) {
+      final access = ref.watch(providerDashboardAccessProvider);
+      if (shouldSkipProviderDashboardQuery(access, 'providerOffers') ||
+          access.userId != providerId) {
+        return const Stream.empty();
+      }
+      logProviderDashboardQueryStarted('providerOffers', providerId);
+      final firestoreService = ref.watch(firestoreServiceProvider);
+      return firestoreService.getProviderOffers(providerId);
+    });
 
 // Categories Provider - Hata durumunda fallback kategoriler
 final categoriesProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
@@ -215,16 +238,78 @@ final categoriesProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
 // Fallback kategoriler (Provider hata durumunda kullanılır)
 List<Map<String, dynamic>> getDefaultCategories() {
   return [
-    {'id': 'temizlik', 'name': 'Temizlik', 'active': true, 'icon': 'cleaning_services_outlined'},
-    {'id': 'tesisat', 'name': 'Su Tesisatı', 'active': true, 'icon': 'plumbing_outlined'},
-    {'id': 'elektrik', 'name': 'Elektrik', 'active': true, 'icon': 'bolt_outlined'},
-    {'id': 'boya', 'name': 'Boya/Badana', 'active': true, 'icon': 'format_paint_outlined'},
-    {'id': 'montaj', 'name': 'Montaj', 'active': true, 'icon': 'handyman_outlined'},
-    {'id': 'tadilat', 'name': 'Tadilat', 'active': true, 'icon': 'construction_outlined'},
-    {'id': 'beyaz_esya', 'name': 'Beyaz Eşya', 'active': true, 'icon': 'kitchen_outlined'},
-    {'id': 'klima', 'name': 'Kombi ve Klima', 'active': true, 'icon': 'ac_unit_outlined'},
-    {'id': 'peyzaj', 'name': 'Peyzaj', 'active': true, 'icon': 'grass_outlined'},
-    {'id': 'door_window', 'name': 'Kapı / Pencere', 'active': true, 'icon': 'window_outlined'},
+    {
+      'id': 'temizlik',
+      'name': 'Temizlik',
+      'active': true,
+      'icon': 'cleaning_services_outlined',
+    },
+    {
+      'id': 'tesisat',
+      'name': 'Su Tesisatı',
+      'active': true,
+      'icon': 'plumbing_outlined',
+    },
+    {
+      'id': 'elektrik',
+      'name': 'Elektrik',
+      'active': true,
+      'icon': 'bolt_outlined',
+    },
+    {
+      'id': 'boya',
+      'name': 'Boya/Badana',
+      'active': true,
+      'icon': 'format_paint_outlined',
+    },
+    {
+      'id': 'montaj',
+      'name': 'Montaj',
+      'active': true,
+      'icon': 'handyman_outlined',
+    },
+    {
+      'id': 'tadilat',
+      'name': 'Tadilat',
+      'active': true,
+      'icon': 'construction_outlined',
+    },
+    {
+      'id': 'beyaz_esya',
+      'name': 'Beyaz Eşya',
+      'active': true,
+      'icon': 'kitchen_outlined',
+    },
+    {
+      'id': 'klima',
+      'name': 'Kombi ve Klima',
+      'active': true,
+      'icon': 'ac_unit_outlined',
+    },
+    {
+      'id': 'peyzaj',
+      'name': 'Peyzaj',
+      'active': true,
+      'icon': 'grass_outlined',
+    },
+    {
+      'id': 'door_window',
+      'name': 'Kapı / Pencere',
+      'active': true,
+      'icon': 'window_outlined',
+    },
+    {
+      'id': 'pest_control',
+      'name': 'İlaçlama',
+      'active': true,
+      'icon': 'bug_report_outlined',
+    },
+    {
+      'id': 'periodic_maintenance',
+      'name': 'Periyodik Bakım',
+      'active': true,
+      'icon': 'event_repeat_outlined',
+    },
   ];
 }
 
@@ -237,27 +322,34 @@ final serviceTypesProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
 // Legal docs (contract/kvkk/mesafeli/faq)
 final legalDocsProvider =
     StreamProvider.family<List<Map<String, dynamic>>, String?>((ref, category) {
-  final firestoreService = ref.watch(firestoreServiceProvider);
-  return firestoreService.getLegalDocs(category: category);
-});
+      final firestoreService = ref.watch(firestoreServiceProvider);
+      return firestoreService.getLegalDocs(category: category);
+    });
 
 // ==================== MESSAGES (MESAJLAŞMA) PROVIDERS ====================
 
 // Chat Messages Provider - İki kullanıcı arasındaki mesajlar
-final chatMessagesProvider = StreamProvider.family<List<MessageModel>, String>((ref, chatId) {
+final chatMessagesProvider = StreamProvider.family<List<MessageModel>, String>((
+  ref,
+  chatId,
+) {
   final firestoreService = ref.watch(firestoreServiceProvider);
   return firestoreService.getChatMessages(chatId);
 });
 
 // User Chats Provider - Kullanıcının tüm sohbetleri
-final userChatsProvider = StreamProvider.family<List<Map<String, dynamic>>, String>((ref, userId) {
-  if (userId.isEmpty) return const Stream.empty();
-  final firestoreService = ref.watch(firestoreServiceProvider);
-  return firestoreService.getUserChats(userId);
-});
+final userChatsProvider =
+    StreamProvider.family<List<Map<String, dynamic>>, String>((ref, userId) {
+      if (userId.isEmpty) return const Stream.empty();
+      final firestoreService = ref.watch(firestoreServiceProvider);
+      return firestoreService.getUserChats(userId);
+    });
 
 // Unread Message Count Provider
-final unreadMessageCountProvider = StreamProvider.family<int, String>((ref, userId) {
+final unreadMessageCountProvider = StreamProvider.family<int, String>((
+  ref,
+  userId,
+) {
   if (userId.isEmpty) return const Stream.empty();
   final firestoreService = ref.watch(firestoreServiceProvider);
   return firestoreService.getUnreadMessageCount(userId);
@@ -266,13 +358,17 @@ final unreadMessageCountProvider = StreamProvider.family<int, String>((ref, user
 // ==================== REVIEWS (YORUMLAR) PROVIDERS ====================
 
 // Provider Reviews Provider - Usta için yorumlar
-final providerReviewsProvider = StreamProvider.family<List<ReviewModel>, String>((ref, providerId) {
-  final firestoreService = ref.watch(firestoreServiceProvider);
-  return firestoreService.getProviderReviews(providerId);
-});
+final providerReviewsProvider =
+    StreamProvider.family<List<ReviewModel>, String>((ref, providerId) {
+      final firestoreService = ref.watch(firestoreServiceProvider);
+      return firestoreService.getProviderReviews(providerId);
+    });
 
 // Provider Average Rating Provider
-final providerAverageRatingProvider = FutureProvider.family<double, String>((ref, providerId) async {
+final providerAverageRatingProvider = FutureProvider.family<double, String>((
+  ref,
+  providerId,
+) async {
   final firestoreService = ref.watch(firestoreServiceProvider);
   return await firestoreService.getProviderAverageRating(providerId);
 });
@@ -280,39 +376,57 @@ final providerAverageRatingProvider = FutureProvider.family<double, String>((ref
 // ==================== PORTFOLIO PROVIDERS ====================
 
 // Provider Portfolio Items
-final providerPortfolioProvider = StreamProvider.family<List<Map<String, dynamic>>, String>((ref, providerId) {
-  final firestoreService = ref.watch(firestoreServiceProvider);
-  return firestoreService.getProviderPortfolio(providerId);
-});
+final providerPortfolioProvider =
+    StreamProvider.family<List<Map<String, dynamic>>, String>((
+      ref,
+      providerId,
+    ) {
+      final firestoreService = ref.watch(firestoreServiceProvider);
+      return firestoreService.getProviderPortfolio(providerId);
+    });
 
 // ==================== WITHDRAWAL PROVIDERS ====================
 
 // Provider Withdrawal Requests
-final providerWithdrawalRequestsProvider = StreamProvider.family<List<Map<String, dynamic>>, String>((ref, providerId) {
-  final access = ref.watch(providerDashboardAccessProvider);
-  if (shouldSkipProviderDashboardQuery(access, 'providerWithdrawals') ||
-      access.userId != providerId) {
-    return const Stream.empty();
-  }
-  logProviderDashboardQueryStarted('providerWithdrawals', providerId);
-  final firestoreService = ref.watch(firestoreServiceProvider);
-  return firestoreService.getProviderWithdrawalRequests(providerId);
-});
+final providerWithdrawalRequestsProvider =
+    StreamProvider.family<List<Map<String, dynamic>>, String>((
+      ref,
+      providerId,
+    ) {
+      final access = ref.watch(providerDashboardAccessProvider);
+      if (shouldSkipProviderDashboardQuery(access, 'providerWithdrawals') ||
+          access.userId != providerId) {
+        return const Stream.empty();
+      }
+      logProviderDashboardQueryStarted('providerWithdrawals', providerId);
+      final firestoreService = ref.watch(firestoreServiceProvider);
+      return firestoreService.getProviderWithdrawalRequests(providerId);
+    });
 
 // Provider Withdrawable Balance
-final providerWithdrawableBalanceProvider = FutureProvider.family<double, String>((ref, providerId) async {
-  final access = ref.watch(providerDashboardAccessProvider);
-  if (shouldSkipProviderDashboardQuery(access, 'providerWithdrawableBalance') ||
-      access.userId != providerId) {
-    return 0;
-  }
-  logProviderDashboardQueryStarted('providerWithdrawableBalance', providerId);
-  final firestoreService = ref.watch(firestoreServiceProvider);
-  return firestoreService.getProviderWithdrawableBalance(providerId);
-});
+final providerWithdrawableBalanceProvider =
+    FutureProvider.family<double, String>((ref, providerId) async {
+      final access = ref.watch(providerDashboardAccessProvider);
+      if (shouldSkipProviderDashboardQuery(
+            access,
+            'providerWithdrawableBalance',
+          ) ||
+          access.userId != providerId) {
+        return 0;
+      }
+      logProviderDashboardQueryStarted(
+        'providerWithdrawableBalance',
+        providerId,
+      );
+      final firestoreService = ref.watch(firestoreServiceProvider);
+      return firestoreService.getProviderWithdrawableBalance(providerId);
+    });
 
 // Provider Completed Jobs Count
-final providerCompletedJobsCountProvider = FutureProvider.family<int, String>((ref, providerId) async {
+final providerCompletedJobsCountProvider = FutureProvider.family<int, String>((
+  ref,
+  providerId,
+) async {
   final access = ref.watch(providerDashboardAccessProvider);
   if (shouldSkipProviderDashboardQuery(access, 'providerCompletedJobsCount') ||
       access.userId != providerId) {
@@ -351,7 +465,9 @@ final crmAuditLogsProvider = StreamProvider<List<AdminAuditLogEntry>>((ref) {
   return ref.watch(adminAuditServiceProvider).watchRecent(limit: 150);
 });
 
-final crmServiceLocationsProvider = StreamProvider<List<ServiceLocationEntry>>((ref) {
+final crmServiceLocationsProvider = StreamProvider<List<ServiceLocationEntry>>((
+  ref,
+) {
   final staff = ref.watch(currentStaffProvider).valueOrNull;
   if (staff == null || !staff.canAccessCrm) {
     return const Stream.empty();
@@ -369,20 +485,20 @@ final crmStaffDirectoryProvider = StreamProvider<List<StaffModel>>((ref) {
 
 final jobAuditLogsProvider =
     StreamProvider.family<List<AdminAuditLogEntry>, String>((ref, jobId) {
-  final staff = ref.watch(currentStaffProvider).valueOrNull;
-  if (staff == null || !staff.canAccessCrm) {
-    return const Stream.empty();
-  }
-  return ref
-      .watch(adminAuditServiceProvider)
-      .watchForEntity(entityType: 'job', entityId: jobId);
-});
+      final staff = ref.watch(currentStaffProvider).valueOrNull;
+      if (staff == null || !staff.canAccessCrm) {
+        return const Stream.empty();
+      }
+      return ref
+          .watch(adminAuditServiceProvider)
+          .watchForEntity(entityType: 'job', entityId: jobId);
+    });
 
 final jobTaskLogsProvider =
     StreamProvider.family<List<Map<String, dynamic>>, String>((ref, jobId) {
-  final staff = ref.watch(currentStaffProvider).valueOrNull;
-  if (staff == null || !staff.canAccessCrm) {
-    return const Stream.empty();
-  }
-  return ref.watch(crmAdminServiceProvider).watchJobTaskLogs(jobId);
-});
+      final staff = ref.watch(currentStaffProvider).valueOrNull;
+      if (staff == null || !staff.canAccessCrm) {
+        return const Stream.empty();
+      }
+      return ref.watch(crmAdminServiceProvider).watchJobTaskLogs(jobId);
+    });

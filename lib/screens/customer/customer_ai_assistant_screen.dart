@@ -4,11 +4,20 @@ import '../../core/crm/ai_assistance_data.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/job_create/job_intake_wizard_screen.dart';
 import '../../services/ai_service.dart';
+import '../../widgets/assistant/cleanza_assistant_actions.dart';
+import 'customer_price_research_screen.dart';
 
 class CustomerAiAssistantScreen extends StatefulWidget {
-  const CustomerAiAssistantScreen({super.key, this.testRunId});
+  const CustomerAiAssistantScreen({
+    super.key,
+    this.testRunId,
+    this.embedded = false,
+    this.initialAction,
+  });
 
   final String? testRunId;
+  final bool embedded;
+  final CustomerAssistantAction? initialAction;
 
   @override
   State<CustomerAiAssistantScreen> createState() =>
@@ -23,6 +32,36 @@ class _CustomerAiAssistantScreenState extends State<CustomerAiAssistantScreen> {
   String? _error;
   CustomerAiDraftResult? _result;
   String? _conversationId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _applyInitialAction());
+  }
+
+  void _applyInitialAction() {
+    final action = widget.initialAction;
+    if (action == null) return;
+    if (action == CustomerAssistantAction.createRequest) {
+      _openStandardForm();
+      return;
+    }
+    if (action == CustomerAssistantAction.learnPriceRange) {
+      final route = MaterialPageRoute(
+        builder: (_) =>
+            CustomerPriceResearchScreen(testRunId: widget.testRunId),
+      );
+      if (widget.embedded) {
+        Navigator.pop(context);
+        Navigator.push(context, route);
+      } else {
+        Navigator.pushReplacement(context, route);
+      }
+      return;
+    }
+    _input.text = action.promptTr;
+    setState(() {});
+  }
 
   @override
   void dispose() {
@@ -107,18 +146,21 @@ class _CustomerAiAssistantScreenState extends State<CustomerAiAssistantScreen> {
   }
 
   void _openStandardForm() {
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const JobIntakeWizardScreen(categoryName: 'Temizlik'),
-      ),
+    final route = MaterialPageRoute(
+      builder: (_) => const JobIntakeWizardScreen(categoryName: 'Temizlik'),
     );
+    if (widget.embedded) {
+      Navigator.pop(context);
+      Navigator.push(context, route);
+      return;
+    }
+    Navigator.pushReplacement(context, route);
   }
 
   @override
   Widget build(BuildContext context) {
-    final draft = _result?.draft ?? {};
-    final category = draft['category'] as String? ?? '—';
+    final content = _buildContent();
+    if (widget.embedded) return content;
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
       appBar: AppBar(
@@ -130,75 +172,88 @@ class _CustomerAiAssistantScreenState extends State<CustomerAiAssistantScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_error != null)
-            Card(
-              color: Colors.orange.shade900,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  _error!,
-                  style: const TextStyle(color: Colors.white),
-                ),
-              ),
+      body: content,
+    );
+  }
+
+  Widget _buildContent() {
+    final draft = _result?.draft ?? {};
+    final category = draft['category'] as String? ?? '—';
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (_error != null)
+          Card(
+            color: Colors.orange.shade900,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(_error!, style: const TextStyle(color: Colors.white)),
             ),
-          if (_result == null) ...[
-            const Text(
-              'Hizmet ihtiyacınızı kısaca yazın.',
-              style: TextStyle(color: AppTheme.textCream),
+          ),
+        if (_result == null) ...[
+          const Text(
+            'Hizmet ihtiyacınızı kısaca yazın.',
+            style: TextStyle(color: AppTheme.textCream),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Kategori, aciliyet ve keşif ihtiyacı için yönlendirme alırsınız.',
+            style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _input,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              hintText: 'Örn: 3+1 ev temizliği, Bornova',
+              filled: true,
             ),
-            const SizedBox(height: 8),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: _loading ? null : _submitDescription,
+            child: _loading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Taslak oluştur'),
+          ),
+        ] else ...[
+          _section('Önerilen kategori', category),
+          if (_result?.assistantMessage != null)
+            _section('Yanıt', _result!.assistantMessage!),
+          if (_result?.clarifyingQuestion != null) ...[
+            _section('Soru', _result!.clarifyingQuestion!),
             TextField(
-              controller: _input,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                hintText: 'Örn: 3+1 ev temizliği, Bornova',
-                filled: true,
-              ),
+              controller: _answer,
+              decoration: const InputDecoration(labelText: 'Yanıtınız'),
             ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _loading ? null : _submitDescription,
-              child: _loading
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Taslak oluştur'),
-            ),
-          ] else ...[
-            _section('Önerilen kategori', category),
-            if (_result?.assistantMessage != null)
-              _section('Yanıt', _result!.assistantMessage!),
-            if (_result?.clarifyingQuestion != null) ...[
-              _section('Soru', _result!.clarifyingQuestion!),
-              TextField(
-                controller: _answer,
-                decoration: const InputDecoration(labelText: 'Yanıtınız'),
-              ),
-              TextButton(onPressed: _submitAnswer, child: const Text('Gönder')),
-            ],
-            if (draft['priceRangeReference'] != null)
-              _section(
-                'Fiyat aralığı',
-                '${draft['priceRangeReference']} (tahmini)',
-              ),
-            if (_result?.isBindingPrice == false)
-              const Text(
-                'Gösterilen fiyat bağlayıcı değildir.',
-                style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
-              ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _loading ? null : _confirmDraft,
-              child: const Text('Taslağı onayla ve talep oluştur'),
-            ),
+            TextButton(onPressed: _submitAnswer, child: const Text('Gönder')),
           ],
+          if (draft['priceRangeReference'] != null)
+            _section(
+              'Fiyat aralığı',
+              '${draft['priceRangeReference']} (tahmini)',
+            ),
+          if (_result?.isBindingPrice == false)
+            const Text(
+              'Gösterilen fiyat bağlayıcı değildir.',
+              style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+            ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _loading ? null : _confirmDraft,
+            child: const Text('Taslağı onayla ve talep oluştur'),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: _openStandardForm,
+            child: const Text('Standart form ile devam et'),
+          ),
         ],
-      ),
+      ],
     );
   }
 

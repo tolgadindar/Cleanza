@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,8 +8,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/address_model.dart';
 import '../screens/address_screen.dart';
 // Detay sayfası importu
+import 'customer/customer_price_research_screen.dart';
 import '../features/job_create/job_intake_wizard_screen.dart';
-import 'customer/customer_ai_assistant_screen.dart';
+import '../widgets/assistant/cleanza_assistant_launcher.dart';
+import '../widgets/assistant/cleanza_assistant_role.dart';
 // Acil Usta Ekranı importu
 import 'emergency_screen.dart';
 import 'emergency_job_waiting_screen.dart';
@@ -32,10 +35,12 @@ import '../core/shell/workspace_destinations.dart';
 import '../core/users/public_display_name.dart';
 import '../utils/feedback_utils.dart';
 import '../core/routing/staff_routing.dart';
-import '../core/marketplace/customer_active_flow.dart';
 import '../core/marketplace/emergency_job_ux.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/search/customer_home_search.dart';
+import '../core/search/marketplace_provider_search_result.dart';
+import '../core/customer/customer_saved_address_mapper.dart';
+import '../services/customer_integrity_service.dart';
 import '../core/marketplace/category_availability_service.dart';
 import '../features/customer/category_availability_provider.dart';
 import '../widgets/customer/customer_home_sections.dart';
@@ -143,8 +148,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   // --- STATE DEĞİŞKENLERİ ---
   final TextEditingController _searchController = TextEditingController();
   String _searchKeyword = "";
+  Timer? _searchDebounce;
+  final _integrityService = CustomerIntegrityService();
+  List<MarketplaceProviderSearchResult> _searchProviders = [];
+  bool _searchLoading = false;
+  String? _searchError;
+  String? _searchNextCursor;
 
-  // Icon mapping helper function
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
   IconData _getIconFromString(String iconName) {
     switch (iconName) {
       case 'water_drop_outlined':
@@ -220,12 +237,71 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   void _runFilter(String enteredKeyword) {
     debugPrint('CUSTOMER_HOME_SEARCH_STARTED query=$enteredKeyword');
-    debugPrint(
-      'SEARCH_QUERY_UPDATED source=customer_home query=$enteredKeyword',
-    );
     setState(() {
       _searchKeyword = enteredKeyword;
+      if (enteredKeyword.trim().length < 2) {
+        _searchProviders = [];
+        _searchNextCursor = null;
+        _searchError = null;
+        _searchLoading = false;
+      }
     });
+    _searchDebounce?.cancel();
+    if (enteredKeyword.trim().length < 2) return;
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 400),
+      _fetchProviderSearch,
+    );
+  }
+
+  Future<void> _fetchProviderSearch({bool append = false}) async {
+    final query = _searchKeyword.trim();
+    if (query.length < 2) return;
+    if (!mounted) return;
+    setState(() {
+      _searchLoading = true;
+      if (!append) {
+        _searchError = null;
+        _searchProviders = [];
+      }
+    });
+    try {
+      final user = ref.read(currentUserModelProvider).value;
+      final result = await _integrityService.searchProviders(
+        query: query,
+        city: user?.city,
+        district: user?.district,
+        cursor: append ? _searchNextCursor : null,
+      );
+      final providers = (result['providers'] as List? ?? [])
+          .map(
+            (e) => MarketplaceProviderSearchResult.fromMap(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList();
+      if (!mounted) return;
+      setState(() {
+        if (append) {
+          _searchProviders = [..._searchProviders, ...providers];
+        } else {
+          _searchProviders = providers;
+        }
+        _searchNextCursor = result['nextCursor']?.toString();
+        _searchLoading = false;
+      });
+      debugPrint(
+        'CUSTOMER_HOME_SEARCH_SUCCESS query=$query providers=${_searchProviders.length}',
+      );
+    } catch (error) {
+      debugPrint('CUSTOMER_HOME_SEARCH_ERROR query=$query error=$error');
+      if (!mounted) return;
+      setState(() {
+        _searchLoading = false;
+        _searchError = 'Arama yapılamadı. Lütfen tekrar deneyin.';
+        if (!append) _searchProviders = [];
+      });
+    }
   }
 
   // --- SAYFA YÖNETİCİSİ ---
@@ -287,7 +363,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           final accountIdx = destinations.indexWhere((d) => d.id == 'account');
           if (accountIdx >= 0) _onItemTapped(accountIdx);
         },
-        body: _buildBodyContent(ref),
+        body: CleanzaAssistantOverlay(
+          role: CleanzaAssistantRole.customer,
+          child: _buildBodyContent(ref),
+        ),
       ),
     );
   }
@@ -296,8 +375,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   // --- ANA SAYFA İÇERİĞİ ---
   Widget _buildHomeContent(WidgetRef ref) {
     final categoriesAsync = ref.watch(categoriesProvider);
-    final allProvidersAsync = ref.watch(allProvidersProvider);
-    bool isSearching = _searchKeyword.isNotEmpty;
+    final isSearching = _searchKeyword.trim().length >= 2;
 
     final currentUser = FirebaseAuth.instance.currentUser;
     int pendingPaymentCount = 0;
@@ -323,46 +401,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             // --- BAŞLIK KISMI GÜNCELLENDİ (PROFİL FOTO EKLENDİ) ---
             _buildHeader(ref),
-
-            SizedBox(height: 12.h),
-            InkWell(
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const CustomerAiAssistantScreen(),
-                  ),
-                );
-              },
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceOlive,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: AppTheme.accentMustard.withOpacity(0.4),
-                  ),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(
-                      Icons.smart_toy_outlined,
-                      color: AppTheme.accentMustard,
-                    ),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Akıllı asistan ile hızlı talep taslağı oluşturun',
-                        style: TextStyle(
-                          color: AppTheme.textCream,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                    Icon(Icons.chevron_right, color: AppTheme.secondaryGrey),
-                  ],
-                ),
+            const SizedBox(height: 4),
+            Text(
+              'Hangi hizmete ihtiyacınız var?',
+              style: TextStyle(
+                fontSize: 22.sp,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textCream,
               ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Burada işiniz kayıtlı, güvenli ve kontrol altında.',
+              style: TextStyle(fontSize: 14.sp, color: AppTheme.secondaryGrey),
             ),
 
             if (pendingPaymentCount > 0) ...[
@@ -455,6 +506,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      CustomerHomeSections.priceResearchEntry(
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const CustomerPriceResearchScreen(),
+                          ),
+                        ),
+                      ),
                       CustomerHomeSections.popularServices(
                         categories: sourceCategories,
                         iconResolver: _getIconFromString,
@@ -505,124 +564,127 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ),
             ] else ...[
-              // Arama sonuçları
               categoriesAsync.when(
                 data: (categories) {
-                  try {
-                    final searchFilter = CustomerHomeSearchFilter(
-                      _searchKeyword,
-                    );
-                    final sourceCategories = categories.isEmpty
-                        ? getDefaultCategories()
-                        : categories;
-                    final filteredCategories = searchFilter.filterCategories(
-                      sourceCategories,
-                    );
-                    final availabilityMap =
-                        ref
-                            .watch(customerCategoryAvailabilityProvider)
-                            .valueOrNull ??
-                        const {};
+                  final searchFilter = CustomerHomeSearchFilter(_searchKeyword);
+                  final sourceCategories = categories.isEmpty
+                      ? getDefaultCategories()
+                      : categories;
+                  final filteredCategories = searchFilter.filterCategories(
+                    sourceCategories,
+                  );
+                  final availabilityMap =
+                      ref
+                          .watch(customerCategoryAvailabilityProvider)
+                          .valueOrNull ??
+                      const {};
 
-                    return allProvidersAsync.when(
-                      data: (providers) {
-                        final filteredProviders = searchFilter.filterProviders(
-                          providers,
-                        );
-
-                        if (filteredCategories.isEmpty &&
-                            filteredProviders.isEmpty) {
-                          debugPrint(
-                            'CUSTOMER_HOME_SEARCH_EMPTY query=$_searchKeyword',
-                          );
-                          return _buildEmptyState();
-                        }
-
-                        debugPrint(
-                          'CUSTOMER_HOME_SEARCH_SUCCESS query=$_searchKeyword categories=${filteredCategories.length} providers=${filteredProviders.length}',
-                        );
-
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (filteredCategories.isNotEmpty) ...[
-                              Text(
-                                "İlgili Hizmetler",
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.textCream.withOpacity(0.8),
-                                ),
-                              ),
-                              SizedBox(height: 12.h),
-                              _buildCategoryGrid(
-                                filteredCategories,
-                                availabilityMap: availabilityMap,
-                                availabilityService: ref.read(
-                                  categoryAvailabilityServiceProvider,
-                                ),
-                              ),
-                              SizedBox(height: 30.h),
-                            ],
-                            if (filteredProviders.isNotEmpty) ...[
-                              Text(
-                                "Bulunan Ustalar",
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.textCream.withOpacity(0.8),
-                                ),
-                              ),
-                              SizedBox(height: 12.h),
-                              ListView.builder(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                itemCount: filteredProviders.length,
-                                itemBuilder: (context, index) =>
-                                    _buildProviderCardFromModel(
-                                      filteredProviders[index],
-                                    ),
-                              ),
-                            ],
-                          ],
-                        );
-                      },
-                      loading: () => Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(20.w),
-                          child: CircularProgressIndicator(
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              AppTheme.accentMustard,
-                            ),
+                  if (_searchLoading && _searchProviders.isEmpty) {
+                    return Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(20.w),
+                        child: CircularProgressIndicator(
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            AppTheme.accentMustard,
                           ),
                         ),
                       ),
-                      error: (err, stack) {
-                        debugPrint(
-                          'CUSTOMER_HOME_SEARCH_ERROR query=$_searchKeyword error=$err',
-                        );
-                        return _buildEmptyState();
-                      },
                     );
-                  } catch (error) {
-                    debugPrint(
-                      'CUSTOMER_HOME_SEARCH_ERROR query=$_searchKeyword error=$error',
+                  }
+
+                  if (_searchError != null &&
+                      filteredCategories.isEmpty &&
+                      _searchProviders.isEmpty) {
+                    return Column(
+                      children: [
+                        Text(
+                          _searchError!,
+                          style: const TextStyle(color: AppTheme.textCream),
+                        ),
+                        SizedBox(height: 12.h),
+                        OutlinedButton(
+                          onPressed: _fetchProviderSearch,
+                          child: const Text('Tekrar dene'),
+                        ),
+                      ],
                     );
+                  }
+
+                  if (filteredCategories.isEmpty && _searchProviders.isEmpty) {
                     return _buildEmptyState();
                   }
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (filteredCategories.isNotEmpty) ...[
+                        Text(
+                          'Hizmetler',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textCream.withOpacity(0.8),
+                          ),
+                        ),
+                        SizedBox(height: 12.h),
+                        _buildCategoryGrid(
+                          filteredCategories,
+                          availabilityMap: availabilityMap,
+                          availabilityService: ref.read(
+                            categoryAvailabilityServiceProvider,
+                          ),
+                        ),
+                        SizedBox(height: 30.h),
+                      ],
+                      if (_searchProviders.isNotEmpty) ...[
+                        Text(
+                          'Ustalar',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textCream.withOpacity(0.8),
+                          ),
+                        ),
+                        SizedBox(height: 12.h),
+                        ListView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: _searchProviders.length,
+                          itemBuilder: (context, index) =>
+                              _buildProviderCardFromSearchResult(
+                                _searchProviders[index],
+                              ),
+                        ),
+                      ],
+                      if (_searchNextCursor != null) ...[
+                        SizedBox(height: 12.h),
+                        Center(
+                          child: OutlinedButton(
+                            onPressed: _searchLoading
+                                ? null
+                                : () => _fetchProviderSearch(append: true),
+                            child: _searchLoading
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Daha Fazla Göster'),
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
                 },
                 loading: () => Center(
                   child: Padding(
                     padding: EdgeInsets.all(20.w),
-                    child: CircularProgressIndicator(),
+                    child: const CircularProgressIndicator(),
                   ),
                 ),
-                error: (err, stack) {
-                  debugPrint(
-                    'CUSTOMER_HOME_SEARCH_ERROR query=$_searchKeyword error=$err',
-                  );
-                  return _buildEmptyState();
-                },
+                error: (err, stack) => _buildEmptyState(),
               ),
             ],
             SizedBox(height: 50.h),
@@ -1079,41 +1141,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   ) async {
     try {
       final user = ref.read(currentUserModelProvider).value;
-      if (CustomerActiveFlow.hasActiveFlow(user)) {
-        if (!mounted) return;
-        await showDialog<void>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: AppTheme.surfaceOlive,
-            title: const Text(
-              'Devam Eden İş',
-              style: TextStyle(color: AppTheme.textCream),
-            ),
-            content: const Text(
-              CustomerActiveFlow.activeFlowBlockedMessage,
-              style: TextStyle(color: AppTheme.textCream, height: 1.4),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Kapat'),
-              ),
-              FilledButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  setState(() => _selectedIndex = 0);
-                },
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.accentMustard,
-                  foregroundColor: AppTheme.backgroundOlive,
-                ),
-                child: const Text('Devam Eden İşe Git'),
-              ),
-            ],
-          ),
-        );
-        return;
-      }
       final city = user?.city?.trim();
       final district = user?.district?.trim();
       if (city == null ||
@@ -1317,10 +1344,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
-  Widget _buildProviderCardFromModel(UserModel provider) {
-    final displayName = PublicDisplayName.forProvider(provider);
+  Widget _buildProviderCardFromSearchResult(
+    MarketplaceProviderSearchResult provider,
+  ) {
+    final displayName = provider.displayName;
     final profession = provider.profession ?? 'Uzman';
     final rating = provider.rating ?? 0.0;
+    final locationParts = [
+      if ((provider.district ?? '').isNotEmpty) provider.district,
+      if ((provider.city ?? '').isNotEmpty) provider.city,
+    ].join(' / ');
 
     return Card(
       elevation: 0,
@@ -1349,7 +1382,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
         subtitle: Text(
-          profession,
+          locationParts.isNotEmpty
+              ? '$profession · $locationParts'
+              : profession,
           style: TextStyle(
             color: AppTheme.textCream.withOpacity(0.7),
             fontSize: 12,
@@ -1370,17 +1405,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ],
         ),
         onTap: () {
-          try {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) =>
-                    ProProfileScreen(providerId: provider.uid),
-              ),
-            );
-          } catch (e) {
-            debugPrint("Profil hatası: $e");
-          }
+          final args = provider.toSafeNavigationArgs();
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) =>
+                  ProProfileScreen(providerId: args['providerId'] as String),
+            ),
+          );
         },
       ),
     );
@@ -1922,13 +1954,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           right: 20,
           top: 20,
         ),
-        child: FutureBuilder(
-          future: currentUserAsync,
+        child: FutureBuilder<List<dynamic>>(
+          future: Future.wait([
+            currentUserAsync,
+            _integrityService.listSavedAddresses(),
+          ]),
           builder: (context, snapshot) {
-            final user = snapshot.data;
-            final currentCity = user?.city ?? "İstanbul";
-            final currentDistrict = user?.district ?? "";
-            final savedAddresses = user?.savedAddresses ?? [];
+            if (!snapshot.hasData) {
+              return const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            final user = snapshot.data![0] as UserModel?;
+            final addressPayload = Map<String, dynamic>.from(
+              snapshot.data![1] as Map,
+            );
+            final currentCity = user?.city ?? 'İstanbul';
+            final currentDistrict = user?.district ?? '';
+            final rawList = (addressPayload['addresses'] as List?) ?? [];
+            final savedAddresses = <AddressModel>[];
+            for (final item in rawList) {
+              if (item is! Map) continue;
+              final map = Map<String, dynamic>.from(item);
+              if (!CustomerSavedAddressMapper.isActive(map)) continue;
+              savedAddresses.add(
+                CustomerSavedAddressMapper.fromCallableMap(
+                  map,
+                  isDefault: CustomerSavedAddressMapper.matchesUserProfile(
+                    CustomerSavedAddressMapper.fromCallableMap(map),
+                    user?.city,
+                    user?.district,
+                    user?.address,
+                  ),
+                ),
+              );
+            }
+            if (savedAddresses.isEmpty) {
+              savedAddresses.addAll(user?.savedAddresses ?? []);
+            }
 
             return Column(
               mainAxisSize: MainAxisSize.min,
@@ -1973,17 +2037,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                         return InkWell(
                           onTap: () async {
-                            if (!isSelected) {
+                            if (!isSelected && user != null) {
                               try {
-                                List<AddressModel> updatedList = savedAddresses
-                                    .map(
-                                      (a) => a.copyWith(
-                                        isDefault: a.id == address.id,
-                                      ),
-                                    )
-                                    .toList();
-                                final updatedUser = user!.copyWith(
-                                  savedAddresses: updatedList,
+                                final updatedUser = user.copyWith(
                                   city: address.city,
                                   district: address.district,
                                   address: address.fullAddress,

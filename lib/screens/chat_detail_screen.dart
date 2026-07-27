@@ -14,10 +14,12 @@ import '../core/constants/app_constants.dart';
 import '../core/conduct/contextual_conduct_warning_banner.dart';
 import '../core/conduct/contextual_warning_catalog.dart';
 import '../utils/feedback_utils.dart'; // Snackbar için
+import '../services/customer_integrity_service.dart';
 
 class ChatDetailScreen extends ConsumerStatefulWidget {
   final String receiverId; // Kiminle konuşuyoruz? (User ID)
-  final String? receiverName; // Alıcı adı (opsiyonel, Firestore'dan çekilebilir)
+  final String?
+  receiverName; // Alıcı adı (opsiyonel, Firestore'dan çekilebilir)
   final String? jobId; // İlgili iş ID'si (opsiyonel)
 
   const ChatDetailScreen({
@@ -35,7 +37,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   final TextEditingController _messageController = TextEditingController();
   final Color kNavyBlue = AppTheme.backgroundOlive;
   final ScrollController _scrollController = ScrollController();
-  
+
   bool _isFavorite = false;
 
   @override
@@ -63,7 +65,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     if (user == null) return;
 
     List<String> currentFavorites = List.from(user.favoriteProviders ?? []);
-    
+
     if (_isFavorite) {
       currentFavorites.remove(widget.receiverId);
     } else {
@@ -74,20 +76,24 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       final updatedUser = user.copyWith(favoriteProviders: currentFavorites);
       await ref.read(firestoreServiceProvider).updateUser(updatedUser);
       ref.invalidate(currentUserModelProvider); // Provider'ı yenile
-      
+
       if (mounted) {
         setState(() {
           _isFavorite = !_isFavorite;
         });
         showThemedSnackBar(
-          context, 
+          context,
           _isFavorite ? "Favorilere eklendi" : "Favorilerden çıkarıldı",
-          type: FeedbackType.success
+          type: FeedbackType.success,
         );
       }
     } catch (e) {
       if (mounted) {
-        showThemedSnackBar(context, "İşlem başarısız: $e", type: FeedbackType.error);
+        showThemedSnackBar(
+          context,
+          "İşlem başarısız: $e",
+          type: FeedbackType.error,
+        );
       }
     }
   }
@@ -107,17 +113,20 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
 
     try {
       final firestoreService = ref.read(firestoreServiceProvider);
-      
+
       // Gönderen ve alıcı isimlerini al
       final senderModel = ref.read(currentUserModelProvider).value;
-      final senderName = senderModel?.abbreviatedPublicName ??
+      final senderName =
+          senderModel?.abbreviatedPublicName ??
           PublicDisplayName.fromLegacyDisplayName(currentUser.displayName);
-      final receiverData = await ref.read(userByIdProvider(widget.receiverId).future);
+      final receiverData = await ref.read(
+        userByIdProvider(widget.receiverId).future,
+      );
       final receiverName = PublicDisplayName.forUser(
-            receiverData,
-            fallback: widget.receiverName ?? PublicDisplayName.providerFallback,
-          );
-      
+        receiverData,
+        fallback: widget.receiverName ?? PublicDisplayName.providerFallback,
+      );
+
       await firestoreService.sendMessage(
         senderId: currentUser.uid,
         receiverId: widget.receiverId,
@@ -127,10 +136,13 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
         receiverName: receiverName,
       );
       _messageController.clear();
-      
+
       // Mesajları okundu olarak işaretle
-      await firestoreService.markMessagesAsRead(currentUser.uid, widget.receiverId);
-      
+      await firestoreService.markMessagesAsRead(
+        currentUser.uid,
+        widget.receiverId,
+      );
+
       // Scroll to bottom
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
@@ -141,9 +153,10 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Mesaj gönderilemedi: $e')),
-        );
+        final message = e.toString().replaceFirst('Exception: ', '');
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
       }
     }
   }
@@ -176,10 +189,14 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
               children: [
                 const Text(
                   "Tekrar Çalışma Teklifi",
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppTheme.textCream),
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textCream,
+                  ),
                 ),
                 SizedBox(height: 20.h),
-                
+
                 // Tarih ve Saat Seçimi
                 Row(
                   children: [
@@ -190,7 +207,11 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                             context: context,
                             initialDate: DateTime.now(),
                             firstDate: DateTime.now(),
-                            lastDate: DateTime.now().add(const Duration(days: AppConstants.defaultJobDateRangeDays)),
+                            lastDate: DateTime.now().add(
+                              const Duration(
+                                days: AppConstants.defaultJobDateRangeDays,
+                              ),
+                            ),
                           );
                           if (date != null) {
                             setModalState(() => selectedDate = date);
@@ -199,18 +220,26 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.5)),
+                            border: Border.all(
+                              color: AppTheme.secondaryGrey.withOpacity(0.5),
+                            ),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.calendar_today, color: AppTheme.textCream, size: 18),
+                              const Icon(
+                                Icons.calendar_today,
+                                color: AppTheme.textCream,
+                                size: 18,
+                              ),
                               SizedBox(width: 8.w),
                               Text(
-                                selectedDate != null 
-                                    ? "${selectedDate!.day}/${selectedDate!.month}/${selectedDate!.year}" 
+                                selectedDate != null
+                                    ? "${selectedDate!.day}/${selectedDate!.month}/${selectedDate!.year}"
                                     : "Tarih Seç",
-                                style: const TextStyle(color: AppTheme.textCream),
+                                style: const TextStyle(
+                                  color: AppTheme.textCream,
+                                ),
                               ),
                             ],
                           ),
@@ -232,18 +261,26 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.5)),
+                            border: Border.all(
+                              color: AppTheme.secondaryGrey.withOpacity(0.5),
+                            ),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.access_time, color: AppTheme.textCream, size: 18),
+                              const Icon(
+                                Icons.access_time,
+                                color: AppTheme.textCream,
+                                size: 18,
+                              ),
                               SizedBox(width: 8.w),
                               Text(
-                                selectedTime != null 
-                                    ? selectedTime!.format(context) 
+                                selectedTime != null
+                                    ? selectedTime!.format(context)
                                     : "Saat Seç",
-                                style: const TextStyle(color: AppTheme.textCream),
+                                style: const TextStyle(
+                                  color: AppTheme.textCream,
+                                ),
                               ),
                             ],
                           ),
@@ -260,10 +297,14 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                   style: const TextStyle(color: AppTheme.textCream),
                   decoration: InputDecoration(
                     hintText: "İş hakkında kısa bilgi (örn: Salon temizliği)",
-                    hintStyle: TextStyle(color: AppTheme.textCream.withOpacity(0.6)),
+                    hintStyle: TextStyle(
+                      color: AppTheme.textCream.withOpacity(0.6),
+                    ),
                     filled: true,
                     fillColor: kNavyBlue.withOpacity(0.3),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
                 SizedBox(height: 16.h),
@@ -275,11 +316,18 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                   style: const TextStyle(color: AppTheme.textCream),
                   decoration: InputDecoration(
                     hintText: "Bütçe (TL)",
-                    hintStyle: TextStyle(color: AppTheme.textCream.withOpacity(0.6)),
-                    prefixIcon: const Icon(Icons.currency_lira, color: AppTheme.textCream),
+                    hintStyle: TextStyle(
+                      color: AppTheme.textCream.withOpacity(0.6),
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.currency_lira,
+                      color: AppTheme.textCream,
+                    ),
                     filled: true,
                     fillColor: kNavyBlue.withOpacity(0.3),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
                 SizedBox(height: 20.h),
@@ -288,9 +336,15 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: () async {
-                      if (selectedDate == null || selectedTime == null || 
-                          descController.text.isEmpty || budgetController.text.isEmpty) {
-                        showThemedSnackBar(context, "Lütfen tüm alanları doldurun", type: FeedbackType.warning);
+                      if (selectedDate == null ||
+                          selectedTime == null ||
+                          descController.text.isEmpty ||
+                          budgetController.text.isEmpty) {
+                        showThemedSnackBar(
+                          context,
+                          "Lütfen tüm alanları doldurun",
+                          type: FeedbackType.warning,
+                        );
                         return;
                       }
 
@@ -303,8 +357,11 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                       try {
                         final jobId = const Uuid().v4();
                         final scheduledTime = DateTime(
-                          selectedDate!.year, selectedDate!.month, selectedDate!.day,
-                          selectedTime!.hour, selectedTime!.minute
+                          selectedDate!.year,
+                          selectedDate!.month,
+                          selectedDate!.day,
+                          selectedTime!.hour,
+                          selectedTime!.minute,
                         );
 
                         final newJob = JobCard(
@@ -317,37 +374,60 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                           category: "Özel İstek", // String, not Map
                           createdAt: DateTime.now(), // Required field
                           location: "Kayıtlı Adres", // Required field
-                          budgetMin: double.tryParse(budgetController.text) ?? 0, // Using budgetMin as 'price'
+                          budgetMin:
+                              double.tryParse(budgetController.text) ??
+                              0, // Using budgetMin as 'price'
                           // Removed incorrect fields: urgent, priority (uses default), status (uses default)
-
                         );
 
                         // Firestore'a kaydet (basitçe jobs koleksiyonuna)
-                        final firestoreService = ref.read(firestoreServiceProvider);
+                        final firestoreService = ref.read(
+                          firestoreServiceProvider,
+                        );
                         // Not: createJob metodu firestoreService içinde olmalı veya doğrudan yazılmalı
-                        await FirebaseFirestore.instance.collection('jobs').doc(jobId).set(newJob.toMap());
-                        
+                        await FirebaseFirestore.instance
+                            .collection('jobs')
+                            .doc(jobId)
+                            .set(newJob.toMap());
+
                         // 2. Chat üzerinden teklif mesajı at
-                        final senderModel = ref.read(currentUserModelProvider).value;
-                        final senderName = senderModel?.abbreviatedPublicName ??
-                            PublicDisplayName.fromLegacyDisplayName(currentUser.displayName);
+                        final senderModel = ref
+                            .read(currentUserModelProvider)
+                            .value;
+                        final senderName =
+                            senderModel?.abbreviatedPublicName ??
+                            PublicDisplayName.fromLegacyDisplayName(
+                              currentUser.displayName,
+                            );
                         final receiverPublicName = PublicDisplayName.forUser(
-                          await ref.read(userByIdProvider(widget.receiverId).future),
-                          fallback: widget.receiverName ?? PublicDisplayName.providerFallback,
+                          await ref.read(
+                            userByIdProvider(widget.receiverId).future,
+                          ),
+                          fallback:
+                              widget.receiverName ??
+                              PublicDisplayName.providerFallback,
                         );
                         await firestoreService.sendMessage(
                           senderId: currentUser.uid,
                           receiverId: widget.receiverId,
-                          text: "📋 **Özel Teklif:** ${descController.text}\n💰 Bütçe: ${budgetController.text} TL\n📅 Tarih: ${selectedDate!.day}/${selectedDate!.month}/${selectedDate!.year}",
+                          text:
+                              "📋 **Özel Teklif:** ${descController.text}\n💰 Bütçe: ${budgetController.text} TL\n📅 Tarih: ${selectedDate!.day}/${selectedDate!.month}/${selectedDate!.year}",
                           jobId: jobId,
                           senderName: senderName,
                           receiverName: receiverPublicName,
                         );
 
-                        showThemedSnackBar(context, "Teklif gönderildi!", type: FeedbackType.success);
-                        
+                        showThemedSnackBar(
+                          context,
+                          "Teklif gönderildi!",
+                          type: FeedbackType.success,
+                        );
                       } catch (e) {
-                         showThemedSnackBar(context, "Hata: $e", type: FeedbackType.error);
+                        showThemedSnackBar(
+                          context,
+                          "Hata: $e",
+                          type: FeedbackType.error,
+                        );
                       }
                     },
                     style: ElevatedButton.styleFrom(
@@ -356,14 +436,17 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                     ),
                     child: const Text(
                       "Teklifi Gönder",
-                      style: TextStyle(color: AppTheme.backgroundOlive, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        color: AppTheme.backgroundOlive,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
           );
-        }
+        },
       ),
     );
   }
@@ -372,17 +455,20 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   Widget build(BuildContext context) {
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) {
-      return const Scaffold(
-        body: Center(child: Text('Giriş yapmalısınız')),
-      );
+      return const Scaffold(body: Center(child: Text('Giriş yapmalısınız')));
     }
 
-    final chatId = MessageModel.generateChatId(currentUser.uid, widget.receiverId);
+    final chatId = MessageModel.generateChatId(
+      currentUser.uid,
+      widget.receiverId,
+    );
     final receiverAsync = ref.watch(userByIdProvider(widget.receiverId));
     final messagesAsync = ref.watch(chatMessagesProvider(chatId));
 
     // Mesajları okundu olarak işaretle (sayfa açıldığında)
-    ref.read(firestoreServiceProvider).markMessagesAsRead(currentUser.uid, widget.receiverId);
+    ref
+        .read(firestoreServiceProvider)
+        .markMessagesAsRead(currentUser.uid, widget.receiverId);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
@@ -401,15 +487,83 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
           ),
           // SEÇENEKLER MENÜSÜ (Opsiyonel)
           PopupMenuButton<String>(
-            onSelected: (value) {
+            onSelected: (value) async {
+              final integrity = CustomerIntegrityService();
               if (value == 'report') {
-                showThemedSnackBar(context, "Kullanıcı şikayet edildi.", type: FeedbackType.info);
+                if (!context.mounted) return;
+                showThemedSnackBar(
+                  context,
+                  'Şikâyet kaydı oluşturuluyor…',
+                  type: FeedbackType.info,
+                );
+                try {
+                  final chatId = [currentUser.uid, widget.receiverId]..sort();
+                  final snap = await FirebaseFirestore.instance
+                      .collection('messages')
+                      .where('chatId', isEqualTo: chatId.join('_'))
+                      .orderBy('timestamp', descending: true)
+                      .limit(1)
+                      .get();
+                  if (snap.docs.isEmpty) {
+                    if (context.mounted) {
+                      showThemedSnackBar(
+                        context,
+                        'Bildirilecek mesaj bulunamadı.',
+                        type: FeedbackType.error,
+                      );
+                    }
+                    return;
+                  }
+                  await integrity.reportMessage(
+                    messageId: snap.docs.first.id,
+                    reason: 'user_report',
+                    severity: 'medium',
+                  );
+                  if (context.mounted) {
+                    showThemedSnackBar(
+                      context,
+                      'Şikâyetiniz alındı.',
+                      type: FeedbackType.success,
+                    );
+                  }
+                } catch (_) {
+                  if (context.mounted) {
+                    showThemedSnackBar(
+                      context,
+                      'Şikâyet gönderilemedi.',
+                      type: FeedbackType.error,
+                    );
+                  }
+                }
+              } else if (value == 'block') {
+                try {
+                  await integrity.blockParticipant(widget.receiverId);
+                  if (context.mounted) {
+                    showThemedSnackBar(
+                      context,
+                      'Kullanıcı engellendi.',
+                      type: FeedbackType.success,
+                    );
+                  }
+                } catch (_) {
+                  if (context.mounted) {
+                    showThemedSnackBar(
+                      context,
+                      'Engelleme başarısız.',
+                      type: FeedbackType.error,
+                    );
+                  }
+                }
               }
             },
             itemBuilder: (context) => [
               const PopupMenuItem(
                 value: 'report',
-                child: Text("Kullanıcıyı Şikayet Et"),
+                child: Text('Mesajı Bildir'),
+              ),
+              const PopupMenuItem(
+                value: 'block',
+                child: Text('Kullanıcıyı Engelle'),
               ),
             ],
           ),
@@ -418,35 +572,44 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
           data: (receiver) {
             final receiverPublicName = PublicDisplayName.forUser(
               receiver,
-              fallback: widget.receiverName ?? PublicDisplayName.providerFallback,
+              fallback:
+                  widget.receiverName ?? PublicDisplayName.providerFallback,
             );
             return Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: AppTheme.surfaceOlive,
-                backgroundImage: receiver?.photoUrl != null
-                    ? NetworkImage(receiver!.photoUrl!)
-                    : null,
-                child: receiver?.photoUrl == null
-                    ? Text(
-                        receiverPublicName.isNotEmpty ? receiverPublicName[0] : 'U',
-                        style: const TextStyle(color: AppTheme.textCream),
-                      )
-                    : null,
-              ),
-              SizedBox(width: 10.w),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    receiverPublicName,
-                    style: const TextStyle(color: AppTheme.textCream, fontSize: 16),
-                  ),
-                  const Text("Çevrimiçi", style: TextStyle(color: Colors.green, fontSize: 12)),
-                ],
-              ),
-            ],
-          );
+              children: [
+                CircleAvatar(
+                  backgroundColor: AppTheme.surfaceOlive,
+                  backgroundImage: receiver?.photoUrl != null
+                      ? NetworkImage(receiver!.photoUrl!)
+                      : null,
+                  child: receiver?.photoUrl == null
+                      ? Text(
+                          receiverPublicName.isNotEmpty
+                              ? receiverPublicName[0]
+                              : 'U',
+                          style: const TextStyle(color: AppTheme.textCream),
+                        )
+                      : null,
+                ),
+                SizedBox(width: 10.w),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      receiverPublicName,
+                      style: const TextStyle(
+                        color: AppTheme.textCream,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const Text(
+                      "Çevrimiçi",
+                      style: TextStyle(color: Colors.green, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ],
+            );
           },
           loading: () => Row(
             children: [
@@ -492,7 +655,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                   return Center(
                     child: Text(
                       "Henüz mesaj yok",
-                      style: TextStyle(color: AppTheme.textCream.withOpacity(0.5)),
+                      style: TextStyle(
+                        color: AppTheme.textCream.withOpacity(0.5),
+                      ),
                     ),
                   );
                 }
@@ -500,7 +665,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                 // Scroll to bottom when new messages arrive
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (_scrollController.hasClients) {
-                    _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+                    _scrollController.jumpTo(
+                      _scrollController.position.maxScrollExtent,
+                    );
                   }
                 });
 
@@ -511,15 +678,15 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                   itemBuilder: (context, index) {
                     final msg = messages[index];
                     final isMe = msg.senderId == currentUser.uid;
-                    final time = '${msg.timestamp.hour.toString().padLeft(2, '0')}:${msg.timestamp.minute.toString().padLeft(2, '0')}';
+                    final time =
+                        '${msg.timestamp.hour.toString().padLeft(2, '0')}:${msg.timestamp.minute.toString().padLeft(2, '0')}';
                     return _buildMessageBubble(msg.text, isMe, time);
                   },
                 );
               },
               loading: () => Center(child: CircularProgressIndicator()),
-              error: (err, stack) => Center(
-                child: Text('Mesajlar yüklenemedi: $err'),
-              ),
+              error: (err, stack) =>
+                  Center(child: Text('Mesajlar yüklenemedi: $err')),
             ),
           ),
 
@@ -539,7 +706,11 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                 children: [
                   IconButton(
                     onPressed: _showOfferDialog, // TEKLİF BUTONU BAĞLANDI
-                    icon: Icon(Icons.add_circle, color: AppTheme.accentMustard, size: 28),
+                    icon: Icon(
+                      Icons.add_circle,
+                      color: AppTheme.accentMustard,
+                      size: 28,
+                    ),
                     tooltip: "Teklif Gönder",
                   ),
                   Expanded(
@@ -549,14 +720,21 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                       style: const TextStyle(color: AppTheme.textCream),
                       decoration: InputDecoration(
                         hintText: "Mesaj yazın...",
-                        hintStyle: TextStyle(color: AppTheme.textCream.withOpacity(0.6)),
+                        hintStyle: TextStyle(
+                          color: AppTheme.textCream.withOpacity(0.6),
+                        ),
                         filled: true,
                         fillColor: AppTheme.surfaceOlive,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(24),
-                          borderSide: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.2)),
+                          borderSide: BorderSide(
+                            color: AppTheme.secondaryGrey.withOpacity(0.2),
+                          ),
                         ),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 10,
+                        ),
                       ),
                     ),
                   ),
@@ -564,7 +742,11 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                   CircleAvatar(
                     backgroundColor: AppTheme.accentMustard,
                     child: IconButton(
-                      icon: const Icon(Icons.send, color: AppTheme.backgroundOlive, size: 20),
+                      icon: const Icon(
+                        Icons.send,
+                        color: AppTheme.backgroundOlive,
+                        size: 20,
+                      ),
                       onPressed: _sendMessage,
                     ),
                   ),
@@ -583,7 +765,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.75,
+        ),
         decoration: BoxDecoration(
           color: isMe ? AppTheme.accentMustard : AppTheme.surfaceOlive,
           borderRadius: BorderRadius.only(
@@ -593,7 +777,11 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
             bottomRight: isMe ? Radius.zero : const Radius.circular(16),
           ),
           boxShadow: [
-            BoxShadow(color: AppTheme.backgroundOlive.withOpacity(0.2), blurRadius: 5, offset: const Offset(0, 2))
+            BoxShadow(
+              color: AppTheme.backgroundOlive.withOpacity(0.2),
+              blurRadius: 5,
+              offset: const Offset(0, 2),
+            ),
           ],
         ),
         child: Column(
@@ -601,12 +789,20 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
           children: [
             Text(
               message,
-              style: TextStyle(color: isMe ? AppTheme.backgroundOlive : AppTheme.textCream, fontSize: 15),
+              style: TextStyle(
+                color: isMe ? AppTheme.backgroundOlive : AppTheme.textCream,
+                fontSize: 15,
+              ),
             ),
             SizedBox(height: 4.h),
             Text(
               time,
-              style: TextStyle(color: isMe ? AppTheme.backgroundOlive.withOpacity(0.7) : AppTheme.textCream.withOpacity(0.7), fontSize: 10),
+              style: TextStyle(
+                color: isMe
+                    ? AppTheme.backgroundOlive.withOpacity(0.7)
+                    : AppTheme.textCream.withOpacity(0.7),
+                fontSize: 10,
+              ),
             ),
           ],
         ),

@@ -11,6 +11,7 @@ import '../admin_provider_review_screen.dart';
 import 'crm_dashboard_data.dart';
 import 'crm_job_detail_screen.dart';
 import 'crm_section.dart';
+import '../../widgets/design_system/cleanza_states.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 
 typedef CrmJobsNavigate = void Function(CrmJobsTabPreset tab);
@@ -29,7 +30,8 @@ class CrmDashboardSection extends ConsumerStatefulWidget {
   final VoidCallback onNavigateToProviders;
 
   @override
-  ConsumerState<CrmDashboardSection> createState() => _CrmDashboardSectionState();
+  ConsumerState<CrmDashboardSection> createState() =>
+      _CrmDashboardSectionState();
 }
 
 class _CrmDashboardSectionState extends ConsumerState<CrmDashboardSection> {
@@ -52,9 +54,7 @@ class _CrmDashboardSectionState extends ConsumerState<CrmDashboardSection> {
     if (pendingAsync.isLoading &&
         jobsAsync.isLoading &&
         offersAsync.isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppTheme.accentMustard),
-      );
+      return const CleanzaLoadingState(message: 'Kontrol paneli yükleniyor…');
     }
 
     final allJobs = jobsAsync.valueOrNull ?? const <JobCard>[];
@@ -212,8 +212,8 @@ class _CrmDashboardSectionState extends ConsumerState<CrmDashboardSection> {
         final cols = constraints.maxWidth >= 1100
             ? 4
             : constraints.maxWidth >= 760
-                ? 3
-                : 2;
+            ? 3
+            : 2;
         return GridView.count(
           crossAxisCount: cols,
           shrinkWrap: true,

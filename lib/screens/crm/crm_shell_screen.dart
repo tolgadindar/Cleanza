@@ -35,6 +35,8 @@ import 'crm_quality_control_screen.dart';
 import 'crm_schedule_screen.dart';
 import 'crm_supervisor_screen.dart';
 import 'widgets/crm_dashboard_widgets.dart';
+import '../../widgets/assistant/cleanza_assistant_role.dart';
+import '../../widgets/assistant/cleanza_assistant_launcher.dart';
 
 class CrmShellScreen extends ConsumerWidget {
   const CrmShellScreen({super.key});
@@ -189,18 +191,26 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
           backgroundColor: AppTheme.backgroundOlive,
           drawer: useRail ? null : _drawer(),
           body: SafeArea(
-            child: Row(
-              children: [
-                if (useRail) _rail(),
-                Expanded(
-                  child: Column(
-                    children: [
-                      _header(useRail),
-                      Expanded(child: _body()),
-                    ],
+            child: CleanzaAssistantOverlay(
+              role: widget.staff.isAdminRole
+                  ? CleanzaAssistantRole.admin
+                  : CleanzaAssistantRole.crm,
+              staff: widget.staff,
+              enabled: _section != CrmSection.aiCopilot,
+              bottomOffset: 16,
+              child: Row(
+                children: [
+                  if (useRail) _rail(),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _header(useRail),
+                        Expanded(child: _body()),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );

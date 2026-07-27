@@ -20,10 +20,10 @@ class CustomerHomeSections {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Popüler hizmetler',
+          'Hangi hizmete ihtiyacınız var?',
           style: TextStyle(
             fontSize: 18.sp,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w600,
             color: AppTheme.textCream,
           ),
         ),
@@ -41,14 +41,21 @@ class CustomerHomeSections {
           itemBuilder: (context, index) {
             final category = popular[index];
             final name = category['name']?.toString() ?? 'Hizmet';
-            final iconName = category['icon']?.toString() ?? 'category_outlined';
-            final availability = service.lookupAvailability(availabilityMap, category);
-            final isDisabled = !availability.available &&
+            final iconName =
+                category['icon']?.toString() ?? 'category_outlined';
+            final availability = service.lookupAvailability(
+              availabilityMap,
+              category,
+            );
+            final isDisabled =
+                !availability.available &&
                 availability.badge != CategoryAvailabilityBadge.locationMissing;
             return _ServiceCard(
               title: name,
               icon: iconResolver(iconName),
-              badgeLabel: availability.badge == CategoryAvailabilityBadge.locationMissing
+              badgeLabel:
+                  availability.badge ==
+                      CategoryAvailabilityBadge.locationMissing
                   ? null
                   : availability.badgeLabel,
               badgeColor: _badgeColor(availability.badge),
@@ -87,11 +94,23 @@ class CustomerHomeSections {
           ),
         ),
         SizedBox(height: 12.h),
-        _StepCard(number: '1', title: 'İhtiyacını yaz', subtitle: 'Hizmeti seç, konumunu belirt.'),
+        _StepCard(
+          number: '1',
+          title: 'İhtiyacını yaz',
+          subtitle: 'Hizmeti seç, konumunu belirt.',
+        ),
         SizedBox(height: 10.h),
-        _StepCard(number: '2', title: 'Teklifleri karşılaştır', subtitle: 'Onaylı ustalar teklif verir.'),
+        _StepCard(
+          number: '2',
+          title: 'Teklifleri karşılaştır',
+          subtitle: 'Onaylı ustalar teklif verir.',
+        ),
         SizedBox(height: 10.h),
-        _StepCard(number: '3', title: 'Güvenle öde', subtitle: 'İş bitince ödemeyi onayla.'),
+        _StepCard(
+          number: '3',
+          title: 'Güvenle öde',
+          subtitle: 'İş bitince ödemeyi onayla.',
+        ),
       ],
     );
   }
@@ -113,13 +132,55 @@ class CustomerHomeSections {
           spacing: 10.w,
           runSpacing: 10.h,
           children: const [
-            _TrustChip(icon: Icons.verified_user_outlined, label: 'Onaylı ustalar'),
+            _TrustChip(
+              icon: Icons.verified_user_outlined,
+              label: 'Onaylı ustalar',
+            ),
             _TrustChip(icon: Icons.lock_outline, label: 'Güvenli ödeme'),
-            _TrustChip(icon: Icons.photo_camera_outlined, label: 'Fotoğraf/video kanıtlı iş süreci'),
-            _TrustChip(icon: Icons.compare_arrows_outlined, label: 'Teklifleri karşılaştır'),
+            _TrustChip(
+              icon: Icons.photo_camera_outlined,
+              label: 'Fotoğraf/video kanıtlı iş süreci',
+            ),
+            _TrustChip(
+              icon: Icons.compare_arrows_outlined,
+              label: 'Teklifleri karşılaştır',
+            ),
           ],
         ),
       ],
+    );
+  }
+
+  static Widget priceResearchEntry({required VoidCallback onTap}) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 16.h),
+      child: Material(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: EdgeInsets.all(16.w),
+            child: Row(
+              children: [
+                const Icon(Icons.price_change, color: AppTheme.accentMustard),
+                SizedBox(width: 12.w),
+                const Expanded(
+                  child: Text(
+                    'Fiyat Aralığını Öğren',
+                    style: TextStyle(
+                      color: AppTheme.textCream,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const Icon(Icons.chevron_right, color: AppTheme.secondaryGrey),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -153,7 +214,9 @@ class _ServiceCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppTheme.surfaceOlive,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+            border: Border.all(
+              color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -164,9 +227,13 @@ class _ServiceCard extends StatelessWidget {
                   const Spacer(),
                   if (badgeLabel != null)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
-                        color: (badgeColor ?? AppTheme.accentMustard).withValues(alpha: 0.18),
+                        color: (badgeColor ?? AppTheme.accentMustard)
+                            .withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
@@ -218,23 +285,43 @@ class _StepCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.primaryOlive.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.3)),
+        border: Border.all(
+          color: AppTheme.secondaryGrey.withValues(alpha: 0.3),
+        ),
       ),
       child: Row(
         children: [
           CircleAvatar(
             radius: 16,
             backgroundColor: AppTheme.accentMustard,
-            child: Text(number, style: const TextStyle(color: AppTheme.backgroundOlive, fontWeight: FontWeight.bold)),
+            child: Text(
+              number,
+              style: const TextStyle(
+                color: AppTheme.backgroundOlive,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
           SizedBox(width: 12.w),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppTheme.textCream,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 SizedBox(height: 4.h),
-                Text(subtitle, style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.78), fontSize: 12)),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.78),
+                    fontSize: 12,
+                  ),
+                ),
               ],
             ),
           ),
@@ -258,7 +345,9 @@ class _TrustChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.25)),
+        border: Border.all(
+          color: AppTheme.accentMustard.withValues(alpha: 0.25),
+        ),
       ),
       child: Row(
         children: [
@@ -267,7 +356,11 @@ class _TrustChip extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(color: AppTheme.textCream, fontSize: 12, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                color: AppTheme.textCream,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

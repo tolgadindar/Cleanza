@@ -5,6 +5,7 @@
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 
+import { moderatePlatformText } from '../ai/ai_core';
 import { adminFirestore, adminFieldValue } from '../test_accounts/admin_sdk';
 import {
   assertLegalRequirements,
@@ -754,6 +755,21 @@ export const sendTeamChannelMessage = onCall(async (request) => {
   }
 
   const user = await loadUser(uid);
+  const moderation = moderatePlatformText(body);
+  if (
+    moderation.action === 'block_message' ||
+    moderation.action === 'create_urgent_case' ||
+    moderation.action === 'hold_for_review'
+  ) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Mesajınız platform kurallarına uygun değil.',
+    );
+  }
+  const visibleBody =
+    moderation.action === 'redact_sensitive_part'
+      ? moderation.redactedText
+      : body;
   const msgRef = db().collection('teamChannels').doc(teamId).collection('messages').doc();
   await msgRef.set({
     messageId: msgRef.id,
@@ -761,10 +777,12 @@ export const sendTeamChannelMessage = onCall(async (request) => {
     senderId: uid,
     senderName:
       String(user.publicDisplayName ?? user.displayName ?? '').trim() || null,
-    body,
+    body: visibleBody,
     relatedRequestId: relatedRequestId || null,
     relatedAssignmentId: relatedAssignmentId || null,
-    moderationState: 'visible',
+    moderationState:
+      moderation.action === 'redact_sensitive_part' ? 'redacted' : 'visible',
+    moderationAction: moderation.action,
     isTestData: parseTruthy(team.isTestData),
     testRunId: team.testRunId ?? null,
     createdAt: adminFieldValue().serverTimestamp(),

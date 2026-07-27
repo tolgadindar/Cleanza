@@ -12,6 +12,7 @@ import 'teams/provider_ekipler_hub_screen.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
 import '../models/user_model.dart';
+import '../core/errors/safe_user_error.dart';
 import '../core/theme/app_theme.dart';
 import '../core/marketplace/provider_home_routing.dart';
 import '../core/marketplace/job_list_sorting.dart';
@@ -21,7 +22,8 @@ import '../widgets/provider/job_listing_card.dart';
 import '../widgets/provider/provider_empty_state_card.dart';
 import 'provider/provider_schedule_screen.dart';
 import 'provider/provider_academy_screen.dart';
-import 'provider/provider_ai_assistant_screen.dart';
+import '../widgets/assistant/cleanza_assistant_launcher.dart';
+import '../widgets/assistant/cleanza_assistant_role.dart';
 import '../widgets/provider/provider_permission_grid.dart';
 import '../core/auth/auth_session_service.dart';
 import '../core/routing/app_mode_navigation.dart';
@@ -191,17 +193,6 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Usta Asistanı',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ProviderAiAssistantScreen(),
-                ),
-              );
-            },
-            icon: const Icon(Icons.smart_toy_outlined),
-          ),
-          IconButton(
             tooltip: 'Cleanza Akademi',
             onPressed: () {
               Navigator.of(context).push(
@@ -232,14 +223,19 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
           ),
         ],
       ),
-      body: ProviderDashboardGate(child: _buildBody(ref)),
+      body: CleanzaAssistantOverlay(
+        role: CleanzaAssistantRole.provider,
+        child: ProviderDashboardGate(child: _buildBody(ref)),
+      ),
 
       // ALT MENÜ
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: _cardBg,
           border: Border(
-            top: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+            top: BorderSide(
+              color: AppTheme.secondaryGrey.withValues(alpha: 0.25),
+            ),
           ),
         ),
         child: BottomNavigationBar(
@@ -247,7 +243,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
           currentIndex: _selectedIndex,
           onTap: _onItemTapped,
           selectedItemColor: AppTheme.accentMustard,
-          unselectedItemColor: Colors.white38,
+          unselectedItemColor: AppTheme.secondaryGrey,
           type: BottomNavigationBarType.fixed,
           selectedLabelStyle: const TextStyle(
             fontWeight: FontWeight.bold,
@@ -376,7 +372,15 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'İlanlar',
+                          'Yeni teklifler',
+                          style: TextStyle(
+                            color: AppTheme.secondaryGrey,
+                            fontSize: 13.sp,
+                          ),
+                        ),
+                        SizedBox(height: 4.h),
+                        Text(
+                          'Sıradaki işler',
                           style: TextStyle(
                             color: AppTheme.textCream,
                             fontWeight: FontWeight.w700,
@@ -669,11 +673,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                 ),
                 SizedBox(height: 8.h),
                 Text(
-                  err.toString(),
-                  style: TextStyle(
-                    color: AppTheme.textCream.withOpacity(0.7),
-                    fontSize: 12,
-                  ),
+                  SafeUserError.messageFor(err),
+                  style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -716,13 +717,13 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
           border: Border.all(
             color: isSelected
                 ? AppTheme.accentMustard
-                : Colors.white.withValues(alpha: 0.12),
+                : AppTheme.secondaryGrey.withValues(alpha: 0.35),
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? const Color(0xFF1A1F16) : Colors.white70,
+            color: isSelected ? Colors.white : AppTheme.secondaryGrey,
             fontSize: 11.sp,
             fontWeight: FontWeight.w600,
           ),

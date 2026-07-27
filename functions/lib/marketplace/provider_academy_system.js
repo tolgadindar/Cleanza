@@ -515,6 +515,52 @@ async function issueCertificationInternal(params) {
     }, { merge: true });
     return certRef.id;
 }
+function deriveCourseUiAction(status, enrollment) {
+    if (status === 'completed')
+        return 'Tamamlandı';
+    if (status === 'in_progress')
+        return 'Sınava Gir';
+    if (status === 'enrolled') {
+        const attempts = Number(enrollment?.attemptCount ?? 0);
+        return attempts > 0 ? 'Sınava Gir' : 'Devam Et';
+    }
+    return 'Başla';
+}
+function mergeCatalogCourseState(course, enrollments, certifications) {
+    const enrollment = enrollments.find((e) => text(e.courseId) === course.courseId);
+    const certification = certifications.find((c) => text(c.courseId) === course.courseId && text(c.status) === 'active');
+    let status = 'not_started';
+    if (certification || text(enrollment?.status) === 'completed') {
+        status = 'completed';
+    }
+    else if (text(enrollment?.status) === 'in_progress') {
+        status = 'in_progress';
+    }
+    else if (text(enrollment?.status) === 'enrolled') {
+        status = 'enrolled';
+    }
+    else if (text(enrollment?.status) === 'failed') {
+        status = 'failed';
+    }
+    return {
+        courseId: course.courseId,
+        title: course.title,
+        description: course.description,
+        mandatory: course.mandatory,
+        passingScore: course.passingScore,
+        attemptLimit: course.attemptLimit,
+        validityDays: course.validityDays,
+        prerequisiteCourseIds: course.prerequisiteCourseIds,
+        status,
+        uiAction: deriveCourseUiAction(status, enrollment),
+        enrollmentId: enrollment?.id ?? null,
+        certificationId: certification?.id ?? null,
+        attemptCount: Number(enrollment?.attemptCount ?? 0),
+        lastScore: enrollment?.lastScore ?? null,
+        modules: course.modules,
+        questionCount: course.questions.length,
+    };
+}
 async function getProviderAcademyStatusHandler(request) {
     const uid = text(request.auth?.uid);
     if (!uid)
@@ -531,17 +577,46 @@ async function getProviderAcademyStatusHandler(request) {
         .where('providerId', '==', providerId)
         .limit(MAX_QUERY)
         .get();
-    const mandatory = exports.ACADEMY_COURSE_CATALOG.filter((c) => c.mandatory);
+    const mandatoryDefs = exports.ACADEMY_COURSE_CATALOG.filter((c) => c.mandatory);
     const enrollments = enrollSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
     const certifications = certsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const catalogCourses = mandatoryDefs.map((course) => mergeCatalogCourseState(course, enrollments, certifications));
+    const optionalCourses = exports.ACADEMY_COURSE_CATALOG
+        .filter((c) => !c.mandatory)
+        .map((course) => mergeCatalogCourseState(course, enrollments, certifications));
+    const notStartedMandatory = catalogCourses.filter((c) => text(c.status) === 'not_started');
+    const completedMandatory = catalogCourses.filter((c) => text(c.status) === 'completed');
+    const catalogConfigured = mandatoryDefs.length > 0;
+    const allMandatoryCompleted = catalogConfigured && completedMandatory.length === mandatoryDefs.length;
     return {
-        mandatory,
+        mandatory: mandatoryDefs.map((c) => ({
+            courseId: c.courseId,
+            title: c.title,
+            description: c.description,
+            mandatory: c.mandatory,
+            passingScore: c.passingScore,
+            attemptLimit: c.attemptLimit,
+            validityDays: c.validityDays,
+            prerequisiteCourseIds: c.prerequisiteCourseIds,
+            modules: c.modules,
+            questionCount: c.questions.length,
+        })),
+        catalogCourses,
+        optionalCourses,
         enrollments,
         certifications,
+        summary: {
+            catalogConfigured,
+            allMandatoryCompleted,
+            hasAvailableNotStarted: notStartedMandatory.length > 0,
+            mandatoryTotal: mandatoryDefs.length,
+            mandatoryCompleted: completedMandatory.length,
+            mandatoryNotStarted: notStartedMandatory.length,
+        },
         sections: {
-            required: enrollments.filter((e) => mandatory.some((m) => m.courseId === text(e.courseId)) && text(e.status) !== 'completed'),
-            inProgress: enrollments.filter((e) => text(e.status) === 'in_progress' || text(e.status) === 'enrolled'),
-            completed: enrollments.filter((e) => text(e.status) === 'completed'),
+            required: catalogCourses.filter((c) => text(c.status) !== 'completed'),
+            inProgress: catalogCourses.filter((c) => text(c.status) === 'in_progress' || text(c.status) === 'enrolled'),
+            completed: catalogCourses.filter((c) => text(c.status) === 'completed'),
             expiring: certifications.filter((c) => {
                 const ms = toMs(c.expiresAt);
                 return ms != null && ms < Date.now() + 30 * 86400000;

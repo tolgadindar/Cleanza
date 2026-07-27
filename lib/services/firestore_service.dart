@@ -31,7 +31,6 @@ import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/provider_job_match_diagnostic.dart';
 import '../core/marketplace/provider_job_matcher.dart';
 import '../core/marketplace/category_marketplace_rules.dart';
-import '../core/marketplace/provider_offer_eligibility.dart';
 import '../core/marketplace/customer_job_create_failure.dart';
 import '../core/marketplace/service_coverage_service.dart';
 import '../core/super_test/super_test_job_create_session.dart';
@@ -3141,6 +3140,18 @@ class FirestoreService {
         'active': true,
         'icon': 'window_outlined',
       },
+      {
+        'id': 'pest_control',
+        'name': 'İlaçlama',
+        'active': true,
+        'icon': 'bug_report_outlined',
+      },
+      {
+        'id': 'periodic_maintenance',
+        'name': 'Periyodik Bakım',
+        'active': true,
+        'icon': 'event_repeat_outlined',
+      },
     ];
   }
 
@@ -3163,6 +3174,8 @@ class FirestoreService {
       "Kombi ve Klima",
       "Peyzaj",
       "Kapı / Pencere",
+      "İlaçlama",
+      "Periyodik Bakım",
     ];
 
     final subSkills = {
@@ -3191,6 +3204,18 @@ class FirestoreService {
       ],
       "Peyzaj": ["Çim biçme", "Budama", "Sulama sistemi", "Bahçe düzenleme"],
       "Kapı / Pencere": ["Onarım", "Değişim", "Montaj", "Aksesuar"],
+      "İlaçlama": [
+        "Hamam böceği / karınca",
+        "Kemirgen",
+        "Genel haşere",
+        "Periyodik program",
+      ],
+      "Periyodik Bakım": [
+        "Ev bakım kontrolü",
+        "Mevsimsel bakım",
+        "Apartman / site bakımı",
+        "Teknik sistem bakımı",
+      ],
     };
 
     final batch = _firestore.batch();
@@ -3254,167 +3279,49 @@ class FirestoreService {
     required double price,
     String? note,
   }) async {
-    const offerPath = 'offers';
     debugPrint(
       'OFFER_CREATE_STARTED jobId=$jobId providerId=$providerId price=$price',
     );
-    debugPrint('OFFER_CREATE_PATH collection=$offerPath');
-    debugPrint(
-      'PROVIDER_TEST_OFFER_STARTED jobId=$jobId providerId=$providerId',
-    );
-    debugPrint(
-      'PROVIDER_OFFER_ELIGIBILITY_CHECK_STARTED jobId=$jobId providerId=$providerId',
-    );
     try {
-      final job = await getJobById(jobId, viewerUid: providerId);
-      debugPrint('OFFER_CREATE_JOB_LOADED jobId=$jobId found=${job != null}');
-      if (job == null) {
-        throw Exception('İş bulunamadı');
-      }
-      if (!job.isOpenForOffers &&
-          !(job.requiresDiscovery && !job.discoveryReportCompleted)) {
-        throw Exception('Bu iş artık teklif kabul etmiyor');
-      }
-      if (job.providerId != null && job.providerId!.trim().isNotEmpty) {
-        throw Exception('Bu işe zaten bir usta atanmış');
-      }
-
-      final provider = await getUser(providerId);
-      debugPrint(
-        'OFFER_CREATE_PROVIDER_LOADED providerId=$providerId found=${provider != null}',
-      );
-      if (provider == null) {
-        throw Exception('Usta profili bulunamadı');
-      }
-      final isProviderTest = _isProviderTestAccount(provider);
-      if (await isActiveStaff(providerId)) {
-        throw Exception('Bu işlem için onaylı usta hesabı gerekir.');
-      }
-
-      final eligibility = ProviderOfferEligibility.evaluate(
-        provider: provider,
-        job: job,
-      );
-      debugPrint(
-        'OFFER_CREATE_ELIGIBILITY_RESULT allowed=${eligibility.allowed} '
-        'code=${eligibility.logCode}',
-      );
-      if (isProviderTest) {
-        debugPrint(
-          'PROVIDER_TEST_OFFER_ELIGIBILITY_RESULT allowed=${eligibility.allowed} '
-          'code=${eligibility.logCode} jobId=$jobId providerId=$providerId',
-        );
-      }
-      if (!eligibility.allowed) {
-        JobMarketplaceDiagnostics.logOfferSubmit(
-          jobId: jobId,
-          providerId: providerId,
-          allowed: false,
-          reason: eligibility.logCode ?? eligibility.userMessage,
-        );
-        throw Exception(
-          eligibility.userMessage ?? 'Bu iş için teklif veremezsiniz.',
-        );
-      }
-
-      final existingOffers = await _firestore
-          .collection(offerPath)
-          .where('jobId', isEqualTo: jobId)
-          .where('providerId', isEqualTo: providerId)
-          .where('status', isEqualTo: 'pending')
-          .get();
-      if (existingOffers.docs.isNotEmpty) {
-        throw Exception('Bu iş için zaten bekleyen bir teklifiniz var');
-      }
-
-      final pricing = CleanzaPricing.calculate(price);
-      final offerRef = _firestore.collection(offerPath).doc();
-      final publicFields = pricing.toPublicOfferFields();
-      final customerId = job.customerId.trim();
-      if (customerId.isEmpty) {
-        throw Exception('İş müşteri bilgisi eksik');
-      }
-
-      final offerPayload = <String, dynamic>{
+      final result = await FirebaseFunctions.instance
+          .httpsCallable('submitProviderOffer')
+          .call({
         'jobId': jobId,
-        'providerId': providerId,
-        'customerId': customerId,
-        'providerName':
-            provider.publicDisplayName ?? provider.displayName ?? 'Usta',
-        'providerEmail': provider.email,
-        'price': pricing.providerAmount,
-        'note': note,
-        'status': 'pending',
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-        ...publicFields,
-      };
-      if (provider.isTestAccount == true) {
-        offerPayload['isTestAccount'] = true;
-      }
-
-      await offerRef.set(offerPayload);
-
+        'price': price,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      });
+      final offerId = (result.data as Map)['offerId']?.toString();
       debugPrint(
-        'OFFER_CREATE_SUCCESS offerId=${offerRef.id} jobId=$jobId path=$offerPath/${offerRef.id}',
+        'OFFER_CREATE_SUCCESS offerId=$offerId jobId=$jobId path=callable/submitProviderOffer',
       );
-      debugPrint(
-        'PROVIDER_OFFER_CREATED offerId=${offerRef.id} jobId=$jobId providerId=$providerId',
-      );
-      if (isProviderTest) {
-        debugPrint(
-          'PROVIDER_TEST_OFFER_CREATE_SUCCESS offerId=${offerRef.id} jobId=$jobId',
-        );
-      }
-
-      final nextOfferCount = job.offerCount + 1;
-      final jobUpdate = <String, dynamic>{
-        'offerCount': nextOfferCount,
-        'updatedAt': FieldValue.serverTimestamp(),
-      };
-      if (JobStatusMapper.isOpenForOffers(job.firestoreStatus)) {
-        jobUpdate['status'] = JobStatusValue.offerReceived;
-        jobUpdate['offerStatus'] = JobOfferStatus.offersReceived;
-      } else if (job.offerStatus == JobOfferStatus.waitingOffers) {
-        jobUpdate['offerStatus'] = JobOfferStatus.offersReceived;
-      }
-      await _firestore.collection('jobs').doc(jobId).update(jobUpdate);
-
       JobMarketplaceDiagnostics.logOfferSubmit(
         jobId: jobId,
         providerId: providerId,
         allowed: true,
       );
-
-      await NotificationDispatchService().dispatchOfferReceived(
-        jobId: jobId,
-        offerId: offerRef.id,
-      );
-    } on FirebaseException catch (e) {
+      if (offerId != null) {
+        await NotificationDispatchService().dispatchOfferReceived(
+          jobId: jobId,
+          offerId: offerId,
+        );
+      }
+    } on FirebaseFunctionsException catch (e) {
       debugPrint(
         'OFFER_CREATE_FAILED jobId=$jobId providerId=$providerId code=${e.code} message=${e.message}',
       );
-      if (e.code == 'permission-denied') {
-        debugPrint(
-          'PROVIDER_TEST_OFFER_FAILED jobId=$jobId providerId=$providerId reason=permission_denied',
-        );
-        throw Exception(
-          'Teklif gönderilemedi. Lütfen bilgileri kontrol edip tekrar deneyin.',
-        );
+      final msg = e.message ?? '';
+      if (e.code == 'failed-precondition' && msg.contains('telefon')) {
+        throw Exception(msg);
       }
-      debugPrint(
-        'PROVIDER_TEST_OFFER_FAILED jobId=$jobId providerId=$providerId reason=${e.code}',
+      throw Exception(
+        msg.isNotEmpty ? msg : 'Teklif gönderilemedi. Lütfen tekrar deneyin.',
       );
-      rethrow;
     } catch (e) {
       debugPrint(
         'OFFER_CREATE_FAILED jobId=$jobId providerId=$providerId error=$e',
       );
-      debugPrint(
-        'PROVIDER_TEST_OFFER_FAILED jobId=$jobId providerId=$providerId error=$e',
-      );
       if (e is Exception) rethrow;
-      throw Exception('Teklif gönderilemedi: $e');
+      throw Exception('Teklif gönderilemedi.');
     }
   }
 
@@ -3811,7 +3718,7 @@ class FirestoreService {
     }
   }
 
-  Future<void> sendMessage({
+  Future<Map<String, dynamic>> sendMessage({
     required String senderId,
     required String receiverId,
     required String text,
@@ -3820,38 +3727,24 @@ class FirestoreService {
     String? receiverName,
   }) async {
     try {
-      final chatId = MessageModel.generateChatId(senderId, receiverId);
-
-      await _firestore.collection('messages').add({
-        'chatId': chatId,
-        'senderId': senderId,
-        'receiverId': receiverId,
-        'text': text,
-        'timestamp': FieldValue.serverTimestamp(),
-        'isRead': false,
-        'jobId': jobId,
-      });
-
-      final Map<String, dynamic> chatUpdate = {
-        'participants': [senderId, receiverId],
-        'lastMessage': text,
-        'lastMessageTime': FieldValue.serverTimestamp(),
-        'lastMessageSenderId': senderId,
-        'jobId': jobId,
-        'updatedAt': FieldValue.serverTimestamp(),
-      };
-
-      if (senderName != null || receiverName != null) {
-        chatUpdate['participantNames'] = {
-          if (senderName != null) senderId: senderName,
-          if (receiverName != null) receiverId: receiverName,
-        };
+      final result = await FirebaseFunctions.instance
+          .httpsCallable('sendPlatformMessage')
+          .call({
+            'receiverId': receiverId,
+            'text': text,
+            if (jobId != null) 'jobId': jobId,
+            if (senderName != null) 'senderName': senderName,
+            if (receiverName != null) 'receiverName': receiverName,
+          });
+      final data = Map<String, dynamic>.from(result.data as Map);
+      if (data['delivered'] != true) {
+        throw Exception(
+          data['userMessage']?.toString() ?? 'Mesaj gönderilemedi.',
+        );
       }
-
-      await _firestore
-          .collection('chats')
-          .doc(chatId)
-          .set(chatUpdate, SetOptions(merge: true));
+      return data;
+    } on FirebaseFunctionsException catch (e) {
+      throw Exception(e.message ?? 'Mesaj gönderilemedi.');
     } catch (e) {
       throw Exception('Mesaj gönderilemedi: $e');
     }
@@ -3934,13 +3827,19 @@ class FirestoreService {
 
   Future<void> markMessagesAsRead(String userId1, String userId2) async {
     try {
+      await FirebaseFunctions.instance
+          .httpsCallable('markPlatformMessagesRead')
+          .call({'otherUserId': userId2});
+    } on FirebaseFunctionsException catch (e) {
+      // Fallback: receiver-only read flag when callable unavailable.
+      if (e.code != 'not-found' && e.code != 'unavailable') {
+        throw Exception('Mesajlar okundu olarak işaretlenemedi.');
+      }
       final chatId = MessageModel.generateChatId(userId1, userId2);
-      final currentUserId = userId1;
-
       final messages = await _firestore
           .collection('messages')
           .where('chatId', isEqualTo: chatId)
-          .where('receiverId', isEqualTo: currentUserId)
+          .where('receiverId', isEqualTo: userId1)
           .where('isRead', isEqualTo: false)
           .get();
 

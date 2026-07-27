@@ -11,7 +11,6 @@ import '../../core/legal/legal_acceptance_matrix.dart';
 import '../../core/legal/legal_prerequisite_gate.dart';
 import '../../core/marketplace/category_availability_service.dart';
 import '../../core/marketplace/category_marketplace_rules.dart';
-import '../../core/marketplace/customer_active_flow.dart';
 import '../../core/marketplace/customer_job_create_failure.dart';
 import '../../core/marketplace/discovery_flow_constants.dart';
 import '../../core/marketplace/discovery_pre_create_confirm.dart';
@@ -748,38 +747,6 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     if (user == null) {
       _showSubmitError(
         'İş talebi oluşturulamadı: Müşteri profili yüklenemedi.',
-      );
-      return;
-    }
-
-    if (CustomerActiveFlow.hasActiveFlow(user)) {
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: AppTheme.surfaceOlive,
-          title: const Text(
-            'Devam Eden İş',
-            style: TextStyle(color: AppTheme.textCream),
-          ),
-          content: const Text(
-            CustomerActiveFlow.activeFlowBlockedMessage,
-            style: TextStyle(color: AppTheme.textCream, height: 1.4),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Kapat'),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                Navigator.pop(context);
-              },
-              child: const Text('Devam Eden İşe Git'),
-            ),
-          ],
-        ),
       );
       return;
     }

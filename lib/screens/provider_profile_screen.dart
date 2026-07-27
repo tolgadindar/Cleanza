@@ -38,7 +38,7 @@ class ProviderProfileScreen extends ConsumerWidget {
     const Color kNavyBlue = AppTheme.textCream;
     const Color kRed = Color(0xFFEF4444);
     const footerColor = Color(0xFF6B705C);
-    final Uri footerUri = Uri.parse("https://birtakimyazilim.com/");
+    final Uri footerUri = Uri.parse("https://cleanza.com.tr/");
 
     final currentUserAsync = ref.watch(currentUserModelProvider);
 
@@ -585,7 +585,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                 overlayColor: footerColor.withOpacity(0.2),
               ),
               child: Text(
-                "© 2026 Bir Takım Yazılım",
+                "© 2026 Cleanza",
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,

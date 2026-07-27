@@ -3,12 +3,21 @@ import 'package:flutter/material.dart';
 import '../../core/crm/ai_assistance_data.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/ai_service.dart';
+import '../../widgets/assistant/cleanza_assistant_actions.dart';
 
 class ProviderAiAssistantScreen extends StatefulWidget {
-  const ProviderAiAssistantScreen({super.key, this.testRunId, this.jobId});
+  const ProviderAiAssistantScreen({
+    super.key,
+    this.testRunId,
+    this.jobId,
+    this.embedded = false,
+    this.initialAction,
+  });
 
   final String? testRunId;
   final String? jobId;
+  final bool embedded;
+  final ProviderAssistantAction? initialAction;
 
   @override
   State<ProviderAiAssistantScreen> createState() =>
@@ -28,6 +37,47 @@ class _ProviderAiAssistantScreenState extends State<ProviderAiAssistantScreen> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant ProviderAiAssistantScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialAction != widget.initialAction && !_loading) {
+      _applyInitialAction();
+    }
+  }
+
+  void _applyInitialAction() {
+    final action = widget.initialAction;
+    if (action == null || _brief == null) return;
+    switch (action) {
+      case ProviderAssistantAction.draftMessage:
+        _draftMessage();
+      case ProviderAssistantAction.draftOffer:
+        setState(() {
+          _highlight =
+              _brief!.messageDraftHint ?? 'Teklif için iş detayını inceleyin.';
+        });
+      case ProviderAssistantAction.checkEvidence:
+        setState(() => _highlight = _brief!.evidenceReminder);
+      case ProviderAssistantAction.educationAdvice:
+        setState(
+          () => _highlight =
+              _brief!.eligibilityNote ??
+              'Cleanza Akademi modüllerini inceleyin.',
+        );
+      case ProviderAssistantAction.whyNotFit:
+        setState(
+          () => _highlight =
+              'Uygunluk, belge, eğitim ve kapasite kriterlerine göre değerlendirilir.',
+        );
+      case ProviderAssistantAction.nextStep:
+        setState(() => _highlight = _brief!.nextAction);
+      case ProviderAssistantAction.summarizeJob:
+        setState(() => _highlight = _brief!.todaySummary);
+    }
+  }
+
+  String? _highlight;
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -41,6 +91,7 @@ class _ProviderAiAssistantScreenState extends State<ProviderAiAssistantScreen> {
         _brief = brief;
         _loading = false;
       });
+      _applyInitialAction();
     } catch (_) {
       setState(() {
         _loading = false;
@@ -68,52 +119,85 @@ class _ProviderAiAssistantScreenState extends State<ProviderAiAssistantScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final content = _buildContent();
+    if (widget.embedded) return content;
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
       appBar: AppBar(title: const Text('Usta Asistanı')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (_error != null)
-                  Text(_error!, style: const TextStyle(color: Colors.orange)),
-                if (_brief != null) ...[
-                  _tile('Bugün', _brief!.todaySummary),
-                  _tile('Sıradaki adım', _brief!.nextAction),
-                  _tile('Kanıt kontrolü', _brief!.evidenceReminder),
-                  if (_brief!.eligibilityNote != null)
-                    _tile('Eğitim / uygunluk', _brief!.eligibilityNote!),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: _draftMessage,
-                    child: const Text('Müşteriye mesaj taslağı'),
-                  ),
-                  if (_messageDraft != null) ...[
+      body: content,
+    );
+  }
+
+  Widget _buildContent() {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (_error != null)
+          Text(_error!, style: const TextStyle(color: Colors.orange)),
+        if (_brief != null) ...[
+          if (_highlight != null) ...[
+            Card(
+              color: AppTheme.accentMustard.withValues(alpha: 0.15),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  _highlight!,
+                  style: const TextStyle(color: AppTheme.textCream),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          _tile('Bugün', _brief!.todaySummary),
+          _tile('Sıradaki iş', _brief!.nextAction),
+          _tile(
+            'Teklif önerisi',
+            _brief!.messageDraftHint ?? 'İş detayını inceleyin.',
+          ),
+          _tile('Kanıt / OTP / kapanış', _brief!.evidenceReminder),
+          if (_brief!.eligibilityNote != null)
+            _tile('Eğitim / belge', _brief!.eligibilityNote!),
+          const SizedBox(height: 8),
+          const Text(
+            'Mesaj ve teklifler otomatik gönderilmez; program değişikliği onayınızla yapılır.',
+            style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: _draftMessage,
+            child: const Text('Müşteriye mesaj taslağı'),
+          ),
+          if (_messageDraft != null) ...[
+            const SizedBox(height: 8),
+            Card(
+              color: AppTheme.surfaceOlive,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      _messageDraft!,
+                      style: const TextStyle(color: AppTheme.textCream),
+                    ),
                     const SizedBox(height: 8),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(_messageDraft!),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Göndermeden önce kontrol edin. Otomatik gönderilmez.',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: AppTheme.secondaryGrey,
-                              ),
-                            ),
-                          ],
-                        ),
+                    const Text(
+                      'Göndermeden önce kontrol edin. Otomatik gönderilmez.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppTheme.secondaryGrey,
                       ),
                     ),
                   ],
-                ],
-              ],
+                ),
+              ),
             ),
+          ],
+        ],
+      ],
     );
   }
 

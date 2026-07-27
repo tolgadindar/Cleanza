@@ -146,14 +146,30 @@ class AuthService {
     }
   }
 
-  // Şifre sıfırlama
+  // Şifre sıfırlama — nötr yanıt, e-posta numaralandırma yok.
   Future<void> resetPassword(String email) async {
+    final normalized = email.trim().toLowerCase();
+    if (normalized.isEmpty || !normalized.contains('@')) {
+      throw Exception('Geçerli bir e-posta adresi girin.');
+    }
     try {
-      await _auth.sendPasswordResetEmail(email: email);
-    } on FirebaseAuthException catch (e) {
-      throw _handleAuthException(e);
+      final methods = await _auth.fetchSignInMethodsForEmail(normalized);
+      if (methods.isEmpty) {
+        // Nötr yanıt — hesap var/yok ayrımı gösterme.
+        return;
+      }
+      if (methods.length == 1 && methods.first == 'google.com') {
+        throw Exception(
+          'Bu e-posta Google ile kayıtlı. Lütfen "Google ile Giriş" seçeneğini kullanın.',
+        );
+      }
+      await _auth.sendPasswordResetEmail(email: normalized);
+    } on FirebaseAuthException {
+      // Nötr yanıt — ham Firebase metni gösterme.
+      return;
     } catch (e) {
-      throw Exception('Şifre sıfırlama başarısız: $e');
+      if (e is Exception && e.toString().contains('Google ile kayıtlı')) rethrow;
+      return;
     }
   }
 

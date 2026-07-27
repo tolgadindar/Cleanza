@@ -44,6 +44,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _isPasswordVisible = false;
   bool _isLoading = false;
+  bool _resetInFlight = false;
   bool _rememberMe = true;
   bool _prefsLoaded = false;
   StreamSubscription<GoogleSignInAccount>? _googleAccountSubscription;
@@ -537,6 +538,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _handleForgotPassword() async {
+    if (_resetInFlight) return;
     if (_emailController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Lütfen e-posta adresinizi girin')),
@@ -544,20 +546,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       return;
     }
 
+    setState(() => _resetInFlight = true);
     try {
       final authController = ref.read(authControllerProvider);
       await authController.resetPassword(_emailController.text.trim());
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Şifre sıfırlama e-postası gönderildi')),
+          const SnackBar(
+            content: Text(
+              'Şifre sıfırlama talimatları e-posta adresinize gönderildi. '
+              'E-posta gelmezse spam klasörünü kontrol edin.',
+            ),
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
+        final msg = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(e.toString())));
+        ).showSnackBar(SnackBar(content: Text(msg)));
       }
+    } finally {
+      if (mounted) setState(() => _resetInFlight = false);
     }
   }
 

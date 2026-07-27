@@ -40,6 +40,7 @@ exports.countMyTeamMemberships = exports.sendTeamChannelMessage = exports.update
  */
 const https_1 = require("firebase-functions/v2/https");
 const firestore_1 = require("firebase-admin/firestore");
+const ai_core_1 = require("../ai/ai_core");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
 const team_leader_authority_1 = require("./team_leader_authority");
@@ -670,16 +671,26 @@ exports.sendTeamChannelMessage = (0, https_1.onCall)(async (request) => {
         throw new https_1.HttpsError('permission-denied', 'Yalnızca ekip üyeleri yazabilir');
     }
     const user = await loadUser(uid);
+    const moderation = (0, ai_core_1.moderatePlatformText)(body);
+    if (moderation.action === 'block_message' ||
+        moderation.action === 'create_urgent_case' ||
+        moderation.action === 'hold_for_review') {
+        throw new https_1.HttpsError('failed-precondition', 'Mesajınız platform kurallarına uygun değil.');
+    }
+    const visibleBody = moderation.action === 'redact_sensitive_part'
+        ? moderation.redactedText
+        : body;
     const msgRef = db().collection('teamChannels').doc(teamId).collection('messages').doc();
     await msgRef.set({
         messageId: msgRef.id,
         teamId,
         senderId: uid,
         senderName: String(user.publicDisplayName ?? user.displayName ?? '').trim() || null,
-        body,
+        body: visibleBody,
         relatedRequestId: relatedRequestId || null,
         relatedAssignmentId: relatedAssignmentId || null,
-        moderationState: 'visible',
+        moderationState: moderation.action === 'redact_sensitive_part' ? 'redacted' : 'visible',
+        moderationAction: moderation.action,
         isTestData: parseTruthy(team.isTestData),
         testRunId: team.testRunId ?? null,
         createdAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),

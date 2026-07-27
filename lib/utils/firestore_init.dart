@@ -19,13 +19,17 @@ class FirestoreInitializer {
           .timeout(
             const Duration(seconds: 10),
             onTimeout: () {
-              debugPrint('⚠️ Kategori kontrolü timeout oldu, yine de eklemeyi deneyeceğiz');
+              debugPrint(
+                '⚠️ Kategori kontrolü timeout oldu, yine de eklemeyi deneyeceğiz',
+              );
               return _firestore.collection('categories').limit(1).get();
             },
           );
-      
+
       if (categoriesSnapshot.docs.isNotEmpty) {
-        debugPrint('✅ Kategoriler zaten mevcut (${categoriesSnapshot.docs.length} kategori bulundu), tekrar eklenmedi.');
+        debugPrint(
+          '✅ Kategoriler zaten mevcut (${categoriesSnapshot.docs.length} kategori bulundu), tekrar eklenmedi.',
+        );
         return false; // Zaten var
       }
 
@@ -35,86 +39,86 @@ class FirestoreInitializer {
           "name": "Su Tesisatı",
           "icon": "water_drop_outlined",
           "color": 4292992510, // 0xFFE0F2FE
-          "order": 1
+          "order": 1,
         },
         {
           "name": "Elektrik",
           "icon": "bolt_outlined",
           "color": 4294965443, // 0xFFFEF9C3
-          "order": 2
+          "order": 2,
         },
         {
           "name": "Kombi/Isıtma",
           "icon": "fire_extinguisher_outlined",
           "color": 4291826914, // 0xFFFEE2E2
-          "order": 3
+          "order": 3,
         },
         {
           "name": "Gider/Kanal",
           "icon": "plumbing_outlined",
           "color": 4290311115, // 0xFFECFCCB
-          "order": 4
+          "order": 4,
         },
         {
           "name": "Boya",
           "icon": "format_paint_outlined",
           "color": 4290118399, // 0xFFF3E8FF
-          "order": 5
+          "order": 5,
         },
         {
           "name": "Fayans",
           "icon": "grid_view_outlined",
           "color": 4288268286, // 0xFFDBEAFE
-          "order": 6
+          "order": 6,
         },
         {
           "name": "Temizlik",
           "icon": "cleaning_services_outlined",
           "color": 4286610689, // 0xFFCCFBF1
-          "order": 7
+          "order": 7,
         },
         {
           "name": "Montaj",
           "icon": "handyman_outlined",
           "color": 4294930901, // 0xFFFFEDD5
-          "order": 8
+          "order": 8,
         },
         {
           "name": "Pencere",
           "icon": "window_outlined",
           "color": 4291299307, // 0xFFE5E7EB
-          "order": 9
+          "order": 9,
         },
         {
           "name": "Tadilat",
           "icon": "construction_outlined",
           "color": 4292549887, // 0xFFFAE8FF
-          "order": 10
+          "order": 10,
         },
         {
           "name": "Nakliye",
           "icon": "local_shipping_outlined",
           "color": 4294967282, // 0xFFFFF1F2
-          "order": 11
+          "order": 11,
         },
         {
           "name": "Diğer",
           "icon": "more_horiz_outlined",
           "color": 4291714502, // 0xFFF3F4F6
-          "order": 12
+          "order": 12,
         },
       ];
 
       // Batch write kullanarak hepsini birden ekle (daha hızlı)
       final batch = _firestore.batch();
-      
+
       for (var category in categories) {
         final docRef = _firestore.collection('categories').doc();
         batch.set(docRef, category);
       }
 
       await batch.commit();
-      
+
       debugPrint('✅ ${categories.length} kategori başarıyla eklendi!');
       return true; // Başarılı
     } catch (e) {
@@ -140,9 +144,12 @@ class FirestoreInitializer {
           .collection('serviceTypes')
           .limit(1)
           .get()
-          .timeout(const Duration(seconds: 10), onTimeout: () {
-            return _firestore.collection('serviceTypes').limit(1).get();
-          });
+          .timeout(
+            const Duration(seconds: 10),
+            onTimeout: () {
+              return _firestore.collection('serviceTypes').limit(1).get();
+            },
+          );
 
       if (snapshot.docs.isNotEmpty) {
         debugPrint('✅ Service Types zaten mevcut, seed atlanıyor.');
@@ -150,21 +157,58 @@ class FirestoreInitializer {
       }
 
       final categories = [
-        "Temizlik", "Su Tesisatı", "Elektrik", "Boya/Badana", "Montaj",
-        "Tadilat", "Beyaz Eşya", "Kombi ve Klima", "Peyzaj", "Kapı / Pencere"
+        "Temizlik",
+        "Su Tesisatı",
+        "Elektrik",
+        "Boya/Badana",
+        "Montaj",
+        "Tadilat",
+        "Beyaz Eşya",
+        "Kombi ve Klima",
+        "Peyzaj",
+        "Kapı / Pencere",
+        "İlaçlama",
+        "Periyodik Bakım",
       ];
 
       final subSkills = {
-        "Temizlik": ["Ev temizliği", "Ofis temizliği", "İnşaat sonrası", "Halı/Koltuk yıkama"],
-        "Su Tesisatı": ["Su kaçağı", "Tıkanıklık", "Kombi/Petek", "Doğalgaz tesisat"],
+        "Temizlik": [
+          "Ev temizliği",
+          "Ofis temizliği",
+          "İnşaat sonrası",
+          "Halı/Koltuk yıkama",
+        ],
+        "Su Tesisatı": [
+          "Su kaçağı",
+          "Tıkanıklık",
+          "Kombi/Petek",
+          "Doğalgaz tesisat",
+        ],
         "Elektrik": ["Kısa devre", "Sigorta/kaçak", "Aydınlatma", "Topraklama"],
         "Boya/Badana": ["Düz boya", "Alçı/Sıva", "Duvar kağıdı", "Saten"],
         "Montaj": ["Dolap/Kapı", "TV ünitesi", "Avize/Lamba", "Beyaz eşya"],
         "Tadilat": ["Banyo/WC", "Mutfak", "Zemin/Döşeme", "Çatı"],
         "Beyaz Eşya": ["Çamaşır", "Bulaşık", "Buzdolabı", "Fırın/Setüstü"],
-        "Kombi ve Klima": ["Montaj", "Sökme/Takma", "Gaz dolumu", "Bakım/Temizlik"],
+        "Kombi ve Klima": [
+          "Montaj",
+          "Sökme/Takma",
+          "Gaz dolumu",
+          "Bakım/Temizlik",
+        ],
         "Peyzaj": ["Çim biçme", "Budama", "Sulama sistemi", "Bahçe düzenleme"],
         "Kapı / Pencere": ["Onarım", "Değişim", "Montaj", "Aksesuar"],
+        "İlaçlama": [
+          "Hamam böceği / karınca",
+          "Kemirgen",
+          "Genel haşere",
+          "Periyodik program",
+        ],
+        "Periyodik Bakım": [
+          "Ev bakım kontrolü",
+          "Mevsimsel bakım",
+          "Apartman / site bakımı",
+          "Teknik sistem bakımı",
+        ],
       };
 
       final batch = _firestore.batch();
@@ -173,17 +217,14 @@ class FirestoreInitializer {
         final docRef = _firestore.collection('serviceTypes').doc();
         // Fallback subskills or empty
         final skills = subSkills[cat] ?? [];
-        
+
         final data = {
           'name': cat,
           'active': true,
           'unitPrice': 0,
           'extraPerRoom': 0,
           'layers': [
-            {
-              'name': 'Genel', 
-              'details': skills
-            }
+            {'name': 'Genel', 'details': skills},
           ],
           'updatedAt': FieldValue.serverTimestamp(),
         };
@@ -206,10 +247,19 @@ class FirestoreInitializer {
           .where('active', isEqualTo: true)
           .limit(1)
           .get()
-          .timeout(const Duration(seconds: 10), onTimeout: () {
-        debugPrint('⚠️ legal_docs kontrolü timeout, yine de devam ediyoruz.');
-        return _firestore.collection('legal_docs').where('active', isEqualTo: true).limit(1).get();
-      });
+          .timeout(
+            const Duration(seconds: 10),
+            onTimeout: () {
+              debugPrint(
+                '⚠️ legal_docs kontrolü timeout, yine de devam ediyoruz.',
+              );
+              return _firestore
+                  .collection('legal_docs')
+                  .where('active', isEqualTo: true)
+                  .limit(1)
+                  .get();
+            },
+          );
 
       if (snapshot.docs.isNotEmpty) {
         debugPrint('✅ legal_docs aktif belge bulundu, seed atlanıyor.');
@@ -315,4 +365,3 @@ Türkiye Cumhuriyeti kanunları geçerlidir. Yetkili mahkeme, Cleanza’nın bul
     }
   }
 }
-

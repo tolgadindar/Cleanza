@@ -23,6 +23,8 @@ import 'core/routing/app_routes.dart';
 import 'core/routing/auth_route_guard.dart';
 import 'core/routing/web_admin_route_listener.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/cleanza_design_tokens.dart';
+import 'widgets/design_system/cleanza_dialogs.dart';
 import 'firebase_options.dart';
 import 'l10n/app_localizations.dart';
 import 'screens/app_startup_router.dart';
@@ -88,6 +90,10 @@ void main() async {
   PlatformDispatcher.instance.onError = (error, stack) {
     GlobalErrorHandler.handleError(error, stack);
     return true;
+  };
+
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    return const CleanzaRenderErrorFallback();
   };
 
   runApp(const ProviderScope(child: CleanzaApp()));
@@ -265,9 +271,9 @@ class _CleanzaAppState extends State<CleanzaApp> {
                             right: 0,
                             child: Material(
                               child: Container(
-                                color: Colors.red.shade700,
+                                color: CleanzaDesignTokens.error,
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 4,
+                                  vertical: 6,
                                 ),
                                 alignment: Alignment.center,
                                 child: const Row(
@@ -280,11 +286,11 @@ class _CleanzaAppState extends State<CleanzaApp> {
                                     ),
                                     SizedBox(width: 8),
                                     Text(
-                                      "İnternet bağlantısı yok",
+                                      'İnternet bağlantısı yok',
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontSize: 12,
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ],

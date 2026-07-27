@@ -53,6 +53,20 @@ class SafeUserError {
               'Bu adım henüz kullanılamıyor. Önce mevcut adımı tamamlayın.',
           retryable: false,
         );
+      case 'permission-denied':
+      case 'permission_denied':
+        return const SafeUserError(
+          key: 'permission_denied',
+          messageTr: 'Bu işlem için yetkiniz bulunmuyor.',
+          retryable: false,
+        );
+      case 'failed-precondition':
+      case 'invalid_state_transition':
+        return const SafeUserError(
+          key: 'invalid_state_transition',
+          messageTr: 'Bu işlem mevcut iş durumunda yapılamaz.',
+          retryable: false,
+        );
       default:
         return const SafeUserError(
           key: 'general_request_failure',

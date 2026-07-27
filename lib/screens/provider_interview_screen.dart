@@ -77,6 +77,8 @@ class _ProviderInterviewScreenState
     'Kombi ve Klima',
     'Peyzaj',
     'Kapı / Pencere',
+    'İlaçlama',
+    'Periyodik Bakım',
   ];
 
   final PageController _pageController = PageController();

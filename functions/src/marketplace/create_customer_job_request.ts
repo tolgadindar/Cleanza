@@ -17,6 +17,12 @@ import {
 } from './resolve_service_availability';
 import { assertMarketLocationAllowed } from '../admin/market_location_management';
 import { hasText } from './text_normalize';
+import { assertCustomerOpenJobLimit } from './customer_open_jobs_policy';
+import {
+  assertCustomerCanPublishJob,
+  loadTrustedPhoneState,
+} from '../identity/phone_verification_core';
+import { claimVerifiedPhoneIdentity } from '../identity/phone_identity_registry';
 
 const INTAKE_FIELD_KEYS = new Set([
   'title',
@@ -299,7 +305,45 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
   const serviceId = ctx.serviceId || deriveServiceId(serviceName);
   const description = String(input.description ?? '').trim();
   const fullAddress = String(input.fullAddress ?? '').trim();
-  const phoneVerified = input.phoneVerified === true;
+  const isEmergency = input.isEmergency === true;
+
+  const phoneState = await loadTrustedPhoneState(
+    uid,
+    (request.auth?.token?.phone_number as string | undefined) ?? undefined,
+  );
+  let phoneVerified = phoneState.phoneVerified;
+  if (phoneVerified && phoneState.phoneNumberE164) {
+    try {
+      await claimVerifiedPhoneIdentity({
+        uid,
+        phoneE164: phoneState.phoneNumberE164,
+        roles: ['customer'],
+      });
+    } catch (error) {
+      if (
+        error instanceof HttpsError &&
+        (error.details as { reasonCode?: string } | undefined)?.reasonCode === 'phone_identity_conflict'
+      ) {
+        throwJobCreateError('failed-precondition', {
+          reasonCode: 'phone_identity_conflict',
+          message: error.message,
+          ...ctx,
+        });
+      }
+    }
+  }
+
+  // Publishing to marketplace requires verified phone; drafts stay pending_phone_verification.
+  const wantsPublish = input.publish !== false && input.saveAsDraft !== true;
+  if (wantsPublish && !phoneVerified) {
+    await assertCustomerCanPublishJob(
+      uid,
+      (request.auth?.token?.phone_number as string | undefined) ?? undefined,
+      { isEmergency },
+    );
+    phoneVerified = true;
+  }
+
   const jobId = String(input.jobId ?? '').trim() || adminFirestore().collection('jobs').doc().id;
 
   console.log('CUSTOMER_CREATE_DEBUG_LOCATION', { city, district, neighborhood });
@@ -337,7 +381,6 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
     });
   }
 
-  const isEmergency = input.isEmergency === true;
   try {
     await assertMarketLocationAllowed({
       city,
@@ -538,9 +581,10 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
 
   console.log('JOB_DOC_CREATE_STARTED', { jobId });
 
-  const userRef = adminFirestore().collection('users').doc(uid);
+  const jobEnvironment = isTestData ? 'sandbox' : 'live';
+  await assertCustomerOpenJobLimit(uid, jobEnvironment);
+
   const FieldValueForUser = adminFieldValue();
-  const flowType = requiresDiscovery ? 'discovery_request' : 'normal_job';
 
   try {
     const batch = adminFirestore().batch();
@@ -550,16 +594,6 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
       userId: uid,
       updatedAt: FieldValueForUser.serverTimestamp(),
     });
-    batch.set(
-      userRef,
-      {
-        hasActiveCustomerFlow: true,
-        activeCustomerJobId: jobId,
-        activeCustomerFlowType: flowType,
-        updatedAt: FieldValueForUser.serverTimestamp(),
-      },
-      { merge: true },
-    );
     await batch.commit();
   } catch (error) {
     console.error('JOB_DOC_CREATE_FAILED', { jobId, error });

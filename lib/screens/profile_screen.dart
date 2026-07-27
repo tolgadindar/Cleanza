@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -52,7 +52,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
       if (user == null) {
         showThemedSnackBar(
           context,
-          "Giriş yapmalısınız",
+          "GiriÅŸ yapmalÄ±sÄ±nÄ±z",
           type: FeedbackType.error,
         );
         return;
@@ -91,7 +91,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
         if (context.mounted) {
           showThemedSnackBar(
             context,
-            "Profil fotoğrafı güncellendi",
+            "Profil fotoÄŸrafÄ± gÃ¼ncellendi",
             type: FeedbackType.success,
           );
         }
@@ -99,7 +99,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
         if (context.mounted) {
           showThemedSnackBar(
             context,
-            "Yükleme hatası: ${e.code} ${e.message}",
+            "YÃ¼kleme hatasÄ±: ${e.code} ${e.message}",
             type: FeedbackType.error,
           );
         }
@@ -107,7 +107,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
         if (context.mounted) {
           showThemedSnackBar(
             context,
-            "Yükleme hatası: $e",
+            "YÃ¼kleme hatasÄ±: $e",
             type: FeedbackType.error,
           );
         }
@@ -242,7 +242,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                               return authUser!.displayName!;
                             if (authUser?.email?.isNotEmpty == true)
                               return authUser!.email!;
-                            return "Kullanıcı";
+                            return "KullanÄ±cÄ±";
                           })(),
                           style: const TextStyle(
                             fontSize: 18,
@@ -293,7 +293,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: const Text(
-                            'Doğrulanmış Üye',
+                            'DoÄŸrulanmÄ±ÅŸ Ãœye',
                             style: TextStyle(
                               color: CleanzaColors.background,
                               fontSize: 10,
@@ -331,7 +331,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    "Hakkımda",
+                    "HakkÄ±mda",
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
@@ -342,7 +342,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                   Text(
                     (currentUserAsync.value?.bio ?? "").isNotEmpty
                         ? currentUserAsync.value!.bio!
-                        : "Henüz kendinizi tanıtmadınız.",
+                        : "HenÃ¼z kendinizi tanÄ±tmadÄ±nÄ±z.",
                     style: TextStyle(
                       color: AppTheme.textCream.withOpacity(0.85),
                       fontSize: 13,
@@ -355,7 +355,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
 
             SizedBox(height: 32.h),
 
-            _buildSectionHeader("Hesap Ayarları"),
+            _buildSectionHeader("Hesap AyarlarÄ±"),
 
             _buildMenuItem(
               context,
@@ -369,7 +369,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
             _buildMenuItem(
               context,
               icon: Icons.favorite_border_rounded,
-              title: "Takip Ettiğim Ustalar",
+              title: "Takip EttiÄŸim Ustalar",
               subtitle: "",
               color: AppTheme.textCream,
               destination: const FavoriteProvidersScreen(),
@@ -379,14 +379,14 @@ class ProfileScreenLegacy extends ConsumerWidget {
               context,
               icon: Icons.notifications_outlined,
               title: "Bildirimler",
-              subtitle: "Açık",
+              subtitle: "AÃ§Ä±k",
               color: AppTheme.textCream,
               destination: const NotificationSettingsScreen(),
             ),
             _buildMenuItem(
               context,
               icon: Icons.lock_outline_rounded,
-              title: "Gizlilik & Güvenlik",
+              title: "Gizlilik & GÃ¼venlik",
               subtitle: "",
               color: AppTheme.textCream,
               destination: const PrivacyPolicyScreen(),
@@ -394,16 +394,16 @@ class ProfileScreenLegacy extends ConsumerWidget {
             _buildMenuItem(
               context,
               icon: Icons.account_balance_outlined,
-              title: "Cleanza Anayasası",
-              subtitle: "Kamuya açık ilkeler",
+              title: "Cleanza AnayasasÄ±",
+              subtitle: "Kamuya aÃ§Ä±k ilkeler",
               color: AppTheme.textCream,
               destination: const CleanzaConstitutionScreen(),
             ),
             _buildMenuItem(
               context,
               icon: Icons.gavel_outlined,
-              title: "Yasaklı Davranış ve Yaptırımlar",
-              subtitle: "Rolünüze uygulanan kurallar",
+              title: "YasaklÄ± DavranÄ±ÅŸ ve YaptÄ±rÄ±mlar",
+              subtitle: "RolÃ¼nÃ¼ze uygulanan kurallar",
               color: AppTheme.textCream,
               destination: const ProhibitedConductPolicyScreen(
                 initialRoleHint: 'customer',
@@ -412,7 +412,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
             _buildMenuItem(
               context,
               icon: Icons.policy_outlined,
-              title: "Kamuya Açık Hukuki Belgeler",
+              title: "Kamuya AÃ§Ä±k Hukuki Belgeler",
               subtitle: "",
               color: AppTheme.textCream,
               destination: const PublicLegalDocumentsScreen(),
@@ -420,7 +420,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
             _buildMenuItem(
               context,
               icon: Icons.folder_shared_outlined,
-              title: "Sözleşmelerim ve Belgelerim",
+              title: "SÃ¶zleÅŸmelerim ve Belgelerim",
               subtitle: "",
               color: AppTheme.textCream,
               destination: const MyLegalDocumentsScreen(),
@@ -428,7 +428,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
             _buildMenuItem(
               context,
               icon: Icons.description_outlined,
-              title: "Sözleşme / Haklar",
+              title: "SÃ¶zleÅŸme / Haklar",
               subtitle: "",
               color: AppTheme.textCream,
               destination: const ContractScreen(),
@@ -441,7 +441,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
             _buildMenuItem(
               context,
               icon: Icons.headset_mic_outlined,
-              title: "Canlı Destek",
+              title: "CanlÄ± Destek",
               subtitle: "7/24",
               color: AppTheme.textCream,
               destination: const SupportScreen(),
@@ -462,7 +462,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                 child: Icon(Icons.logout_rounded, color: kRed),
               ),
               title: Text(
-                "Çıkış Yap",
+                "Ã‡Ä±kÄ±ÅŸ Yap",
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 16,
@@ -485,7 +485,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                   SizedBox(height: 8.h),
                   TextButton(
                     onPressed: () async {
-                      final uri = Uri.parse("https://birtakimyazilim.com/");
+                      final uri = Uri.parse("https://cleanza.com.tr/");
                       try {
                         await launchUrl(
                           uri,
@@ -495,7 +495,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                         if (context.mounted) {
                           showThemedSnackBar(
                             context,
-                            "Bağlantı açılamadı",
+                            "BaÄŸlantÄ± aÃ§Ä±lamadÄ±",
                             type: FeedbackType.error,
                           );
                         }
@@ -512,7 +512,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                       overlayColor: const Color(0xFFA5A58D).withOpacity(0.25),
                     ),
                     child: Text(
-                      "© 2026 Bir Takım Yazılım",
+                      "Â© 2026 Cleanza",
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -533,7 +533,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
   String _buildCompactLocation(String? city, String? district) {
     final c = (city ?? "").trim();
     final d = (district ?? "").trim();
-    if (c.isEmpty && d.isEmpty) return "Konum: İl/İlçe seçin";
+    if (c.isEmpty && d.isEmpty) return "Konum: Ä°l/Ä°lÃ§e seÃ§in";
     if (c.isNotEmpty && d.isNotEmpty) return "$d, $c";
     return c.isNotEmpty ? c : d;
   }
@@ -544,7 +544,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
     if (user == null) {
       showThemedSnackBar(
         context,
-        "Profil bilgileri yüklenemedi, lütfen tekrar deneyin.",
+        "Profil bilgileri yÃ¼klenemedi, lÃ¼tfen tekrar deneyin.",
         type: FeedbackType.error,
       );
       ref.invalidate(currentUserModelProvider);
@@ -575,7 +575,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              "Profili Düzenle",
+              "Profili DÃ¼zenle",
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -668,8 +668,8 @@ class ProfileScreenLegacy extends ConsumerWidget {
               maxLines: 3,
               style: TextStyle(color: colorScheme.onSurface),
               decoration: InputDecoration(
-                labelText: "Hakkımda",
-                hintText: "Kendinizi kısaca tanıtın...",
+                labelText: "HakkÄ±mda",
+                hintText: "Kendinizi kÄ±saca tanÄ±tÄ±n...",
                 labelStyle: TextStyle(
                   color: colorScheme.onSurface.withOpacity(0.7),
                 ),
@@ -705,7 +705,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                     if (displayNameController.text.trim().isEmpty) {
                       showThemedSnackBar(
                         context,
-                        "Ad Soyad alanı boş bırakılamaz",
+                        "Ad Soyad alanÄ± boÅŸ bÄ±rakÄ±lamaz",
                         type: FeedbackType.error,
                       );
                       return;
@@ -713,7 +713,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                     if (phoneController.text.trim().isEmpty) {
                       showThemedSnackBar(
                         context,
-                        "Telefon alanı boş bırakılamaz",
+                        "Telefon alanÄ± boÅŸ bÄ±rakÄ±lamaz",
                         type: FeedbackType.error,
                       );
                       return;
@@ -742,7 +742,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                       Navigator.pop(context);
                       showThemedSnackBar(
                         context,
-                        "Profil güncellendi!",
+                        "Profil gÃ¼ncellendi!",
                         type: FeedbackType.success,
                       );
                     }
@@ -764,7 +764,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text("Değişiklikleri Kaydet"),
+                child: const Text("DeÄŸiÅŸiklikleri Kaydet"),
               ),
             ),
           ],
@@ -862,359 +862,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
   const PrivacyPolicyScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    Widget sectionTitle(String text) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 24, bottom: 8),
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: colorScheme.onBackground,
-          ),
-        ),
-      );
-    }
-
-    Widget paragraph(String text) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Text(
-          text,
-          style: TextStyle(
-            color: colorScheme.onBackground.withOpacity(0.85),
-            height: 1.6,
-            fontSize: 14,
-          ),
-        ),
-      );
-    }
-
-    Widget bulletPoint(String text) {
-      return Padding(
-        padding: const EdgeInsets.only(left: 16, bottom: 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "• ",
-              style: TextStyle(
-                color: colorScheme.onBackground,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            Expanded(
-              child: Text(
-                text,
-                style: TextStyle(
-                  color: colorScheme.onBackground.withOpacity(0.85),
-                  height: 1.5,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: colorScheme.background,
-      appBar: AppBar(
-        title: Text(
-          "Gizlilik Politikası",
-          style: TextStyle(
-            color: colorScheme.onBackground,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        backgroundColor: colorScheme.background,
-        elevation: 0,
-        iconTheme: IconThemeData(color: colorScheme.onBackground),
-      ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.all(24.w),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: EdgeInsets.all(16.w),
-              decoration: BoxDecoration(
-                color: AppTheme.surfaceOlive,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: AppTheme.secondaryGrey.withOpacity(0.3),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "CLEANZA GİZLİLİK POLİTİKASI",
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onBackground,
-                    ),
-                  ),
-                  SizedBox(height: 8.h),
-                  Text(
-                    "Son Güncelleme: 17 Ocak 2026",
-                    style: TextStyle(
-                      color: colorScheme.onBackground.withOpacity(0.7),
-                      fontSize: 12,
-                    ),
-                  ),
-                  SizedBox(height: 12.h),
-                  Text(
-                    "Bu Gizlilik Politikası, Cleanza mobil uygulaması ve web hizmetleri ('Platform') aracılığıyla toplanan, işlenen ve saklanan kişisel verilerinizin nasıl kullanıldığını açıklamaktadır.",
-                    style: TextStyle(
-                      color: colorScheme.onBackground.withOpacity(0.85),
-                      height: 1.5,
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            sectionTitle("1. VERİ SORUMLUSU"),
-            paragraph(
-              "Bir Takım Yazılım Ltd. Şti. ('Şirket') olarak, 6698 sayılı Kişisel Verilerin Korunması Kanunu ('KVKK') kapsamında veri sorumlusu sıfatıyla kişisel verilerinizi işlemekteyiz.",
-            ),
-            paragraph("İletişim: cleanza.app@gmail.com"),
-
-            sectionTitle("2. TOPLANAN KİŞİSEL VERİLER"),
-            paragraph(
-              "Platform üzerinden aşağıdaki kişisel veriler toplanabilir:",
-            ),
-            bulletPoint(
-              "Kimlik Bilgileri: Ad, soyad, T.C. kimlik numarası (hizmet sağlayıcılar için)",
-            ),
-            bulletPoint(
-              "İletişim Bilgileri: E-posta adresi, telefon numarası, adres",
-            ),
-            bulletPoint(
-              "Finansal Bilgiler: IBAN, ödeme geçmişi, fatura bilgileri",
-            ),
-            bulletPoint(
-              "Konum Verileri: Hizmet eşleşmesi için yaklaşık veya kesin konum",
-            ),
-            bulletPoint(
-              "Cihaz Bilgileri: IP adresi, cihaz modeli, işletim sistemi, uygulama sürümü",
-            ),
-            bulletPoint(
-              "Kullanım Verileri: Uygulama içi etkileşimler, arama geçmişi, tercihler",
-            ),
-            bulletPoint(
-              "Görsel Veriler: Profil fotoğrafı, portfolyo görselleri, iş fotoğrafları",
-            ),
-
-            sectionTitle("3. VERİLERİN İŞLENME AMAÇLARI"),
-            paragraph("Kişisel verileriniz aşağıdaki amaçlarla işlenmektedir:"),
-            bulletPoint("Hesap oluşturma ve kimlik doğrulama işlemleri"),
-            bulletPoint("Müşteri ile hizmet sağlayıcı eşleşmesi"),
-            bulletPoint("Ödeme işlemlerinin gerçekleştirilmesi ve takibi"),
-            bulletPoint("Güvenli platform deneyimi sağlanması"),
-            bulletPoint(
-              "Yasal yükümlülüklerin yerine getirilmesi (vergi, fatura vb.)",
-            ),
-            bulletPoint("Hizmet kalitesinin iyileştirilmesi ve analiz"),
-            bulletPoint("İletişim ve bildirim gönderimi"),
-            bulletPoint("Uyuşmazlık çözümü ve müşteri destek hizmetleri"),
-
-            sectionTitle("4. KONUM VERİLERİ VE GÜVENLİK"),
-            paragraph(
-              "Konum verileriniz, size en yakın hizmet sağlayıcıları önermek ve hizmet teslimatını kolaylaştırmak amacıyla kullanılır.",
-            ),
-            paragraph("Güvenlik Önlemleri:"),
-            bulletPoint(
-              "Ödeme yapılmadan önce kesin adres bilgisi hizmet sağlayıcıyla paylaşılmaz.",
-            ),
-            bulletPoint(
-              "Teklif aşamasında yalnızca yaklaşık konum (ilçe/mahalle düzeyinde) gösterilir.",
-            ),
-            bulletPoint(
-              "Ödeme onaylandıktan sonra detaylı adres bilgisi açılır.",
-            ),
-            bulletPoint(
-              "Konum verileri şifreli olarak saklanır ve yalnızca gerekli süre boyunca tutulur.",
-            ),
-
-            sectionTitle("5. ÖDEME VE FİNANSAL VERİLER"),
-            paragraph(
-              "Ödeme işlemleri, PCI-DSS uyumlu ödeme altyapı sağlayıcısı iyzico aracılığıyla gerçekleştirilir.",
-            ),
-            bulletPoint(
-              "Kredi kartı bilgileriniz Cleanza sunucularında saklanmaz.",
-            ),
-            bulletPoint("Ödeme verileri SSL/TLS şifrelemesi ile korunur."),
-            bulletPoint(
-              "Hizmet sağlayıcıların komisyon düşülmüş ödemeleri escrow (emanet) sisteminde saklanır ve iş tamamlandığında aktarılır.",
-            ),
-            bulletPoint(
-              "IBAN ve vergi bilgileri yasal yükümlülükler için saklanır.",
-            ),
-
-            sectionTitle("6. VERİ PAYLAŞIMI"),
-            paragraph(
-              "Kişisel verileriniz aşağıdaki durumlar dışında üçüncü taraflarla paylaşılmaz:",
-            ),
-            bulletPoint(
-              "Hizmet Sağlayıcılar: İşin gerçekleştirilmesi için gerekli bilgiler (ödeme sonrası)",
-            ),
-            bulletPoint("Ödeme İşlemcileri: iyzico ile ödeme işlemleri için"),
-            bulletPoint(
-              "Yasal Zorunluluklar: Mahkeme kararı, resmi kurum talepleri",
-            ),
-            bulletPoint(
-              "Alt Yükleniciler: Hosting, analitik, bildirim servisleri (veri işleme sözleşmeleri kapsamında)",
-            ),
-            paragraph(
-              "Verileriniz Türkiye dışına aktarılmaz. Tüm sunucular Türkiye'de konuşlandırılmıştır.",
-            ),
-
-            sectionTitle("7. VERİ SAKLAMA SÜRESİ"),
-            paragraph(
-              "Kişisel verileriniz, işleme amacının gerektirdiği süre boyunca veya yasal zorunluluklar çerçevesinde saklanır:",
-            ),
-            bulletPoint(
-              "Hesap bilgileri: Hesap aktif olduğu sürece ve silinme talebinden 30 gün sonra",
-            ),
-            bulletPoint("İşlem kayıtları: 10 yıl (Vergi Usul Kanunu)"),
-            bulletPoint("Ödeme verileri: 10 yıl (Türk Ticaret Kanunu)"),
-            bulletPoint("İletişim kayıtları: 3 yıl"),
-            bulletPoint(
-              "Konum verileri: İş tamamlandıktan 90 gün sonra anonim hale getirilir",
-            ),
-
-            sectionTitle("8. HAKLARINIZ (KVKK Madde 11)"),
-            paragraph(
-              "6698 sayılı KVKK kapsamında aşağıdaki haklara sahipsiniz:",
-            ),
-            bulletPoint("Kişisel verilerinizin işlenip işlenmediğini öğrenme"),
-            bulletPoint("İşlenmişse buna ilişkin bilgi talep etme"),
-            bulletPoint(
-              "İşlenme amacını ve amaca uygun kullanılıp kullanılmadığını öğrenme",
-            ),
-            bulletPoint(
-              "Yurt içinde/dışında aktarıldığı üçüncü kişileri bilme",
-            ),
-            bulletPoint("Eksik veya yanlış işlenmişse düzeltilmesini isteme"),
-            bulletPoint(
-              "KVKK Madde 7 şartları sağlandığında silinmesini/yok edilmesini isteme",
-            ),
-            bulletPoint(
-              "Düzeltme/silme işlemlerinin üçüncü kişilere bildirilmesini isteme",
-            ),
-            bulletPoint(
-              "Otomatik analiz ile aleyhinize bir sonucun çıkmasına itiraz etme",
-            ),
-            bulletPoint(
-              "Kanuna aykırı işleme sebebiyle zarara uğramanız halinde zararın giderilmesini talep etme",
-            ),
-
-            sectionTitle("9. ÇEREZLER VE İZLEME"),
-            paragraph(
-              "Web sitemiz ve uygulamamız, kullanıcı deneyimini iyileştirmek amacıyla çerez ve benzer teknolojiler kullanabilir:",
-            ),
-            bulletPoint("Zorunlu Çerezler: Oturum yönetimi, güvenlik"),
-            bulletPoint(
-              "Analitik Çerezler: Kullanım istatistikleri (Firebase Analytics)",
-            ),
-            bulletPoint("Tercih Çerezleri: Dil ve görünüm tercihleri"),
-            paragraph(
-              "Çerez tercihlerinizi tarayıcı ayarlarından yönetebilirsiniz.",
-            ),
-
-            sectionTitle("10. GÜVENLİK ÖNLEMLERİ"),
-            paragraph(
-              "Verilerinizi korumak için aşağıdaki önlemler alınmaktadır:",
-            ),
-            bulletPoint("SSL/TLS şifrelemeli veri iletimi"),
-            bulletPoint("Firebase Authentication ile güvenli kimlik doğrulama"),
-            bulletPoint("Firestore güvenlik kuralları ile erişim kontrolü"),
-            bulletPoint("Düzenli güvenlik denetimleri"),
-            bulletPoint(
-              "Çalışan erişim yetkilendirmesi ve gizlilik eğitimleri",
-            ),
-            bulletPoint("Veri yedekleme ve felaket kurtarma prosedürleri"),
-
-            sectionTitle("11. ÇOCUKLARIN GİZLİLİĞİ"),
-            paragraph(
-              "Platform, 18 yaşından küçük bireylerin kullanımına yönelik değildir. Bilerek 18 yaş altı bireylerin verilerini toplamıyoruz. Bu tür bir durumun tespiti halinde veriler derhal silinir.",
-            ),
-
-            sectionTitle("12. POLİTİKA DEĞİŞİKLİKLERİ"),
-            paragraph(
-              "Bu Gizlilik Politikası zaman zaman güncellenebilir. Önemli değişiklikler için uygulama içi bildirim ve/veya e-posta yoluyla bilgilendirileceksiniz. Güncel politika her zaman uygulama içinden erişilebilir olacaktır.",
-            ),
-
-            sectionTitle("13. İLETİŞİM"),
-            paragraph(
-              "Gizlilik politikamız veya kişisel verilerinizle ilgili sorularınız için:",
-            ),
-            bulletPoint("E-posta: cleanza.app@gmail.com"),
-            bulletPoint("Uygulama içi destek: Profil > Canlı Destek"),
-            paragraph(
-              "KVKK kapsamındaki talepleriniz için yazılı başvurularınızı yukarıdaki e-posta adresine iletebilirsiniz. Başvurularınız en geç 30 gün içinde yanıtlanacaktır.",
-            ),
-
-            SizedBox(height: 40.h),
-
-            Container(
-              padding: EdgeInsets.all(16.w),
-              decoration: BoxDecoration(
-                color: AppTheme.accentMustard.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: AppTheme.accentMustard.withOpacity(0.3),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.shield_outlined,
-                    color: AppTheme.accentMustard,
-                    size: 32,
-                  ),
-                  SizedBox(width: 12.w),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "Gizliliğiniz Bizim İçin Önemli",
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onBackground,
-                          ),
-                        ),
-                        SizedBox(height: 4.h),
-                        Text(
-                          "Cleanza olarak verilerinizin güvenliği ve gizliliği konusunda en yüksek standartları uygulamayı taahhüt ediyoruz.",
-                          style: TextStyle(
-                            color: colorScheme.onBackground.withOpacity(0.8),
-                            fontSize: 12,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            SizedBox(height: 32.h),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const PublicLegalDocumentsScreen();
 }
 
 class SupportScreen extends ConsumerStatefulWidget {
@@ -1227,20 +875,20 @@ class SupportScreen extends ConsumerStatefulWidget {
 class _SupportScreenState extends ConsumerState<SupportScreen> {
   final List<Map<String, String>> _quickReplies = [
     {
-      'question': 'Hesap bilgilerimi nasıl değiştirebilirim?',
-      'answer': 'Profil sayfasından hesap bilgilerinizi güncelleyebilirsiniz.',
+      'question': 'Hesap bilgilerimi nasÄ±l deÄŸiÅŸtirebilirim?',
+      'answer': 'Profil sayfasÄ±ndan hesap bilgilerinizi gÃ¼ncelleyebilirsiniz.',
     },
     {
-      'question': 'Ödeme yöntemimi nasıl eklerim?',
-      'answer': 'Profil > Ödeme Yöntemleri menüsünden kart ekleyebilirsiniz.',
+      'question': 'Ã–deme yÃ¶ntemimi nasÄ±l eklerim?',
+      'answer': 'Profil > Ã–deme YÃ¶ntemleri menÃ¼sÃ¼nden kart ekleyebilirsiniz.',
     },
     {
-      'question': 'İptal politikası nedir?',
-      'answer': 'İş başlamadan önce ücretsiz iptal hakkınız vardır.',
+      'question': 'Ä°ptal politikasÄ± nedir?',
+      'answer': 'Ä°ÅŸ baÅŸlamadan Ã¶nce Ã¼cretsiz iptal hakkÄ±nÄ±z vardÄ±r.',
     },
     {
-      'question': 'Usta bulamadım, ne yapmalıyım?',
-      'answer': 'Acil Usta Çağır bölümünden en yakın ustayı çağırabilirsiniz.',
+      'question': 'Usta bulamadÄ±m, ne yapmalÄ±yÄ±m?',
+      'answer': 'Acil Usta Ã‡aÄŸÄ±r bÃ¶lÃ¼mÃ¼nden en yakÄ±n ustayÄ± Ã§aÄŸÄ±rabilirsiniz.',
     },
   ];
 
@@ -1255,7 +903,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
       backgroundColor: colorScheme.background,
       appBar: AppBar(
         title: Text(
-          "Canlı Destek",
+          "CanlÄ± Destek",
           style: TextStyle(
             color: colorScheme.onBackground,
             fontWeight: FontWeight.bold,
@@ -1271,7 +919,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "Size nasıl yardımcı olabiliriz?",
+              "Size nasÄ±l yardÄ±mcÄ± olabiliriz?",
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -1380,7 +1028,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                 child: Column(
                   children: [
                     Text(
-                      "Daha fazla yardıma mı ihtiyacınız var?",
+                      "Daha fazla yardÄ±ma mÄ± ihtiyacÄ±nÄ±z var?",
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
@@ -1391,7 +1039,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                     ElevatedButton.icon(
                       onPressed: () async {
                         const message =
-                            'Merhaba, Cleanza destek ekibine ulaşmak istiyorum.';
+                            'Merhaba, Cleanza destek ekibine ulaÅŸmak istiyorum.';
                         final whatsappUrl =
                             'https://wa.me/${supportWhatsappPhone}?text=${Uri.encodeComponent(message)}';
 
@@ -1403,7 +1051,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                             if (context.mounted) {
                               showThemedSnackBar(
                                 context,
-                                'WhatsApp açılamadı',
+                                'WhatsApp aÃ§Ä±lamadÄ±',
                                 type: FeedbackType.error,
                               );
                             }
@@ -1442,7 +1090,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
               child: ElevatedButton(
                 onPressed: () async {
                   const message =
-                      'Merhaba, Cleanza canlı destek ekibine bağlanmak istiyorum.';
+                      'Merhaba, Cleanza canlÄ± destek ekibine baÄŸlanmak istiyorum.';
                   final whatsappUrl =
                       'https://wa.me/$supportWhatsappPhone?text=${Uri.encodeComponent(message)}';
 
@@ -1455,7 +1103,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                       if (context.mounted) {
                         showThemedSnackBar(
                           context,
-                          'WhatsApp uygulaması bulunamadı.',
+                          'WhatsApp uygulamasÄ± bulunamadÄ±.',
                           type: FeedbackType.error,
                         );
                       }
@@ -1484,7 +1132,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                     Icon(Icons.chat, color: Colors.white),
                     SizedBox(width: 8),
                     Text(
-                      "WhatsApp İle Bağlan",
+                      "WhatsApp Ä°le BaÄŸlan",
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,

@@ -62,6 +62,29 @@ import {
   diagnoseSuperTestRun,
 } from './test_accounts/super_test_account';
 import { createCustomerJobRequest } from './marketplace/create_customer_job_request';
+import { submitProviderOffer } from './marketplace/submit_provider_offer';
+import { searchMarketplaceProviders } from './marketplace/marketplace_search';
+import {
+  claimVerifiedPhone,
+  auditPhoneIdentityConflicts,
+} from './identity/phone_identity_registry';
+import {
+  saveCustomerPriceEstimate,
+  listCustomerPriceEstimates,
+  getCustomerPriceEstimateRecord,
+} from './customer/customer_price_estimate_history';
+import {
+  listCustomerSavedAddresses,
+  upsertCustomerSavedAddress,
+  archiveCustomerSavedAddress,
+} from './customer/customer_address_system';
+import {
+  sendPlatformMessage,
+  markPlatformMessagesRead,
+  reportPlatformMessage,
+  blockPlatformParticipant,
+  getPlatformUnreadCount,
+} from './messaging/platform_message_system';
 import { checkCustomerServiceAvailability } from './marketplace/check_customer_service_availability_callable';
 import { acceptOfferForJob } from './marketplace/accept_offer_for_job';
 import { markMockPaymentReceived } from './payments/mark_mock_payment_received';
@@ -468,6 +491,21 @@ export {
   cleanupSuperTestData,
   diagnoseSuperTestRun,
   createCustomerJobRequest,
+  submitProviderOffer,
+  searchMarketplaceProviders,
+  claimVerifiedPhone,
+  auditPhoneIdentityConflicts,
+  saveCustomerPriceEstimate,
+  listCustomerPriceEstimates,
+  getCustomerPriceEstimateRecord,
+  listCustomerSavedAddresses,
+  upsertCustomerSavedAddress,
+  archiveCustomerSavedAddress,
+  sendPlatformMessage,
+  markPlatformMessagesRead,
+  reportPlatformMessage,
+  blockPlatformParticipant,
+  getPlatformUnreadCount,
   checkCustomerServiceAvailability,
   acceptOfferForJob,
   markMockPaymentReceived,

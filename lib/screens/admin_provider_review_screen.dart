@@ -15,10 +15,12 @@ class AdminProviderReviewScreen extends ConsumerStatefulWidget {
   const AdminProviderReviewScreen({super.key});
 
   @override
-  ConsumerState<AdminProviderReviewScreen> createState() => _AdminProviderReviewScreenState();
+  ConsumerState<AdminProviderReviewScreen> createState() =>
+      _AdminProviderReviewScreenState();
 }
 
-class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewScreen> {
+class _AdminProviderReviewScreenState
+    extends ConsumerState<AdminProviderReviewScreen> {
   final Set<String> _processingUids = {};
   bool _loadingAccess = true;
   AdminAccessCheckResult? _accessResult;
@@ -35,9 +37,12 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
 
   String _errorMessage(Object error) {
     if (error is FirebaseException) {
-      return '${error.code}: ${error.message ?? 'unknown error'}';
+      if (error.code == 'permission-denied') {
+        return 'Bu işlem için yetkiniz bulunmuyor.';
+      }
+      return 'İşlem tamamlanamadı. Lütfen tekrar deneyin.';
     }
-    return error.toString();
+    return 'İşlem tamamlanamadı. Lütfen tekrar deneyin.';
   }
 
   Widget _buildStatusPanel(
@@ -103,7 +108,7 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
         if (_isPermissionDenied(err)) {
           return _buildStatusPanel(
             colorScheme,
-            'Permission denied: ${_errorMessage(err)}',
+            _errorMessage(err),
             isError: true,
           );
         }
@@ -174,7 +179,9 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
     setState(() => _loadingAccess = true);
 
     try {
-      final result = await ref.read(firestoreServiceProvider).checkAdminAccess();
+      final result = await ref
+          .read(firestoreServiceProvider)
+          .checkAdminAccess();
       if (!mounted) return;
       setState(() {
         _accessResult = result;
@@ -213,7 +220,10 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: Text(actionLabel, style: const TextStyle(color: AppTheme.textCream)),
+        title: Text(
+          actionLabel,
+          style: const TextStyle(color: AppTheme.textCream),
+        ),
         content: Text(
           '${provider.displayName ?? provider.email} için "$actionLabel" işlemini uygulamak istiyor musun?',
           style: TextStyle(color: AppTheme.textCream.withOpacity(0.85)),
@@ -241,11 +251,19 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
     try {
       await action();
       if (mounted) {
-        showThemedSnackBar(context, '$actionLabel işlemi kaydedildi.', type: FeedbackType.success);
+        showThemedSnackBar(
+          context,
+          '$actionLabel işlemi kaydedildi.',
+          type: FeedbackType.success,
+        );
       }
     } catch (e) {
       if (mounted) {
-        showThemedSnackBar(context, 'İşlem başarısız: $e', type: FeedbackType.error);
+        showThemedSnackBar(
+          context,
+          'İşlem başarısız: $e',
+          type: FeedbackType.error,
+        );
       }
     } finally {
       if (mounted) setState(() => _processingUids.remove(provider.uid));
@@ -339,13 +357,13 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
     final title = access.isPermissionDenied
         ? 'Firestore erişimi reddedildi'
         : access.uid == null
-            ? 'Oturum gerekli'
-            : 'Erişim kilitli';
+        ? 'Oturum gerekli'
+        : 'Erişim kilitli';
     final message = access.isPermissionDenied
         ? 'staff/${access.uid ?? '<uid>'} belgesi okunamadı veya canReviewProviders izni yok.'
         : access.uid == null
-            ? 'Bu ekran yalnızca Cleanza yetkilileri içindir. Devam etmek için giriş yapın.'
-            : 'Bu ekran yalnızca Cleanza yetkilileri içindir.';
+        ? 'Bu ekran yalnızca Cleanza yetkilileri içindir. Devam etmek için giriş yapın.'
+        : 'Bu ekran yalnızca Cleanza yetkilileri içindir.';
 
     return SingleChildScrollView(
       padding: EdgeInsets.all(28.w),
@@ -374,8 +392,14 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
                   ),
                   SizedBox(height: 8.h),
                   Text(
-                    access.firestoreErrorMessage ?? access.firestoreError ?? 'Firestore read denied',
-                    style: TextStyle(color: Colors.red.shade100, fontSize: 12.sp, height: 1.4),
+                    access.firestoreErrorMessage ??
+                        access.firestoreError ??
+                        'Firestore read denied',
+                    style: TextStyle(
+                      color: Colors.red.shade100,
+                      fontSize: 12.sp,
+                      height: 1.4,
+                    ),
                   ),
                 ],
               ),
@@ -386,12 +410,18 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
             decoration: BoxDecoration(
               color: AppTheme.surfaceOlive,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppTheme.accentMustard.withOpacity(0.35)),
+              border: Border.all(
+                color: AppTheme.accentMustard.withOpacity(0.35),
+              ),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.lock_outline, size: 48.sp, color: AppTheme.accentMustard),
+                Icon(
+                  Icons.lock_outline,
+                  size: 48.sp,
+                  color: AppTheme.accentMustard,
+                ),
                 SizedBox(height: 16.h),
                 Text(
                   title,
@@ -431,7 +461,10 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
     );
   }
 
-  Widget _buildAdminDebugBox(ColorScheme colorScheme, AdminAccessCheckResult access) {
+  Widget _buildAdminDebugBox(
+    ColorScheme colorScheme,
+    AdminAccessCheckResult access,
+  ) {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(16.w),
@@ -452,8 +485,14 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
             ),
           ),
           SizedBox(height: 10.h),
-          _debugLine('Firebase.app().options.projectId', access.firebaseProjectId ?? 'null'),
-          _debugLine('Firebase.app().options.appId', access.firebaseAppId ?? 'null'),
+          _debugLine(
+            'Firebase.app().options.projectId',
+            access.firebaseProjectId ?? 'null',
+          ),
+          _debugLine(
+            'Firebase.app().options.appId',
+            access.firebaseAppId ?? 'null',
+          ),
           _debugLine(
             'Firebase.app().options.authDomain',
             access.firebaseAuthDomain ?? 'null',
@@ -463,10 +502,19 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
           _debugLine('email', access.email ?? 'null'),
           _debugLine('admin doc exists', access.docExists.toString()),
           _debugLine('admin doc data', access.docData?.toString() ?? 'null'),
-          _debugLine('Firestore error code', access.firestoreErrorCode ?? 'none'),
-          _debugLine('Firestore error message', access.firestoreErrorMessage ?? 'none'),
+          _debugLine(
+            'Firestore error code',
+            access.firestoreErrorCode ?? 'none',
+          ),
+          _debugLine(
+            'Firestore error message',
+            access.firestoreErrorMessage ?? 'none',
+          ),
           _debugLine('resolved isAdmin', access.isAdmin.toString()),
-          _debugLine('resolved canApproveProviders', access.canApproveProviders.toString()),
+          _debugLine(
+            'resolved canApproveProviders',
+            access.canApproveProviders.toString(),
+          ),
         ],
       ),
     );
@@ -480,11 +528,19 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
         children: [
           Text(
             label,
-            style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11.sp, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              color: AppTheme.secondaryGrey,
+              fontSize: 11.sp,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           Text(
             value,
-            style: TextStyle(color: AppTheme.textCream, fontSize: 12.sp, height: 1.35),
+            style: TextStyle(
+              color: AppTheme.textCream,
+              fontSize: 12.sp,
+              height: 1.35,
+            ),
           ),
         ],
       ),
@@ -559,7 +615,11 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.verified_user_outlined, color: AppTheme.accentMustard, size: 22.sp),
+          Icon(
+            Icons.verified_user_outlined,
+            color: AppTheme.accentMustard,
+            size: 22.sp,
+          ),
           SizedBox(width: 10.w),
           Expanded(
             child: Text(
@@ -603,13 +663,22 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
               CircleAvatar(
                 radius: 22.r,
                 backgroundColor: AppTheme.backgroundOlive,
-                backgroundImage: provider.photoUrl != null ? NetworkImage(provider.photoUrl!) : null,
+                backgroundImage: provider.photoUrl != null
+                    ? NetworkImage(provider.photoUrl!)
+                    : null,
                 child: provider.photoUrl == null
                     ? Text(
-                        (provider.displayName ?? provider.email).trim().isNotEmpty
-                            ? (provider.displayName ?? provider.email).trim()[0].toUpperCase()
+                        (provider.displayName ?? provider.email)
+                                .trim()
+                                .isNotEmpty
+                            ? (provider.displayName ?? provider.email)
+                                  .trim()[0]
+                                  .toUpperCase()
                             : 'U',
-                        style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: AppTheme.textCream,
+                          fontWeight: FontWeight.bold,
+                        ),
                       )
                     : null,
               ),
@@ -631,7 +700,11 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
                     SizedBox(height: 4.h),
                     Text(
                       provider.providerTierLabel,
-                      style: TextStyle(color: AppTheme.accentMustard, fontSize: 12.sp, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        color: AppTheme.accentMustard,
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
@@ -644,7 +717,11 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
                 ),
                 child: Text(
                   'Ön inceleme',
-                  style: TextStyle(color: AppTheme.accentMustard, fontSize: 11.sp, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    color: AppTheme.accentMustard,
+                    fontSize: 11.sp,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -652,17 +729,27 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
           SizedBox(height: 14.h),
           _detailRow('Telefon', provider.phoneNumber ?? '—'),
           _detailRow('E-posta', provider.email),
-          _detailRow('Ana uzmanlık', provider.primaryCategory ?? provider.profession ?? '—'),
+          _detailRow(
+            'Ana uzmanlık',
+            provider.primaryCategory ?? provider.profession ?? '—',
+          ),
           _detailRow(
             'Ek uzmanlıklar',
-            provider.extraServiceCategories.isEmpty ? '—' : provider.extraServiceCategories.join(', '),
+            provider.extraServiceCategories.isEmpty
+                ? '—'
+                : provider.extraServiceCategories.join(', '),
           ),
           _detailRow('Hizmet ili', provider.serviceCity ?? '—'),
           _detailRow(
             'Hizmet ilçeleri',
             provider.serviceDistricts?.join(', ') ?? '—',
           ),
-          _detailRow('Deneyim', provider.experienceYears != null ? '${provider.experienceYears} yıl' : '—'),
+          _detailRow(
+            'Deneyim',
+            provider.experienceYears != null
+                ? '${provider.experienceYears} yıl'
+                : '—',
+          ),
           _detailRow('Acil işler', _yesNo(provider.acceptsEmergencyJobs)),
           _detailRow('Keşif işleri', _yesNo(provider.acceptsDiscoveryJobs)),
           _detailRow('Planlı işler', _yesNo(provider.acceptsScheduledJobs)),
@@ -672,18 +759,40 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
             SizedBox(height: 4.h),
             Text(
               provider.bio!.trim(),
-              style: TextStyle(color: AppTheme.textCream.withOpacity(0.9), fontSize: 13.sp, height: 1.45),
+              style: TextStyle(
+                color: AppTheme.textCream.withOpacity(0.9),
+                fontSize: 13.sp,
+                height: 1.45,
+              ),
             ),
           ],
           SizedBox(height: 10.h),
           Text('Belge Onayları', style: _labelStyle()),
           SizedBox(height: 6.h),
-          _docStatus('Mesleki yeterlilik / sertifika', docs['qualificationCertificateConfirmed'] == true),
-          _docStatus('Kimlik doğrulama', docs['identityDocumentConfirmed'] == true),
-          _docStatus('Portföy / iş fotoğrafları', docs['portfolioPhotosConfirmed'] == true),
-          _docStatus('Vergi levhası (opsiyonel)', docs['taxPlateProvided'] == true, optional: true),
-          _docStatus('Oda kaydı (opsiyonel)', docs['chamberRegistrationProvided'] == true, optional: true),
-          if ((referenceName ?? '').isNotEmpty || (referencePhone ?? '').isNotEmpty) ...[
+          _docStatus(
+            'Mesleki yeterlilik / sertifika',
+            docs['qualificationCertificateConfirmed'] == true,
+          ),
+          _docStatus(
+            'Kimlik doğrulama',
+            docs['identityDocumentConfirmed'] == true,
+          ),
+          _docStatus(
+            'Portföy / iş fotoğrafları',
+            docs['portfolioPhotosConfirmed'] == true,
+          ),
+          _docStatus(
+            'Vergi levhası (opsiyonel)',
+            docs['taxPlateProvided'] == true,
+            optional: true,
+          ),
+          _docStatus(
+            'Oda kaydı (opsiyonel)',
+            docs['chamberRegistrationProvided'] == true,
+            optional: true,
+          ),
+          if ((referenceName ?? '').isNotEmpty ||
+              (referencePhone ?? '').isNotEmpty) ...[
             SizedBox(height: 8.h),
             _detailRow('Referans adı', referenceName ?? '—'),
             _detailRow('Referans telefon', referencePhone ?? '—'),
@@ -692,7 +801,11 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
             SizedBox(height: 12.h),
             Text(
               'Bu işlem için aktif Cleanza yetkili kaydı gerekir.',
-              style: TextStyle(color: Colors.amber.shade200, fontSize: 12.sp, height: 1.4),
+              style: TextStyle(
+                color: Colors.amber.shade200,
+                fontSize: 12.sp,
+                height: 1.4,
+              ),
             ),
           ],
           SizedBox(height: 16.h),
@@ -705,13 +818,15 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
                   child: OutlinedButton(
                     onPressed: actionsEnabled
                         ? () => _runAction(
-                              provider: provider,
-                              actionLabel: 'Reddet',
-                              action: () => ref.read(firestoreServiceProvider).rejectProviderApplication(
-                                    uid: provider.uid,
-                                    adminUid: adminUid,
-                                  ),
-                            )
+                            provider: provider,
+                            actionLabel: 'Reddet',
+                            action: () => ref
+                                .read(firestoreServiceProvider)
+                                .rejectProviderApplication(
+                                  uid: provider.uid,
+                                  adminUid: adminUid,
+                                ),
+                          )
                         : null,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.red.shade300,
@@ -726,17 +841,21 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
                   child: OutlinedButton(
                     onPressed: actionsEnabled
                         ? () => _runAction(
-                              provider: provider,
-                              actionLabel: 'Askıya Al',
-                              action: () => ref.read(firestoreServiceProvider).suspendProviderApplication(
-                                    uid: provider.uid,
-                                    adminUid: adminUid,
-                                  ),
-                            )
+                            provider: provider,
+                            actionLabel: 'Askıya Al',
+                            action: () => ref
+                                .read(firestoreServiceProvider)
+                                .suspendProviderApplication(
+                                  uid: provider.uid,
+                                  adminUid: adminUid,
+                                ),
+                          )
                         : null,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppTheme.textCream,
-                      side: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.5)),
+                      side: BorderSide(
+                        color: AppTheme.secondaryGrey.withOpacity(0.5),
+                      ),
                       padding: EdgeInsets.symmetric(vertical: 12.h),
                     ),
                     child: const Text('Askıya Al'),
@@ -747,13 +866,15 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
                   child: ElevatedButton(
                     onPressed: actionsEnabled
                         ? () => _runAction(
-                              provider: provider,
-                              actionLabel: 'Onayla',
-                              action: () => ref.read(firestoreServiceProvider).approveProviderApplication(
-                                    uid: provider.uid,
-                                    adminUid: adminUid,
-                                  ),
-                            )
+                            provider: provider,
+                            actionLabel: 'Onayla',
+                            action: () => ref
+                                .read(firestoreServiceProvider)
+                                .approveProviderApplication(
+                                  uid: provider.uid,
+                                  adminUid: adminUid,
+                                ),
+                          )
                         : null,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.accentMustard,
@@ -783,7 +904,11 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
           Expanded(
             child: Text(
               value,
-              style: TextStyle(color: AppTheme.textCream, fontSize: 13.sp, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                color: AppTheme.textCream,
+                fontSize: 13.sp,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -804,8 +929,13 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
           SizedBox(width: 6.w),
           Expanded(
             child: Text(
-              optional ? '$label — ${_yesNo(confirmed)}' : '$label — ${_yesNo(confirmed)}',
-              style: TextStyle(color: AppTheme.textCream.withOpacity(0.88), fontSize: 12.sp),
+              optional
+                  ? '$label — ${_yesNo(confirmed)}'
+                  : '$label — ${_yesNo(confirmed)}',
+              style: TextStyle(
+                color: AppTheme.textCream.withOpacity(0.88),
+                fontSize: 12.sp,
+              ),
             ),
           ),
         ],
@@ -814,7 +944,11 @@ class _AdminProviderReviewScreenState extends ConsumerState<AdminProviderReviewS
   }
 
   TextStyle _labelStyle() {
-    return TextStyle(color: AppTheme.secondaryGrey, fontSize: 12.sp, fontWeight: FontWeight.w600);
+    return TextStyle(
+      color: AppTheme.secondaryGrey,
+      fontSize: 12.sp,
+      fontWeight: FontWeight.w600,
+    );
   }
 
   String _yesNo(bool? value) => value == true ? 'Evet' : 'Hayır';

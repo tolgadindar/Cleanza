@@ -51,6 +51,8 @@ import '../core/marketplace/discovery_flow_constants.dart';
 import '../widgets/provider/job_media_thumbnail.dart';
 import 'provider_discovery_active_screen.dart';
 import 'contract_screen.dart';
+import '../widgets/assistant/cleanza_assistant_launcher.dart';
+import '../widgets/assistant/cleanza_assistant_role.dart';
 
 class ProviderJobDetailScreen extends ConsumerStatefulWidget {
   final String jobId;
@@ -287,6 +289,37 @@ class _ProviderJobDetailScreenState
     }
   }
 
+  String? _scheduleBidWarning({
+    required JobCard job,
+    required String providerId,
+  }) {
+    final target = job.scheduledDate;
+    if (target == null || !target.isAfter(DateTime.now())) return null;
+
+    final activeJobs =
+        ref.read(providerJobsProvider(providerId)).valueOrNull ?? [];
+    const window = Duration(hours: 3);
+    for (final other in activeJobs) {
+      if (other.id == job.id) continue;
+      final otherDate = other.scheduledDate;
+      if (otherDate == null) continue;
+      final startA = target.subtract(window);
+      final endA = target.add(window);
+      final startB = otherDate.subtract(window);
+      final endB = otherDate.add(window);
+      final overlaps = startA.isBefore(endB) && startB.isBefore(endA);
+      if (overlaps) {
+        return 'Planlanan tarih mevcut iş programınızla çakışıyor olabilir. '
+            'Teklif verebilirsiniz; kabul aşamasında sistem çakışmayı reddeder.';
+      }
+    }
+
+    if (target.isAfter(DateTime.now().add(const Duration(days: 1)))) {
+      return 'Gelecek tarihli işe teklif veriyorsunuz. Kabul sırasında seyahat ve kapasite tekrar doğrulanır.';
+    }
+    return null;
+  }
+
   Future<void> _submitOffer() async {
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) {
@@ -379,6 +412,14 @@ class _ProviderJobDetailScreenState
       candidatePhone: provider.phoneNumber,
     );
     if (!phoneOk || !mounted) return;
+
+    final scheduleWarning = _scheduleBidWarning(
+      job: job,
+      providerId: currentUser.uid,
+    );
+    if (scheduleWarning != null && mounted) {
+      showThemedSnackBar(context, scheduleWarning, type: FeedbackType.warning);
+    }
 
     debugPrint('[OfferSubmit] submittingOffer=true');
 
@@ -647,67 +688,73 @@ class _ProviderJobDetailScreenState
             ),
         ],
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 900;
-          final mainContent = _buildMainContent(
-            context,
-            ref,
-            job,
-            providerUid: provider?.uid,
-            isEmergency: isEmergency,
-            showPaymentStage: showPaymentStage,
-            showLifecycleActions: assignedToCurrentProvider && workflowUnlocked,
-            assignedToCurrentProvider: assignedToCurrentProvider,
-            workflowUnlocked: workflowUnlocked,
-          );
-          final isDiscoveryOperatorTask =
-              (provider?.isDiscoveryOperatorRole ?? false) &&
-              DiscoveryFlowService.isDiscoveryJob(job);
-          final offerPanel = isDiscoveryOperatorTask
-              ? _buildDiscoveryOperatorPanel(context, job, provider!)
-              : (showOfferPanel
-                    ? _buildOfferPanel(
-                        context,
-                        ref,
-                        job,
-                        providerId: provider?.uid,
-                        canProposeDiscovery: canProposeDiscovery,
-                        enabled: canSubmitOffer,
-                        blockedMessage: canSubmitOffer
-                            ? null
-                            : offerBlockedMessage,
-                      )
-                    : _buildOfferBlocked(context, provider, job));
+      body: CleanzaAssistantOverlay(
+        role: CleanzaAssistantRole.provider,
+        jobId: widget.jobId,
+        bottomOffset: MediaQuery.paddingOf(context).bottom + 16,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 900;
+            final mainContent = _buildMainContent(
+              context,
+              ref,
+              job,
+              providerUid: provider?.uid,
+              isEmergency: isEmergency,
+              showPaymentStage: showPaymentStage,
+              showLifecycleActions:
+                  assignedToCurrentProvider && workflowUnlocked,
+              assignedToCurrentProvider: assignedToCurrentProvider,
+              workflowUnlocked: workflowUnlocked,
+            );
+            final isDiscoveryOperatorTask =
+                (provider?.isDiscoveryOperatorRole ?? false) &&
+                DiscoveryFlowService.isDiscoveryJob(job);
+            final offerPanel = isDiscoveryOperatorTask
+                ? _buildDiscoveryOperatorPanel(context, job, provider!)
+                : (showOfferPanel
+                      ? _buildOfferPanel(
+                          context,
+                          ref,
+                          job,
+                          providerId: provider?.uid,
+                          canProposeDiscovery: canProposeDiscovery,
+                          enabled: canSubmitOffer,
+                          blockedMessage: canSubmitOffer
+                              ? null
+                              : offerBlockedMessage,
+                        )
+                      : _buildOfferBlocked(context, provider, job));
 
-          if (wide) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1100),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: mainContent),
-                      const SizedBox(width: 16),
-                      SizedBox(width: 360, child: offerPanel),
-                    ],
+            if (wide) {
+              return SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1100),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: mainContent),
+                        const SizedBox(width: 16),
+                        SizedBox(width: 360, child: offerPanel),
+                      ],
+                    ),
                   ),
                 ),
+              );
+            }
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [mainContent, const SizedBox(height: 16), offerPanel],
               ),
             );
-          }
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [mainContent, const SizedBox(height: 16), offerPanel],
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }
