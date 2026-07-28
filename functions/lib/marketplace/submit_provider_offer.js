@@ -13,6 +13,7 @@ const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const app_check_policy_1 = require("../security/app_check_policy");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
+const project_desk_core_1 = require("./project_desk_core");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 async function submitProviderOfferHandler(request) {
     (0, app_check_policy_1.observeAppCheckToken)(request, 'submitProviderOffer');
@@ -42,6 +43,9 @@ async function submitProviderOfferHandler(request) {
     if (!jobSnap.exists)
         throw new https_1.HttpsError('not-found', 'İş bulunamadı.');
     const job = jobSnap.data();
+    if ((0, project_desk_core_1.isProjectDeskMarketplaceBlocked)(job) || (0, phone_verification_core_1.text)(job.status) === 'project_review_required') {
+        throw new https_1.HttpsError('failed-precondition', 'Bu iş Cleanza Proje Masası incelemesindedir; teklif verilemez.');
+    }
     const assignedProvider = (0, phone_verification_core_1.text)(job.providerId);
     if (assignedProvider && assignedProvider !== providerId) {
         throw new https_1.HttpsError('failed-precondition', 'Bu işe zaten bir usta atanmış.');

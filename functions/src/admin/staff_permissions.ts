@@ -103,6 +103,15 @@ export const PERMISSION_SCOPES = [
   'pilot_readiness.evaluate',
   'pilot_launch.approve',
   'pilot_monitoring.read',
+  'project.read',
+  'project.classify',
+  'project.final_decide',
+  'project.publish',
+  'project.assign_advisor',
+  'project.approve_scope',
+  'project.approve_payment_plan',
+  'project.advisor.view_assigned',
+  'project.advisor.recommend',
 ] as const;
 
 export type PermissionScope = (typeof PERMISSION_SCOPES)[number];
@@ -117,6 +126,7 @@ export const ROLE_TEMPLATES = [
   'dispute_agent',
   'quality_control_agent',
   'read_only_auditor',
+  'strategic_field_advisor',
 ] as const;
 
 export type RoleTemplate = (typeof ROLE_TEMPLATES)[number];
@@ -207,6 +217,13 @@ const ROLE_DEFAULTS: Record<RoleTemplate, PermissionScope[]> = {
     'pilot_readiness.evaluate',
     'pilot_launch.approve',
     'pilot_monitoring.read',
+    'project.read',
+    'project.classify',
+    'project.final_decide',
+    'project.publish',
+    'project.assign_advisor',
+    'project.approve_scope',
+    'project.approve_payment_plan',
   ],
   customer_support_agent: [
     'crm.access',
@@ -293,6 +310,12 @@ const ROLE_DEFAULTS: Record<RoleTemplate, PermissionScope[]> = {
     'providers.read',
     'jobs.read',
     'payments.read_masked',
+    'project.read',
+  ],
+  strategic_field_advisor: [
+    'crm.access',
+    'project.advisor.view_assigned',
+    'project.advisor.recommend',
   ],
 };
 

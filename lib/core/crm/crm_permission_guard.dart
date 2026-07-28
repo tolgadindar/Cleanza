@@ -150,6 +150,21 @@ class CrmPermissionGuard {
   static bool canViewPilotMonitoring(StaffModel staff) =>
       _has(staff, 'pilot_monitoring.read') || canViewPilotReadiness(staff);
 
+  static bool canViewProjectDesk(StaffModel staff) =>
+      _has(staff, 'project.read') ||
+      _has(staff, 'project.advisor.view_assigned') ||
+      staff.isAdminRole;
+
+  static bool canDecideProjectDesk(StaffModel staff) =>
+      _has(staff, 'project.final_decide') || staff.isAdminRole;
+
+  static bool canAssignProjectAdvisor(StaffModel staff) =>
+      _has(staff, 'project.assign_advisor') || staff.isAdminRole;
+
+  static bool canSubmitAdvisorRecommendation(StaffModel staff) =>
+      _has(staff, 'project.advisor.recommend') ||
+      staff.roleTemplate == 'strategic_field_advisor';
+
   static bool canFollowUps(StaffModel staff) =>
       _has(staff, 'followups.read') ||
       _has(staff, 'followups.manage') ||
@@ -176,6 +191,7 @@ class CrmPermissionGuard {
       'providers' => _has(staff, 'providers.read') || staff.canApproveProviders,
       'providerMap' => canViewProviderMap(staff),
       'jobs' || 'offers' => canViewJobs(staff),
+      'projectDesk' => canViewProjectDesk(staff),
       'emergencyDispatch' => canEmergencyRead(staff),
       'supportCases' => canReadCases(staff),
       'tasks' => canViewTasks(staff),

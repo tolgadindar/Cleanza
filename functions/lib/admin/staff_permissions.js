@@ -149,6 +149,15 @@ exports.PERMISSION_SCOPES = [
     'pilot_readiness.evaluate',
     'pilot_launch.approve',
     'pilot_monitoring.read',
+    'project.read',
+    'project.classify',
+    'project.final_decide',
+    'project.publish',
+    'project.assign_advisor',
+    'project.approve_scope',
+    'project.approve_payment_plan',
+    'project.advisor.view_assigned',
+    'project.advisor.recommend',
 ];
 exports.ROLE_TEMPLATES = [
     'super_admin',
@@ -160,6 +169,7 @@ exports.ROLE_TEMPLATES = [
     'dispute_agent',
     'quality_control_agent',
     'read_only_auditor',
+    'strategic_field_advisor',
 ];
 exports.STAFF_MANAGEMENT_PERMISSIONS = [
     'staff.read',
@@ -246,6 +256,13 @@ const ROLE_DEFAULTS = {
         'pilot_readiness.evaluate',
         'pilot_launch.approve',
         'pilot_monitoring.read',
+        'project.read',
+        'project.classify',
+        'project.final_decide',
+        'project.publish',
+        'project.assign_advisor',
+        'project.approve_scope',
+        'project.approve_payment_plan',
     ],
     customer_support_agent: [
         'crm.access',
@@ -332,6 +349,12 @@ const ROLE_DEFAULTS = {
         'providers.read',
         'jobs.read',
         'payments.read_masked',
+        'project.read',
+    ],
+    strategic_field_advisor: [
+        'crm.access',
+        'project.advisor.view_assigned',
+        'project.advisor.recommend',
     ],
 };
 function permissionsMapFromScopes(scopes) {

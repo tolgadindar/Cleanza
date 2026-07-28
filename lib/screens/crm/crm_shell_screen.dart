@@ -19,6 +19,7 @@ import 'crm_jobs_screen.dart';
 import 'crm_my_queue_screen.dart';
 import 'crm_placeholder_section.dart';
 import 'crm_provider_map_screen.dart';
+import 'crm_project_desk_screen.dart';
 import 'crm_providers_section.dart';
 import 'crm_section.dart';
 import 'crm_section_url_sync_stub.dart'
@@ -346,6 +347,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     CrmSection.providers => CrmProvidersSection(staff: widget.staff),
     CrmSection.providerMap => const CrmProviderMapScreen(),
     CrmSection.jobs => CrmJobsScreen(initialTab: _jobsTab),
+    CrmSection.projectDesk => CrmProjectDeskScreen(staff: widget.staff),
     CrmSection.emergencyDispatch => const CrmProviderMapScreen(),
     CrmSection.supportCases => CrmCasesScreen(staff: widget.staff),
     CrmSection.tasks => CrmAgentTasksScreen(staff: widget.staff),

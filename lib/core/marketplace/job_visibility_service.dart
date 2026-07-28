@@ -322,6 +322,10 @@ class JobVisibilityService {
       return 'pending_phone_verification';
     }
 
+    if (job.firestoreStatus == JobStatusValue.projectReviewRequired) {
+      return 'project_desk_review';
+    }
+
     if (!isWithinListingWindow(job)) {
       // Active Super Test run jobs stay listable beyond the 7-day window.
       final isolated = TestEligibilityResolver.isIsolatedTestJob(job);

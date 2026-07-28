@@ -1218,6 +1218,19 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // --- PROJECT DESK (server-authoritative) ---
+    match /project_desk_audit_events/{eventId} {
+      allow read: if isActiveStaff() && staffHasPermission('project.read');
+      allow create, update, delete: if false;
+    }
+
+    match /project_desk_advisors/{advisorId} {
+      allow read: if isActiveStaff()
+        && (staffHasPermission('project.read')
+          || (staffHasPermission('project.advisor.view_assigned') && request.auth.uid == advisorId));
+      allow create, update, delete: if false;
+    }
+
     // --- SCHEDULING / CAPACITY (Phase 14, server-authoritative) ---
     match /provider_calendars/{providerId} {
       allow read: if isSignedIn()

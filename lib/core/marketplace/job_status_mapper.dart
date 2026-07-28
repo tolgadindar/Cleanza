@@ -27,6 +27,7 @@ class JobStatusValue {
   static const expired = 'expired';
   static const disputed = 'disputed';
   static const discoveryRequired = 'discovery_required';
+  static const projectReviewRequired = 'project_review_required';
   static const discoveryRequestOpen = 'discovery_request_open';
   static const discoveryPaymentPending = 'discovery_payment_pending';
   static const discoveryPaidAssigned = 'discovery_paid_assigned';
@@ -162,6 +163,8 @@ class JobStatusMapper {
         return JobStatusValue.draft;
       case 'pending_phone_verification':
         return JobStatusValue.pendingPhoneVerification;
+      case 'project_review_required':
+        return JobStatusValue.projectReviewRequired;
       case 'waiting_offers':
       case 'open':
       case 'pending':
@@ -327,6 +330,8 @@ class JobStatusMapper {
         return 'Taslak';
       case JobStatusValue.pendingPhoneVerification:
         return 'Telefon Doğrulaması Bekleniyor';
+      case JobStatusValue.projectReviewRequired:
+        return 'Talebiniz Cleanza Proje Masası tarafından inceleniyor.';
       case JobStatusValue.waitingOffers:
         return 'Ustalardan teklif bekleniyor';
       case JobStatusValue.offerReceived:
@@ -503,8 +508,9 @@ class JobStatusMapper {
         job.acceptedProviderId!.trim().isNotEmpty) {
       return false;
     }
-    if (job.providerId != null && job.providerId!.trim().isNotEmpty)
+    if (job.providerId != null && job.providerId!.trim().isNotEmpty) {
       return false;
+    }
     return true;
   }
 

@@ -63,6 +63,16 @@ import {
 } from './test_accounts/super_test_account';
 import { createCustomerJobRequest } from './marketplace/create_customer_job_request';
 import { submitProviderOffer } from './marketplace/submit_provider_offer';
+import {
+  assignStrategicFieldAdvisor,
+  decideProjectDeskCase,
+  getCustomerProjectDeskStatus,
+  getProjectDeskCard,
+  listProjectDeskQueue,
+  proposeProjectStagedPaymentPlan,
+  publishProjectDeskJob,
+  submitAdvisorRecommendation,
+} from './marketplace/project_desk_system';
 import { searchMarketplaceProviders } from './marketplace/marketplace_search';
 import {
   claimVerifiedPhone,
@@ -492,6 +502,14 @@ export {
   diagnoseSuperTestRun,
   createCustomerJobRequest,
   submitProviderOffer,
+  listProjectDeskQueue,
+  getProjectDeskCard,
+  assignStrategicFieldAdvisor,
+  submitAdvisorRecommendation,
+  decideProjectDeskCase,
+  proposeProjectStagedPaymentPlan,
+  publishProjectDeskJob,
+  getCustomerProjectDeskStatus,
   searchMarketplaceProviders,
   claimVerifiedPhone,
   auditPhoneIdentityConflicts,

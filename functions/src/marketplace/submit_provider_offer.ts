@@ -9,6 +9,7 @@ import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
 import { observeAppCheckToken } from '../security/app_check_policy';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { assertProviderCanSubmitOffer, text } from '../identity/phone_verification_core';
+import { isProjectDeskMarketplaceBlocked } from './project_desk_core';
 
 const db = () => adminFirestore();
 
@@ -42,6 +43,13 @@ export async function submitProviderOfferHandler(request: CallableRequest) {
   const jobSnap = await db().collection('jobs').doc(jobId).get();
   if (!jobSnap.exists) throw new HttpsError('not-found', 'İş bulunamadı.');
   const job = jobSnap.data() as Record<string, unknown>;
+
+  if (isProjectDeskMarketplaceBlocked(job) || text(job.status) === 'project_review_required') {
+    throw new HttpsError(
+      'failed-precondition',
+      'Bu iş Cleanza Proje Masası incelemesindedir; teklif verilemez.',
+    );
+  }
 
   const assignedProvider = text(job.providerId);
   if (assignedProvider && assignedProvider !== providerId) {

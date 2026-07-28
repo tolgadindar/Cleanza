@@ -25,6 +25,10 @@ import {
 import { claimVerifiedPhoneIdentity } from '../identity/phone_identity_registry';
 import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
 import { observeAppCheckToken } from '../security/app_check_policy';
+import {
+  buildProjectDeskJobPatch,
+  classifyProjectRisk,
+} from './project_desk_core';
 
 const INTAKE_FIELD_KEYS = new Set([
   'title',
@@ -558,6 +562,30 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
   console.log('JOB_DOC_BUILD_KEYS', Object.keys(payload));
 
   const publicPayload = removeUndefinedDeep({ ...payload }) as Record<string, unknown>;
+  const projectRisk = classifyProjectRisk({
+    description,
+    title: String(input.title ?? categoryLabel).trim() || categoryLabel,
+    categoryId: categoryId || categoryName,
+    categoryName: categoryLabel,
+    serviceId: serviceId || undefined,
+    serviceName: serviceName || categoryLabel,
+    budgetMin: Number(input.budgetMin),
+    budgetMax: Number(input.budgetMax),
+    propertyType: String(input.propertyType ?? ''),
+    answers:
+      input.answers && typeof input.answers === 'object'
+        ? (input.answers as Record<string, unknown>)
+        : undefined,
+    categories: Array.isArray(input.categories)
+      ? (input.categories as unknown[]).map((c) => String(c))
+      : undefined,
+    durationDaysEstimate: Number(input.estimatedDurationDays ?? input.durationDaysEstimate ?? 0),
+    requiresSiteInspection: input.requiresSiteInspection === true,
+    commercialProperty: input.commercialProperty === true,
+  });
+  Object.assign(publicPayload, buildProjectDeskJobPatch(projectRisk));
+  const effectiveStatus = String(publicPayload.status ?? initialStatus);
+  const effectiveOfferStatus = String(publicPayload.offerStatus ?? offerStatus);
   const privatePayload = extractPrivateCustomerData(publicPayload, uid);
   stripPublicSensitiveFields(publicPayload);
 
@@ -570,8 +598,8 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
       return {
         success: true,
         jobId,
-        status: String(existingData?.status ?? initialStatus),
-        offerStatus: String(existingData?.offerStatus ?? offerStatus),
+        status: String(existingData?.status ?? effectiveStatus),
+        offerStatus: String(existingData?.offerStatus ?? effectiveOfferStatus),
         requiresDiscovery:
           existingData?.requiresDiscovery === true || requiresDiscovery,
         needsPhoneVerification: !phoneVerified,
@@ -617,17 +645,19 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
     });
   }
 
-  console.log('JOB_DOC_CREATE_SUCCESS', { jobId, status: initialStatus, offerStatus });
+  console.log('JOB_DOC_CREATE_SUCCESS', { jobId, status: effectiveStatus, offerStatus: effectiveOfferStatus });
 
   return {
     success: true,
     jobId,
-    status: initialStatus,
-    offerStatus,
+    status: effectiveStatus,
+    offerStatus: effectiveOfferStatus,
     requiresDiscovery,
     needsPhoneVerification: !phoneVerified,
     matchedProviderCount: availability.matchedProviderCount,
     reasonCode: 'available',
+    projectClassification: projectRisk.classification,
+    projectDeskReview: projectRisk.marketplaceBlocked,
   };
 }
 

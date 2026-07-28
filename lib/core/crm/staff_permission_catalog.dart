@@ -98,6 +98,15 @@ class StaffPermissionCatalog {
     'pilot_readiness.evaluate',
     'pilot_launch.approve',
     'pilot_monitoring.read',
+    'project.read',
+    'project.classify',
+    'project.final_decide',
+    'project.publish',
+    'project.assign_advisor',
+    'project.approve_scope',
+    'project.approve_payment_plan',
+    'project.advisor.view_assigned',
+    'project.advisor.recommend',
   ];
 
   static const roleTemplates = <String>[
@@ -110,6 +119,7 @@ class StaffPermissionCatalog {
     'dispute_agent',
     'quality_control_agent',
     'read_only_auditor',
+    'strategic_field_advisor',
   ];
 
   static const roleLabels = <String, String>{
@@ -122,6 +132,7 @@ class StaffPermissionCatalog {
     'dispute_agent': 'Uyuşmazlık temsilcisi',
     'quality_control_agent': 'Kalite kontrol temsilcisi',
     'read_only_auditor': 'Salt okunur denetçi',
+    'strategic_field_advisor': 'Stratejik saha danışmanı',
   };
 
   static const permissionLabels = <String, String>{
@@ -220,6 +231,15 @@ class StaffPermissionCatalog {
     'pilot_readiness.evaluate': 'Pilot hazırlık değerlendirme',
     'pilot_launch.approve': 'Pilot lansman onayı',
     'pilot_monitoring.read': 'Pilot izleme',
+    'project.read': 'Proje masası görüntüleme',
+    'project.classify': 'Proje risk sınıflandırma',
+    'project.final_decide': 'Proje nihai karar',
+    'project.publish': 'Proje yayınlama',
+    'project.assign_advisor': 'Saha danışmanı atama',
+    'project.approve_scope': 'Proje kapsam onayı',
+    'project.approve_payment_plan': 'Aşamalı ödeme planı onayı',
+    'project.advisor.view_assigned': 'Atanan proje görüntüleme',
+    'project.advisor.recommend': 'Danışman önerisi gönderme',
   };
 
   static Map<String, bool> emptyPermissions() {

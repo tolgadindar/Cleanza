@@ -50,6 +50,7 @@ const phone_verification_core_1 = require("../identity/phone_verification_core")
 const phone_identity_registry_1 = require("../identity/phone_identity_registry");
 const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const app_check_policy_1 = require("../security/app_check_policy");
+const project_desk_core_1 = require("./project_desk_core");
 const INTAKE_FIELD_KEYS = new Set([
     'title',
     'description',
@@ -542,6 +543,29 @@ async function handleCreateCustomerJobRequest(request) {
     }
     console.log('JOB_DOC_BUILD_KEYS', Object.keys(payload));
     const publicPayload = removeUndefinedDeep({ ...payload });
+    const projectRisk = (0, project_desk_core_1.classifyProjectRisk)({
+        description,
+        title: String(input.title ?? categoryLabel).trim() || categoryLabel,
+        categoryId: categoryId || categoryName,
+        categoryName: categoryLabel,
+        serviceId: serviceId || undefined,
+        serviceName: serviceName || categoryLabel,
+        budgetMin: Number(input.budgetMin),
+        budgetMax: Number(input.budgetMax),
+        propertyType: String(input.propertyType ?? ''),
+        answers: input.answers && typeof input.answers === 'object'
+            ? input.answers
+            : undefined,
+        categories: Array.isArray(input.categories)
+            ? input.categories.map((c) => String(c))
+            : undefined,
+        durationDaysEstimate: Number(input.estimatedDurationDays ?? input.durationDaysEstimate ?? 0),
+        requiresSiteInspection: input.requiresSiteInspection === true,
+        commercialProperty: input.commercialProperty === true,
+    });
+    Object.assign(publicPayload, (0, project_desk_core_1.buildProjectDeskJobPatch)(projectRisk));
+    const effectiveStatus = String(publicPayload.status ?? initialStatus);
+    const effectiveOfferStatus = String(publicPayload.offerStatus ?? offerStatus);
     const privatePayload = (0, job_private_data_1.extractPrivateCustomerData)(publicPayload, uid);
     (0, job_private_data_1.stripPublicSensitiveFields)(publicPayload);
     const jobRef = (0, admin_sdk_1.adminFirestore)().collection('jobs').doc(jobId);
@@ -553,8 +577,8 @@ async function handleCreateCustomerJobRequest(request) {
             return {
                 success: true,
                 jobId,
-                status: String(existingData?.status ?? initialStatus),
-                offerStatus: String(existingData?.offerStatus ?? offerStatus),
+                status: String(existingData?.status ?? effectiveStatus),
+                offerStatus: String(existingData?.offerStatus ?? effectiveOfferStatus),
                 requiresDiscovery: existingData?.requiresDiscovery === true || requiresDiscovery,
                 needsPhoneVerification: !phoneVerified,
                 matchedProviderCount: availability.matchedProviderCount,
@@ -595,16 +619,18 @@ async function handleCreateCustomerJobRequest(request) {
             ...ctx,
         });
     }
-    console.log('JOB_DOC_CREATE_SUCCESS', { jobId, status: initialStatus, offerStatus });
+    console.log('JOB_DOC_CREATE_SUCCESS', { jobId, status: effectiveStatus, offerStatus: effectiveOfferStatus });
     return {
         success: true,
         jobId,
-        status: initialStatus,
-        offerStatus,
+        status: effectiveStatus,
+        offerStatus: effectiveOfferStatus,
         requiresDiscovery,
         needsPhoneVerification: !phoneVerified,
         matchedProviderCount: availability.matchedProviderCount,
         reasonCode: 'available',
+        projectClassification: projectRisk.classification,
+        projectDeskReview: projectRisk.marketplaceBlocked,
     };
 }
 exports.createCustomerJobRequest = (0, https_1.onCall)({ region: 'us-central1' }, async (request) => {
