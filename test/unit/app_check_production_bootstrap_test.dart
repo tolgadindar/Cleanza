@@ -14,14 +14,17 @@ void main() {
       mainDart = File('lib/main.dart').readAsStringSync();
     });
 
-    test('release web path does not use debug-only site key', () {
-      final releaseSection = bootstrap.split('_configureWebAppCheck').last;
+    test('release web path uses reCAPTCHA Enterprise provider', () {
+      final releaseSection = bootstrap.split('if (!AppCheckConfig.hasRecaptchaSiteKey)').last;
+      expect(releaseSection, contains('ReCaptchaEnterpriseProvider'));
       expect(releaseSection, contains('AppCheckConfig.recaptchaSiteKey'));
+      expect(releaseSection, isNot(contains('ReCaptchaV3Provider')));
       // debug key only appears in kDebugMode branch
       final debugBranch = bootstrap.split('if (kDebugMode)').length > 1
           ? bootstrap.split('if (kDebugMode)')[1].split('return;')[0]
           : '';
       expect(debugBranch, contains('localhost-debug-only'));
+      expect(debugBranch, contains('ReCaptchaV3Provider'));
     });
 
     test('debug provider isolated to kDebugMode web only', () {
@@ -41,6 +44,8 @@ void main() {
       expect(config, contains('RECAPTCHA_SITE_KEY'));
       expect(config, contains('fromEnvironment'));
       expect(config, isNot(contains('6L'))); // no invented key prefix
+      expect(bootstrap, contains('ReCaptchaEnterpriseProvider'));
+      expect(bootstrap, isNot(contains('Register reCAPTCHA v3')));
     });
 
     test('main fails clearly on missing production config in release', () {

@@ -44,7 +44,7 @@ export default function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-r from-[var(--accent)]/15 via-transparent to-white/5" />
         <div className="relative flex flex-col gap-6">
           <div className="flex items-center gap-3">
-            <Image src="/cleanza-logo.svg" alt="" width={48} height={48} aria-hidden />
+            <Image src="/cleanza-logo.png" alt="" width={48} height={48} aria-hidden />
             <p className="text-sm font-semibold text-[var(--accent)]">Cleanza · Hizmet platformu</p>
           </div>
           <h1 className="max-w-3xl text-3xl font-bold leading-tight text-white sm:text-5xl">
@@ -56,10 +56,10 @@ export default function HomePage() {
           </p>
           <div className="flex flex-wrap gap-3">
             <CtaButton href={APP_LINKS.customerLogin}>Hizmet Al</CtaButton>
-            <CtaButton href={APP_LINKS.providerLogin} variant="secondary">
+            <CtaButton href={APP_LINKS.providerEntry} variant="secondary">
               Usta Olarak Katıl
             </CtaButton>
-            <CtaButton href={APP_LINKS.customerHome} variant="ghost">
+            <CtaButton href={APP_LINKS.priceResearch} variant="ghost">
               Fiyat Araştır
             </CtaButton>
           </div>
@@ -142,7 +142,7 @@ export default function HomePage() {
             <li>Academy eğitimleri ve platform kuralları</li>
             <li>Onay sonrası teklif ve program disiplini</li>
           </ul>
-          <CtaButton href={APP_LINKS.providerLogin} variant="secondary">
+          <CtaButton href={APP_LINKS.providerEntry} variant="secondary">
             Usta Başvurusuna Başla
           </CtaButton>
           <Link href="/ustalar-icin" className="ml-4 inline-block font-semibold text-[var(--accent)] hover:underline">
@@ -157,7 +157,7 @@ export default function HomePage() {
             Müşteriler uygulamada bağlayıcı olmayan tahmini fiyat aralığı öğrenebilir. Bu adım otomatik
             iş talebi oluşturmaz.
           </p>
-          <CtaButton href={APP_LINKS.customerHome}>Uygulamada Fiyat Araştır</CtaButton>
+          <CtaButton href={APP_LINKS.priceResearch}>Uygulamada Fiyat Araştır</CtaButton>
         </Section>
         <Section title="Pilot hizmet bölgeleri" id="pilot">
           <p>

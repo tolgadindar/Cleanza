@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter/services.dart';
+import '../core/constants/app_constants.dart';
 import '../core/routing/staff_routing.dart';
 import '../core/theme/app_theme.dart';
 import 'register_screen.dart';
@@ -57,7 +58,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                           child: Column(
                             children: [
                               Image.asset(
-                                'assets/images/Welcoming Emblem Logo for Cleanza.png',
+                                AppConstants.logoPath,
                                 width:
                                     constraints.maxHeight *
                                     0.15, // Ekran yüksekliğinin %15'i

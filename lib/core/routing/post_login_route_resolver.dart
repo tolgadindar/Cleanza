@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/user_model.dart';
 import '../../screens/crm/crm_dashboard_screen.dart';
+import '../../screens/customer/customer_price_research_screen.dart';
 import '../../screens/home_screen.dart';
 import '../../screens/mode_selection_screen.dart';
 import '../../screens/onboarding_screen.dart';
@@ -24,6 +25,8 @@ class PostLoginRoutes {
   static const customerHome = AppRoutes.customerHomeRoute;
   static const providerHome = AppRoutes.providerHomeRoute;
   static const providerInterview = AppRoutes.providerInterviewRoute;
+  static const priceResearch = AppRoutes.priceResearchRoute;
+  static const providerEntry = AppRoutes.providerEntryRoute;
   static const roleSelection = AppRoutes.roleSelectionRoute;
   static const onboarding = AppRoutes.onboardingRoute;
   static const login = AppRoutes.loginRoute;
@@ -285,6 +288,29 @@ class PostLoginRouteResolver {
           userModel: user,
           selectedMode: AppUserMode.provider,
         );
+      case AppRoutes.priceResearchRoute:
+        return PostLoginRouteDecision(
+          route: PostLoginRoutes.priceResearch,
+          reason: 'deep-link price research',
+          staffResolution: fallback.staffResolution,
+          userModel: user,
+          selectedMode: AppUserMode.customer,
+        );
+      case AppRoutes.providerEntryRoute:
+        if (user.shouldShowProviderPendingScreen) {
+          return PostLoginRouteDecision(
+            route: PostLoginRoutes.providerInterview,
+            reason: 'deep-link provider entry — interview required',
+            staffResolution: fallback.staffResolution,
+            userModel: user,
+            selectedMode: AppUserMode.provider,
+          );
+        }
+        return resolveForMode(
+          user,
+          mode: AppUserMode.provider,
+          staffResolution: fallback.staffResolution,
+        );
       default:
         return fallback;
     }
@@ -302,6 +328,8 @@ class PostLoginRouteResolver {
         return const ProviderHomeScreen();
       case PostLoginRoutes.customerHome:
         return const HomeScreen();
+      case PostLoginRoutes.priceResearch:
+        return const CustomerPriceResearchScreen();
       case PostLoginRoutes.onboarding:
         return const OnboardingScreen();
       default:
@@ -359,6 +387,12 @@ class PostLoginRouteResolver {
       case AppRoutes.customerHomeRoute:
         await navigator.pushNamedAndRemoveUntil(
           AppRoutes.customerHomeRoute,
+          (_) => false,
+        );
+        return;
+      case PostLoginRoutes.priceResearch:
+        await navigator.pushNamedAndRemoveUntil(
+          AppRoutes.priceResearchRoute,
           (_) => false,
         );
         return;

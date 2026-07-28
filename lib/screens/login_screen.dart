@@ -11,6 +11,7 @@ import '../core/auth/google_sign_in_button.dart';
 import '../core/auth/google_sign_in_lifecycle.dart';
 import '../core/routing/post_auth_navigation.dart';
 import '../core/auth/app_mode.dart';
+import '../core/constants/app_constants.dart';
 import '../core/auth/auth_persistence.dart';
 import '../core/auth/login_preferences.dart';
 import '../core/crm/staff_authority_service.dart';
@@ -195,7 +196,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   // --- LOGO KISMI (DÜZELTİLDİ) ---
                   Center(
                     child: Image.asset(
-                      'assets/images/Welcoming Emblem Logo for Cleanza.png',
+                      AppConstants.logoPath,
                       width: 160,
                       height: 160,
                       fit: BoxFit.contain, // Logoyu kutuya sığdırır, kesmez

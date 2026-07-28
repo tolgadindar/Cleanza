@@ -12,6 +12,8 @@ import '../super_test/super_test_persona.dart';
 import '../super_test/super_test_persona_service.dart';
 import '../super_test/strict_super_test_canonical_state.dart';
 import '../workspace/canonical_workspace.dart';
+import 'app_routes.dart';
+import 'pending_return_route.dart';
 import 'post_login_route_resolver.dart';
 
 /// Resolves post-login / post-register destination with staff-first priority.
@@ -252,11 +254,18 @@ class PostAuthNavigation {
       }
     }
 
-    final decision = await PostLoginRouteResolver.resolvePostLoginRoute(
+    var decision = await PostLoginRouteResolver.resolvePostLoginRoute(
       authUser,
       userModel: routingUserModel,
       selectedMode: selectedMode,
     );
+    final pendingReturn = await PendingReturnRoute.consume();
+    if (pendingReturn != null && AppRoutes.isProtectedRoute(pendingReturn)) {
+      decision = PostLoginRouteResolver.applyRequestedRoute(
+        decision,
+        requestedRoute: pendingReturn,
+      );
+    }
     decision.logDebug(source: 'PostAuthNavigation');
 
     if (!context.mounted) {

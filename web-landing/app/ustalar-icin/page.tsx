@@ -64,7 +64,7 @@ export default function UstalarIcinPage() {
         <p className="text-sm text-white/70">
           Cleanza tüm başvuruları onaylamaz; pilot kapsam ve kategori ihtiyacına göre değerlendirme yapılır.
         </p>
-        <CtaButton href={APP_LINKS.providerLogin}>Usta Başvurusuna Başla</CtaButton>
+        <CtaButton href={APP_LINKS.providerEntry}>Usta Başvurusuna Başla</CtaButton>
       </Section>
     </PageShell>
   );

@@ -91,7 +91,7 @@ class AppConstants {
   ];
 
   // --- Dosya Yolları ---
-  static const String logoPath = 'assets/images/Welcoming Emblem Logo for Cleanza.png';
+  static const String logoPath = 'assets/images/cleanza-logo.png';
   static const String placeholderUserImage = 'https://via.placeholder.com/150';
 
   // --- Firebase Koleksiyon İsimleri ---

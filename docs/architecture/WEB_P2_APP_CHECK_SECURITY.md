@@ -10,7 +10,7 @@ Project: `cleanza-d4662`
 | Mode | Provider | Config |
 |------|----------|--------|
 | Web debug (localhost) | reCAPTCHA debug + optional `localStorage.cleanza_app_check_debug_token` | Never in release |
-| Web release | `ReCaptchaV3Provider` | `RECAPTCHA_SITE_KEY` in `.env.prod` or `--dart-define=RECAPTCHA_SITE_KEY=...` |
+| Web release | `ReCaptchaEnterpriseProvider` | `RECAPTCHA_SITE_KEY` in `.env.prod` or `--dart-define=RECAPTCHA_SITE_KEY=...` |
 | Android debug | `AndroidProvider.debug` | Firebase Console debug token |
 | Android release | `AndroidProvider.playIntegrity` | Play Integrity API linked |
 | iOS debug | `AppleProvider.debug` | Firebase Console debug token |
@@ -23,7 +23,7 @@ Project: `cleanza-d4662`
 ### Firebase Console setup (required before enforcement)
 
 1. **Firebase Console → App Check → Apps**
-   - Register **Web** app with **reCAPTCHA v3** site key (public; not a server secret).
+   - Register **Web** app (`cleanza-web-admin`) with **reCAPTCHA Enterprise** site key (public; not a server secret).
    - Register **Android** with Play Integrity.
    - Register **iOS** with Device Check / App Attest.
 2. **Authorized domains** (Authentication → Settings → Authorized domains):
@@ -37,7 +37,7 @@ Project: `cleanza-d4662`
 ### Build injection
 
 ```powershell
-flutter build web --release --dart-define=RECAPTCHA_SITE_KEY=<public-site-key-from-console>
+flutter build web --release --dart-define=RECAPTCHA_SITE_KEY=<enterprise-site-key-from-console>
 ```
 
 Do not commit real keys. `.env.prod` is asset-bundled for release builds in CI.

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import CtaButton from "./CtaButton";
-import { APP_LINKS, EMAIL_INFO, EMAIL_SUPPORT, LEGAL_ENTITY_PLACEHOLDER } from "@/lib/site";
+import { APP_LINKS, EMAIL_INFO, EMAIL_SUPPORT, REGISTERED_LEGAL_ENTITY } from "@/lib/site";
 
 export default function SiteFooter() {
   const year = new Date().getFullYear();
@@ -17,7 +17,7 @@ export default function SiteFooter() {
             </p>
             <div className="flex flex-wrap gap-3">
               <CtaButton href={APP_LINKS.customerLogin}>Hizmet Al</CtaButton>
-              <CtaButton href={APP_LINKS.providerLogin} variant="secondary">
+              <CtaButton href={APP_LINKS.providerEntry} variant="secondary">
                 Usta Olarak Katıl
               </CtaButton>
             </div>
@@ -65,7 +65,7 @@ export default function SiteFooter() {
 
           <div className="border-t border-white/10 pt-6 text-xs text-white/55">
             <p>
-              Ticari ünvan: {LEGAL_ENTITY_PLACEHOLDER}. Cleanza bir hizmet sağlayıcı değil; bağımsız
+              Ticari ünvan: {REGISTERED_LEGAL_ENTITY}. Cleanza bir hizmet sağlayıcı değil; bağımsız
               ustalar ile müşterileri buluşturan teknoloji platformudur.
             </p>
             <p className="mt-2">

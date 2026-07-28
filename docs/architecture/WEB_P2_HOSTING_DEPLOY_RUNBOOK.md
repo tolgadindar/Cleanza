@@ -136,7 +136,7 @@ Flutter web currently requires `unsafe-eval` and `wasm-unsafe-eval` (CanvasKit).
 
 ## App Check (Web P2 Step 3)
 
-Production web App Check uses reCAPTCHA v3 via `RECAPTCHA_SITE_KEY` (`.env.prod` or `--dart-define`). Release builds fail fast if missing. Debug provider is localhost + `kDebugMode` only.
+Production web App Check uses reCAPTCHA Enterprise via `RECAPTCHA_SITE_KEY` (`.env.prod` or `--dart-define`). Release builds fail fast if missing. Debug provider is localhost + `kDebugMode` only.
 
 See [WEB_P2_APP_CHECK_SECURITY.md](./WEB_P2_APP_CHECK_SECURITY.md) for Console setup, callable rollout matrix, CSP/HSTS staging, and auth domains.
 
@@ -145,8 +145,30 @@ See [WEB_P2_APP_CHECK_SECURITY.md](./WEB_P2_APP_CHECK_SECURITY.md) for Console s
 - `info@cleanza.com.tr`
 - `destek@cleanza.com.tr`
 
-Formal legal entity placeholder `[REGISTERED_LEGAL_ENTITY_NAME]` remains owner-confirmed — do not invent.
+Registered legal entity: **Tdi Bilişim Ticaret Limited Şirketi** (public brand: Cleanza Company; product: Cleanza).
 
 ## Secrets
 
 Never commit `.env`, service account keys, iyzico credentials, or test passwords. Use Firebase/GCP secret managers for server-side values only.
+
+## Production Flutter web build (manual key paste)
+
+```powershell
+cd C:\Cleanza\cleanza_phase2_clean
+flutter build web --release --dart-define=RECAPTCHA_SITE_KEY=<PASTE_LOCALLY>
+```
+
+Paste the reCAPTCHA Enterprise site key from Firebase Console only in the terminal. Do not commit the value. App Check enforcement remains OFF until monitor phase completes.
+
+## Controlled hosting deploy (execute only after local gates pass)
+
+```powershell
+cd C:\Cleanza\cleanza_phase2_clean\web-landing
+npm run build
+cd ..
+firebase deploy --only hosting:landing --project cleanza-d4662
+firebase deploy --only hosting:app --project cleanza-d4662
+firebase deploy --only hosting:admin --project cleanza-d4662
+```
+
+Deploy landing first, then app, then admin. Do not deploy Functions rules enforcement changes for App Check in this step.

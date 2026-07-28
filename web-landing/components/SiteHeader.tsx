@@ -20,7 +20,7 @@ export default function SiteHeader() {
     <header className="sticky top-0 z-50 border-b border-white/10 bg-[#2f3520]/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
         <Link href="/" className="flex items-center gap-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
-          <Image src="/cleanza-logo.svg" alt="Cleanza logosu" width={40} height={40} priority />
+          <Image src="/cleanza-logo.png" alt="Cleanza logosu" width={40} height={40} priority />
           <span className="text-lg font-bold text-white">Cleanza</span>
         </Link>
 

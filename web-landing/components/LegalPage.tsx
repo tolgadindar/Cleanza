@@ -3,7 +3,7 @@ import { ReactNode } from "react";
 import { PageTitle } from "@/components/ContentBlocks";
 import PageShell from "@/components/PageShell";
 import { buildPageMetadata, type PageSeo } from "@/lib/seo";
-import { EMAIL_INFO, EMAIL_SUPPORT, LEGAL_ENTITY_PLACEHOLDER } from "@/lib/site";
+import { EMAIL_INFO, EMAIL_SUPPORT, REGISTERED_LEGAL_ENTITY } from "@/lib/site";
 
 type LegalPageContentProps = {
   title: string;
@@ -23,7 +23,7 @@ export function LegalPage({ title, description, breadcrumbLabel, children }: Leg
       <div className="prose-legal space-y-8">{children}</div>
       <footer className="mt-10 rounded-2xl border border-white/10 bg-white/5 p-6 text-sm text-white/70">
         <p>
-          <strong>Veri sorumlusu / ticari ünvan:</strong> {LEGAL_ENTITY_PLACEHOLDER}
+          <strong>Veri sorumlusu / ticari ünvan:</strong> {REGISTERED_LEGAL_ENTITY}
         </p>
         <p className="mt-2">
           İletişim:{" "}

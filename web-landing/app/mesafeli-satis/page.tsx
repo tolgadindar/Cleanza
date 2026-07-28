@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, legalPageMetadata } from "@/components/LegalPage";
-import { LEGAL_ENTITY_PLACEHOLDER } from "@/lib/site";
+import { REGISTERED_LEGAL_ENTITY } from "@/lib/site";
 
 export const metadata: Metadata = legalPageMetadata({
   title: "Mesafeli Satış",
@@ -19,7 +19,7 @@ export default function MesafeliSatisPage() {
       <section className="backdrop-card rounded-3xl p-6 sm:p-8">
         <h2 className="text-xl font-semibold text-white">1. Taraflar</h2>
         <p className="mt-3 text-white/85">
-          İşbu metin; bir tarafta {LEGAL_ENTITY_PLACEHOLDER} (&quot;Platform/Aracı&quot;) ile diğer
+          İşbu metin; bir tarafta {REGISTERED_LEGAL_ENTITY} (&quot;Platform/Aracı&quot;) ile diğer
           tarafta platform üzerinden hizmet talebinde bulunan kullanıcı (&quot;Alıcı&quot;) arasında,
           elektronik ortamda verilen hizmet talebi ve ödeme onayı ile ilişkilidir.
         </p>

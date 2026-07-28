@@ -51,7 +51,7 @@ export default function NasilCalisirPage() {
               <strong>İşi tamamla ve ödeme</strong> — Kanıt, onay ve ödeme süreci platformda yürütülür.
             </li>
           </ol>
-          <CtaButton href={APP_LINKS.providerLogin} variant="secondary">
+          <CtaButton href={APP_LINKS.providerEntry} variant="secondary">
             Usta Olarak Katıl
           </CtaButton>
         </Section>

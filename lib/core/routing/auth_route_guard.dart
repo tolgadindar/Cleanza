@@ -6,8 +6,10 @@ import '../../features/auth/controller/auth_provider.dart';
 import '../../screens/login_screen.dart';
 import '../../screens/onboarding_screen.dart';
 import '../../screens/role_selection_screen.dart';
+import '../constants/app_constants.dart';
 import '../theme/app_theme.dart';
 import 'app_routes.dart';
+import 'pending_return_route.dart';
 import '../../screens/auth_wrapper.dart';
 
 /// Central auth guard for web deep links and app startup.
@@ -63,7 +65,8 @@ class AuthGateScreen extends ConsumerWidget {
           requestedRoute: normalized,
           decision: 'redirect-login-protected-route',
         );
-        WidgetsBinding.instance.addPostFrameCallback((_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          await PendingReturnRoute.save(normalized);
           AppRoutes.replaceBrowserRoute(AppRoutes.loginRoute);
         });
         return PublicAuthEntryScreen(
@@ -122,7 +125,7 @@ class LoginEntryScreen extends StatelessWidget {
               const SizedBox(height: 24),
               Center(
                 child: Image.asset(
-                  'assets/images/Welcoming Emblem Logo for Cleanza.png',
+                  AppConstants.logoPath,
                   width: 120,
                   height: 120,
                   fit: BoxFit.contain,

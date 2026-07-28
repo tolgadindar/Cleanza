@@ -170,6 +170,8 @@ class _CleanzaAppState extends State<CleanzaApp> {
       case AppRoutes.offersRoute:
       case AppRoutes.accountSettingsRoute:
       case AppRoutes.jobCreateRoute:
+      case AppRoutes.priceResearchRoute:
+      case AppRoutes.providerEntryRoute:
         return _authGuardRoute(normalized);
       case AppRoutes.crmDashboardRoute:
         return _authGuardRoute(AppRoutes.crmDashboardRoute);

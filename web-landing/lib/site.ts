@@ -5,14 +5,21 @@ export const APP_URL = "https://app.cleanza.com.tr";
 export const EMAIL_INFO = "info@cleanza.com.tr";
 export const EMAIL_SUPPORT = "destek@cleanza.com.tr";
 
-export const LEGAL_ENTITY_PLACEHOLDER = "[REGISTERED_LEGAL_ENTITY_NAME]";
+export const REGISTERED_LEGAL_ENTITY = "Tdi Bilişim Ticaret Limited Şirketi";
+export const PUBLIC_BRAND_NAME = "Cleanza Company";
+export const PRODUCT_NAME = "Cleanza";
+
+/** @deprecated Use REGISTERED_LEGAL_ENTITY */
+export const LEGAL_ENTITY_PLACEHOLDER = REGISTERED_LEGAL_ENTITY;
 
 export const APP_LINKS = {
   customerLogin: `${APP_URL}/#/login`,
   providerLogin: `${APP_URL}/#/login`,
+  providerEntry: `${APP_URL}/#/provider-entry`,
   customerHome: `${APP_URL}/#/customer-home`,
   providerHome: `${APP_URL}/#/provider-home`,
   providerInterview: `${APP_URL}/#/provider-interview`,
+  priceResearch: `${APP_URL}/#/price-research`,
 } as const;
 
 /** Public routes included in sitemap (excludes legal legacy paths if duplicated). */

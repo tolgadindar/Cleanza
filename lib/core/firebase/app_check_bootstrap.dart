@@ -17,7 +17,7 @@ class AppCheckConfigurationException implements Exception {
 /// Configures Firebase App Check per platform.
 ///
 /// - Web debug (localhost): optional debug token via localStorage; never in release.
-/// - Web release: reCAPTCHA v3 via [AppCheckConfig.recaptchaSiteKey].
+/// - Web release: reCAPTCHA Enterprise via [AppCheckConfig.recaptchaSiteKey].
 /// - Android/iOS: Play Integrity / Device Check (debug providers in debug builds).
 Future<void> configureFirebaseAppCheck() async {
   if (kIsWeb) {
@@ -45,12 +45,12 @@ Future<void> _configureWebAppCheck() async {
     throw AppCheckConfigurationException(
       'Production web App Check requires $RECAPTCHA_SITE_KEY in .env.prod or '
       '--dart-define=$RECAPTCHA_SITE_KEY=... at build time. '
-      'Register reCAPTCHA v3 in Firebase Console → App Check.',
+      'Register reCAPTCHA Enterprise in Firebase Console → App Check.',
     );
   }
 
   await FirebaseAppCheck.instance.activate(
-    webProvider: ReCaptchaV3Provider(AppCheckConfig.recaptchaSiteKey),
+    webProvider: ReCaptchaEnterpriseProvider(AppCheckConfig.recaptchaSiteKey),
   );
   await FirebaseAppCheck.instance.setTokenAutoRefreshEnabled(true);
 }
@@ -66,4 +66,5 @@ Future<void> _configureMobileAppCheck() async {
 }
 
 /// Documented env key name for error messages (not a secret value).
+// ignore: constant_identifier_names — matches RECAPTCHA_SITE_KEY env / dart-define name.
 const RECAPTCHA_SITE_KEY = AppCheckConfig.envKey;

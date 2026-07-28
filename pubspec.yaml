@@ -83,6 +83,7 @@ flutter:
 
   # Resim ve ikon dosyalarini tanimladigimiz yer:
   assets:
+    - assets/brand/
     - assets/images/
     - assets/data/tr_localities.json
     - .env.dev
@@ -109,9 +110,9 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/uygulama_ıcon.png"
+  image_path: "assets/images/uygulama_icon.png"
   min_sdk_android: 21
-  adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: "assets/images/uygulama_ıcon.png"
+  adaptive_icon_background: "#2F3E2E"
+  adaptive_icon_foreground: "assets/images/uygulama_icon.png"
   adaptive_icon_padding: 420  # Maksimum küçültme
   remove_alpha_ios: true

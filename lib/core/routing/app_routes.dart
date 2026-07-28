@@ -30,6 +30,8 @@ class AppRoutes {
   static const String offersRoute = '/offers';
   static const String accountSettingsRoute = '/account/settings';
   static const String jobCreateRoute = '/job-create';
+  static const String priceResearchRoute = '/price-research';
+  static const String providerEntryRoute = '/provider-entry';
 
   static const String crmDashboardRoute = '/crm/dashboard';
   static const String crmProviderReviewRoute = '/crm/provider-review';
@@ -54,6 +56,8 @@ class AppRoutes {
     offersRoute,
     accountSettingsRoute,
     jobCreateRoute,
+    priceResearchRoute,
+    providerEntryRoute,
     crmDashboardRoute,
     crmProviderReviewRoute,
     adminProviderReviewRoute,
@@ -145,6 +149,12 @@ class AppRoutes {
       case providerInterviewRoute:
       case 'provider-interview':
         return providerInterviewRoute;
+      case priceResearchRoute:
+      case 'price-research':
+        return priceResearchRoute;
+      case providerEntryRoute:
+      case 'provider-entry':
+        return providerEntryRoute;
       case roleSelectionRoute:
       case 'mode-selection':
         return roleSelectionRoute;

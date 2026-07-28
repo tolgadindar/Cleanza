@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import JsonLd from "@/components/JsonLd";
-import { EMAIL_INFO, EMAIL_SUPPORT, LEGAL_ENTITY_PLACEHOLDER, SITE_URL } from "@/lib/site";
+import { EMAIL_INFO, EMAIL_SUPPORT, PRODUCT_NAME, REGISTERED_LEGAL_ENTITY, SITE_URL } from "@/lib/site";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -49,9 +49,9 @@ export const metadata: Metadata = {
 const organizationJsonLd = {
   "@context": "https://schema.org",
   "@type": "Organization",
-  name: "Cleanza",
+  name: PRODUCT_NAME,
   url: SITE_URL,
-  logo: `${SITE_URL}/cleanza-logo.svg`,
+  logo: `${SITE_URL}/cleanza-logo.png`,
   email: EMAIL_INFO,
   contactPoint: [
     {
@@ -63,13 +63,13 @@ const organizationJsonLd = {
   ],
   description:
     "Bağımsız hizmet sağlayıcılar ile müşterileri buluşturan teknoloji platformu.",
-  legalName: LEGAL_ENTITY_PLACEHOLDER,
+  legalName: REGISTERED_LEGAL_ENTITY,
 };
 
 const websiteJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
-  name: "Cleanza",
+  name: PRODUCT_NAME,
   url: SITE_URL,
   inLanguage: "tr-TR",
   publisher: { "@type": "Organization", name: "Cleanza", url: SITE_URL },

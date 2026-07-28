@@ -29,6 +29,7 @@ import '../models/user_model.dart';
 import '../models/job_card.dart';
 import '../utils/turkish_cities.dart'; // Türkiye'nin 81 ili
 import '../core/theme/app_theme.dart';
+import '../core/constants/app_constants.dart';
 import '../core/shell/adaptive_workspace_shell.dart';
 import '../core/shell/shell_navigation.dart';
 import '../core/shell/workspace_destinations.dart';
@@ -2361,7 +2362,7 @@ class CampaignDetailScreen extends StatelessWidget {
             SizedBox(height: 16.h),
             Center(
               child: Image.asset(
-                'assets/images/Welcoming Emblem Logo for Cleanza.png',
+                AppConstants.logoPath,
                 width: 160,
                 height: 160,
                 fit: BoxFit.contain,

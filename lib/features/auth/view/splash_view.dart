@@ -1,3 +1,4 @@
+import 'package:cleanza/core/constants/app_constants.dart';
 import 'package:cleanza/core/theme/app_theme.dart';
 import 'package:cleanza/features/auth/view/login_view.dart'; // Henüz boş ama bağlayacağız
 import 'package:flutter/material.dart';
@@ -43,7 +44,7 @@ class _SplashViewState extends State<SplashView> {
                 width: 80,
                 height: 80,
                 child: Image.asset(
-                  'assets/images/Welcoming Emblem Logo for Cleanza.png',
+                  AppConstants.logoPath,
                   fit: BoxFit.contain,
                 ),
               ),
