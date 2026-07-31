@@ -54,11 +54,16 @@ class SuperTestActiveRunService {
     return 'normal_job';
   }
 
-  Future<UserModel?> _reloadUser(String uid) async {
+  /// Guards every post-await use of the caller's [WidgetRef]. Pass the
+  /// widget's `mounted` getter so this service never touches a
+  /// widget-bound ref after the caller has been disposed.
+  Future<UserModel?> _reloadUser(String uid, {bool Function()? isActive}) async {
+    if (isActive != null && !isActive()) return null;
     _ref.invalidate(currentUserModelProvider);
     try {
       await _ref.read(currentUserModelProvider.future);
     } catch (_) {}
+    if (isActive != null && !isActive()) return null;
     return _ref.read(firestoreServiceProvider).getUser(uid);
   }
 
@@ -69,13 +74,20 @@ class SuperTestActiveRunService {
     String? categoryName,
     String? serviceId,
     String? serviceName,
+    bool Function()? isActive,
   }) async {
     if (!SuperTestGate.isEligibleUser(user)) {
       return const SuperTestActiveRunEnsureResult(ok: true);
     }
+    if (isActive != null && !isActive()) {
+      return const SuperTestActiveRunEnsureResult(
+        ok: false,
+        denyReasonCode: 'caller_inactive',
+      );
+    }
 
     final persona = _ref.read(superTestPersonaServiceProvider);
-    var current = await _reloadUser(user.uid) ?? user;
+    var current = await _reloadUser(user.uid, isActive: isActive) ?? user;
     var runId = (current.activeSuperTestRunId ?? '').trim();
 
     if (runId.isNotEmpty) {
@@ -91,7 +103,13 @@ class SuperTestActiveRunService {
 
     try {
       await persona.ensureAccount();
-      current = await _reloadUser(user.uid) ?? current;
+      if (isActive != null && !isActive()) {
+        return const SuperTestActiveRunEnsureResult(
+          ok: false,
+          denyReasonCode: 'caller_inactive',
+        );
+      }
+      current = await _reloadUser(user.uid, isActive: isActive) ?? current;
       runId = (current.activeSuperTestRunId ?? '').trim();
       if (runId.isNotEmpty) {
         SuperTestSession.activeSuperTestRunId = runId;
@@ -114,7 +132,13 @@ class SuperTestActiveRunService {
       final minted = (started['testRunId']?.toString() ?? '').trim();
 
       for (var i = 0; i < 8; i++) {
-        final refreshed = await _reloadUser(user.uid);
+        if (isActive != null && !isActive()) {
+          return const SuperTestActiveRunEnsureResult(
+            ok: false,
+            denyReasonCode: 'caller_inactive',
+          );
+        }
+        final refreshed = await _reloadUser(user.uid, isActive: isActive);
         final fromUser = (refreshed?.activeSuperTestRunId ?? '').trim();
         if (fromUser.isNotEmpty) {
           SuperTestSession.activeSuperTestRunId = fromUser;
@@ -139,7 +163,7 @@ class SuperTestActiveRunService {
         );
       }
 
-      final last = await _reloadUser(user.uid);
+      final last = await _reloadUser(user.uid, isActive: isActive);
       final authoritative = (last?.activeSuperTestRunId ?? '').trim();
       if (authoritative.isEmpty) {
         debugPrint(

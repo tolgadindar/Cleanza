@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -11,6 +13,7 @@ import '../../core/legal/legal_acceptance_matrix.dart';
 import '../../core/legal/legal_prerequisite_gate.dart';
 import '../../core/marketplace/category_availability_service.dart';
 import '../../core/marketplace/category_marketplace_rules.dart';
+import '../../core/marketplace/customer_job_flow_context.dart';
 import '../../core/marketplace/customer_job_create_failure.dart';
 import '../../core/marketplace/discovery_flow_constants.dart';
 import '../../core/marketplace/discovery_pre_create_confirm.dart';
@@ -21,10 +24,12 @@ import '../../core/services/service_routing_engine.dart';
 import '../../core/shell/shell_navigation.dart';
 import '../../core/super_test/super_test_active_run_service.dart';
 import '../../core/super_test/super_test_gate.dart';
+import '../../core/super_test/super_test_persona_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/trust/trust_validation.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../../features/auth/controller/firestore_provider.dart';
+import '../../features/customer/category_availability_provider.dart';
 import '../../screens/customer_active_flow_screen.dart';
 import '../../screens/home_screen.dart';
 import '../../services/firestore_service.dart';
@@ -33,18 +38,30 @@ import '../../widgets/marketplace/structured_address_fields.dart';
 import '../../widgets/phone_verification_gate.dart';
 import '../../widgets/profile_edit_sheet.dart';
 import 'job_intake_config.dart';
+import 'job_intake_registry.dart';
 import 'job_intake_state.dart';
+import 'job_intake_wizard_transition.dart';
 import 'models/job_intake_models.dart';
+import 'pest_control_intake_schema.dart';
 import 'models/job_media_models.dart';
 import 'services/job_media_storage_errors.dart';
 import 'widgets/intake_media_step.dart';
 import 'widgets/intake_question_field.dart';
 import 'widgets/intake_summary_row.dart';
+import '../../screens/customer/customer_price_research_detail_screen.dart';
+import '../../services/price_research_service.dart';
+import 'services/job_media_upload_service.dart';
+import 'widgets/intake_scheduling_step.dart';
 
 class JobIntakeWizardScreen extends ConsumerStatefulWidget {
-  const JobIntakeWizardScreen({super.key, required this.categoryName});
+  const JobIntakeWizardScreen({
+    super.key,
+    required this.categoryName,
+    this.initialDescription,
+  });
 
   final String categoryName;
+  final String? initialDescription;
 
   @override
   ConsumerState<JobIntakeWizardScreen> createState() =>
@@ -62,27 +79,21 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   double? _uploadProgress;
   String? _createdJobId;
   JobCreateResult? _createdResult;
+  int _availabilityGeneration = 0;
+  String? _activeSubmitOperationId;
+  String? _cachedSubmitPreviewError;
+  bool _entryCheckInFlight = false;
+  String? _stepValidationError;
+  final _transitionGuard = JobIntakeWizardTransitionGuard();
+  CategoryAvailabilityService get _availabilityService =>
+      ref.read(categoryAvailabilityServiceProvider);
+
+  bool get _navBusy =>
+      _isSubmitting || _isCheckingSubmit || _transitionGuard.isLocked;
+
   final _descriptionController = TextEditingController();
   final _floorController = TextEditingController();
-
-  static const _urgencyOptions = [
-    IntakeOption(id: 'planli', label: 'Planlı iş'),
-    IntakeOption(id: 'bugun_acil', label: 'Bugün acil'),
-    IntakeOption(id: 'discovery_only', label: 'Sadece keşif istiyorum'),
-  ];
-  static const _dateOptions = [
-    IntakeOption(id: 'asap', label: 'En kısa zamanda'),
-    IntakeOption(id: 'today', label: 'Bugün'),
-    IntakeOption(id: 'tomorrow', label: 'Yarın'),
-    IntakeOption(id: 'this_week', label: 'Bu hafta'),
-    IntakeOption(id: 'pick_date', label: 'Tarih seç'),
-  ];
-  static const _timeOptions = [
-    IntakeOption(id: 'morning', label: 'Sabah'),
-    IntakeOption(id: 'noon', label: 'Öğlen'),
-    IntakeOption(id: 'evening', label: 'Akşam'),
-    IntakeOption(id: 'any_time', label: 'Fark etmez'),
-  ];
+  final _priceResearch = PriceResearchService();
   static const _elevatorOptions = [
     IntakeOption(id: 'yes', label: 'Var'),
     IntakeOption(id: 'no', label: 'Yok'),
@@ -98,8 +109,13 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   @override
   void initState() {
     super.initState();
-    final config = JobIntakeConfig.resolveCategory(widget.categoryName);
+    final config = JobIntakeRegistry.resolve(widget.categoryName);
     _state = JobIntakeState(categoryConfig: config);
+    final initialDescription = widget.initialDescription?.trim();
+    if (initialDescription != null && initialDescription.isNotEmpty) {
+      _descriptionController.text = initialDescription;
+      _state.description = initialDescription;
+    }
     final user = ref.read(currentUserModelProvider).value;
     if (user != null) {
       _state.city = user.city;
@@ -107,64 +123,83 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       _state.fullAddress = user.address;
     }
     _logDebug();
-    unawaited(_verifyEntryAvailability());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_verifyEntryAvailability());
+    });
   }
 
+  /// Runs exactly once per outstanding attempt: [initState] schedules the
+  /// first call via a post-frame callback, and the entry-blocked retry
+  /// button schedules retries the same way. This guard stops a stray
+  /// double-tap or overlapping call from starting a second
+  /// [SuperTestActiveRunService.ensureActiveRun] while one is in flight.
   Future<void> _verifyEntryAvailability() async {
-    final availability = await _checkAvailabilityForCurrentLocation();
-    if (!mounted) return;
-    if (!availability.available) {
-      debugPrint(
-        'CUSTOMER_JOB_FORM_ENTRY_BLOCKED category=${widget.categoryName}',
-      );
+    if (_entryCheckInFlight) return;
+    _entryCheckInFlight = true;
+    try {
+      final user = ref.read(currentUserModelProvider).value;
+      if (user != null && SuperTestGate.isEligibleUser(user)) {
+        final ensure = await SuperTestActiveRunService(ref).ensureActiveRun(
+          user: user,
+          categoryId: _state.canonicalCategoryId,
+          categoryName: _state.categoryConfig.label,
+          serviceId: CategoryMarketplaceRules.deriveServiceId(
+            (_state.selectedServiceType ?? '').trim(),
+          ),
+          serviceName: _state.selectedServiceType,
+          isActive: () => mounted,
+        );
+        if (!mounted) return;
+        if (!ensure.ok) {
+          setState(() {
+            _checkingEntry = false;
+            _entryBlocked = true;
+            _entryBlockMessage =
+                ensure.userMessage ??
+                SuperTestActiveRunService.formReadyMissingMessage;
+          });
+          return;
+        }
+      }
+      if (!mounted) return;
+      setState(() => _checkingEntry = false);
+    } catch (e, st) {
+      debugPrint('[JobIntakeWizard] entry verification failed: $e\n$st');
+      if (!mounted) return;
       setState(() {
         _checkingEntry = false;
         _entryBlocked = true;
-        _entryBlockMessage = availability.message;
+        _entryBlockMessage = SuperTestActiveRunService.formReadyMissingMessage;
       });
-      return;
+    } finally {
+      _entryCheckInFlight = false;
     }
+  }
 
-    // Law 7: Super Test users must have a server-authored active run
-    // before completing the multi-step form.
-    final user = ref.read(currentUserModelProvider).value;
-    if (user != null && SuperTestGate.isEligibleUser(user)) {
-      final ensure = await SuperTestActiveRunService(ref).ensureActiveRun(
-        user: user,
-        categoryId: _state.categoryConfig.id,
-        categoryName: _state.categoryConfig.label,
-        serviceId: CategoryMarketplaceRules.deriveServiceId(
-          (_state.selectedServiceType ?? '').trim(),
-        ),
-        serviceName: _state.selectedServiceType,
-      );
-      if (!mounted) return;
-      if (!ensure.ok) {
-        setState(() {
-          _checkingEntry = false;
-          _entryBlocked = true;
-          _entryBlockMessage =
-              ensure.userMessage ??
-              SuperTestActiveRunService.formReadyMissingMessage;
-        });
-        return;
-      }
-    }
-
-    setState(() => _checkingEntry = false);
+  void _retryEntryVerification() {
+    if (_entryCheckInFlight) return;
+    setState(() {
+      _entryBlocked = false;
+      _checkingEntry = true;
+      _entryBlockMessage = null;
+    });
+    unawaited(_verifyEntryAvailability());
   }
 
   Future<CategoryAvailabilityInfo>
   _checkAvailabilityForCurrentLocation() async {
     final city = _state.city?.trim();
     final district = _state.district?.trim();
-    return CategoryAvailabilityService().checkCategoryAvailability(
+    final flowDecision = CustomerJobFlowContext.resolveFromIntake(_state);
+    return _availabilityService.checkCategoryAvailability(
       categoryName: _state.categoryConfig.label,
-      categoryId: _state.categoryConfig.id,
+      categoryId: _state.canonicalCategoryId,
       serviceName: _state.selectedServiceType,
       city: city,
       district: district,
       neighborhood: _state.neighborhood?.trim(),
+      requiresDiscoveryOverride: flowDecision.requiresDiscovery,
     );
   }
 
@@ -224,11 +259,16 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
               ),
               const SizedBox(height: 24),
               ElevatedButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: _retryEntryVerification,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.accentMustard,
                   foregroundColor: Colors.black,
                 ),
+                child: const Text('Tekrar Dene'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () => Navigator.pop(context),
                 child: const Text('Geri Dön'),
               ),
             ],
@@ -260,11 +300,20 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
                   constraints: const BoxConstraints(maxWidth: 860),
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
-                    child: _buildStepBody(step),
+                    child: KeyedSubtree(
+                      key: ValueKey('wizard_step_${_state.stepIndex}'),
+                      child: _buildStepBody(step),
+                    ),
                   ),
                 ),
               ),
             ),
+            if (_transitionGuard.isLocked)
+              const LinearProgressIndicator(
+                minHeight: 2,
+                color: AppTheme.accentMustard,
+                backgroundColor: AppTheme.surfaceOlive,
+              ),
             CustomerFlowBottomBar(
               backgroundColor: AppTheme.surfaceOlive,
               child: step.kind == WizardStepKind.summary
@@ -272,11 +321,11 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (_previewSubmitError() != null) ...[
+                        if (_cachedSubmitPreviewError != null) ...[
                           Padding(
                             padding: const EdgeInsets.only(bottom: 8),
                             child: Text(
-                              _previewSubmitError()!,
+                              _cachedSubmitPreviewError!,
                               style: TextStyle(
                                 color: Colors.red.shade200,
                                 fontSize: 12,
@@ -314,13 +363,32 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
                         ),
                       ],
                     )
-                  : CustomerFlowNavButtons(
-                      primaryColor: AppTheme.accentMustard,
-                      textColor: AppTheme.textCream,
-                      nextEnabled: !_isSubmitting,
-                      onBack: _goBack,
-                      onNext: _goNext,
-                      nextLabel: 'Devam Et',
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_stepValidationError != null) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              _stepValidationError!,
+                              style: TextStyle(
+                                color: Colors.red.shade200,
+                                fontSize: 12,
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                        ],
+                        CustomerFlowNavButtons(
+                          primaryColor: AppTheme.accentMustard,
+                          textColor: AppTheme.textCream,
+                          nextEnabled: !_navBusy,
+                          onBack: _goBack,
+                          onNext: _goNext,
+                          nextLabel: 'Devam Et',
+                        ),
+                      ],
                     ),
             ),
           ],
@@ -389,21 +457,45 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       case WizardStepKind.category:
         return _buildCategoryStep();
       case WizardStepKind.serviceType:
-        return IntakeServiceTypePicker(
-          serviceTypes: _state.categoryConfig.serviceTypes,
-          selected: _state.selectedServiceType,
-          onSelected: (value) =>
-              setState(() => _state.selectedServiceType = value),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            IntakeServiceTypePicker(
+              serviceTypes: _state.categoryConfig.serviceTypes,
+              selected: _state.selectedServiceType,
+              pickerTitle: _state.categoryConfig.serviceTypePickerTitle,
+              onSelected: (value) {
+                if (!_state.commitServiceType(value)) return;
+                setState(() {});
+              },
+            ),
+            if (_state.isPestControl && _state.selectedServiceType == 'Diğer')
+              IntakeQuestionField(
+                key: const ValueKey('intake_q_pest_type_other'),
+                question: PestControlIntakeSchema.questions.firstWhere(
+                  (q) => q.id == 'pest_type_other',
+                ),
+                value: _state.answers['pest_type_other'],
+                onChanged: (val) {
+                  if (!_state.commitAnswer('pest_type_other', val)) return;
+                  setState(() {});
+                },
+              ),
+          ],
         );
       case WizardStepKind.detailsChunk:
         return Column(
-          children: step.questions
+          children: _state
+              .visibleQuestionsForStep(step)
               .map(
                 (q) => IntakeQuestionField(
+                  key: ValueKey('intake_q_${q.id}'),
                   question: q,
                   value: _state.answers[q.id],
-                  onChanged: (val) =>
-                      setState(() => _state.answers[q.id] = val),
+                  onChanged: (val) {
+                    if (!_state.commitAnswer(q.id, val)) return;
+                    setState(() {});
+                  },
                 ),
               )
               .toList(),
@@ -458,47 +550,43 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
           ],
         );
       case WizardStepKind.scheduling:
-        return Column(
-          children: [
-            IntakeOptionPicker(
-              label: 'Ne zaman yapılmalı?',
-              options: _urgencyOptions,
-              selectedId: _state.urgency,
-              onSelected: (id) => setState(() => _state.urgency = id),
-            ),
-            const SizedBox(height: 16),
-            IntakeOptionPicker(
-              label: 'Tercih edilen tarih',
-              options: _dateOptions,
-              selectedId: _state.preferredDateType,
-              onSelected: (id) => setState(() => _state.preferredDateType = id),
-            ),
-            const SizedBox(height: 16),
-            IntakeOptionPicker(
-              label: 'Tercih edilen saat aralığı',
-              options: _timeOptions,
-              selectedId: _state.preferredTimeRange,
-              onSelected: (id) =>
-                  setState(() => _state.preferredTimeRange = id),
-            ),
-          ],
+        return IntakeSchedulingStep(
+          urgency: _state.urgency,
+          preferredDateType: _state.preferredDateType,
+          preferredDate: _state.preferredDate,
+          preferredTimeRange: _state.preferredTimeRange,
+          alternativeDate: _state.alternativeDate,
+          alternativeTimeRange: _state.alternativeTimeRange,
+          onUrgencyChanged: (id) => setState(() => _state.urgency = id),
+          onPreferredDateTypeChanged: (id) =>
+              setState(() => _state.preferredDateType = id),
+          onPreferredDateChanged: (date) =>
+              setState(() => _state.preferredDate = date),
+          onPreferredTimeRangeChanged: (id) =>
+              setState(() => _state.preferredTimeRange = id),
+          onAlternativeDateChanged: (date) =>
+              setState(() => _state.alternativeDate = date),
+          onAlternativeTimeRangeChanged: (id) =>
+              setState(() => _state.alternativeTimeRange = id),
         );
       case WizardStepKind.description:
         return TextField(
           controller: _descriptionController,
           maxLines: 5,
           style: const TextStyle(color: AppTheme.textCream),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             hintText:
-                'Ustanın bilmesi gereken özel detayları yaz. Örnek: Ürün hazır, tavanda eski avize var, sadece montaj istiyorum.',
+                step.helperText ??
+                'Ustanın bilmesi gereken özel detayları yaz.',
             filled: true,
             fillColor: AppTheme.surfaceOlive,
           ),
           onChanged: (v) => _state.description = v,
         );
       case WizardStepKind.summary:
-        final user = ref.watch(currentUserModelProvider).value;
+        final user = ref.read(currentUserModelProvider).value;
         final phoneVerified = user?.isPhoneVerified ?? false;
+        _refreshSubmitPreviewError();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -566,58 +654,104 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   }
 
   void _goBack() {
+    if (_transitionGuard.isLocked) return;
     if (_state.isFirstStep) {
       Navigator.pop(context);
       return;
     }
+    final fromStep = _state.stepIndex;
+    if (!_transitionGuard.tryBegin(fromStep: fromStep, direction: 'back')) {
+      return;
+    }
     setState(() {
       _state.stepIndex -= 1;
+      _cachedSubmitPreviewError = null;
+      _stepValidationError = null;
       _logDebug();
     });
+    if (kDebugMode) {
+      debugPrint('WIZARD_SELECTION_RESTORED step=${_state.stepIndex + 1}');
+    }
+    _transitionGuard.complete(toStep: _state.stepIndex);
   }
 
   void _goNext() {
+    if (_transitionGuard.isLocked) return;
     _syncControllers();
     final error = _validateCurrentStep();
     if (error != null) {
+      // The floating SnackBar is unreliable here (CustomerFlowBottomBar sits
+      // in body, not Scaffold.bottomNavigationBar, so ScaffoldMessenger's
+      // floating placement can render off the visible area). Show the error
+      // inline next to the nav buttons too, so it is never silently lost —
+      // matches the pattern already used for the summary step's submit error.
       showThemedSnackBar(context, error, type: FeedbackType.error);
+      setState(() => _stepValidationError = error);
       return;
     }
     if (_state.isSummaryStep) return;
 
+    final fromStep = _state.stepIndex;
+    if (!_transitionGuard.tryBegin(fromStep: fromStep, direction: 'next')) {
+      return;
+    }
+
     final stepKind = _state.currentStep.kind;
-    if (stepKind == WizardStepKind.locationAddress ||
-        stepKind == WizardStepKind.serviceType) {
-      unawaited(_goNextWithAvailabilityCheck());
+    if (stepKind == WizardStepKind.locationAddress) {
+      unawaited(_goNextWithAvailabilityCheck(fromStep: fromStep));
       return;
     }
 
     setState(() {
       _state.stepIndex += 1;
+      _cachedSubmitPreviewError = null;
+      _stepValidationError = null;
       _logDebug();
     });
+    _transitionGuard.complete(toStep: _state.stepIndex);
   }
 
-  Future<void> _goNextWithAvailabilityCheck() async {
-    _syncControllers();
-    final availability = await _checkAvailabilityForCurrentLocation();
-    if (!mounted) return;
-    if (!availability.available) {
-      debugPrint(
-        'CUSTOMER_JOB_FORM_ENTRY_BLOCKED category=${widget.categoryName} step=location',
-      );
-      showThemedSnackBar(
-        context,
-        availability.message ??
-            CategoryAvailabilityInfo.normalUnavailableMessage,
-        type: FeedbackType.error,
-      );
-      return;
+  Future<void> _goNextWithAvailabilityCheck({required int fromStep}) async {
+    final generation = _transitionGuard.generation;
+    final availabilityGen = ++_availabilityGeneration;
+    var advanced = false;
+    try {
+      _syncControllers();
+      final availability = await _checkAvailabilityForCurrentLocation();
+      if (!mounted ||
+          availabilityGen != _availabilityGeneration ||
+          _transitionGuard.isStaleAsync(
+            generation: generation,
+            expectedFromStep: fromStep,
+            currentStep: _state.stepIndex,
+          )) {
+        return;
+      }
+      if (!availability.available) {
+        debugPrint(
+          'CUSTOMER_JOB_FORM_ENTRY_BLOCKED category=${widget.categoryName} step=location',
+        );
+        showThemedSnackBar(
+          context,
+          availability.message ??
+              CategoryAvailabilityInfo.normalUnavailableMessage,
+          type: FeedbackType.error,
+        );
+        return;
+      }
+      setState(() {
+        _state.stepIndex += 1;
+        _cachedSubmitPreviewError = null;
+        _stepValidationError = null;
+        _logDebug();
+      });
+      advanced = true;
+      _transitionGuard.complete(toStep: _state.stepIndex);
+    } finally {
+      if (!advanced) {
+        _transitionGuard.release(reason: 'availability_aborted');
+      }
     }
-    setState(() {
-      _state.stepIndex += 1;
-      _logDebug();
-    });
   }
 
   String? _validateCurrentStep() {
@@ -638,10 +772,13 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     return null;
   }
 
-  String? _previewSubmitError() {
-    if (!_state.isSummaryStep) return null;
+  void _refreshSubmitPreviewError() {
+    if (!_state.isSummaryStep) {
+      _cachedSubmitPreviewError = null;
+      return;
+    }
     _syncControllers();
-    return _state.validateForSubmit();
+    _cachedSubmitPreviewError = _state.validateForSubmit();
   }
 
   void _showSubmitError(String message) {
@@ -669,9 +806,181 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   bool _shouldShowTechnicalSubmitDetails() => false;
 
   void _onCreateJobPressed() {
-    if (_isSubmitting || _isCheckingSubmit) return;
-    debugPrint('JOB_CREATE_BUTTON_TAPPED');
+    if (_isSubmitting ||
+        _isCheckingSubmit ||
+        _activeSubmitOperationId != null) {
+      return;
+    }
+    _activeSubmitOperationId =
+        'submit-${DateTime.now().microsecondsSinceEpoch}';
+    debugPrint('JOB_CREATE_BUTTON_TAPPED op=$_activeSubmitOperationId');
+    if (_state.isPriceResearchOnly) {
+      unawaited(_submitPriceResearch());
+      return;
+    }
     unawaited(_submitJob());
+  }
+
+  Future<void> _submitPriceResearch() async {
+    if (_isSubmitting) return;
+    _syncControllers();
+    final validationError = _state.validateForSubmit();
+    if (validationError != null) {
+      _showSubmitError(validationError);
+      return;
+    }
+    setState(() => _isSubmitting = true);
+    try {
+      final user = ref.read(currentUserModelProvider).value;
+      final authUser = FirebaseAuth.instance.currentUser;
+      final customerId = user?.uid ?? authUser?.uid;
+      if (customerId == null || customerId.isEmpty) {
+        _showSubmitError('Fiyat araştırması için oturum açmanız gerekiyor.');
+        return;
+      }
+
+      final researchId = researchRefPlaceholder();
+      List<Map<String, dynamic>> uploadedMedia = [];
+      if (_state.pendingMedia.isNotEmpty) {
+        final uploadService = JobMediaUploadService();
+        final uploaded = await uploadService.uploadAll(
+          customerId: customerId,
+          jobId: researchId,
+          files: _state.pendingMedia,
+          onItemProgress: (index, itemProgress) {
+            if (!mounted) return;
+            setState(() {
+              _uploadProgress =
+                  (index + itemProgress) / _state.pendingMedia.length;
+            });
+          },
+        );
+        // uploadAll() returns Firestore-shaped maps (Timestamp values), meant
+        // for direct Firestore writes. This path sends the result through a
+        // Cloud Functions callable instead, whose argument payload must be
+        // plain JSON — a Timestamp there throws before the request is even
+        // sent, surfacing as a generic "kaydedilemedi" error. Convert to
+        // callable-safe ISO strings here rather than changing the shared
+        // Firestore-facing toFirestoreMap().
+        uploadedMedia = uploaded
+            .map((item) => _callableSafeMediaMap(item))
+            .toList();
+      }
+
+      final result = await _priceResearch.submit(
+        categoryId: _state.canonicalCategoryId,
+        categoryName: _state.categoryConfig.label,
+        serviceType: _state.selectedServiceType ?? '',
+        serviceId: CategoryMarketplaceRules.deriveServiceId(
+          (_state.selectedServiceType ?? '').trim(),
+        ),
+        description: _state.description.trim(),
+        city: _state.city ?? '',
+        district: _state.district ?? '',
+        neighborhood: _state.neighborhood,
+        fullAddress: _state.fullAddress,
+        addressNote: _state.addressNote,
+        urgency: _state.urgency,
+        preferredDateType: _state.preferredDateType,
+        preferredTimeRange: _state.preferredTimeRange,
+        preferredDate: _state.preferredDate?.toIso8601String(),
+        categoryAnswers: _state.buildAnswersPayload(),
+        media: uploadedMedia,
+        testRunId: user?.activeSuperTestRunId,
+      );
+
+      final requestId = result['requestId']?.toString() ?? '';
+      if (requestId.isEmpty) {
+        _showSubmitError(
+          'Fiyat araştırması oluşturulamadı. Lütfen bilgileri kontrol edip tekrar deneyin.',
+        );
+        return;
+      }
+
+      if (!mounted) return;
+      showThemedSnackBar(
+        context,
+        'Fiyat araştırmanız oluşturuldu.',
+        type: FeedbackType.success,
+      );
+      Navigator.of(context).pop();
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              CustomerPriceResearchDetailScreen(requestId: requestId),
+        ),
+      );
+    } on JobMediaUploadException catch (e, st) {
+      debugPrint('[PRICE_RESEARCH] media upload failed: $e\n$st');
+      if (mounted) {
+        _showSubmitError(
+          e.displayMessage.isNotEmpty
+              ? e.displayMessage
+              : 'Fotoğraf/video yüklenemedi. Lütfen tekrar deneyin.',
+        );
+      }
+    } on FirebaseFunctionsException catch (e, st) {
+      debugPrint(
+        '[PRICE_RESEARCH] callable failed: ${e.code} ${e.message}\n$st',
+      );
+      if (mounted) {
+        _showSubmitError(_priceResearchSubmitError(e));
+      }
+    } catch (e, st) {
+      debugPrint('[PRICE_RESEARCH] failed: $e\n$st');
+      if (mounted) {
+        _showSubmitError(
+          'Fiyat araştırması kaydedilemedi. Lütfen bilgileri kontrol edip tekrar deneyin.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+          _uploadProgress = null;
+          _activeSubmitOperationId = null;
+        });
+      } else {
+        _activeSubmitOperationId = null;
+      }
+    }
+  }
+
+  String researchRefPlaceholder() =>
+      'pr_${DateTime.now().millisecondsSinceEpoch}';
+
+  /// Converts a `JobMedia.toFirestoreMap()` entry (which contains
+  /// [Timestamp] values, valid for direct Firestore writes) into a plain,
+  /// JSON-safe map suitable for a Cloud Functions callable payload.
+  static Map<String, dynamic> _callableSafeMediaMap(
+    Map<String, dynamic> firestoreMediaMap,
+  ) {
+    final map = Map<String, dynamic>.from(firestoreMediaMap);
+    for (final key in ['uploadedAt', 'capturedAt']) {
+      final value = map[key];
+      if (value is Timestamp) {
+        map[key] = value.toDate().toIso8601String();
+      }
+    }
+    return map;
+  }
+
+  String _priceResearchSubmitError(FirebaseFunctionsException error) {
+    switch (error.code) {
+      case 'unauthenticated':
+        return 'Fiyat araştırması için oturum açmanız gerekiyor.';
+      case 'invalid-argument':
+        return 'Bilgiler eksik veya geçersiz. Lütfen kontrol edip tekrar deneyin.';
+      case 'permission-denied':
+        return 'Bu işlem için yetkiniz yok.';
+      case 'failed-precondition':
+        return 'Fiyat araştırması şu anda oluşturulamıyor. Lütfen tekrar deneyin.';
+      case 'resource-exhausted':
+        return 'Çok fazla deneme yaptınız. Lütfen bir süre sonra tekrar deneyin.';
+      default:
+        return 'Fiyat araştırması kaydedilemedi. Lütfen bilgileri kontrol edip tekrar deneyin.';
+    }
   }
 
   String _formatSubmitFailure(Object error) {
@@ -695,7 +1004,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     }
     if (raw.startsWith('İş talebi oluşturulamadı') ||
         raw.startsWith('Aktif test oturumu') ||
-        raw.startsWith('Aktif bir Super Test')) {
+        raw.startsWith('Aktif bir Super Test') ||
+        raw.startsWith('Hizmet uygunluğu şu anda') ||
+        raw.startsWith('Cleanza henüz bu bölgede')) {
       return raw;
     }
     if (raw.isEmpty) {
@@ -735,19 +1046,20 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     if (_isSubmitting || _isCheckingSubmit) return;
 
     _syncControllers();
-    debugPrint('JOB_CREATE_BUTTON_TAPPED');
     _logSubmitContext();
 
     final authUser = FirebaseAuth.instance.currentUser;
     final user = ref.read(currentUserModelProvider).value;
     if (authUser == null) {
       _showSubmitError('İş talebi oluşturulamadı: Oturum açmanız gerekiyor.');
+      _activeSubmitOperationId = null;
       return;
     }
     if (user == null) {
       _showSubmitError(
         'İş talebi oluşturulamadı: Müşteri profili yüklenemedi.',
       );
+      _activeSubmitOperationId = null;
       return;
     }
 
@@ -755,17 +1067,24 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     if (validationError != null) {
       _logSubmitContext(validationError: validationError);
       _showSubmitError(validationError);
+      _activeSubmitOperationId = null;
+      return;
+    }
+
+    if (_state.isPriceResearchOnly) {
+      await _submitPriceResearch();
       return;
     }
 
     final flowDecision = JobFlowDecisionService.resolve(
-      categoryId: _state.categoryConfig.id,
+      categoryId: _state.canonicalCategoryId,
       categoryName: widget.categoryName,
       serviceId: CategoryMarketplaceRules.deriveServiceId(
         (_state.selectedServiceType ?? '').trim(),
       ),
       serviceName: _state.selectedServiceType,
       answers: _state.buildAnswersPayload(),
+      physicalDiscoveryRequested: _state.physicalDiscoveryRequested,
     );
     if (flowDecision.requiresDiscovery) {
       final confirmed = await DiscoveryPreCreateConfirm.show(
@@ -790,7 +1109,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     }
 
     final scope = <String, String?>{
-      'categoryId': _state.categoryConfig.id,
+      'categoryId': _state.canonicalCategoryId,
       'serviceId': CategoryMarketplaceRules.deriveServiceId(
         (_state.selectedServiceType ?? '').trim(),
       ),
@@ -814,10 +1133,8 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     if (!mounted) return;
     if (legalOutcome == LegalGateOutcome.justAccepted) {
       LegalPrerequisiteGate.showAcceptedSnackBar(context);
-      // Stay on review — user must press "İş Talebini Oluştur" again.
-      return;
-    }
-    if (legalOutcome != LegalGateOutcome.alreadySatisfied) {
+      // Legal acceptance is complete — continue the same submit press.
+    } else if (legalOutcome != LegalGateOutcome.alreadySatisfied) {
       _showSubmitError('Hizmet talebi için gerekli sözleşmeleri kabul edin.');
       return;
     }
@@ -835,7 +1152,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         if (SuperTestGate.isEligibleUser(refreshedUser)) {
           final ensure = await SuperTestActiveRunService(ref).ensureActiveRun(
             user: refreshedUser,
-            categoryId: _state.categoryConfig.id,
+            categoryId: _state.canonicalCategoryId,
             categoryName: _state.categoryConfig.label,
             serviceId: CategoryMarketplaceRules.deriveServiceId(
               (_state.selectedServiceType ?? '').trim(),
@@ -932,7 +1249,12 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         }
       }
 
-      ref.invalidate(currentUserModelProvider);
+      final customerUid =
+          ref.read(currentUserModelProvider).value?.uid ?? user.uid;
+      if (customerUid.isNotEmpty) {
+        ref.invalidate(customerJobsProvider(customerUid));
+      }
+      SuperTestSession.activeSuperTestParentJobId = result.jobId;
       final routing = ServiceRoutingEngine.resolve(
         categoryName: widget.categoryName,
         serviceName: _state.selectedServiceType,
@@ -949,7 +1271,10 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         context: context,
         title: 'Aktif İşim',
         selectDestinationId: 'active_job',
-        embeddedPage: const CustomerActiveFlowScreen(embedded: true),
+        embeddedPage: CustomerActiveFlowScreen(
+          embedded: true,
+          overrideJobId: result.jobId,
+        ),
         fullScreenPage: const HomeScreen(initialDestinationId: 'active_job'),
       );
     } on CustomerJobCreateFailure catch (e, st) {
@@ -985,7 +1310,10 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         setState(() {
           _isSubmitting = false;
           _uploadProgress = null;
+          _activeSubmitOperationId = null;
         });
+      } else {
+        _activeSubmitOperationId = null;
       }
     }
   }

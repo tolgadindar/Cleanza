@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../models/job_card.dart';
 import '../theme/app_theme.dart';
+import 'customer_cancellation_policy.dart';
+import 'customer_job_lifecycle.dart';
 import 'job_kind.dart';
 
 /// Canonical Firestore `status` values for the shared job state machine.
@@ -86,7 +88,9 @@ class JobStatusValue {
     paymentPending,
     offerAccepted,
     discoveryRequestOpen,
+    discoveryRequired,
     discoveryPaymentPending,
+    pendingPhoneVerification,
     readyForOffers,
     offerWaiting,
   };
@@ -205,6 +209,17 @@ class JobStatusMapper {
         return JobStatusValue.completed;
       case 'cancelled':
         return JobStatusValue.cancelled;
+      case 'canceled':
+        return JobStatusValue.cancelled;
+      case 'closed':
+      case 'job_closed':
+      case 'finalized':
+      case 'archived':
+        return 'closed';
+      case 'rejected':
+        return 'rejected';
+      case 'provider_cancelled':
+        return 'provider_cancelled';
       case 'expired':
         return JobStatusValue.expired;
       case 'disputed':
@@ -521,6 +536,7 @@ class JobStatusMapper {
 
   static bool isTerminal(String? raw, {JobCard? job}) {
     final status = job != null ? resolveStatus(job) : normalize(raw);
+    if (CustomerJobLifecycle.isTerminal(status)) return true;
     return JobStatusValue.terminal.contains(status) ||
         status == JobStatusValue.cancelled ||
         status == JobStatusValue.customerCancelRequested;
@@ -538,29 +554,11 @@ class JobStatusMapper {
     return !isTerminal(job.firestoreStatus, job: job);
   }
 
-  static bool canCustomerCancel(JobCard job) {
-    final status = normalize(job.firestoreStatus);
-    if (JobStatusValue.terminal.contains(status) ||
-        status == JobStatusValue.cancelled ||
-        status == JobStatusValue.customerCancelRequested) {
-      return false;
-    }
-    // Once the provider has started the route (or location telemetry exists),
-    // cancellation moves to review — not free cancel.
-    if (_providerRouteStarted(job)) return false;
-    if (JobStatusValue.customerCancelReviewable.contains(status)) return false;
-    return JobStatusValue.customerCancellable.contains(status);
-  }
+  static bool canCustomerCancel(JobCard job, {String? actorUid}) =>
+      CustomerCancellationPolicy.canDirectCancel(job, actorUid: actorUid);
 
-  static bool canCustomerRequestCancelReview(JobCard job) {
-    final status = normalize(job.firestoreStatus);
-    if (JobStatusValue.terminal.contains(status) ||
-        status == JobStatusValue.cancelled ||
-        status == JobStatusValue.customerCancelRequested) {
-      return false;
-    }
-    return JobStatusValue.customerCancelReviewable.contains(status);
-  }
+  static bool canCustomerRequestCancelReview(JobCard job, {String? actorUid}) =>
+      CustomerCancellationPolicy.canRequestReview(job, actorUid: actorUid);
 
   static bool _providerRouteStarted(JobCard job) {
     final raw = normalize(job.firestoreStatus);
