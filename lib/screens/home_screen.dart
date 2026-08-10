@@ -10,6 +10,7 @@ import '../screens/address_screen.dart';
 // Detay sayfası importu
 import 'customer/customer_price_research_screen.dart';
 import '../features/job_create/job_intake_wizard_screen.dart';
+import '../features/job_create/job_intake_registry.dart';
 import '../widgets/assistant/cleanza_assistant_launcher.dart';
 import '../widgets/assistant/cleanza_assistant_role.dart';
 // Acil Usta Ekranı importu
@@ -30,12 +31,13 @@ import '../models/job_card.dart';
 import '../utils/turkish_cities.dart'; // Türkiye'nin 81 ili
 import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
+import '../core/legal/legal_acceptance_matrix.dart';
+import '../core/legal/workspace_legal_activation_gate.dart';
 import '../core/shell/adaptive_workspace_shell.dart';
 import '../core/shell/shell_navigation.dart';
 import '../core/shell/workspace_destinations.dart';
 import '../core/users/public_display_name.dart';
 import '../utils/feedback_utils.dart';
-import '../core/routing/staff_routing.dart';
 import '../core/marketplace/emergency_job_ux.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/search/customer_home_search.dart';
@@ -66,7 +68,8 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with WorkspaceLegalGateMixin {
   int _selectedIndex = 0;
   Widget? _nestedPage;
   String? _nestedTitle;
@@ -85,11 +88,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       debugPrint('CUSTOMER_HOME_VISUALS_LOADED');
-      StaffRouteGuard.redirectIfActiveStaff(context, ref, source: 'HomeScreen');
       if (!_startedNested && widget.openNestedOnStart != null) {
         _startedNested = true;
         _openNested(widget.openNestedOnStart!);
       }
+      unawaited(
+        checkWorkspaceLegalGate(
+          ref: ref,
+          actionKey: LegalProtectedAction.customerWorkspaceActivate,
+          workspace: 'customer',
+          personaRole: 'customer',
+        ),
+      );
     });
   }
 
@@ -374,25 +384,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   // --- ANA SAYFA İÇERİĞİ ---
   // --- ANA SAYFA İÇERİĞİ ---
-  Widget _buildHomeContent(WidgetRef ref) {
-    final categoriesAsync = ref.watch(categoriesProvider);
-    final isSearching = _searchKeyword.trim().length >= 2;
-
+  // Kaç iş "ödeme bekliyor" durumunda — sadece ödeme bannerını dinler, ana
+  // içerik ağacının tamamı iş güncellemelerinde yeniden çizilmesin diye
+  // ayrı bir Consumer içinde hesaplanır (bkz. pending-payment banner).
+  int _computePendingPaymentCount(WidgetRef ref) {
     final currentUser = FirebaseAuth.instance.currentUser;
-    int pendingPaymentCount = 0;
-    if (currentUser != null) {
-      final jobsAsync = ref.watch(customerJobsProvider(currentUser.uid));
-      pendingPaymentCount = jobsAsync.when(
-        data: (jobs) => jobs.where((job) {
-          final status = JobStatusMapper.normalize(job.firestoreStatus);
-          return status == JobStatusValue.paymentPending &&
-              (job.paymentStatus == PaymentStatus.pending ||
-                  job.paymentStatus == PaymentStatus.odemeAlinmadi);
-        }).length,
-        loading: () => 0,
-        error: (_, __) => 0,
-      );
-    }
+    if (currentUser == null) return 0;
+    final jobsAsync = ref.watch(customerJobsProvider(currentUser.uid));
+    return jobsAsync.when(
+      data: (jobs) => jobs.where((job) {
+        final status = JobStatusMapper.normalize(job.firestoreStatus);
+        return status == JobStatusValue.paymentPending &&
+            (job.paymentStatus == PaymentStatus.pending ||
+                job.paymentStatus == PaymentStatus.odemeAlinmadi);
+      }).length,
+      loading: () => 0,
+      error: (_, __) => 0,
+    );
+  }
+
+  Widget _buildHomeContent(WidgetRef ref) {
+    final isSearching = _searchKeyword.trim().length >= 2;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -400,292 +412,358 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // --- BAŞLIK KISMI GÜNCELLENDİ (PROFİL FOTO EKLENDİ) ---
-            _buildHeader(ref),
-            const SizedBox(height: 4),
-            Text(
-              'Hangi hizmete ihtiyacınız var?',
-              style: TextStyle(
-                fontSize: 22.sp,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.textCream,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Burada işiniz kayıtlı, güvenli ve kontrol altında.',
-              style: TextStyle(fontSize: 14.sp, color: AppTheme.secondaryGrey),
-            ),
-
-            if (pendingPaymentCount > 0) ...[
-              SizedBox(height: 16.h),
-              InkWell(
-                onTap: () => _onItemTapped(1), // İşlerim sekmesine git
-                child: Container(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade400, // Dikkat çekici renk
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.red.withOpacity(0.3),
-                        blurRadius: 8,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.payment,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                      SizedBox(width: 12.w),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              "Ödeme Bekleyen İşiniz Var",
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                              ),
-                            ),
-                            Text(
-                              "$pendingPaymentCount adet iş ödeme onayı bekliyor.",
-                              style: TextStyle(
-                                color: Colors.white.withOpacity(0.9),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(
-                        Icons.arrow_forward_ios,
-                        color: Colors.white,
-                        size: 16,
-                      ),
-                    ],
-                  ),
+            // --- BAŞLIK BLOĞU: renkli, degradeli kart içinde ---
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(18.w),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    AppTheme.surfaceOlive,
+                    Color.lerp(
+                      AppTheme.surfaceOlive,
+                      AppTheme.accentMustard,
+                      0.16,
+                    )!,
+                  ],
+                ),
+                border: Border.all(
+                  color: AppTheme.accentMustard.withValues(alpha: 0.18),
                 ),
               ),
-            ],
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      top: -50,
+                      left: -30,
+                      child: Container(
+                        width: 140,
+                        height: 140,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppTheme.accentMustard.withValues(alpha: 0.07),
+                        ),
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // --- BAŞLIK KISMI GÜNCELLENDİ (PROFİL FOTO EKLENDİ) ---
+                        _buildHeader(ref),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Hangi hizmete ihtiyacınız var?',
+                          style: TextStyle(
+                            fontSize: 22.sp,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textCream,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Burada işiniz kayıtlı, güvenli ve kontrol altında.',
+                          style: TextStyle(
+                            fontSize: 14.sp,
+                            color: AppTheme.secondaryGrey,
+                          ),
+                        ),
 
-            SizedBox(height: 24.h),
-            _buildSearchBar(),
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final pendingPaymentCount =
+                                _computePendingPaymentCount(ref);
+                            if (pendingPaymentCount <= 0) {
+                              return const SizedBox.shrink();
+                            }
+                            return Padding(
+                              padding: EdgeInsets.only(top: 16.h),
+                              child: InkWell(
+                                onTap: () =>
+                                    _onItemTapped(1), // İşlerim sekmesine git
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors
+                                        .red
+                                        .shade400, // Dikkat çekici renk
+                                    borderRadius: BorderRadius.circular(12),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.red.withOpacity(0.3),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withOpacity(0.2),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.payment,
+                                          color: Colors.white,
+                                          size: 20,
+                                        ),
+                                      ),
+                                      SizedBox(width: 12.w),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const Text(
+                                              "Ödeme Bekleyen İşiniz Var",
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 14,
+                                              ),
+                                            ),
+                                            Text(
+                                              "$pendingPaymentCount adet iş ödeme onayı bekliyor.",
+                                              style: TextStyle(
+                                                color: Colors.white.withOpacity(
+                                                  0.9,
+                                                ),
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.arrow_forward_ios,
+                                        color: Colors.white,
+                                        size: 16,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+
+                        SizedBox(height: 20.h),
+                        _buildSearchBar(),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
             SizedBox(height: 24.h),
 
             if (!isSearching) ...[
-              _buildCampaignBanner(),
+              // Sıralama: müşteri önce güven unsurlarını (Cleanza güvencesi)
+              // ve acil usta çağırma seçeneğini görür; kategori ızgarası
+              // (zaten arama çubuğuyla erişilebilir olduğu için) en altta.
+              CustomerHomeSections.trustCards(),
               SizedBox(height: 24.h),
-
-              _buildActiveEmergencyRequests(ref),
-              SizedBox(height: 16.h),
               _buildEmergencyCard(),
-              SizedBox(height: 32.h),
-              categoriesAsync.when(
-                data: (categories) {
-                  final sourceCategories = categories.isEmpty
-                      ? getDefaultCategories()
-                      : categories;
-                  final availabilityAsync = ref.watch(
-                    customerCategoryAvailabilityProvider,
-                  );
-                  final availabilityMap =
-                      availabilityAsync.valueOrNull ?? const {};
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      CustomerHomeSections.priceResearchEntry(
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const CustomerPriceResearchScreen(),
-                          ),
-                        ),
-                      ),
-                      CustomerHomeSections.popularServices(
-                        categories: sourceCategories,
-                        iconResolver: _getIconFromString,
-                        availabilityMap: availabilityMap,
-                        availabilityService: ref.read(
-                          categoryAvailabilityServiceProvider,
-                        ),
-                        onCategoryTap: (category) =>
-                            _openCategory(category, ref),
-                      ),
-                      SizedBox(height: 28.h),
-                      CustomerHomeSections.howItWorks(),
-                      SizedBox(height: 28.h),
-                      CustomerHomeSections.trustCards(),
-                      SizedBox(height: 28.h),
-                      Text(
-                        "Platformdaki hizmet kategorileri",
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.textCream,
-                        ),
-                      ),
-                      SizedBox(height: 16.h),
-                      _buildCategoryGrid(
+              SizedBox(height: 16.h),
+              _buildActiveEmergencyRequests(ref),
+              SizedBox(height: 24.h),
+              CustomerHomeSections.priceResearchEntry(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const CustomerPriceResearchScreen(),
+                  ),
+                ),
+              ),
+              _buildCampaignBanner(),
+              SizedBox(height: 28.h),
+              Text(
+                'Hizmet kategorileri',
+                style: TextStyle(
+                  fontSize: 18.sp,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textCream,
+                ),
+              ),
+              SizedBox(height: 16.h),
+              Consumer(
+                builder: (context, ref, _) {
+                  final categoriesAsync = ref.watch(categoriesProvider);
+                  return categoriesAsync.when(
+                    data: (categories) {
+                      final sourceCategories = categories.isEmpty
+                          ? getDefaultCategories()
+                          : categories;
+                      final availabilityAsync = ref.watch(
+                        customerCategoryAvailabilityProvider,
+                      );
+                      final availabilityMap =
+                          availabilityAsync.valueOrNull ?? const {};
+                      return _buildCategoryGrid(
                         sourceCategories,
                         availabilityMap: availabilityMap,
                         availabilityService: ref.read(
                           categoryAvailabilityServiceProvider,
                         ),
+                      );
+                    },
+                    loading: () => _buildCategoryGrid(
+                      getDefaultCategories(),
+                      availabilityMap: const {},
+                      availabilityService: ref.read(
+                        categoryAvailabilityServiceProvider,
                       ),
-                    ],
+                    ),
+                    error: (err, stack) => _buildCategoryGrid(
+                      getDefaultCategories(),
+                      availabilityMap: const {},
+                      availabilityService: ref.read(
+                        categoryAvailabilityServiceProvider,
+                      ),
+                    ),
                   );
                 },
-                loading: () => _buildCategoryGrid(
-                  getDefaultCategories(),
-                  availabilityMap: const {},
-                  availabilityService: ref.read(
-                    categoryAvailabilityServiceProvider,
-                  ),
-                ),
-                error: (err, stack) => _buildCategoryGrid(
-                  getDefaultCategories(),
-                  availabilityMap: const {},
-                  availabilityService: ref.read(
-                    categoryAvailabilityServiceProvider,
-                  ),
-                ),
               ),
             ] else ...[
-              categoriesAsync.when(
-                data: (categories) {
-                  final searchFilter = CustomerHomeSearchFilter(_searchKeyword);
-                  final sourceCategories = categories.isEmpty
-                      ? getDefaultCategories()
-                      : categories;
-                  final filteredCategories = searchFilter.filterCategories(
-                    sourceCategories,
-                  );
-                  final availabilityMap =
-                      ref
-                          .watch(customerCategoryAvailabilityProvider)
-                          .valueOrNull ??
-                      const {};
+              Consumer(
+                builder: (context, ref, _) {
+                  final categoriesAsync = ref.watch(categoriesProvider);
+                  return categoriesAsync.when(
+                    data: (categories) {
+                      final searchFilter = CustomerHomeSearchFilter(
+                        _searchKeyword,
+                      );
+                      final sourceCategories = categories.isEmpty
+                          ? getDefaultCategories()
+                          : categories;
+                      final filteredCategories = searchFilter.filterCategories(
+                        sourceCategories,
+                      );
+                      final availabilityMap =
+                          ref
+                              .watch(customerCategoryAvailabilityProvider)
+                              .valueOrNull ??
+                          const {};
 
-                  if (_searchLoading && _searchProviders.isEmpty) {
-                    return Center(
+                      if (_searchLoading && _searchProviders.isEmpty) {
+                        return Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(20.w),
+                            child: CircularProgressIndicator(
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                AppTheme.accentMustard,
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+
+                      if (_searchError != null &&
+                          filteredCategories.isEmpty &&
+                          _searchProviders.isEmpty) {
+                        return Column(
+                          children: [
+                            Text(
+                              _searchError!,
+                              style: const TextStyle(color: AppTheme.textCream),
+                            ),
+                            SizedBox(height: 12.h),
+                            OutlinedButton(
+                              onPressed: _fetchProviderSearch,
+                              child: const Text('Tekrar dene'),
+                            ),
+                          ],
+                        );
+                      }
+
+                      if (filteredCategories.isEmpty &&
+                          _searchProviders.isEmpty) {
+                        return _buildEmptyState();
+                      }
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (filteredCategories.isNotEmpty) ...[
+                            Text(
+                              'Hizmetler',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.textCream.withOpacity(0.8),
+                              ),
+                            ),
+                            SizedBox(height: 12.h),
+                            _buildCategoryGrid(
+                              filteredCategories,
+                              availabilityMap: availabilityMap,
+                              availabilityService: ref.read(
+                                categoryAvailabilityServiceProvider,
+                              ),
+                            ),
+                            SizedBox(height: 30.h),
+                          ],
+                          if (_searchProviders.isNotEmpty) ...[
+                            Text(
+                              'Ustalar',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.textCream.withOpacity(0.8),
+                              ),
+                            ),
+                            SizedBox(height: 12.h),
+                            ListView.builder(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              itemCount: _searchProviders.length,
+                              itemBuilder: (context, index) =>
+                                  _buildProviderCardFromSearchResult(
+                                    _searchProviders[index],
+                                  ),
+                            ),
+                          ],
+                          if (_searchNextCursor != null) ...[
+                            SizedBox(height: 12.h),
+                            Center(
+                              child: OutlinedButton(
+                                onPressed: _searchLoading
+                                    ? null
+                                    : () => _fetchProviderSearch(append: true),
+                                child: _searchLoading
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Text('Daha Fazla Göster'),
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                    loading: () => Center(
                       child: Padding(
                         padding: EdgeInsets.all(20.w),
-                        child: CircularProgressIndicator(
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            AppTheme.accentMustard,
-                          ),
-                        ),
+                        child: const CircularProgressIndicator(),
                       ),
-                    );
-                  }
-
-                  if (_searchError != null &&
-                      filteredCategories.isEmpty &&
-                      _searchProviders.isEmpty) {
-                    return Column(
-                      children: [
-                        Text(
-                          _searchError!,
-                          style: const TextStyle(color: AppTheme.textCream),
-                        ),
-                        SizedBox(height: 12.h),
-                        OutlinedButton(
-                          onPressed: _fetchProviderSearch,
-                          child: const Text('Tekrar dene'),
-                        ),
-                      ],
-                    );
-                  }
-
-                  if (filteredCategories.isEmpty && _searchProviders.isEmpty) {
-                    return _buildEmptyState();
-                  }
-
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (filteredCategories.isNotEmpty) ...[
-                        Text(
-                          'Hizmetler',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.textCream.withOpacity(0.8),
-                          ),
-                        ),
-                        SizedBox(height: 12.h),
-                        _buildCategoryGrid(
-                          filteredCategories,
-                          availabilityMap: availabilityMap,
-                          availabilityService: ref.read(
-                            categoryAvailabilityServiceProvider,
-                          ),
-                        ),
-                        SizedBox(height: 30.h),
-                      ],
-                      if (_searchProviders.isNotEmpty) ...[
-                        Text(
-                          'Ustalar',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.textCream.withOpacity(0.8),
-                          ),
-                        ),
-                        SizedBox(height: 12.h),
-                        ListView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: _searchProviders.length,
-                          itemBuilder: (context, index) =>
-                              _buildProviderCardFromSearchResult(
-                                _searchProviders[index],
-                              ),
-                        ),
-                      ],
-                      if (_searchNextCursor != null) ...[
-                        SizedBox(height: 12.h),
-                        Center(
-                          child: OutlinedButton(
-                            onPressed: _searchLoading
-                                ? null
-                                : () => _fetchProviderSearch(append: true),
-                            child: _searchLoading
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Text('Daha Fazla Göster'),
-                          ),
-                        ),
-                      ],
-                    ],
+                    ),
+                    error: (err, stack) => _buildEmptyState(),
                   );
                 },
-                loading: () => Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(20.w),
-                    child: const CircularProgressIndicator(),
-                  ),
-                ),
-                error: (err, stack) => _buildEmptyState(),
               ),
             ],
             SizedBox(height: 50.h),
@@ -699,212 +777,245 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   // --- GÜNCELLENEN HEADER METODU ---
   Widget _buildHeader(WidgetRef ref) {
-    final currentUserAsync = ref.watch(currentUserModelProvider);
+    // Ayrı Consumer: kullanıcı profili (foto/isim/konum) güncellemeleri
+    // yalnızca bu başlık satırını yeniden çizsin, ana sayfanın tamamını değil.
+    return Consumer(
+      builder: (context, ref, _) {
+        final currentUserAsync = ref.watch(currentUserModelProvider);
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        // SOL KISIM: Profil Foto + İsim + Konum
-        Expanded(
-          child: Row(
-            children: [
-              // 1. Profil Fotoğrafı (Tıklayınca Profil Sekmesine Gider)
-              InkWell(
-                onTap: () {
-                  _onItemTapped(4); // 4. index Profil sekmesidir
-                },
-                child: ClipOval(
-                  child: Container(
-                    height: 50,
-                    width: 50,
-                    color: AppTheme.surfaceOlive,
-                    child: currentUserAsync.value?.photoUrl != null
-                        ? Image.network(
-                            currentUserAsync.value!.photoUrl!,
-                            fit: BoxFit.cover,
-                            loadingBuilder: (context, child, loadingProgress) {
-                              if (loadingProgress == null) return child;
-                              return Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(12.0),
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: AppTheme.accentMustard,
-                                  ),
-                                ),
-                              );
-                            },
-                            errorBuilder: (context, error, stackTrace) =>
-                                const Icon(
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            // SOL KISIM: Profil Foto + İsim + Konum
+            Expanded(
+              child: Row(
+                children: [
+                  // 1. Profil Fotoğrafı (Tıklayınca Profil Sekmesine Gider)
+                  InkWell(
+                    onTap: () {
+                      _onItemTapped(4); // 4. index Profil sekmesidir
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors: [
+                            AppTheme.accentMustard,
+                            AppTheme.accentMustard.withValues(alpha: 0.35),
+                          ],
+                        ),
+                      ),
+                      child: ClipOval(
+                        child: Container(
+                          height: 50,
+                          width: 50,
+                          color: AppTheme.surfaceOlive,
+                          child: currentUserAsync.value?.photoUrl != null
+                              ? Image.network(
+                                  currentUserAsync.value!.photoUrl!,
+                                  fit: BoxFit.cover,
+                                  loadingBuilder:
+                                      (context, child, loadingProgress) {
+                                        if (loadingProgress == null)
+                                          return child;
+                                        return Center(
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(12.0),
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: AppTheme.accentMustard,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      const Icon(
+                                        Icons.person,
+                                        color: AppTheme.textCream,
+                                        size: 30,
+                                      ),
+                                )
+                              : const Icon(
                                   Icons.person,
                                   color: AppTheme.textCream,
                                   size: 30,
                                 ),
-                          )
-                        : const Icon(
-                            Icons.person,
-                            color: AppTheme.textCream,
-                            size: 30,
-                          ),
-                  ),
-                ),
-              ),
-
-              SizedBox(width: 12.w),
-
-              // 2. İsim ve Konum Bilgisi
-              Expanded(
-                child: InkWell(
-                  onTap: () => _showMultiAddressPicker(ref),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      currentUserAsync.when(
-                        data: (user) {
-                          final authUser = FirebaseAuth.instance.currentUser;
-                          final name =
-                              (user?.displayName?.isNotEmpty == true
-                                      ? user!.displayName!
-                                      : (authUser?.displayName?.isNotEmpty ==
-                                                true
-                                            ? authUser!.displayName!
-                                            : (authUser?.email ?? "Kullanıcı")))
-                                  .split(' ')
-                                  .first;
-                          return Text(
-                            "Merhaba, $name 👋",
-                            style: TextStyle(
-                              color: AppTheme.textCream.withOpacity(0.7),
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          );
-                        },
-                        loading: () => Text(
-                          "Merhaba 👋",
-                          style: TextStyle(
-                            color: AppTheme.textCream.withOpacity(0.6),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        error: (_, __) => Text(
-                          "Merhaba 👋",
-                          style: TextStyle(
-                            color: AppTheme.textCream.withOpacity(0.6),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
                         ),
                       ),
-                      SizedBox(height: 4.h),
-                      currentUserAsync.when(
-                        data: (user) {
-                          final location =
-                              user?.district != null && user?.city != null
-                              ? "${user!.district}, ${user.city}"
-                              : (user?.city ?? "Konum: İl/İlçe seçin");
-                          return Row(
-                            children: [
-                              Icon(
-                                Icons.location_on_rounded,
-                                color: AppTheme.accentMustard,
-                                size: 18,
-                              ),
-                              SizedBox(width: 4.w),
-                              Flexible(
-                                child: Text(
-                                  location,
-                                  style: TextStyle(
-                                    color: AppTheme.textCream,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+
+                  SizedBox(width: 12.w),
+
+                  // 2. İsim ve Konum Bilgisi
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => _showMultiAddressPicker(ref),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          currentUserAsync.when(
+                            data: (user) {
+                              final authUser =
+                                  FirebaseAuth.instance.currentUser;
+                              final name =
+                                  (user?.displayName?.isNotEmpty == true
+                                          ? user!.displayName!
+                                          : (authUser
+                                                        ?.displayName
+                                                        ?.isNotEmpty ==
+                                                    true
+                                                ? authUser!.displayName!
+                                                : (authUser?.email ??
+                                                      "Kullanıcı")))
+                                      .split(' ')
+                                      .first;
+                              return Text(
+                                "Merhaba, $name 👋",
+                                style: TextStyle(
+                                  color: AppTheme.textCream.withOpacity(0.7),
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
                                 ),
-                              ),
-                              Icon(
-                                Icons.keyboard_arrow_down_rounded,
+                              );
+                            },
+                            loading: () => Text(
+                              "Merhaba 👋",
+                              style: TextStyle(
                                 color: AppTheme.textCream.withOpacity(0.6),
-                                size: 18,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
                               ),
-                            ],
-                          );
-                        },
-                        loading: () => Row(
-                          children: [
-                            Icon(
-                              Icons.location_on_rounded,
-                              color: AppTheme.accentMustard,
-                              size: 18,
                             ),
-                            SizedBox(width: 4.w),
-                            Flexible(
-                              child: Text(
-                                "Yükleniyor...",
-                                style: TextStyle(
-                                  color: AppTheme.textCream,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
+                            error: (_, __) => Text(
+                              "Merhaba 👋",
+                              style: TextStyle(
+                                color: AppTheme.textCream.withOpacity(0.6),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: 4.h),
+                          currentUserAsync.when(
+                            data: (user) {
+                              final location =
+                                  user?.district != null && user?.city != null
+                                  ? "${user!.district}, ${user.city}"
+                                  : (user?.city ?? "Konum: İl/İlçe seçin");
+                              return Row(
+                                children: [
+                                  Icon(
+                                    Icons.location_on_rounded,
+                                    color: AppTheme.accentMustard,
+                                    size: 18,
+                                  ),
+                                  SizedBox(width: 4.w),
+                                  Flexible(
+                                    child: Text(
+                                      location,
+                                      style: TextStyle(
+                                        color: AppTheme.textCream,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    color: AppTheme.textCream.withOpacity(0.6),
+                                    size: 18,
+                                  ),
+                                ],
+                              );
+                            },
+                            loading: () => Row(
+                              children: [
+                                Icon(
+                                  Icons.location_on_rounded,
+                                  color: AppTheme.accentMustard,
+                                  size: 18,
                                 ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              color: AppTheme.textCream.withOpacity(0.6),
-                              size: 18,
-                            ),
-                          ],
-                        ),
-                        error: (_, __) => Row(
-                          children: [
-                            Icon(
-                              Icons.location_on_rounded,
-                              color: AppTheme.accentMustard,
-                              size: 18,
-                            ),
-                            SizedBox(width: 4.w),
-                            Flexible(
-                              child: Text(
-                                "Konum seçilmedi",
-                                style: TextStyle(
-                                  color: AppTheme.textCream,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
+                                SizedBox(width: 4.w),
+                                Flexible(
+                                  child: Text(
+                                    "Yükleniyor...",
+                                    style: TextStyle(
+                                      color: AppTheme.textCream,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                                Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  color: AppTheme.textCream.withOpacity(0.6),
+                                  size: 18,
+                                ),
+                              ],
                             ),
-                            Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              color: AppTheme.textCream.withOpacity(0.6),
-                              size: 18,
+                            error: (_, __) => Row(
+                              children: [
+                                Icon(
+                                  Icons.location_on_rounded,
+                                  color: AppTheme.accentMustard,
+                                  size: 18,
+                                ),
+                                SizedBox(width: 4.w),
+                                Flexible(
+                                  child: Text(
+                                    "Konum seçilmedi",
+                                    style: TextStyle(
+                                      color: AppTheme.textCream,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  color: AppTheme.textCream.withOpacity(0.6),
+                                  size: 18,
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
 
-        // SAĞ KISIM: Bildirim İkonu
-        const NotificationBellButton(),
-      ],
+            // SAĞ KISIM: Bildirim İkonu
+            const NotificationBellButton(),
+          ],
+        );
+      },
     );
   }
 
   Widget _buildSearchBar() {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.surfaceOlive,
+        color: AppTheme.backgroundOlive,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.25)),
+        border: Border.all(
+          color: AppTheme.accentMustard.withValues(alpha: 0.35),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.accentMustard.withValues(alpha: 0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: TextField(
         controller: _searchController,
@@ -915,9 +1026,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             color: AppTheme.textCream.withOpacity(0.6),
             fontSize: 14,
           ),
-          prefixIcon: Icon(
+          prefixIcon: const Icon(
             Icons.search_rounded,
-            color: AppTheme.textCream.withOpacity(0.7),
+            color: AppTheme.accentMustard,
           ),
           border: InputBorder.none,
           contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -1025,26 +1136,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) return const SizedBox.shrink();
 
-    final jobsAsync = ref.watch(customerJobsProvider(currentUser.uid));
-    return jobsAsync.when(
-      data: (jobs) {
-        final activeEmergency = jobs
-            .where(EmergencyJobUx.isActiveEmergencyJob)
-            .toList();
-        if (activeEmergency.isEmpty) return const SizedBox.shrink();
+    // Ayrı Consumer: aktif iş güncellemeleri yalnızca bu bölümü yeniden
+    // çizsin, ana sayfanın tamamını değil.
+    return Consumer(
+      builder: (context, ref, _) {
+        final jobsAsync = ref.watch(customerJobsProvider(currentUser.uid));
+        return jobsAsync.when(
+          data: (jobs) {
+            final activeEmergency = jobs
+                .where(EmergencyJobUx.isActiveEmergencyJob)
+                .toList();
+            if (activeEmergency.isEmpty) return const SizedBox.shrink();
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final job in activeEmergency) ...[
-              _ActiveEmergencyHomeCard(jobId: job.id, category: job.category),
-              SizedBox(height: 12.h),
-            ],
-          ],
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final job in activeEmergency) ...[
+                  _ActiveEmergencyHomeCard(
+                    jobId: job.id,
+                    category: job.category,
+                  ),
+                  SizedBox(height: 12.h),
+                ],
+              ],
+            );
+          },
+          loading: () => const SizedBox.shrink(),
+          error: (_, __) => const SizedBox.shrink(),
         );
       },
-      loading: () => const SizedBox.shrink(),
-      error: (_, __) => const SizedBox.shrink(),
     );
   }
 
@@ -1189,12 +1309,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       debugPrint(
         'CUSTOMER_CATEGORY_OPENED category=${category['name']} city=$city district=$district',
       );
+      final categoryId = category['id']?.toString() ?? '';
+      final categoryName = category['name']?.toString() ?? '';
+      final intakeConfig = JobIntakeRegistry.resolve(
+        categoryId.isNotEmpty ? categoryId : categoryName,
+      );
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => JobIntakeWizardScreen(
-            categoryName: category['name']?.toString() ?? '',
-          ),
+          builder: (context) =>
+              JobIntakeWizardScreen(categoryName: intakeConfig.label),
         ),
       );
     } catch (error) {

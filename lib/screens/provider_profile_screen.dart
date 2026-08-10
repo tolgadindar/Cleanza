@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
-import 'dart:io';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../utils/feedback_utils.dart';
+import '../widgets/common/media_source_sheet.dart';
 import 'profile_screen.dart'; // Ortak sayfalar (Address, Privacy vs.)
 import 'notification_settings_screen.dart';
 import 'provider_reviews_screen.dart'; // Yorum Sayfası
@@ -487,7 +486,7 @@ class ProviderProfileScreen extends ConsumerWidget {
             _buildMenuItem(
               context,
               icon: Icons.account_balance_outlined,
-              title: "Cleanza Anayasası",
+              title: "Cleanza İlkeleri",
               subtitle: "Kamuya açık ilkeler",
               color: AppTheme.textCream,
               destination: const CleanzaConstitutionScreen(),
@@ -693,23 +692,22 @@ class ProviderProfileScreen extends ConsumerWidget {
     }
 
     final picker = ImagePicker();
-    final picked = await picker.pickImage(
-      source: ImageSource.gallery,
+    final picked = await pickMediaFromSourceChoice(
+      context,
+      picker: picker,
       imageQuality: 80,
     );
     if (picked == null) return;
 
     try {
-      final file = File(picked.path);
-      final storageRef = FirebaseStorage.instance.ref().child(
-        'users/${user.uid}/profile.jpg',
-      );
-      final uploadTask = storageRef.putFile(
-        file,
-        SettableMetadata(contentType: 'image/jpeg'),
-      );
-      final snapshot = await uploadTask.whenComplete(() {});
-      final url = await snapshot.ref.getDownloadURL();
+      final bytes = await picked.readAsBytes();
+      final url = await ref
+          .read(firestoreServiceProvider)
+          .uploadProfilePhoto(
+            uid: user.uid,
+            bytes: bytes,
+            contentType: 'image/jpeg',
+          );
 
       await user.updatePhotoURL(url);
 
