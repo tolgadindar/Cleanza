@@ -4,11 +4,7 @@ import '../../core/constants/app_constants.dart';
 
 /// Canonical Cleanza mark used in authenticated workspace headers.
 class CleanzaHomeLogo extends StatelessWidget {
-  const CleanzaHomeLogo({
-    super.key,
-    required this.onTap,
-    this.size = 42,
-  });
+  const CleanzaHomeLogo({super.key, required this.onTap, this.size = 42});
 
   final VoidCallback onTap;
   final double size;

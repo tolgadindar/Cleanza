@@ -133,10 +133,12 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
         ...actions,
         GlobalAccountMenu(
           workspace: workspace,
-          onOpenAccount: onOpenAccount ??
+          onOpenAccount:
+              onOpenAccount ??
               () {
-                final accountIdx =
-                    destinations.indexWhere((d) => d.id == 'account');
+                final accountIdx = destinations.indexWhere(
+                  (d) => d.id == 'account',
+                );
                 if (accountIdx >= 0) onDestinationSelected(accountIdx);
               },
         ),
@@ -186,7 +188,9 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
             backgroundColor: AppTheme.surfaceOlive,
             selectedIndex: safeIndex,
             onDestinationSelected: onDestinationSelected,
-            selectedIconTheme: const IconThemeData(color: AppTheme.accentMustard),
+            selectedIconTheme: const IconThemeData(
+              color: AppTheme.accentMustard,
+            ),
             unselectedIconTheme: IconThemeData(
               color: AppTheme.textCream.withValues(alpha: 0.75),
             ),
@@ -209,9 +213,12 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
                         CleanzaHomeLogo(
                           size: 48,
                           onTap: () {
-                            final homeIndex =
-                                destinations.indexWhere((d) => d.id == 'home');
-                            onDestinationSelected(homeIndex >= 0 ? homeIndex : 0);
+                            final homeIndex = destinations.indexWhere(
+                              (d) => d.id == 'home',
+                            );
+                            onDestinationSelected(
+                              homeIndex >= 0 ? homeIndex : 0,
+                            );
                           },
                         ),
                         const SizedBox(width: 10),
@@ -229,7 +236,9 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
                             Text(
                               workspace.chipLabelTr,
                               style: TextStyle(
-                                color: AppTheme.textCream.withValues(alpha: 0.8),
+                                color: AppTheme.textCream.withValues(
+                                  alpha: 0.8,
+                                ),
                                 fontSize: 12,
                               ),
                             ),
@@ -239,8 +248,9 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
                     ),
                   )
                 : null,
-            destinations:
-                destinations.map((d) => d.toRailDestination()).toList(),
+            destinations: destinations
+                .map((d) => d.toRailDestination())
+                .toList(),
           ),
           const VerticalDivider(width: 1, thickness: 1),
           Expanded(child: paddedBody),

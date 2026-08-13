@@ -240,9 +240,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
         automaticallyImplyLeading: false,
         title: Row(
           children: [
-            CleanzaHomeLogo(
-              onTap: () => setState(() => _selectedIndex = 0),
-            ),
+            CleanzaHomeLogo(onTap: () => setState(() => _selectedIndex = 0)),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
