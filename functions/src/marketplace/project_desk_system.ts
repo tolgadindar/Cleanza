@@ -182,8 +182,13 @@ export async function listProjectDeskQueueHandler(request: CallableRequest) {
   const queue = assertQueue(request.data?.queue ?? 'yeni_inceleme');
   const limit = boundedLimit(request.data?.limit);
   const testRunId = text(request.data?.testRunId);
+  const environment = String(request.data?.environment ?? 'live').trim() === 'sandbox'
+    ? 'sandbox'
+    : 'live';
+  const isTest = environment === 'sandbox';
 
   let query = db().collection('jobs')
+    .where('isTestData', '==', isTest)
     .where('projectDesk.queue', '==', queue)
     .orderBy('updatedAt', 'desc')
     .limit(limit);

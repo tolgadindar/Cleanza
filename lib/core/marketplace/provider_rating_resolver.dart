@@ -42,10 +42,14 @@ class ProviderRatingResolver {
     return raw;
   }
 
+  /// Gerçek müşteri değerlendirme sayısı — bkz. reviews koleksiyonu,
+  /// submitJobReview callable'ı (functions/marketplace/job_reviews.ts) her
+  /// yorumda users/{providerId}.reviewCount alanını artırır. Daha önce
+  /// yanlışlıkla totalJobs (tamamlanan iş sayısı) döndürüyordu.
   static int _reviewCount(UserModel provider) {
-    final totalJobs = provider.totalJobs;
-    if (totalJobs != null && totalJobs > 0) {
-      return totalJobs;
+    final reviewCount = provider.reviewCount;
+    if (reviewCount != null && reviewCount > 0) {
+      return reviewCount;
     }
     return 0;
   }

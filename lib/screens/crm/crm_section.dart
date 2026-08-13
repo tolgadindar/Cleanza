@@ -25,7 +25,12 @@ enum CrmSection {
   accounting,
   expenseVouchers,
   securityAudit,
+  legalManagement,
+  academyManagement,
+  academyCertifications,
+  providerCapabilityReview,
   systemHealth,
+  testTools,
 }
 
 extension CrmSectionX on CrmSection {
@@ -54,7 +59,12 @@ extension CrmSectionX on CrmSection {
     CrmSection.accounting => 'Muhasebe',
     CrmSection.expenseVouchers => 'Gider Pusulaları',
     CrmSection.securityAudit => 'Güvenlik ve Denetim',
+    CrmSection.legalManagement => 'Hukuki Yayın',
+    CrmSection.academyManagement => 'Akademi Yönetimi',
+    CrmSection.academyCertifications => 'Usta Sertifikaları',
+    CrmSection.providerCapabilityReview => 'Usta Belge Onayı',
     CrmSection.systemHealth => 'Sistem Sağlığı',
+    CrmSection.testTools => 'Test Araçları',
   };
 
   IconData get icon => switch (this) {
@@ -82,7 +92,12 @@ extension CrmSectionX on CrmSection {
     CrmSection.accounting => Icons.account_balance_wallet_outlined,
     CrmSection.expenseVouchers => Icons.receipt_long_outlined,
     CrmSection.securityAudit => Icons.security_outlined,
+    CrmSection.legalManagement => Icons.gavel_outlined,
+    CrmSection.academyManagement => Icons.school_outlined,
+    CrmSection.academyCertifications => Icons.workspace_premium_outlined,
+    CrmSection.providerCapabilityReview => Icons.verified_user_outlined,
     CrmSection.systemHealth => Icons.monitor_heart_outlined,
+    CrmSection.testTools => Icons.build_outlined,
   };
 
   /// Primary agent navigation (Phase 13 workspace).

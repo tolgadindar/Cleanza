@@ -1,27 +1,34 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getIzmirPilotStatus = exports.getMarketEligibility = exports.updateMarketLocationSettings = exports.getAdminMarketLocationDetail = exports.getAdminMarketLocations = void 0;
+exports.getIzmirPilotStatus = exports.getMarketEligibility = exports.setCategoryAvailabilityOverride = exports.updateMarketLocationSettings = exports.getAdminMarketLocationDetail = exports.getAdminMarketLocations = void 0;
 exports.assertMarketLocationAllowed = assertMarketLocationAllowed;
 exports.buildIzmirPilotStatus = buildIzmirPilotStatus;
 exports.getAdminMarketLocationsHandler = getAdminMarketLocationsHandler;
 exports.getAdminMarketLocationDetailHandler = getAdminMarketLocationDetailHandler;
 exports.updateMarketLocationSettingsHandler = updateMarketLocationSettingsHandler;
+exports.setCategoryAvailabilityOverrideHandler = setCategoryAvailabilityOverrideHandler;
 exports.resolveMarketEligibilityForAddress = resolveMarketEligibilityForAddress;
 exports.getMarketEligibilityHandler = getMarketEligibilityHandler;
 exports.getIzmirPilotStatusHandler = getIzmirPilotStatusHandler;
 const crypto_1 = require("crypto");
+const node_fs_1 = require("node:fs");
+const node_path_1 = require("node:path");
 const firestore_1 = require("firebase-admin/firestore");
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const market_location_policy_1 = require("./market_location_policy");
 const staff_permissions_1 = require("./staff_permissions");
 const db = () => (0, admin_sdk_1.adminFirestore)();
-const IZMIR_DISTRICTS = [
-    'Bornova', 'Karşıyaka', 'Konak', 'Buca', 'Çiğli', 'Gaziemir', 'Bayraklı',
-    'Bergama', 'Çeşme', 'Dikili', 'Foça', 'Karaburun', 'Kemalpaşa', 'Kınık',
-    'Kiraz', 'Menderes', 'Menemen', 'Narlıdere', 'Ödemiş', 'Seferihisar',
-    'Selçuk', 'Tire', 'Torbalı', 'Urla', 'Karabağlar', 'Balçova',
-];
+const TR_PROVINCES_DISTRICTS = JSON.parse((0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '../../data/tr_provinces_districts.json'), 'utf8'));
+function allProvinceNames() {
+    return Object.keys(TR_PROVINCES_DISTRICTS).sort((a, b) => a.localeCompare(b, 'tr'));
+}
+function districtsForProvince(city) {
+    const cityLabel = (0, market_location_policy_1.normalizeCityLabel)(city);
+    const key = Object.keys(TR_PROVINCES_DISTRICTS).find((province) => (0, market_location_policy_1.normalizeCityLabel)(province) === cityLabel);
+    return key ? TR_PROVINCES_DISTRICTS[key] : [];
+}
+const IZMIR_DISTRICTS = districtsForProvince('İzmir');
 function requireReason(data) {
     const reason = String(data.reason ?? '').trim();
     if (reason.length < 3)
@@ -126,6 +133,7 @@ async function assertMarketLocationAllowed(params) {
     if (!result.allowed) {
         throw new https_1.HttpsError('failed-precondition', result.message ?? market_location_policy_1.CONSUMER_DENIED_MESSAGE);
     }
+    return { categoryOverrides: effective.categoryOverrides ?? {} };
 }
 async function countJobsForCity(cityKey, environment, testRunId) {
     let query = db().collection('jobs').where('city', '==', (0, market_location_policy_1.normalizeCityLabel)(cityKey)).limit(250);
@@ -186,7 +194,7 @@ async function summarizeCity(city, environment, testRunId) {
         cityDoc: cityDoc && ((environment === 'sandbox') === cityDoc.isTestData) ? cityDoc : null,
         environment,
     });
-    const districts = cityLabel === 'İzmir' ? IZMIR_DISTRICTS : [];
+    const districts = districtsForProvince(cityLabel);
     let enabledConsumer = 0;
     let enabledCorporate = 0;
     for (const district of districts) {
@@ -227,9 +235,19 @@ async function getAdminMarketLocationsHandler(request) {
     await assertMarketRead(request);
     const environment = resolveEnvironment(request.data ?? {});
     const testRunId = resolveTestRunId(request.data ?? {});
-    const cities = ['İzmir', 'Ankara', 'İstanbul'];
-    const rows = await Promise.all(cities.map((city) => summarizeCity(city, environment, testRunId)));
-    return { cities: rows, environment, testRunId: testRunId ?? null };
+    const query = String(request.data?.query ?? '').trim().toLowerCase();
+    const provinces = allProvinceNames().filter((city) => {
+        if (!query)
+            return true;
+        return (0, market_location_policy_1.normalizeMarketKey)(city).includes((0, market_location_policy_1.normalizeMarketKey)(query));
+    });
+    const rows = await Promise.all(provinces.map((city) => summarizeCity(city, environment, testRunId)));
+    return {
+        cities: rows,
+        provinceCount: allProvinceNames().length,
+        environment,
+        testRunId: testRunId ?? null,
+    };
 }
 async function getAdminMarketLocationDetailHandler(request) {
     await assertMarketRead(request);
@@ -238,7 +256,7 @@ async function getAdminMarketLocationDetailHandler(request) {
     const city = (0, market_location_policy_1.normalizeCityLabel)(request.data?.city ?? '');
     if (!city)
         throw new https_1.HttpsError('invalid-argument', 'Şehir bilgisi gerekli.');
-    const districts = city === 'İzmir' ? IZMIR_DISTRICTS : [];
+    const districts = districtsForProvince(city);
     const districtRows = [];
     for (const district of districts) {
         const ctx = await resolveMarketContext({ city, district, environment, testRunId });
@@ -252,6 +270,7 @@ async function getAdminMarketLocationDetailHandler(request) {
             providerOnboarding: ctx.effective.providerOnboarding,
             normalJobs: ctx.effective.normalJobs,
             emergencyJobs: ctx.effective.emergencyJobs,
+            categoryOverrides: ctx.effective.categoryOverrides ?? {},
             lastChangeReason: ctx.districtDoc?.lastChangeReason ?? ctx.cityDoc?.lastChangeReason ?? null,
             updatedAt: ctx.districtDoc?.updatedAt ?? ctx.cityDoc?.updatedAt ?? null,
             updatedByStaffId: ctx.districtDoc?.updatedByStaffId ?? ctx.cityDoc?.updatedByStaffId ?? null,
@@ -328,6 +347,94 @@ async function updateMarketLocationSettingsHandler(request) {
     });
     return { ok: true, id: docId, correlationId, after: (0, market_location_policy_1.sanitizeMarketProjection)(patch) };
 }
+/**
+ * Bir kategorinin bir ilçedeki manuel admin durumunu ayarlar/kaldırır.
+ * available:true -> otomatik usta-eşleşmesinden bağımsız açık.
+ * available:false -> otomatik usta-eşleşmesinden bağımsız kapalı.
+ * available:null -> override kaldırılır, otomatik usta-eşleşmesine döner
+ * (eski davranış). Usta-varsa-açılır otomatik sistemin manuel admin
+ * kontrolüyle değiştirilmesi talebi için eklendi.
+ */
+async function setCategoryAvailabilityOverrideHandler(request) {
+    const actor = await assertMarketManage(request);
+    const data = request.data ?? {};
+    const reason = requireReason(data);
+    const environment = resolveEnvironment(data);
+    const testRunId = resolveTestRunId(data);
+    if (environment === 'sandbox' && !testRunId) {
+        throw new https_1.HttpsError('invalid-argument', 'Sandbox işlemlerinde testRunId zorunludur.');
+    }
+    assertSandboxWriteIsolation(actor, environment, testRunId);
+    const city = (0, market_location_policy_1.normalizeCityLabel)(data.city ?? '');
+    const district = (0, market_location_policy_1.normalizeDistrictLabel)(data.district ?? '');
+    const categoryId = String(data.categoryId ?? '').trim();
+    if (!city || !district)
+        throw new https_1.HttpsError('invalid-argument', 'Şehir ve ilçe bilgisi gerekli.');
+    if (!categoryId)
+        throw new https_1.HttpsError('invalid-argument', 'Kategori kimliği gerekli.');
+    const availableRaw = data.available;
+    const clear = availableRaw === null || availableRaw === undefined;
+    const available = availableRaw === true;
+    const docId = (0, market_location_policy_1.marketDocId)('district', { city, district });
+    const docRef = db().collection('market_locations').doc(docId);
+    const beforeSnap = await docRef.get();
+    const before = beforeSnap.exists ? (0, market_location_policy_1.parseMarketLocationDoc)(docId, beforeSnap.data()) : null;
+    const base = (0, market_location_policy_1.defaultDistrictSettings)(city, district, environment);
+    const correlationId = (0, crypto_1.randomUUID)();
+    // merge:true only touches the fields listed below — this deliberately does
+    // NOT spread `before`/`base` here, since a document already carrying real
+    // normalJobs/consumerOnboarding settings (set via updateMarketLocationSettingsHandler)
+    // must not be reset back to defaults by an unrelated category-toggle write.
+    // scopeType/country/etc. are only needed the very first time this doc is
+    // created (beforeSnap.exists === false); after that merge:true preserves them.
+    const baseIfNew = beforeSnap.exists
+        ? {}
+        : {
+            scopeType: base.scopeType,
+            country: base.country,
+            city: base.city,
+            district: base.district,
+            normalizedCountry: base.normalizedCountry,
+            normalizedCity: base.normalizedCity,
+            normalizedDistrict: base.normalizedDistrict,
+            marketState: base.marketState,
+            consumerOnboarding: base.consumerOnboarding,
+            corporateOnboarding: base.corporateOnboarding,
+            providerOnboarding: base.providerOnboarding,
+            normalJobs: base.normalJobs,
+            emergencyJobs: base.emergencyJobs,
+        };
+    await docRef.set({
+        ...baseIfNew,
+        environment,
+        isTestData: environment === 'sandbox',
+        testRunId: environment === 'sandbox' ? testRunId : firestore_1.FieldValue.delete(),
+        updatedByStaffId: actor.staffId,
+        lastChangeReason: reason,
+        updatedAt: firestore_1.FieldValue.serverTimestamp(),
+        // Nested-map merge (not a dot-path top-level key): Firestore's
+        // set(..., {merge:true}) deep-merges a nested object, updating only
+        // this categoryId inside categoryOverrides and leaving sibling
+        // category entries untouched.
+        categoryOverrides: {
+            [categoryId]: clear ? firestore_1.FieldValue.delete() : available,
+        },
+    }, { merge: true });
+    await db().collection('adminAuditEvents').add({
+        actorUid: actor.staffId,
+        action: 'category_availability_override',
+        targetType: 'market_location',
+        targetId: docId,
+        reason,
+        environment,
+        testRunId: testRunId ?? null,
+        correlationId,
+        before: before ? (0, market_location_policy_1.sanitizeMarketProjection)(before) : null,
+        after: { categoryId, available: clear ? null : available },
+        serverTimestamp: firestore_1.FieldValue.serverTimestamp(),
+    });
+    return { ok: true, id: docId, categoryId, available: clear ? null : available, correlationId };
+}
 async function resolveMarketEligibilityForAddress(params) {
     const city = (0, market_location_policy_1.normalizeCityLabel)(params.city);
     const district = (0, market_location_policy_1.normalizeDistrictLabel)(params.district);
@@ -347,6 +454,7 @@ async function resolveMarketEligibilityForAddress(params) {
         environment,
         testRunId: params.testRunId ?? null,
         consumerMessage: params.action === 'corporate_onboarding' ? market_location_policy_1.CORPORATE_DENIED_MESSAGE : market_location_policy_1.CONSUMER_DENIED_MESSAGE,
+        categoryOverrides: effective.categoryOverrides ?? {},
     };
 }
 async function getMarketEligibilityHandler(request) {
@@ -374,5 +482,6 @@ async function getIzmirPilotStatusHandler(request) {
 exports.getAdminMarketLocations = (0, https_1.onCall)({ cors: true }, getAdminMarketLocationsHandler);
 exports.getAdminMarketLocationDetail = (0, https_1.onCall)({ cors: true }, getAdminMarketLocationDetailHandler);
 exports.updateMarketLocationSettings = (0, https_1.onCall)({ cors: true }, updateMarketLocationSettingsHandler);
+exports.setCategoryAvailabilityOverride = (0, https_1.onCall)({ cors: true }, setCategoryAvailabilityOverrideHandler);
 exports.getMarketEligibility = (0, https_1.onCall)({ cors: true }, getMarketEligibilityHandler);
 exports.getIzmirPilotStatus = (0, https_1.onCall)({ cors: true }, getIzmirPilotStatusHandler);

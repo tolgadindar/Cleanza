@@ -22,11 +22,25 @@ void main() {
     expect(lifecycle, contains('.authenticationEvents.listen('));
   });
 
-  test('web uses the official GIS-rendered button', () {
-    expect(webButton, contains('web.renderButton()'));
-    expect(login, contains('buildGoogleSignInButton('));
-    expect(register, contains('buildGoogleSignInButton('));
-  });
+  test(
+    'web renders Google\'s own official button (custom button cannot complete auth under google_sign_in v7)',
+    () {
+      // Was previously the reverse (custom full-width button, no embedded
+      // GIS card). google_sign_in ^7.1.1's web implementation dropped
+      // support for an imperative authenticate() call on web
+      // (supportsAuthenticate() is false there) — Google's FedCM
+      // requirements mean only their own rendered button can start the
+      // OAuth flow. A custom-styled button wired to authenticate() threw
+      // an uncaught GoogleWebButtonRequiredException with zero user-facing
+      // feedback (silently broken "Google ile devam et" button — verified
+      // live: no OAuth popup attempt at all). Confirmed fixed live: the
+      // rendered button correctly reaches
+      // accounts.google.com/o/oauth2/v2/auth with the right client_id.
+      expect(webButton, contains('web_only.renderButton('));
+      expect(login, contains('buildGoogleSignInButton('));
+      expect(register, contains('buildGoogleSignInButton('));
+    },
+  );
 
   test('Google event exchanges an ID token and waits for Firebase auth', () {
     expect(authService, contains('GoogleAuthProvider.credential('));

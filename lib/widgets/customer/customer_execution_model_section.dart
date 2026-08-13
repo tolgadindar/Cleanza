@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/errors/safe_user_error.dart';
 import '../../core/marketplace/job_status_mapper.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/job_card.dart';
@@ -77,7 +78,7 @@ class _CustomerExecutionModelSectionState
       }
     } catch (e) {
       if (mounted) {
-        showThemedSnackBar(context, '$e', type: FeedbackType.error);
+        showThemedSnackBar(context, SafeUserError.messageFor(e), type: FeedbackType.error);
       }
     } finally {
       if (mounted) setState(() => _busy = false);

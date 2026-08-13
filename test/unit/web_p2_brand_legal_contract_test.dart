@@ -1,13 +1,14 @@
 import 'dart:io';
 
+import 'package:cleanza/config/legal_company_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('Web P2 brand and legal content contracts', () {
     test('registered legal entity is present on active landing surfaces', () {
-      const entity = 'Tdi Bilişim Ticaret Limited Şirketi';
+      final entity = LegalCompanyConfig.legalEntityTitle;
       final site = File('web-landing/lib/site.ts').readAsStringSync();
-      expect(site, contains(entity));
+      expect(site, contains('legal_company_config.json'));
       expect(site, isNot(contains('[REGISTERED_LEGAL_ENTITY_NAME]')));
 
       final footer = File('web-landing/components/SiteFooter.tsx').readAsStringSync();

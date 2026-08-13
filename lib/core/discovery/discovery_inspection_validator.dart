@@ -131,8 +131,7 @@ class DiscoveryInspectionValidator {
     if (step == DiscoveryInspectionStep.requiredTrades) {
       return 1;
     }
-    if (step == DiscoveryInspectionStep.taskSummary ||
-        step == DiscoveryInspectionStep.submitReport) {
+    if (step == DiscoveryInspectionStep.taskSummary) {
       return 0;
     }
     if (step == DiscoveryInspectionStep.executionModelBriefing) {
@@ -161,8 +160,7 @@ class DiscoveryInspectionValidator {
           trades.every((t) => t.description.trim().isNotEmpty && t.priority >= 1);
       return allValid ? 1 : 0;
     }
-    if (step == DiscoveryInspectionStep.taskSummary ||
-        step == DiscoveryInspectionStep.submitReport) {
+    if (step == DiscoveryInspectionStep.taskSummary) {
       return 0;
     }
     if (step == DiscoveryInspectionStep.executionModelBriefing) {

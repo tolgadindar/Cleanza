@@ -1,0 +1,20 @@
+{
+  "debugTokenRegistered": true,
+  "localStorageConfigured": true,
+  "appCheckExchangeOk": true,
+  "superTestAuth": true,
+  "customerPersona": true,
+  "customerHomeOk": true,
+  "consoleErrors": [
+    "requestStorageAccess: Permission denied."
+  ],
+  "needsManualRegistration": false,
+  "personaState": {
+    "runId": "3HmPVzx9io1Fok3HEfDU",
+    "persona": "customer",
+    "workspace": "customer",
+    "strictReady": true
+  },
+  "bodySnippet": "Ana Sayfa\n9\nHesap menüsü C\nCleanza\nMüşteri\nAna Sayfa Sekme 1 / 5\nAktif İşim Sekme 2 / 5\nProjem Sekme 3 / 5\nMesajlar Sekme 4 / 5\nHesap Sekme 5 / 5\nMerhaba, Cleanza 👋 Konak, İzmir\n9\nHangi hizmete ihtiyacınız var?\nBurada işiniz kayıtlı, güvenli ve kontrol altında.\nÖdeme Bekleyen İşiniz Var 13 adet iş ödeme onayı bekliyor.\nCleanza güvencesi\nOnaylı ustalar\nGüvenli ödeme\nFotoğraf/video kanıtlı iş sürec",
+  "finalUrl": "http://localhost:5000/#/customer-home"
+}

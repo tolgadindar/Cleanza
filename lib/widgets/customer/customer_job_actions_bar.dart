@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/marketplace/customer_cancellation_policy.dart';
 import '../../core/marketplace/job_action_policy.dart';
 import '../../core/marketplace/job_status_mapper.dart';
 import '../../core/payment/mock_payment_completion_policy.dart';
@@ -10,9 +11,10 @@ import '../../features/auth/controller/auth_provider.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/job_card.dart';
 import '../../utils/feedback_utils.dart';
+import 'customer_job_cancel_sheet.dart';
 
 /// Renders customer job actions based on [JobActionPolicy].
-class CustomerJobActionsBar extends ConsumerWidget {
+class CustomerJobActionsBar extends ConsumerStatefulWidget {
   const CustomerJobActionsBar({
     super.key,
     required this.job,
@@ -22,6 +24,7 @@ class CustomerJobActionsBar extends ConsumerWidget {
     this.onViewOffers,
     this.compact = false,
     this.showPolicyBanner = true,
+    this.showComplaintAndClose = true,
   });
 
   final JobCard job;
@@ -31,19 +34,45 @@ class CustomerJobActionsBar extends ConsumerWidget {
   final VoidCallback? onViewOffers;
   final bool compact;
   final bool showPolicyBanner;
+  final bool showComplaintAndClose;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final currentUser = ref.watch(currentUserModelProvider).value;
-    final actions = JobActionPolicy.visibleActions(job, compact: compact);
+  ConsumerState<CustomerJobActionsBar> createState() =>
+      _CustomerJobActionsBarState();
+}
+
+class _CustomerJobActionsBarState extends ConsumerState<CustomerJobActionsBar> {
+  bool _processing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final actorUid = ref.watch(currentUserModelProvider).value?.uid;
+    final actions = JobActionPolicy.visibleActions(
+      widget.job,
+      compact: widget.compact,
+      actorUid: actorUid,
+    );
     final showBanner =
-        showPolicyBanner &&
-        JobActionPolicy.shouldShowLateStagePolicyBanner(job);
-    final awaitingOtp = JobActionPolicy.isAwaitingProviderOtp(job);
+        widget.showPolicyBanner &&
+        JobActionPolicy.shouldShowLateStagePolicyBanner(
+          widget.job,
+          actorUid: actorUid,
+        );
+    final awaitingOtp = JobActionPolicy.isAwaitingProviderOtp(widget.job);
     final showTestOtp =
         awaitingOtp &&
         (MockPaymentPolicy.isLocalhostOrDebug() ||
-            MockPaymentCompletionPolicy.isMockPaymentJob(job));
+            MockPaymentCompletionPolicy.isMockPaymentJob(widget.job));
+
+    final filteredActions = widget.showComplaintAndClose
+        ? actions
+        : actions
+              .where(
+                (a) =>
+                    a != JobCustomerAction.createComplaint &&
+                    a != JobCustomerAction.closeJob,
+              )
+              .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -64,10 +93,10 @@ class CustomerJobActionsBar extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
         ],
-        ...actions.map(
+        ...filteredActions.map(
           (action) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: _buildActionButton(context, ref, action, currentUser?.uid),
+            child: _buildActionButton(context, action, actorUid),
           ),
         ),
       ],
@@ -76,33 +105,47 @@ class CustomerJobActionsBar extends ConsumerWidget {
 
   Widget _buildActionButton(
     BuildContext context,
-    WidgetRef ref,
     JobCustomerAction action,
     String? customerId,
   ) {
-    final label = JobActionPolicy.label(action, job: job);
+    final label = action == JobCustomerAction.cancelRequest
+        ? CustomerCancellationPolicy.directCancelLabel
+        : JobActionPolicy.label(action, job: widget.job);
     final isPrimary =
         action == JobCustomerAction.confirmOtp ||
         action == JobCustomerAction.completeJob;
+    final isCancelAction =
+        action == JobCustomerAction.cancelRequest ||
+        action == JobCustomerAction.requestCancelReview;
 
     switch (action) {
       case JobCustomerAction.cancelRequest:
       case JobCustomerAction.requestCancelReview:
         return OutlinedButton(
-          onPressed: customerId == null
+          onPressed: _processing || customerId == null
               ? null
-              : () => _handleCancel(context, ref, customerId, action),
+              : () => _handleCancel(context, customerId, action),
           style: OutlinedButton.styleFrom(
-            foregroundColor: AppTheme.textCream,
+            foregroundColor: isCancelAction
+                ? Colors.redAccent.shade100
+                : AppTheme.textCream,
             side: BorderSide(
-              color: AppTheme.secondaryGrey.withValues(alpha: 0.55),
+              color: isCancelAction
+                  ? Colors.redAccent.withValues(alpha: 0.55)
+                  : AppTheme.secondaryGrey.withValues(alpha: 0.55),
             ),
             padding: const EdgeInsets.symmetric(vertical: 14),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
           ),
-          child: Text(label),
+          child: _processing && isCancelAction
+              ? const SizedBox(
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(label),
         );
       case JobCustomerAction.createComplaint:
         return OutlinedButton(
@@ -128,7 +171,7 @@ class CustomerJobActionsBar extends ConsumerWidget {
       case JobCustomerAction.closeJob:
         return OutlinedButton(
           onPressed: () {
-            onClose?.call();
+            widget.onClose?.call();
             if (Navigator.canPop(context)) {
               Navigator.pop(context);
             }
@@ -147,7 +190,7 @@ class CustomerJobActionsBar extends ConsumerWidget {
         );
       case JobCustomerAction.viewOffers:
         return OutlinedButton(
-          onPressed: onViewOffers,
+          onPressed: widget.onViewOffers,
           style: OutlinedButton.styleFrom(
             foregroundColor: AppTheme.accentMustard,
             side: BorderSide(
@@ -165,7 +208,7 @@ class CustomerJobActionsBar extends ConsumerWidget {
         return ElevatedButton(
           onPressed: customerId == null
               ? null
-              : () => _handleComplete(context, ref, customerId, action),
+              : () => _handleComplete(context, customerId, action),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppTheme.accentMustard,
             foregroundColor: AppTheme.backgroundOlive,
@@ -184,144 +227,80 @@ class CustomerJobActionsBar extends ConsumerWidget {
 
   Future<void> _handleCancel(
     BuildContext context,
-    WidgetRef ref,
     String customerId,
     JobCustomerAction action,
   ) async {
+    debugPrint('CUSTOMER_JOB_CANCEL_TAPPED jobId=${widget.job.id}');
     final isReviewRequest = action == JobCustomerAction.requestCancelReview;
-    final reasonController = TextEditingController();
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppTheme.surfaceOlive,
-        title: Text(
-          isReviewRequest
-              ? JobActionPolicy.requestCancelDialogTitle
-              : JobActionPolicy.cancelDialogTitle,
-          style: const TextStyle(color: AppTheme.textCream),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              isReviewRequest
-                  ? JobActionPolicy.requestCancelDialogBody
-                  : JobActionPolicy.cancelDialogBody,
-              style: TextStyle(
-                color: AppTheme.textCream.withValues(alpha: 0.85),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonController,
-              maxLines: 3,
-              style: const TextStyle(color: AppTheme.textCream),
-              decoration: InputDecoration(
-                labelText: JobActionPolicy.cancelReasonHint,
-                labelStyle: const TextStyle(color: AppTheme.secondaryGrey),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(
-                    color: AppTheme.secondaryGrey.withValues(alpha: 0.5),
-                  ),
-                ),
-                focusedBorder: const OutlineInputBorder(
-                  borderSide: BorderSide(color: AppTheme.accentMustard),
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(JobActionPolicy.cancelDialogDismiss),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (reasonController.text.trim().isEmpty) return;
-              Navigator.pop(dialogContext, true);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.accentMustard,
-            ),
-            child: Text(
-              JobActionPolicy.cancelDialogConfirm,
-              style: const TextStyle(color: AppTheme.backgroundOlive),
-            ),
-          ),
-        ],
-      ),
+    final result = await CustomerJobCancelSheet.show(
+      context,
+      job: widget.job,
+      isReviewRequest: isReviewRequest,
     );
 
-    if (confirmed != true || !context.mounted) return;
+    if (result == null || !context.mounted) return;
+    debugPrint('CUSTOMER_JOB_CANCEL_CONFIRMED jobId=${widget.job.id}');
 
-    final reason = reasonController.text.trim();
-    if (reason.isEmpty) {
-      showThemedSnackBar(
-        context,
-        'İptal nedeni gerekli.',
-        type: FeedbackType.error,
-      );
-      return;
-    }
-
+    setState(() => _processing = true);
     try {
       await ref
           .read(firestoreServiceProvider)
           .cancelCustomerJob(
-            jobId: job.id,
+            jobId: widget.job.id,
             customerId: customerId,
-            cancelReason: reason,
+            cancelReason: result.reasonText,
+            cancellationReasonCode: result.reasonCode,
+            requestReview: isReviewRequest,
           );
-      ref.invalidate(jobByIdProvider(job.id));
+      ref.invalidate(jobByIdProvider(widget.job.id));
       ref.invalidate(customerJobsProvider(customerId));
       ref.invalidate(pendingJobsProvider);
+      ref.invalidate(currentUserModelProvider);
       if (!context.mounted) return;
       final message = isReviewRequest
-          ? 'İptal talebiniz oluşturuldu. İnceleme süreci başlatıldı.'
-          : 'Talep iptal edildi.';
+          ? 'İptal talebiniz alındı. İnceleme süreci başlatıldı.'
+          : CustomerCancellationPolicy.successMessage;
       showThemedSnackBar(context, message, type: FeedbackType.success);
-      onCancelled?.call();
+      widget.onCancelled?.call();
       if (!isReviewRequest && Navigator.canPop(context)) {
         Navigator.pop(context);
       }
     } catch (error, stack) {
       debugPrint(
-        '[CustomerJobActionsBar] cancelFailed jobId=${job.id} error=$error',
+        '[CustomerJobActionsBar] cancelFailed jobId=${widget.job.id} error=$error',
       );
       debugPrint('[CustomerJobActionsBar] stack=$stack');
       if (!context.mounted) return;
       showThemedSnackBar(
         context,
-        'İşlem tamamlanamadı.',
+        customerCancelErrorMessage(error),
         type: FeedbackType.error,
       );
+    } finally {
+      if (mounted) setState(() => _processing = false);
     }
   }
 
   Future<void> _handleComplete(
     BuildContext context,
-    WidgetRef ref,
     String customerId,
     JobCustomerAction action,
   ) async {
-    final status = JobActionPolicy.resolveStatus(job);
+    final status = JobActionPolicy.resolveStatus(widget.job);
 
     if (status == JobStatusValue.completed &&
-        job.paymentStage == PaymentStage.releaseable) {
-      if (MockPaymentCompletionPolicy.isMockPaymentJob(job)) {
+        widget.job.paymentStage == PaymentStage.releaseable) {
+      if (MockPaymentCompletionPolicy.isMockPaymentJob(widget.job)) {
         try {
-          await ref.read(firestoreServiceProvider).releasePayment(job.id);
-          ref.invalidate(jobByIdProvider(job.id));
+          await ref.read(firestoreServiceProvider).releasePayment(widget.job.id);
+          ref.invalidate(jobByIdProvider(widget.job.id));
           if (!context.mounted) return;
           showThemedSnackBar(
             context,
             'Test ödemesi tamamlandı. İş kapatıldı.',
             type: FeedbackType.success,
           );
-          onCompleted?.call();
+          widget.onCompleted?.call();
         } catch (e) {
           if (!context.mounted) return;
           showThemedSnackBar(
@@ -336,7 +315,7 @@ class CustomerJobActionsBar extends ConsumerWidget {
           MockPaymentCompletionPolicy.providerReleasePendingMessage(),
           type: FeedbackType.info,
         );
-        onCompleted?.call();
+        widget.onCompleted?.call();
       }
       return;
     }
@@ -425,15 +404,15 @@ class CustomerJobActionsBar extends ConsumerWidget {
       await ref
           .read(firestoreServiceProvider)
           .confirmJobOtp(
-            jobId: job.id,
+            jobId: widget.job.id,
             customerId: customerId,
             otpCode: otpInput,
           );
-      ref.invalidate(jobByIdProvider(job.id));
+      ref.invalidate(jobByIdProvider(widget.job.id));
       ref.invalidate(customerJobsProvider(customerId));
       if (!context.mounted) return;
       showThemedSnackBar(context, 'İş tamamlandı.', type: FeedbackType.success);
-      onCompleted?.call();
+      widget.onCompleted?.call();
     } catch (e) {
       if (!context.mounted) return;
       showThemedSnackBar(

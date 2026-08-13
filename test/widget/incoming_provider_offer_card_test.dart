@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cleanza/core/theme/app_theme.dart';
 import 'package:cleanza/features/auth/controller/firestore_provider.dart';
 import 'package:cleanza/models/user_model.dart';
+import 'package:cleanza/screens/pro_profile_screen.dart';
 import 'package:cleanza/widgets/customer/incoming_provider_offer_card.dart';
 import 'package:cleanza/widgets/customer/provider_star_rating.dart';
 
@@ -68,5 +69,43 @@ void main() {
     expect(find.text('Ödeme altyapı komisyonu'), findsNothing);
     expect(find.text('Teklifi Onayla'), findsOneWidget);
     expect(find.byType(ProviderStarRating), findsOneWidget);
+  });
+
+  testWidgets('tapping the provider header opens the public profile screen', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userByIdProvider('provider1').overrideWith(
+            (ref) async => _sampleProvider(),
+          ),
+        ],
+        child: ScreenUtilInit(
+          designSize: const Size(390, 844),
+          builder: (_, __) => MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: IncomingProviderOfferCard(
+                providerId: 'provider1',
+                customerTotal: 1229.17,
+                status: 'pending',
+                onAccept: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Ahmet'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ProProfileScreen), findsOneWidget);
+    // Accept button must not be reachable/triggered as a side effect of
+    // the header tap navigating away — one tap, one action.
+    expect(find.text('Teklifi Onayla'), findsNothing);
   });
 }

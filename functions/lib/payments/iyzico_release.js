@@ -99,7 +99,12 @@ async function approveIyzicoProviderReleaseHandler(request) {
     const finance = await db().collection('providerFinancePrivate').doc(actorUid).get();
     if (!finance.exists)
         throw new https_1.HttpsError('failed-precondition', 'Ödeme hesabı bilgileri eksik.');
-    (0, provider_finance_private_1.assertPrivateFinanceIsolation)(finance.data() ?? {}, actorUid, String(payment.testRunId ?? ''));
+    if (payment.isTestData === true) {
+        (0, provider_finance_private_1.assertPrivateFinanceIsolation)(finance.data() ?? {}, actorUid, String(payment.testRunId ?? ''));
+    }
+    else {
+        (0, provider_finance_private_1.assertLiveFinanceOwnership)(finance.data() ?? {}, actorUid);
+    }
     const financeData = finance.data() ?? {};
     if (!(0, provider_finance_private_1.isApprovedFinanceProfile)(financeData)) {
         throw new https_1.HttpsError('failed-precondition', 'Ödeme profili muhasebe onayı bekliyor.');
@@ -130,6 +135,7 @@ async function approveIyzicoProviderReleaseHandler(request) {
     }
     const config = (0, iyzico_config_1.readIyzicoConfig)();
     (0, iyzico_config_1.assertIyzicoConfigured)(config);
+    const paymentEnvironment = (0, iyzico_config_1.assertIyzicoEnvironmentForRecord)(config, payment.isTestData === true, payment.environment);
     await ref.update({ state: 'release_pending', updatedAt: admin.firestore.FieldValue.serverTimestamp() });
     try {
         const client = (0, iyzico_client_1.createIyzicoClient)(config);
@@ -150,7 +156,7 @@ async function approveIyzicoProviderReleaseHandler(request) {
         await db().collection('paymentAuditEvents').add({
             paymentIntentId: paymentId,
             eventType: 'provider_release_approved',
-            environment: 'sandbox',
+            environment: paymentEnvironment,
             createdAt: now,
         });
         return { ok: true, state: 'provider_release_approved', idempotent: false };

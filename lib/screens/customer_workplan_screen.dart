@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/discovery/discovery_measurement_labels.dart';
+import '../core/errors/safe_user_error.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/workplan_child_ordering.dart';
 import '../core/theme/app_theme.dart';
@@ -48,7 +49,7 @@ class _CustomerWorkPlanScreenState
       }
     } catch (e) {
       if (mounted) {
-        showThemedSnackBar(context, '$e', type: FeedbackType.error);
+        showThemedSnackBar(context, SafeUserError.messageFor(e), type: FeedbackType.error);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -127,7 +128,7 @@ class _CustomerWorkPlanScreenState
       }
     } catch (e) {
       if (mounted) {
-        showThemedSnackBar(context, '$e', type: FeedbackType.error);
+        showThemedSnackBar(context, SafeUserError.messageFor(e), type: FeedbackType.error);
       }
     } finally {
       if (mounted) setState(() => _busy = false);

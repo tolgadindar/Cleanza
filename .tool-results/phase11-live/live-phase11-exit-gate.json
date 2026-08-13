@@ -1,0 +1,169 @@
+{
+  "phase": 11,
+  "writtenAt": "2026-07-20T12:26:06.268Z",
+  "head": "cc0015e8cd781f65e30b68340ca108b24b406f2b",
+  "branch": "phase2-clean-rebuild-20260718",
+  "steps": [
+    {
+      "name": "git_diff_check",
+      "cmd": "git diff --check",
+      "exitCode": 0,
+      "pass": true,
+      "ms": 124,
+      "tail": "warning: in the working copy of 'functions/lib/marketplace/corporate_recurring_system.js', LF will be replaced by CRLF the next time Git touches it\n"
+    },
+    {
+      "name": "flutter_analyze",
+      "cmd": "flutter analyze",
+      "exitCode": 1,
+      "pass": false,
+      "ms": 168275,
+      "tail": "t\\unit\\job_creation_flow_test.dart:125:13 - no_leading_underscores_for_local_identifiers\nwarning - Unused import: 'package:cleanza/models/job_card.dart'. Try removing the import directive - test\\unit\\job_intake_address_test.dart:11:8 - unused_import\nwarning - Unused import: 'package:cleanza/models/job_card.dart'. Try removing the import directive - test\\unit\\job_intake_submit_test.dart:13:8 - unused_import\n   info - The import of 'package:firebase_core/firebase_core.dart' is unnecessary because all of the used elements are also provided by the import of 'package:cloud_firestore/cloud_firestore.dart'. Try removing the import directive - test\\unit\\job_media_upload_test.dart:4:8 - unnecessary_import\nwarning - Duplicate import. Try removing all but one import of the library - test\\unit\\provider_job_detail_ux_test.dart:7:8 - duplicate_import\n   info - The import of 'package:cleanza/core/locality/locality_service.dart' is unnecessary because all of the used elements are also provided by the import of 'package:cleanza/utils/turkish_neighborhoods.dart'. Try removing the import directive - test\\unit\\turkish_neighborhoods_test.dart:2:8 - unnecessary_import\n\n797 issues found. (ran in 158.1s)\n"
+    },
+    {
+      "name": "functions_test",
+      "cmd": "npm test",
+      "exitCode": 0,
+      "pass": true,
+      "ms": 9532,
+      "tail": "ms)\n✔ calculateCleanzaPricing v2 (10.997ms)\nservice_catalog_id_resolver tests passed\n✔ lib\\services\\service_catalog_id_resolver.test.js (158.8339ms)\n▶ prelaunch reset allowlist\n  ✔ exports a non-empty server allowlist (1.3226ms)\n✔ prelaunch reset allowlist (3.0955ms)\n▶ classifyTransactionalDoc\n  ✔ marks isTestData as safe (1.1242ms)\n  ✔ marks production as blocked (0.4018ms)\n  ✔ blocks real iyzico payments (0.3069ms)\n  ✔ allows mock payments with isTestData (0.296ms)\n  ✔ treats ownership by super-test uid as safe (0.3238ms)\n  ✔ blocks unclassified records (0.355ms)\n  ✔ marks supertest actor keys as safe (0.3715ms)\n✔ classifyTransactionalDoc (4.1511ms)\n▶ confirmation gate\n  ✔ allows dry-run without token (0.4558ms)\n  ✔ denies execution without exact token (0.3629ms)\n✔ confirmation gate (1.1557ms)\nℹ tests 59\nℹ suites 12\nℹ pass 59\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1570.1371\nnpm warn Unknown env config \"devdir\". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.\nnpm warn Unknown env config \"devdir\". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.\n"
+    },
+    {
+      "name": "firestore_rules_probes",
+      "cmd": "node --test tool/phase10_e2e/rules_phase10_probe.js tool/phase09_e2e/rules_phase09_probe.js",
+      "exitCode": 0,
+      "pass": true,
+      "ms": 2129,
+      "tail": "▶ Phase 09 firestore rules live probes\n  ✔ denies client writes to regulated collections (1204.5657ms)\n✔ Phase 09 firestore rules live probes (1205.629ms)\n▶ Phase 10 firestore rules live probes\n  ✔ signs in Super Test (373.3387ms)\n  ✔ denies client create of finalDeliveries (236.7673ms)\n  ✔ denies client create of jobEvidence / jobCorrections / jobIncidents / jobQualityReviews (718.9593ms)\n  ✔ denies client OTP complete forge on jobs (status→completed) (166.8102ms)\n  ✔ Phase 09 regulated collections remain client-write denied (431.0672ms)\n✔ Phase 10 firestore rules live probes (1928.4382ms)\nℹ tests 6\nℹ suites 2\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2030.4697\n"
+    },
+    {
+      "name": "flutter_focused_phase10",
+      "cmd": "flutter test test/unit/phase10_widget_navigation_test.dart test/unit/phase10_closure_test.dart test/unit/storage_rules_contract_test.dart test/unit/phase09_regulated_current_action_test.dart test/unit/super_test_persona_routing_test.dart test/unit/contract_engine_test.dart test/unit/provider_offer_eligibility_test.dart",
+      "exitCode": 1,
+      "pass": false,
+      "ms": 11945,
+      "tail": "provider_offer_eligibility_test.dart: ProviderOfferEligibility allows matching approved provider\nPROVIDER_OFFER_ELIGIBILITY_CHECK_STARTED providerId=provider1 jobId=job1 persona=null\nROLE_RESOLUTION_STARTED uid=provider1\nROLE_RESOLUTION_RESULT uid=provider1 primary=provider_normal providerRole=provider_normal roles=[provider_normal]\nDISCOVERY_REQUIRED_CHECK_STARTED category=Elektrik service=Arıza\nDISCOVERY_REQUIRED_RESULT requiresDiscovery=false reasons=\nPROVIDER_OFFER_ELIGIBILITY_STARTED providerId=provider1 jobId=job1\nJOB_VISIBILITY_CHECK_STARTED providerId=provider1 jobId=job1\nROLE_RESOLUTION_STARTED uid=provider1\nROLE_RESOLUTION_RESULT uid=provider1 primary=provider_normal providerRole=provider_normal roles=[provider_normal]\nDISCOVERY_REQUIRED_CHECK_STARTED category=Elektrik service=Arıza\nDISCOVERY_REQUIRED_RESULT requiresDiscovery=false reasons=\nJOB_VISIBILITY_MATCH_SUCCESS jobId=job1 providerId=provider1\nPROVIDER_OFFER_ELIGIBILITY_RESULT allowed=true jobId=job1\n00:02 +50 -1: Some tests failed.\n\nFailing tests:\n  C:/Cleanza/cleanza_phase2_clean/test/unit/super_test_persona_routing_test.dart: loading C:/Cleanza/cleanza_phase2_clean/test/unit/super_test_persona_routing_test.dart\n"
+    },
+    {
+      "name": "flutter_full",
+      "cmd": "flutter test",
+      "exitCode": 0,
+      "pass": true,
+      "ms": 43337,
+      "tail": "mageUrl=https://firebasestorage.googleapis.com/v0/b/x/o/job%2Fphoto.jpg?alt=media&token=abc\n[JobMediaThumbnail] image failed jobId=job-layout-1\n[JobMediaThumbnail] url=https://firebasestorage.googleapis.com/v0/b/x/o/job%2Fphoto.jpg?alt=media&token=abc\n[JobMediaThumbnail] contentType=null\n[JobMediaThumbnail] error=HTTP request failed, statusCode: 400, https://firebasestorage.googleapis.com/v0/b/x/o/job%2Fphoto.jpg?alt=media&token=abc\n[JobMediaThumbnail] stack=#0      NetworkImage._loadAsync (package:flutter/src/painting/_network_image_io.dart:131:9)\n<asynchronous suspension>\n#1      MultiFrameImageStreamCompleter._handleCodecReady (package:flutter/src/painting/image_stream.dart:1021:3)\n<asynchronous suspension>\n\n[JobMediaThumbnail] openInBrowser=https://firebasestorage.googleapis.com/v0/b/x/o/job%2Fphoto.jpg?alt=media&token=abc\n00:36 +583 ~3: C:/Cleanza/cleanza_phase2_clean/test/widget/safe_location_map_preview_test.dart: placeholder shows Turkish retry message\n00:36 +584 ~3: C:/Cleanza/cleanza_phase2_clean/test/widget_test.dart: MaterialApp smoke renders\n00:36 +585 ~3: C:/Cleanza/cleanza_phase2_clean/test/widget_test.dart: MaterialApp smoke renders\n00:36 +586 ~3: All tests passed!\n"
+    },
+    {
+      "name": "functions_build",
+      "cmd": "npm run build",
+      "exitCode": 0,
+      "pass": true,
+      "ms": 4156,
+      "tail": "\n> build\n> tsc\n\nnpm warn Unknown env config \"devdir\". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.\n"
+    },
+    {
+      "name": "web_build",
+      "cmd": "flutter build web --release",
+      "exitCode": 0,
+      "pass": true,
+      "ms": 86688,
+      "tail": "Compiling lib\\main.dart for the Web...                          \nFont asset \"CupertinoIcons.ttf\" was tree-shaken, reducing it from 257628 to 1472 bytes (99.4% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.\nFont asset \"MaterialIcons-Regular.otf\" was tree-shaken, reducing it from 1645184 to 34292 bytes (97.9% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.\nCompiling lib\\main.dart for the Web...                             84,3s\n√ Built build\\web\nWasm dry run succeeded. Consider building and testing your application with the `--wasm` flag. See docs for more info: https://docs.flutter.dev/platform-integration/web/wasm\nUse --no-wasm-dry-run to disable these warnings.\n"
+    },
+    {
+      "name": "secret_provider_scan",
+      "cmd": "powershell -NoProfile -Command $patterns=@('paytr.com','api.iyzipay','IYZICO_API_KEY','sk_live');$hits=Select-String -Path lib,functions/src,tool -Pattern $patterns -Recurse -ErrorAction SilentlyContinue |Where-Object { $_.Path -notmatch 'test|\\.md$|iyzico_client|iyzico_config|payment_functions' };if($hits){$hits|Select-Object -First 20|ForEach-Object{$_.Path+':'+$_.LineNumber}; exit 1}else{exit 0}",
+      "exitCode": 255,
+      "pass": false,
+      "ms": 50,
+      "tail": "'Where-Object' is not recognized as an internal or external command,\r\noperable program or batch file.\r\n"
+    }
+  ],
+  "live": {
+    "LIVE1_discovery_travel": {
+      "name": "LIVE1_discovery_travel",
+      "cmd": "node tool/phase04_e2e/live_travel_backend.js",
+      "exitCode": 1,
+      "pass": false,
+      "ms": 1183,
+      "tail": "{\n  \"scenario\": \"phase04_travel\",\n  \"jobId\": \"QVW2PA30dH2NdEX4uqWR\",\n  \"before\": \"completed\",\n  \"steps\": [],\n  \"notes\": [\n    \"persona_discovery_operator\"\n  ],\n  \"result\": \"FAIL\",\n  \"after\": \"completed\"\n}\n"
+    },
+    "LIVE1_discovery_report": {
+      "name": "LIVE1_discovery_report",
+      "cmd": "node tool/phase04_e2e/live_report_decision.js",
+      "exitCode": 1,
+      "pass": false,
+      "ms": 5507,
+      "tail": "Error: {\"error\":{\"message\":\"Bu keşif görevi size atanmamış\",\"status\":\"PERMISSION_DENIED\"}}\n    at IncomingMessage.<anonymous> (C:\\Cleanza\\cleanza_phase2_clean\\tool\\phase04_e2e\\live_report_decision.js:47:20)\n    at IncomingMessage.emit (node:events:521:24)\n    at endReadableNT (node:internal/streams/readable:1729:12)\n    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)\n"
+    },
+    "LIVE2_direct_service": {
+      "name": "LIVE2_direct_service",
+      "cmd": "node tool/phase10_e2e/live_s2_only.js",
+      "exitCode": 0,
+      "pass": true,
+      "ms": 77805,
+      "tail": "{\"pass\":true,\"jobId\":\"yC3MPkCssWBC18kLXlnY\",\"correctionId\":\"jcorr_24e398e0b0b68960\",\"status\":\"otp_pending\",\"writtenAt\":\"2026-07-20T12:32:57.027Z\"}\n"
+    },
+    "LIVE3_two_package": {
+      "name": "LIVE3_two_package",
+      "cmd": "node tool/phase06_e2e/live_package_backend.js",
+      "exitCode": 1,
+      "pass": false,
+      "ms": 15887,
+      "tail": "Qu90H24aEjp2QsO\",\n      \"status\": \"waiting_customer_publish_approval\",\n      \"sequenceIndex\": 0,\n      \"phaseIndex\": 3,\n      \"visibleToNormalProviders\": false,\n      \"dependencyJobIds\": [],\n      \"title\": \"plumbing kapsamındaki uygulama\",\n      \"requiredTradeId\": \"plumbing_infrastructure\",\n      \"fullAddress\": null,\n      \"fullAddressHidden\": false,\n      \"testRunId\": \"307eacfabaa07b5132b0\",\n      \"isTestData\": true,\n      \"parentDiscoveryJobId\": \"ynpj396Yiyu1DhtxTXzM\",\n      \"offerStatus\": \"customer_approval_required\",\n      \"acceptedOfferId\": \"V8tlnwJkJK0zDXqaPpu4\"\n    },\n    {\n      \"id\": \"6FkcBBDhzj8vuQqL82yF\",\n      \"status\": \"waiting_dependency\",\n      \"sequenceIndex\": 1,\n      \"phaseIndex\": 6,\n      \"visibleToNormalProviders\": false,\n      \"dependencyJobIds\": [\n        \"HxfqtQu90H24aEjp2QsO\"\n      ],\n      \"title\": \"tiling kapsamındaki uygulama\",\n      \"requiredTradeId\": \"tile_ceramic\",\n      \"fullAddress\": null,\n      \"fullAddressHidden\": null,\n      \"testRunId\": \"307eacfabaa07b5132b0\",\n      \"isTestData\": true,\n      \"parentDiscoveryJobId\": \"ynpj396Yiyu1DhtxTXzM\",\n      \"offerStatus\": \"waiting_dependency\",\n      \"acceptedOfferId\": null\n    }\n  ],\n  \"laterBlocked\": true\n}\n"
+    },
+    "LIVE4_team_correction": {
+      "name": "LIVE4_team_correction",
+      "cmd": "node tool/phase10_e2e/live_s3_team_quality.js",
+      "exitCode": 1,
+      "pass": false,
+      "ms": 28686,
+      "tail": ""
+    },
+    "LIVE5_corporate": {
+      "name": "LIVE5_corporate",
+      "cmd": "node tool/phase08_e2e/live_22_gate.js",
+      "exitCode": 1,
+      "pass": false,
+      "ms": 146216,
+      "tail": "not read private data { status: 403 }\nSTEP 19 PASS — Recurring maintenance plan created and legally accepted {\n  ok: true,\n  planId: 'oUorfb6Ncx21EpBQIVzF',\n  nextOccurrenceUtc: '2026-07-20T06:00:00.000Z'\n}\nSTEP 20 FAIL — No Phase 09 occurrence is generated { occurrenceBlocked: false }\nSTEP 21 PASS — Refresh creates no duplicate request/approval/payment/assignment/plan {\n  createDup: {\n    ok: true,\n    jobId: 'job_c8adcde7c1988816f6f483053843c745',\n    approvalStatus: 'pending',\n    requestType: 'direct_service',\n    status: 'approval_required',\n    duplicate: true\n  },\n  approvalDup: {\n    ok: true,\n    approvalStatus: 'approved',\n    approvalId: 'apr_580623622d7b83ea4f3f7de3bec2774f',\n    duplicate: true\n  },\n  payDup: {\n    ok: true,\n    jobId: 'job_c8adcde7c1988816f6f483053843c745',\n    duplicate: true,\n    paymentId: 'cpay_f6784443456129821cd2335f',\n    assignmentId: 'VjOazWgiUbXWSvNXZRiLdr8gZIG2'\n  },\n  planDup: {\n    ok: true,\n    planId: 'oUorfb6Ncx21EpBQIVzF',\n    nextOccurrenceUtc: '2026-08-20T06:00:00.000Z',\n    idempotent: true\n  }\n}\nSTEP 22 PASS — No production data is affected { orgTest: true, jobTest: true, testRunId: 'vmZlbErqP7XZLJ0nP753' }\nPHASE_08_LIVE_22: FAIL\n"
+    },
+    "LIVE6_regulated": {
+      "name": "LIVE6_regulated",
+      "cmd": "node tool/phase10_e2e/live_s7_regulated.js",
+      "exitCode": 0,
+      "pass": true,
+      "ms": 62431,
+      "tail": "{\n  \"pass\": true,\n  \"failures\": []\n}\n"
+    },
+    "LIVE7_change_order_incident": {
+      "name": "LIVE7_change_order_incident",
+      "cmd": "node tool/phase10_e2e/live_phase10_exit_gate.js",
+      "exitCode": 0,
+      "pass": true,
+      "ms": 137600,
+      "tail": "{\n  \"pass\": true,\n  \"failures\": []\n}\n"
+    },
+    "LIVE8_security_rules": {
+      "name": "LIVE8_security_rules",
+      "cmd": "node --test tool/phase10_e2e/rules_phase10_probe.js tool/phase09_e2e/rules_phase09_probe.js",
+      "exitCode": 0,
+      "pass": true,
+      "ms": 1936,
+      "tail": "▶ Phase 09 firestore rules live probes\n  ✔ denies client writes to regulated collections (1068.1509ms)\n✔ Phase 09 firestore rules live probes (1069.4422ms)\n▶ Phase 10 firestore rules live probes\n  ✔ signs in Super Test (337.7134ms)\n  ✔ denies client create of finalDeliveries (191.1226ms)\n  ✔ denies client create of jobEvidence / jobCorrections / jobIncidents / jobQualityReviews (681.1255ms)\n  ✔ denies client OTP complete forge on jobs (status→completed) (109.1838ms)\n  ✔ Phase 09 regulated collections remain client-write denied (404.9498ms)\n✔ Phase 10 firestore rules live probes (1726.6783ms)\nℹ tests 6\nℹ suites 2\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1829.5437\n"
+    }
+  },
+  "p0": [
+    "automated:flutter_focused_phase10",
+    "live:LIVE1_discovery_travel",
+    "live:LIVE1_discovery_report",
+    "live:LIVE3_two_package",
+    "live:LIVE4_team_correction",
+    "live:LIVE5_corporate"
+  ],
+  "p1": [
+    "secret_provider_scan_hits"
+  ],
+  "paymentIsolation": "FAIL",
+  "pass": false,
+  "preIyzicoExitGate": "FAIL",
+  "phase12MayStart": "NO"
+}

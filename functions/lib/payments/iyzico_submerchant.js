@@ -66,8 +66,8 @@ function sanitizeSubMerchantFailure(source, requestStage, correlationId) {
         iyzicoStatus: safeScalar(data.status, 40) || 'error',
         errorCode: safeScalar(data.errorCode ?? data.code, 80) || 'UNKNOWN',
         errorMessage: hasIyzicoResponse
-            ? 'iyzico Sandbox alt üye işyeri isteğini reddetti.'
-            : 'iyzico Sandbox ağına güvenli bağlantı kurulamadı.',
+            ? 'iyzico ödeme hesabı isteğini reddetti.'
+            : 'iyzico ağına güvenli bağlantı kurulamadı.',
         conversationId: safeScalar(data.conversationId, 100),
         requestStage: safeScalar(requestStage, 40),
         correlationId: safeScalar(correlationId, 80),
@@ -81,9 +81,14 @@ function buildVerifiedSubMerchantRequest(providerId, user, finance) {
     if (!approved || String(user.providerStatus ?? user.status ?? '') !== 'approved')
         throw new https_1.HttpsError('failed-precondition', 'Usta hesabı ödeme almaya uygun değil.');
     const runId = text(finance, 'testRunId');
-    if (!(0, phase12_domain_1.isStrictIsolatedTest)(user, runId))
-        throw new https_1.HttpsError('permission-denied', 'Sandbox ödeme hesabı izolasyonu doğrulanamadı.');
-    (0, provider_finance_private_1.assertPrivateFinanceIsolation)(finance, providerId, runId);
+    if (user.isTestData === true) {
+        if (!(0, phase12_domain_1.isStrictIsolatedTest)(user, runId))
+            throw new https_1.HttpsError('permission-denied', 'Sandbox ödeme hesabı izolasyonu doğrulanamadı.');
+        (0, provider_finance_private_1.assertPrivateFinanceIsolation)(finance, providerId, runId);
+    }
+    else {
+        (0, provider_finance_private_1.assertLiveFinanceOwnership)(finance, providerId);
+    }
     const type = (0, provider_finance_private_1.iyzicoTypeForApprovedProfile)(finance);
     const request = {
         locale: 'tr', conversationId: `submerchant_${providerId}`, subMerchantExternalId: `cleanza_${providerId}`,
@@ -125,6 +130,7 @@ async function ensureIyzicoSubMerchantHandler(request) {
     const existingKey = text(existing.data() ?? {}, 'subMerchantKey');
     const config = (0, iyzico_config_1.readIyzicoConfig)();
     (0, iyzico_config_1.assertIyzicoConfigured)(config);
+    const paymentEnvironment = (0, iyzico_config_1.assertIyzicoEnvironmentForRecord)(config, userSnap.data()?.isTestData === true, existing.data()?.environment);
     const client = (0, iyzico_client_1.createIyzicoClient)(config);
     const failureRef = privateRef.collection('iyzicoSubmerchantFailures').doc();
     const captureFailure = async (source, requestStage) => {
@@ -133,7 +139,7 @@ async function ensureIyzicoSubMerchantHandler(request) {
             ...failure,
             providerId: uid,
             testRunId: text(existing.data() ?? {}, 'testRunId'),
-            environment: 'sandbox',
+            environment: paymentEnvironment,
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         return failure;
@@ -143,7 +149,7 @@ async function ensureIyzicoSubMerchantHandler(request) {
             const response = await operation(payload);
             if (response?.status !== 'success') {
                 const failure = await captureFailure(response, requestStage);
-                throw new https_1.HttpsError('failed-precondition', 'iyzico Sandbox ödeme hesabı hazırlanamadı. Lütfen daha sonra tekrar deneyin.', { correlationId: failure.correlationId });
+                throw new https_1.HttpsError('failed-precondition', 'iyzico ödeme hesabı hazırlanamadı. Lütfen daha sonra tekrar deneyin.', { correlationId: failure.correlationId });
             }
             return response;
         }
@@ -151,7 +157,7 @@ async function ensureIyzicoSubMerchantHandler(request) {
             if (error instanceof https_1.HttpsError)
                 throw error;
             const failure = await captureFailure(error, requestStage);
-            throw new https_1.HttpsError('unavailable', 'iyzico Sandbox ödeme hizmetine şu anda ulaşılamıyor. Lütfen daha sonra tekrar deneyin.', { correlationId: failure.correlationId });
+            throw new https_1.HttpsError('unavailable', 'iyzico ödeme hizmetine şu anda ulaşılamıyor. Lütfen daha sonra tekrar deneyin.', { correlationId: failure.correlationId });
         }
     };
     let result;
@@ -165,10 +171,10 @@ async function ensureIyzicoSubMerchantHandler(request) {
         result = await invoke('create', (payload) => (0, iyzico_client_1.callIyzico)(client.subMerchant.create.bind(client.subMerchant), payload), body);
     if (!(existingKey || result.subMerchantKey)) {
         const failure = await captureFailure({ status: 'failure', errorCode: 'MISSING_SUBMERCHANT_KEY', conversationId: result.conversationId }, 'response_validation');
-        throw new https_1.HttpsError('failed-precondition', 'iyzico Sandbox ödeme hesabı hazırlanamadı. Lütfen daha sonra tekrar deneyin.', { correlationId: failure.correlationId });
+        throw new https_1.HttpsError('failed-precondition', 'iyzico ödeme hesabı hazırlanamadı. Lütfen daha sonra tekrar deneyin.', { correlationId: failure.correlationId });
     }
     const now = admin.firestore.FieldValue.serverTimestamp();
-    await privateRef.set({ providerId: uid, subMerchantKey: existingKey || result.subMerchantKey, subMerchantExternalId: body.subMerchantExternalId, subMerchantType: body.subMerchantType, environment: 'sandbox', status: 'active', createdAt: existing.data()?.createdAt ?? now, updatedAt: now }, { merge: true });
-    return { ...(0, provider_finance_private_1.clientSafeFinanceResult)(), idempotent: Boolean(existingKey) };
+    await privateRef.set({ providerId: uid, subMerchantKey: existingKey || result.subMerchantKey, subMerchantExternalId: body.subMerchantExternalId, subMerchantType: body.subMerchantType, environment: paymentEnvironment, status: 'active', createdAt: existing.data()?.createdAt ?? now, updatedAt: now }, { merge: true });
+    return { ...(0, provider_finance_private_1.clientSafeFinanceResult)(paymentEnvironment), idempotent: Boolean(existingKey) };
 }
 exports.ensureIyzicoSubMerchant = (0, https_1.onCall)({ secrets: [iyzico_config_1.IYZICO_API_KEY, iyzico_config_1.IYZICO_SECRET_KEY], enforceAppCheck: true }, ensureIyzicoSubMerchantHandler);

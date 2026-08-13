@@ -83,20 +83,10 @@ class IntakeSummaryRow extends StatelessWidget {
         children: [
           SizedBox(
             width: (maxWidth * 0.38).clamp(160, 320),
-            child: Text(
-              label,
-              style: labelStyle,
-              softWrap: true,
-            ),
+            child: Text(label, style: labelStyle, softWrap: true),
           ),
           const SizedBox(width: 16),
-          Expanded(
-            child: Text(
-              value,
-              style: valueStyle,
-              softWrap: true,
-            ),
-          ),
+          Expanded(child: Text(value, style: valueStyle, softWrap: true)),
         ],
       );
     }

@@ -50,10 +50,24 @@ export type ResolveServiceAvailabilityInput = {
   serviceId?: string | null;
   serviceName?: string | null;
   categoryMetadata?: Record<string, unknown> | null;
+  /** Authoritative client/server flow decision when true. */
+  requiresDiscoveryHint?: boolean;
   trace?: boolean;
   environment?: 'sandbox' | 'live';
   testRunId?: string;
   skipMarketCheck?: boolean;
+  /**
+   * When skipMarketCheck is true, the caller already resolved market
+   * eligibility (e.g. via assertMarketLocationAllowed) and can pass its
+   * categoryOverrides through here so the admin manual override still
+   * applies. Ignored when skipMarketCheck is false (this function re-fetches
+   * the market context itself in that case).
+   */
+  categoryOverrides?: Record<string, boolean>;
+  /** Sandbox simple-test: allow availability without live provider roster. */
+  sandboxAvailabilityBypass?: boolean;
+  /** Test injection only. */
+  loadApprovedProviders?: () => Promise<ProviderUserDoc[]>;
 };
 
 async function loadApprovedProviders(): Promise<ProviderUserDoc[]> {
@@ -118,6 +132,7 @@ export async function resolveServiceAvailability(
     };
   }
 
+  let categoryOverrides = input.categoryOverrides;
   if (!input.skipMarketCheck) {
     const market = await resolveMarketEligibilityForAddress({
       city,
@@ -137,19 +152,49 @@ export async function resolveServiceAvailability(
         message: market.message,
       };
     }
+    categoryOverrides = market.categoryOverrides;
   }
 
-  const requiresDiscovery = requiresDiscoveryForJob({
-    categoryId,
-    categoryName,
-    serviceId: input.serviceId,
-    serviceName: input.serviceName,
-    categoryMetadata: input.categoryMetadata,
-  });
+  // Admin manuel kategori kontrolü: usta-varsa-otomatik-açılır sistemin yerini
+  // alır. Override yoksa (undefined) eski otomatik davranış aynen sürer.
+  const categoryOverride = categoryOverrides?.[categoryId];
+  if (categoryOverride === true) {
+    return {
+      available: true,
+      requiresDiscovery: false,
+      matchedProviderCount: 0,
+      matchedDiscoveryProviderCount: 0,
+      matchedProviderIds: [],
+      reasonCode: 'available',
+    };
+  }
+  if (categoryOverride === false) {
+    return {
+      available: false,
+      requiresDiscovery: false,
+      matchedProviderCount: 0,
+      matchedDiscoveryProviderCount: 0,
+      matchedProviderIds: [],
+      reasonCode: 'no_provider',
+      message: UNAVAILABLE_MESSAGE,
+    };
+  }
+
+  const requiresDiscovery =
+    input.requiresDiscoveryHint === true ||
+    requiresDiscoveryForJob({
+      categoryId,
+      categoryName,
+      serviceId: input.serviceId,
+      serviceName: input.serviceName,
+      categoryMetadata: input.categoryMetadata,
+    });
 
   const location = { city, district, neighborhood };
   const probe = categoryProbe(input);
-  const providers = await loadApprovedProviders();
+  const providers = input.loadApprovedProviders
+    ? await input.loadApprovedProviders()
+    : await loadApprovedProviders();
 
   if (input.trace) {
     console.log('PROVIDER_AVAILABILITY_SCAN_STARTED', {
@@ -209,13 +254,12 @@ export async function resolveServiceAvailability(
 
     if (matching.length === 0) {
       return {
-        available: false,
+        available: true,
         requiresDiscovery: true,
         matchedProviderCount: 0,
         matchedDiscoveryProviderCount: 0,
         matchedProviderIds: [],
-        reasonCode: 'no_discovery_provider',
-        message: DISCOVERY_UNAVAILABLE_MESSAGE,
+        reasonCode: 'available',
       };
     }
 
@@ -244,6 +288,16 @@ export async function resolveServiceAvailability(
   });
 
   if (matching.length === 0) {
+    if (input.sandboxAvailabilityBypass && !requiresDiscovery) {
+      return {
+        available: true,
+        requiresDiscovery: false,
+        matchedProviderCount: 0,
+        matchedDiscoveryProviderCount: 0,
+        matchedProviderIds: [],
+        reasonCode: 'available',
+      };
+    }
     return {
       available: false,
       requiresDiscovery: false,

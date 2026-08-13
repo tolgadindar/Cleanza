@@ -1,0 +1,49 @@
+{
+  "phase": 12,
+  "name": "iyzico Sandbox ve Kontrollü Canlı Geçiş",
+  "timestamp": "2026-08-07",
+  "status": "CONTROLLED_LIVE_DEPLOYED_PAYMENT_ACCEPTANCE_PENDING",
+  "sandbox": {
+    "status": "PASS",
+    "evidence": ".tool-results/phase12-live/live-phase12-sandbox-gate.json"
+  },
+  "fixes": [
+    "sandbox test records can run only against sandbox configuration",
+    "production records can run only against live configuration",
+    "stored payment environment mismatch fails closed",
+    "payment and audit records persist the actual environment",
+    "live finance ownership is separate from Super Test isolation",
+    "real customer owners can see live checkout; test identities cannot cross into it",
+    "missing legacy payment environment is no longer reported as sandbox"
+  ],
+  "verification": {
+    "functionsBuild": "PASS",
+    "functionsFullSuite": "PASS",
+    "functionsFocused": { "passed": 46, "failed": 0 },
+    "flutterFocused": { "passed": 21, "failed": 0 },
+    "flutterAnalyze": { "exitCode": 0, "errors": 0, "baselineWarningsAndInfo": 741 },
+    "webReleaseBuild": "PASS",
+    "http5000": 200
+  },
+  "productionMutation": {
+    "paymentFunctionsDeployed": true,
+    "deployedFunctions": [
+      "createIyzicoCheckoutSession",
+      "createChangeOrderCheckoutSession",
+      "iyzicoPaymentCallback",
+      "ensureIyzicoSubMerchant",
+      "approveIyzicoProviderRelease",
+      "reverseIyzicoPayment",
+      "retrieveIyzicoPaymentStatus",
+      "verifyIyzicoPaymentForJob"
+    ],
+    "environmentMatrix": "PASS: all live|https://api.iyzipay.com",
+    "realMoneyCallPerformed": false,
+    "reason": "Real customer sign-in and user-supplied payment/3D Secure data required"
+  },
+  "exitCriteria": {
+    "sandboxVerified": true,
+    "controlledLiveApproved": false,
+    "phaseComplete": false
+  }
+}

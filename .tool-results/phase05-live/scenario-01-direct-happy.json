@@ -1,0 +1,80 @@
+{
+  "scenario": "phase05_direct_happy_path",
+  "notes": [
+    "created:open",
+    "negative_early_advance_blocked",
+    "offer_created:dxSdjEv0QLtbn6kwcDSq",
+    "legal_accepted:customer_framework_agreement:lac_5a821a931b3f4cc6",
+    "legal_accepted:accepted_offer_record:lac_323f88e215c96c32",
+    "offer_accepted",
+    "pay_legal_accepted:customer_framework_agreement",
+    "pay_legal_accepted:payment_terms",
+    "pay_legal_accepted:direct_service_agreement",
+    "mock_paid",
+    "step_on_the_way:provider_on_the_way",
+    "step_arrived:provider_arrived",
+    "step_started:work_started",
+    "step_completed:otp_pending",
+    "otp_legal_accepted:otp_acceptance_record",
+    "otp_legal_accepted:final_delivery_record",
+    "otp_completed",
+    "negative_post_complete_blocked"
+  ],
+  "result": "PASS",
+  "jobId": "xpx2SJIPw7bymfCaMrxu",
+  "afterCreate": "open",
+  "flowType": null,
+  "requiresDiscovery": false,
+  "offerId": "dxSdjEv0QLtbn6kwcDSq",
+  "accept": {
+    "success": true,
+    "jobId": "xpx2SJIPw7bymfCaMrxu",
+    "status": "payment_pending",
+    "paymentStatus": "pending",
+    "acceptedOfferId": "dxSdjEv0QLtbn6kwcDSq",
+    "acceptedProviderId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+  },
+  "afterAccept": "payment_pending",
+  "payment": {
+    "ok": true,
+    "jobId": "xpx2SJIPw7bymfCaMrxu",
+    "status": "payment_received",
+    "paymentStatus": "mock_paid"
+  },
+  "afterPay": "payment_received",
+  "addressBeforeTravel": "Alsancak, Konak, İzmir",
+  "steps": [
+    {
+      "step": "on_the_way",
+      "status": "provider_on_the_way",
+      "ok": true
+    },
+    {
+      "step": "arrived",
+      "status": "provider_arrived",
+      "ok": true
+    },
+    {
+      "step": "started",
+      "status": "work_started",
+      "ok": true
+    },
+    {
+      "step": "completed",
+      "status": "otp_pending",
+      "ok": true
+    }
+  ],
+  "afterField": "otp_pending",
+  "addressAfterAssign": "Alsancak, Konak, İzmir",
+  "otp": {
+    "ok": true,
+    "jobId": "xpx2SJIPw7bymfCaMrxu",
+    "status": "completed",
+    "otpConfirmed": true,
+    "paymentReleaseStatus": "mock_released",
+    "payoutStatus": "mock_completed"
+  },
+  "finalStatus": "completed",
+  "writtenAt": "2026-07-19T06:56:16.113Z"
+}

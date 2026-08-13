@@ -133,6 +133,31 @@ void main() {
       expect(result.isVerified, isFalse);
     });
 
+    test('stale FirebaseAuth phoneNumber from pre-Netgsm era must not force reverification (regression: live OfferSubmit infinite OTP loop)', () {
+      // Reproduces the exact production log: userDocVerified=true,
+      // providerDocVerified=true, but a leftover authPhone from before the
+      // Netgsm OTP migration differed from the Firestore-verified number,
+      // so _pickVerifiedPhone picked the stale authPhone and the
+      // "phone changed" guard incorrectly wiped verified back to false —
+      // trapping a correctly-verified provider in an endless OTP modal.
+      final result = ProviderPhoneVerificationResolver.evaluate(
+        uid: 'p1',
+        authPhone: '+905441082913', // stale, pre-Netgsm FirebaseAuth phone
+        userDoc: {
+          'phoneVerified': true,
+          'phoneNumberE164': '+905383280639', // Netgsm-verified number
+        },
+        providerDoc: {
+          'phoneVerified': true,
+          'phoneNumberE164': '+905383280639',
+        },
+        candidatePhone: '+905383280639',
+      );
+
+      expect(result.isVerified, isTrue);
+      expect(result.phoneE164, '+905383280639');
+    });
+
     test('same phone after verification => stays verified', () {
       final result = ProviderPhoneVerificationResolver.evaluate(
         uid: 'p1',

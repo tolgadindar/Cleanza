@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth_provider.dart';
 import '../../../core/auth/dashboard_access.dart';
 import '../../../models/staff_model.dart';
+import '../../../core/crm/crm_staff_environment.dart';
+import '../../../services/admin_operations_service.dart';
 import '../../../services/firestore_service.dart';
 import '../../../services/emergency_request_service.dart';
 import '../../../models/job_card.dart';
@@ -161,13 +163,32 @@ final adminLiveUrgentJobsProvider = StreamProvider<List<JobCard>>((ref) {
   return ref.watch(firestoreServiceProvider).watchAdminLiveUrgentJobs();
 });
 
-// Admin CRM — aktif onaylı ustalar
-final adminLiveProvidersProvider = StreamProvider<List<UserModel>>((ref) {
+// Admin CRM — aktif onaylı ustalar (callable; live staff never sandbox-filtered)
+final adminLiveProvidersProvider = FutureProvider<List<UserModel>>((ref) async {
   final staff = ref.watch(currentStaffProvider).valueOrNull;
   if (staff == null || !staff.canAccessCrm) {
-    return const Stream.empty();
+    return [];
   }
-  return ref.watch(firestoreServiceProvider).getAllProviders();
+  final rows = await AdminOperationsService().listApprovedProviders(
+    environment: CrmStaffEnvironment.environmentFor(staff),
+  );
+  return rows
+      .map(
+        (row) => UserModel.fromMap({
+          'uid': row['id'] ?? '',
+          'email': row['email'] ?? row['maskedEmail'] ?? '',
+          'displayName': row['displayName'],
+          'userType': 'provider',
+          'isProvider': true,
+          'providerStatus': row['providerStatus'] ?? 'approved',
+          'serviceCity': row['serviceCity'],
+          'primaryCategory': row['primaryCategory'],
+          'serviceCategories': row['serviceCategories'],
+          'isLockedByActiveJob': row['currentlyAssigned'] == true,
+          'createdAt': DateTime.now(),
+        }),
+      )
+      .toList();
 });
 
 // Providers by Category
@@ -229,8 +250,12 @@ final providerOffersProvider =
       return firestoreService.getProviderOffers(providerId);
     });
 
-// Categories Provider - Hata durumunda fallback kategoriler
+// Categories Provider - loads Firestore catalog only after auth is ready.
 final categoriesProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
+  final authUser = ref.watch(currentUserProvider).valueOrNull;
+  if (authUser == null) {
+    return Stream.value(getDefaultCategories());
+  }
   final firestoreService = ref.watch(firestoreServiceProvider);
   return firestoreService.getAllCategories();
 });
@@ -300,7 +325,7 @@ List<Map<String, dynamic>> getDefaultCategories() {
     },
     {
       'id': 'pest_control',
-      'name': 'İlaçlama',
+      'name': 'İlaçlama / Haşere',
       'active': true,
       'icon': 'bug_report_outlined',
     },
@@ -364,6 +389,17 @@ final providerReviewsProvider =
       return firestoreService.getProviderReviews(providerId);
     });
 
+// Job Reviews Provider - Bir işe ait yorum (varsa tek kayıt) — müşterinin
+// "Ustayı Değerlendir" butonunu daha önce kullanıp kullanmadığını görmek
+// için, bkz. widgets/customer/customer_job_review_section.dart.
+final jobReviewsProvider = StreamProvider.family<List<ReviewModel>, String>((
+  ref,
+  jobId,
+) {
+  final firestoreService = ref.watch(firestoreServiceProvider);
+  return firestoreService.getJobReviews(jobId);
+});
+
 // Provider Average Rating Provider
 final providerAverageRatingProvider = FutureProvider.family<double, String>((
   ref,
@@ -403,6 +439,22 @@ final providerWithdrawalRequestsProvider =
       return firestoreService.getProviderWithdrawalRequests(providerId);
     });
 
+// Provider Released Jobs (per-job earnings/payout cards)
+final providerReleasedJobsProvider =
+    StreamProvider.family<List<Map<String, dynamic>>, String>((
+      ref,
+      providerId,
+    ) {
+      final access = ref.watch(providerDashboardAccessProvider);
+      if (shouldSkipProviderDashboardQuery(access, 'providerReleasedJobs') ||
+          access.userId != providerId) {
+        return const Stream.empty();
+      }
+      logProviderDashboardQueryStarted('providerReleasedJobs', providerId);
+      final firestoreService = ref.watch(firestoreServiceProvider);
+      return firestoreService.getProviderReleasedJobs(providerId);
+    });
+
 // Provider Withdrawable Balance
 final providerWithdrawableBalanceProvider =
     FutureProvider.family<double, String>((ref, providerId) async {
@@ -420,6 +472,25 @@ final providerWithdrawableBalanceProvider =
       );
       final firestoreService = ref.watch(firestoreServiceProvider);
       return firestoreService.getProviderWithdrawableBalance(providerId);
+    });
+
+// Provider Lifetime Earnings (gross total, never reduced by withdrawals)
+final providerLifetimeEarningsProvider =
+    FutureProvider.family<double, String>((ref, providerId) async {
+      final access = ref.watch(providerDashboardAccessProvider);
+      if (shouldSkipProviderDashboardQuery(
+            access,
+            'providerLifetimeEarnings',
+          ) ||
+          access.userId != providerId) {
+        return 0;
+      }
+      logProviderDashboardQueryStarted(
+        'providerLifetimeEarnings',
+        providerId,
+      );
+      final firestoreService = ref.watch(firestoreServiceProvider);
+      return firestoreService.getProviderLifetimeEarnings(providerId);
     });
 
 // Provider Completed Jobs Count

@@ -4,7 +4,9 @@ import '../../core/corporate/corporate_dashboard_snapshot.dart';
 import '../../core/corporate/corporate_request_types.dart';
 import '../../core/conduct/contextual_conduct_warning_banner.dart';
 import '../../core/conduct/contextual_warning_catalog.dart';
+import '../../core/marketplace/job_status_mapper.dart';
 import '../../core/orchestration/corporate_current_action.dart';
+import '../../core/services/master_category_catalog.dart';
 import '../../core/services/periodic_maintenance_catalog.dart';
 import '../../services/corporate_recurring_service.dart';
 
@@ -116,11 +118,12 @@ class CorporateDashboardBody extends StatelessWidget {
               .map(
                 (r) => ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text('${r.kind} · ${r.categoryId}'),
+                  title: Text(
+                    '${_reportKindLabel(r.kind)} · ${_categoryLabel(r.categoryId)}',
+                  ),
                   subtitle: Text(
                     [
-                      if (r.serviceLocationId != null)
-                        'Lokasyon: ${r.serviceLocationId}',
+                      if (r.serviceLocationId != null) 'Kayıtlı hizmet noktası',
                       'Tamamlandı: ${r.completedAt.toIso8601String().substring(0, 10)}',
                       if (r.nextScheduledUtc != null)
                         'Sonraki: ${r.nextScheduledUtc!.toIso8601String().substring(0, 10)}',
@@ -204,9 +207,9 @@ class _Section extends StatelessWidget {
               title: Text(i.title),
               subtitle: Text(
                 [
-                  i.status,
-                  if (i.categoryId != null) i.categoryId!,
-                  if (i.serviceLocationId != null) i.serviceLocationId!,
+                  JobStatusMapper.turkishLabel(i.status),
+                  if (i.categoryId != null) _categoryLabel(i.categoryId!),
+                  if (i.serviceLocationId != null) 'Kayıtlı hizmet noktası',
                 ].join(' · '),
               ),
             ),
@@ -214,6 +217,21 @@ class _Section extends StatelessWidget {
         const SizedBox(height: 12),
       ],
     );
+  }
+}
+
+String _categoryLabel(String raw) =>
+    MasterCategoryCatalog.byId(raw)?.displayNameTr ?? 'Hizmet';
+
+String _reportKindLabel(String raw) {
+  switch (raw.trim().toLowerCase()) {
+    case 'pest_control':
+      return 'İlaçlama raporu';
+    case 'maintenance':
+    case 'periodic_maintenance':
+      return 'Bakım raporu';
+    default:
+      return 'Hizmet raporu';
   }
 }
 
@@ -262,6 +280,11 @@ class _CorporateRequestsBodyState extends State<CorporateRequestsBody> {
     });
     try {
       final amount = double.tryParse(_amountCtrl.text.trim());
+      // No actorKey/actingRole override: the server resolves the caller's
+      // REAL organizationMembers role for this org (see resolveOrgMembership
+      // in organization_membership.ts). A hardcoded override here would
+      // misattribute the action once an org has more than one real member
+      // (see inviteOrganizationMember).
       final jobId = await _service.createCorporateRequest(
         organizationId: widget.organizationId,
         serviceLocationId: loc,
@@ -269,8 +292,6 @@ class _CorporateRequestsBodyState extends State<CorporateRequestsBody> {
         requestType: _requestType,
         title: _titleCtrl.text.trim().isEmpty ? null : _titleCtrl.text.trim(),
         estimatedAmount: amount,
-        actorKey: 'supertest:corporate_requester',
-        actingRole: 'requester',
       );
       setState(() => _message = 'Talep oluşturuldu: $jobId');
     } catch (e) {
@@ -411,13 +432,15 @@ class CorporateReportsBody extends StatelessWidget {
           ...reports.map(
             (r) => Card(
               child: ListTile(
-                title: Text('${r.kind} · ${r.categoryId}'),
+                title: Text(
+                  '${_reportKindLabel(r.kind)} · ${_categoryLabel(r.categoryId)}',
+                ),
                 subtitle: Text(
                   [
-                    if (r.serviceLocationId != null) r.serviceLocationId!,
+                    if (r.serviceLocationId != null) 'Kayıtlı hizmet noktası',
                     r.completedAt.toIso8601String().substring(0, 10),
-                    if (r.providerId != null) 'Usta: ${r.providerId}',
-                    if (r.teamId != null) 'Ekip: ${r.teamId}',
+                    if (r.providerId != null) 'Atanmış usta',
+                    if (r.teamId != null) 'Atanmış ekip',
                     if (r.nextScheduledUtc != null)
                       'Sonraki: ${r.nextScheduledUtc!.toIso8601String().substring(0, 10)}',
                     if (r.evidenceUrls.isNotEmpty)
@@ -431,9 +454,9 @@ class CorporateReportsBody extends StatelessWidget {
         Text('Lokasyon geçmişi', style: theme.textTheme.titleMedium),
         ...locationHistory.map(
           (h) => ExpansionTile(
-            title: Text(h.serviceLocationId),
+            title: const Text('Kayıtlı hizmet noktası'),
             children: h.records
-                .map((r) => ListTile(title: Text(r.categoryId)))
+                .map((r) => ListTile(title: Text(_categoryLabel(r.categoryId))))
                 .toList(),
           ),
         ),

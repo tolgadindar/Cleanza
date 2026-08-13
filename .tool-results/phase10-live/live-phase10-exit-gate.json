@@ -1,0 +1,136 @@
+{
+  "phase": 10,
+  "notes": [],
+  "scenarios": {
+    "s1": {
+      "name": "direct_happy",
+      "notes": [
+        "created:v7ubdwjBQJAfZyXsA2h2",
+        "mock_paid",
+        "early_otp_denied:OTP onayı bu aşamada yapılamaz.",
+        "bitirdim_no_evidence_denied:Bu adımı geçmek için başlangıç ve bitiş kanıtı zorunludur.",
+        "evidence_retry_idempotent:true",
+        "otp_before_review_denied:OTP onayı bu aşamada yapılamaz.",
+        "review_retry_idempotent:true",
+        "otp_legal_accepted:otp_acceptance_record",
+        "otp_legal_accepted:final_delivery_record",
+        "duplicate_otp_denied:Bu iş zaten tamamlandı"
+      ],
+      "jobId": "v7ubdwjBQJAfZyXsA2h2",
+      "offerId": "5ARRebgSzmHdOP3KQ2AE",
+      "afterBitirdim": "work_completed",
+      "afterReview": "otp_pending",
+      "otp": {
+        "ok": true,
+        "jobId": "v7ubdwjBQJAfZyXsA2h2",
+        "status": "completed",
+        "otpConfirmed": true,
+        "finalDeliveryId": "fd_v7ubdwjBQJAfZyXsA2h2",
+        "finalDeliveryCreated": true,
+        "addressViewersRevoked": [
+          "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+        ],
+        "paymentReleaseStatus": "mock_released",
+        "payoutStatus": "mock_completed",
+        "unlockedChildIds": []
+      },
+      "finalJob": {
+        "status": "completed",
+        "paymentStatus": "mock_paid",
+        "acceptedProviderId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+        "operationalAddressRevoked": true,
+        "addressLocked": true,
+        "finalDeliveryId": "fd_v7ubdwjBQJAfZyXsA2h2",
+        "qualityApproved": true,
+        "hasOpenBlockingIncident": null,
+        "testRunId": "vmZlbErqP7XZLJ0nP753",
+        "isTestData": true
+      },
+      "finalDelivery": {
+        "exists": true,
+        "id": "fd_v7ubdwjBQJAfZyXsA2h2"
+      }
+    },
+    "s2": {
+      "name": "correction",
+      "notes": [
+        "created:rCE63KCtD71VbGjxffDi",
+        "mock_paid",
+        "dup_correction_idempotent:true",
+        "dup_submit_idempotent:true"
+      ],
+      "jobId": "rCE63KCtD71VbGjxffDi",
+      "offerId": "Vsyukw6OSByT3SnWEact",
+      "correctionId": "jcorr_34460bbc8dfdd8a4",
+      "afterApprove": "otp_pending",
+      "afterSubmit": "otp_pending"
+    },
+    "s4": {
+      "name": "change_order",
+      "notes": [
+        "activate_idempotent:true"
+      ],
+      "changeOrderId": "cco_37e06533b4be18e9",
+      "accept": {
+        "ok": true,
+        "changeOrderId": "cco_37e06533b4be18e9",
+        "status": "awaiting_mock_payment",
+        "priceDelta": 150,
+        "needsMockPayment": true
+      },
+      "activate": {
+        "ok": true,
+        "changeOrderId": "cco_37e06533b4be18e9",
+        "status": "activated",
+        "idempotent": false
+      },
+      "reject": {
+        "ok": true,
+        "changeOrderId": "cco_ece5cbdbc737c052",
+        "status": "rejected"
+      }
+    },
+    "s5": {
+      "name": "blocking_incident",
+      "notes": [
+        "created:shSk7ySsQs6CIq5B2scJ",
+        "mock_paid",
+        "inc_idempotent:true",
+        "otp_blocked:Açık engelleyici olay varken iş kapatılamaz."
+      ],
+      "jobId": "shSk7ySsQs6CIq5B2scJ",
+      "offerId": "udiWCLsFu31DWVUyjFN3",
+      "incidentId": "inc_c09ebebf6e073f0d",
+      "afterResolve": {
+        "status": "otp_pending",
+        "paymentStatus": "mock_paid",
+        "acceptedProviderId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+        "operationalAddressRevoked": true,
+        "addressLocked": true,
+        "finalDeliveryId": null,
+        "qualityApproved": true,
+        "hasOpenBlockingIncident": false,
+        "testRunId": "vmZlbErqP7XZLJ0nP753",
+        "isTestData": true
+      }
+    },
+    "s6": {
+      "name": "otp_abuse",
+      "notes": [
+        "created:nALAmCEvuzYjPUpxNduK",
+        "mock_paid",
+        "wrong_otp_0:Onay kodu hatalı.",
+        "wrong_otp_1:Onay kodu hatalı.",
+        "wrong_otp_2:Onay kodu hatalı."
+      ],
+      "jobId": "nALAmCEvuzYjPUpxNduK",
+      "offerId": "HMqP5STNvvdiOCTTwTRd",
+      "wrongDenied": 3
+    }
+  },
+  "pass": true,
+  "writtenAt": "2026-07-20T12:37:10.346Z",
+  "uid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+  "testRunId": "vmZlbErqP7XZLJ0nP753",
+  "failures": []
+}

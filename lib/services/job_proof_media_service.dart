@@ -45,6 +45,7 @@ class JobProofMediaRecord {
     required this.storagePath,
     required this.stage,
     this.entry,
+    this.label,
   });
 
   final String id;
@@ -53,6 +54,7 @@ class JobProofMediaRecord {
   final String storagePath;
   final String stage;
   final JobWorkflowMediaEntry? entry;
+  final String? label;
 }
 
 class JobProofMediaService {
@@ -101,6 +103,7 @@ class JobProofMediaService {
           storagePath: entry.storagePath,
           stage: stage.value,
           entry: entry,
+          label: entry.label,
         );
       }).toList();
     });
@@ -157,6 +160,8 @@ class JobProofMediaService {
     String userRole = 'provider',
     void Function(double progress)? onProgress,
     DateTime? capturedAt,
+    String? label,
+    List<String> requiredLabels = const [],
   }) async {
     WorkflowMediaPolicy.log(
       'MEDIA_PICK_STARTED jobId=$jobId step=${stage.workflowStep} source=camera_photo',
@@ -178,6 +183,8 @@ class JobProofMediaService {
         userRole: userRole,
         onProgress: onProgress,
         capturedAt: capturedAt ?? draft.capturedAt,
+        label: label,
+        requiredLabels: requiredLabels,
       );
     } catch (error) {
       if (error is WorkflowMediaUploadException) rethrow;
@@ -200,6 +207,8 @@ class JobProofMediaService {
     String userRole = 'provider',
     void Function(double progress)? onProgress,
     DateTime? capturedAt,
+    String? label,
+    List<String> requiredLabels = const [],
   }) async {
     WorkflowMediaPolicy.log(
       'MEDIA_PICK_STARTED jobId=$jobId step=${stage.workflowStep} source=camera_video',
@@ -221,6 +230,8 @@ class JobProofMediaService {
         userRole: userRole,
         onProgress: onProgress,
         capturedAt: capturedAt ?? draft.capturedAt,
+        label: label,
+        requiredLabels: requiredLabels,
       );
     } catch (error) {
       if (error is WorkflowMediaUploadException) rethrow;
@@ -243,6 +254,8 @@ class JobProofMediaService {
     String? offerId,
     String userRole = 'provider',
     void Function(double progress)? onProgress,
+    String? label,
+    List<String> requiredLabels = const [],
   }) {
     return uploadBytes(
       jobId: jobId,
@@ -254,6 +267,8 @@ class JobProofMediaService {
       userRole: userRole,
       onProgress: onProgress,
       capturedAt: draft.capturedAt,
+      label: label,
+      requiredLabels: requiredLabels,
     );
   }
 
@@ -267,6 +282,8 @@ class JobProofMediaService {
     String userRole = 'provider',
     void Function(double progress)? onProgress,
     DateTime? capturedAt,
+    String? label,
+    List<String> requiredLabels = const [],
   }) async {
     final uid = _auth.currentUser?.uid;
     if (uid == null || uid.isEmpty) {
@@ -356,6 +373,7 @@ class JobProofMediaService {
         uploadedBy: uid,
         uploadedAt: DateTime.now(),
         capturedAt: capturedAt ?? DateTime.now(),
+        label: label,
       );
 
       await _appendWorkflowMedia(
@@ -364,6 +382,7 @@ class JobProofMediaService {
         entry: entry,
         offerId: offerId,
         userRole: userRole,
+        requiredLabels: requiredLabels,
       );
 
       return JobProofMediaRecord(
@@ -429,6 +448,7 @@ class JobProofMediaService {
     required JobWorkflowMediaEntry entry,
     String? offerId,
     String userRole = 'provider',
+    List<String> requiredLabels = const [],
   }) async {
     WorkflowMediaPolicy.log('MEDIA_FIRESTORE_UPDATE_STARTED jobId=$jobId step=${stage.workflowStep}');
     final step = stage.workflowStep;
@@ -459,12 +479,24 @@ class JobProofMediaService {
         list.add(entryMap);
         workflow[mediaKey] = list;
 
+        // Category checklist categories only count as complete once every
+        // required label has a matching entry — a single generic photo is
+        // not enough (Kanıt ve kalite sistemi §11).
+        final complete = requiredLabels.isEmpty
+            ? true
+            : requiredLabels.every(
+                (required) => list.any((item) => item['label'] == required),
+              );
         if (step == 'before') {
-          workflow['beforeMediaCompleted'] = true;
-          workflow['beforeMediaCompletedAt'] = FieldValue.serverTimestamp();
+          workflow['beforeMediaCompleted'] = complete;
+          if (complete) {
+            workflow['beforeMediaCompletedAt'] = FieldValue.serverTimestamp();
+          }
         } else if (step == 'after') {
-          workflow['afterMediaCompleted'] = true;
-          workflow['afterMediaCompletedAt'] = FieldValue.serverTimestamp();
+          workflow['afterMediaCompleted'] = complete;
+          if (complete) {
+            workflow['afterMediaCompletedAt'] = FieldValue.serverTimestamp();
+          }
         }
 
         transaction.update(jobRef, {
@@ -488,6 +520,7 @@ class JobProofMediaService {
         'contentType': entry.contentType,
         'sizeBytes': entry.sizeBytes,
         'isMockMedia': entry.isMockMedia,
+        if (entry.label != null) 'label': entry.label,
         'createdAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 

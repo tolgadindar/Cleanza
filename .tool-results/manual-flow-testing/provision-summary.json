@@ -1,0 +1,80 @@
+{
+  "seedMethod": "seedSimpleTestAccounts callable (Cloud Functions Admin SDK)",
+  "seedOk": true,
+  "seedCount": 14,
+  "accounts": {
+    "customer": {
+      "email": "cu***t@cleanza.com.tr",
+      "ready": true,
+      "seedFinal": "Çalışır"
+    },
+    "provider": {
+      "email": "pr***t@cleanza.com.tr",
+      "ready": true,
+      "seedFinal": "Çalışır"
+    },
+    "provider_badged_active": {
+      "email": "re***d@cleanza.com.tr",
+      "ready": true,
+      "seedFinal": "Çalışır"
+    },
+    "provider_badged_suspended": {
+      "email": "re***d@cleanza.com.tr",
+      "ready": true,
+      "seedFinal": "Çalışır"
+    },
+    "provider_badged_removed": {
+      "email": "re***d@cleanza.com.tr",
+      "ready": true,
+      "seedFinal": "Çalışır"
+    },
+    "provider_badged_requal": {
+      "email": "re***l@cleanza.com.tr",
+      "ready": true,
+      "seedFinal": "Çalışır"
+    },
+    "discovery": {
+      "email": "di***t@cleanza.com.tr",
+      "ready": true,
+      "seedFinal": "Çalışır"
+    },
+    "team_leader": {
+      "email": "re***r@cleanza.com.tr",
+      "ready": true,
+      "seedFinal": "Çalışır"
+    },
+    "team_member": {
+      "email": "re***r@cleanza.com.tr",
+      "ready": true,
+      "seedFinal": "Çalışır"
+    },
+    "corp_owner": {
+      "email": "re***r@cleanza.com.tr",
+      "ready": true,
+      "seedFinal": "Çalışır"
+    },
+    "corp_creator": {
+      "email": "re***r@cleanza.com.tr",
+      "ready": true,
+      "seedFinal": "Çalışır"
+    },
+    "corp_approver": {
+      "email": "re***r@cleanza.com.tr",
+      "ready": true,
+      "seedFinal": "Çalışır"
+    },
+    "corp_finance": {
+      "email": "re***e@cleanza.com.tr",
+      "ready": true,
+      "seedFinal": "Çalışır"
+    },
+    "crm_super_admin": {
+      "email": "cr***t@cleanza.com.tr",
+      "ready": true,
+      "seedFinal": "Çalışır"
+    }
+  },
+  "signInVerification": "PASS",
+  "productionDataAffected": false,
+  "at": "2026-07-30T06:14:04.350Z"
+}

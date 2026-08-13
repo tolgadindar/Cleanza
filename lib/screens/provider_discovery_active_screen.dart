@@ -241,8 +241,7 @@ class _ProviderDiscoveryActiveScreenState
   }
 
   DiscoveryValidationResult _validateStep(DiscoveryInspectionStep step) {
-    if (step == DiscoveryInspectionStep.executionModelBriefing ||
-        step == DiscoveryInspectionStep.submitReport) {
+    if (step == DiscoveryInspectionStep.executionModelBriefing) {
       _syncExecutionModelAnswers();
     }
     return DiscoveryInspectionValidator.validateStep(
@@ -514,7 +513,7 @@ class _ProviderDiscoveryActiveScreenState
                     const SizedBox(height: 12),
                   ],
                   if (_stepBlockedWarning &&
-                      step != DiscoveryInspectionStep.submitReport) ...[
+                      step != DiscoveryInspectionStep.executionModelBriefing) ...[
                     _buildStepBlockedBanner(),
                     const SizedBox(height: 12),
                   ],
@@ -836,8 +835,6 @@ class _ProviderDiscoveryActiveScreenState
           }),
         ];
       case DiscoveryInspectionStep.executionModelBriefing:
-        return _buildExecutionModelBriefingStep();
-      case DiscoveryInspectionStep.submitReport:
         _syncExecutionModelAnswers();
         final validation = DiscoveryInspectionValidator.validate(
           schema: _schema,
@@ -846,6 +843,10 @@ class _ProviderDiscoveryActiveScreenState
           mediaByGroup: _state.mediaByGroup,
         );
         return [
+          ..._buildExecutionModelBriefingStep(),
+          const SizedBox(height: 16),
+          const Divider(color: AppTheme.secondaryGrey),
+          const SizedBox(height: 8),
           Text(
             validation.isValid
                 ? 'Tüm zorunlu alanlar tamam. Raporu gönderebilirsiniz.'
@@ -1165,9 +1166,11 @@ class _ProviderDiscoveryActiveScreenState
             : DiscoveryInspectionStep.submitBlockedMessage,
         type: FeedbackType.error,
       );
-      // Stay on review if already there; otherwise jump to missing step.
+      // Stay on the final step if already there (its own validation errors
+      // render inline); otherwise jump to whichever earlier step is missing
+      // required fields.
       if (_state.currentStepIndex ==
-          DiscoveryInspectionStep.submitReport.stepIndex) {
+          DiscoveryInspectionStep.executionModelBriefing.stepIndex) {
         setState(() {});
       } else if (validation.firstMissingStepIndex != null) {
         _goToMissingRequirement(validation);

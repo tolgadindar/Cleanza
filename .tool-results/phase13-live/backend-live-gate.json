@@ -1,0 +1,29 @@
+{
+  "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+  "ids": {
+    "customerTurkish": "p13cust_ilknr",
+    "customerIncomplete": "p13cust_incmp",
+    "provPrimary": "p13prov_pri",
+    "provBackup1": "p13prov_b1",
+    "provBackup2": "p13prov_b2",
+    "provSuspended": "p13prov_susp",
+    "provUnavailable": "p13prov_unav",
+    "provExpired": "p13prov_exp",
+    "provFullCap": "p13prov_full",
+    "jobEmergency": "p13job_emrg",
+    "jobLocation": "p13job_loc"
+  },
+  "checks": {
+    "customerNameRendering": true,
+    "incompleteIdentityWarning": true,
+    "providerFixture": true,
+    "emergencyJob": true,
+    "locationJob": true,
+    "emergencyPrimary": true,
+    "emergencyBackup1": true,
+    "emergencyBackup2": true,
+    "ineligibleExclusions": true,
+    "fullCapacityExclusionReason": true,
+    "turkishSearch": true
+  }
+}

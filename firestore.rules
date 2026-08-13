@@ -85,6 +85,8 @@ service cloud.firestore {
         isActiveStaff() && (
         staff.canAccessCrm == true
         || staffHasPermission('canViewProviders')
+        || staffHasPermission('providers.read')
+        || staffHasCrmAccess()
         || canStaffApproveProviders()
       ));
     }
@@ -123,11 +125,6 @@ service cloud.firestore {
       );
     }
 
-    function hasValidUserPhoneOnCreate() {
-      return request.resource.data.phoneNumber is string
-        && request.resource.data.phoneNumber.matches('^\\+90[5][0-9]{9}$');
-    }
-
     function isActiveAdmin() {
       return isSignedIn()
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
@@ -136,29 +133,6 @@ service cloud.firestore {
 
     function isAdmin() {
       return isActiveAdmin();
-    }
-
-    function isPaymentOwner(data) {
-      return isSignedIn() && (
-        ('customerId' in data && data.customerId == request.auth.uid)
-        || ('userId' in data && data.userId == request.auth.uid)
-      );
-    }
-
-    function isValidPaymentCreate() {
-      let data = request.resource.data;
-      return isPaymentOwner(data)
-        && data.userId == request.auth.uid
-        && data.customerId == request.auth.uid
-        && data.status == 'pending'
-        && data.provider == 'iyzico'
-        && data.currency == 'TRY'
-        && data.amount is number
-        && data.amount > 0
-        && data.jobId is string
-        && data.source == 'customer_app'
-        && (!('paidAt' in data) || data.paidAt == null)
-        && (!('iyzicoPaymentId' in data) || data.iyzicoPaymentId == null);
     }
 
     function isValidNotificationChannelPreference(pref) {
@@ -248,6 +222,23 @@ service cloud.firestore {
       return isSignedIn() && (
         request.auth.uid == jobData.customerId
         || ('userId' in jobData && request.auth.uid == jobData.userId)
+      );
+    }
+
+    function isLegalAcceptanceOwner(data) {
+      return isSignedIn()
+        && data.userId == request.auth.uid;
+    }
+
+    function isLegalDocumentParty(data) {
+      return isSignedIn() && (
+        (data.requiredPartyUserIds is list
+          && request.auth.uid in data.requiredPartyUserIds)
+        || ('customerId' in data && data.customerId == request.auth.uid)
+        || ('createdByUserId' in data && data.createdByUserId == request.auth.uid)
+        || ('providerId' in data && data.providerId == request.auth.uid)
+        || ('discoveryOperatorId' in data
+          && data.discoveryOperatorId == request.auth.uid)
       );
     }
 
@@ -578,6 +569,8 @@ service cloud.firestore {
         && request.resource.data.status == 'cancelled'
         && currentStatus in [
           'waiting_offers',
+          'ready_for_offers',
+          'offer_waiting',
           'offer_received',
           'offer_submitted',
           'payment_pending',
@@ -585,7 +578,11 @@ service cloud.firestore {
           'open',
           'pending',
           'waiting_provider',
-          'active'
+          'active',
+          'discovery_request_open',
+          'discovery_required',
+          'kesif_bekliyor',
+          'pending_phone_verification'
         ]
         && request.resource.data.cancelledBy == request.auth.uid
         && request.resource.data.offerStatus == 'closed'
@@ -596,7 +593,26 @@ service cloud.firestore {
           'lastStatusAt',
           'cancelledAt',
           'cancelledBy',
-          'cancelReason'
+          'cancelReason',
+          'cancellationReasonCode',
+          'cancellationReasonText',
+          'previousStatus'
+        ]);
+    }
+
+    function isValidCustomerCancelReviewRequestUpdate(jobData) {
+      return isJobCustomer(jobData)
+        && request.resource.data.status == 'customer_cancel_requested'
+        && request.resource.data.cancelledBy == request.auth.uid
+        && request.resource.data.diff(jobData).affectedKeys().hasOnly([
+          'status',
+          'updatedAt',
+          'lastStatusAt',
+          'cancelledBy',
+          'cancelReason',
+          'cancellationReasonCode',
+          'cancellationReasonText',
+          'previousStatus'
         ]);
     }
 
@@ -775,6 +791,7 @@ service cloud.firestore {
           || isValidCustomerPaymentSuccessUpdate(resource.data)
           || isValidCustomerOtpConfirmUpdate(resource.data)
           || isValidCustomerCancelUpdate(resource.data)
+          || isValidCustomerCancelReviewRequestUpdate(resource.data)
           || isValidCustomerPhonePublishUpdate(resource.data)
         )) ||
         isValidStaffCancelUpdate(resource.data) ||
@@ -828,87 +845,9 @@ service cloud.firestore {
       }
     }
 
-    function offerHasForbiddenAdminFields(data) {
-      return ('cleanzaNetAfterIyzico' in data)
-        || ('cleanzaGrossRevenue' in data)
-        || ('cleanzaEstimatedNetRevenue' in data)
-        || ('adminFinancialBreakdown' in data)
-        || ('financialBreakdown' in data);
-    }
-
-    function offerPricingMapIsProviderSafe(pricing) {
-      return pricing is map
-        && !('cleanzaNetAfterIyzico' in pricing)
-        && !('cleanzaGrossRevenue' in pricing)
-        && !('cleanzaEstimatedNetRevenue' in pricing);
-    }
-
-    function providerDocumentsApprovedForOffer() {
-      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-      let hasProviderDocsMap = 'providerDocuments' in user && user.providerDocuments is map;
-      return isApprovedProviderUser()
-        && user.providerStatus == 'approved'
-        && (
-          ('documentsApproved' in user && user.documentsApproved == true)
-          || (hasProviderDocsMap && user.providerDocuments.documentsApproved == true)
-          || (!hasProviderDocsMap && user.isProviderApproved == true)
-        );
-    }
-
-    function providerCanOfferOnDiscoveryJob(jobData) {
-      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-      return user.canProposeDiscovery == true
-        || user.canDoDiscovery == true
-        || user.isDiscoveryProvider == true
-        || user.canHandleDiscovery == true
-        || user.providerTier == 'discovery';
-    }
-
-    function discoveryOfferGatePassed(jobData) {
-      return !('requiresDiscovery' in jobData)
-        || jobData.requiresDiscovery != true
-        || jobData.discoveryReportCompleted == true
-        || providerCanOfferOnDiscoveryJob(jobData);
-    }
-
     function isSuperTestAccountUser() {
       let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
       return user.isTestAccount == true && user.isSuperTestAccount == true;
-    }
-
-    function superTestOfferOnMatchingTestJob(job) {
-      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-      return isSuperTestAccountUser()
-        && job.isTestData == true
-        && job.testRunId is string
-        && job.testRunId.size() > 0
-        && user.activeSuperTestRunId is string
-        && user.activeSuperTestRunId == job.testRunId;
-    }
-
-    function isValidProviderOfferCreate() {
-      let data = request.resource.data;
-      let job = get(/databases/$(database)/documents/jobs/$(data.jobId)).data;
-      let jobStatus = job.status;
-      let providerOk = isApprovedProviderUser()
-        && providerDocumentsApprovedForOffer()
-        && job.customerId != request.auth.uid;
-      let superTestOk = superTestOfferOnMatchingTestJob(job);
-      return data.providerId == request.auth.uid
-        && data.status == 'pending'
-        && data.price is number
-        && data.price > 0
-        && data.createdAt != null
-        && data.jobId is string
-        && data.keys().hasAll(['jobId', 'providerId', 'price', 'status', 'createdAt'])
-        && !offerHasForbiddenAdminFields(data)
-        && (!('pricing' in data) || offerPricingMapIsProviderSafe(data.pricing))
-        && (providerOk || superTestOk)
-        && discoveryOfferGatePassed(job)
-        && jobStatus in [
-          'pending', 'open', 'pending_phone_verification', 'waiting_offers', 'offer_received', 'offer_submitted', 'waiting_provider',
-          'ready_for_offers', 'kesif_bekliyor', 'discovery_required'
-        ];
     }
 
     function isValidProviderOfferWithdrawUpdate() {
@@ -921,32 +860,30 @@ service cloud.firestore {
         && (!('paymentStatus' in job) || job.paymentStatus in ['not_paid', 'odeme_alinmadi', 'pending']);
     }
 
-    function isValidProviderOfferPriceUpdate() {
-      let job = get(/databases/$(database)/documents/jobs/$(resource.data.jobId)).data;
-      return resource.data.providerId == request.auth.uid
-        && resource.data.status == 'pending'
-        && request.resource.data.status == 'pending'
-        && request.resource.data.providerId == resource.data.providerId
-        && request.resource.data.jobId == resource.data.jobId
-        && request.resource.data.price is number
-        && request.resource.data.price > 0
-        && !offerHasForbiddenAdminFields(request.resource.data)
-        && (!('pricing' in request.resource.data)
-          || offerPricingMapIsProviderSafe(request.resource.data.pricing))
-        && (job.providerId == null || job.providerId == '')
-        && (!('paymentStatus' in job) || job.paymentStatus in ['not_paid', 'odeme_alinmadi', 'pending'])
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'price', 'providerAmount', 'customerTotal', 'note', 'pricing', 'updatedAt', 'editHistory'
-        ]);
-    }
+    // Price updates are server-only (updateProviderOffer callable, Admin SDK
+    // — bypasses these rules), for the same reason offer create is: the
+    // client must never compute or write customerTotal/commission/VAT
+    // fields (see cleanza_pricing.ts). isValidProviderOfferPriceUpdate()
+    // used to allow this directly and only checked that a few internal
+    // revenue field NAMES were absent — it never verified customerTotal
+    // actually matched price + commission + VAT, so a modified client could
+    // write an arbitrary total. Removed in favor of the callable.
 
     // --- OFFERS ---
     match /offers/{offerId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn() && isValidProviderOfferCreate();
+      // Create is server-only (submitProviderOffer callable, Admin SDK —
+      // bypasses these rules). The client has no direct-create call site
+      // (verified: only .get()/.update() in firestore_service.dart). A
+      // former isValidProviderOfferCreate() rules-side validator never
+      // enforced category/service-area/badge eligibility, so a direct
+      // client write could bypass those checks even though the callable
+      // now performs them (see provider_offer_eligibility.ts) — removed
+      // (2026-08-04, along with its now-dead helper functions) rather than
+      // keeping two authorization copies in sync.
+      allow create: if false;
       allow update: if isSignedIn() && (
         isValidProviderOfferWithdrawUpdate() ||
-        isValidProviderOfferPriceUpdate() ||
         isValidCustomerCloseOffersUpdate(resource.data.jobId) ||
         get(/databases/$(database)/documents/jobs/$(resource.data.jobId)).data.customerId == request.auth.uid
       );
@@ -959,7 +896,14 @@ service cloud.firestore {
 
     // --- MESSAGES & CHATS ---
     match /messages/{messageId} {
+      // List queries (getChatMessages) filter only on chatId, so the rule
+      // must be provable from that field alone — senderId/receiverId aren't
+      // part of the query's where() clause and Firestore rejects the whole
+      // query if the rule can't be proven from its filters. chatId is always
+      // "<sortedUid1>_<sortedUid2>" (see MessageModel.generateChatId), so
+      // splitting it recovers both participants without a schema change.
       allow read: if isSignedIn() && (
+        request.auth.uid in resource.data.chatId.split('_') ||
         resource.data.senderId == request.auth.uid ||
         resource.data.receiverId == request.auth.uid
       );
@@ -977,6 +921,21 @@ service cloud.firestore {
 
     match /chats/{chatId} {
       allow read: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow write: if false;
+    }
+
+    match /cleanzaRehberConversations/{conversationId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /providerRehberConversations/{conversationId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /crmRehberConversations/{conversationId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
       allow write: if false;
     }
 
@@ -1006,9 +965,46 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Registration phone OTP (Netgsm) — pre-auth, server-only writes.
+    // phoneOtpChallenges holds a hashed code + attempt count: never
+    // client-readable. phoneOtpVerified holds only a phone + timestamps
+    // (no secret) and is read during client-driven signUp to confirm the
+    // phone was actually verified — since only verifyPhoneOtp (Admin SDK)
+    // can create it, a client can read but never forge one.
+    match /phoneOtpChallenges/{phone} {
+      allow read, write: if false;
+    }
+    match /phoneOtpVerified/{phone} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     match /customer_price_estimates/{userId}/estimates/{estimateId} {
       allow read: if isSignedIn() && request.auth.uid == userId;
       allow write: if false;
+    }
+
+    match /customer_price_research/{requestId} {
+      allow read: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid
+        || isApprovedProviderUser()
+      );
+      allow write: if false;
+
+      match /indications/{indicationId} {
+        allow read: if isSignedIn() && (
+          get(/databases/$(database)/documents/customer_price_research/$(requestId)).data.customerId == request.auth.uid
+          || resource.data.providerId == request.auth.uid
+          || isApprovedProviderUser()
+        );
+        allow write: if false;
+      }
+
+      match /private/{docId} {
+        allow read: if isSignedIn()
+          && get(/databases/$(database)/documents/customer_price_research/$(requestId)).data.customerId == request.auth.uid;
+        allow write: if false;
+      }
     }
 
     match /customer_saved_addresses/{userId}/addresses/{addressId} {
@@ -1120,6 +1116,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /withdrawal_requests/{requestId} {
+      // Low-sensitivity provider-facing status list (amount/status/dates
+      // only — no bank/IBAN/transaction detail, unlike payments/
+      // providerFinancePrivate above). Created only by
+      // createProviderWithdrawalRequest (admin SDK, bypasses rules);
+      // approval/rejection is admin-only server-side. Client never writes.
+      allow read: if isOwner(resource.data.providerId) || isActiveAdmin();
+      allow create, update, delete: if false;
+    }
+
     match /privateCounters/{counterId} {
       allow read, write: if false;
     }
@@ -1207,6 +1213,15 @@ service cloud.firestore {
     match /crm_case_activities/{activityId} {
       allow read: if isActiveStaff() && staffHasPermission('cases.read');
       allow create, update, delete: if false;
+    }
+
+    match /customer_support_cases/{supportCaseId} {
+      allow read: if isSignedIn() && resource.data.customerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /customer_support_email_outbox/{outboxId} {
+      allow read, write: if false;
     }
 
     match /crm_tasks/{taskId} {
@@ -1544,6 +1559,15 @@ service cloud.firestore {
     // --- JOB TASK LOGS (read-only for staff) ---
     match /job_task_logs/{logId} {
       allow read: if isActiveStaff();
+      allow create, update, delete: if false;
+    }
+
+    match /providerNoShowReports/{reportId} {
+      allow read: if isSignedIn() && (
+        isActiveStaff()
+        || resource.data.providerId == request.auth.uid
+        || resource.data.customerId == request.auth.uid
+      );
       allow create, update, delete: if false;
     }
 
@@ -1965,6 +1989,33 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    match /reviews/{reviewId} {
+      // Müşteri değerlendirmeleri usta profilinde herkese (giriş yapmış
+      // kullanıcıya) açık gösterilir — bkz. pro_profile_screen.dart,
+      // provider_reviews_screen.dart. Yazma yalnızca sunucu tarafı
+      // submitJobReview callable'ı (Admin SDK, kuralları atlar) üzerinden —
+      // client'ın doğrudan yorum oluşturması/değiştirmesi/silmesi yasak,
+      // aksi halde sahte/iş bağlamı doğrulanmamış yorum yazılabilir.
+      allow read: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /portfolios/{itemId} {
+      // Usta kendi portfolyo (öncesi/sonrası iş) öğelerini yönetir; müşteri
+      // profil ekranında salt-okunur görür — bkz. provider_portfolio_screen.dart
+      // (yönetim), pro_profile_screen.dart (müşteri görünümü).
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.providerId == request.auth.uid
+        && request.resource.data.imageUrl is string
+        && request.resource.data.imageUrl.size() > 0
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0;
+      allow update: if false;
+      allow delete: if isSignedIn()
+        && resource.data.providerId == request.auth.uid;
+    }
+
     match /pestApplicationReports/{reportId} {
       allow read: if isSignedIn() && (
         isAdmin()
@@ -2048,6 +2099,10 @@ service cloud.firestore {
         || isActiveStaff()
         || resource.data.requestedBy == request.auth.uid
         || (
+          exists(/databases/$(database)/documents/jobs/$(resource.data.jobId))
+          && get(/databases/$(database)/documents/jobs/$(resource.data.jobId)).data.acceptedProviderId == request.auth.uid
+        )
+        || (
           resource.data.isTestData == true
           && isSuperTestUser()
           && resource.data.testRunId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.activeSuperTestRunId
@@ -2108,6 +2163,39 @@ service cloud.firestore {
     }
     match /abuse_audit_events/{docId} {
       allow read, write: if false;
+    }
+
+    // Legal contract engine — party read via client SDK; writes server-only (Functions).
+    match /legalAcceptances/{acceptanceId} {
+      allow read: if isLegalAcceptanceOwner(resource.data);
+      allow create, update, delete: if false;
+    }
+
+    match /legalDocumentInstances/{instanceId} {
+      allow read: if isLegalDocumentParty(resource.data)
+        || (isActiveStaff() && staffHasPermission('jobs.read'));
+      allow create, update, delete: if false;
+    }
+
+    // Legal release pack — append-only via Cloud Functions.
+    match /legalReleaseAcceptances/{acceptanceId} {
+      allow read: if isSignedIn()
+        && resource.data.userId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /cancellationCaymaRequests/{requestId} {
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid
+        || isAdmin()
+        || isActiveStaff()
+      );
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().hasAll([
+          'jobId', 'userId', 'requestType', 'reason', 'status', 'channel'
+        ]);
+      allow update, delete: if false;
     }
   }
 }

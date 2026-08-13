@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -88,12 +89,34 @@ class _CrmJobDetailAdminPanelState extends ConsumerState<CrmJobDetailAdminPanel>
             _btn('Usta kilidini kaldır', () => _releaseLock()),
             _btn('İşi sorunluya al', () => _setStatus(JobStatusValue.disputed)),
             _btn('İşi iptal et', () => _setStatus(JobStatusValue.cancelled)),
-            _btn('İşi kapat', () => _setStatus(JobStatusValue.completed)),
             _btn('Hakedişi hazır işaretle', () => _setPayout('payout_ready')),
             _btn('Hakedişi ödendi işaretle', () => _setPayout('payout_paid')),
             _btn('Hakedişi bloke et', () => _setPayout('payout_blocked')),
           ],
         ),
+        if (_forceClosureEligible() &&
+            CrmPermissionGuard.canForceCloseJobs(widget.staff)) ...[
+          const SizedBox(height: 20),
+          const Divider(color: AppTheme.secondaryGrey),
+          const SizedBox(height: 8),
+          const Text(
+            'Zorunlu kapanış (OTP baypas)',
+            style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Müşteri OTP vermeyi reddediyor/erişilemez durumdaysa kullanın. '
+            'Kanıt tamamlanmamışsa veya açık güvenlik olayı varsa reddedilir. '
+            'Açık düzeltme talepleri otomatik kapatılır.',
+            style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: _busy ? null : _forceCompleteJob,
+            style: OutlinedButton.styleFrom(foregroundColor: Colors.orangeAccent),
+            child: const Text('Zorunlu Kapat (Admin)', style: TextStyle(fontSize: 11)),
+          ),
+        ],
         if (_busy)
           const Padding(
             padding: EdgeInsets.only(top: 16),
@@ -101,6 +124,73 @@ class _CrmJobDetailAdminPanelState extends ConsumerState<CrmJobDetailAdminPanel>
           ),
       ],
     );
+  }
+
+  bool _forceClosureEligible() {
+    const eligible = {
+      JobStatusValue.workCompleted,
+      'work_completed_waiting_otp',
+      'correction_required',
+      'correction_resubmitted',
+      JobStatusValue.otpPending,
+    };
+    return eligible.contains(widget.job.firestoreStatus);
+  }
+
+  Future<void> _forceCompleteJob() async {
+    final reason = await _confirm(
+      'Zorunlu Kapat (Admin) — OTP baypas edilecek',
+    );
+    if (reason == null) return;
+    if (reason.length < 10) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gerekçe en az 10 karakter olmalı.')),
+        );
+      }
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final result = await ref.read(crmAdminServiceProvider).adminForceCompleteJob(
+            jobId: widget.job.id,
+            reason: reason,
+          );
+      widget.onChanged();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'İş zorunlu kapatıldı (kapanan düzeltme: ${result['correctionsClosed'] ?? 0}).',
+            ),
+          ),
+        );
+      }
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_forceCloseErrorMessage(e))),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('İşlem tamamlanamadı.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _forceCloseErrorMessage(FirebaseFunctionsException e) {
+    final code = (e.details is Map) ? (e.details as Map)['code'] as String? : null;
+    return switch (code) {
+      'EVIDENCE_INCOMPLETE' => 'Kanıt tamamlanmadan zorunlu kapanış yapılamaz.',
+      'BLOCKING_INCIDENT' => 'Açık güvenlik olayı varken zorunlu kapanış yapılamaz.',
+      'DUPLICATE_FINAL_DELIVERY' => 'Bu iş için teslim kaydı zaten oluşturuldu.',
+      _ => e.message ?? 'İşlem reddedildi.',
+    };
   }
 
   Widget _btn(String label, Future<void> Function() action) {

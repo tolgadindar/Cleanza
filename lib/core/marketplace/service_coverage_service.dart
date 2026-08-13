@@ -6,6 +6,7 @@ import '../../models/job_card.dart';
 import '../../models/user_model.dart';
 import 'provider_job_matcher.dart';
 import 'provider_permission_resolver.dart';
+import 'service_availability_response.dart';
 
 enum ServiceAvailabilityReasonCode {
   available,
@@ -13,6 +14,9 @@ enum ServiceAvailabilityReasonCode {
   noDiscoveryProvider,
   missingLocation,
   missingCategory,
+  marketClosed,
+  /// Callable transport, App Check, or malformed response — not a coverage decision.
+  callableUnavailable,
 }
 
 class ServiceAvailabilityResult {
@@ -108,7 +112,9 @@ class ServiceAvailabilityService {
       serviceName: serviceName,
       requiresDiscovery: requiresDiscovery,
     );
-    if (serverResult != null) return serverResult;
+    if (serverResult != null) {
+      return serverResult;
+    }
 
     if (requiresDiscovery) {
       return _checkDiscoveryProviderAvailability(
@@ -244,14 +250,17 @@ class ServiceAvailabilityService {
     }
 
     if (matching.isEmpty) {
-      debugPrint('DISCOVERY_PROVIDER_MATCH_EMPTY city=$city district=$district');
       debugPrint(
-        'CUSTOMER_CATEGORY_BLOCKED_NO_DISCOVERY_PROVIDER category=$categoryName city=$city',
+        'DISCOVERY_PROVIDER_MATCH_EMPTY city=$city district=$district',
       );
-      return ServiceAvailabilityResult(
-        available: false,
-        reasonCode: ServiceAvailabilityReasonCode.noDiscoveryProvider,
-        message: ServiceAvailabilityResult.discoveryUnavailableMessage,
+      debugPrint(
+        'CUSTOMER_CATEGORY_DISCOVERY_PENDING_ASSIGNMENT category=$categoryName city=$city',
+      );
+      return const ServiceAvailabilityResult(
+        available: true,
+        reasonCode: ServiceAvailabilityReasonCode.available,
+        matchedProviderCount: 0,
+        matchedDiscoveryProviderCount: 0,
         requiresDiscovery: true,
       );
     }
@@ -292,45 +301,40 @@ class ServiceAvailabilityService {
         if (serviceName != null && serviceName.isNotEmpty) 'serviceName': serviceName,
         'requiresDiscovery': requiresDiscovery,
       });
-      final data = Map<String, dynamic>.from(response.data);
-      final reasonCode = _parseReasonCode(data['reasonCode'] as String?);
+      final rawData = response.data;
+      if (rawData is! Map) {
+        debugPrint(
+          'CUSTOMER_AVAILABILITY_CALLABLE_FAILED invalid_response_type=${rawData.runtimeType}',
+        );
+        return ServiceAvailabilityResponse.callableFailed(
+          requiresDiscoveryHint: requiresDiscovery,
+          debugIssue: 'invalid_response_type',
+        ).result;
+      }
+      final parsed = ServiceAvailabilityResponse.fromCallableMap(
+        Map<String, dynamic>.from(rawData),
+        requiresDiscoveryHint: requiresDiscovery,
+      );
       debugPrint(
-        'CUSTOMER_AVAILABILITY_CALLABLE_RESULT available=${data['available']} '
-        'reason=$reasonCode matched=${data['matchedProviderCount']}',
+        'CUSTOMER_AVAILABILITY_CALLABLE_RESULT available=${parsed.result.available} '
+        'reason=${parsed.result.reasonCode} matched=${parsed.result.matchedProviderCount} '
+        'parseOk=${parsed.parseOk}',
       );
-      return ServiceAvailabilityResult(
-        available: data['available'] == true,
-        reasonCode: reasonCode,
-        message: data['message'] as String?,
-        matchedProviderCount: (data['matchedProviderCount'] as num?)?.toInt() ?? 0,
-        matchedDiscoveryProviderCount:
-            (data['matchedDiscoveryProviderCount'] as num?)?.toInt() ?? 0,
-        requiresDiscovery: data['requiresDiscovery'] == true,
-      );
+      return parsed.result;
     } on FirebaseFunctionsException catch (e) {
       debugPrint(
         'CUSTOMER_AVAILABILITY_CALLABLE_FAILED code=${e.code} message=${e.message}',
       );
-      return null;
+      return ServiceAvailabilityResponse.callableFailed(
+        requiresDiscoveryHint: requiresDiscovery,
+        debugIssue: 'functions_${e.code}',
+      ).result;
     } catch (e) {
       debugPrint('CUSTOMER_AVAILABILITY_CALLABLE_FAILED error=$e');
-      return null;
-    }
-  }
-
-  ServiceAvailabilityReasonCode _parseReasonCode(String? raw) {
-    switch (raw) {
-      case 'no_provider':
-        return ServiceAvailabilityReasonCode.noProvider;
-      case 'no_discovery_provider':
-        return ServiceAvailabilityReasonCode.noDiscoveryProvider;
-      case 'missing_location':
-        return ServiceAvailabilityReasonCode.missingLocation;
-      case 'missing_category':
-        return ServiceAvailabilityReasonCode.missingCategory;
-      case 'available':
-      default:
-        return ServiceAvailabilityReasonCode.available;
+      return ServiceAvailabilityResponse.callableFailed(
+        requiresDiscoveryHint: requiresDiscovery,
+        debugIssue: 'unexpected_${e.runtimeType}',
+      ).result;
     }
   }
 

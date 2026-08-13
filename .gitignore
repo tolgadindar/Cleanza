@@ -60,6 +60,13 @@ tool/phase03_e2e/playwright-report/
 .env
 .env.*
 !.env.example
+.tool-results/release-role-audit/TEST_ACCOUNT_CREDENTIALS.local.txt
+.tool-results/manual-flow-testing/TEST_ACCOUNTS.local.txt
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+
+# Accidental full Chrome user-data-dir capture (contains real cookies/login data)
+.tool-results/provider-corporate-presentation/.chrome-capture-profile/
 
 # Build outputs
 dist/

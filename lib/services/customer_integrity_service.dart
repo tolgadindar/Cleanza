@@ -3,7 +3,8 @@ import 'package:cloud_functions/cloud_functions.dart';
 /// Phase 20 P1 — Customer integrity callables (estimates, addresses, messaging, search).
 class CustomerIntegrityService {
   CustomerIntegrityService({FirebaseFunctions? functions})
-    : _functions = functions ?? FirebaseFunctions.instance;
+    : _functions =
+          functions ?? FirebaseFunctions.instanceFor(region: 'us-central1');
 
   final FirebaseFunctions _functions;
 

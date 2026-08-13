@@ -159,14 +159,24 @@ function moderatePlatformText(message) {
 }
 function classifyCustomerIntent(description) {
     const d = description.toLocaleLowerCase('tr-TR');
-    if (/elektrik|priz|sigorta|aydınlatma|aydinlatma/.test(d)) {
-        return { intent: 'service_request', category: 'Elektrik', subcategory: 'genel', confidence: 0.82 };
-    }
-    if (/temizlik|temizle|ev temiz/.test(d)) {
-        return { intent: 'service_request', category: 'Temizlik', subcategory: 'ev', confidence: 0.8 };
-    }
-    if (/boya|badana/.test(d)) {
-        return { intent: 'service_request', category: 'Boya Badana', subcategory: 'genel', confidence: 0.78 };
+    const rules = [
+        { category: 'Su Tesisatı', subcategory: 'plumbing', confidence: 0.88, pattern: /musluk|tesisat|su kaç|kaçırıyor|tıkanık|gider|klozet|rezervuar|petek|boru|sızıntı/i },
+        { category: 'Boya/Badana', subcategory: 'genel', confidence: 0.85, pattern: /boya|badana|duvar boya|tavan boya|astar/i },
+        { category: 'İlaçlama / Haşere', subcategory: 'pest', confidence: 0.9, pattern: /hamam\s*böceği|hamamböceği|karınca|\bfare\b|kemirgen|tahtakurusu|pire|kene|sivrisinek|sinek|güve|\beşek\s*arısı\b|\barı\b|haşere|ilaçlama|böcek|dezenfeksiyon/i },
+        { category: 'Elektrik', subcategory: 'genel', confidence: 0.86, pattern: /elektrik|priz|sigorta|aydınlatma|ampul|kablo|kısa devre/i },
+        { category: 'Kombi ve Klima', subcategory: 'hvac', confidence: 0.84, pattern: /klima|kombi|petek temiz|kalorifer|havalandırma|gaz kaç|soğutma|ısıtma/i },
+        { category: 'Beyaz Eşya', subcategory: 'appliance', confidence: 0.83, pattern: /beyaz eşya|bulaşık mak|çamaşır mak|buzdolabı|fırın|kurutma|ankastre/i },
+        { category: 'Montaj', subcategory: 'install', confidence: 0.8, pattern: /montaj|asma|duvar montaj|tv montaj|dolap montaj|raf montaj/i },
+        { category: 'Tadilat', subcategory: 'renovation', confidence: 0.82, pattern: /tadilat|yenileme|mutfak revizyon|banyo revizyon|alçı|sıva|fayans|seramik/i },
+        { category: 'Peyzaj', subcategory: 'landscape', confidence: 0.8, pattern: /peyzaj|bahçe|çim|ağaç|budama|sulama|çit|havuz temiz/i },
+        { category: 'Kapı/Pencere', subcategory: 'door_window', confidence: 0.79, pattern: /kapı|pencere|cam değ|kilit|sineklik|panjur|jaluzi/i },
+        { category: 'Periyodik Bakım', subcategory: 'periodic', confidence: 0.78, pattern: /periyodik|bakım plan|sözleşmeli bakım|düzenli bakım|yıllık bakım/i },
+        { category: 'Temizlik', subcategory: 'ev', confidence: 0.77, pattern: /temizli|temizlik|temizle|halı yıka|koltuk yıka|cam temiz|detaylı temiz/i },
+    ];
+    for (const rule of rules) {
+        if (rule.pattern.test(d)) {
+            return { intent: 'service_request', category: rule.category, subcategory: rule.subcategory, confidence: rule.confidence };
+        }
     }
     if (/garanti|şikayet|sikayet|sorun/.test(d)) {
         return { intent: 'post_job_claim', category: '', subcategory: '', confidence: 0.7 };

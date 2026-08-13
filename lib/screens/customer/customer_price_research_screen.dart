@@ -4,6 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../../features/job_create/job_intake_wizard_screen.dart';
 import '../../services/customer_integrity_service.dart';
 import '../../services/pricing_service.dart';
+import '../../widgets/guide/category_picker_sheet.dart';
 import 'customer_price_estimates_history_screen.dart';
 
 /// Phase 20 P1 — Price-research-only flow (no automatic job creation).
@@ -189,14 +190,17 @@ class _CustomerPriceResearchScreenState
       ),
     );
     if (confirmed != true || !mounted) return;
+    final category = _categoryCtrl.text.trim();
+    if (category.isEmpty) {
+      final picked = await CategoryPickerSheet.show(context);
+      if (!mounted || picked == null) return;
+      _categoryCtrl.text = picked;
+    }
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => JobIntakeWizardScreen(
-          categoryName: _categoryCtrl.text.trim().isNotEmpty
-              ? _categoryCtrl.text.trim()
-              : 'Temizlik',
-        ),
+        builder: (_) =>
+            JobIntakeWizardScreen(categoryName: _categoryCtrl.text.trim()),
       ),
     );
   }

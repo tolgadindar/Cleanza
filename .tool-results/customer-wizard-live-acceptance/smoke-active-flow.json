@@ -1,0 +1,34 @@
+{
+  "rateAudit": {
+    "recordPath": "abuse_rate_limits/createCustomerJobRequest:VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "environment": "sandbox",
+    "uid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "action": "cli_deleted_sandbox_rate_limit_doc",
+    "productionImpact": "NONE",
+    "at": "2026-07-29T14:25:03.542Z"
+  },
+  "smoke": {
+    "jobId": "Ft4Sz90nyGKm8swDhQud",
+    "created": {
+      "success": true,
+      "jobId": "Ft4Sz90nyGKm8swDhQud",
+      "status": "open",
+      "offerStatus": "waiting_offers",
+      "requiresDiscovery": false,
+      "needsPhoneVerification": false,
+      "matchedProviderCount": 0,
+      "reasonCode": "available",
+      "projectClassification": "standard_service",
+      "projectDeskReview": false
+    },
+    "hasActiveCustomerFlow": true,
+    "activeCustomerJobId": "Ft4Sz90nyGKm8swDhQud",
+    "activeCustomerFlowType": "normal_job",
+    "jobCategoryId": "temizlik",
+    "jobStatus": "open",
+    "isTestData": true,
+    "testRunId": "uJsGlQ0dYhyvt642FkNI",
+    "pass": true
+  },
+  "at": "2026-07-29T14:25:18.131Z"
+}

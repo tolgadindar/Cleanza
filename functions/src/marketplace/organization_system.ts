@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 
 import {
+  adminAuth,
   adminFieldValue,
   adminFirestore,
 } from '../test_accounts/admin_sdk';
@@ -323,6 +324,120 @@ export const createOrganization = onCall(async (request) => {
     serviceLocationId: locationRef.id,
     membershipId: memberRef.id,
   };
+});
+
+const INVITABLE_ROLES = new Set<string>([
+  ORG_ROLES.admin,
+  ORG_ROLES.requester,
+  ORG_ROLES.approver,
+  ORG_ROLES.finance,
+  ORG_ROLES.viewer,
+]);
+
+/**
+ * P1: real corporate team onboarding — until now the only way to become an
+ * organization member was to be the user who called createOrganization (the
+ * owner). Lets an existing owner/admin add another EXISTING Cleanza user
+ * (looked up by their real Firebase Auth email) to the org with a role.
+ * Does not create new accounts — the invited person must already have signed
+ * up, matching how createOrganization only ever operates on the caller's own
+ * real uid.
+ */
+export const inviteOrganizationMember = onCall(async (request) => {
+  const uid = await assertAuthed(request);
+  const organizationId = String(request.data?.organizationId ?? '').trim();
+  if (!organizationId) {
+    throw new HttpsError('invalid-argument', 'organizationId gerekli');
+  }
+  const targetEmail = String(request.data?.email ?? '').trim().toLowerCase();
+  if (!targetEmail || !targetEmail.includes('@')) {
+    throw new HttpsError('invalid-argument', 'Geçerli bir e-posta adresi gerekli');
+  }
+  const role = String(request.data?.role ?? '').trim();
+  if (!INVITABLE_ROLES.has(role)) {
+    throw new HttpsError(
+      'invalid-argument',
+      'Geçersiz rol. Geçerli roller: admin, requester, approver, finance, viewer',
+    );
+  }
+
+  const inviterSnap = await db()
+    .collection('organizationMembers')
+    .doc(`${uid}_${organizationId}`)
+    .get();
+  if (!inviterSnap.exists || String(inviterSnap.data()?.status ?? '') !== 'active') {
+    throw new HttpsError('permission-denied', 'Bu kurumun üyesi değilsiniz');
+  }
+  const inviterPermissions = permissionsForRole(
+    String(inviterSnap.data()?.role ?? ORG_ROLES.viewer),
+  );
+  if (inviterPermissions.canManageMembers !== true) {
+    throw new HttpsError('permission-denied', 'Üye ekleme yetkiniz yok');
+  }
+
+  let targetUid: string;
+  let targetDisplayName: string | null;
+  try {
+    const targetUser = await adminAuth().getUserByEmail(targetEmail);
+    targetUid = targetUser.uid;
+    targetDisplayName = targetUser.displayName ?? null;
+  } catch {
+    throw new HttpsError(
+      'not-found',
+      'Bu e-posta ile kayıtlı bir Cleanza hesabı bulunamadı. Kullanıcı önce uygulamaya kayıt olmalı.',
+    );
+  }
+  if (targetUid === uid) {
+    throw new HttpsError('failed-precondition', 'Kendinizi davet edemezsiniz');
+  }
+
+  const memberRef = db()
+    .collection('organizationMembers')
+    .doc(`${targetUid}_${organizationId}`);
+  const existing = await memberRef.get();
+  if (existing.exists && String(existing.data()?.status ?? '') === 'active') {
+    return {
+      ok: true,
+      membershipId: memberRef.id,
+      role: String(existing.data()?.role ?? role),
+      alreadyMember: true,
+    };
+  }
+
+  const orgSnap = await db().collection('organizations').doc(organizationId).get();
+  if (!orgSnap.exists) throw new HttpsError('not-found', 'Kurum bulunamadı');
+  const org = (orgSnap.data() || {}) as Record<string, unknown>;
+
+  const now = adminFieldValue().serverTimestamp();
+  await memberRef.set({
+    membershipId: memberRef.id,
+    organizationId,
+    orgId: organizationId,
+    userId: targetUid,
+    role,
+    status: 'active',
+    organizationName: org.displayName ?? null,
+    orgName: org.displayName ?? null,
+    displayName: targetDisplayName ?? targetEmail,
+    permissions: permissionsForRole(role),
+    actorKey: actorKeyForRole(role),
+    invitedBy: uid,
+    isTestData: org.isTestData === true,
+    testRunId: org.testRunId ?? null,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  await db().collection('organizationMemberInvites').add({
+    organizationId,
+    invitedBy: uid,
+    targetUid,
+    targetEmail,
+    role,
+    createdAt: now,
+  });
+
+  return { ok: true, membershipId: memberRef.id, role, alreadyMember: false };
 });
 
 /** Test hooks for unit verification without Firebase. */

@@ -1,4 +1,5 @@
 import * as admin from 'firebase-admin';
+import { defaultPermissionsForRoleTemplate } from '../admin/staff_permissions';
 import { SIMPLE_TEST_EMAILS } from './panel_admin_auth';
 import {
   adminAuth,
@@ -7,6 +8,11 @@ import {
   adminTimestamp,
   ensureAdminApp,
 } from './admin_sdk';
+import {
+  buildManualFlowAccountSpecs,
+  MANUAL_FLOW_ORG_ID,
+  MANUAL_FLOW_TEST_RUN_ID,
+} from './manual_flow_account_specs';
 
 const TEST_PASSWORD = 'CleanzaTest123!';
 export const CREATED_FOR = 'cleanza_simple_test';
@@ -71,6 +77,8 @@ type AccountSpec = {
   firstName: string;
   lastName: string;
   seedProvider: boolean;
+  seedStaff?: boolean;
+  corporateRole?: string;
   extra: Record<string, unknown>;
 };
 
@@ -198,10 +206,14 @@ const ACCOUNT_SPECS: AccountSpec[] = [
       categories: ['Tadilat'],
       services: ['Tadilat'],
       providerRole: 'discovery',
-      primaryRole: 'provider_discovery',
+      primaryRole: 'discovery_operator',
+      isDiscoveryOperator: true,
+      activeTestPersona: 'discovery_operator',
+      activeWorkspace: 'discovery_operator',
       providerDocuments: APPROVED_PROVIDER_DOCS,
     },
   },
+  ...buildManualFlowAccountSpecs(APPROVED_PROVIDER_FIELDS, APPROVED_PROVIDER_DOCS, serviceAreaPayload),
 ];
 
 export const TEST_ACCOUNT_EMAILS = ACCOUNT_SPECS.map((spec) => spec.email);
@@ -293,6 +305,9 @@ function buildUserDoc(
     phoneVerifiedAt: now,
     isActive: true,
     isTestAccount: true,
+    isTestData: true,
+    testRunId: MANUAL_FLOW_TEST_RUN_ID,
+    environment: 'sandbox',
     createdFor: CREATED_FOR,
     createdAt: existingCreatedAt ?? now,
     updatedAt: FieldValue.serverTimestamp(),
@@ -727,6 +742,32 @@ async function seedAccount(
     }
   }
 
+  if (spec.seedStaff) {
+    try {
+      await seedStaffSandboxDoc(uid, spec, FieldValue);
+      console.log('SIMPLE_TEST_SEED_STAFF_FIXED email=%s uid=%s', spec.email, uid);
+    } catch (error: any) {
+      const reason = `staff dokümanı oluşturulamadı: ${mapFirestoreError(error)}`;
+      console.error('SIMPLE_TEST_SEED_ERROR email=%s stage=staff_write error=%s', spec.email, reason);
+      const verification = buildVerification(
+        spec,
+        { status: 'ok' },
+        { status: 'error', reason },
+        spec.seedProvider ? { status: 'ok' } : { status: 'n/a' },
+        { status: 'missing', reason: 'CRM staff dokümanı eksik' },
+      );
+      return toPublicResult({
+        key: spec.key,
+        email: spec.email,
+        uid,
+        authAction,
+        userAction,
+        providerAction,
+        verification,
+      });
+    }
+  }
+
   const userSnap = await userRef.get();
   const providerSnap = spec.seedProvider ? await db.collection('providers').doc(uid).get() : null;
   const authStatus: StatusWithReason = { status: 'ok' };
@@ -811,6 +852,106 @@ export async function verifyCleanzaTestAccounts(): Promise<SeedAccountResult[]> 
   return results;
 }
 
+async function seedStaffSandboxDoc(
+  uid: string,
+  spec: AccountSpec,
+  FieldValue: typeof admin.firestore.FieldValue,
+): Promise<void> {
+  const permissions = defaultPermissionsForRoleTemplate('super_admin');
+  await adminFirestore().collection('staff').doc(uid).set(
+    {
+      staffId: uid,
+      email: spec.email,
+      corporateEmail: spec.email,
+      displayName: spec.displayName,
+      firstName: spec.firstName,
+      lastName: spec.lastName,
+      role: 'super_admin',
+      roleTemplate: 'super_admin',
+      employmentStatus: 'active',
+      status: 'active',
+      isActive: true,
+      active: true,
+      canAccessCrm: true,
+      isProtectedSuperAdmin: false,
+      permissions,
+      permissionsVersion: 1,
+      sessionVersion: 1,
+      environment: 'sandbox',
+      isTestData: true,
+      testRunId: MANUAL_FLOW_TEST_RUN_ID,
+      createdFor: CREATED_FOR,
+      createdBy: 'seedSimpleTestAccounts',
+      updatedAt: FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
+    },
+    { merge: true },
+  );
+}
+
+async function seedManualFlowCorporateOrg(
+  members: Array<{ uid: string; email: string; corporateRole: string }>,
+  FieldValue: typeof admin.firestore.FieldValue,
+  Timestamp: typeof admin.firestore.Timestamp,
+): Promise<void> {
+  if (members.length === 0) return;
+  const db = adminFirestore();
+  const orgRef = db.collection('organizations').doc(MANUAL_FLOW_ORG_ID);
+  const existing = await orgRef.get();
+  const now = FieldValue.serverTimestamp();
+  const owner = members.find((m) => m.corporateRole === 'owner') ?? members[0];
+  const displayName = 'Manual Flow Test Kurumu';
+
+  await orgRef.set(
+    {
+      organizationId: MANUAL_FLOW_ORG_ID,
+      displayName,
+      name: displayName,
+      legalName: displayName,
+      organizationType: 'company',
+      ownerUserId: owner.uid,
+      ownerId: owner.uid,
+      status: 'active',
+      memberIds: members.map((m) => m.uid),
+      isTestData: true,
+      testOnly: true,
+      createdFor: CREATED_FOR,
+      testRunId: MANUAL_FLOW_TEST_RUN_ID,
+      updatedAt: now,
+      ...(existing.exists ? {} : { createdAt: now }),
+    },
+    { merge: true },
+  );
+
+  const roleMap: Record<string, string> = {
+    owner: 'organization_owner',
+    request_creator: 'request_creator',
+    approver: 'approver',
+    finance_viewer: 'finance_viewer',
+  };
+
+  for (const member of members) {
+    const memberRef = db.collection('organizationMembers').doc(`${member.uid}_${MANUAL_FLOW_ORG_ID}`);
+    await memberRef.set(
+      {
+        membershipId: memberRef.id,
+        organizationId: MANUAL_FLOW_ORG_ID,
+        orgId: MANUAL_FLOW_ORG_ID,
+        userId: member.uid,
+        role: roleMap[member.corporateRole] ?? member.corporateRole,
+        status: 'active',
+        organizationName: displayName,
+        isTestData: true,
+        testRunId: MANUAL_FLOW_TEST_RUN_ID,
+        createdFor: CREATED_FOR,
+        updatedAt: now,
+        createdAt: Timestamp.now(),
+      },
+      { merge: true },
+    );
+  }
+}
+
 export async function seedCleanzaTestAccounts(): Promise<SeedAccountResult[]> {
   ensureAdminApp();
   console.log('SIMPLE_TEST_SEED_USING_ADMIN_SDK project=%s', ensureAdminApp().options.projectId);
@@ -848,6 +989,24 @@ export async function seedCleanzaTestAccounts(): Promise<SeedAccountResult[]> {
         }),
       );
     }
+  }
+
+  const corporateMembers = ACCOUNT_SPECS
+    .filter((spec) => spec.corporateRole)
+    .map((spec) => {
+      const result = results.find((r) => r.email === spec.email);
+      if (!result?.uid || !spec.corporateRole) return null;
+      return { uid: result.uid, email: spec.email, corporateRole: spec.corporateRole };
+    })
+    .filter((entry): entry is { uid: string; email: string; corporateRole: string } => entry != null);
+
+  try {
+    await seedManualFlowCorporateOrg(corporateMembers, FieldValue, Timestamp);
+  } catch (error: any) {
+    console.error(
+      'SIMPLE_TEST_SEED_ERROR stage=corporate_org error=%s',
+      error?.message ?? String(error),
+    );
   }
 
   console.log('SIMPLE_TEST_SEED_COMPLETE count=%d', results.length);

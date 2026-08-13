@@ -1,0 +1,212 @@
+{
+  "startedAt": "2026-07-26T08:06:07.447Z",
+  "steps": [
+    {
+      "at": "2026-07-26T08:06:07.449Z",
+      "step": "app_check"
+    },
+    {
+      "at": "2026-07-26T08:06:08.302Z",
+      "step": "auth"
+    },
+    {
+      "at": "2026-07-26T08:06:08.858Z",
+      "step": "submerchant_meta"
+    },
+    {
+      "at": "2026-07-26T08:06:12.045Z",
+      "step": "market_location"
+    },
+    {
+      "at": "2026-07-26T08:06:13.956Z",
+      "step": "create_job"
+    },
+    {
+      "at": "2026-07-26T08:06:16.756Z",
+      "step": "create_offer"
+    },
+    {
+      "at": "2026-07-26T08:06:17.054Z",
+      "step": "legal_offer_accept"
+    },
+    {
+      "at": "2026-07-26T08:06:21.286Z",
+      "step": "accept_offer"
+    },
+    {
+      "at": "2026-07-26T08:06:24.160Z",
+      "step": "legal_payment_initiate"
+    },
+    {
+      "at": "2026-07-26T08:06:30.262Z",
+      "step": "patch_customer_checkout_profile"
+    },
+    {
+      "at": "2026-07-26T08:06:30.684Z",
+      "step": "checkout_callable"
+    },
+    {
+      "at": "2026-07-26T08:06:35.901Z",
+      "step": "ui_sandbox_payment"
+    },
+    {
+      "at": "2026-07-26T08:07:16.881Z",
+      "step": "poll_payment_status"
+    },
+    {
+      "at": "2026-07-26T08:07:17.320Z",
+      "step": "verify_payment_job_linkage"
+    },
+    {
+      "at": "2026-07-26T08:07:17.990Z",
+      "step": "status_retrieve_idempotent"
+    },
+    {
+      "at": "2026-07-26T08:07:18.598Z",
+      "step": "callback_replay"
+    },
+    {
+      "at": "2026-07-26T08:07:20.828Z",
+      "step": "early_release_blocked"
+    },
+    {
+      "at": "2026-07-26T08:07:22.529Z",
+      "step": "provider_workflow_to_otp"
+    },
+    {
+      "at": "2026-07-26T08:07:31.811Z",
+      "step": "otp_closure"
+    },
+    {
+      "at": "2026-07-26T08:07:43.647Z",
+      "step": "provider_release_callable"
+    },
+    {
+      "at": "2026-07-26T08:07:47.655Z",
+      "step": "duplicate_release_idempotent"
+    },
+    {
+      "at": "2026-07-26T08:07:48.471Z",
+      "step": "failed_payment_fixture"
+    },
+    {
+      "at": "2026-07-26T08:09:09.955Z",
+      "step": "cancel_fixture"
+    }
+  ],
+  "pass": true,
+  "stopReason": null,
+  "appCheck": {
+    "source": "chrome_debug_token"
+  },
+  "submerchant": {
+    "verdict": "SANDBOX_SUBMERCHANT_READY",
+    "hasSubMerchantKey": true,
+    "environment": "sandbox",
+    "status": "active"
+  },
+  "marketLocation": {
+    "configured": true,
+    "preExisting": true,
+    "checkoutAllowed": true
+  },
+  "fixture": {
+    "jobId": "dbv9…NYLv",
+    "offerId": "BIbF…Odau",
+    "testRunId": "dEPG…X9t5",
+    "paymentIntentId": "iyz_…Odau",
+    "providerUid": "VjOa…ZIG2"
+  },
+  "checkout": {
+    "paymentIntentId": "iyz_…Odau",
+    "state": "awaiting_customer_payment",
+    "idempotent": false
+  },
+  "duplicateChargePrevention": {
+    "sameIntent": true,
+    "idempotent": true
+  },
+  "checkoutAutomation": {
+    "submitted": true,
+    "mode": "success"
+  },
+  "linkage": {
+    "jobPaymentProvider": "iyzico",
+    "jobPaymentIntentId": "iyz_…Odau",
+    "jobPaymentState": "paid_held",
+    "jobOfferId": "BIbF…Odau",
+    "jobProviderId": "VjOa…ZIG2",
+    "paymentJobId": "dbv9…NYLv",
+    "paymentOfferId": "BIbF…Odau",
+    "paymentProviderId": "VjOa…ZIG2",
+    "paymentState": "paid_held",
+    "callableState": "paid_held"
+  },
+  "statusPoll": {
+    "state1": "paid_held",
+    "state2": "paid_held",
+    "idempotent": true
+  },
+  "callbackReplay": {
+    "ok": true,
+    "firstStatus": 200,
+    "secondStatus": 200,
+    "replayAudit": true
+  },
+  "earlyReleaseBlocked": true,
+  "earlyReleaseError": "approveIyzicoProviderRelease:400:{\"message\":\"Final teslimat kaydı bulunamadı.\",\"status\":\"FAILED_PRECONDITION\"}",
+  "workflowSteps": [
+    {
+      "step": "on_the_way",
+      "status": "provider_on_the_way",
+      "ok": true
+    },
+    {
+      "step": "arrived",
+      "status": "provider_arrived",
+      "ok": true
+    },
+    {
+      "step": "started",
+      "status": "work_started",
+      "ok": true
+    },
+    {
+      "evidenceStage": "before",
+      "ok": true
+    },
+    {
+      "evidenceStage": "after",
+      "ok": true
+    },
+    {
+      "step": "completed",
+      "status": "work_completed",
+      "ok": true
+    }
+  ],
+  "release": {
+    "first": {
+      "ok": true,
+      "state": "provider_release_approved",
+      "idempotent": false
+    },
+    "paymentState": "provider_release_approved",
+    "jobPaymentState": "provider_release_approved",
+    "second": {
+      "ok": true,
+      "state": "provider_release_approved",
+      "idempotent": true
+    }
+  },
+  "failedPayment": {
+    "state": "awaiting_customer_payment",
+    "blockedPaidHeld": true
+  },
+  "refundCancel": {
+    "cancelPaid": true,
+    "cancelState": "cancelled",
+    "finalPaymentState": "cancelled"
+  },
+  "completedAt": "2026-07-26T08:10:17.466Z"
+}

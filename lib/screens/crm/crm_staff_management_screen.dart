@@ -19,6 +19,10 @@ class CrmStaffManagementScreen extends StatefulWidget {
 class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
   final _service = StaffManagementService();
   final _reasonController = TextEditingController();
+  final _firstNameController = TextEditingController();
+  final _lastNameController = TextEditingController();
+  final _teamIdController = TextEditingController();
+  final _supervisorIdController = TextEditingController();
   bool _loading = true;
   String? _error;
   List<AdminStaffSummary> _items = const [];
@@ -37,6 +41,10 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
   @override
   void dispose() {
     _reasonController.dispose();
+    _firstNameController.dispose();
+    _lastNameController.dispose();
+    _teamIdController.dispose();
+    _supervisorIdController.dispose();
     super.dispose();
   }
 
@@ -77,6 +85,10 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
         _selected = detail;
         _roleTemplate = detail.summary.roleTemplate;
         _permissionToggles = Map<String, bool>.from(detail.permissions);
+        _firstNameController.text = detail.summary.firstName;
+        _lastNameController.text = detail.summary.lastName;
+        _teamIdController.text = detail.summary.teamId ?? '';
+        _supervisorIdController.text = detail.summary.supervisorId ?? '';
         _loading = false;
       });
     } catch (_) {
@@ -140,6 +152,82 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
       if (!mounted) return;
       setState(() => _loading = false);
       _showMessage('Yetkiler güncellenemedi.');
+    }
+  }
+
+  Future<void> _saveProfile() async {
+    final detail = _selected;
+    if (detail == null) return;
+    final reason = _reasonController.text.trim();
+    if (reason.length < 3) {
+      _showMessage('İşlem gerekçesi zorunludur.');
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      await _service.updateProfile(
+        staffId: detail.summary.staffId,
+        reason: reason,
+        firstName: _firstNameController.text.trim(),
+        lastName: _lastNameController.text.trim(),
+        teamId: _teamIdController.text.trim(),
+        supervisorId: _supervisorIdController.text.trim(),
+      );
+      _reasonController.clear();
+      await _load();
+      await _openDetail(detail.summary.staffId);
+      _showMessage('Profil güncellendi.');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _showMessage('Profil güncellenemedi.');
+    }
+  }
+
+  Future<void> _terminateSelected() async {
+    final detail = _selected;
+    if (detail == null) return;
+    final reason = _reasonController.text.trim();
+    if (reason.length < 3) {
+      _showMessage('Sonlandırma gerekçesi zorunludur.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Kalıcı olarak sonlandır'),
+        content: Text(
+          '${detail.summary.displayName} kalıcı olarak sonlandırılacak. '
+          'Bu işlem askıya almanın aksine geri alınamaz. Emin misiniz?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            child: const Text('Sonlandır'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() => _loading = true);
+    try {
+      await _service.terminateStaff(
+        staffId: detail.summary.staffId,
+        reason: reason,
+      );
+      _reasonController.clear();
+      await _load();
+      await _openDetail(detail.summary.staffId);
+      _showMessage('Personel kalıcı olarak sonlandırıldı.');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _showMessage('Sonlandırma başarısız.');
     }
   }
 
@@ -236,6 +324,9 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
 
   bool _canReactivateSelected(AdminStaffDetail detail) =>
       !_detailMutationsLocked && detail.summary.employmentStatus == 'suspended';
+
+  bool _canTerminateSelected(AdminStaffDetail detail) =>
+      !_detailMutationsLocked && detail.summary.employmentStatus != 'terminated';
 
   @override
   Widget build(BuildContext context) {
@@ -374,6 +465,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
     final mutationsLocked = _detailMutationsLocked;
     final canSuspend = _canSuspendSelected(detail);
     final canReactivate = _canReactivateSelected(detail);
+    final canTerminate = _canTerminateSelected(detail);
     return Card(
       color: AppTheme.surfaceOlive,
       child: Padding(
@@ -405,6 +497,60 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
               const Text(
                 'Kendi kaydınızda durum ve yetki değişikliği yapılamaz.',
                 style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _firstNameController,
+                    enabled: !mutationsLocked,
+                    style: const TextStyle(color: AppTheme.textCream),
+                    decoration: const InputDecoration(labelText: 'Ad'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _lastNameController,
+                    enabled: !mutationsLocked,
+                    style: const TextStyle(color: AppTheme.textCream),
+                    decoration: const InputDecoration(labelText: 'Soyad'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _teamIdController,
+                    enabled: !mutationsLocked,
+                    style: const TextStyle(color: AppTheme.textCream),
+                    decoration: const InputDecoration(labelText: 'Takım'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _supervisorIdController,
+                    enabled: !mutationsLocked,
+                    style: const TextStyle(color: AppTheme.textCream),
+                    decoration: const InputDecoration(labelText: 'Süpervizör ID'),
+                  ),
+                ),
+              ],
+            ),
+            if (!mutationsLocked) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton(
+                  onPressed: _loading ? null : _saveProfile,
+                  child: const Text('Profili Kaydet'),
+                ),
               ),
             ],
             const SizedBox(height: 12),
@@ -505,6 +651,19 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
                   OutlinedButton(
                     onPressed: _loading ? null : _revokeSessionsSelected,
                     child: const Text('Oturumları iptal et'),
+                  ),
+                if (canTerminate)
+                  Semantics(
+                    label: 'staff-terminate',
+                    button: true,
+                    child: OutlinedButton(
+                      onPressed: _loading ? null : _terminateSelected,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.redAccent,
+                        side: const BorderSide(color: Colors.redAccent),
+                      ),
+                      child: const Text('Kalıcı Olarak Sonlandır'),
+                    ),
                   ),
               ],
             ),

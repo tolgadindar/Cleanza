@@ -4,8 +4,21 @@ class TrustValidation {
   TrustValidation._();
 
   static const _fakeAddressTokens = {
-    'test', 'deneme', 'asdasd', 'asdf', 'fake', 'xxx', '123', 'qwerty', 'aaaa',
-    'bbbb', 'null', 'undefined', 'sample', 'örnek', 'gereksiz',
+    'test',
+    'deneme',
+    'asdasd',
+    'asdf',
+    'fake',
+    'xxx',
+    '123',
+    'qwerty',
+    'aaaa',
+    'bbbb',
+    'null',
+    'undefined',
+    'sample',
+    'örnek',
+    'gereksiz',
   };
 
   static const _fakeDigitPatterns = [
@@ -84,10 +97,14 @@ class TrustValidation {
     if (a.length < 10) {
       return 'Lütfen açık adres girin.';
     }
-    if (_looksLikePlaceholder(a) || _looksLikePlaceholder(c) || _looksLikePlaceholder(d)) {
+    if (_looksLikePlaceholder(a) ||
+        _looksLikePlaceholder(c) ||
+        _looksLikePlaceholder(d)) {
       return 'Gerçek hizmet adresi zorunludur.';
     }
-    if (neighborhood != null && neighborhood.trim().isNotEmpty && _looksLikePlaceholder(neighborhood)) {
+    if (neighborhood != null &&
+        neighborhood.trim().isNotEmpty &&
+        _looksLikePlaceholder(neighborhood)) {
       return 'Gerçek hizmet adresi zorunludur.';
     }
     return null;
@@ -101,7 +118,8 @@ class TrustValidation {
       if (word.length >= 3 && _fakeAddressTokens.contains(word)) return true;
     }
     if (RegExp(r'^(.)\1{4,}$').hasMatch(lower.replaceAll(' ', ''))) return true;
-    if (RegExp(r'^[0-9\s\.\-]+$').hasMatch(lower) && lower.length < 12) return true;
+    if (RegExp(r'^[0-9\s\.\-]+$').hasMatch(lower) && lower.length < 12)
+      return true;
     return false;
   }
 
@@ -181,6 +199,33 @@ class TrustValidation {
     }
 
     return null;
+  }
+
+  /// Price-research-only validation (approximate location; no full address required).
+  static String? validatePriceResearchPayload({
+    required String? category,
+    required String? serviceType,
+    required String? city,
+    required String? district,
+    String? neighborhood,
+    required String? description,
+  }) {
+    final categoryError = validateJobCategory(category);
+    if (categoryError != null) return categoryError;
+    final serviceTypeError = validateServiceType(serviceType);
+    if (serviceTypeError != null) return serviceTypeError;
+
+    final c = city?.trim() ?? '';
+    final d = district?.trim() ?? '';
+    if (c.length < 2) return 'Lütfen il seçin.';
+    if (d.length < 2) return 'Lütfen ilçe seçin.';
+    if (neighborhood != null &&
+        neighborhood.trim().isNotEmpty &&
+        neighborhood.trim().length < 2) {
+      return 'Lütfen mahalle seçin.';
+    }
+
+    return validateJobDescription(description);
   }
 
   /// Strict pre-save validation for marketplace job documents.

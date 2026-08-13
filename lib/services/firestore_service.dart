@@ -13,13 +13,11 @@ import '../features/job_create/services/job_media_upload_service.dart';
 import '../core/crm/staff_authority_service.dart';
 import '../core/crm/crm_staff_access.dart';
 import '../core/firebase/firestore_bootstrap.dart';
+import '../core/pricing/provider_settlement_schedule.dart';
 import '../core/marketplace/job_marketplace_diagnostics.dart';
-import '../core/pricing/cleanza_pricing.dart';
 import '../core/marketplace/emergency_provider_matcher.dart';
 import '../core/marketplace/emergency_provider_target.dart';
-import '../core/marketplace/job_action_policy.dart';
 import '../core/marketplace/job_address_privacy.dart';
-import '../core/marketplace/job_cancellation.dart';
 import '../core/marketplace/job_create_diagnostics.dart';
 import '../core/marketplace/job_private_data.dart';
 import '../core/marketplace/address_visibility_policy.dart';
@@ -30,8 +28,12 @@ import '../core/payment/mock_payment_completion_service.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/provider_job_match_diagnostic.dart';
 import '../core/marketplace/provider_job_matcher.dart';
+import '../core/marketplace/category_id_registry.dart';
 import '../core/marketplace/category_marketplace_rules.dart';
+import '../core/marketplace/customer_job_flow_context.dart';
 import '../core/marketplace/customer_job_create_failure.dart';
+import '../core/marketplace/request_type.dart';
+import '../core/marketplace/service_availability_response.dart';
 import '../core/marketplace/service_coverage_service.dart';
 import '../core/super_test/super_test_job_create_session.dart';
 import '../core/super_test/super_test_persona.dart';
@@ -179,11 +181,18 @@ class FirestoreService {
     for (final doc in docs) {
       byId.putIfAbsent(doc.id, () => doc);
     }
+    Timestamp? sortKey(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+      final data = doc.data();
+      final value =
+          data['createdAt'] ?? data['publishedAt'] ?? data['updatedAt'];
+      return value is Timestamp ? value : null;
+    }
+
     final merged = byId.values.toList();
     merged.sort((a, b) {
-      final aDate = a.data()['createdAt'];
-      final bDate = b.data()['createdAt'];
-      if (aDate is Timestamp && bDate is Timestamp) {
+      final aDate = sortKey(a);
+      final bDate = sortKey(b);
+      if (aDate != null && bDate != null) {
         return bDate.compareTo(aDate);
       }
       return 0;
@@ -412,12 +421,6 @@ class FirestoreService {
     final email = customer.email.trim().toLowerCase();
     return customer.isTestAccount == true ||
         email == TestAccountConstants.customerEmail;
-  }
-
-  static bool _isProviderTestAccount(UserModel provider) {
-    final email = provider.email.trim().toLowerCase();
-    return provider.isTestAccount == true ||
-        TestAccountConstants.allEmails.contains(email);
   }
 
   static String _redactRunId(String? value) {
@@ -937,40 +940,40 @@ class FirestoreService {
     required String jobId,
     required String customerId,
     String? cancelReason,
+    String? cancellationReasonCode,
+    bool requestReview = false,
   }) async {
-    final job = await getJobById(jobId, viewerUid: customerId);
-    if (job == null) {
-      throw Exception('İş bulunamadı');
-    }
-    if (job.customerId != customerId) {
-      throw Exception('Bu işlem için yetkiniz yok');
-    }
-    if (job.firestoreStatus == JobLifecycleStatus.cancelled) {
-      return;
-    }
-    if (!JobActionPolicy.canCustomerCancel(job)) {
-      throw Exception(JobCancellation.customerBlockedMessage);
-    }
-
-    await _firestore.collection('jobs').doc(jobId).update({
-      'status': JobLifecycleStatus.cancelled,
-      'offerStatus': JobOfferStatus.closed,
-      'cancelledAt': FieldValue.serverTimestamp(),
-      'cancelledBy': customerId,
-      if (cancelReason != null && cancelReason.trim().isNotEmpty)
-        'cancelReason': cancelReason.trim(),
-      'updatedAt': FieldValue.serverTimestamp(),
-      'lastStatusAt': FieldValue.serverTimestamp(),
-    });
-
+    debugPrint('CUSTOMER_JOB_CANCEL_CALL_STARTED jobId=$jobId');
     try {
-      await _closePendingOffersForJob(jobId);
-    } catch (error, stack) {
-      debugPrint(
-        '[cancelCustomerJob] offerCleanupFailed jobId=$jobId error=$error',
-      );
+      await FirebaseFunctions.instance.httpsCallable('cancelCustomerJob').call({
+        'jobId': jobId,
+        if (cancelReason != null && cancelReason.trim().isNotEmpty)
+          'cancelReason': cancelReason.trim(),
+        if (cancellationReasonCode != null)
+          'cancellationReasonCode': cancellationReasonCode,
+        'requestReview': requestReview,
+      });
+      debugPrint('CUSTOMER_JOB_CANCEL_SUCCESS jobId=$jobId');
+    } on FirebaseFunctionsException catch (error, stack) {
+      debugPrint('CUSTOMER_JOB_CANCEL_FAILURE jobId=$jobId code=${error.code}');
       debugPrint('[cancelCustomerJob] stack=$stack');
+      final message = error.message?.trim();
+      if (message != null && message.isNotEmpty) {
+        throw Exception(message);
+      }
+      throw Exception('İptal işlemi tamamlanamadı. Lütfen tekrar deneyin.');
     }
+  }
+
+  Future<Map<String, dynamic>> reconcileCustomerActiveFlow() async {
+    final result = await FirebaseFunctions.instance
+        .httpsCallable('reconcileCustomerActiveFlow')
+        .call();
+    final data = result.data;
+    if (data is Map) {
+      return Map<String, dynamic>.from(data);
+    }
+    return const {};
   }
 
   Future<void> cancelCustomerEmergencyJob({
@@ -1126,7 +1129,11 @@ class FirestoreService {
         neighborhood: intakeState.neighborhood,
         fullAddress: fullAddress,
         description: intakeState.description,
-        mediaCount: intakeState.pendingMedia.length,
+        // Adım seviyesindeki categoryConfig.photosRequired ile tutarlı olsun
+        // diye yalnızca fotoğraf zorunlu kategori olduğunda sayaç iletilir.
+        mediaCount: intakeState.categoryConfig.photosRequired
+            ? intakeState.pendingMedia.length
+            : null,
       );
       if (payloadError != null) {
         throw Exception(payloadError);
@@ -1173,19 +1180,19 @@ class FirestoreService {
       );
 
       final serviceName = (intakeState.selectedServiceType ?? '').trim();
-      final categoryId = intakeState.categoryConfig.id.trim();
+      final categoryId = CategoryIdRegistry.canonicalKey(
+        intakeState.categoryConfig.id.trim(),
+      );
       final serviceId = CategoryMarketplaceRules.deriveServiceId(serviceName);
-      final requiresDiscovery =
-          CategoryMarketplaceRules.requiresDiscoveryForJob(
-            categoryId: categoryId,
-            categoryName: intakeState.categoryConfig.label,
-            serviceId: serviceId.isEmpty ? null : serviceId,
-            serviceName: serviceName.isEmpty ? null : serviceName,
-          );
+      final flowDecision = CustomerJobFlowContext.resolveFromIntake(
+        intakeState,
+      );
+      final requiresDiscovery = flowDecision.requiresDiscovery;
 
       if (requiresDiscovery) {
         debugPrint(
-          'CUSTOMER_JOB_CREATE_DISCOVERY_REQUIRED category=$categoryId service=$serviceName',
+          'CUSTOMER_JOB_CREATE_DISCOVERY_REQUIRED category=$categoryId service=$serviceName '
+          'requestType=${flowDecision.requestType.key} discoveryType=${flowDecision.discoveryType.key}',
         );
       } else {
         debugPrint(
@@ -1225,9 +1232,34 @@ class FirestoreService {
           'category=${intakeState.categoryConfig.label} requiresDiscovery=$requiresDiscovery '
           'reason=${availability.reasonCode}',
         );
-        throw Exception(
-          availability.message ?? ServiceAvailabilityResult.unavailableMessage,
-        );
+        final isSandboxTest = customer.isTestAccount == true;
+        final sandboxBypassAllowed =
+            isSandboxTest &&
+            !requiresDiscovery &&
+            availability.reasonCode == ServiceAvailabilityReasonCode.noProvider;
+        if (sandboxBypassAllowed) {
+          debugPrint(
+            'CUSTOMER_CREATE_SANDBOX_AVAILABILITY_BYPASS '
+            'reason=${availability.reasonCode}',
+          );
+        } else if (availability.reasonCode ==
+            ServiceAvailabilityReasonCode.callableUnavailable) {
+          throw Exception(
+            availability.message ??
+                ServiceAvailabilityResponse.technicalUnavailableMessage,
+          );
+        } else if (availability.reasonCode ==
+            ServiceAvailabilityReasonCode.marketClosed) {
+          throw Exception(
+            availability.message ??
+                ServiceAvailabilityResponse.marketClosedMessage,
+          );
+        } else {
+          throw Exception(
+            availability.message ??
+                ServiceAvailabilityResult.unavailableMessage,
+          );
+        }
       }
 
       if (requiresDiscovery) {
@@ -1355,6 +1387,10 @@ class FirestoreService {
         'answers': intakeState.buildAnswersPayload(),
         'siteConditions': intakeState.buildSiteConditions(),
         'discoveryData': intakeState.buildAnswersPayload(),
+        'requiresDiscovery': requiresDiscovery,
+        'discoveryType': flowDecision.discoveryType.key,
+        'requestType': flowDecision.requestType.key,
+        'routingDecision': flowDecision.toRoutingDecisionMap(),
         if (intakeState.budgetMin != null) 'budgetMin': intakeState.budgetMin,
         if (intakeState.budgetMax != null) 'budgetMax': intakeState.budgetMax,
         if (intakeState.preferredDate != null)
@@ -1981,7 +2017,8 @@ class FirestoreService {
           .limit(1)
           .get();
       if (jobsSnap.docs.isNotEmpty) latestDoc = jobsSnap.docs.first;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('FIRESTORE_SERVICE_LATEST_JOB_ORDERED_QUERY_FAILED error=$e');
       final fallback = await _firestore
           .collection('jobs')
           .where('customerId', isEqualTo: customer.uid)
@@ -2082,6 +2119,39 @@ class FirestoreService {
       );
     } catch (e, st) {
       debugPrint('PROFILE_SAVE_FAILED uid=$uid error=$e\n$st');
+      rethrow;
+    }
+  }
+
+  /// Uploads a new profile photo and points `users/{uid}.photoUrl` at it.
+  /// Web-safe: takes raw bytes (from an [XFile]/image_picker pick) rather
+  /// than a `dart:io.File`, which does not work on Flutter Web.
+  Future<String> uploadProfilePhoto({
+    required String uid,
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    debugPrint('PROFILE_PHOTO_UPLOAD_STARTED uid=$uid size=${bytes.length}');
+    try {
+      final path =
+          'users/$uid/profile/${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final ref = FirebaseStorage.instance.ref().child(path);
+      final task = ref.putData(
+        bytes,
+        SettableMetadata(contentType: contentType),
+      );
+      final snapshot = await task;
+      final url = await snapshot.ref.getDownloadURL();
+
+      await _firestore.collection('users').doc(uid).set({
+        'photoUrl': url,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      debugPrint('PROFILE_PHOTO_UPLOAD_SUCCESS uid=$uid');
+      return url;
+    } catch (e, st) {
+      debugPrint('PROFILE_PHOTO_UPLOAD_FAILED uid=$uid error=$e\n$st');
       rethrow;
     }
   }
@@ -2462,7 +2532,8 @@ class FirestoreService {
       final doc = await _firestore.collection('providers').doc(uid).get();
       if (!doc.exists) return null;
       return doc.data();
-    } catch (_) {
+    } catch (e) {
+      debugPrint('FIRESTORE_SERVICE_GET_PROVIDER_DOC_FAILED uid=$uid error=$e');
       return null;
     }
   }
@@ -2675,8 +2746,19 @@ class FirestoreService {
   }
 
   Future<bool> isActiveStaff(String uid) async {
-    final authority = await StaffAuthorityService.resolveCurrent();
-    return authority?.canAccessCrm == true && authority!.authUser.uid == uid;
+    try {
+      final doc = await _firestore
+          .collection('staff')
+          .doc(uid)
+          .get(const GetOptions(source: Source.server));
+      if (!doc.exists) return false;
+      final data = doc.data();
+      if (data == null) return false;
+      return StaffModel.fromMap(uid, data).canAccessCrm;
+    } catch (e) {
+      debugPrint('FIRESTORE_SERVICE_IS_ACTIVE_STAFF_FAILED uid=$uid error=$e');
+      return false;
+    }
   }
 
   Future<bool> canStaffReviewProviders(String staffUid) async {
@@ -2724,14 +2806,14 @@ class FirestoreService {
       );
       final options = Firebase.app().options;
       final staff = authority?.staff;
-      final diagnostics = await CrmStaffAccessService.runDiagnostics(authUser);
+      final uidRead = await CrmStaffAccessService.readUidDocForAdminCheck(
+        authUser.uid,
+      );
 
       final isStaff = authority?.canAccessCrm == true;
       final canApprove = authority?.canApproveProviders == true;
 
-      debugPrint(
-        'StaffAuthCheck staff doc exists: ${diagnostics.uidRead.exists}',
-      );
+      debugPrint('StaffAuthCheck staff doc exists: ${uidRead.exists}');
       debugPrint('StaffAuthCheck resolved canAccessCrm: $isStaff');
       debugPrint('StaffAuthCheck resolved canApproveProviders: $canApprove');
 
@@ -2739,9 +2821,8 @@ class FirestoreService {
         uid: uid,
         email: email,
         adminDocPath: staffDocPath,
-        docExists:
-            diagnostics.uidRead.exists || (diagnostics.bestEmailMatch != null),
-        docData: diagnostics.uidRead.data ?? diagnostics.bestEmailMatch?.data,
+        docExists: uidRead.exists,
+        docData: uidRead.data,
         rawIsActive: staff?.isActive,
         isAdmin: isStaff,
         canApproveProviders: canApprove,
@@ -3152,6 +3233,24 @@ class FirestoreService {
         'active': true,
         'icon': 'event_repeat_outlined',
       },
+      {
+        'id': 'cilingir',
+        'name': 'Çilingir',
+        'active': true,
+        'icon': 'key_outlined',
+      },
+      {
+        'id': 'su_aritma',
+        'name': 'Su Arıtma',
+        'active': true,
+        'icon': 'water_drop_outlined',
+      },
+      {
+        'id': 'demir_dograma',
+        'name': 'Demir Doğrama',
+        'active': true,
+        'icon': 'fence_outlined',
+      },
     ];
   }
 
@@ -3286,10 +3385,10 @@ class FirestoreService {
       final result = await FirebaseFunctions.instance
           .httpsCallable('submitProviderOffer')
           .call({
-        'jobId': jobId,
-        'price': price,
-        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
-      });
+            'jobId': jobId,
+            'price': price,
+            if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+          });
       final offerId = (result.data as Map)['offerId']?.toString();
       debugPrint(
         'OFFER_CREATE_SUCCESS offerId=$offerId jobId=$jobId path=callable/submitProviderOffer',
@@ -3338,71 +3437,26 @@ class FirestoreService {
       throw Exception('Geçerli bir fiyat giriniz');
     }
 
-    final provider = await getUser(providerId);
-    final isProviderTest = provider != null && _isProviderTestAccount(provider);
-
-    final offerDoc = await _firestore.collection('offers').doc(offerId).get();
-    if (!offerDoc.exists) {
-      throw Exception('Teklif bulunamadı');
-    }
-    final offerData = offerDoc.data()!;
-    if (offerData['providerId'] != providerId) {
-      throw Exception('Bu teklifi güncelleme yetkiniz yok');
-    }
-    if (offerData['status'] != 'pending') {
-      throw Exception('Yalnızca bekleyen teklifler güncellenebilir');
-    }
-
-    final jobId = offerData['jobId'] as String? ?? '';
-    final job = await getJobById(jobId, viewerUid: providerId);
-    if (job == null) {
-      throw Exception('İş bulunamadı');
-    }
-    if (job.providerId != null && job.providerId!.trim().isNotEmpty) {
-      throw Exception('Bu işe zaten bir usta atanmış');
-    }
-    if (job.paymentStatus != PaymentStatus.odemeAlinmadi) {
-      throw Exception('Ödeme başladıktan sonra teklif güncellenemez');
-    }
-
-    final oldAmount = (offerData['price'] as num?)?.toDouble() ?? 0;
-    final pricing = CleanzaPricing.calculate(newPrice);
-    final historyEntry = {
-      'oldAmount': oldAmount,
-      'newAmount': pricing.providerAmount,
-      'changedAt': FieldValue.serverTimestamp(),
-      'changedBy': providerId,
-    };
-
     try {
-      await _firestore.collection('offers').doc(offerId).update({
-        'price': pricing.providerAmount,
-        'providerAmount': pricing.providerAmount,
-        'customerTotal': pricing.customerTotal,
-        if (note != null) 'note': note,
-        'updatedAt': FieldValue.serverTimestamp(),
-        'editHistory': FieldValue.arrayUnion([historyEntry]),
-        'pricing': pricing.toPublicOfferFields()['pricing'],
-      });
-      if (isProviderTest) {
-        debugPrint(
-          'PROVIDER_TEST_OFFER_UPDATE_SUCCESS offerId=$offerId jobId=$jobId',
-        );
-      }
-    } on FirebaseException catch (e) {
-      if (isProviderTest) {
-        debugPrint(
-          'PROVIDER_TEST_OFFER_FAILED offerId=$offerId reason=${e.code}',
-        );
-      }
-      if (e.code == 'permission-denied') {
-        throw Exception('Bu teklifi güncelleme yetkiniz yok');
-      }
-      rethrow;
+      await FirebaseFunctions.instance.httpsCallable('updateProviderOffer').call(
+        {
+          'offerId': offerId,
+          'price': newPrice,
+          if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        },
+      );
+      debugPrint('PROVIDER_TEST_OFFER_UPDATE_SUCCESS offerId=$offerId');
+    } on FirebaseFunctionsException catch (e) {
+      debugPrint(
+        'PROVIDER_TEST_OFFER_FAILED offerId=$offerId code=${e.code} message=${e.message}',
+      );
+      throw Exception(
+        (e.message?.isNotEmpty ?? false)
+            ? e.message!
+            : 'Teklif güncellenemedi. Lütfen tekrar deneyin.',
+      );
     } catch (e) {
-      if (isProviderTest) {
-        debugPrint('PROVIDER_TEST_OFFER_FAILED offerId=$offerId error=$e');
-      }
+      debugPrint('PROVIDER_TEST_OFFER_FAILED offerId=$offerId error=$e');
       rethrow;
     }
   }
@@ -3862,9 +3916,23 @@ class FirestoreService {
         .map((snapshot) => snapshot.docs.length);
   }
 
-  Future<void> createReview(ReviewModel review) async {
+  /// Sunucu tarafı doğrulama gerektirir (müşteri gerçekten bu işin sahibi
+  /// mi, iş tamamlanmış mı, iş başına tek yorum) — bkz.
+  /// functions/src/marketplace/job_reviews.ts (submitJobReview). Client
+  /// artık 'reviews' koleksiyonuna doğrudan yazamaz (firestore.rules).
+  Future<void> createReview({
+    required String jobId,
+    required int rating,
+    required String comment,
+  }) async {
     try {
-      await _firestore.collection('reviews').add(review.toMap());
+      await FirebaseFunctions.instanceFor(
+        region: 'us-central1',
+      ).httpsCallable('submitJobReview').call(<String, dynamic>{
+        'jobId': jobId,
+        'rating': rating,
+        'comment': comment,
+      });
     } catch (e) {
       throw Exception('Yorum oluşturulamadı: $e');
     }
@@ -3983,6 +4051,30 @@ class FirestoreService {
     }
   }
 
+  Stream<List<Map<String, dynamic>>> getProviderReleasedJobs(
+    String providerId,
+  ) {
+    return _firestore
+        .collection('jobs')
+        .where('providerId', isEqualTo: providerId)
+        .where('paymentStage', isEqualTo: 'released')
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs.map((doc) {
+            final data = doc.data();
+            return {'id': doc.id, ...data};
+          }).toList()..sort((a, b) {
+            final aTime =
+                ProviderSettlementSchedule.extractReleaseTimestamp(a) ??
+                DateTime.fromMillisecondsSinceEpoch(0);
+            final bTime =
+                ProviderSettlementSchedule.extractReleaseTimestamp(b) ??
+                DateTime.fromMillisecondsSinceEpoch(0);
+            return bTime.compareTo(aTime);
+          }),
+        );
+  }
+
   Stream<List<Map<String, dynamic>>> getProviderWithdrawalRequests(
     String providerId,
   ) {
@@ -4029,6 +4121,31 @@ class FirestoreService {
       return totalEarnings - totalWithdrawn;
     } catch (e) {
       throw Exception('Bakiye hesaplanamadı: $e');
+    }
+  }
+
+  /// Lifetime gross earnings (sum of agreedPrice across every released job,
+  /// never reduced by withdrawals) — distinct from
+  /// [getProviderWithdrawableBalance], which nets out approved withdrawals.
+  /// A provider who already withdrew everything still needs to see "how
+  /// much have I earned on this platform total", not just today's ₺0 balance.
+  Future<double> getProviderLifetimeEarnings(String providerId) async {
+    try {
+      final completedJobs = await _firestore
+          .collection('jobs')
+          .where('providerId', isEqualTo: providerId)
+          .where('paymentStage', isEqualTo: 'released')
+          .get();
+
+      double totalEarnings = 0;
+      for (var doc in completedJobs.docs) {
+        final agreedPrice =
+            (doc.data()['agreedPrice'] as num?)?.toDouble() ?? 0;
+        totalEarnings += agreedPrice;
+      }
+      return totalEarnings;
+    } catch (e) {
+      throw Exception('Toplam kazanç hesaplanamadı: $e');
     }
   }
 

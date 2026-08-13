@@ -1,0 +1,8 @@
+{
+  "recordPath": "abuse_rate_limits/createCustomerJobRequest:VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+  "environment": "sandbox",
+  "uid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+  "action": "cli_deleted_sandbox_rate_limit_doc",
+  "productionImpact": "NONE",
+  "at": "2026-07-29T14:25:03.542Z"
+}

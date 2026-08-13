@@ -1,0 +1,129 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../config/legal_company_config.dart';
+import '../../config/support_config.dart';
+import '../../core/theme/app_theme.dart';
+import '../../services/ai_service.dart';
+import '../../utils/feedback_utils.dart';
+import '../../widgets/assistant/llm_chat_view.dart';
+
+/// Canlı Destek — Cleanza Rehber ile serbest sohbet (gerçek LLM yanıtı).
+/// İnsan desteğe (WhatsApp/telefon) her an geçilebilir. Thin wrapper around
+/// the shared [LlmChatView] — see llm_chat_view.dart for the actual UI.
+class CleanzaRehberChatScreen extends StatelessWidget {
+  const CleanzaRehberChatScreen({
+    super.key,
+    this.testRunId,
+    this.embedded = false,
+  });
+
+  final String? testRunId;
+  final bool embedded;
+
+  Future<void> _openWhatsApp(BuildContext context) async {
+    const msg = 'Merhaba, Cleanza destek ekibine ulaşmak istiyorum.';
+    final url = Uri.parse(
+      'https://wa.me/$supportWhatsappPhone?text=${Uri.encodeComponent(msg)}',
+    );
+    try {
+      if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+        if (context.mounted) {
+          showThemedSnackBar(context, 'WhatsApp açılamadı.', type: FeedbackType.error);
+        }
+      }
+    } catch (_) {
+      if (context.mounted) {
+        showThemedSnackBar(context, 'WhatsApp açılamadı.', type: FeedbackType.error);
+      }
+    }
+  }
+
+  Future<void> _callSupport(BuildContext context) async {
+    final url = Uri(scheme: 'tel', path: LegalCompanyConfig.supportPhoneNormalized);
+    try {
+      if (!await launchUrl(url)) {
+        if (context.mounted) {
+          showThemedSnackBar(context, 'Arama başlatılamadı.', type: FeedbackType.error);
+        }
+      }
+    } catch (_) {
+      if (context.mounted) {
+        showThemedSnackBar(context, 'Arama başlatılamadı.', type: FeedbackType.error);
+      }
+    }
+  }
+
+  void _showHumanSupportSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppTheme.backgroundOlive,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'İnsan desteğe geç',
+                style: TextStyle(
+                  color: AppTheme.accentMustard,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  _openWhatsApp(context);
+                },
+                icon: const Icon(Icons.chat, color: Colors.white),
+                label: const Text("WhatsApp'tan Yaz"),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF25D366),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  _callSupport(context);
+                },
+                icon: const Icon(Icons.call),
+                label: Text('Bizi Arayın (${LegalCompanyConfig.supportPhoneDisplay})'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  side: const BorderSide(color: AppTheme.primaryOlive),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final service = AiService();
+    return LlmChatView(
+      embedded: embedded,
+      title: 'Cleanza Rehber',
+      greeting:
+          'Merhaba! Ben Cleanza Rehber. Aklına takılan bir şey mi var, yoksa bir işle mi ilgili yardım istiyorsun? Bana yazman yeterli.',
+      sendMessage: ({required message, conversationId}) => service.sendCleanzaRehberMessage(
+        message: message,
+        conversationId: conversationId,
+        testRunId: testRunId,
+      ),
+      onHumanSupport: () => _showHumanSupportSheet(context),
+    );
+  }
+}

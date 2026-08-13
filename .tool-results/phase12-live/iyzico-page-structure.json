@@ -1,0 +1,72 @@
+{
+  "url": "https://sandbox-cpp.iyzipay.com/",
+  "title": "iyzico Ortak Ödeme Sayfası",
+  "bodySample": "Sandbox\nKartla Ödeme\nKART\nBAKİYE\nveya\nTaksit seçenekleri kart numaranızı girdikten sonra görünecektir.\ngüvencesiyle kartımı kaydet\n\nHızlı ve kolay ödeme deneyimi için kartını güvenli iyzico altyapısına kaydet.\n3D Secure\n885,00 TL ÖDE\nÖdeme işlemine devam ederek KVKK Aydınlatma Metni'ni okuduğumu ve anladığımı kabul ediyorum.\nTüm Taksit Seçeneklerini Göster\n\niyzico Ortak Ödeme Sayfası  |  Copyright © 2025 iyzico. Tüm hakları saklıdır.",
+  "inputs": [
+    {
+      "tag": "INPUT",
+      "type": null,
+      "name": "cardHolderName",
+      "id": "ccname",
+      "placeholder": "Kart Üzerindeki Ad Soyad",
+      "text": null
+    },
+    {
+      "tag": "INPUT",
+      "type": "text",
+      "name": null,
+      "id": "ccnumber",
+      "placeholder": "Kart Numarası",
+      "text": null
+    },
+    {
+      "tag": "INPUT",
+      "type": "text",
+      "name": null,
+      "id": "ccexp",
+      "placeholder": "Ay / Yıl",
+      "text": null
+    },
+    {
+      "tag": "INPUT",
+      "type": "text",
+      "name": null,
+      "id": "cccvc",
+      "placeholder": "CVC",
+      "text": null
+    },
+    {
+      "tag": "INPUT",
+      "type": "checkbox",
+      "name": "leadChecked",
+      "id": "iyz-checkbox-leadChecked",
+      "placeholder": null,
+      "text": null
+    },
+    {
+      "tag": "INPUT",
+      "type": "checkbox",
+      "name": "threeDS",
+      "id": "iyz-checkbox-threeDS",
+      "placeholder": null,
+      "text": null
+    },
+    {
+      "tag": "BUTTON",
+      "type": "submit",
+      "name": null,
+      "id": "iyz-payment-button",
+      "placeholder": null,
+      "text": "885,00 TL ÖDE"
+    },
+    {
+      "tag": "BUTTON",
+      "type": null,
+      "name": null,
+      "id": "iyz-all-installments-button",
+      "placeholder": null,
+      "text": "Tüm Taksit Seçeneklerini Göster"
+    }
+  ],
+  "frameCount": 0
+}

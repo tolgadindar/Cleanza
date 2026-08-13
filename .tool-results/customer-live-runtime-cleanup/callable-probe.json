@@ -1,0 +1,26 @@
+{
+  "at": "2026-07-30T15:21:25.386Z",
+  "project": "cleanza-d4662",
+  "customerUid": "hOcscMEUWSepn591Vk3YoXDlyyJ3",
+  "testRunId": "legal_gate_hOcscMEUWSepn591Vk3YoXDlyyJ3",
+  "resetResult": {
+    "ok": true,
+    "dryRun": false,
+    "targetUid": "hOcscMEUWSepn591Vk3YoXDlyyJ3",
+    "rateLimitDocDeleted": true,
+    "openJobsBefore": 0,
+    "jobsArchived": 0,
+    "archivedJobIds": [],
+    "productionRecordsAffected": 0
+  },
+  "availability": {
+    "available": false,
+    "requiresDiscovery": false,
+    "matchedProviderCount": 0,
+    "matchedDiscoveryProviderCount": 0,
+    "matchedProviderIds": [],
+    "reasonCode": "market_closed",
+    "message": "Cleanza henüz bu bölgede hizmet vermiyor."
+  },
+  "note": "Callable probe only — browser UI acceptance required for full PASS"
+}

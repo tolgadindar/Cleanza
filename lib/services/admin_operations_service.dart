@@ -11,13 +11,42 @@ class AdminOperationsService {
   Future<List<Map<String, dynamic>>> search({
     required String query,
     required String environment,
+    String entityType = 'all',
   }) async {
     final response = await _functions.httpsCallable('adminGlobalSearch').call({
       'query': query,
       'environment': environment,
+      if (entityType != 'all') 'entityType': entityType,
     });
     final data = Map<String, dynamic>.from(response.data as Map);
     return (data['results'] as List? ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> listApprovedProviders({
+    required String environment,
+    int limit = 100,
+  }) async {
+    final response = await _functions
+        .httpsCallable('listAdminApprovedProviders')
+        .call({'environment': environment, 'limit': limit});
+    final data = Map<String, dynamic>.from(response.data as Map);
+    return (data['providers'] as List? ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> listCustomers({
+    required String environment,
+    int limit = 100,
+  }) async {
+    final response = await _functions.httpsCallable('listAdminCustomers').call({
+      'environment': environment,
+      'limit': limit,
+    });
+    final data = Map<String, dynamic>.from(response.data as Map);
+    return (data['customers'] as List? ?? const [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
   }

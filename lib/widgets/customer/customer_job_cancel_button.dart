@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/marketplace/job_cancellation.dart';
+import '../../features/auth/controller/auth_provider.dart';
 import '../../models/job_card.dart';
 import 'customer_job_actions_bar.dart';
 
@@ -18,7 +19,8 @@ class CustomerJobCancelButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!JobCancellation.canCustomerCancel(job)) {
+    final actorUid = ref.watch(currentUserModelProvider).value?.uid;
+    if (!JobCancellation.canCustomerCancel(job, actorUid: actorUid)) {
       return const SizedBox.shrink();
     }
 

@@ -7,6 +7,7 @@ exports.isApprovedFinanceProfile = isApprovedFinanceProfile;
 exports.iyzicoTypeForApprovedProfile = iyzicoTypeForApprovedProfile;
 exports.maskedFinanceProfile = maskedFinanceProfile;
 exports.assertPrivateFinanceIsolation = assertPrivateFinanceIsolation;
+exports.assertLiveFinanceOwnership = assertLiveFinanceOwnership;
 exports.clientSafeFinanceResult = clientSafeFinanceResult;
 const https_1 = require("firebase-functions/v2/https");
 exports.PRIVATE_FINANCE_FIELDS = [
@@ -81,6 +82,18 @@ function maskedFinanceProfile(data) {
         identityNumberMasked: masked(data.identityNumber),
         requiredFields: exports.LEGAL_STATUSES.includes(data.legalStatus)
             ? requiredFinanceFields(data.legalStatus) : [],
+        // Non-sensitive fields are returned in full so the provider can see
+        // exactly what is on file (previously only masked digits were sent
+        // back, so the saved company/contact info was invisible to its owner
+        // after submission — a usta had no way to confirm what they'd typed).
+        legalCompanyTitle: data.legalCompanyTitle ?? null,
+        registeredTitle: data.registeredTitle ?? null,
+        taxOffice: data.taxOffice ?? null,
+        verifiedAddress: data.verifiedAddress ?? null,
+        contactName: data.contactName ?? null,
+        contactSurname: data.contactSurname ?? null,
+        email: data.email ?? null,
+        phoneNumber: data.phoneNumber ?? null,
     };
 }
 function assertPrivateFinanceIsolation(finance, providerId, expectedRunId) {
@@ -89,6 +102,17 @@ function assertPrivateFinanceIsolation(finance, providerId, expectedRunId) {
         throw new https_1.HttpsError('permission-denied', 'Sandbox ödeme hesabı izolasyonu doğrulanamadı.');
     }
 }
-function clientSafeFinanceResult() {
-    return { ok: true, status: 'active', environmentName: 'sandbox' };
+/**
+ * Live (real-money) equivalent of assertPrivateFinanceIsolation. A real
+ * payment/payout/sub-merchant request must own the finance profile it
+ * targets and must never touch a sandbox-tagged (test) profile — the
+ * inverse of the sandbox check above, not a relaxation of it.
+ */
+function assertLiveFinanceOwnership(finance, providerId) {
+    if (!providerId || finance.providerId !== providerId || finance.isTestData === true || finance.environment === 'sandbox') {
+        throw new https_1.HttpsError('permission-denied', 'Ödeme hesabı sahipliği doğrulanamadı.');
+    }
+}
+function clientSafeFinanceResult(environmentName = 'sandbox') {
+    return { ok: true, status: 'active', environmentName };
 }

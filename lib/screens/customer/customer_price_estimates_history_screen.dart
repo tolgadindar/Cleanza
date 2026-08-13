@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../services/customer_integrity_service.dart';
+import '../../services/price_research_service.dart';
+import 'customer_price_research_detail_screen.dart';
 import 'customer_price_research_screen.dart';
 
 class CustomerPriceEstimatesHistoryScreen extends StatefulWidget {
@@ -14,7 +16,8 @@ class CustomerPriceEstimatesHistoryScreen extends StatefulWidget {
 
 class _CustomerPriceEstimatesHistoryScreenState
     extends State<CustomerPriceEstimatesHistoryScreen> {
-  final _service = CustomerIntegrityService();
+  final _legacyService = CustomerIntegrityService();
+  final _priceResearch = PriceResearchService();
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _items = [];
@@ -31,9 +34,28 @@ class _CustomerPriceEstimatesHistoryScreenState
       _error = null;
     });
     try {
-      final items = await _service.listPriceEstimates();
+      final research = await _priceResearch.list();
+      final legacy = await _legacyService.listPriceEstimates();
       setState(() {
-        _items = items;
+        _items = [
+          ...research.map(
+            (item) => {
+              ...item,
+              'kind': 'price_research',
+              'title': item['categoryName']?.toString() ?? 'Fiyat araştırması',
+              'subtitle': item['publicLocation']?.toString() ?? '',
+              'requestId': item['requestId'] ?? item['id'],
+            },
+          ),
+          ...legacy.map(
+            (item) => {
+              ...item,
+              'kind': 'legacy_estimate',
+              'title': item['categoryName']?.toString() ?? 'Tahmin',
+              'subtitle': '₺${item['minTry']} – ₺${item['maxTry']}',
+            },
+          ),
+        ];
         _loading = false;
       });
     } catch (_) {
@@ -61,12 +83,9 @@ class _CustomerPriceEstimatesHistoryScreenState
               separatorBuilder: (_, __) => const SizedBox(height: 8),
               itemBuilder: (context, index) {
                 final item = _items[index];
-                final id =
-                    item['estimateId']?.toString() ??
-                    item['id']?.toString() ??
-                    '';
-                final title = item['categoryName']?.toString() ?? 'Tahmin';
-                final range = '₺${item['minTry']} – ₺${item['maxTry']}';
+                final kind = item['kind']?.toString() ?? 'legacy_estimate';
+                final title = item['title']?.toString() ?? 'Kayıt';
+                final subtitle = item['subtitle']?.toString() ?? '';
                 return ListTile(
                   tileColor: AppTheme.surfaceOlive,
                   title: Text(
@@ -74,20 +93,40 @@ class _CustomerPriceEstimatesHistoryScreenState
                     style: const TextStyle(color: AppTheme.textCream),
                   ),
                   subtitle: Text(
-                    range,
+                    subtitle,
                     style: const TextStyle(color: AppTheme.secondaryGrey),
                   ),
                   trailing: const Icon(
                     Icons.chevron_right,
                     color: AppTheme.textCream,
                   ),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          CustomerPriceResearchScreen(savedEstimateId: id),
-                    ),
-                  ),
+                  onTap: () {
+                    if (kind == 'price_research') {
+                      final id =
+                          item['requestId']?.toString() ??
+                          item['id']?.toString() ??
+                          '';
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              CustomerPriceResearchDetailScreen(requestId: id),
+                        ),
+                      );
+                      return;
+                    }
+                    final id =
+                        item['estimateId']?.toString() ??
+                        item['id']?.toString() ??
+                        '';
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            CustomerPriceResearchScreen(savedEstimateId: id),
+                      ),
+                    );
+                  },
                 );
               },
             ),

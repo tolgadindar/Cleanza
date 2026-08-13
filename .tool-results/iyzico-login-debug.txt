@@ -1,0 +1,7 @@
+http://localhost:5000/#/login
+
+Cleanza'ya Giriş
+Devam etmek istediğiniz çalışma alanını seçin.
+Müşteri Hizmet talebi oluşturun ve işlerinizi takip edin.
+Usta / Keşif Operatörü İşleri görüntüleyin, teklif verin veya saha görevlerinizi yönetin.
+Kurumsal Müşteri Kurumsal talep, onay ve organizasyon çalışma alanı.

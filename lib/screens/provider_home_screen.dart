@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -13,6 +15,8 @@ import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
 import '../models/user_model.dart';
 import '../core/errors/safe_user_error.dart';
+import '../core/legal/legal_acceptance_matrix.dart';
+import '../core/legal/workspace_legal_activation_gate.dart';
 import '../core/theme/app_theme.dart';
 import '../core/marketplace/provider_home_routing.dart';
 import '../core/marketplace/job_list_sorting.dart';
@@ -29,26 +33,36 @@ import '../core/auth/auth_session_service.dart';
 import '../core/routing/app_mode_navigation.dart';
 import '../core/auth/dashboard_access.dart';
 import '../core/routing/staff_routing.dart';
+import '../core/roles/cleanza_roles.dart';
+import '../services/provider_trust_service.dart';
 import '../widgets/notification_bell_button.dart';
+import '../widgets/branding/cleanza_home_logo.dart';
 
 /// Usta açık iş listesi — provider filtreli canlı feed.
 ///
 /// Görünürlük kuralları: [CLEANZA_CORE_SPEC.md](../../CLEANZA_CORE_SPEC.md)
 /// — Bölüm 3, AT-02, AT-03, AT-08.
 class ProviderHomeScreen extends ConsumerStatefulWidget {
-  const ProviderHomeScreen({super.key});
+  const ProviderHomeScreen({super.key, this.emphasizeBadged = false});
+
+  final bool emphasizeBadged;
 
   @override
   ConsumerState<ProviderHomeScreen> createState() => _ProviderHomeScreenState();
 }
 
-class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
+class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
+    with WorkspaceLegalGateMixin {
   int _selectedIndex = 0; // Alt menü kontrolü
   String _selectedFilter = "Tümü";
 
   static const Color _panelBg = AppTheme.backgroundOlive;
   static const Color _cardBg = AppTheme.surfaceOlive;
   static const double _maxContentWidth = 1100;
+
+  final _trustService = ProviderTrustService();
+  bool _trustProfileScheduled = false;
+  bool _jobAcceptanceSuspended = false;
 
   @override
   void initState() {
@@ -58,6 +72,14 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
         context,
         ref,
         source: 'ProviderHomeScreen',
+      );
+      unawaited(
+        checkWorkspaceLegalGate(
+          ref: ref,
+          actionKey: LegalProtectedAction.providerWorkspaceActivate,
+          workspace: 'provider',
+          personaRole: 'provider',
+        ),
       );
     });
   }
@@ -118,11 +140,40 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     });
   }
 
+  /// Real suspension status — [UserModel.isBadged] is a static profile flag
+  /// that never reflects a later trust-review suspension
+  /// (`provider_trust_profiles/{uid}.operationalRestrictions.suspendJobAcceptance`).
+  /// `getProviderTrustProfile` allows self-lookup (providerId defaults to the
+  /// caller's own uid, no staff permission required) — see
+  /// `provider_trust_system.ts:getProviderTrustProfileHandler`.
+  Future<void> _loadTrustProfile(String uid) async {
+    try {
+      final result = await _trustService.getProviderTrustProfile(
+        providerId: uid,
+      );
+      final profile = result['profile'] as Map<String, dynamic>?;
+      final restrictions =
+          profile?['operationalRestrictions'] as Map<String, dynamic>?;
+      final suspended = restrictions?['suspendJobAcceptance'] == true;
+      if (!mounted) return;
+      setState(() => _jobAcceptanceSuspended = suspended);
+    } catch (e, st) {
+      debugPrint('[ProviderHomeScreen] trust profile fetch failed: $e\n$st');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final access = ref.watch(providerDashboardAccessProvider);
     final routeState = ref.watch(providerHomeRouteProvider);
     final userModel = access.profile;
+
+    if (userModel != null && !_trustProfileScheduled) {
+      _trustProfileScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_loadTrustProfile(userModel.uid));
+      });
+    }
 
     if (userModel != null && userModel.shouldShowProviderPendingScreen) {
       return _buildPendingReviewScreen(context, userModel);
@@ -187,9 +238,24 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
         foregroundColor: AppTheme.textCream,
         elevation: 0,
         automaticallyImplyLeading: false,
-        title: Text(
-          _tabTitle(_selectedIndex),
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+        title: Row(
+          children: [
+            CleanzaHomeLogo(
+              onTap: () => setState(() => _selectedIndex = 0),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                _tabTitle(_selectedIndex),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                ),
+              ),
+            ),
+          ],
         ),
         actions: [
           IconButton(
@@ -225,7 +291,16 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
       ),
       body: CleanzaAssistantOverlay(
         role: CleanzaAssistantRole.provider,
-        child: ProviderDashboardGate(child: _buildBody(ref)),
+        child: ProviderDashboardGate(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_showBadgedBanner(userModel)) _badgedProviderBanner(),
+              if (_showSuspendedBanner(userModel)) _suspendedProviderBanner(),
+              Expanded(child: _buildBody(ref)),
+            ],
+          ),
+        ),
       ),
 
       // ALT MENÜ
@@ -681,6 +756,67 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  bool _isBadgedProvider(UserModel? user) {
+    if (widget.emphasizeBadged) return true;
+    if (user == null) return false;
+    if (UserModel.parseBool(user.isBadged) == true) return true;
+    return user.resolvedProviderRoleKey == CleanzaRoles.providerBadged;
+  }
+
+  bool _showBadgedBanner(UserModel? user) =>
+      _isBadgedProvider(user) && !_jobAcceptanceSuspended;
+
+  bool _showSuspendedBanner(UserModel? user) =>
+      _isBadgedProvider(user) && _jobAcceptanceSuspended;
+
+  Widget _badgedProviderBanner() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      color: AppTheme.accentMustard.withValues(alpha: 0.18),
+      child: const Row(
+        children: [
+          Icon(Icons.verified, color: AppTheme.accentMustard, size: 20),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Rozetli Usta — güven ve performans göstergeleriniz aktif',
+              style: TextStyle(
+                color: AppTheme.textCream,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _suspendedProviderBanner() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      color: Colors.redAccent.withValues(alpha: 0.18),
+      child: const Row(
+        children: [
+          Icon(Icons.pause_circle_outline, color: Colors.redAccent, size: 20),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Rozetiniz askıya alındı — yeni iş kabulü geçici olarak durduruldu',
+              style: TextStyle(
+                color: AppTheme.textCream,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

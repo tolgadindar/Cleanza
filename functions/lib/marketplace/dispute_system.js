@@ -475,12 +475,22 @@ async function getDisputeCaseHandler(request) {
         .get();
     const holds = await (0, dispute_release_holds_1.getActiveReleaseHolds)((0, dispute_core_1.text)(data.jobId), (0, dispute_core_1.text)(data.paymentId));
     const warrantySnap = await db().collection('job_warranties').doc((0, dispute_core_1.text)(data.jobId)).get();
+    const compensationSnap = await db().collection('compensation_records')
+        .where('disputeId', '==', disputeId)
+        .limit(20)
+        .get();
+    const correctionSnap = await db().collection('correction_jobs')
+        .where('disputeId', '==', disputeId)
+        .limit(10)
+        .get();
     return {
         dispute: (0, dispute_core_1.sanitizeDisputeProjection)(isParty ? data : data),
         evidence: evidenceSnap.docs.map((d) => (0, dispute_core_1.sanitizeDisputeProjection)({ id: d.id, ...d.data() })),
         decisions: decisionsSnap.docs.map((d) => (0, dispute_core_1.sanitizeDisputeProjection)({ id: d.id, ...d.data() })),
         releaseHolds: holds.map((h) => (0, dispute_core_1.sanitizeDisputeProjection)(h)),
         warranty: warrantySnap.exists ? (0, dispute_core_1.sanitizeDisputeProjection)(warrantySnap.data()) : null,
+        compensationRecords: compensationSnap.docs.map((d) => (0, dispute_core_1.sanitizeDisputeProjection)({ id: d.id, ...d.data() })),
+        correctionJobs: correctionSnap.docs.map((d) => (0, dispute_core_1.sanitizeDisputeProjection)({ id: d.id, ...d.data() })),
     };
 }
 async function listDisputeCasesHandler(request) {

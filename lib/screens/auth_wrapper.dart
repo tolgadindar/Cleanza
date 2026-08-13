@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -7,11 +8,14 @@ import '../features/notifications/notification_providers.dart';
 import '../core/firebase/auth_session_cleanup.dart';
 import '../core/auth/app_mode.dart';
 import '../core/test_accounts/test_account_constants.dart';
+import '../core/workspace/canonical_workspace.dart';
 import '../core/routing/app_routes.dart';
+import '../core/legal/release/legal_release_route_widget.dart';
 import '../core/routing/auth_route_guard.dart';
 import '../core/routing/post_login_route_resolver.dart';
 import '../core/routing/staff_routing.dart';
 import '../models/user_model.dart';
+import 'crm/crm_access_denied_panel.dart';
 import 'onboarding_screen.dart';
 
 /// Routes authenticated users with staff-first priority.
@@ -31,6 +35,14 @@ class AuthWrapper extends ConsumerWidget {
           return const LoginEntryScreen();
         }
 
+        if (!AppRoutes.isCrmRoute(requestedRoute)) {
+          return _buildNonCrmAuthenticatedHome(
+            ref: ref,
+            authUser: authUser,
+            selectedMode: selectedMode,
+          );
+        }
+
         final staffResolutionAsync = ref.watch(staffRouteResolutionProvider);
 
         return staffResolutionAsync.when(
@@ -38,8 +50,6 @@ class AuthWrapper extends ConsumerWidget {
             if (authUser.uid.isEmpty) {
               return const LoginEntryScreen();
             }
-
-            resolution.logDebug(source: 'AuthWrapper');
 
             if (resolution.canAccessCrm &&
                 !TestAccountConstants.isMatrixEmail(authUser.email)) {
@@ -50,27 +60,96 @@ class AuthWrapper extends ConsumerWidget {
                     'active staff admin/agent/owner => ${resolution.finalRoute}',
                 staffResolution: resolution,
               );
-              decision.logDebug(source: 'AuthWrapper');
+              decision.logDebug(source: 'AuthWrapper-crm');
               return PostLoginRouteResolver.buildHomeWidget(decision);
             }
 
-            final userAsync = ref.watch(currentUserModelProvider);
-            ref.watch(userNotificationSettingsBootstrapProvider);
-            return userAsync.when(
-              data: (userModel) => _buildUserHome(
-                userModel,
-                resolution,
-                selectedMode,
-                requestedRoute,
-              ),
-              loading: () => const AuthLoadingScaffold(),
-              error: (error, _) => _ErrorScaffold(error: error),
+            return CrmAccessDeniedPanel(
+              resolution: resolution,
+              title: resolution.staffDocExists && !resolution.canAccessCrm
+                  ? 'Personel hesabınız aktif değil veya CRM erişiminiz yok.'
+                  : 'Bu alan yalnızca aktif Cleanza personeli içindir.',
             );
           },
-          loading: () => const AuthLoadingScaffold(),
-          error: (error, _) => _ErrorScaffold(error: error),
+          loading: () => const CrmAuthLoadingScaffold(
+            message: 'Personel erişimi doğrulanıyor...',
+          ),
+          error: (error, stack) => CrmStaffResolutionErrorPanel(
+            error: error,
+            onRetry: () {
+              ref.invalidate(staffRouteResolutionProvider);
+              ref.invalidate(crmStaffAccessProvider);
+            },
+          ),
         );
       },
+      loading: () => AppRoutes.isCrmRoute(requestedRoute)
+          ? const CrmAuthLoadingScaffold(
+              message: 'Oturum durumu kontrol ediliyor...',
+            )
+          : const AuthLoadingScaffold(),
+      error: (error, stack) => AppRoutes.isCrmRoute(requestedRoute)
+          ? CrmStaffResolutionErrorPanel(
+              error: error,
+              onRetry: () {
+                ref.invalidate(currentUserProvider);
+                ref.invalidate(staffRouteResolutionProvider);
+                ref.invalidate(crmStaffAccessProvider);
+              },
+            )
+          : _ErrorScaffold(error: error),
+    );
+  }
+
+  Widget _buildNonCrmAuthenticatedHome({
+    required WidgetRef ref,
+    required User authUser,
+    required AppUserMode? selectedMode,
+  }) {
+    if (authUser.uid.isEmpty) {
+      return const LoginEntryScreen();
+    }
+
+    var effectiveSelectedMode = selectedMode;
+    if (effectiveSelectedMode == null &&
+        TestAccountConstants.isMatrixEmail(authUser.email)) {
+      // selectedAppModeProvider is in-memory only and resets on a full page
+      // reload; matrix (dual customer/provider) sandbox accounts otherwise
+      // fall back to the fixed-priority actor role (always provider) instead
+      // of the mode the user actually last selected. Restore it from local
+      // storage the same way the interactive post-login flow already does.
+      final persisted = ref.watch(persistedWorkspaceProvider).asData?.value;
+      if (persisted != null) {
+        effectiveSelectedMode = persisted.asAppUserMode;
+        final mode = effectiveSelectedMode;
+        Future.microtask(() {
+          if (ref.read(selectedAppModeProvider) == null) {
+            ref.read(selectedAppModeProvider.notifier).state = mode;
+            ref.read(activeWorkspaceProvider.notifier).state = persisted;
+          }
+        });
+      }
+    }
+
+    final userAsync = ref.watch(currentUserModelProvider);
+    ref.watch(userNotificationSettingsBootstrapProvider);
+    const customerResolution = StaffRouteResolution(
+      uid: '',
+      staffDocPath: 'staff/<customer-path-skipped>',
+      staffDocExists: false,
+      isStaff: false,
+      canAccessCrm: false,
+      finalRoute: 'customer',
+      readSource: 'skipped',
+    );
+
+    return userAsync.when(
+      data: (userModel) => _buildUserHome(
+        userModel,
+        customerResolution,
+        effectiveSelectedMode,
+        requestedRoute,
+      ),
       loading: () => const AuthLoadingScaffold(),
       error: (error, _) => _ErrorScaffold(error: error),
     );
@@ -82,6 +161,9 @@ class AuthWrapper extends ConsumerWidget {
     AppUserMode? selectedMode,
     String route,
   ) {
+    if (AppRoutes.isLegalRoute(route)) {
+      return LegalReleaseRouteWidget(route: route);
+    }
     final effectiveMode = PostLoginRouteResolver.effectiveModeForUser(
       userModel,
       sessionMode: selectedMode,
@@ -90,6 +172,7 @@ class AuthWrapper extends ConsumerWidget {
       userModel,
       staffResolution: staffResolution,
       selectedMode: effectiveMode,
+      requestedRoute: route,
     );
 
     final routedDecision = AppRoutes.isCrmRoute(route)
@@ -98,7 +181,9 @@ class AuthWrapper extends ConsumerWidget {
             decision,
             requestedRoute: route,
           );
-    routedDecision.logDebug(source: 'AuthWrapper');
+    if (AppRoutes.isCrmRoute(route)) {
+      routedDecision.logDebug(source: 'AuthWrapper');
+    }
     final home = PostLoginRouteResolver.buildHomeWidget(routedDecision);
     return CanonicalRouteReconciler(
       enabled: PostLoginRouteResolver.shouldReconcileCanonicalHomeRoute(

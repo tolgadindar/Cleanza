@@ -1,0 +1,76 @@
+{
+  "inspectedAt": "2026-07-19T07:13:51.123Z",
+  "jobId": "xpx2SJIPw7bymfCaMrxu",
+  "expectedOfferId": "dxSdjEv0QLtbn6kwcDSq",
+  "job": {
+    "id": "xpx2SJIPw7bymfCaMrxu",
+    "status": "completed",
+    "paymentStatus": "mock_paid",
+    "paymentReleaseStatus": "mock_released",
+    "acceptedOfferId": "dxSdjEv0QLtbn6kwcDSq",
+    "acceptedProviderId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "customerId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "isTestData": true,
+    "testRunId": "307eacfabaa07b5132b0",
+    "completedAt": "2026-07-19T06:56:14.222Z",
+    "paymentPendingAction": null,
+    "pendingLegalAction": null,
+    "pendingAction": null,
+    "workflow": {
+      "providerOnTheWayAt": "2026-07-19T06:56:01.503Z",
+      "workCompletedAt": "2026-07-19T06:56:04.914Z",
+      "testOtp": "123456",
+      "otpPendingAt": "2026-07-19T06:56:05.197Z",
+      "completedAt": "2026-07-19T06:56:14.222Z",
+      "customerOtpConfirmedAt": "2026-07-19T06:56:14.222Z",
+      "otpConfirmed": true,
+      "providerArrivedAt": "2026-07-19T06:56:02.710Z",
+      "mockPaymentReleasedAt": "2026-07-19T06:56:14.222Z",
+      "otpRequired": true,
+      "providerCompletedAt": "2026-07-19T06:56:05.197Z",
+      "workStartedAt": "2026-07-19T06:56:03.725Z"
+    }
+  },
+  "offers": [
+    {
+      "id": "dxSdjEv0QLtbn6kwcDSq",
+      "status": "accepted",
+      "isTestData": true,
+      "testRunId": "307eacfabaa07b5132b0",
+      "providerId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+    }
+  ],
+  "payments": [
+    {
+      "queryError": "403 [{\"error\":{\"code\":403,\"message\":\"Missing or insufficient permissions.\",\"status\":\"PERMISSION_DENIED\"}}]"
+    }
+  ],
+  "acceptancesForJob": [
+    {
+      "queryError": "403 [{\"error\":{\"code\":403,\"message\":\"Missing or insufficient permissions.\",\"status\":\"PERMISSION_DENIED\"}}]"
+    }
+  ],
+  "taskLogs": [
+    {
+      "queryError": "403 [{\"error\":{\"code\":403,\"message\":\"Missing or insufficient permissions.\",\"status\":\"PERMISSION_DENIED\"}}]"
+    }
+  ],
+  "checks": {
+    "statusCompleted": true,
+    "exactlyOneSelectedOffer": true,
+    "exactlyOneSuccessfulMockPayment": true,
+    "assignmentRelation": true,
+    "finalLegalPresent": false,
+    "otpConsumedOnce": true,
+    "completedAtPresent": true,
+    "noPendingLegal": true,
+    "noPendingPayment": true,
+    "noDuplicateCompletion": true,
+    "isTestData": true,
+    "productionDataAffected": false
+  },
+  "result": "PASS",
+  "failedChecks": [
+    "finalLegalPresent"
+  ]
+}

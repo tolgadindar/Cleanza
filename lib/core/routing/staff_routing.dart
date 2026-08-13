@@ -1,12 +1,11 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/controller/auth_provider.dart';
 import '../crm/crm_staff_access.dart';
 import '../debug/crm_firebase_debug_info.dart';
-import '../firebase/firestore_bootstrap.dart';
 import '../../models/staff_model.dart';
 import 'app_routes.dart';
 
@@ -84,25 +83,20 @@ class StaffRouteResolution {
   }
 
   void logDebug({required String source}) {
-    final firebase = CrmFirebaseDebugInfo.fromCurrentApp();
-    firebase.logToConsole(source: source);
-    print('[StaffRouting][$source] currentUser.uid: ${uid.isEmpty ? 'null' : uid}');
-    print('[StaffRouting][$source] currentUser.email: ${email ?? 'null'}');
-    print('[StaffRouting][$source] staff doc path: $staffDocPath');
-    print('[StaffRouting][$source] read source: $readSource');
-    print('[StaffRouting][$source] snapshot.metadata.isFromCache: $isFromCache');
-    print('[StaffRouting][$source] staff doc exists: $staffDocExists');
-    print('[StaffRouting][$source] staff doc data: $staffDocData');
-    print('[StaffRouting][$source] resolved canAccessCrm: $canAccessCrm');
-    print('[StaffRouting][$source] final route decision: $finalRoute');
-    if (accessResult != null) {
-      print('[StaffRouting][$source] access decision: ${accessResult!.reason}');
-    }
-    if (firestoreErrorCode != null) {
-      print(
-        '[StaffRouting][$source] Firestore error: $firestoreErrorCode ${firestoreErrorMessage ?? ''}',
+    if (!kDebugMode || readSource == 'skipped') return;
+    try {
+      final firebase = CrmFirebaseDebugInfo.fromCurrentApp();
+      firebase.logToConsole(source: source);
+    } catch (e) {
+      debugPrint(
+        '[StaffRouting][$source] firebase debug skipped: ${e.runtimeType}',
       );
     }
+    debugPrint(
+      '[StaffRouting][$source] currentUser.uid: ${uid.isEmpty ? 'null' : uid}',
+    );
+    debugPrint('[StaffRouting][$source] resolved canAccessCrm: $canAccessCrm');
+    debugPrint('[StaffRouting][$source] final route decision: $finalRoute');
   }
 }
 
@@ -134,12 +128,16 @@ class StaffRouteResolver {
     final authUser = FirebaseAuth.instance.currentUser;
 
     if (authUser == null) {
-      debugPrint('[StaffRouting] resolveFromServer skipped — no authenticated user');
+      debugPrint(
+        '[StaffRouting] resolveFromServer skipped — no authenticated user',
+      );
       return StaffRouteResolution.notAuthenticated();
     }
 
     if (uid != null && authUser.uid != uid) {
-      debugPrint('[StaffRouting] resolveFromServer uid mismatch request=$uid auth=${authUser.uid}');
+      debugPrint(
+        '[StaffRouting] resolveFromServer uid mismatch request=$uid auth=${authUser.uid}',
+      );
       return StaffRouteResolution.notAuthenticated();
     }
 
@@ -170,41 +168,45 @@ class StaffRouteGuard {
       return;
     }
 
-    final resolution = await StaffRouteResolver.resolveFromServer(uid: authUser.uid);
-    resolution.logDebug(source: source);
+    final resolution = await StaffRouteResolver.resolveFromServer(
+      uid: authUser.uid,
+    );
+    if (kDebugMode) {
+      resolution.logDebug(source: source);
+    }
     if (!context.mounted || !resolution.canAccessCrm) return;
 
     debugPrint('[PostLoginRoute] final route = ${AppRoutes.crmDashboardRoute}');
     debugPrint('[PostLoginRoute] navigation method = internal');
     AppRoutes.replaceBrowserRoute(AppRoutes.crmDashboardRoute);
 
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRoutes.crmDashboardRoute,
-      (_) => false,
-    );
+    Navigator.of(
+      context,
+    ).pushNamedAndRemoveUntil(AppRoutes.crmDashboardRoute, (_) => false);
   }
 }
 
-final crmStaffAccessProvider =
-    FutureProvider.autoDispose<CrmStaffAccessResult>((ref) async {
-  final authUser = await ref.watch(currentUserProvider.future);
-  if (authUser == null) {
-    return CrmStaffAccessResult.notAuthenticated();
-  }
-  return CrmStaffAccessService.resolveAccess(authUser);
-});
+final crmStaffAccessProvider = FutureProvider.autoDispose<CrmStaffAccessResult>(
+  (ref) async {
+    final authUser = await ref.watch(currentUserProvider.future);
+    if (authUser == null) {
+      return CrmStaffAccessResult.notAuthenticated();
+    }
+    return CrmStaffAccessService.resolveAccess(authUser);
+  },
+);
 
 /// Fresh server staff lookup for general routing (autoDispose — no stale cache).
 final staffRouteResolutionProvider =
     FutureProvider.autoDispose<StaffRouteResolution>((ref) async {
-  final authUser = await ref.watch(currentUserProvider.future);
-  if (authUser == null) {
-    return StaffRouteResolution.notAuthenticated();
-  }
+      final authUser = await ref.watch(currentUserProvider.future);
+      if (authUser == null) {
+        return StaffRouteResolution.notAuthenticated();
+      }
 
-  final access = await ref.watch(crmStaffAccessProvider.future);
-  return StaffRouteResolution.fromAccessResult(access);
-});
+      final access = await ref.watch(crmStaffAccessProvider.future);
+      return StaffRouteResolution.fromAccessResult(access);
+    });
 
 /// CRM gate uses the same provider as global staff routing.
 final crmStaffServerAccessProvider = staffRouteResolutionProvider;

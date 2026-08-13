@@ -45,6 +45,17 @@ test('masked response leaks no sensitive values', () => {
   assert.equal(result.includes('TR001234'), false);
   assert.equal(result.includes('"identityNumber":"123"'), false);
 });
+test('masked response still returns non-sensitive fields in full so the owner can see what is on file', () => {
+  const result = maskedFinanceProfile(company);
+  assert.equal(result.legalCompanyTitle, 'Example');
+  assert.equal(result.taxOffice, 'Office');
+  assert.equal(result.verifiedAddress, 'Address');
+  assert.equal(result.contactName, 'A');
+  assert.equal(result.contactSurname, 'B');
+  assert.equal(result.email, 'a@example.test');
+  assert.equal(result.phoneNumber, '+900');
+  assert.equal(result.ibanMasked, '****1234');
+});
 test('voucher math uses supplied accountant rates and no universal rate', () => {
   const value = calculateVoucher(100000, [{code: 'withholding', rateBasisPoints: 1250}]);
   assert.equal(value.withheldMinor, 12500); assert.equal(value.netPayableMinor, 87500);

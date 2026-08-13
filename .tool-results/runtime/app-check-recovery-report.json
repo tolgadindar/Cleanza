@@ -1,0 +1,15 @@
+{
+  "managedChromeStarted": true,
+  "cdpAttached": true,
+  "debugTokenCreated": false,
+  "debugTokenRegistered": false,
+  "localBrowserConfigured": false,
+  "appCheckVerification": false,
+  "protectedCallable": false,
+  "tokenExposed": false,
+  "filesChanged": [],
+  "testResults": {},
+  "remainingBlocker": "register_failed:400",
+  "registerApiStatus": 400,
+  "registerApiHint": "{\"error\":{\"code\":400,\"message\":\"Maximum number of debug tokens reached (20) for app 1:257449390490:web:7d6bb2082820a0336"
+}

@@ -1,0 +1,29 @@
+﻿{
+    "failures":  {
+
+                 },
+    "manualAcceptanceRoute":  "N/A",
+    "fullFailed":  0,
+    "focusedFailed":  0,
+    "completedAt":  "2026-07-19T13:49:13.1303650Z",
+    "formatResult":  "N/A",
+    "rulesTests":  "NOT_CONFIGURED",
+    "fullTestsRun":  false,
+    "overallStatus":  "PARTIAL",
+    "changedFiles":  [
+
+                     ],
+    "functionsBuild":  "N/A",
+    "skippedItems":  [
+                         "NO_EMULATOR_RULES_UNIT_TESTING_SUITE"
+                     ],
+    "startedAt":  "2026-07-19T13:48:51.4041316Z",
+    "analyzeResult":  "N/A",
+    "focusedTestsRun":  false,
+    "focusedPassed":  0,
+    "runtimeStarted":  false,
+    "fullPassed":  0,
+    "command":  "deploy-rules",
+    "port":  5000,
+    "deployment":  "OK firestore:rules"
+}

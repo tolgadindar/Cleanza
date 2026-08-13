@@ -8,6 +8,10 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import {
+  scheduleJobCompletedReminders,
+  scheduleWorkStartedReminder,
+} from '../notifications/reminder_scheduler';
+import {
   isProviderAdvanceAllowed,
   isProviderAdvanceIdempotent,
   PROVIDER_ADVANCE_TARGET_STATUS,
@@ -222,6 +226,20 @@ export const advanceProviderWorkflow = onCall(async (request) => {
     to: updates.status,
     providerId: uid,
   });
+
+  if (step === 'started') {
+    scheduleWorkStartedReminder({ providerId: uid, jobId }).catch((error) => {
+      console.error('SCHEDULE_WORK_STARTED_REMINDER_FAILED', { jobId, error });
+    });
+  }
+  if (step === 'completed') {
+    const customerId = String(job.customerId ?? job.userId ?? '').trim();
+    if (customerId) {
+      scheduleJobCompletedReminders({ customerId, jobId }).catch((error) => {
+        console.error('SCHEDULE_JOB_COMPLETED_REMINDER_FAILED', { jobId, error });
+      });
+    }
+  }
 
   return {
     ok: true,

@@ -262,8 +262,13 @@ function isActiveProvider(provider) {
     const status = String(provider.status ?? '').trim().toLowerCase();
     if (status === 'inactive' || status === 'suspended')
         return false;
-    if (parseTruthy(provider.isActive) === false)
+    // Only an explicit `isActive: false` deactivates — `parseTruthy(undefined)
+    // === false` was true for any account that never set this field at all,
+    // silently rejecting every otherwise-approved provider from submitting
+    // offers (see live diagnostic: isActive=undefined, isActiveProvider=false).
+    if (provider.isActive !== undefined && !parseTruthy(provider.isActive)) {
         return false;
+    }
     return isApprovedProviderDoc(provider);
 }
 function isEligibleNormalProvider(provider) {

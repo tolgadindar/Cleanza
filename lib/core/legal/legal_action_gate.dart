@@ -354,6 +354,14 @@ class LegalActionGate {
       if (version == null || version.isEmpty) return title;
       return '$title (sürüm $version)';
     }).toList();
+    // Whether any blocking document still lacks real, lawyer-approved
+    // content — independent of whether the current actor is a sandbox test
+    // account (isTestData). A test account accepting an already
+    // approvedForProduction document must not see a "draft" warning.
+    final hasUnapprovedDocument = decision.blockingDocuments.any((docType) {
+      final status = LegalTemplateCatalog.byDocumentType(docType)?.legalReviewStatus;
+      return status != LegalReviewStatus.approvedForProduction;
+    });
 
     return showModalBottomSheet<bool>(
       context: context,
@@ -414,22 +422,24 @@ class LegalActionGate {
                   ),
                 ),
               ],
-              const SizedBox(height: 8),
-              Text(
-                LegalTemplateCatalog.attorneyReviewBanner,
-                style: TextStyle(color: Colors.orange.shade200, fontSize: 11),
-              ),
-              if (isTestData) ...[
-                const SizedBox(height: 6),
+              if (hasUnapprovedDocument) ...[
+                const SizedBox(height: 8),
                 Text(
-                  'TEST TASLAĞI — HUKUKÇU ONAYI BEKLENİYOR — '
-                  'GERÇEK İŞLEMLERDE KULLANILAMAZ',
-                  style: TextStyle(
-                    color: Colors.orange.shade100,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 11,
-                  ),
+                  LegalTemplateCatalog.attorneyReviewBanner,
+                  style: TextStyle(color: Colors.orange.shade200, fontSize: 11),
                 ),
+                if (isTestData) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'TEST TASLAĞI — HUKUKÇU ONAYI BEKLENİYOR — '
+                    'GERÇEK İŞLEMLERDE KULLANILAMAZ',
+                    style: TextStyle(
+                      color: Colors.orange.shade100,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
               ],
               const SizedBox(height: 16),
               OutlinedButton(
@@ -556,7 +566,9 @@ class LegalActionGate {
         if (testRunId != null) 'testRunId': testRunId,
         'transactionType': actionKey,
         'requiredPartyUserIds': [user.uid],
-        'partyRoleByUserId': {user.uid: 'party'},
+        'partyRoleByUserId': {
+          user.uid: LegalActionContext.active?.actorKey ?? 'party',
+        },
         'placeholderData': placeholderData,
         'materialIdentity': materialIdentity,
         if (projectId != null) ...{
@@ -641,6 +653,9 @@ class LegalActionGate {
             documentHash: hash,
             requireEarlyPerformance: requireEarlyPerformance,
             isTestData: isTestData,
+            isDocumentApproved:
+                catalog?.legalReviewStatus ==
+                LegalReviewStatus.approvedForProduction,
           ),
         ),
       );

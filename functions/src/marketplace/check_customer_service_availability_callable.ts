@@ -1,5 +1,7 @@
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 
+import { adminFirestore } from '../test_accounts/admin_sdk';
+import { resolveCustomerJobCreateSandboxContext } from './customer_job_create_sandbox_context';
 import { requiresDiscoveryForJob } from './discovery_rules';
 import { checkCustomerServiceAvailabilityServer } from './resolve_service_availability';
 
@@ -18,15 +20,31 @@ export async function handleCheckCustomerServiceAvailability(request: CallableRe
       ? (input.categoryMetadata as Record<string, unknown>)
       : null;
 
-  const requiresDiscovery =
-    input.requiresDiscovery === true ||
-    requiresDiscoveryForJob({
-      categoryId,
-      categoryName,
-      serviceId,
-      serviceName,
-      categoryMetadata,
-    });
+  const requiresDiscoveryHint = input.requiresDiscovery === true;
+  const requiresDiscoveryFromRules = requiresDiscoveryForJob({
+    categoryId,
+    categoryName,
+    serviceId,
+    serviceName,
+    categoryMetadata,
+  });
+  const requiresDiscovery = requiresDiscoveryHint || requiresDiscoveryFromRules;
+
+  let environment: 'sandbox' | 'live' = 'live';
+  let testRunId: string | undefined;
+  let sandboxAvailabilityBypass = false;
+  if (request.auth?.uid) {
+    const userSnap = await adminFirestore().collection('users').doc(request.auth.uid).get();
+    const user = (userSnap.data() ?? {}) as Record<string, unknown>;
+    const sandbox = resolveCustomerJobCreateSandboxContext(
+      user,
+      request.auth.uid,
+      input,
+    );
+    environment = sandbox.sandboxEnvironment;
+    testRunId = sandbox.sandboxTestRunId;
+    sandboxAvailabilityBypass = sandbox.sandboxAvailabilityBypass;
+  }
 
   const result = await checkCustomerServiceAvailabilityServer({
     city,
@@ -37,6 +55,10 @@ export async function handleCheckCustomerServiceAvailability(request: CallableRe
     serviceId,
     serviceName,
     categoryMetadata,
+    requiresDiscoveryHint: requiresDiscovery,
+    environment,
+    testRunId,
+    sandboxAvailabilityBypass,
   });
 
   return {

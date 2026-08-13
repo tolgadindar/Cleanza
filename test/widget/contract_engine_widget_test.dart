@@ -8,15 +8,16 @@ import 'package:cleanza/screens/legal/public_legal_documents_screen.dart';
 import 'package:cleanza/screens/legal/contract_review_screen.dart';
 
 void main() {
-  testWidgets('public constitution screen shows attorney warning', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: CleanzaConstitutionScreen()),
-    );
-    expect(find.textContaining('hukukçu incelemesinden'), findsWidgets);
-    expect(find.textContaining('Cleanza Anayasası'), findsWidgets);
-  });
+  testWidgets(
+    'public constitution screen no longer shows attorney warning (lawyer-approved, operator-confirmed 2026-08-03)',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: CleanzaConstitutionScreen()),
+      );
+      expect(find.textContaining('hukukçu incelemesinden'), findsNothing);
+      expect(find.textContaining('Cleanza İlkeleri'), findsWidgets);
+    },
+  );
 
   testWidgets('public legal list contains constitution and terms', (
     tester,
@@ -24,7 +25,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: PublicLegalDocumentsScreen()),
     );
-    expect(find.text('Cleanza Anayasası'), findsOneWidget);
+    expect(find.text('Cleanza İlkeleri'), findsOneWidget);
     expect(find.text('Kullanım Koşulları'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Çerez Politikası'),

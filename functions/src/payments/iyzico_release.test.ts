@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 import {
   assertJobClosureForRelease,
@@ -106,4 +108,13 @@ test('refund cancellation fraud review and dispute block release', () => {
   assert.throws(() =>
     assertJobClosureForRelease(baseJob({ paymentStage: 'dispute' }), true, false),
   );
+});
+
+test('P0: a real (non-test) payout release uses live finance ownership, not the sandbox-only isolation check', () => {
+  const src = readFileSync(
+    join(__dirname, '..', '..', 'src', 'payments', 'iyzico_release.ts'),
+    'utf8',
+  );
+  assert.match(src, /if \(payment\.isTestData === true\) \{\s*assertPrivateFinanceIsolation/);
+  assert.match(src, /\} else \{\s*assertLiveFinanceOwnership\(finance\.data\(\) \?\? \{\}, actorUid\)/);
 });

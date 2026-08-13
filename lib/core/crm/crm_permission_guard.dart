@@ -19,6 +19,11 @@ class CrmPermissionGuard {
   static bool canEditJobDetails(StaffModel staff) =>
       _has(staff, 'jobs.correct') || staff.isAdminRole;
 
+  /// Force-closing a job without OTP is a high-risk override — restricted to
+  /// the dedicated jobs.force_closure scope, not the broader canManageJobs.
+  static bool canForceCloseJobs(StaffModel staff) =>
+      _has(staff, 'jobs.force_closure') || staff.isAdminRole;
+
   static bool canViewCustomers(StaffModel staff) =>
       _has(staff, 'customers.read') || staff.isAdminRole;
 
@@ -95,6 +100,22 @@ class CrmPermissionGuard {
   static bool canAcademyManage(StaffModel staff) =>
       _has(staff, 'academy.manage') || staff.isAdminRole;
 
+  static bool canAcademyContentManage(StaffModel staff) =>
+      _has(staff, 'academy.content.manage') ||
+      _has(staff, 'academy.manage') ||
+      staff.isAdminRole;
+
+  static bool canAcademyCertificationsManage(StaffModel staff) =>
+      _has(staff, 'academy.certifications.manage') ||
+      _has(staff, 'academy.manage') ||
+      staff.isAdminRole;
+
+  /// Usta belge sistemi (operatör onayı 2026-08-03) — regulated-category
+  /// providerCapabilities onay/red yetkisi. Backend'de aynı 'providers.approve'
+  /// izniyle korunur (setProviderCapabilityStatus / listProviderCapabilityRequests).
+  static bool canReviewProviderCapabilities(StaffModel staff) =>
+      _has(staff, 'providers.approve') || staff.isAdminRole;
+
   static bool canDisputes(StaffModel staff) =>
       _has(staff, 'disputes.manage') ||
       canDisputesRead(staff) ||
@@ -119,6 +140,12 @@ class CrmPermissionGuard {
   static bool canRefundApprove(StaffModel staff) =>
       _has(staff, 'refunds.approve') || staff.isAdminRole;
 
+  static bool canRefundReview(StaffModel staff) =>
+      _has(staff, 'refunds.review') || staff.isAdminRole;
+
+  static bool canCorrectionManage(StaffModel staff) =>
+      _has(staff, 'correction.manage') || staff.isAdminRole;
+
   static bool canPricingRead(StaffModel staff) =>
       _has(staff, 'pricing.read') ||
       _has(staff, 'pricing.manage') ||
@@ -127,8 +154,19 @@ class CrmPermissionGuard {
   static bool canPricingManage(StaffModel staff) =>
       _has(staff, 'pricing.manage') || staff.isAdminRole;
 
+  static bool canCampaignsApprove(StaffModel staff) =>
+      _has(staff, 'campaigns.approve') || staff.isAdminRole;
+
   static bool canCampaignsManage(StaffModel staff) =>
       _has(staff, 'campaigns.manage') || staff.isAdminRole;
+
+  static bool canPricingOutliersReview(StaffModel staff) =>
+      _has(staff, 'pricing.outliers.review') ||
+      _has(staff, 'pricing.manage') ||
+      staff.isAdminRole;
+
+  static bool canFixedPackagesManage(StaffModel staff) =>
+      _has(staff, 'pricing.fixed_packages.manage') || staff.isAdminRole;
 
   static bool canGrowthAnalytics(StaffModel staff) =>
       _has(staff, 'growth.analytics.read') ||
@@ -209,6 +247,13 @@ class CrmPermissionGuard {
       'accounting' => canViewAccounting(staff),
       'payments' => canViewPayments(staff),
       'securityAudit' => canViewAuditLogs(staff),
+      'legalManagement' =>
+        staff.isAdminRole || staff.isProtectedSuperAdmin || _has(staff, 'legal_publish'),
+      'academyManagement' => canAcademyContentManage(staff),
+      'academyCertifications' => canAcademyCertificationsManage(staff),
+      'providerCapabilityReview' => canReviewProviderCapabilities(staff),
+      'systemHealth' => staff.isAdminRole || staff.isProtectedSuperAdmin,
+      'testTools' => staff.isAdminRole || staff.isProtectedSuperAdmin,
       _ => canViewJobs(staff),
     };
   }

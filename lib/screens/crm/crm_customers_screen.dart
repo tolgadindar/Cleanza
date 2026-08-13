@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/crm/crm_staff_environment.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/staff_model.dart';
 import '../../services/admin_operations_service.dart';
@@ -19,7 +20,17 @@ class _CrmCustomersScreenState extends State<CrmCustomersScreen> {
   final _controller = TextEditingController();
   final _service = AdminOperationsService();
   Future<List<Map<String, dynamic>>>? _results;
-  String _testRunId = '';
+  bool _searchMode = false;
+
+  String get _environment => widget.staff == null
+      ? 'live'
+      : CrmStaffEnvironment.environmentFor(widget.staff!);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadInitial();
+  }
 
   @override
   void dispose() {
@@ -27,18 +38,45 @@ class _CrmCustomersScreenState extends State<CrmCustomersScreen> {
     super.dispose();
   }
 
-  void _search() {
-    if (_controller.text.trim().length < 2) return;
-    final pending = _service.search(
-      query: _controller.text.trim(),
-      environment: 'sandbox',
-    );
+  void _loadInitial() {
     setState(() {
-      _results = pending;
+      _searchMode = false;
+      _results = _service.listCustomers(environment: _environment);
+    });
+  }
+
+  void _search() {
+    final query = _controller.text.trim();
+    if (query.length < 2) {
+      _loadInitial();
+      return;
+    }
+    setState(() {
+      _searchMode = true;
+      _results = _service.search(query: query, environment: _environment);
     });
   }
 
   Future<void> _correctIdentity(Map<String, dynamic> row) async {
+    final staff = widget.staff;
+    if (staff == null) return;
+    if (!CrmStaffEnvironment.isSandbox(staff)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Kimlik düzeltmesi yalnızca sandbox ortamında yapılabilir.',
+          ),
+        ),
+      );
+      return;
+    }
+    final testRunId = CrmStaffEnvironment.testRunIdFor(staff);
+    if (testRunId == null || testRunId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sandbox test izolasyonu seçili değil.')),
+      );
+      return;
+    }
     final firstNameController = TextEditingController(
       text: row['firstName']?.toString() ?? '',
     );
@@ -46,7 +84,6 @@ class _CrmCustomersScreenState extends State<CrmCustomersScreen> {
       text: row['lastName']?.toString() ?? '',
     );
     final reasonController = TextEditingController();
-    final runController = TextEditingController(text: _testRunId);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -69,12 +106,6 @@ class _CrmCustomersScreenState extends State<CrmCustomersScreen> {
                 minLines: 2,
                 maxLines: 3,
               ),
-              TextField(
-                controller: runController,
-                decoration: const InputDecoration(
-                  labelText: 'Sandbox testRunId',
-                ),
-              ),
             ],
           ),
         ),
@@ -94,11 +125,8 @@ class _CrmCustomersScreenState extends State<CrmCustomersScreen> {
       firstNameController.dispose();
       lastNameController.dispose();
       reasonController.dispose();
-      runController.dispose();
       return;
     }
-    final testRunId = runController.text.trim();
-    _testRunId = testRunId;
     try {
       await _service.correctCustomerIdentity(
         customerId: row['id']?.toString() ?? '',
@@ -113,7 +141,7 @@ class _CrmCustomersScreenState extends State<CrmCustomersScreen> {
             content: Text('Kimlik düzeltmesi denetim kaydı oluşturuldu.'),
           ),
         );
-        _search();
+        _searchMode ? _search() : _loadInitial();
       }
     } catch (_) {
       if (mounted) {
@@ -125,7 +153,6 @@ class _CrmCustomersScreenState extends State<CrmCustomersScreen> {
       firstNameController.dispose();
       lastNameController.dispose();
       reasonController.dispose();
-      runController.dispose();
     }
   }
 
@@ -141,125 +168,153 @@ class _CrmCustomersScreenState extends State<CrmCustomersScreen> {
             decoration: InputDecoration(
               labelText: 'Müşteri adı, soyadı, telefon veya e-posta ara',
               prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
-                onPressed: _search,
-                icon: const Icon(Icons.arrow_forward),
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_controller.text.isNotEmpty)
+                    IconButton(
+                      onPressed: () {
+                        _controller.clear();
+                        _loadInitial();
+                      },
+                      icon: const Icon(Icons.clear),
+                    ),
+                  IconButton(
+                    onPressed: _search,
+                    icon: const Icon(Icons.arrow_forward),
+                  ),
+                ],
               ),
               border: const OutlineInputBorder(),
             ),
           ),
         ),
         Expanded(
-          child: _results == null
-              ? const CrmEmptyState(
-                  message: 'Müşteri araması yapın.',
-                  icon: Icons.people_outline,
-                )
-              : FutureBuilder<List<Map<String, dynamic>>>(
-                  future: _results,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState != ConnectionState.done) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    if (snapshot.hasError) {
-                      return Center(
-                        child: CrmQueryErrorCard(
-                          queryName: 'Müşteriler',
-                          error: snapshot.error!,
-                          onRetry: _search,
-                        ),
-                      );
-                    }
-                    final customers = (snapshot.data ?? const [])
-                        .where((row) => row['type'] == 'customer')
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: _results,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Center(
+                  child: CircularProgressIndicator(
+                    color: AppTheme.accentMustard,
+                  ),
+                );
+              }
+              if (snapshot.hasError) {
+                return Center(
+                  child: CrmQueryErrorCard(
+                    queryName: 'Müşteriler',
+                    error: snapshot.error!,
+                    onRetry: _searchMode ? _search : _loadInitial,
+                  ),
+                );
+              }
+              final customers = (snapshot.data ?? const [])
+                  .where(
+                    (row) => row['type'] == 'customer' || row['type'] == null,
+                  )
+                  .toList();
+              if (customers.isEmpty) {
+                return CrmEmptyState(
+                  message: _searchMode
+                      ? 'Eşleşen müşteri yok.'
+                      : 'Kayıtlı müşteri bulunamadı.',
+                );
+              }
+              return RefreshIndicator(
+                color: AppTheme.accentMustard,
+                onRefresh: () async {
+                  if (_searchMode) {
+                    _search();
+                  } else {
+                    _loadInitial();
+                  }
+                },
+                child: ListView.builder(
+                  itemCount: customers.length,
+                  itemBuilder: (context, index) {
+                    final row = customers[index];
+                    final warnings = (row['warnings'] as List? ?? const [])
+                        .map((e) => e.toString())
                         .toList();
-                    if (customers.isEmpty) {
-                      return const CrmEmptyState(
-                        message: 'Eşleşen müşteri yok.',
-                      );
-                    }
-                    return ListView.builder(
-                      itemCount: customers.length,
-                      itemBuilder: (context, index) {
-                        final row = customers[index];
-                        final warnings = (row['warnings'] as List? ?? const [])
-                            .map((e) => e.toString())
-                            .toList();
-                        return ExpansionTile(
-                          leading: Icon(
-                            warnings.isEmpty
-                                ? Icons.verified_user_outlined
-                                : Icons.warning_amber,
-                            color: warnings.isEmpty
-                                ? Colors.green
-                                : Colors.orange,
-                          ),
-                          title: Text(
-                            row['fullName']?.toString().isNotEmpty == true
-                                ? row['fullName'].toString()
-                                : 'Kimlik bilgisi eksik',
-                          ),
-                          subtitle: Text(
-                            '${row['firstName'] ?? '—'} • ${row['lastName'] ?? '—'}',
-                          ),
-                          childrenPadding: const EdgeInsets.all(16),
-                          expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Telefon: ${row['phoneNumber'] ?? '—'}'),
-                            Text('E-posta: ${row['email'] ?? '—'}'),
-                            Text(
-                              'Kimlik doğrulama: ${row['identityVerificationStatus'] ?? '—'}',
+                    return ExpansionTile(
+                      leading: Icon(
+                        warnings.isEmpty
+                            ? Icons.verified_user_outlined
+                            : Icons.warning_amber,
+                        color: warnings.isEmpty ? Colors.green : Colors.orange,
+                      ),
+                      title: Text(
+                        row['fullName']?.toString().isNotEmpty == true
+                            ? row['fullName'].toString()
+                            : 'Kimlik bilgisi eksik',
+                      ),
+                      subtitle: Text(
+                        '${row['firstName'] ?? '—'} • ${row['lastName'] ?? '—'}',
+                      ),
+                      childrenPadding: const EdgeInsets.all(16),
+                      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Telefon: ${row['phoneNumber'] ?? '—'}'),
+                        Text('E-posta: ${row['email'] ?? '—'}'),
+                        Text(
+                          'Kimlik doğrulama: ${row['identityVerificationStatus'] ?? '—'}',
+                        ),
+                        Text(
+                          'Profil: ${row['profileComplete'] == true ? "tam" : "eksik"}',
+                        ),
+                        Text('Hesap: ${row['accountStatus'] ?? '—'}'),
+                        if (warnings.isNotEmpty)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 8),
+                            child: Text(
+                              'Müşteri kimlik bilgileri eksik veya tutarsız. Düzeltme için gerekçeli güvenilir iş akışını kullanın.',
+                              style: TextStyle(color: AppTheme.accentMustard),
                             ),
-                            Text(
-                              'Profil: ${row['profileComplete'] == true ? "tam" : "eksik"}',
-                            ),
-                            Text('Hesap: ${row['accountStatus'] ?? '—'}'),
-                            if (warnings.isNotEmpty)
-                              const Padding(
-                                padding: EdgeInsets.only(top: 8),
-                                child: Text(
-                                  'Müşteri kimlik bilgileri eksik veya tutarsız. Düzeltme için gerekçeli güvenilir iş akışını kullanın.',
-                                  style: TextStyle(
-                                    color: AppTheme.accentMustard,
-                                  ),
-                                ),
-                              ),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Wrap(
-                                spacing: 8,
-                                children: [
-                                  OutlinedButton.icon(
-                                    onPressed: widget.staff == null
-                                        ? null
-                                        : () {
-                                            Navigator.of(context).push(
-                                              MaterialPageRoute(
-                                                builder: (_) => CrmCustomer360Screen(
+                          ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Wrap(
+                            spacing: 8,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: widget.staff == null
+                                    ? null
+                                    : () {
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                CrmCustomer360Screen(
                                                   staff: widget.staff!,
-                                                  customerId: row['id']?.toString() ?? '',
-                                                  initialName: row['fullName']?.toString(),
+                                                  customerId:
+                                                      row['id']?.toString() ??
+                                                      '',
+                                                  initialName: row['fullName']
+                                                      ?.toString(),
                                                 ),
-                                              ),
-                                            );
-                                          },
-                                    icon: const Icon(Icons.person_search_outlined),
-                                    label: const Text('Müşteri 360'),
-                                  ),
-                                  OutlinedButton.icon(
-                                    onPressed: () => _correctIdentity(row),
-                                    icon: const Icon(Icons.edit_note_outlined),
-                                    label: const Text('Kimlik düzelt'),
-                                  ),
-                                ],
+                                          ),
+                                        );
+                                      },
+                                icon: const Icon(Icons.person_search_outlined),
+                                label: const Text('Müşteri 360'),
                               ),
-                            ),
-                          ],
-                        );
-                      },
+                              if (widget.staff != null &&
+                                  CrmStaffEnvironment.isSandbox(widget.staff!))
+                                OutlinedButton.icon(
+                                  onPressed: () => _correctIdentity(row),
+                                  icon: const Icon(Icons.edit_note_outlined),
+                                  label: const Text('Kimlik düzelt'),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
                     );
                   },
                 ),
+              );
+            },
+          ),
         ),
       ],
     );

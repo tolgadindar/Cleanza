@@ -8,6 +8,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.advanceProviderWorkflow = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const reminder_scheduler_1 = require("../notifications/reminder_scheduler");
 const provider_workflow_order_1 = require("./provider_workflow_order");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 function acceptedProviderId(job) {
@@ -165,6 +166,19 @@ exports.advanceProviderWorkflow = (0, https_1.onCall)(async (request) => {
         to: updates.status,
         providerId: uid,
     });
+    if (step === 'started') {
+        (0, reminder_scheduler_1.scheduleWorkStartedReminder)({ providerId: uid, jobId }).catch((error) => {
+            console.error('SCHEDULE_WORK_STARTED_REMINDER_FAILED', { jobId, error });
+        });
+    }
+    if (step === 'completed') {
+        const customerId = String(job.customerId ?? job.userId ?? '').trim();
+        if (customerId) {
+            (0, reminder_scheduler_1.scheduleJobCompletedReminders)({ customerId, jobId }).catch((error) => {
+                console.error('SCHEDULE_JOB_COMPLETED_REMINDER_FAILED', { jobId, error });
+            });
+        }
+    }
     return {
         ok: true,
         jobId,

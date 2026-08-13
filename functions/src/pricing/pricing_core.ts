@@ -76,7 +76,11 @@ export function text(value: unknown): string {
 }
 
 export function normalizeKey(value: string): string {
-  return text(value).toLocaleLowerCase('tr-TR').replace(/\s+/g, '_');
+  return text(value)
+    .toLocaleLowerCase('tr-TR')
+    .replace(/[/\\|]+/g, '_')
+    .replace(/\s+/g, '_')
+    .replace(/_+/g, '_');
 }
 
 export function observationDedupeKey(jobId: string): string {

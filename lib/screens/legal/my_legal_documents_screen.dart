@@ -84,7 +84,7 @@ class MyLegalDocumentsScreen extends StatelessWidget {
                   : hash;
               final project = d['projectId']?.toString() ?? '';
               return Card(
-                color: const Color(0xFF252B21),
+                color: const Color(0xFF3D4F3C),
                 margin: const EdgeInsets.only(bottom: 10),
                 child: ListTile(
                   title: Text(

@@ -1,0 +1,12 @@
+{
+  "paymentIntentIdMasked": "iyz_tTDl…",
+  "checkoutHost": "sandbox-cpp.iyzipay.com",
+  "automation": {
+    "submitted": true,
+    "bodySample": "Ödeme doğrulandı\n\nCleanza uygulamasına dönebilirsiniz.",
+    "urlHost": "us-central1-cleanza-d4662.cloudfunctions.net"
+  },
+  "paymentState": "paid_held",
+  "pass": true,
+  "completedAt": "2026-07-26T07:34:15.500Z"
+}

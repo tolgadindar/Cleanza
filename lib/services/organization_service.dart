@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/foundation.dart';
 
 import '../core/corporate/organization_permissions.dart';
 import '../models/organization_location_models.dart';
@@ -122,7 +123,83 @@ class OrganizationService {
           .map((d) => OrganizationMemberModel.fromMap(d.data(), id: d.id))
           .where((m) => m.organizationId.isNotEmpty)
           .toList();
-    } catch (_) {
+    } catch (e) {
+      debugPrint('ORG_SERVICE_LIST_MEMBERSHIPS_FAILED uid=$id error=$e');
+      return const [];
+    }
+  }
+
+  /// All real (non-Super-Test-scaffold) members of an organization — for the
+  /// "Ekip" (team) screen. Firestore rules allow this: any active member of
+  /// the org can read every organizationMembers doc for that org.
+  Future<List<OrganizationMemberModel>> listOrganizationMembers(
+    String organizationId,
+  ) async {
+    final id = organizationId.trim();
+    if (id.isEmpty) return const [];
+    try {
+      final snap = await _db
+          .collection(membersCollection)
+          .where('organizationId', isEqualTo: id)
+          .where('status', isEqualTo: 'active')
+          .limit(100)
+          .get();
+      return snap.docs
+          .map((d) => OrganizationMemberModel.fromMap(d.data(), id: d.id))
+          .toList();
+    } catch (e) {
+      debugPrint('ORG_SERVICE_LIST_ORG_MEMBERS_FAILED orgId=$id error=$e');
+      return const [];
+    }
+  }
+
+  /// Invites an EXISTING Cleanza user (by email) into the organization with
+  /// a role. Throws [FirebaseFunctionsException] on failure (e.g. the email
+  /// isn't a registered account, or the caller lacks canManageMembers).
+  Future<void> inviteMember({
+    required String organizationId,
+    required String email,
+    required String role,
+  }) async {
+    final callable = _functions.httpsCallable('inviteOrganizationMember');
+    await callable.call(<String, dynamic>{
+      'organizationId': organizationId,
+      'email': email.trim(),
+      'role': role,
+    });
+  }
+
+  /// Server-computed invoice data for a paid corporate job — an internal
+  /// Cleanza record, not an official e-Fatura. Throws
+  /// [FirebaseFunctionsException] if the job isn't corporate, isn't paid,
+  /// or the caller lacks finance authority in the organization.
+  Future<Map<String, dynamic>> getCorporateJobInvoiceData(String jobId) async {
+    final callable = _functions.httpsCallable('getCorporateJobInvoiceData');
+    final result = await callable.call(<String, dynamic>{'jobId': jobId});
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
+  /// Paid corporate jobs for an organization — the picker list for the
+  /// "Faturalar" screen. Firestore rules already let any active org member
+  /// read jobs by organizationId (canReadCorporateJob).
+  Future<List<Map<String, dynamic>>> listPaidCorporateJobs(
+    String organizationId,
+  ) async {
+    final id = organizationId.trim();
+    if (id.isEmpty) return const [];
+    try {
+      final snap = await _db
+          .collection('jobs')
+          .where('organizationId', isEqualTo: id)
+          .where('paymentStatus', whereIn: ['odemeAlindi', 'paid'])
+          .orderBy('updatedAt', descending: true)
+          .limit(50)
+          .get();
+      return snap.docs
+          .map((d) => {...d.data(), 'id': d.id})
+          .toList();
+    } catch (e) {
+      debugPrint('ORG_SERVICE_LIST_PAID_JOBS_FAILED orgId=$id error=$e');
       return const [];
     }
   }
@@ -134,7 +211,8 @@ class OrganizationService {
       final snap = await _db.collection(organizationsCollection).doc(id).get();
       if (!snap.exists || snap.data() == null) return null;
       return OrganizationModel.fromMap(snap.data()!, id: snap.id);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('ORG_SERVICE_GET_ORGANIZATION_FAILED orgId=$id error=$e');
       return null;
     }
   }
@@ -156,7 +234,8 @@ class OrganizationService {
             (d) => OrganizationServiceLocationModel.fromMap(d.data(), id: d.id),
           )
           .toList();
-    } catch (_) {
+    } catch (e) {
+      debugPrint('ORG_SERVICE_LIST_SERVICE_LOCATIONS_FAILED orgId=$id error=$e');
       return const [];
     }
   }

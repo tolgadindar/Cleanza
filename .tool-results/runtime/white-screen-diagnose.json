@@ -1,0 +1,22 @@
+{
+  "textLen": 0,
+  "textSnippet": "",
+  "hasFlutter": 0,
+  "pageErrors": [],
+  "failed": [],
+  "consoleErrors": [],
+  "allConsole": [
+    {
+      "type": "debug",
+      "text": "Injecting <script> tag. Using callback."
+    },
+    {
+      "type": "info",
+      "text": "DDC is about to load 1/2 scripts with pool size = 1000"
+    },
+    {
+      "type": "info",
+      "text": "DDC is about to load 1456/1456 scripts with pool size = 1000"
+    }
+  ]
+}

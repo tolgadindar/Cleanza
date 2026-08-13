@@ -138,6 +138,12 @@ class LegalDocumentType {
   static const acceptedOfferRecord = 'accepted_offer_record';
   static const paymentTerms = 'payment_terms';
   static const workOrder = 'work_order';
+  static const distanceServicePreInformationForm =
+      'distance_service_pre_information_form';
+  static const correctionRequest = 'correction_request';
+  static const warrantyRecord = 'warranty_record';
+  static const cancellationSettlementRecord = 'cancellation_settlement_record';
+  static const incidentReport = 'incident_report';
 
   // Corporate
   static const corporateCustomerAgreement = 'corporate_customer_agreement';
@@ -203,6 +209,11 @@ class LegalDocumentType {
     acceptedOfferRecord,
     paymentTerms,
     workOrder,
+    distanceServicePreInformationForm,
+    correctionRequest,
+    warrantyRecord,
+    cancellationSettlementRecord,
+    incidentReport,
     corporateCustomerAgreement,
     corporateAuthorizedUserAgreement,
     corporateApprovalRecord,

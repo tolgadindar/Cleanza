@@ -1,0 +1,31 @@
+﻿{
+    "startedAt":  "2026-07-26T14:59:41.0017861Z",
+    "focusedTestsRun":  false,
+    "skippedItems":  [
+
+                     ],
+    "overallStatus":  "PASS",
+    "fullFailed":  0,
+    "focusedFailed":  0,
+    "command":  "stop",
+    "functionsBuild":  "N/A",
+    "manualAcceptanceRoute":  "http://localhost:5000",
+    "analyzeResult":  "N/A",
+    "completedAt":  "2026-07-26T14:59:48.3786794Z",
+    "deployment":  "N/A",
+    "fullTestsRun":  false,
+    "runtimeStarted":  false,
+    "changedFiles":  [
+
+                     ],
+    "formatResult":  "N/A",
+    "failures":  [
+
+                 ],
+    "httpCheck":  0,
+    "focusedPassed":  0,
+    "rulesTests":  "N/A",
+    "externalBrowserOpened":  false,
+    "fullPassed":  0,
+    "port":  5000
+}

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/conduct/conduct_justice_principles.dart';
 import '../../core/conduct/conduct_policy_service.dart';
-import '../../core/conduct/contextual_warning_catalog.dart';
 import '../../core/conduct/sanction_levels.dart';
 import '../../core/conduct/violation_catalog.dart';
 import '../../core/super_test/super_test_persona.dart';
@@ -74,8 +73,6 @@ class _PrinciplesTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _banner(view.attorneyReviewBanner),
-        const SizedBox(height: 12),
         Text(
           view.justiceSummaryTr,
           style: TextStyle(
@@ -85,8 +82,7 @@ class _PrinciplesTab extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         _meta('Politika sürümü', view.policyVersion),
-        _meta('Yürürlük (test)', view.effectiveDateIso),
-        _meta('Hukuki inceleme durumu', view.legalReviewStatus),
+        _meta('Yürürlük tarihi', view.effectiveDateIso),
         const SizedBox(height: 16),
         const Text(
           'Adalet ilkeleri',
@@ -160,7 +156,7 @@ class _PrinciplesTab extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              'İç Anayasa uygulama haritası ve gizli tespit eşikleri bu ekranda gösterilmez.',
+              'İç ilke uygulama haritası ve gizli tespit eşikleri bu ekranda gösterilmez.',
               style: TextStyle(
                 color: AppTheme.textCream.withValues(alpha: 0.65),
                 fontSize: 12,
@@ -182,20 +178,6 @@ class _PrinciplesTab extends StatelessWidget {
     ),
   );
 
-  Widget _banner(String text) => Container(
-    padding: const EdgeInsets.all(10),
-    decoration: BoxDecoration(
-      color: Colors.orange.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Text(
-      text,
-      style: TextStyle(
-        color: AppTheme.textCream.withValues(alpha: 0.9),
-        fontSize: 12,
-      ),
-    ),
-  );
 }
 
 class _ViolationsTab extends StatelessWidget {
@@ -265,11 +247,6 @@ class _SanctionsTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(
-          ContextualWarningCatalog.attorneyBanner,
-          style: TextStyle(color: Colors.orange.shade200, fontSize: 12),
-        ),
-        const SizedBox(height: 12),
         for (final s in view.sanctionLevels)
           Card(
             color: AppTheme.backgroundOlive.withValues(alpha: 0.55),

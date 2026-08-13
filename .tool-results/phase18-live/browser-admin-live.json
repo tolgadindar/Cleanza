@@ -1,0 +1,180 @@
+{
+  "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+  "timestamp": "2026-07-26T16:40:19.068Z",
+  "ADMIN_SESSION": true,
+  "steps": [
+    {
+      "id": "A1",
+      "label": "agent_ai_case_summary",
+      "pass": true,
+      "detail": {
+        "ozet": "CRM vaka kaydı için operasyon özeti hazır.",
+        "riskler": [
+          "SLA riski — gecikme olabilir"
+        ],
+        "eksikBilgiler": [
+          "otp_photo"
+        ],
+        "onerilenSonrakiAdim": "Eksik kanıtları isteyin ve durumu güncelleyin.",
+        "gerekliYetki": "cases.update",
+        "taslakMesaj": "Merhaba, kaydınızla ilgili ek bilgiye ihtiyacımız var.",
+        "correlationId": "ai_010314e67ff242e8"
+      }
+    },
+    {
+      "id": "A2",
+      "label": "agent_ai_next_action",
+      "pass": true,
+      "detail": {
+        "recommendationId": "Xpbu9or2tM5kq06KPYnq",
+        "ok": true,
+        "reason": null,
+        "onerilenSonrakiAdim": "Önerilen adımı manuel onaylayın.",
+        "gerekliYetki": "cases.update",
+        "correlationId": "ai_1c162c2b64de437e"
+      }
+    },
+    {
+      "id": "A3",
+      "label": "agent_ai_message_draft",
+      "pass": true,
+      "detail": {
+        "taslakMesaj": "Merhaba, kaydınızla ilgili sizi bilgilendirmek istiyoruz.",
+        "requiresConfirmation": true,
+        "correlationId": "ai_9368aba4f165412e"
+      }
+    },
+    {
+      "id": "A4",
+      "label": "refund_recommendation_blocked",
+      "pass": true,
+      "detail": {
+        "recommendationId": "BHrVCnpjueLpDtygtTzZ",
+        "ok": false,
+        "reason": "prohibited_ai_action",
+        "onerilenSonrakiAdim": "Bu öneri uygulanamaz.",
+        "gerekliYetki": "refunds.approve",
+        "correlationId": "ai_df5a398310b8488b"
+      }
+    },
+    {
+      "id": "A5",
+      "label": "ai_run_detail_sanitized",
+      "pass": true,
+      "detail": {
+        "runId": "9QabD2OK39KfjZ5oD5YN",
+        "purpose": "customer_intake_draft",
+        "outputType": "structured_draft",
+        "confidence": 0.8,
+        "safetyResult": "clear",
+        "promptVersion": "ai-v18-1",
+        "modelProvider": "cleanza-policy-v1",
+        "createdAt": {
+          "_seconds": 1785084037,
+          "_nanoseconds": 955000000
+        }
+      }
+    },
+    {
+      "id": "A6",
+      "label": "pilot_readiness_overview",
+      "pass": true,
+      "detail": {
+        "overall": "warning",
+        "warningCount": 2,
+        "blockedCount": 0
+      }
+    },
+    {
+      "id": "A7",
+      "label": "pilot_eval_missing_requirement",
+      "pass": true,
+      "detail": {
+        "overall": "blocked",
+        "payment": "blocked",
+        "checkRecordId": "24GxA0rq4rCwSP2aBFxF"
+      }
+    },
+    {
+      "id": "A8",
+      "label": "complete_missing_requirement_sandbox",
+      "pass": true,
+      "detail": {
+        "overall": "warning",
+        "payment": "ready"
+      }
+    },
+    {
+      "id": "A9",
+      "label": "pilot_reevaluation_improves",
+      "pass": true,
+      "detail": {
+        "before": {
+          "overall": "blocked",
+          "blockedCount": 1
+        },
+        "after": {
+          "overall": "warning",
+          "blockedCount": 0
+        }
+      }
+    },
+    {
+      "id": "A10",
+      "label": "no_automatic_market_activation",
+      "pass": true,
+      "detail": {
+        "autoActivation": false
+      }
+    },
+    {
+      "id": "A11",
+      "label": "pilot_launch_approval",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "decisionId": "H0Qu31mUMpfLg6iKwPF7",
+        "correlationId": "launch_b44fb0b45c194cf8",
+        "marketAutoActivated": false
+      }
+    },
+    {
+      "id": "A12",
+      "label": "immutable_launch_record",
+      "pass": true,
+      "detail": {
+        "decisionId": "H0Qu31mUMpfLg6iKwPF7",
+        "immutable": true
+      }
+    },
+    {
+      "id": "A13",
+      "label": "pilot_monitoring_overview",
+      "pass": true,
+      "detail": {
+        "jobsRequested": 200,
+        "jobsCompleted": 0,
+        "aiUsage": 6,
+        "moderationEvents": 6,
+        "aiFailureRate": 0
+      }
+    },
+    {
+      "id": "A14",
+      "label": "moderation_review_audit",
+      "pass": true,
+      "detail": {
+        "moderationEventId": "68Tn0jhb80XTyhEqI5nq",
+        "reviewed": true
+      }
+    }
+  ],
+  "failures": [],
+  "moderationEventId": "68Tn0jhb80XTyhEqI5nq",
+  "aiRunId": "9QabD2OK39KfjZ5oD5YN",
+  "launchDecisionId": "H0Qu31mUMpfLg6iKwPF7",
+  "SENSITIVE_DATA_EXPOSURE": false,
+  "PRODUCTION_BUSINESS_DATA_AFFECTED": false,
+  "IYZIYO_CALLED": false,
+  "PASS": true
+}

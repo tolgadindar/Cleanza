@@ -12,11 +12,15 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import 'core/auth/login_preferences.dart';
 import 'core/auth/phone_auth_service.dart';
 import 'core/error/error_handler.dart';
 import 'core/firebase/app_check_bootstrap.dart';
+import 'core/firebase/app_check_debug_stub.dart'
+    if (dart.library.js_interop) 'core/firebase/app_check_debug_web.dart';
 import 'core/firebase/firestore_bootstrap.dart';
 import 'core/locality/locality_service.dart';
+import 'core/legal/release/legal_release_route_handler.dart';
 import 'core/routing/app_routes.dart';
 import 'core/routing/auth_route_guard.dart';
 import 'core/routing/web_admin_route_listener.dart';
@@ -26,6 +30,7 @@ import 'widgets/design_system/cleanza_dialogs.dart';
 import 'firebase_options.dart';
 import 'l10n/app_localizations.dart';
 import 'screens/app_startup_router.dart';
+import 'screens/crm/crm_access_denied_panel.dart';
 import 'screens/chat_detail_screen.dart';
 import 'screens/job_detail_screen.dart';
 import 'screens/payment_pending_screen.dart';
@@ -45,10 +50,18 @@ void main() async {
   }
   AppRoutes.captureStartupRoute();
 
+  // Firebase Hosting'in "**/.*" yoksayma kuralı nokta ile başlayan dosyaları
+  // deploy'a hiç dahil etmiyor (negation ile geçersiz kılınamadı) — bu yüzden
+  // dosya adları nokta içermeyecek şekilde env.dev/env.prod olarak tutuluyor.
   if (kReleaseMode) {
-    await dotenv.load(fileName: ".env.prod");
+    await dotenv.load(fileName: "env.prod");
   } else {
-    await dotenv.load(fileName: ".env.dev");
+    await dotenv.load(fileName: "env.dev");
+  }
+
+  // App Check debug token must exist before Firebase / App Check JS initializes.
+  if (kIsWeb && kDebugMode) {
+    enableLocalWebAppCheckDebugToken();
   }
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
@@ -66,13 +79,15 @@ void main() async {
   );
 
   if (kIsWeb) {
-    try {
-      await FirebaseAuth.instance.initializeRecaptchaConfig();
-      debugPrint(
-        '[main] initializeRecaptchaConfig OK authDomain=${Firebase.app().options.authDomain}',
-      );
-    } catch (e, st) {
-      debugPrint('[main] initializeRecaptchaConfig failed: $e\n$st');
+    if (!(kDebugMode && isLocalWebDebugHost())) {
+      try {
+        await FirebaseAuth.instance.initializeRecaptchaConfig();
+        debugPrint(
+          '[main] initializeRecaptchaConfig OK authDomain=${Firebase.app().options.authDomain}',
+        );
+      } catch (e, st) {
+        debugPrint('[main] initializeRecaptchaConfig failed: $e\n$st');
+      }
     }
     if (kDebugMode) {
       await PhoneAuthService().configureForDevelopment();
@@ -80,6 +95,7 @@ void main() async {
   }
 
   await FirestoreBootstrap.initialize();
+  await LoginPreferences.hasCompletedOnboarding();
 
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
@@ -158,6 +174,16 @@ class _CleanzaAppState extends State<CleanzaApp> {
     );
 
     switch (normalized.split('?').first) {
+      case AppRoutes.legalRoute:
+      case AppRoutes.legalPlatformTermsRoute:
+      case AppRoutes.legalKvkkRoute:
+      case AppRoutes.legalPrivacyCookiesRoute:
+      case AppRoutes.legalPreInformationRoute:
+      case AppRoutes.legalMarketingConsentRoute:
+      case AppRoutes.legalCancellationRoute:
+        return LegalReleaseRouteHandler.buildRoute(
+          RouteSettings(name: normalized, arguments: settings.arguments),
+        );
       case '/':
       case AppRoutes.loginRoute:
       case AppRoutes.roleSelectionRoute:
@@ -165,14 +191,26 @@ class _CleanzaAppState extends State<CleanzaApp> {
         return _authGuardRoute(normalized);
       case AppRoutes.customerHomeRoute:
       case AppRoutes.providerHomeRoute:
+      case AppRoutes.discoveryHomeRoute:
+      case AppRoutes.corporateHomeRoute:
+      case AppRoutes.teamWorkspaceRoute:
       case AppRoutes.providerInterviewRoute:
       case AppRoutes.messagesRoute:
       case AppRoutes.offersRoute:
+      case AppRoutes.notificationsRoute:
+      case AppRoutes.profileRoute:
+      case AppRoutes.jobsRoute:
+      case AppRoutes.addressesRoute:
+      case AppRoutes.settingsRoute:
       case AppRoutes.accountSettingsRoute:
       case AppRoutes.jobCreateRoute:
       case AppRoutes.priceResearchRoute:
       case AppRoutes.providerEntryRoute:
+      case AppRoutes.accessDeniedRoute:
+      case AppRoutes.accountInactiveRoute:
+      case AppRoutes.notFoundRoute:
         return _authGuardRoute(normalized);
+      case AppRoutes.crmRootRoute:
       case AppRoutes.crmDashboardRoute:
         return _authGuardRoute(AppRoutes.crmDashboardRoute);
       case AppRoutes.crmProviderReviewRoute:
@@ -254,7 +292,12 @@ class _CleanzaAppState extends State<CleanzaApp> {
               builder: (context, child) {
                 return Stack(
                   children: [
-                    if (child != null) child,
+                    if (child != null)
+                      child
+                    else
+                      const CrmAuthLoadingScaffold(
+                        message: 'Cleanza yükleniyor...',
+                      ),
                     if (!kIsWeb)
                       StreamBuilder<List<ConnectivityResult>>(
                         stream: Connectivity().onConnectivityChanged,

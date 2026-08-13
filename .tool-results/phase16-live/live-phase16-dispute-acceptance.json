@@ -1,0 +1,723 @@
+{
+  "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+  "jobId": "p16_job_1785069704593",
+  "damageJobId": "p16_dmg_1785069704593",
+  "scenarios": {
+    "s01_seed_closed_job": {
+      "ok": true,
+      "result": {
+        "jobId": "p16_job_1785069704593",
+        "paymentId": "p16_pay_1785069704593"
+      }
+    },
+    "s02_active_warranty": {
+      "ok": true,
+      "result": {
+        "jobId": "p16_job_1785069704593",
+        "warrantyState": "active",
+        "warrantyExpiresAt": "2026-08-25T12:41:44.593Z",
+        "withinClaimWindow": true,
+        "policy": {
+          "warrantyDays": 30,
+          "maxClaimWindowDays": 45,
+          "coveredIssues": [
+            "incomplete_work",
+            "poor_quality",
+            "recurring_problem",
+            "property_damage",
+            "missing_item",
+            "wrong_material"
+          ],
+          "excludedIssues": [
+            "overcharge_question",
+            "provider_behavior"
+          ],
+          "highValueReviewThresholdMinor": 500000,
+          "requiresDamageReview": true
+        }
+      }
+    },
+    "s02b_repair_supertest": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "success": true,
+        "uid": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+        "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+        "created": [],
+        "repaired": [
+          "seedSuperTestAccountCore",
+          "ensureSuperTestCorporateOrg",
+          "ensureSuperTestRegulatedCredentials",
+          "testRunDoc",
+          "userActiveRunPointer"
+        ],
+        "skipped": [
+          "jobsMetadata:none",
+          "restoreCustomerActiveFlow:none",
+          "canonicalOrder:skipped_phase2_build"
+        ],
+        "reused": true,
+        "organizationId": "cleanza_super_test_org",
+        "message": "Aktif test çalıştırması onarıldı (yeni run oluşturulmadı)."
+      }
+    },
+    "s03_customer_claim": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "claimId": "tWjoKEUl6kFqfwfR4kaQ",
+        "disputeId": "B9MrMSfaNuXjLzshRRZY",
+        "crmCaseId": "qQ6xY1onsoHVwwTQ0rPD",
+        "correlationId": "ds_e2497d7041c249a5"
+      }
+    },
+    "s04_crm_case_linked": {
+      "ok": true,
+      "result": {
+        "dispute": {
+          "disputeId": "B9MrMSfaNuXjLzshRRZY",
+          "jobId": "p16_job_1785069704593",
+          "paymentId": "p16_pay_1785069704593",
+          "customerId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+          "providerId": "p13prov_pri",
+          "crmCaseId": "qQ6xY1onsoHVwwTQ0rPD",
+          "claimId": "tWjoKEUl6kFqfwfR4kaQ",
+          "status": "opened",
+          "priority": "normal",
+          "issueType": "poor_quality",
+          "requestedResolution": "correction",
+          "description": "Phase16 live kalite talebi",
+          "safetyConcern": false,
+          "preventsNormalUse": false,
+          "discoveredDate": null,
+          "affectedArea": null,
+          "outsideStandardWarranty": false,
+          "environment": "sandbox",
+          "isTestData": true,
+          "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+          "createdAt": {
+            "_seconds": 1785069720,
+            "_nanoseconds": 108000000
+          },
+          "updatedAt": {
+            "_seconds": 1785069720,
+            "_nanoseconds": 108000000
+          }
+        },
+        "evidence": [],
+        "decisions": [],
+        "releaseHolds": [],
+        "warranty": {
+          "jobId": "p16_job_1785069704593",
+          "customerId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+          "providerId": "p13prov_pri",
+          "paymentId": "p16_pay_1785069704593",
+          "warrantyDays": 30,
+          "maxClaimWindowDays": 45,
+          "warrantyStartAt": {
+            "_seconds": 1785069704,
+            "_nanoseconds": 593000000
+          },
+          "warrantyExpiresAt": {
+            "_seconds": 1787661704,
+            "_nanoseconds": 593000000
+          },
+          "policy": {
+            "warrantyDays": 30,
+            "maxClaimWindowDays": 45,
+            "coveredIssues": [
+              "incomplete_work",
+              "poor_quality",
+              "recurring_problem",
+              "property_damage",
+              "missing_item",
+              "wrong_material"
+            ],
+            "excludedIssues": [
+              "overcharge_question",
+              "provider_behavior"
+            ],
+            "highValueReviewThresholdMinor": 500000,
+            "requiresDamageReview": true
+          },
+          "environment": "sandbox",
+          "isTestData": true,
+          "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+          "createdAt": {
+            "_seconds": 1785069712,
+            "_nanoseconds": 572000000
+          },
+          "warrantyState": "claim_open",
+          "updatedAt": {
+            "_seconds": 1785069720,
+            "_nanoseconds": 769000000
+          }
+        }
+      }
+    },
+    "s05_customer_evidence": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "evidenceId": "O56oBpBzGQcKD6xgGtSu"
+      }
+    },
+    "s06_provider_statement": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "evidenceId": "KQ6uh5qwzODYzyTcAmEC"
+      }
+    },
+    "s06b_provider_evidence": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "evidenceId": "R5o7RgaJ923S60SNBgpJ"
+      }
+    },
+    "s07_evidence_review": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "correlationId": "ds_1c4e226e9c074cb6"
+      }
+    },
+    "s08_evidence_immutable": {
+      "ok": true,
+      "result": {
+        "dispute": {
+          "disputeId": "B9MrMSfaNuXjLzshRRZY",
+          "jobId": "p16_job_1785069704593",
+          "paymentId": "p16_pay_1785069704593",
+          "customerId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+          "providerId": "p13prov_pri",
+          "crmCaseId": "qQ6xY1onsoHVwwTQ0rPD",
+          "claimId": "tWjoKEUl6kFqfwfR4kaQ",
+          "priority": "normal",
+          "issueType": "poor_quality",
+          "requestedResolution": "correction",
+          "description": "Phase16 live kalite talebi",
+          "safetyConcern": false,
+          "preventsNormalUse": false,
+          "discoveredDate": null,
+          "affectedArea": null,
+          "outsideStandardWarranty": false,
+          "environment": "sandbox",
+          "isTestData": true,
+          "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+          "createdAt": {
+            "_seconds": 1785069720,
+            "_nanoseconds": 108000000
+          },
+          "statusReason": "phase16_live_evidence_review",
+          "lastActorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+          "status": "evidence_review",
+          "updatedAt": {
+            "_seconds": 1785069727,
+            "_nanoseconds": 911000000
+          }
+        },
+        "evidence": [
+          {
+            "id": "KQ6uh5qwzODYzyTcAmEC",
+            "evidenceId": "KQ6uh5qwzODYzyTcAmEC",
+            "disputeId": "B9MrMSfaNuXjLzshRRZY",
+            "jobId": "p16_job_1785069704593",
+            "evidenceType": "provider_statement",
+            "uploaderId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "uploaderRole": "super_admin",
+            "sourceRef": null,
+            "description": "Usta açıklaması — iş tamamlandı",
+            "contentHash": "e62357e80761e0f851f98bfea92a767ccdf31f48",
+            "visibilityScope": "parties_and_staff",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "uploadedAt": {
+              "_seconds": 1785069724,
+              "_nanoseconds": 940000000
+            },
+            "immutable": true
+          },
+          {
+            "id": "O56oBpBzGQcKD6xgGtSu",
+            "evidenceId": "O56oBpBzGQcKD6xgGtSu",
+            "disputeId": "B9MrMSfaNuXjLzshRRZY",
+            "jobId": "p16_job_1785069704593",
+            "evidenceType": "after_photo",
+            "uploaderId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+            "uploaderRole": "customer",
+            "sourceRef": "jobEvidence/p16_job_1785069704593/after",
+            "description": "Müşteri fotoğrafı",
+            "contentHash": "fdb8c1e75843bc6934bd3e66f5343a3c2dc4a1e0",
+            "visibilityScope": "parties_and_staff",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "uploadedAt": {
+              "_seconds": 1785069723,
+              "_nanoseconds": 739000000
+            },
+            "immutable": true
+          },
+          {
+            "id": "R5o7RgaJ923S60SNBgpJ",
+            "evidenceId": "R5o7RgaJ923S60SNBgpJ",
+            "disputeId": "B9MrMSfaNuXjLzshRRZY",
+            "jobId": "p16_job_1785069704593",
+            "evidenceType": "after_photo",
+            "uploaderId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "uploaderRole": "super_admin",
+            "sourceRef": "jobEvidence/p16_job_1785069704593/provider_after",
+            "description": "Usta kanıtı",
+            "contentHash": "6aa9f485df8536565eb232d4b3a5e2ef656b8d80",
+            "visibilityScope": "parties_and_staff",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "uploadedAt": {
+              "_seconds": 1785069726,
+              "_nanoseconds": 108000000
+            },
+            "immutable": true
+          }
+        ],
+        "decisions": [],
+        "releaseHolds": [],
+        "warranty": {
+          "jobId": "p16_job_1785069704593",
+          "customerId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+          "providerId": "p13prov_pri",
+          "paymentId": "p16_pay_1785069704593",
+          "warrantyDays": 30,
+          "maxClaimWindowDays": 45,
+          "warrantyStartAt": {
+            "_seconds": 1785069704,
+            "_nanoseconds": 593000000
+          },
+          "warrantyExpiresAt": {
+            "_seconds": 1787661704,
+            "_nanoseconds": 593000000
+          },
+          "policy": {
+            "warrantyDays": 30,
+            "maxClaimWindowDays": 45,
+            "coveredIssues": [
+              "incomplete_work",
+              "poor_quality",
+              "recurring_problem",
+              "property_damage",
+              "missing_item",
+              "wrong_material"
+            ],
+            "excludedIssues": [
+              "overcharge_question",
+              "provider_behavior"
+            ],
+            "highValueReviewThresholdMinor": 500000,
+            "requiresDamageReview": true
+          },
+          "environment": "sandbox",
+          "isTestData": true,
+          "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+          "createdAt": {
+            "_seconds": 1785069712,
+            "_nanoseconds": 572000000
+          },
+          "warrantyState": "claim_open",
+          "updatedAt": {
+            "_seconds": 1785069720,
+            "_nanoseconds": 769000000
+          }
+        }
+      }
+    },
+    "s09_release_hold": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "holdId": "Vpl5JBmEeEkaV1sD018t",
+        "recorded": true,
+        "correlationId": "ds_b7bf3a9ecf42448a"
+      }
+    },
+    "s10_release_denied": {
+      "ok": true,
+      "result": {
+        "denied": true,
+        "holdCount": 1,
+        "paymentStage": "dispute"
+      }
+    },
+    "s10c_provider_eligibility": {
+      "ok": true,
+      "result": {
+        "ok": true
+      }
+    },
+    "s11_create_correction": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "correctionJobId": "w3DuIGWRmIiDzDmE5naR",
+        "correlationId": "ds_a5d083d27d9047e3"
+      }
+    },
+    "s12_schedule_correction": {
+      "ok": true,
+      "result": {
+        "ok": true
+      }
+    },
+    "s13_complete_correction": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "status": "completed"
+      }
+    },
+    "s14_resolve_correction": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "decisionId": "2R1NhP7Bj94ZIzSEQ0LY",
+        "correlationId": "ds_4a41abdf9492499a"
+      }
+    },
+    "s15_remove_hold": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "correlationId": "ds_132fcc92dc474e3a"
+      }
+    },
+    "s16_trust_event_once": {
+      "ok": true,
+      "result": {
+        "trustScore": 49.7,
+        "decisionId": "2R1NhP7Bj94ZIzSEQ0LY"
+      }
+    },
+    "s17_damage_report": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "reportId": "iluNMyQ8G2GjL1MMt5mY",
+        "disputeId": "OH249whcyaTeWZBq2JFV",
+        "crmCaseId": null,
+        "autoFaultAssigned": false,
+        "correlationId": "ds_916ee5cc0fae4f1e"
+      }
+    },
+    "s18_no_auto_fault": {
+      "ok": true,
+      "result": {
+        "dispute": {
+          "disputeId": "OH249whcyaTeWZBq2JFV",
+          "jobId": "p16_dmg_1785069704593",
+          "paymentId": "p16_dmgpay_1785069704593",
+          "customerId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+          "providerId": "p13prov_pri",
+          "crmCaseId": null,
+          "damageReportId": "iluNMyQ8G2GjL1MMt5mY",
+          "status": "opened",
+          "priority": "high",
+          "issueType": "property_damage",
+          "description": "Hasar bildirimi — otomatik kusur yok",
+          "reporterRole": "super_admin",
+          "environment": "sandbox",
+          "isTestData": true,
+          "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+          "createdAt": {
+            "_seconds": 1785069772,
+            "_nanoseconds": 697000000
+          },
+          "updatedAt": {
+            "_seconds": 1785069772,
+            "_nanoseconds": 697000000
+          }
+        },
+        "evidence": [],
+        "decisions": [],
+        "releaseHolds": [],
+        "warranty": null
+      }
+    },
+    "s19_damage_provider_fault": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "decisionId": "72HaRNmGAKQ4YpBezuJA",
+        "correlationId": "ds_bc6d0345e3a34847"
+      }
+    },
+    "s20_refund_sandbox": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "paymentState": "partially_refunded",
+        "correlationId": "ds_3e893e5740104afd",
+        "iyzicoCalled": false
+      }
+    },
+    "s21_appeal": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "appealId": "1u17rdCt9DKinaDMA10t",
+        "correlationId": "ds_f6d39bd9faa544fb"
+      }
+    },
+    "s22_immutable_decision": {
+      "ok": true,
+      "result": {
+        "dispute": {
+          "disputeId": "B9MrMSfaNuXjLzshRRZY",
+          "jobId": "p16_job_1785069704593",
+          "paymentId": "p16_pay_1785069704593",
+          "customerId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+          "providerId": "p13prov_pri",
+          "crmCaseId": "qQ6xY1onsoHVwwTQ0rPD",
+          "claimId": "tWjoKEUl6kFqfwfR4kaQ",
+          "priority": "normal",
+          "issueType": "poor_quality",
+          "requestedResolution": "correction",
+          "description": "Phase16 live kalite talebi",
+          "safetyConcern": false,
+          "preventsNormalUse": false,
+          "discoveredDate": null,
+          "affectedArea": null,
+          "outsideStandardWarranty": false,
+          "environment": "sandbox",
+          "isTestData": true,
+          "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+          "createdAt": {
+            "_seconds": 1785069720,
+            "_nanoseconds": 108000000
+          },
+          "statusReason": "phase16_live_evidence_review",
+          "lastActorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+          "correctionJobId": "w3DuIGWRmIiDzDmE5naR",
+          "resolvedAt": {
+            "_seconds": 1785069760,
+            "_nanoseconds": 35000000
+          },
+          "resolutionCode": "correction_completed",
+          "faultOutcome": "provider_fault",
+          "status": "reopened",
+          "updatedAt": {
+            "_seconds": 1785069786,
+            "_nanoseconds": 864000000
+          }
+        },
+        "evidence": [
+          {
+            "id": "KQ6uh5qwzODYzyTcAmEC",
+            "evidenceId": "KQ6uh5qwzODYzyTcAmEC",
+            "disputeId": "B9MrMSfaNuXjLzshRRZY",
+            "jobId": "p16_job_1785069704593",
+            "evidenceType": "provider_statement",
+            "uploaderId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "uploaderRole": "super_admin",
+            "sourceRef": null,
+            "description": "Usta açıklaması — iş tamamlandı",
+            "contentHash": "e62357e80761e0f851f98bfea92a767ccdf31f48",
+            "visibilityScope": "parties_and_staff",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "uploadedAt": {
+              "_seconds": 1785069724,
+              "_nanoseconds": 940000000
+            },
+            "immutable": true
+          },
+          {
+            "id": "O56oBpBzGQcKD6xgGtSu",
+            "evidenceId": "O56oBpBzGQcKD6xgGtSu",
+            "disputeId": "B9MrMSfaNuXjLzshRRZY",
+            "jobId": "p16_job_1785069704593",
+            "evidenceType": "after_photo",
+            "uploaderId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+            "uploaderRole": "customer",
+            "sourceRef": "jobEvidence/p16_job_1785069704593/after",
+            "description": "Müşteri fotoğrafı",
+            "contentHash": "fdb8c1e75843bc6934bd3e66f5343a3c2dc4a1e0",
+            "visibilityScope": "parties_and_staff",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "uploadedAt": {
+              "_seconds": 1785069723,
+              "_nanoseconds": 739000000
+            },
+            "immutable": true
+          },
+          {
+            "id": "R5o7RgaJ923S60SNBgpJ",
+            "evidenceId": "R5o7RgaJ923S60SNBgpJ",
+            "disputeId": "B9MrMSfaNuXjLzshRRZY",
+            "jobId": "p16_job_1785069704593",
+            "evidenceType": "after_photo",
+            "uploaderId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "uploaderRole": "super_admin",
+            "sourceRef": "jobEvidence/p16_job_1785069704593/provider_after",
+            "description": "Usta kanıtı",
+            "contentHash": "6aa9f485df8536565eb232d4b3a5e2ef656b8d80",
+            "visibilityScope": "parties_and_staff",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "uploadedAt": {
+              "_seconds": 1785069726,
+              "_nanoseconds": 108000000
+            },
+            "immutable": true
+          }
+        ],
+        "decisions": [
+          {
+            "id": "1u17rdCt9DKinaDMA10t",
+            "decisionId": "1u17rdCt9DKinaDMA10t",
+            "disputeId": "B9MrMSfaNuXjLzshRRZY",
+            "decisionType": "appeal",
+            "reason": "Yeni kanıt mevcut",
+            "appellantId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+            "originalDecisionId": "2R1NhP7Bj94ZIzSEQ0LY",
+            "status": "appeal_opened",
+            "correlationId": "ds_f6d39bd9faa544fb",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "immutable": true,
+            "createdAt": {
+              "_seconds": 1785069786,
+              "_nanoseconds": 718000000
+            }
+          },
+          {
+            "id": "2R1NhP7Bj94ZIzSEQ0LY",
+            "decisionId": "2R1NhP7Bj94ZIzSEQ0LY",
+            "disputeId": "B9MrMSfaNuXjLzshRRZY",
+            "jobId": "p16_job_1785069704593",
+            "outcome": "provider_fault",
+            "resolutionCode": "correction_completed",
+            "reason": "Düzeltme tamamlandı",
+            "evidenceSummary": "Önce/sonra kanıt onaylandı",
+            "beforeState": {
+              "status": "awaiting_confirmation",
+              "resolutionCode": null
+            },
+            "afterState": {
+              "status": "resolved",
+              "resolutionCode": "correction_completed"
+            },
+            "actorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "actorRole": "super_admin",
+            "correlationId": "ds_4a41abdf9492499a",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "immutable": true,
+            "createdAt": {
+              "_seconds": 1785069759,
+              "_nanoseconds": 851000000
+            }
+          }
+        ],
+        "releaseHolds": [],
+        "warranty": {
+          "jobId": "p16_job_1785069704593",
+          "customerId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+          "providerId": "p13prov_pri",
+          "paymentId": "p16_pay_1785069704593",
+          "warrantyDays": 30,
+          "maxClaimWindowDays": 45,
+          "warrantyStartAt": {
+            "_seconds": 1785069704,
+            "_nanoseconds": 593000000
+          },
+          "warrantyExpiresAt": {
+            "_seconds": 1787661704,
+            "_nanoseconds": 593000000
+          },
+          "policy": {
+            "warrantyDays": 30,
+            "maxClaimWindowDays": 45,
+            "coveredIssues": [
+              "incomplete_work",
+              "poor_quality",
+              "recurring_problem",
+              "property_damage",
+              "missing_item",
+              "wrong_material"
+            ],
+            "excludedIssues": [
+              "overcharge_question",
+              "provider_behavior"
+            ],
+            "highValueReviewThresholdMinor": 500000,
+            "requiresDamageReview": true
+          },
+          "environment": "sandbox",
+          "isTestData": true,
+          "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+          "createdAt": {
+            "_seconds": 1785069712,
+            "_nanoseconds": 572000000
+          },
+          "warrantyState": "claim_open",
+          "updatedAt": {
+            "_seconds": 1785069720,
+            "_nanoseconds": 769000000
+          }
+        }
+      }
+    },
+    "s23_customer_projection_sanitized": {
+      "ok": true,
+      "result": {
+        "disputeId": "B9MrMSfaNuXjLzshRRZY",
+        "status": "reopened",
+        "issueType": "poor_quality",
+        "requestedResolution": "correction",
+        "badges": [
+          "Yeniden inceleniyor"
+        ],
+        "canAddEvidence": true,
+        "canAppeal": false
+      }
+    },
+    "s23b_provider_projection_sanitized": {
+      "ok": true,
+      "result": {
+        "sanitized": true,
+        "status": "reopened"
+      }
+    },
+    "s24_production_untouched": {
+      "ok": true,
+      "result": {
+        "isTestData": true,
+        "testRunId": "AeZFpUZSoFhXpJxG0pWG"
+      }
+    },
+    "s25_no_live_iyzico": {
+      "ok": true,
+      "result": {
+        "iyzicoCalled": false
+      }
+    }
+  },
+  "failures": [],
+  "LIVE_ACCEPTANCE": true,
+  "PRODUCTION_BUSINESS_DATA_AFFECTED": false,
+  "IYZIYO_CALLED": false,
+  "trustSnapshot": {
+    "trustScore": 49.7,
+    "decisionId": "2R1NhP7Bj94ZIzSEQ0LY"
+  },
+  "refundRecordId": "t7pmKN0hEPFBIWw9UM7z"
+}

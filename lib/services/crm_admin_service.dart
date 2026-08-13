@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../models/crm_task_model.dart';
@@ -69,11 +70,14 @@ class CrmAdminService {
   CrmAdminService({
     FirebaseFirestore? firestore,
     AdminAuditService? auditService,
+    FirebaseFunctions? functions,
   })  : _firestore = firestore ?? FirebaseFirestore.instance,
-        _audit = auditService ?? AdminAuditService(firestore: firestore);
+        _audit = auditService ?? AdminAuditService(firestore: firestore),
+        _functions = functions ?? FirebaseFunctions.instance;
 
   final FirebaseFirestore _firestore;
   final AdminAuditService _audit;
+  final FirebaseFunctions _functions;
 
   static const tasksCollection = 'tasks';
   static const locationsCollection = 'service_locations';
@@ -183,6 +187,21 @@ class CrmAdminService {
       before: before,
       after: {'payoutStatus': payoutStatus},
     );
+  }
+
+  /// Admin-only escape hatch for a job stuck because the customer will not
+  /// confirm OTP (jobs.force_closure). Server-authoritative: still requires
+  /// complete evidence and no open blocking incident, and writes its own
+  /// adminAuditEvents record — no client-side audit duplication here.
+  Future<Map<String, dynamic>> adminForceCompleteJob({
+    required String jobId,
+    required String reason,
+  }) async {
+    final response = await _functions.httpsCallable('adminForceCompleteJob').call({
+      'jobId': jobId,
+      'reason': reason,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
   }
 
   Stream<List<ServiceLocationEntry>> watchServiceLocations() {

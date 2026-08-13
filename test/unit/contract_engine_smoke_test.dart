@@ -120,11 +120,14 @@ void main() {
       documentType: LegalDocumentType.teamProjectAgreement,
       data: {
         'customer.fullName': 'Müşteri',
-        'team.legalPartyName': 'Cleanza Süper Test Ekibi Ltd',
+        // Matches the confirmed live caller
+        // (customer_team_project_payment_screen.dart), which passes the
+        // team's display name as provider.fullName, not team.legalPartyName
+        // — see legal_template_catalog.dart's _teamProjectAgreement().
+        'provider.fullName': 'Cleanza Süper Test Ekibi Ltd',
         'project.projectId': 'bath_parent',
+        'workPackage.title': 'Banyo Yenileme',
         'offer.customerTotal': '45000',
-        'materialResponsibility': 'Müşteri',
-        'estimatedDuration': '21 gün',
         'contractDate': '2026-07-13',
       },
       isTestData: true,
@@ -210,9 +213,13 @@ void main() {
       contains(LegalContractReason.templateNotProductionApproved),
     );
 
-    // Catalog templates are not production-approved
+    // Catalog templates not yet given lawyer-approved real content remain
+    // sandbox-only. A subset now carries real, approved content (see
+    // legal_template_catalog.dart's dedicated builders) and is deliberately
+    // excluded from this blanket check.
     for (final t in LegalTemplateCatalog.approvedForTestTemplates()) {
-      expect(t.legalReviewStatus.allowsProductionUse, isFalse);
+      if (!t.isTestTemplate) continue;
+      expect(t.legalReviewStatus.allowsProductionUse, isFalse, reason: t.documentType);
     }
   });
 }

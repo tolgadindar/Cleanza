@@ -250,7 +250,11 @@ void main() {
 
   group('JobStatusMapper cancellation', () {
     test('customer can cancel waiting offers', () {
-      expect(JobStatusMapper.canCustomerCancel(_job()), isTrue);
+      final job = _job();
+      expect(
+        JobStatusMapper.canCustomerCancel(job, actorUid: job.customerId),
+        isTrue,
+      );
     });
 
     test('customer cannot cancel after provider route started', () {

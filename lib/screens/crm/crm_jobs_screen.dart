@@ -172,6 +172,7 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
       child: DropdownButtonFormField<String>(
         key: ValueKey('$label-$value'),
         initialValue: value.isEmpty ? null : value,
+        isExpanded: true,
         dropdownColor: AppTheme.surfaceOlive,
         style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
         decoration: InputDecoration(
@@ -184,7 +185,12 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
         ),
         items: [
           const DropdownMenuItem(value: null, child: Text('Tümü')),
-          ...items.map((i) => DropdownMenuItem(value: i, child: Text(i))),
+          ...items.map(
+            (i) => DropdownMenuItem(
+              value: i,
+              child: Text(i, overflow: TextOverflow.ellipsis),
+            ),
+          ),
         ],
         onChanged: onChanged,
       ),

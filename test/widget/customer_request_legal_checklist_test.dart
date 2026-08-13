@@ -1,3 +1,4 @@
+import 'package:cleanza/core/legal/legal_document_types.dart';
 import 'package:cleanza/core/legal/legal_prepared_document.dart';
 import 'package:cleanza/screens/legal/legal_accept_continue_screen.dart';
 import 'package:cleanza/screens/legal/legal_document_viewer_screen.dart';
@@ -8,9 +9,15 @@ LegalPreparedDocument _doc({
   required String id,
   required String title,
   bool alreadyAccepted = false,
+  // termsOfUse stays approved_for_test in the catalog by design — its real
+  // content lives in the release-track system instead (see
+  // legal_template_catalog.dart's approvedForTestTemplates() comment) — so
+  // it's a stable fixture for "still draft" scenarios, unlike document
+  // types that get promoted to real content over time.
+  String documentType = 'terms_of_use',
 }) {
   return LegalPreparedDocument(
-    documentType: 'service_request_summary',
+    documentType: documentType,
     documentInstanceId: id,
     documentHash: 'hash_$id',
     title: title,
@@ -155,6 +162,55 @@ void main() {
     expect(find.text('Hizmet Talebi Özeti'), findsOneWidget);
     expect(docs, isEmpty);
   });
+
+  testWidgets(
+    'lawyer-approved production documents (e.g. discovery operator '
+    'framework agreement) never show the draft/test-only warning banner, '
+    'even for a sandbox test account',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LegalAcceptContinueScreen(
+            documents: [
+              _doc(
+                id: 'a',
+                title: 'Keşif Operatörü Çerçeve Sözleşmesi',
+                documentType: LegalDocumentType.discoveryOperatorFrameworkAgreement,
+              ),
+            ],
+            isTestData: true,
+          ),
+        ),
+      );
+
+      expect(find.textContaining('TEST TASLAĞI'), findsNothing);
+      expect(find.textContaining('HUKUKÇU ONAYI BEKLENİYOR'), findsNothing);
+      expect(
+        find.textContaining('hukukçu incelemesinden geçmemiştir'),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'a document without real production content still shows the warning, '
+    'even outside a test account (draft status is what matters, not the actor)',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LegalAcceptContinueScreen(
+            documents: [_doc(id: 'a', title: 'Belge A')],
+            isTestData: false,
+          ),
+        ),
+      );
+
+      expect(
+        find.textContaining('hukukçu incelemesinden geçmemiştir'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('already accepted docs start checked', (tester) async {
     await tester.pumpWidget(

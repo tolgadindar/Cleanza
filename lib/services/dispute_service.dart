@@ -115,11 +115,96 @@ class DisputeService {
     return Map<String, dynamic>.from(result.data as Map);
   }
 
+  Future<Map<String, dynamic>> completeCorrectionJob(
+    Map<String, dynamic> payload,
+  ) async {
+    final result = await _functions
+        .httpsCallable('completeCorrectionJob')
+        .call(payload);
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
+  /// Customer approves the finished job's quality — moves job to otp_pending.
+  Future<Map<String, dynamic>> approveJobQualityReview({
+    required String jobId,
+  }) async {
+    final result = await _functions
+        .httpsCallable('approveJobQualityReview')
+        .call({'jobId': jobId});
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
+  /// Customer rejects the finished job and asks the provider to fix it —
+  /// moves job to correction_required.
+  Future<Map<String, dynamic>> requestJobCorrection({
+    required String jobId,
+    required String reason,
+    List<String>? requiredItems,
+  }) async {
+    final result = await _functions.httpsCallable('requestJobCorrection').call({
+      'jobId': jobId,
+      'reason': reason,
+      if (requiredItems != null) 'requiredItems': requiredItems,
+    });
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
+  /// Provider resubmits evidence after a customer-requested correction —
+  /// moves job to correction_resubmitted (awaiting customer re-review).
+  Future<Map<String, dynamic>> submitJobCorrection({
+    required String jobId,
+    String? correctionId,
+    String? notes,
+  }) async {
+    final result = await _functions.httpsCallable('submitJobCorrection').call({
+      'jobId': jobId,
+      if (correctionId != null) 'correctionId': correctionId,
+      if (notes != null) 'notes': notes,
+    });
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
+  Future<Map<String, dynamic>> requestDisputeRefund(
+    Map<String, dynamic> payload,
+  ) async {
+    final result = await _functions
+        .httpsCallable('requestDisputeRefund')
+        .call(payload);
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
   Future<Map<String, dynamic>> approveDisputeRefund(
     Map<String, dynamic> payload,
   ) async {
     final result = await _functions
         .httpsCallable('approveDisputeRefund')
+        .call(payload);
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
+  Future<Map<String, dynamic>> addDisputeEvidence(
+    Map<String, dynamic> payload,
+  ) async {
+    final result = await _functions
+        .httpsCallable('addDisputeEvidence')
+        .call(payload);
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
+  Future<Map<String, dynamic>> submitDisputeStatement(
+    Map<String, dynamic> payload,
+  ) async {
+    final result = await _functions
+        .httpsCallable('submitDisputeStatement')
+        .call(payload);
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
+  Future<Map<String, dynamic>> appealDisputeDecision(
+    Map<String, dynamic> payload,
+  ) async {
+    final result = await _functions
+        .httpsCallable('appealDisputeDecision')
         .call(payload);
     return Map<String, dynamic>.from(result.data as Map);
   }

@@ -18,6 +18,7 @@ import 'crm_customers_screen.dart';
 import 'crm_jobs_screen.dart';
 import 'crm_my_queue_screen.dart';
 import 'crm_placeholder_section.dart';
+import 'crm_global_search_screen.dart';
 import 'crm_provider_map_screen.dart';
 import 'crm_project_desk_screen.dart';
 import 'crm_providers_section.dart';
@@ -27,10 +28,16 @@ import 'crm_section_url_sync_stub.dart'
 import 'crm_debug_nav_stub.dart'
     if (dart.library.html) 'crm_debug_nav_web.dart';
 import 'crm_staff_management_screen.dart';
+import 'crm_academy_certifications_screen.dart';
+import 'crm_academy_management_screen.dart';
+import 'crm_provider_capability_review_screen.dart';
+import 'crm_test_tools_screen.dart';
+import 'crm_legal_management_screen.dart';
 import 'crm_market_locations_screen.dart';
 import 'crm_disputes_workspace_screen.dart';
+import 'crm_expense_voucher_reviews_screen.dart';
 import 'crm_pricing_growth_screen.dart';
-import 'crm_ai_copilot_screen.dart';
+import 'crm_rehber_chat_screen.dart';
 import 'crm_pilot_readiness_screen.dart';
 import 'crm_quality_control_screen.dart';
 import 'crm_schedule_screen.dart';
@@ -38,6 +45,20 @@ import 'crm_supervisor_screen.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 import '../../widgets/assistant/cleanza_assistant_role.dart';
 import '../../widgets/assistant/cleanza_assistant_launcher.dart';
+
+const double _crmRailDestinationExtent = 72;
+const double _crmRailVerticalReserve = 24;
+
+bool crmShouldUseNavigationRail({
+  required double width,
+  required double height,
+  required int destinationCount,
+}) {
+  if (width < 1000 || destinationCount <= 0) return false;
+  final requiredHeight =
+      destinationCount * _crmRailDestinationExtent + _crmRailVerticalReserve;
+  return height >= requiredHeight;
+}
 
 class CrmShellScreen extends ConsumerWidget {
   const CrmShellScreen({super.key});
@@ -159,6 +180,18 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
               CrmSection.expenseVouchers,
             if (CrmPermissionGuard.canViewAuditLogs(widget.staff))
               CrmSection.securityAudit,
+            if (widget.staff.isProtectedSuperAdmin || widget.staff.isAdminRole)
+              CrmSection.legalManagement,
+            if (CrmPermissionGuard.canAcademyContentManage(widget.staff))
+              CrmSection.academyManagement,
+            if (CrmPermissionGuard.canAcademyCertificationsManage(widget.staff))
+              CrmSection.academyCertifications,
+            if (CrmPermissionGuard.canReviewProviderCapabilities(widget.staff))
+              CrmSection.providerCapabilityReview,
+            if (widget.staff.isProtectedSuperAdmin || widget.staff.isAdminRole)
+              CrmSection.systemHealth,
+            if (widget.staff.isProtectedSuperAdmin || widget.staff.isAdminRole)
+              CrmSection.testTools,
           ]
           .where(
             (section) =>
@@ -187,7 +220,11 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     }
     return LayoutBuilder(
       builder: (context, constraints) {
-        final useRail = constraints.maxWidth >= 1000;
+        final useRail = crmShouldUseNavigationRail(
+          width: constraints.maxWidth,
+          height: constraints.maxHeight,
+          destinationCount: visibleSections.length,
+        );
         return Scaffold(
           backgroundColor: AppTheme.backgroundOlive,
           drawer: useRail ? null : _drawer(),
@@ -258,7 +295,22 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
           ),
           IconButton(
             tooltip: 'Global arama',
-            onPressed: () => _go(CrmSection.customers),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  fullscreenDialog: true,
+                  builder: (_) => Scaffold(
+                    backgroundColor: AppTheme.backgroundOlive,
+                    appBar: AppBar(
+                      title: const Text('Global Arama'),
+                      backgroundColor: AppTheme.surfaceOlive,
+                      foregroundColor: AppTheme.textCream,
+                    ),
+                    body: CrmGlobalSearchScreen(staff: widget.staff),
+                  ),
+                ),
+              );
+            },
             icon: const Icon(Icons.search, color: AppTheme.textCream),
           ),
           crmRoleBadge(widget.staff.role),
@@ -345,10 +397,16 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     CrmSection.myQueue => CrmMyQueueScreen(staff: widget.staff),
     CrmSection.customers => CrmCustomersScreen(staff: widget.staff),
     CrmSection.providers => CrmProvidersSection(staff: widget.staff),
-    CrmSection.providerMap => const CrmProviderMapScreen(),
+    CrmSection.providerMap => CrmProviderMapScreen(
+      staff: widget.staff,
+      mode: CrmProviderMapMode.map,
+    ),
     CrmSection.jobs => CrmJobsScreen(initialTab: _jobsTab),
     CrmSection.projectDesk => CrmProjectDeskScreen(staff: widget.staff),
-    CrmSection.emergencyDispatch => const CrmProviderMapScreen(),
+    CrmSection.emergencyDispatch => CrmProviderMapScreen(
+      staff: widget.staff,
+      mode: CrmProviderMapMode.emergency,
+    ),
     CrmSection.supportCases => CrmCasesScreen(staff: widget.staff),
     CrmSection.tasks => CrmAgentTasksScreen(staff: widget.staff),
     CrmSection.followUps => CrmAgentTasksScreen(
@@ -361,7 +419,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     CrmSection.scheduling => CrmScheduleScreen(staff: widget.staff),
     CrmSection.staffManagement => CrmStaffManagementScreen(staff: widget.staff),
     CrmSection.marketLocations => CrmMarketLocationsScreen(staff: widget.staff),
-    CrmSection.aiCopilot => CrmAiCopilotScreen(staff: widget.staff),
+    CrmSection.aiCopilot => CrmRehberChatScreen(staff: widget.staff),
     CrmSection.pilotReadiness => CrmPilotReadinessScreen(staff: widget.staff),
     CrmSection.supervisor => CrmSupervisorScreen(staff: widget.staff),
     CrmSection.payments => const CrmPlaceholderSection(
@@ -370,17 +428,27 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
           'RED / ödeme eksik • YELLOW / emanette • GREEN / hakediş onaylı',
     ),
     CrmSection.accounting => CrmAccountingScreen(staff: widget.staff),
-    CrmSection.expenseVouchers => const CrmPlaceholderSection(
-      title: 'Gider Pusulaları',
-      subtitle: 'Muhasebe inceleme, imza, kanıt ve ödeme yetkilendirme',
+    CrmSection.expenseVouchers => CrmExpenseVoucherReviewsScreen(
+      staff: widget.staff,
     ),
     CrmSection.securityAudit => const CrmPlaceholderSection(
       title: 'Güvenlik ve Denetim',
       subtitle: 'Değiştirilemez işlem ve konum erişim kayıtları',
     ),
+    CrmSection.legalManagement => CrmLegalManagementScreen(staff: widget.staff),
+    CrmSection.academyManagement => CrmAcademyManagementScreen(
+      staff: widget.staff,
+    ),
+    CrmSection.academyCertifications => CrmAcademyCertificationsScreen(
+      staff: widget.staff,
+    ),
+    CrmSection.providerCapabilityReview => CrmProviderCapabilityReviewScreen(
+      staff: widget.staff,
+    ),
     CrmSection.systemHealth => const CrmPlaceholderSection(
       title: 'Sistem Sağlığı',
       subtitle: 'Functions, callback, kuyruk ve hata göstergeleri',
     ),
+    CrmSection.testTools => const CrmTestToolsScreen(),
   };
 }

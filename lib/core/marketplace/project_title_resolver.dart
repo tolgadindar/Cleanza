@@ -2,7 +2,6 @@ import '../marketplace/category_marketplace_rules.dart';
 import '../services/master_category_catalog.dart';
 import '../services/service_catalog.dart';
 import 'discovery_flow_constants.dart';
-import 'discovery_requirement_service.dart';
 import 'job_flow_decision_service.dart';
 import 'request_type.dart';
 
@@ -65,15 +64,37 @@ class ProjectTitleResolver {
       return _ensureProjeSuffix(goal);
     }
 
+    if (requestType == RequestType.directService ||
+        requestType == RequestType.remotePreDiscovery) {
+      final svc = ServiceCatalog.resolveOrFallback(
+        serviceId: serviceId,
+        serviceName: serviceName,
+        categoryId: categoryId,
+        categoryName: categoryName,
+      );
+      if (svc.serviceId == 'moloz_nakliye') {
+        return 'Moloz Toplama ve Tahliye';
+      }
+      if (svc.serviceId == 'temizlik' ||
+          CategoryMarketplaceRules.normalizeTr(categoryId ?? '') ==
+              'temizlik') {
+        return svc.serviceName;
+      }
+      if (!isTradeOnlyTitle(existingTitle)) {
+        return existingTitle!.trim();
+      }
+      return svc.serviceName;
+    }
+
     final rooms = _roomsFrom(answers, report);
     final trades = _tradesFrom(answers, requiredTrades, report);
     final flat = _flatText(answers, report);
 
-    if (_has(flat, answers, ['komple_mutfak', 'mutfak_tadilati', 'kitchen']) ||
+    if (_has(flat, answers, ['komple_mutfak', 'mutfak_tadilati']) ||
         (trades.contains('mutfak') && rooms.any((r) => r.contains('mutfak')))) {
       return 'Mutfak Yenileme Projesi';
     }
-    if (_has(flat, answers, ['komple_banyo', 'banyo_tadilati', 'bathroom']) ||
+    if (_has(flat, answers, ['komple_banyo', 'banyo_tadilati']) ||
         (trades.length > 1 && rooms.any((r) => r.contains('banyo')))) {
       return 'Banyo Yenileme Projesi';
     }
@@ -88,29 +109,12 @@ class ProjectTitleResolver {
     if (_has(flat, answers, ['ofis', 'office'])) {
       return 'Ofis Yenileme Projesi';
     }
-    if (_has(flat, answers, ['cati', 'teras', 'cephe', 'roof'])) {
+    // Serbest metin/etiket substring taraması burada KULLANILMAZ: "cephe" gibi
+    // anahtarlar Boya/Badana'daki "Cephe" yüzey seçeneği veya benzer alakasız
+    // cevaplarla eşleşip yanlış kategoriye "Çatı ve Teras" başlığı üretiyordu.
+    // Bu tetikleyici yalnızca yapısal bir boolean cevap bayrağıyla tetiklenir.
+    if (_hasStructuredFlag(answers, ['cati', 'teras', 'roof'])) {
       return 'Çatı ve Teras Yenileme Projesi';
-    }
-
-    if (requestType == RequestType.directService ||
-        requestType == RequestType.remotePreDiscovery) {
-      final svc = ServiceCatalog.resolveOrFallback(
-        serviceId: serviceId,
-        serviceName: serviceName,
-        categoryId: categoryId,
-        categoryName: categoryName,
-      );
-      // Bağımsız moloz — proje başlığı değil, hizmet başlığı
-      if (svc.serviceId == 'moloz_nakliye') {
-        return 'Moloz Toplama ve Tahliye';
-      }
-      if (svc.serviceId == 'temizlik') {
-        return svc.serviceName;
-      }
-      if (!isTradeOnlyTitle(existingTitle)) {
-        return existingTitle!.trim();
-      }
-      return svc.serviceName;
     }
 
     final master = MasterCategoryCatalog.resolve(
@@ -186,6 +190,22 @@ class ProjectTitleResolver {
       if (answers != null && (answers[k] == true || answers[nk] == true)) {
         return true;
       }
+    }
+    return false;
+  }
+
+  /// [_has] gibi ama serbest metin taraması yapmaz — yalnızca yapısal boolean
+  /// cevap bayraklarını kontrol eder. Kategori genelinde henüz karşılığı
+  /// olmayan (örn. çatı/teras) tetikleyiciler için, alakasız metinlerle yanlış
+  /// eşleşmeyi önlemek amacıyla kullanılır.
+  static bool _hasStructuredFlag(
+    Map<String, dynamic>? answers,
+    List<String> keys,
+  ) {
+    if (answers == null) return false;
+    for (final k in keys) {
+      final nk = CategoryMarketplaceRules.normalizeTr(k);
+      if (answers[k] == true || answers[nk] == true) return true;
     }
     return false;
   }

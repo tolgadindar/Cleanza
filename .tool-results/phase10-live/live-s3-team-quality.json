@@ -1,0 +1,135 @@
+{
+  "scenario": "S3_team_quality",
+  "notes": [
+    "fixture_member_uid:MltAkFBX4sVFcO9aAh1wJqW2t7M2",
+    "fixture_assignment:bD72On5UVwTJWxc4AP4m",
+    "found_assignment:bD72On5UVwTJWxc4AP4m:member:MltAkFBX4sVFcO9aAh1wJqW2t7M2:status:assigned",
+    "wrong_actor_denied:{\"error\":{\"message\":\"Bu görev size ait değil\",\"status\":\"PERMISSION_DENIED\"}}",
+    "wrong_testrun_denied:{\"error\":{\"details\":{\"code\":\"LEGAL_ACCEPTANCE_REQUIRED\",\"actionKey\":\"team_assignment_accept\",\"missingDocumentTypes\":[\"team_member_framework_agreement\",\"confirmed_roster_acceptance\",\"work_order\"],\"isTestData\":true},\"message\":\"LEGAL_ACCEPTANCE_REQUIRED: Eksik belgeler: team_member_",
+    "restore_testrun_soft:{\"error\":{\"message\":\"Süper test veya admin yetkisi gerekli\",\"status\":\"PERMISSION_DENIED\"}}",
+    "action_accept:ok",
+    "action_en_route:ok",
+    "action_arrived:ok",
+    "action_start:ok",
+    "refresh_job_status:in_progress",
+    "evidence_before_idempotent:true",
+    "complete_retry_idempotent:true",
+    "assignment_after_complete:{\"status\":200,\"assignmentStatus\":\"completed\",\"memberId\":\"MltAkFBX4sVFcO9aAh1wJqW2t7M2\",\"acceptedAt\":null,\"startedAt\":null,\"completedAt\":null,\"leaderApprovedAt\":null}",
+    "early_otp_denied:{\"error\":{\"message\":\"Aşama onay bekleyen durumda değil\",\"status\":\"FAILED_PRECONDITION\"}}",
+    "member_cannot_leader_approve:{\"error\":{\"message\":\"Yalnızca ekip lideri yetkilidir\",\"status\":\"PERMISSION_DENIED\"}}",
+    "correction_retry_denied:{\"error\":{\"message\":\"Üye görevi henüz tamamlamadı\",\"status\":\"FAILED_PRECONDITION\"}}",
+    "correction_resubmit_complete:ok",
+    "leader_approve_idempotent:true",
+    "duplicate_otp_denied:{\"error\":{\"message\":\"Aşama onay bekleyen durumda değil\",\"status\":\"FAILED_PRECONDITION\"}}"
+  ],
+  "failures": [],
+  "pass": true,
+  "writtenAt": "2026-07-20T15:34:23.293Z",
+  "fixturePath": "C:\\Cleanza\\cleanza_phase2_clean\\.tool-results\\phase11-live\\live4-fixture.json",
+  "testRunId": "SBlmCAfIzY1kitvlLklz",
+  "fixture": {
+    "testRunId": "SBlmCAfIzY1kitvlLklz",
+    "parentJobId": "zE0d817sAStwliacVHFZ",
+    "teamProjectId": "SrxEyyVqgG5GxzfEfmEF",
+    "packageId": "MwLYDnn01oRbmIYk68Uk",
+    "offerId": "tpo_5d14f9b5784d137c",
+    "teamOfferId": "tpo_5d14f9b5784d137c",
+    "paymentId": null,
+    "assignmentId": "bD72On5UVwTJWxc4AP4m",
+    "milestoneId": "91IXgrr13nFaj8df3uv6",
+    "workPackageId": "ODBdXUcZIFcteodjkI6U",
+    "customerUid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "teamLeaderUid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "teamLeaderPersona": "team_owner",
+    "activeMemberId": "MltAkFBX4sVFcO9aAh1wJqW2t7M2",
+    "activeMemberEmail": "phase11.active.member@cleanza.com.tr",
+    "reserveMemberId": "0uqwgDN89ONlLgqxnJBatv50ehZ2",
+    "teamId": "1RE3Lma8z0mNjNjVBGrh",
+    "pendingActionResumedOnce": "N/A",
+    "duplicateOffers": 0,
+    "duplicateAcceptances": 0,
+    "duplicatePayments": 0,
+    "duplicateAssignments": 0,
+    "offerLegalNotes": [
+      "accepted:team_owner_framework_agreement:lac_d455bb114414d7dd",
+      "accepted:team_project_agreement:lac_0bca150ad89c2610"
+    ],
+    "result": "PASS",
+    "finishedAt": "2026-07-20T15:24:12.084Z"
+  },
+  "actors": {
+    "customer": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "teamLeader": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "teamMember": "MltAkFBX4sVFcO9aAh1wJqW2t7M2"
+  },
+  "teamId": "1RE3Lma8z0mNjNjVBGrh",
+  "teamProjectId": "SrxEyyVqgG5GxzfEfmEF",
+  "milestoneId": "91IXgrr13nFaj8df3uv6",
+  "workPackageId": "ODBdXUcZIFcteodjkI6U",
+  "assignmentId": "bD72On5UVwTJWxc4AP4m",
+  "refreshState": {
+    "status": "in_progress",
+    "assignedTeamMemberId": "MltAkFBX4sVFcO9aAh1wJqW2t7M2",
+    "addressViewerUids": [
+      "MltAkFBX4sVFcO9aAh1wJqW2t7M2"
+    ],
+    "operationalAddressRevoked": null,
+    "addressLocked": false,
+    "testRunId": "SBlmCAfIzY1kitvlLklz",
+    "isTestData": true
+  },
+  "evidenceIds": [
+    "AyZFDBucU8Gyl44ZqZ9X",
+    "epe9QbYygkS6uPsS3v2k"
+  ],
+  "afterBitirdim": {
+    "ok": true,
+    "action": "complete",
+    "idempotent": false
+  },
+  "assignmentAfterComplete": {
+    "status": 200,
+    "assignmentStatus": "completed",
+    "memberId": "MltAkFBX4sVFcO9aAh1wJqW2t7M2",
+    "acceptedAt": null,
+    "startedAt": null,
+    "completedAt": null,
+    "leaderApprovedAt": null
+  },
+  "correction": {
+    "ok": true,
+    "approve": false
+  },
+  "leaderApprove": {
+    "ok": true,
+    "approve": true,
+    "milestoneReady": true,
+    "idempotent": false
+  },
+  "otp": {
+    "ok": true,
+    "progressPercent": 50,
+    "allDone": false,
+    "unlocked": 1,
+    "finalDeliveryId": "fd_team_SrxEyyVqgG5GxzfEfmEF_91IXgrr13nFaj8df3uv6",
+    "addressRevokedUids": [
+      "MltAkFBX4sVFcO9aAh1wJqW2t7M2",
+      "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+    ]
+  },
+  "finalJob": {
+    "status": "completed",
+    "assignedTeamMemberId": "MltAkFBX4sVFcO9aAh1wJqW2t7M2",
+    "addressViewerUids": [],
+    "operationalAddressRevoked": true,
+    "addressLocked": true,
+    "testRunId": "SBlmCAfIzY1kitvlLklz",
+    "isTestData": true
+  },
+  "finalDelivery": {
+    "id": "fd_team_SrxEyyVqgG5GxzfEfmEF_91IXgrr13nFaj8df3uv6",
+    "exists": true
+  },
+  "postClosureMemberAddress": false,
+  "postClosureLeaderAddress": false
+}

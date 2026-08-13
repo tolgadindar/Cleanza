@@ -22,8 +22,8 @@ Fix: functions/src/marketplace/canonical_work_package_order.ts +
 Deployed:
 - acceptOfferForJob (ready_for_offers) ACTIVE
 - repairStuckImplementationWorkplan (canonical order repair) ACTIVE
-- Later repair revision (paid no-downgrade + address backfill): local only;
-  list-functions deploy failed after one retry
+- Later repair revision (paid no-downgrade + address backfill): targeted deploy
+  PASS on 2026-08-07; Functions TypeScript build PASS
 
 PHASE 06 VERIFIED: YES
 PHASE 07 allowed: YES (do not auto-start)

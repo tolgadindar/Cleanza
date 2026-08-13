@@ -1,0 +1,15 @@
+{
+  "httpStatus": 200,
+  "cdpAttached": true,
+  "flutterRendered": true,
+  "whiteScreen": false,
+  "adminSignedIn": true,
+  "protectedSuperAdmin": true,
+  "appCheckValid": true,
+  "crmOpens": true,
+  "failures": [],
+  "BROWSER_GATE": true,
+  "protectedCallable": true,
+  "sessionPreview": "Kontrol Paneli\ntolgaadindaar3535@gmail.com\nGlobal arama\nsuper_admin\nÇıkış\nOperasyon özeti\nAtanan kayıtlar 0\nAcil kayıtlar 0\nGeciken görevler 0\nMüşteri bekliyor 0\nUsta bekliyor 0\nEkip bekliyor 0\nAçık şikayetler 0\nAcil vakalar 0\nBugün çözülen 0",
+  "crmNavClicked": null
+}

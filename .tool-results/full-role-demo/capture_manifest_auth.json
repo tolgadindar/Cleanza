@@ -1,0 +1,148 @@
+{
+  "records": [
+    {
+      "SCREEN_ID": "CUST-LIVE-01",
+      "SCREEN_NAME": "Müşteri ana sayfa (UI login)",
+      "ROLE": "Customer",
+      "ROUTE": "/customer-home",
+      "DEMO_ACCESS_METHOD": "Super Test UI login",
+      "SCREENSHOT_PATH": "customer/50-auth-customer-home.png",
+      "bodySnippet": "Ana Sayfa\n6\nHesap menüsü C\nCleanza\nMüşteri\nAna Sayfa Sekme 1 / 5\nAktif İşim Sekme 2 / 5\nProjem Sekme 3 / 5\nMesajlar Sekme 4 / 5\nHesap Sekme 5 / 5\nMerhaba, Cleanza 👋 Konak, İzmir\n6\nHangi hizmete ihtiyacınız var?\nBurada işiniz kayıtlı, güven",
+      "RAW_INTERNAL_TEXT_VISIBLE": "NO",
+      "ENGLISH_TEXT_VISIBLE": "NO"
+    },
+    {
+      "SCREEN_ID": "CUSTOMER-/#/customer-home",
+      "SCREEN_NAME": "Customer — /#/customer-home",
+      "ROLE": "Customer",
+      "ROUTE": "/#/customer-home",
+      "DEMO_ACCESS_METHOD": "Persona switch (ui)",
+      "SCREENSHOT_PATH": "customer/51-customer--customer-home.png",
+      "bodySnippet": "Geri\nAna Sayfa\n6\nHesap menüsü C\nCleanza\nMüşteri\nAna Sayfa Sekme 1 / 5\nAktif İşim Sekme 2 / 5\nProjem Sekme 3 / 5\nMesajlar Sekme 4 / 5\nHesap Sekme 5 / 5\nMerhaba, Cleanza 👋 Konak, İzmir\n6\nHangi hizmete ihtiyacınız var?\nBurada işiniz kayıtlı, ",
+      "RAW_INTERNAL_TEXT_VISIBLE": "NO",
+      "ENGLISH_TEXT_VISIBLE": "NO"
+    },
+    {
+      "SCREEN_ID": "CUSTOMER-/#/price-research",
+      "SCREEN_NAME": "Customer — /#/price-research",
+      "ROLE": "Customer",
+      "ROUTE": "/#/price-research",
+      "DEMO_ACCESS_METHOD": "Persona switch (ui)",
+      "SCREENSHOT_PATH": "customer/52-customer--price-research.png",
+      "bodySnippet": "Geri\nFiyat Araştırması\nFiyat Araştırmalarım\nAciliyet (isteğe bağlı) Normal\nTahmini Fiyatı Göster",
+      "RAW_INTERNAL_TEXT_VISIBLE": "NO",
+      "ENGLISH_TEXT_VISIBLE": "NO"
+    },
+    {
+      "SCREEN_ID": "CUSTOMER-/#/job-create",
+      "SCREEN_NAME": "Customer — /#/job-create",
+      "ROLE": "Customer",
+      "ROUTE": "/#/job-create",
+      "DEMO_ACCESS_METHOD": "Persona switch (ui)",
+      "SCREENSHOT_PATH": "customer/53-customer--job-create.png",
+      "bodySnippet": "Geri\nAna Sayfa\n6\nHesap menüsü C\nCleanza\nMüşteri\nAna Sayfa Sekme 1 / 5\nAktif İşim Sekme 2 / 5\nProjem Sekme 3 / 5\nMesajlar Sekme 4 / 5\nHesap Sekme 5 / 5\nMerhaba, Cleanza 👋 Konak, İzmir\n6\nHangi hizmete ihtiyacınız var?\nBurada işiniz kayıtlı, ",
+      "RAW_INTERNAL_TEXT_VISIBLE": "NO",
+      "ENGLISH_TEXT_VISIBLE": "NO"
+    },
+    {
+      "SCREEN_ID": "CUSTOMER-/#/messages",
+      "SCREEN_NAME": "Customer — /#/messages",
+      "ROLE": "Customer",
+      "ROUTE": "/#/messages",
+      "DEMO_ACCESS_METHOD": "Persona switch (ui)",
+      "SCREENSHOT_PATH": "customer/54-customer--messages.png",
+      "bodySnippet": "Geri\nAna Sayfa\n6\nHesap menüsü C\nCleanza\nMüşteri\nAna Sayfa Sekme 1 / 5\nAktif İşim Sekme 2 / 5\nProjem Sekme 3 / 5\nMesajlar Sekme 4 / 5\nHesap Sekme 5 / 5\nMerhaba, Cleanza 👋 Konak, İzmir\n6\nHangi hizmete ihtiyacınız var?\nBurada işiniz kayıtlı, ",
+      "RAW_INTERNAL_TEXT_VISIBLE": "NO",
+      "ENGLISH_TEXT_VISIBLE": "NO"
+    },
+    {
+      "SCREEN_ID": "CUSTOMER-/#/account/settings",
+      "SCREEN_NAME": "Customer — /#/account/settings",
+      "ROLE": "Customer",
+      "ROUTE": "/#/account/settings",
+      "DEMO_ACCESS_METHOD": "Persona switch (ui)",
+      "SCREENSHOT_PATH": "customer/55-customer--account-settings.png",
+      "bodySnippet": "Geri\nAna Sayfa\n6\nHesap menüsü C\nCleanza\nMüşteri\nAna Sayfa Sekme 1 / 5\nAktif İşim Sekme 2 / 5\nProjem Sekme 3 / 5\nMesajlar Sekme 4 / 5\nHesap Sekme 5 / 5\nMerhaba, Cleanza 👋 Konak, İzmir\n6\nHangi hizmete ihtiyacınız var?\nBurada işiniz kayıtlı, ",
+      "RAW_INTERNAL_TEXT_VISIBLE": "NO",
+      "ENGLISH_TEXT_VISIBLE": "NO"
+    },
+    {
+      "SCREEN_ID": "PROVIDER-STANDARD-/#/provider-home",
+      "SCREEN_NAME": "Standard Provider — /#/provider-home",
+      "ROLE": "Standard Provider",
+      "ROUTE": "/#/provider-home",
+      "DEMO_ACCESS_METHOD": "Persona switch (ui)",
+      "SCREENSHOT_PATH": "provider-standard/56-provider-standard--provider-home.png",
+      "bodySnippet": "İlanlar\nCleanza Akademi\nMüsaitlik\n6\nÇıkış Yap\nYeni teklifler\nSıradaki işler\nTümü\nBugün\nAcil\nYakınımdaki İşler\nŞu anda hizmet alanınıza uygun açık ilan bulunmuyor.\nCleanza Rehber Sor, yönlendireyim\nCleanza Rehber, usta asistanı\nİlanlar Sekme",
+      "RAW_INTERNAL_TEXT_VISIBLE": "NO",
+      "ENGLISH_TEXT_VISIBLE": "NO"
+    },
+    {
+      "SCREEN_ID": "PROVIDER-BADGED-/#/provider-home",
+      "SCREEN_NAME": "Badged Provider — /#/provider-home",
+      "ROLE": "Badged Provider",
+      "ROUTE": "/#/provider-home",
+      "DEMO_ACCESS_METHOD": "Persona switch (api)",
+      "SCREENSHOT_PATH": "provider-badged/57-provider-badged--provider-home.png",
+      "bodySnippet": "İlanlar\nCleanza Akademi\nMüsaitlik\n6\nÇıkış Yap\nYeni teklifler\nSıradaki işler\nTümü\nBugün\nAcil\nYakınımdaki İşler\nŞu anda hizmet alanınıza uygun açık ilan bulunmuyor.\nCleanza Rehber, usta asistanı\nİlanlar Sekme 1 / 6\nEkipler Sekme 2 / 6\nTeklifl",
+      "RAW_INTERNAL_TEXT_VISIBLE": "NO",
+      "ENGLISH_TEXT_VISIBLE": "NO"
+    },
+    {
+      "SCREEN_ID": "DISCOVERY-OPERATOR-/#/provider-home",
+      "SCREEN_NAME": "Discovery Operator — /#/provider-home",
+      "ROLE": "Discovery Operator",
+      "ROUTE": "/#/provider-home",
+      "DEMO_ACCESS_METHOD": "Persona switch (api)",
+      "SCREENSHOT_PATH": "discovery-operator/58-discovery-operator--provider-home.png",
+      "bodySnippet": "İlanlar\nCleanza Akademi\nMüsaitlik\n6\nÇıkış Yap\nYeni teklifler\nSıradaki işler\nTümü\nBugün\nAcil\nYakınımdaki İşler\nŞu anda hizmet alanınıza uygun açık ilan bulunmuyor.\nCleanza Rehber, usta asistanı\nİlanlar Sekme 1 / 6\nEkipler Sekme 2 / 6\nTeklifl",
+      "RAW_INTERNAL_TEXT_VISIBLE": "NO",
+      "ENGLISH_TEXT_VISIBLE": "NO"
+    },
+    {
+      "SCREEN_ID": "TEAM-LEADER-/#/team-workspace",
+      "SCREEN_NAME": "Team Leader — /#/team-workspace",
+      "ROLE": "Team Leader",
+      "ROUTE": "/#/team-workspace",
+      "DEMO_ACCESS_METHOD": "Persona switch (api)",
+      "SCREENSHOT_PATH": "team-leader/59-team-leader--team-workspace.png",
+      "bodySnippet": "Nasıl devam etmek istersin?\nCleanza Süper Test\nMüşteri Olarak Devam Et İş talebi oluştur, teklifleri karşılaştır\nUsta Hesabıma Git İş ilanlarını gör, teklif ver",
+      "RAW_INTERNAL_TEXT_VISIBLE": "NO",
+      "ENGLISH_TEXT_VISIBLE": "NO"
+    },
+    {
+      "SCREEN_ID": "TEAM-MEMBER-/#/team-workspace",
+      "SCREEN_NAME": "Team Member — /#/team-workspace",
+      "ROLE": "Team Member",
+      "ROUTE": "/#/team-workspace",
+      "DEMO_ACCESS_METHOD": "Persona switch (api)",
+      "SCREENSHOT_PATH": "team-member/60-team-member--team-workspace.png",
+      "bodySnippet": "Nasıl devam etmek istersin?\nCleanza Süper Test\nMüşteri Olarak Devam Et İş talebi oluştur, teklifleri karşılaştır\nUsta Hesabıma Git İş ilanlarını gör, teklif ver",
+      "RAW_INTERNAL_TEXT_VISIBLE": "NO",
+      "ENGLISH_TEXT_VISIBLE": "NO"
+    },
+    {
+      "SCREEN_ID": "CORPORATE-CUSTOMER-/#/corporate-home",
+      "SCREEN_NAME": "Corporate Customer — /#/corporate-home",
+      "ROLE": "Corporate Customer",
+      "ROUTE": "/#/corporate-home",
+      "DEMO_ACCESS_METHOD": "Persona switch (api)",
+      "SCREENSHOT_PATH": "corporate-customer/61-corporate-customer--corporate-home.png",
+      "bodySnippet": "Nasıl devam etmek istersin?\nCleanza Süper Test\nMüşteri Olarak Devam Et İş talebi oluştur, teklifleri karşılaştır\nUsta Hesabıma Git İş ilanlarını gör, teklif ver",
+      "RAW_INTERNAL_TEXT_VISIBLE": "NO",
+      "ENGLISH_TEXT_VISIBLE": "NO"
+    },
+    {
+      "SCREEN_ID": "CUST-MOB-01",
+      "SCREEN_NAME": "Müşteri ana sayfa mobil",
+      "ROLE": "Customer",
+      "ROUTE": "/customer-home",
+      "DEMO_ACCESS_METHOD": "Super Test UI login",
+      "SCREENSHOT_PATH": "customer/62-customer-home-mobile.png",
+      "bodySnippet": "Geri\nAna Sayfa\nMüşteri\n6\nHesap menüsü C\nMerhaba, Cleanza 👋 Konak, İzmir\n6\nHangi hizmete ihtiyacınız var?\nBurada işiniz kayıtlı, güvenli ve kontrol altında.\nÖdeme Bekleyen İşiniz Var 13 adet iş ödeme onayı bekliyor.\n%20 İNDİRİM İlk Hizmetin",
+      "RAW_INTERNAL_TEXT_VISIBLE": "NO",
+      "ENGLISH_TEXT_VISIBLE": "NO"
+    }
+  ],
+  "finishedAt": "2026-07-28T20:52:15.220Z"
+}

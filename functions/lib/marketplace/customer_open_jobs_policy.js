@@ -10,6 +10,8 @@ exports.assertCustomerOpenJobLimit = assertCustomerOpenJobLimit;
  */
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const approved_sandbox_test_policy_1 = require("../test_accounts/approved_sandbox_test_policy");
+/** Default caps when no user context is available (production). */
 exports.MAX_OPEN_CUSTOMER_JOBS_SANDBOX = 10;
 exports.MAX_OPEN_CUSTOMER_JOBS_LIVE = 10;
 /** Terminal / closed statuses — not counted toward open limit. */
@@ -17,12 +19,18 @@ exports.CUSTOMER_JOB_TERMINAL_STATUSES = new Set([
     'completed',
     'cancelled',
     'canceled',
+    'customer_cancelled',
+    'discovery_cancelled',
+    'project_completed',
+    'provider_cancelled',
+    'rejected',
     'closed',
     'refunded',
     'dispute_resolved',
     'job_closed',
     'finalized',
     'archived',
+    'expired',
 ]);
 function maxOpenCustomerJobs(environment) {
     return environment === 'live' ? exports.MAX_OPEN_CUSTOMER_JOBS_LIVE : exports.MAX_OPEN_CUSTOMER_JOBS_SANDBOX;
@@ -41,9 +49,9 @@ async function countOpenCustomerJobs(customerId) {
         .get();
     return snap.docs.filter((d) => isOpenCustomerJobStatus(d.data()?.status)).length;
 }
-async function assertCustomerOpenJobLimit(customerId, environment) {
+async function assertCustomerOpenJobLimit(customerId, environment, user) {
     const openCount = await countOpenCustomerJobs(customerId);
-    const maxAllowed = maxOpenCustomerJobs(environment);
+    const maxAllowed = user != null ? (0, approved_sandbox_test_policy_1.maxOpenJobsForUser)(user) : maxOpenCustomerJobs(environment);
     if (openCount >= maxAllowed) {
         throw new https_1.HttpsError('resource-exhausted', `En fazla ${maxAllowed} aktif iş talebiniz olabilir. Mevcut işlerinizden birini tamamlayın veya iptal edin.`, { reasonCode: 'max_open_customer_jobs', openCount, maxAllowed });
     }

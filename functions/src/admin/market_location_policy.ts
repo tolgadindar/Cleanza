@@ -40,6 +40,15 @@ export type MarketLocationSettings = {
   updatedAt?: unknown;
   updatedByStaffId?: string;
   lastChangeReason?: string;
+  /**
+   * Kategori bazlı manuel admin açma/kapama (categoryId -> true/false).
+   * Anahtar yoksa: otomatik usta-eşleşmesi ile belirlenir (eski davranış,
+   * geriye dönük uyumlu). true: admin bu kategoriyi bu bölgede usta
+   * eşleşmesinden bağımsız olarak açık işaretlemiş. false: admin kapalı
+   * işaretlemiş. Usta-varsa-açılır otomatik sistemin yerini manuel admin
+   * kontrolüne bırakması için eklendi (bkz. resolve_service_availability.ts).
+   */
+  categoryOverrides?: Record<string, boolean>;
 };
 
 export type MarketEligibilityResult = {
@@ -173,6 +182,11 @@ export function parseMarketLocationDoc(id: string, data: Json): MarketLocationSe
     updatedAt: data.updatedAt,
     updatedByStaffId: data.updatedByStaffId != null ? String(data.updatedByStaffId) : undefined,
     lastChangeReason: data.lastChangeReason != null ? String(data.lastChangeReason) : undefined,
+    categoryOverrides: data.categoryOverrides && typeof data.categoryOverrides === 'object'
+      ? Object.fromEntries(
+          Object.entries(data.categoryOverrides as Json).map(([k, v]) => [k, v === true]),
+        )
+      : undefined,
   };
 }
 
@@ -201,6 +215,10 @@ export function mergeMarketSettings(
     environment: override.environment ?? base.environment,
     isTestData: override.isTestData ?? base.isTestData,
     testRunId: override.testRunId ?? base.testRunId,
+    categoryOverrides:
+      base.categoryOverrides || override.categoryOverrides
+        ? { ...base.categoryOverrides, ...override.categoryOverrides }
+        : undefined,
   };
 }
 
@@ -311,6 +329,7 @@ export function sanitizeMarketProjection(input: Json): Json {
     'unresolvedQualityCases',
     'uncoveredCategories',
     'providerApplicationStatus',
+    'categoryOverrides',
     'id',
   ]);
   const out: Json = {};

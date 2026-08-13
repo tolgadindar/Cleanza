@@ -1,0 +1,2517 @@
+{
+  "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+  "providerId": "p13prov_pri",
+  "scenarios": {
+    "s02_clean_job_0": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "recorded": true,
+        "eventId": "nqvy9z07yQsA6hafS85m"
+      }
+    },
+    "s02_clean_job_1": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "recorded": true,
+        "eventId": "ESTaMhklMdoKupsEaLdw"
+      }
+    },
+    "s02_clean_job_2": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "recorded": true,
+        "eventId": "amtAKlcosTW2GC3PCzGC"
+      }
+    },
+    "s02_clean_job_3": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "recorded": true,
+        "eventId": "cZtikjK5GxUmxQE0o5zn"
+      }
+    },
+    "s02_clean_job_4": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "recorded": true,
+        "eventId": "85wpn5NCAfyFOZf2lfyz"
+      }
+    },
+    "s03_trust_score": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "profile": {
+          "providerId": "p13prov_pri",
+          "trustScore": 55.5,
+          "trustLevel": "standard",
+          "riskLevel": "medium",
+          "operationalLevel": "kademe_1",
+          "completedJobCount": 23,
+          "cleanCompletedJobCount": 19,
+          "cancellationRate": 0.17391304347826086,
+          "providerCancellationRate": 0.08695652173913043,
+          "lateArrivalRate": 0,
+          "complaintRate": 0.17391304347826086,
+          "disputeRate": 0,
+          "correctionRate": 0,
+          "evidenceAcceptanceRate": 1,
+          "customerRatingAverage": 0,
+          "customerRatingCount": 0,
+          "repeatCustomerRate": 0,
+          "responseReliability": 1,
+          "scheduleReliability": 1,
+          "academyCompletionRate": 0,
+          "mandatoryTrainingStatus": "complete",
+          "documentComplianceStatus": "valid",
+          "factorGroups": [
+            {
+              "key": "completions",
+              "label": "Tamamlanan işler",
+              "impact": 16.6,
+              "direction": "positive"
+            },
+            {
+              "key": "quality",
+              "label": "İş kalitesi",
+              "impact": -3.5,
+              "direction": "negative"
+            },
+            {
+              "key": "complaints",
+              "label": "Şikâyet ve uyuşmazlık",
+              "impact": -5.6,
+              "direction": "negative"
+            }
+          ],
+          "minimumSampleApplied": false,
+          "operationalRestrictions": {},
+          "environment": "sandbox",
+          "isTestData": true,
+          "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+          "lastCalculatedAt": {},
+          "nextReviewAt": "2026-08-25T12:07:31.762Z",
+          "updatedAt": {}
+        }
+      }
+    },
+    "s04_provider_cancel": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "recorded": true,
+        "eventId": "36wynUiihrjOLOpu0tT2"
+      }
+    },
+    "s04b_recalc_after_prov": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "profile": {
+          "providerId": "p13prov_pri",
+          "trustScore": 53.8,
+          "trustLevel": "standard",
+          "riskLevel": "medium",
+          "operationalLevel": "kademe_1",
+          "completedJobCount": 24,
+          "cleanCompletedJobCount": 19,
+          "cancellationRate": 0.20833333333333334,
+          "providerCancellationRate": 0.125,
+          "lateArrivalRate": 0,
+          "complaintRate": 0.16666666666666666,
+          "disputeRate": 0,
+          "correctionRate": 0,
+          "evidenceAcceptanceRate": 1,
+          "customerRatingAverage": 0,
+          "customerRatingCount": 0,
+          "repeatCustomerRate": 0,
+          "responseReliability": 1,
+          "scheduleReliability": 1,
+          "academyCompletionRate": 0,
+          "mandatoryTrainingStatus": "complete",
+          "documentComplianceStatus": "valid",
+          "factorGroups": [
+            {
+              "key": "completions",
+              "label": "Tamamlanan işler",
+              "impact": 16.6,
+              "direction": "positive"
+            },
+            {
+              "key": "quality",
+              "label": "İş kalitesi",
+              "impact": -5.2,
+              "direction": "negative"
+            },
+            {
+              "key": "complaints",
+              "label": "Şikâyet ve uyuşmazlık",
+              "impact": -5.6,
+              "direction": "negative"
+            }
+          ],
+          "minimumSampleApplied": false,
+          "operationalRestrictions": {},
+          "environment": "sandbox",
+          "isTestData": true,
+          "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+          "lastCalculatedAt": {},
+          "nextReviewAt": "2026-08-25T12:07:35.258Z",
+          "updatedAt": {}
+        }
+      }
+    },
+    "s05_customer_cancel": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "recorded": true,
+        "eventId": "WA12nmVuhJx2o6tua7D4"
+      }
+    },
+    "s05b_recalc_after_cust": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "profile": {
+          "providerId": "p13prov_pri",
+          "trustScore": 53.8,
+          "trustLevel": "standard",
+          "riskLevel": "medium",
+          "operationalLevel": "kademe_1",
+          "completedJobCount": 25,
+          "cleanCompletedJobCount": 19,
+          "cancellationRate": 0.24,
+          "providerCancellationRate": 0.12,
+          "lateArrivalRate": 0,
+          "complaintRate": 0.16,
+          "disputeRate": 0,
+          "correctionRate": 0,
+          "evidenceAcceptanceRate": 1,
+          "customerRatingAverage": 0,
+          "customerRatingCount": 0,
+          "repeatCustomerRate": 0,
+          "responseReliability": 1,
+          "scheduleReliability": 1,
+          "academyCompletionRate": 0,
+          "mandatoryTrainingStatus": "complete",
+          "documentComplianceStatus": "valid",
+          "factorGroups": [
+            {
+              "key": "completions",
+              "label": "Tamamlanan işler",
+              "impact": 16.6,
+              "direction": "positive"
+            },
+            {
+              "key": "quality",
+              "label": "İş kalitesi",
+              "impact": -5.2,
+              "direction": "negative"
+            },
+            {
+              "key": "complaints",
+              "label": "Şikâyet ve uyuşmazlık",
+              "impact": -5.6,
+              "direction": "negative"
+            }
+          ],
+          "minimumSampleApplied": false,
+          "operationalRestrictions": {},
+          "environment": "sandbox",
+          "isTestData": true,
+          "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+          "lastCalculatedAt": {},
+          "nextReviewAt": "2026-08-25T12:07:38.659Z",
+          "updatedAt": {}
+        }
+      }
+    },
+    "s06_complaint_open": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "recorded": true,
+        "eventId": "SlGZmibx2wJxmVAWXEDC"
+      }
+    },
+    "s06_complaint_upheld": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "recorded": true,
+        "eventId": "wZDPVBd6spIoHPutD1eJ"
+      }
+    },
+    "s07_quality_queue": {
+      "ok": true,
+      "result": {
+        "view": "pending_review",
+        "viewLabel": "İnceleme Bekleyenler",
+        "items": [],
+        "bounded": true,
+        "environment": "sandbox",
+        "testRunId": "AeZFpUZSoFhXpJxG0pWG"
+      }
+    },
+    "s07_quality_detail": {
+      "ok": true,
+      "result": {
+        "provider": {
+          "id": "p13prov_pri",
+          "displayName": "P13 Primary Elektrik",
+          "primaryCategory": "Elektrik",
+          "providerStatus": "approved",
+          "documentsValid": null
+        },
+        "profile": {
+          "providerId": "p13prov_pri",
+          "riskLevel": "medium",
+          "documentComplianceStatus": "valid",
+          "correctionRate": 0,
+          "disputeRate": 0,
+          "lateArrivalRate": 0,
+          "academyCompletionRate": 0,
+          "repeatCustomerRate": 0,
+          "evidenceAcceptanceRate": 1,
+          "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+          "operationalLevel": "kademe_1",
+          "customerRatingCount": 0,
+          "responseReliability": 1,
+          "environment": "sandbox",
+          "isTestData": true,
+          "customerRatingAverage": 0,
+          "scheduleReliability": 1,
+          "minimumSampleApplied": false,
+          "mandatoryTrainingStatus": "complete",
+          "operationalRestrictions": {},
+          "trustLevel": "standard",
+          "cleanCompletedJobCount": 19,
+          "cancellationRate": 0.24,
+          "providerCancellationRate": 0.12,
+          "completedJobCount": 25,
+          "trustScore": 51,
+          "factorGroups": [
+            {
+              "key": "completions",
+              "label": "Tamamlanan işler",
+              "impact": 16.6,
+              "direction": "positive"
+            },
+            {
+              "key": "quality",
+              "label": "İş kalitesi",
+              "impact": -5.2,
+              "direction": "negative"
+            },
+            {
+              "key": "complaints",
+              "label": "Şikâyet ve uyuşmazlık",
+              "impact": -8.4,
+              "direction": "negative"
+            }
+          ],
+          "nextReviewAt": "2026-08-25T12:07:42.449Z",
+          "complaintRate": 0.24,
+          "lastCalculatedAt": "2026-07-26T12:07:42.504Z",
+          "updatedAt": "2026-07-26T12:07:42.504Z"
+        },
+        "events": [
+          {
+            "id": "wZDPVBd6spIoHPutD1eJ",
+            "eventId": "wZDPVBd6spIoHPutD1eJ",
+            "providerId": "p13prov_pri",
+            "eventType": "complaint_upheld",
+            "eventKey": "complaint_upheld:p15_complaint_1785067639659",
+            "sourceId": "p15_complaint_1785067639659",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:41.996Z",
+            "occurredAt": "2026-07-26T12:07:41.996Z"
+          },
+          {
+            "id": "SlGZmibx2wJxmVAWXEDC",
+            "eventId": "SlGZmibx2wJxmVAWXEDC",
+            "providerId": "p13prov_pri",
+            "eventType": "complaint_opened",
+            "eventKey": "b0b2ec1f600736ed70346e5a04308fe604af6590",
+            "sourceId": "p15_complaint_1785067639659",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:40.213Z",
+            "occurredAt": "2026-07-26T12:07:40.213Z"
+          },
+          {
+            "id": "WA12nmVuhJx2o6tua7D4",
+            "eventId": "WA12nmVuhJx2o6tua7D4",
+            "providerId": "p13prov_pri",
+            "eventType": "customer_cancellation",
+            "eventKey": "9e5a17812b2e88a00e8c7f000826e812f32135e7",
+            "sourceId": "p15_cust_cancel_1785067639659",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:36.585Z",
+            "occurredAt": "2026-07-26T12:07:36.585Z"
+          },
+          {
+            "id": "36wynUiihrjOLOpu0tT2",
+            "eventId": "36wynUiihrjOLOpu0tT2",
+            "providerId": "p13prov_pri",
+            "eventType": "provider_cancellation",
+            "eventKey": "01a5dde26f92ff69281e7f17b233faa637b6f4b1",
+            "sourceId": "p15_prov_cancel_1785067639659",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:33.316Z",
+            "occurredAt": "2026-07-26T12:07:33.316Z"
+          },
+          {
+            "id": "85wpn5NCAfyFOZf2lfyz",
+            "eventId": "85wpn5NCAfyFOZf2lfyz",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "fd731e53266cd1481f162941788cf6547a8afb80",
+            "sourceId": "p15_clean_1785067639659_4",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:29.627Z",
+            "occurredAt": "2026-07-26T12:07:29.627Z"
+          },
+          {
+            "id": "cZtikjK5GxUmxQE0o5zn",
+            "eventId": "cZtikjK5GxUmxQE0o5zn",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "c5dbf6e0c0b6e122a19c6e4983a05db56a956b7f",
+            "sourceId": "p15_clean_1785067639659_3",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:27.670Z",
+            "occurredAt": "2026-07-26T12:07:27.670Z"
+          },
+          {
+            "id": "amtAKlcosTW2GC3PCzGC",
+            "eventId": "amtAKlcosTW2GC3PCzGC",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "984a2b324c91043b8843829c938e9fe716488fb6",
+            "sourceId": "p15_clean_1785067639659_2",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:25.649Z",
+            "occurredAt": "2026-07-26T12:07:25.649Z"
+          },
+          {
+            "id": "ESTaMhklMdoKupsEaLdw",
+            "eventId": "ESTaMhklMdoKupsEaLdw",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "0e1b7c0359d8ab8b2d1ed49e95fd4b4b3c92033a",
+            "sourceId": "p15_clean_1785067639659_1",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:23.777Z",
+            "occurredAt": "2026-07-26T12:07:23.777Z"
+          },
+          {
+            "id": "nqvy9z07yQsA6hafS85m",
+            "eventId": "nqvy9z07yQsA6hafS85m",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "8f26d394deb5640136850128240eb55d5f295bc9",
+            "sourceId": "p15_clean_1785067639659_0",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:21.862Z",
+            "occurredAt": "2026-07-26T12:07:21.862Z"
+          },
+          {
+            "id": "FYeSstSdlSJ5lvME3yUB",
+            "eventId": "FYeSstSdlSJ5lvME3yUB",
+            "providerId": "p13prov_pri",
+            "eventType": "complaint_upheld",
+            "eventKey": "complaint_upheld:p15_complaint_1785067571826",
+            "sourceId": "p15_complaint_1785067571826",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:40.301Z",
+            "occurredAt": "2026-07-26T12:06:40.301Z"
+          },
+          {
+            "id": "8CfMrZzwSGTQEpTN7j4V",
+            "eventId": "8CfMrZzwSGTQEpTN7j4V",
+            "providerId": "p13prov_pri",
+            "eventType": "complaint_opened",
+            "eventKey": "8eb34a828006d401bf8e16abeec4ee575a3b2832",
+            "sourceId": "p15_complaint_1785067571826",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:38.478Z",
+            "occurredAt": "2026-07-26T12:06:38.478Z"
+          },
+          {
+            "id": "XPxin2VD3GOWPP13VQKx",
+            "eventId": "XPxin2VD3GOWPP13VQKx",
+            "providerId": "p13prov_pri",
+            "eventType": "customer_cancellation",
+            "eventKey": "3c2a87de4b1295fb8371e7239e61497588f410ca",
+            "sourceId": "p15_cust_cancel_1785067571826",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:34.548Z",
+            "occurredAt": "2026-07-26T12:06:34.548Z"
+          },
+          {
+            "id": "5diesHhhwphRxeVeU7MZ",
+            "eventId": "5diesHhhwphRxeVeU7MZ",
+            "providerId": "p13prov_pri",
+            "eventType": "provider_cancellation",
+            "eventKey": "262227d7a30e74ba39aa48926f747c6d28bb49aa",
+            "sourceId": "p15_prov_cancel_1785067571826",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:31.216Z",
+            "occurredAt": "2026-07-26T12:06:31.216Z"
+          },
+          {
+            "id": "JNI1GBndnxm8pCiWSeLe",
+            "eventId": "JNI1GBndnxm8pCiWSeLe",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "53d21760b5bf265c8684afd45c26a86108568fda",
+            "sourceId": "p15_clean_1785067571826_4",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:27.476Z",
+            "occurredAt": "2026-07-26T12:06:27.476Z"
+          },
+          {
+            "id": "a2YeUWi2ZqscC8tPmv71",
+            "eventId": "a2YeUWi2ZqscC8tPmv71",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "0a673f0dca753359f07064c38db1f38e9a0204cd",
+            "sourceId": "p15_clean_1785067571826_3",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:25.531Z",
+            "occurredAt": "2026-07-26T12:06:25.531Z"
+          },
+          {
+            "id": "qccIoMAUzYdThIOaW3UD",
+            "eventId": "qccIoMAUzYdThIOaW3UD",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "fe88fc1673a5cdd98c6397f15732e46060bb34bf",
+            "sourceId": "p15_clean_1785067571826_2",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:23.596Z",
+            "occurredAt": "2026-07-26T12:06:23.596Z"
+          },
+          {
+            "id": "BwiG46eY0Xhd7wBMKk8L",
+            "eventId": "BwiG46eY0Xhd7wBMKk8L",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "870871baa9271f642a06012a607d284f88c87945",
+            "sourceId": "p15_clean_1785067571826_1",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:20.297Z",
+            "occurredAt": "2026-07-26T12:06:20.297Z"
+          },
+          {
+            "id": "OdvSw9NsDneURYuYfDKJ",
+            "eventId": "OdvSw9NsDneURYuYfDKJ",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "fcb82cbcb8ffb9c6d1c50f6c6f535684cf2ffc04",
+            "sourceId": "p15_clean_1785067571826_0",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:16.391Z",
+            "occurredAt": "2026-07-26T12:06:16.391Z"
+          },
+          {
+            "id": "SHZwM00bDKFyf0AiNHkt",
+            "eventId": "SHZwM00bDKFyf0AiNHkt",
+            "providerId": "p13prov_pri",
+            "eventType": "complaint_upheld",
+            "eventKey": "complaint_upheld:p15_complaint_1785067460668",
+            "sourceId": "p15_complaint_1785067460668",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:50.907Z",
+            "occurredAt": "2026-07-26T12:04:50.907Z"
+          },
+          {
+            "id": "wYJdjFxOzvhusuAg25Q5",
+            "eventId": "wYJdjFxOzvhusuAg25Q5",
+            "providerId": "p13prov_pri",
+            "eventType": "complaint_opened",
+            "eventKey": "8e0712dd6e056be4633e6247b3aedd021c402cc5",
+            "sourceId": "p15_complaint_1785067460668",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:48.759Z",
+            "occurredAt": "2026-07-26T12:04:48.759Z"
+          },
+          {
+            "id": "7akAatvBSBxuKmpnde0b",
+            "eventId": "7akAatvBSBxuKmpnde0b",
+            "providerId": "p13prov_pri",
+            "eventType": "customer_cancellation",
+            "eventKey": "4ce066a2a01ab0cee997fba473e5971da0f47568",
+            "sourceId": "p15_cust_cancel_1785067460668",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:45.189Z",
+            "occurredAt": "2026-07-26T12:04:45.189Z"
+          },
+          {
+            "id": "MI9pe6EpJK81vq01vwlD",
+            "eventId": "MI9pe6EpJK81vq01vwlD",
+            "providerId": "p13prov_pri",
+            "eventType": "provider_cancellation",
+            "eventKey": "bea8a814cb33cd02c6cad5eb9d0763b45a9b3d3f",
+            "sourceId": "p15_prov_cancel_1785067460668",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:41.542Z",
+            "occurredAt": "2026-07-26T12:04:41.542Z"
+          },
+          {
+            "id": "cMzbvuaPKDPR4QRMluS9",
+            "eventId": "cMzbvuaPKDPR4QRMluS9",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "30dd4e32ffcb12102484615debb52e138d00e7d1",
+            "sourceId": "p15_clean_1785067460668_4",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:37.004Z",
+            "occurredAt": "2026-07-26T12:04:37.004Z"
+          },
+          {
+            "id": "yjmLqMzQacUJ9SqtUGqO",
+            "eventId": "yjmLqMzQacUJ9SqtUGqO",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "edd274919f4ea0c2b7ad3236c48182764bde2b3d",
+            "sourceId": "p15_clean_1785067460668_3",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:34.788Z",
+            "occurredAt": "2026-07-26T12:04:34.788Z"
+          },
+          {
+            "id": "gfgaGDZcvkkBawx804pS",
+            "eventId": "gfgaGDZcvkkBawx804pS",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "0f4c4638da027e8913326b4b1f5befd897d4defb",
+            "sourceId": "p15_clean_1785067460668_2",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:31.794Z",
+            "occurredAt": "2026-07-26T12:04:31.794Z"
+          },
+          {
+            "id": "1bY7HJ9w3gLOxW1xqkFk",
+            "eventId": "1bY7HJ9w3gLOxW1xqkFk",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "36a2a53dec40f5a5ca361c530be530cc2dfa74ad",
+            "sourceId": "p15_clean_1785067460668_1",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:28.040Z",
+            "occurredAt": "2026-07-26T12:04:28.040Z"
+          },
+          {
+            "id": "ho51L5hntUbAQPQ0C5fc",
+            "eventId": "ho51L5hntUbAQPQ0C5fc",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "4f88ff086277a2f16ade2cef42bfb4cbc8b3740f",
+            "sourceId": "p15_clean_1785067460668_0",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:23.749Z",
+            "occurredAt": "2026-07-26T12:04:23.749Z"
+          },
+          {
+            "id": "8aemGbYxSaA94hFYl7Fp",
+            "eventId": "8aemGbYxSaA94hFYl7Fp",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "73cfa4f460faa677279599afb911827421030044",
+            "sourceId": "probe_1785067438049",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:01.802Z",
+            "occurredAt": "2026-07-26T12:04:01.802Z"
+          },
+          {
+            "id": "wNf9QEPlvoFv1re5OWmJ",
+            "eventId": "wNf9QEPlvoFv1re5OWmJ",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "8cb7808d3162e8a710df9360e4199fe87d4317f1",
+            "sourceId": "probe_1785067264713",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:01:08.743Z",
+            "occurredAt": "2026-07-26T12:01:08.743Z"
+          },
+          {
+            "id": "CJFOTebcNwdLSVqvIdIz",
+            "eventId": "CJFOTebcNwdLSVqvIdIz",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "602ee4e8c27945756648f922e210c30080e3de41",
+            "sourceId": "probe_1785067071247",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T11:57:53.393Z",
+            "occurredAt": "2026-07-26T11:57:53.393Z"
+          }
+        ],
+        "reviews": [
+          {
+            "id": "LMpfWDnB7qm2PanQaSYr",
+            "reviewId": "LMpfWDnB7qm2PanQaSYr",
+            "providerId": "p13prov_pri",
+            "action": "restore_eligibility",
+            "reason": "phase15_live_restore_for_academy",
+            "beforeState": {
+              "trustLevel": "probation",
+              "riskLevel": "medium",
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation",
+                "suspendJobAcceptance": true
+              }
+            },
+            "afterState": {
+              "operationalRestrictions": {},
+              "trustLevelOverride": null
+            },
+            "actorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "actorRole": "super_admin",
+            "correlationId": "tr_80b25eefb9c2412c",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "createdAt": "2026-07-26T12:06:51.689Z"
+          },
+          {
+            "id": "MLyrSO85th9qq4M3yRYc",
+            "reviewId": "MLyrSO85th9qq4M3yRYc",
+            "providerId": "p13prov_pri",
+            "action": "suspend_job_acceptance",
+            "reason": "phase15_live_suspend_acceptance",
+            "beforeState": {
+              "trustLevel": "probation",
+              "riskLevel": "medium",
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation"
+              }
+            },
+            "afterState": {
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation",
+                "suspendJobAcceptance": true
+              },
+              "trustLevelOverride": "probation"
+            },
+            "actorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "actorRole": "super_admin",
+            "correlationId": "tr_2b4954c0e19c4fdb",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "createdAt": "2026-07-26T12:06:48.584Z"
+          },
+          {
+            "id": "roBjDncoNEcqc37Q8lI4",
+            "reviewId": "roBjDncoNEcqc37Q8lI4",
+            "providerId": "p13prov_pri",
+            "action": "probation",
+            "reason": "phase15_live_probation_review",
+            "beforeState": {
+              "trustLevel": "standard",
+              "riskLevel": "medium",
+              "operationalRestrictions": {}
+            },
+            "afterState": {
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation"
+              },
+              "trustLevelOverride": "probation"
+            },
+            "actorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "actorRole": "super_admin",
+            "correlationId": "tr_3afe8903813c4f15",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "createdAt": "2026-07-26T12:06:46.849Z"
+          },
+          {
+            "id": "yKd6eIUpa9QmhgbHysv9",
+            "reviewId": "yKd6eIUpa9QmhgbHysv9",
+            "providerId": "p13prov_pri",
+            "action": "restore_eligibility",
+            "reason": "phase15_live_restore_for_academy",
+            "beforeState": {
+              "trustLevel": "probation",
+              "riskLevel": "medium",
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation",
+                "suspendJobAcceptance": true
+              }
+            },
+            "afterState": {
+              "operationalRestrictions": {},
+              "trustLevelOverride": null
+            },
+            "actorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "actorRole": "super_admin",
+            "correlationId": "tr_d3e14e02167c4305",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "createdAt": "2026-07-26T12:05:14.156Z"
+          },
+          {
+            "id": "CZj3nWh0wrM0euLKZYfD",
+            "reviewId": "CZj3nWh0wrM0euLKZYfD",
+            "providerId": "p13prov_pri",
+            "action": "suspend_job_acceptance",
+            "reason": "phase15_live_suspend_acceptance",
+            "beforeState": {
+              "trustLevel": "probation",
+              "riskLevel": "medium",
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation"
+              }
+            },
+            "afterState": {
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation",
+                "suspendJobAcceptance": true
+              },
+              "trustLevelOverride": "probation"
+            },
+            "actorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "actorRole": "super_admin",
+            "correlationId": "tr_d552c55c3acd4869",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "createdAt": "2026-07-26T12:05:06.995Z"
+          },
+          {
+            "id": "z0N1uHTEMqyhEHgSiraF",
+            "reviewId": "z0N1uHTEMqyhEHgSiraF",
+            "providerId": "p13prov_pri",
+            "action": "probation",
+            "reason": "phase15_live_probation_review",
+            "beforeState": {
+              "trustLevel": "standard",
+              "riskLevel": "medium",
+              "operationalRestrictions": {}
+            },
+            "afterState": {
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation"
+              },
+              "trustLevelOverride": "probation"
+            },
+            "actorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "actorRole": "super_admin",
+            "correlationId": "tr_4a57d4ffcf664d60",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "createdAt": "2026-07-26T12:05:04.140Z"
+          }
+        ],
+        "certifications": [],
+        "customerBadges": [
+          "25+ tamamlanan iş"
+        ]
+      }
+    },
+    "s08_probation": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "reviewId": "CamBtZoS6oldxvYKDpbx",
+        "correlationId": "tr_b6215e1529a543b8"
+      }
+    },
+    "s09_suspend": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "reviewId": "rlx16D8r6RJrF3COhp5J",
+        "correlationId": "tr_0f6d8b25f4984eda"
+      }
+    },
+    "s09_eligibility_denied": {
+      "ok": true,
+      "result": {
+        "ok": false,
+        "reason": "Usta geçici olarak iş kabul edemiyor.",
+        "code": "job_acceptance_suspended"
+      }
+    },
+    "s09_restore": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "reviewId": "JXcyPUVxwHf92it6aFdE",
+        "correlationId": "tr_0a2e73a0f427453f"
+      }
+    },
+    "s10_list_courses": {
+      "ok": true,
+      "result": {
+        "courses": [
+          {
+            "courseId": "academy_category_standards",
+            "title": "Kategoriye özel mesleki standartlar",
+            "description": "Kategori yetkinlik standartları.",
+            "mandatory": false,
+            "passingScore": 75,
+            "attemptLimit": 3,
+            "validityDays": 365,
+            "prerequisiteCourseIds": [
+              "academy_cleanza_system"
+            ],
+            "modules": [
+              {
+                "moduleId": "m1",
+                "title": "Standartlar",
+                "lessonCount": 3
+              }
+            ],
+            "questionCount": 1
+          },
+          {
+            "courseId": "academy_cleanza_system",
+            "title": "Cleanza çalışma sistemi",
+            "description": "Platform kuralları ve iş akışı.",
+            "mandatory": true,
+            "passingScore": 70,
+            "attemptLimit": 3,
+            "validityDays": 365,
+            "prerequisiteCourseIds": [],
+            "modules": [
+              {
+                "moduleId": "m1",
+                "title": "Temel akış",
+                "lessonCount": 3
+              }
+            ],
+            "questionCount": 2
+          },
+          {
+            "courseId": "academy_customer_comm",
+            "title": "Müşteri iletişimi",
+            "description": "Profesyonel iletişim standartları.",
+            "mandatory": true,
+            "passingScore": 70,
+            "attemptLimit": 3,
+            "validityDays": 365,
+            "prerequisiteCourseIds": [
+              "academy_cleanza_system"
+            ],
+            "modules": [
+              {
+                "moduleId": "m1",
+                "title": "İletişim",
+                "lessonCount": 2
+              }
+            ],
+            "questionCount": 1
+          },
+          {
+            "courseId": "academy_evidence",
+            "title": "İş öncesi ve sonrası kanıt",
+            "description": "Fotoğraf ve kanıt kuralları.",
+            "mandatory": true,
+            "passingScore": 75,
+            "attemptLimit": 3,
+            "validityDays": 365,
+            "prerequisiteCourseIds": [
+              "academy_cleanza_system"
+            ],
+            "modules": [
+              {
+                "moduleId": "m1",
+                "title": "Kanıt",
+                "lessonCount": 2
+              }
+            ],
+            "questionCount": 1
+          },
+          {
+            "courseId": "academy_incident",
+            "title": "Hasar ve olay bildirimi",
+            "description": "Olay raporlama.",
+            "mandatory": true,
+            "passingScore": 75,
+            "attemptLimit": 3,
+            "validityDays": 365,
+            "prerequisiteCourseIds": [],
+            "modules": [
+              {
+                "moduleId": "m1",
+                "title": "Olay",
+                "lessonCount": 2
+              }
+            ],
+            "questionCount": 1
+          },
+          {
+            "courseId": "academy_otp_closure",
+            "title": "İş kapanışı ve OTP",
+            "description": "OTP ile güvenli kapanış.",
+            "mandatory": true,
+            "passingScore": 80,
+            "attemptLimit": 3,
+            "validityDays": 365,
+            "prerequisiteCourseIds": [
+              "academy_evidence"
+            ],
+            "modules": [
+              {
+                "moduleId": "m1",
+                "title": "OTP",
+                "lessonCount": 2
+              }
+            ],
+            "questionCount": 1
+          },
+          {
+            "courseId": "academy_privacy",
+            "title": "Güvenlik ve müşteri mahremiyeti",
+            "description": "Mahremiyet ve güvenlik.",
+            "mandatory": true,
+            "passingScore": 80,
+            "attemptLimit": 3,
+            "validityDays": 365,
+            "prerequisiteCourseIds": [],
+            "modules": [
+              {
+                "moduleId": "m1",
+                "title": "Mahremiyet",
+                "lessonCount": 2
+              }
+            ],
+            "questionCount": 1
+          },
+          {
+            "courseId": "academy_reschedule",
+            "title": "İptal, gecikme ve yeniden planlama",
+            "description": "Zaman yönetimi kuralları.",
+            "mandatory": true,
+            "passingScore": 70,
+            "attemptLimit": 3,
+            "validityDays": 365,
+            "prerequisiteCourseIds": [],
+            "modules": [
+              {
+                "moduleId": "m1",
+                "title": "Planlama",
+                "lessonCount": 2
+              }
+            ],
+            "questionCount": 1
+          }
+        ]
+      }
+    },
+    "s10_enroll": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "enrollmentId": "p13prov_pri_academy_cleanza_system"
+      }
+    },
+    "s10b_clear_prior_cooldown": {
+      "ok": true
+    },
+    "s11_get_course": {
+      "ok": true,
+      "result": {
+        "course": {
+          "courseId": "academy_cleanza_system",
+          "title": "Cleanza çalışma sistemi",
+          "description": "Platform kuralları ve iş akışı.",
+          "mandatory": true,
+          "passingScore": 70,
+          "attemptLimit": 3,
+          "validityDays": 365,
+          "modules": [
+            {
+              "moduleId": "m1",
+              "title": "Temel akış",
+              "lessonCount": 3
+            }
+          ]
+        },
+        "assessment": {
+          "questions": [
+            {
+              "questionId": "q1",
+              "prompt": "İş kapanışı kim tarafından doğrulanır?",
+              "type": "multiple_choice",
+              "options": [
+                "Müşteri OTP",
+                "Usta",
+                "Destek"
+              ]
+            },
+            {
+              "questionId": "q2",
+              "prompt": "Teklif kabulü yasal onaydan sonra otomatik iş başlatır.",
+              "type": "true_false",
+              "options": null
+            }
+          ]
+        }
+      }
+    },
+    "s11_failed_assessment": {
+      "ok": true,
+      "result": {
+        "passed": false,
+        "score": 0,
+        "weakTopics": [
+          "kapanış",
+          "yasal"
+        ],
+        "remainingAttempts": 2,
+        "nextEligibleAttemptAt": {
+          "_seconds": 1785154082,
+          "_nanoseconds": 259000000
+        }
+      }
+    },
+    "s12_clear_cooldown": {
+      "ok": true
+    },
+    "s13_pass_assessment": {
+      "ok": true,
+      "result": {
+        "passed": true,
+        "score": 100,
+        "weakTopics": [],
+        "remainingAttempts": 1,
+        "nextEligibleAttemptAt": null
+      }
+    },
+    "s14_academy_status": {
+      "ok": true,
+      "result": {
+        "mandatory": [
+          {
+            "courseId": "academy_cleanza_system",
+            "title": "Cleanza çalışma sistemi",
+            "description": "Platform kuralları ve iş akışı.",
+            "mandatory": true,
+            "passingScore": 70,
+            "attemptLimit": 3,
+            "validityDays": 365,
+            "prerequisiteCourseIds": [],
+            "applicableCategories": [
+              "Genel"
+            ],
+            "applicableLevels": [
+              "kademe_1",
+              "kademe_2",
+              "kademe_3"
+            ],
+            "modules": [
+              {
+                "moduleId": "m1",
+                "title": "Temel akış",
+                "lessonCount": 3
+              }
+            ],
+            "questions": [
+              {
+                "questionId": "q1",
+                "prompt": "İş kapanışı kim tarafından doğrulanır?",
+                "type": "multiple_choice",
+                "options": [
+                  "Müşteri OTP",
+                  "Usta",
+                  "Destek"
+                ],
+                "correctIndex": 0,
+                "topicGroup": "kapanış"
+              },
+              {
+                "questionId": "q2",
+                "prompt": "Teklif kabulü yasal onaydan sonra otomatik iş başlatır.",
+                "type": "true_false",
+                "correctBool": false,
+                "topicGroup": "yasal"
+              }
+            ]
+          },
+          {
+            "courseId": "academy_customer_comm",
+            "title": "Müşteri iletişimi",
+            "description": "Profesyonel iletişim standartları.",
+            "mandatory": true,
+            "passingScore": 70,
+            "attemptLimit": 3,
+            "validityDays": 365,
+            "prerequisiteCourseIds": [
+              "academy_cleanza_system"
+            ],
+            "applicableCategories": [
+              "Genel"
+            ],
+            "applicableLevels": [
+              "kademe_1",
+              "kademe_2",
+              "kademe_3"
+            ],
+            "modules": [
+              {
+                "moduleId": "m1",
+                "title": "İletişim",
+                "lessonCount": 2
+              }
+            ],
+            "questions": [
+              {
+                "questionId": "q1",
+                "prompt": "Müşteri telefonu paylaşılmalı mı?",
+                "type": "true_false",
+                "correctBool": false,
+                "topicGroup": "gizlilik"
+              }
+            ]
+          },
+          {
+            "courseId": "academy_evidence",
+            "title": "İş öncesi ve sonrası kanıt",
+            "description": "Fotoğraf ve kanıt kuralları.",
+            "mandatory": true,
+            "passingScore": 75,
+            "attemptLimit": 3,
+            "validityDays": 365,
+            "prerequisiteCourseIds": [
+              "academy_cleanza_system"
+            ],
+            "applicableCategories": [
+              "Genel"
+            ],
+            "applicableLevels": [
+              "kademe_1",
+              "kademe_2",
+              "kademe_3"
+            ],
+            "modules": [
+              {
+                "moduleId": "m1",
+                "title": "Kanıt",
+                "lessonCount": 2
+              }
+            ],
+            "questions": [
+              {
+                "questionId": "q1",
+                "prompt": "İş öncesi fotoğraf zorunlu mudur?",
+                "type": "true_false",
+                "correctBool": true,
+                "topicGroup": "kanıt"
+              }
+            ]
+          },
+          {
+            "courseId": "academy_otp_closure",
+            "title": "İş kapanışı ve OTP",
+            "description": "OTP ile güvenli kapanış.",
+            "mandatory": true,
+            "passingScore": 80,
+            "attemptLimit": 3,
+            "validityDays": 365,
+            "prerequisiteCourseIds": [
+              "academy_evidence"
+            ],
+            "applicableCategories": [
+              "Genel"
+            ],
+            "applicableLevels": [
+              "kademe_1",
+              "kademe_2",
+              "kademe_3"
+            ],
+            "modules": [
+              {
+                "moduleId": "m1",
+                "title": "OTP",
+                "lessonCount": 2
+              }
+            ],
+            "questions": [
+              {
+                "questionId": "q1",
+                "prompt": "OTP müşteri tarafından girilir.",
+                "type": "true_false",
+                "correctBool": true,
+                "topicGroup": "otp"
+              }
+            ]
+          },
+          {
+            "courseId": "academy_reschedule",
+            "title": "İptal, gecikme ve yeniden planlama",
+            "description": "Zaman yönetimi kuralları.",
+            "mandatory": true,
+            "passingScore": 70,
+            "attemptLimit": 3,
+            "validityDays": 365,
+            "prerequisiteCourseIds": [],
+            "applicableCategories": [
+              "Genel"
+            ],
+            "applicableLevels": [
+              "kademe_1",
+              "kademe_2",
+              "kademe_3"
+            ],
+            "modules": [
+              {
+                "moduleId": "m1",
+                "title": "Planlama",
+                "lessonCount": 2
+              }
+            ],
+            "questions": [
+              {
+                "questionId": "q1",
+                "prompt": "Gecikme durumunda müşteri bilgilendirilmeli mi?",
+                "type": "true_false",
+                "correctBool": true,
+                "topicGroup": "planlama"
+              }
+            ]
+          },
+          {
+            "courseId": "academy_privacy",
+            "title": "Güvenlik ve müşteri mahremiyeti",
+            "description": "Mahremiyet ve güvenlik.",
+            "mandatory": true,
+            "passingScore": 80,
+            "attemptLimit": 3,
+            "validityDays": 365,
+            "prerequisiteCourseIds": [],
+            "applicableCategories": [
+              "Genel"
+            ],
+            "applicableLevels": [
+              "kademe_1",
+              "kademe_2",
+              "kademe_3"
+            ],
+            "modules": [
+              {
+                "moduleId": "m1",
+                "title": "Mahremiyet",
+                "lessonCount": 2
+              }
+            ],
+            "questions": [
+              {
+                "questionId": "q1",
+                "prompt": "Müşteri adresi dışarıda paylaşılabilir.",
+                "type": "true_false",
+                "correctBool": false,
+                "topicGroup": "gizlilik"
+              }
+            ]
+          },
+          {
+            "courseId": "academy_incident",
+            "title": "Hasar ve olay bildirimi",
+            "description": "Olay raporlama.",
+            "mandatory": true,
+            "passingScore": 75,
+            "attemptLimit": 3,
+            "validityDays": 365,
+            "prerequisiteCourseIds": [],
+            "applicableCategories": [
+              "Genel"
+            ],
+            "applicableLevels": [
+              "kademe_1",
+              "kademe_2",
+              "kademe_3"
+            ],
+            "modules": [
+              {
+                "moduleId": "m1",
+                "title": "Olay",
+                "lessonCount": 2
+              }
+            ],
+            "questions": [
+              {
+                "questionId": "q1",
+                "prompt": "Hasar durumunda olay kaydı açılmalı mı?",
+                "type": "true_false",
+                "correctBool": true,
+                "topicGroup": "olay"
+              }
+            ]
+          }
+        ],
+        "enrollments": [
+          {
+            "id": "p13prov_pri_academy_cleanza_system",
+            "enrollmentId": "p13prov_pri_academy_cleanza_system",
+            "environment": "sandbox",
+            "isTestData": true,
+            "providerId": "p13prov_pri",
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "courseId": "academy_cleanza_system",
+            "enrolledAt": {
+              "_seconds": 1785067679,
+              "_nanoseconds": 399000000
+            },
+            "nextEligibleAttemptAt": null,
+            "lastPassed": true,
+            "lastScore": 100,
+            "attemptCount": 2,
+            "status": "completed",
+            "updatedAt": {
+              "_seconds": 1785067684,
+              "_nanoseconds": 884000000
+            }
+          }
+        ],
+        "certifications": [
+          {
+            "id": "lW6FHD3Byo4xqmywH3Lh",
+            "certificationId": "lW6FHD3Byo4xqmywH3Lh",
+            "providerId": "p13prov_pri",
+            "courseId": "academy_cleanza_system",
+            "competency": "Genel",
+            "expiresAt": {
+              "_seconds": 1816603684,
+              "_nanoseconds": 972000000
+            },
+            "status": "active",
+            "score": 100,
+            "verificationSource": "assessment",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "issuedAt": {
+              "_seconds": 1785067685,
+              "_nanoseconds": 41000000
+            }
+          }
+        ],
+        "sections": {
+          "required": [],
+          "inProgress": [],
+          "completed": [
+            {
+              "id": "p13prov_pri_academy_cleanza_system",
+              "enrollmentId": "p13prov_pri_academy_cleanza_system",
+              "environment": "sandbox",
+              "isTestData": true,
+              "providerId": "p13prov_pri",
+              "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+              "courseId": "academy_cleanza_system",
+              "enrolledAt": {
+                "_seconds": 1785067679,
+                "_nanoseconds": 399000000
+              },
+              "nextEligibleAttemptAt": null,
+              "lastPassed": true,
+              "lastScore": 100,
+              "attemptCount": 2,
+              "status": "completed",
+              "updatedAt": {
+                "_seconds": 1785067684,
+                "_nanoseconds": 884000000
+              }
+            }
+          ],
+          "expiring": []
+        }
+      }
+    },
+    "s15_revoke": {
+      "ok": true,
+      "result": {
+        "ok": true
+      }
+    },
+    "s16_eligibility_after_revoke": {
+      "ok": true,
+      "result": {
+        "ok": false,
+        "reason": "Zorunlu eğitim tamamlanmamış.",
+        "code": "mandatory_training_missing"
+      }
+    },
+    "s17_reissue": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "certificationId": "4noDyoDBWDnSNkHBPxht"
+      }
+    },
+    "s18_eligibility_restored": {
+      "ok": true,
+      "result": {
+        "ok": false,
+        "reason": "Zorunlu eğitim tamamlanmamış.",
+        "code": "mandatory_training_missing"
+      }
+    },
+    "s19_customer_badges": {
+      "ok": true,
+      "result": {
+        "badges": [
+          "Cleanza eğitimini tamamladı",
+          "25+ tamamlanan iş"
+        ],
+        "bounded": true
+      }
+    },
+    "s20_timeline": {
+      "ok": true,
+      "result": {
+        "provider": {
+          "id": "p13prov_pri",
+          "displayName": "P13 Primary Elektrik",
+          "primaryCategory": "Elektrik",
+          "providerStatus": "approved",
+          "documentsValid": null
+        },
+        "profile": {
+          "providerId": "p13prov_pri",
+          "riskLevel": "medium",
+          "documentComplianceStatus": "valid",
+          "correctionRate": 0,
+          "disputeRate": 0,
+          "lateArrivalRate": 0,
+          "repeatCustomerRate": 0,
+          "evidenceAcceptanceRate": 1,
+          "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+          "operationalLevel": "kademe_1",
+          "customerRatingCount": 0,
+          "responseReliability": 1,
+          "environment": "sandbox",
+          "isTestData": true,
+          "customerRatingAverage": 0,
+          "scheduleReliability": 1,
+          "minimumSampleApplied": false,
+          "mandatoryTrainingStatus": "complete",
+          "cleanCompletedJobCount": 19,
+          "cancellationRate": 0.24,
+          "providerCancellationRate": 0.12,
+          "completedJobCount": 25,
+          "complaintRate": 0.24,
+          "operationalRestrictions": {},
+          "academyCompletionRate": 1,
+          "trustScore": 51.7,
+          "factorGroups": [
+            {
+              "key": "completions",
+              "label": "Tamamlanan işler",
+              "impact": 16.6,
+              "direction": "positive"
+            },
+            {
+              "key": "quality",
+              "label": "İş kalitesi",
+              "impact": -5.2,
+              "direction": "negative"
+            },
+            {
+              "key": "complaints",
+              "label": "Şikâyet ve uyuşmazlık",
+              "impact": -8.4,
+              "direction": "negative"
+            },
+            {
+              "key": "academy",
+              "label": "Akademi",
+              "impact": 0.7,
+              "direction": "positive"
+            }
+          ],
+          "nextReviewAt": "2026-08-25T12:08:07.076Z",
+          "trustLevel": "standard",
+          "lastCalculatedAt": "2026-07-26T12:08:07.261Z",
+          "updatedAt": "2026-07-26T12:08:07.261Z"
+        },
+        "events": [
+          {
+            "id": "BKbN8aEgKAx2J25fv28h",
+            "eventId": "BKbN8aEgKAx2J25fv28h",
+            "providerId": "p13prov_pri",
+            "eventType": "certification_revoked",
+            "eventKey": "cert_revoked:lW6FHD3Byo4xqmywH3Lh",
+            "sourceId": "lW6FHD3Byo4xqmywH3Lh",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:08:17.907Z",
+            "occurredAt": "2026-07-26T12:08:17.907Z"
+          },
+          {
+            "id": "ePSbUUOZYo6UahHOQ5Sn",
+            "eventId": "ePSbUUOZYo6UahHOQ5Sn",
+            "providerId": "p13prov_pri",
+            "eventType": "academy_course_completed",
+            "eventKey": "academy:academy_cleanza_system:p13prov_pri",
+            "sourceId": "academy_cleanza_system",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": null,
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:08:06.288Z",
+            "occurredAt": "2026-07-26T12:08:06.288Z"
+          },
+          {
+            "id": "wZDPVBd6spIoHPutD1eJ",
+            "eventId": "wZDPVBd6spIoHPutD1eJ",
+            "providerId": "p13prov_pri",
+            "eventType": "complaint_upheld",
+            "eventKey": "complaint_upheld:p15_complaint_1785067639659",
+            "sourceId": "p15_complaint_1785067639659",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:41.996Z",
+            "occurredAt": "2026-07-26T12:07:41.996Z"
+          },
+          {
+            "id": "SlGZmibx2wJxmVAWXEDC",
+            "eventId": "SlGZmibx2wJxmVAWXEDC",
+            "providerId": "p13prov_pri",
+            "eventType": "complaint_opened",
+            "eventKey": "b0b2ec1f600736ed70346e5a04308fe604af6590",
+            "sourceId": "p15_complaint_1785067639659",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:40.213Z",
+            "occurredAt": "2026-07-26T12:07:40.213Z"
+          },
+          {
+            "id": "WA12nmVuhJx2o6tua7D4",
+            "eventId": "WA12nmVuhJx2o6tua7D4",
+            "providerId": "p13prov_pri",
+            "eventType": "customer_cancellation",
+            "eventKey": "9e5a17812b2e88a00e8c7f000826e812f32135e7",
+            "sourceId": "p15_cust_cancel_1785067639659",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:36.585Z",
+            "occurredAt": "2026-07-26T12:07:36.585Z"
+          },
+          {
+            "id": "36wynUiihrjOLOpu0tT2",
+            "eventId": "36wynUiihrjOLOpu0tT2",
+            "providerId": "p13prov_pri",
+            "eventType": "provider_cancellation",
+            "eventKey": "01a5dde26f92ff69281e7f17b233faa637b6f4b1",
+            "sourceId": "p15_prov_cancel_1785067639659",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:33.316Z",
+            "occurredAt": "2026-07-26T12:07:33.316Z"
+          },
+          {
+            "id": "85wpn5NCAfyFOZf2lfyz",
+            "eventId": "85wpn5NCAfyFOZf2lfyz",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "fd731e53266cd1481f162941788cf6547a8afb80",
+            "sourceId": "p15_clean_1785067639659_4",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:29.627Z",
+            "occurredAt": "2026-07-26T12:07:29.627Z"
+          },
+          {
+            "id": "cZtikjK5GxUmxQE0o5zn",
+            "eventId": "cZtikjK5GxUmxQE0o5zn",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "c5dbf6e0c0b6e122a19c6e4983a05db56a956b7f",
+            "sourceId": "p15_clean_1785067639659_3",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:27.670Z",
+            "occurredAt": "2026-07-26T12:07:27.670Z"
+          },
+          {
+            "id": "amtAKlcosTW2GC3PCzGC",
+            "eventId": "amtAKlcosTW2GC3PCzGC",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "984a2b324c91043b8843829c938e9fe716488fb6",
+            "sourceId": "p15_clean_1785067639659_2",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:25.649Z",
+            "occurredAt": "2026-07-26T12:07:25.649Z"
+          },
+          {
+            "id": "ESTaMhklMdoKupsEaLdw",
+            "eventId": "ESTaMhklMdoKupsEaLdw",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "0e1b7c0359d8ab8b2d1ed49e95fd4b4b3c92033a",
+            "sourceId": "p15_clean_1785067639659_1",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:23.777Z",
+            "occurredAt": "2026-07-26T12:07:23.777Z"
+          },
+          {
+            "id": "nqvy9z07yQsA6hafS85m",
+            "eventId": "nqvy9z07yQsA6hafS85m",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "8f26d394deb5640136850128240eb55d5f295bc9",
+            "sourceId": "p15_clean_1785067639659_0",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:07:21.862Z",
+            "occurredAt": "2026-07-26T12:07:21.862Z"
+          },
+          {
+            "id": "FYeSstSdlSJ5lvME3yUB",
+            "eventId": "FYeSstSdlSJ5lvME3yUB",
+            "providerId": "p13prov_pri",
+            "eventType": "complaint_upheld",
+            "eventKey": "complaint_upheld:p15_complaint_1785067571826",
+            "sourceId": "p15_complaint_1785067571826",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:40.301Z",
+            "occurredAt": "2026-07-26T12:06:40.301Z"
+          },
+          {
+            "id": "8CfMrZzwSGTQEpTN7j4V",
+            "eventId": "8CfMrZzwSGTQEpTN7j4V",
+            "providerId": "p13prov_pri",
+            "eventType": "complaint_opened",
+            "eventKey": "8eb34a828006d401bf8e16abeec4ee575a3b2832",
+            "sourceId": "p15_complaint_1785067571826",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:38.478Z",
+            "occurredAt": "2026-07-26T12:06:38.478Z"
+          },
+          {
+            "id": "XPxin2VD3GOWPP13VQKx",
+            "eventId": "XPxin2VD3GOWPP13VQKx",
+            "providerId": "p13prov_pri",
+            "eventType": "customer_cancellation",
+            "eventKey": "3c2a87de4b1295fb8371e7239e61497588f410ca",
+            "sourceId": "p15_cust_cancel_1785067571826",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:34.548Z",
+            "occurredAt": "2026-07-26T12:06:34.548Z"
+          },
+          {
+            "id": "5diesHhhwphRxeVeU7MZ",
+            "eventId": "5diesHhhwphRxeVeU7MZ",
+            "providerId": "p13prov_pri",
+            "eventType": "provider_cancellation",
+            "eventKey": "262227d7a30e74ba39aa48926f747c6d28bb49aa",
+            "sourceId": "p15_prov_cancel_1785067571826",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:31.216Z",
+            "occurredAt": "2026-07-26T12:06:31.216Z"
+          },
+          {
+            "id": "JNI1GBndnxm8pCiWSeLe",
+            "eventId": "JNI1GBndnxm8pCiWSeLe",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "53d21760b5bf265c8684afd45c26a86108568fda",
+            "sourceId": "p15_clean_1785067571826_4",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:27.476Z",
+            "occurredAt": "2026-07-26T12:06:27.476Z"
+          },
+          {
+            "id": "a2YeUWi2ZqscC8tPmv71",
+            "eventId": "a2YeUWi2ZqscC8tPmv71",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "0a673f0dca753359f07064c38db1f38e9a0204cd",
+            "sourceId": "p15_clean_1785067571826_3",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:25.531Z",
+            "occurredAt": "2026-07-26T12:06:25.531Z"
+          },
+          {
+            "id": "qccIoMAUzYdThIOaW3UD",
+            "eventId": "qccIoMAUzYdThIOaW3UD",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "fe88fc1673a5cdd98c6397f15732e46060bb34bf",
+            "sourceId": "p15_clean_1785067571826_2",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:23.596Z",
+            "occurredAt": "2026-07-26T12:06:23.596Z"
+          },
+          {
+            "id": "BwiG46eY0Xhd7wBMKk8L",
+            "eventId": "BwiG46eY0Xhd7wBMKk8L",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "870871baa9271f642a06012a607d284f88c87945",
+            "sourceId": "p15_clean_1785067571826_1",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:20.297Z",
+            "occurredAt": "2026-07-26T12:06:20.297Z"
+          },
+          {
+            "id": "OdvSw9NsDneURYuYfDKJ",
+            "eventId": "OdvSw9NsDneURYuYfDKJ",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "fcb82cbcb8ffb9c6d1c50f6c6f535684cf2ffc04",
+            "sourceId": "p15_clean_1785067571826_0",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:06:16.391Z",
+            "occurredAt": "2026-07-26T12:06:16.391Z"
+          },
+          {
+            "id": "SHZwM00bDKFyf0AiNHkt",
+            "eventId": "SHZwM00bDKFyf0AiNHkt",
+            "providerId": "p13prov_pri",
+            "eventType": "complaint_upheld",
+            "eventKey": "complaint_upheld:p15_complaint_1785067460668",
+            "sourceId": "p15_complaint_1785067460668",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:50.907Z",
+            "occurredAt": "2026-07-26T12:04:50.907Z"
+          },
+          {
+            "id": "wYJdjFxOzvhusuAg25Q5",
+            "eventId": "wYJdjFxOzvhusuAg25Q5",
+            "providerId": "p13prov_pri",
+            "eventType": "complaint_opened",
+            "eventKey": "8e0712dd6e056be4633e6247b3aedd021c402cc5",
+            "sourceId": "p15_complaint_1785067460668",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:48.759Z",
+            "occurredAt": "2026-07-26T12:04:48.759Z"
+          },
+          {
+            "id": "7akAatvBSBxuKmpnde0b",
+            "eventId": "7akAatvBSBxuKmpnde0b",
+            "providerId": "p13prov_pri",
+            "eventType": "customer_cancellation",
+            "eventKey": "4ce066a2a01ab0cee997fba473e5971da0f47568",
+            "sourceId": "p15_cust_cancel_1785067460668",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:45.189Z",
+            "occurredAt": "2026-07-26T12:04:45.189Z"
+          },
+          {
+            "id": "MI9pe6EpJK81vq01vwlD",
+            "eventId": "MI9pe6EpJK81vq01vwlD",
+            "providerId": "p13prov_pri",
+            "eventType": "provider_cancellation",
+            "eventKey": "bea8a814cb33cd02c6cad5eb9d0763b45a9b3d3f",
+            "sourceId": "p15_prov_cancel_1785067460668",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:41.542Z",
+            "occurredAt": "2026-07-26T12:04:41.542Z"
+          },
+          {
+            "id": "cMzbvuaPKDPR4QRMluS9",
+            "eventId": "cMzbvuaPKDPR4QRMluS9",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "30dd4e32ffcb12102484615debb52e138d00e7d1",
+            "sourceId": "p15_clean_1785067460668_4",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:37.004Z",
+            "occurredAt": "2026-07-26T12:04:37.004Z"
+          },
+          {
+            "id": "yjmLqMzQacUJ9SqtUGqO",
+            "eventId": "yjmLqMzQacUJ9SqtUGqO",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "edd274919f4ea0c2b7ad3236c48182764bde2b3d",
+            "sourceId": "p15_clean_1785067460668_3",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:34.788Z",
+            "occurredAt": "2026-07-26T12:04:34.788Z"
+          },
+          {
+            "id": "gfgaGDZcvkkBawx804pS",
+            "eventId": "gfgaGDZcvkkBawx804pS",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "0f4c4638da027e8913326b4b1f5befd897d4defb",
+            "sourceId": "p15_clean_1785067460668_2",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:31.794Z",
+            "occurredAt": "2026-07-26T12:04:31.794Z"
+          },
+          {
+            "id": "1bY7HJ9w3gLOxW1xqkFk",
+            "eventId": "1bY7HJ9w3gLOxW1xqkFk",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "36a2a53dec40f5a5ca361c530be530cc2dfa74ad",
+            "sourceId": "p15_clean_1785067460668_1",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:28.040Z",
+            "occurredAt": "2026-07-26T12:04:28.040Z"
+          },
+          {
+            "id": "ho51L5hntUbAQPQ0C5fc",
+            "eventId": "ho51L5hntUbAQPQ0C5fc",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "4f88ff086277a2f16ade2cef42bfb4cbc8b3740f",
+            "sourceId": "p15_clean_1785067460668_0",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:23.749Z",
+            "occurredAt": "2026-07-26T12:04:23.749Z"
+          },
+          {
+            "id": "8aemGbYxSaA94hFYl7Fp",
+            "eventId": "8aemGbYxSaA94hFYl7Fp",
+            "providerId": "p13prov_pri",
+            "eventType": "job_completed_clean",
+            "eventKey": "73cfa4f460faa677279599afb911827421030044",
+            "sourceId": "probe_1785067438049",
+            "metadata": {},
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "actorId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "excludeFromScore": false,
+            "riskOverride": null,
+            "createdAt": "2026-07-26T12:04:01.802Z",
+            "occurredAt": "2026-07-26T12:04:01.802Z"
+          }
+        ],
+        "reviews": [
+          {
+            "id": "JXcyPUVxwHf92it6aFdE",
+            "reviewId": "JXcyPUVxwHf92it6aFdE",
+            "providerId": "p13prov_pri",
+            "action": "restore_eligibility",
+            "reason": "phase15_live_restore_for_academy",
+            "beforeState": {
+              "trustLevel": "probation",
+              "riskLevel": "medium",
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation",
+                "suspendJobAcceptance": true
+              }
+            },
+            "afterState": {
+              "operationalRestrictions": {},
+              "trustLevelOverride": null
+            },
+            "actorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "actorRole": "super_admin",
+            "correlationId": "tr_0a2e73a0f427453f",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "createdAt": "2026-07-26T12:07:53.237Z"
+          },
+          {
+            "id": "rlx16D8r6RJrF3COhp5J",
+            "reviewId": "rlx16D8r6RJrF3COhp5J",
+            "providerId": "p13prov_pri",
+            "action": "suspend_job_acceptance",
+            "reason": "phase15_live_suspend_acceptance",
+            "beforeState": {
+              "trustLevel": "probation",
+              "riskLevel": "medium",
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation"
+              }
+            },
+            "afterState": {
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation",
+                "suspendJobAcceptance": true
+              },
+              "trustLevelOverride": "probation"
+            },
+            "actorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "actorRole": "super_admin",
+            "correlationId": "tr_0f6d8b25f4984eda",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "createdAt": "2026-07-26T12:07:50.122Z"
+          },
+          {
+            "id": "CamBtZoS6oldxvYKDpbx",
+            "reviewId": "CamBtZoS6oldxvYKDpbx",
+            "providerId": "p13prov_pri",
+            "action": "probation",
+            "reason": "phase15_live_probation_review",
+            "beforeState": {
+              "trustLevel": "standard",
+              "riskLevel": "medium",
+              "operationalRestrictions": {}
+            },
+            "afterState": {
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation"
+              },
+              "trustLevelOverride": "probation"
+            },
+            "actorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "actorRole": "super_admin",
+            "correlationId": "tr_b6215e1529a543b8",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "createdAt": "2026-07-26T12:07:48.538Z"
+          },
+          {
+            "id": "LMpfWDnB7qm2PanQaSYr",
+            "reviewId": "LMpfWDnB7qm2PanQaSYr",
+            "providerId": "p13prov_pri",
+            "action": "restore_eligibility",
+            "reason": "phase15_live_restore_for_academy",
+            "beforeState": {
+              "trustLevel": "probation",
+              "riskLevel": "medium",
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation",
+                "suspendJobAcceptance": true
+              }
+            },
+            "afterState": {
+              "operationalRestrictions": {},
+              "trustLevelOverride": null
+            },
+            "actorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "actorRole": "super_admin",
+            "correlationId": "tr_80b25eefb9c2412c",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "createdAt": "2026-07-26T12:06:51.689Z"
+          },
+          {
+            "id": "MLyrSO85th9qq4M3yRYc",
+            "reviewId": "MLyrSO85th9qq4M3yRYc",
+            "providerId": "p13prov_pri",
+            "action": "suspend_job_acceptance",
+            "reason": "phase15_live_suspend_acceptance",
+            "beforeState": {
+              "trustLevel": "probation",
+              "riskLevel": "medium",
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation"
+              }
+            },
+            "afterState": {
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation",
+                "suspendJobAcceptance": true
+              },
+              "trustLevelOverride": "probation"
+            },
+            "actorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "actorRole": "super_admin",
+            "correlationId": "tr_2b4954c0e19c4fdb",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "createdAt": "2026-07-26T12:06:48.584Z"
+          },
+          {
+            "id": "roBjDncoNEcqc37Q8lI4",
+            "reviewId": "roBjDncoNEcqc37Q8lI4",
+            "providerId": "p13prov_pri",
+            "action": "probation",
+            "reason": "phase15_live_probation_review",
+            "beforeState": {
+              "trustLevel": "standard",
+              "riskLevel": "medium",
+              "operationalRestrictions": {}
+            },
+            "afterState": {
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation"
+              },
+              "trustLevelOverride": "probation"
+            },
+            "actorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "actorRole": "super_admin",
+            "correlationId": "tr_3afe8903813c4f15",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "createdAt": "2026-07-26T12:06:46.849Z"
+          },
+          {
+            "id": "yKd6eIUpa9QmhgbHysv9",
+            "reviewId": "yKd6eIUpa9QmhgbHysv9",
+            "providerId": "p13prov_pri",
+            "action": "restore_eligibility",
+            "reason": "phase15_live_restore_for_academy",
+            "beforeState": {
+              "trustLevel": "probation",
+              "riskLevel": "medium",
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation",
+                "suspendJobAcceptance": true
+              }
+            },
+            "afterState": {
+              "operationalRestrictions": {},
+              "trustLevelOverride": null
+            },
+            "actorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "actorRole": "super_admin",
+            "correlationId": "tr_d3e14e02167c4305",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "createdAt": "2026-07-26T12:05:14.156Z"
+          },
+          {
+            "id": "CZj3nWh0wrM0euLKZYfD",
+            "reviewId": "CZj3nWh0wrM0euLKZYfD",
+            "providerId": "p13prov_pri",
+            "action": "suspend_job_acceptance",
+            "reason": "phase15_live_suspend_acceptance",
+            "beforeState": {
+              "trustLevel": "probation",
+              "riskLevel": "medium",
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation"
+              }
+            },
+            "afterState": {
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation",
+                "suspendJobAcceptance": true
+              },
+              "trustLevelOverride": "probation"
+            },
+            "actorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "actorRole": "super_admin",
+            "correlationId": "tr_d552c55c3acd4869",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "createdAt": "2026-07-26T12:05:06.995Z"
+          },
+          {
+            "id": "z0N1uHTEMqyhEHgSiraF",
+            "reviewId": "z0N1uHTEMqyhEHgSiraF",
+            "providerId": "p13prov_pri",
+            "action": "probation",
+            "reason": "phase15_live_probation_review",
+            "beforeState": {
+              "trustLevel": "standard",
+              "riskLevel": "medium",
+              "operationalRestrictions": {}
+            },
+            "afterState": {
+              "operationalRestrictions": {
+                "trustLevelOverride": "probation"
+              },
+              "trustLevelOverride": "probation"
+            },
+            "actorStaffId": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "actorRole": "super_admin",
+            "correlationId": "tr_4a57d4ffcf664d60",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "createdAt": "2026-07-26T12:05:04.140Z"
+          }
+        ],
+        "certifications": [
+          {
+            "id": "4noDyoDBWDnSNkHBPxht",
+            "certificationId": "4noDyoDBWDnSNkHBPxht",
+            "providerId": "p13prov_pri",
+            "courseId": "academy_cleanza_system",
+            "competency": "Genel",
+            "expiresAt": "2027-07-26T12:08:28.797Z",
+            "status": "active",
+            "score": 85,
+            "verificationSource": "manual_staff",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "issuedAt": "2026-07-26T12:08:29.193Z"
+          },
+          {
+            "id": "lW6FHD3Byo4xqmywH3Lh",
+            "certificationId": "lW6FHD3Byo4xqmywH3Lh",
+            "providerId": "p13prov_pri",
+            "courseId": "academy_cleanza_system",
+            "competency": "Genel",
+            "expiresAt": "2027-07-26T12:08:04.972Z",
+            "score": 100,
+            "verificationSource": "assessment",
+            "environment": "sandbox",
+            "isTestData": true,
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "issuedAt": "2026-07-26T12:08:05.041Z",
+            "revokeReason": "phase15_live_revoke_test",
+            "revokedBy": "43Dzs7UYFZSdFgLlXuq2n7CM39k1",
+            "revokedAt": "2026-07-26T12:08:17.192Z",
+            "status": "revoked"
+          }
+        ],
+        "customerBadges": [
+          "Cleanza eğitimini tamamladı",
+          "25+ tamamlanan iş"
+        ]
+      }
+    }
+  },
+  "failures": [],
+  "LIVE_ACCEPTANCE": true,
+  "PRODUCTION_BUSINESS_DATA_AFFECTED": false,
+  "IYZIYO_CALLED": false,
+  "pass": true
+}

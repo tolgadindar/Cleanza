@@ -1,0 +1,119 @@
+{
+  "scenario": "wrong_testrun_live_denial",
+  "fixtureIds": {
+    "testRunId": "SBlmCAfIzY1kitvlLklz",
+    "teamProjectId": "SrxEyyVqgG5GxzfEfmEF",
+    "assignmentId": "bD72On5UVwTJWxc4AP4m"
+  },
+  "checks": [
+    {
+      "label": "read_field_status",
+      "denied": true,
+      "failure": null,
+      "facing": "{\"error\":{\"details\":{\"code\":\"TEST_RUN_MISMATCH\"},\"message\":\"Bu test kaydı aktif test çalıştırmasına ait değil.\",\"status\":\"FAILED_PRECONDITION\"}}",
+      "rawTechnical": false,
+      "hasTurkish": true
+    },
+    {
+      "label": "evidence_mutation",
+      "denied": true,
+      "failure": null,
+      "facing": "{\"error\":{\"details\":{\"code\":\"TEST_RUN_MISMATCH\"},\"message\":\"Bu test kaydı aktif test çalıştırmasına ait değil.\",\"status\":\"FAILED_PRECONDITION\"}}",
+      "rawTechnical": false,
+      "hasTurkish": true
+    },
+    {
+      "label": "correction_resubmit",
+      "denied": true,
+      "failure": null,
+      "facing": "{\"error\":{\"details\":{\"code\":\"TEST_RUN_MISMATCH\"},\"message\":\"Bu test kaydı aktif test çalıştırmasına ait değil.\",\"status\":\"FAILED_PRECONDITION\"}}",
+      "rawTechnical": false,
+      "hasTurkish": true
+    },
+    {
+      "label": "leader_approval",
+      "denied": true,
+      "failure": null,
+      "facing": "{\"error\":{\"details\":{\"code\":\"TEST_RUN_MISMATCH\"},\"message\":\"Bu test kaydı aktif test çalıştırmasına ait değil.\",\"status\":\"FAILED_PRECONDITION\"}}",
+      "rawTechnical": false,
+      "hasTurkish": true
+    },
+    {
+      "label": "otp_closure",
+      "denied": true,
+      "failure": null,
+      "facing": "{\"error\":{\"details\":{\"code\":\"TEST_RUN_MISMATCH\"},\"message\":\"Bu test kaydı aktif test çalıştırmasına ait değil.\",\"status\":\"FAILED_PRECONDITION\"}}",
+      "rawTechnical": false,
+      "hasTurkish": true
+    }
+  ],
+  "failures": [],
+  "rawTechnicalErrorsExposed": false,
+  "pass": true,
+  "writtenAt": "2026-07-20T15:33:19.677Z",
+  "wrongRunId": "OIN5tAbxjDimtfaajyhH",
+  "originalRunId": "SBlmCAfIzY1kitvlLklz",
+  "restoreAttempt": {
+    "ok": true,
+    "success": true,
+    "uid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "testRunId": "SBlmCAfIzY1kitvlLklz",
+    "created": [],
+    "repaired": [
+      "seedSuperTestAccountCore",
+      "ensureSuperTestCorporateOrg",
+      "ensureSuperTestRegulatedCredentials",
+      "testRunDoc",
+      "userActiveRunPointer",
+      "restoreCustomerActiveFlow"
+    ],
+    "skipped": [
+      "jobsMetadata:none",
+      "canonicalOrder:skipped_phase2_build"
+    ],
+    "reused": true,
+    "organizationId": "cleanza_super_test_org",
+    "message": "Aktif test çalıştırması onarıldı (yeni run oluşturulmadı)."
+  },
+  "memberRestore": "{\"error\":{\"message\":\"Süper test veya admin yetkisi gerekli\",\"status\":\"PERMISSION_DENIED\"}}",
+  "readDenial": {
+    "label": "read_field_status",
+    "denied": true,
+    "failure": null,
+    "facing": "{\"error\":{\"details\":{\"code\":\"TEST_RUN_MISMATCH\"},\"message\":\"Bu test kaydı aktif test çalıştırmasına ait değil.\",\"status\":\"FAILED_PRECONDITION\"}}",
+    "rawTechnical": false,
+    "hasTurkish": true
+  },
+  "evidenceDenial": {
+    "label": "evidence_mutation",
+    "denied": true,
+    "failure": null,
+    "facing": "{\"error\":{\"details\":{\"code\":\"TEST_RUN_MISMATCH\"},\"message\":\"Bu test kaydı aktif test çalıştırmasına ait değil.\",\"status\":\"FAILED_PRECONDITION\"}}",
+    "rawTechnical": false,
+    "hasTurkish": true
+  },
+  "correctionDenial": {
+    "label": "correction_resubmit",
+    "denied": true,
+    "failure": null,
+    "facing": "{\"error\":{\"details\":{\"code\":\"TEST_RUN_MISMATCH\"},\"message\":\"Bu test kaydı aktif test çalıştırmasına ait değil.\",\"status\":\"FAILED_PRECONDITION\"}}",
+    "rawTechnical": false,
+    "hasTurkish": true
+  },
+  "leaderApprovalDenial": {
+    "label": "leader_approval",
+    "denied": true,
+    "failure": null,
+    "facing": "{\"error\":{\"details\":{\"code\":\"TEST_RUN_MISMATCH\"},\"message\":\"Bu test kaydı aktif test çalıştırmasına ait değil.\",\"status\":\"FAILED_PRECONDITION\"}}",
+    "rawTechnical": false,
+    "hasTurkish": true
+  },
+  "otpDenial": {
+    "label": "otp_closure",
+    "denied": true,
+    "failure": null,
+    "facing": "{\"error\":{\"details\":{\"code\":\"TEST_RUN_MISMATCH\"},\"message\":\"Bu test kaydı aktif test çalıştırmasına ait değil.\",\"status\":\"FAILED_PRECONDITION\"}}",
+    "rawTechnical": false,
+    "hasTurkish": true
+  }
+}

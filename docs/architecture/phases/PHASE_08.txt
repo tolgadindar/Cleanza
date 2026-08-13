@@ -19,7 +19,7 @@ Forbidden
 - Screen-local workflow invention
 - Auto-commit; full Firebase deploy; iyzico before Phase 12
 - Auto-executing business actions after legal acceptance
-- Auto-retry repairStuckImplementationWorkplan
+- Re-deploying repairStuckImplementationWorkplan without a new verified revision
 - Phase 09 occurrence generation / pest / official inspection engines
 - Parallel corporate-only provider marketplace
 
@@ -34,7 +34,7 @@ corporate_offer_accept, corporate_payment, corporate_recurring_plan,
 corporate_final_delivery where applicable.
 Firestore isolation via Firestore rules (P0).
 Recurring plan shell only (no maintenanceOccurrences in Phase 08).
-Phase 06 carried P1: OPEN (do not claim global P1=0).
+Phase 06 carried P1: CLOSED (targeted repairStuck deploy PASS, 2026-08-07).
 
 Hierarchy
 ---------

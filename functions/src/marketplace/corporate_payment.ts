@@ -15,6 +15,7 @@ import {
   ORG_ROLES,
   resolveOrgMembership,
 } from './organization_membership';
+import { assertCumulativeBudget } from './corporate_recurring_system';
 
 const db = () => adminFirestore();
 
@@ -178,6 +179,48 @@ export const markCorporateMockPayment = onCall(
     offer.providerId ?? job.acceptedProviderId ?? job.providerId ?? '',
   ).trim();
 
+  // P1: the request was approved against job.estimatedAmount, but the actually
+  // accepted offer price can differ — re-validate the REAL amount against
+  // budget policy here, replacing (not adding to) this job's own reservation,
+  // so a lowballed estimate can't be used to sneak an over-budget offer through.
+  const finalAmount = Number(offer.price ?? job.estimatedAmount ?? 0);
+  const budgetPolicy = (job.budgetPolicy || {}) as Record<string, unknown>;
+  const perRequestLimit =
+    typeof budgetPolicy.perRequestLimit === 'number' ? budgetPolicy.perRequestLimit : null;
+  const reservationId = `bres_${jobId}`;
+  if (perRequestLimit != null && finalAmount > perRequestLimit) {
+    await jobRef.update({
+      budgetBlocked: true,
+      budgetBlockReason: 'per_request_limit_final_offer',
+      updatedAt: adminFieldValue().serverTimestamp(),
+    });
+    throw new HttpsError(
+      'failed-precondition',
+      'Bütçe aşımı: kabul edilen teklif tutarı limiti aşıyor',
+      { code: 'PER_REQUEST_BUDGET_EXCEEDED' },
+    );
+  }
+  try {
+    await assertCumulativeBudget({
+      organizationId,
+      serviceLocationId: String(job.serviceLocationId ?? ''),
+      categoryId: String(job.category ?? job.serviceId ?? ''),
+      amount: finalAmount,
+      budgetPolicy,
+      excludeReservationId: reservationId,
+    });
+  } catch (error) {
+    await jobRef.update({
+      budgetBlocked: true,
+      budgetBlockReason:
+        error instanceof HttpsError
+          ? String((error.details as { code?: string })?.code ?? 'cumulative_limit_final_offer')
+          : 'cumulative_limit_final_offer',
+      updatedAt: adminFieldValue().serverTimestamp(),
+    });
+    throw error;
+  }
+
   const batch = db().batch();
   batch.set(paymentRef, {
     paymentId,
@@ -186,7 +229,7 @@ export const markCorporateMockPayment = onCall(
     organizationId,
     customerId: String(job.customerId ?? uid),
     providerId: providerId || null,
-    amount: Number(offer.price ?? job.estimatedAmount ?? 0),
+    amount: finalAmount,
     currency: 'TRY',
     status: 'succeeded',
     method: 'mock_corporate',
@@ -225,14 +268,13 @@ export const markCorporateMockPayment = onCall(
   }
   batch.update(jobRef, jobPatch);
 
-  const reservationId = `bres_${jobId}`;
   batch.set(
     db().collection('corporateBudgetReservations').doc(reservationId),
     {
       reservationId,
       organizationId,
       jobId,
-      amount: Number(offer.price ?? job.estimatedAmount ?? 0),
+      amount: finalAmount,
       status: 'consumed',
       isTestData: true,
       testRunId,

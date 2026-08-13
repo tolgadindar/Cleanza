@@ -158,5 +158,54 @@ void main() {
         findsNothing,
       );
     });
+
+    testWidgets(
+      'as bottomNavigationBar (İş Detayı placement) sizes to content, not full screen',
+      (tester) async {
+        // Regression test: the widget's root Column previously had no
+        // mainAxisSize, so when Scaffold gave it loose bottomNavigationBar
+        // constraints it expanded to fill nearly the whole screen height,
+        // squeezing body to ~0px (job_detail_screen.dart's real placement).
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              currentUserModelProvider.overrideWith(
+                (ref) => Stream.value(
+                  UserModel(
+                    uid: uid,
+                    email: 'cust@test.cleanza.com.tr',
+                    userType: 'customer',
+                    createdAt: DateTime.now(),
+                  ),
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: const Center(child: Text('BODY_MARKER')),
+                bottomNavigationBar: CustomerUniversalCancelSection(
+                  job: job(status: JobStatusValue.waitingOffers),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final sectionHeight = tester
+            .getSize(find.byType(CustomerUniversalCancelSection))
+            .height;
+        expect(
+          sectionHeight,
+          lessThan(200),
+          reason:
+              'bottomNavigationBar must shrink-wrap its content; a full-height '
+              'result means the body above it is being squeezed to ~0px.',
+        );
+        expect(find.text('BODY_MARKER'), findsOneWidget);
+        final bodyMarkerSize = tester.getSize(find.text('BODY_MARKER'));
+        expect(bodyMarkerSize.height, greaterThan(0));
+      },
+    );
   });
 }

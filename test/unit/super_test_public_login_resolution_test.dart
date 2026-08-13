@@ -67,7 +67,7 @@ void main() {
           PostLoginRouteResolver.canonicalHomeRouteForStrictSuperTest(
             decision.userModel,
           ),
-          AppRoutes.providerHomeRoute,
+          AppRoutes.discoveryHomeRoute,
         );
       },
     );
@@ -170,7 +170,7 @@ void main() {
       expect(result.persistedWorkspace, CanonicalWorkspace.provider);
       expect(
         PostLoginRouteResolver.canonicalHomeRouteForStrictSuperTest(user),
-        AppRoutes.providerHomeRoute,
+        AppRoutes.discoveryHomeRoute,
       );
     });
 

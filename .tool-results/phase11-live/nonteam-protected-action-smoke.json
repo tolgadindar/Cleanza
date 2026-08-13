@@ -1,0 +1,31 @@
+{
+  "flow": "discovery_customer_mock_payment",
+  "notes": [
+    "status_expected:discovery_payment_pending",
+    "missing_legal_denial:{\"error\":{\"details\":{\"code\":\"LEGAL_ACCEPTANCE_REQUIRED\",\"actionKey\":\"customer_discovery_payment\",\"missingDocumentTypes\":[\"discovery_service_agreement\"],\"isTestData\":true},\"message\":\"LEGAL_ACCEPTANCE_REQUIRED: Eksik belgeler: discovery_service_agreement. İşleme devam etmek için sözleşmeleri inceleyip kabul edin.\",\"status\":\"FAILED_PRECONDITION\"}}",
+    "accepted:customer_framework_agreement:ldi_b1013457c0fac0f307be",
+    "accepted:payment_terms:ldi_5ec887397145a8758c94",
+    "accepted:discovery_service_agreement:ldi_3b3ea2c7738ab844895c",
+    "accepted:service_request_summary:ldi_669579fcd73316a19667",
+    "pay1_ok",
+    "pay2_denied_idempotent_or_status:{\"error\":{\"message\":\"Test ödemesi yalnızca ödeme bekleyen işler için kullanılabilir\",\"status\":\"FAILED_PRECONDITION\"}}"
+  ],
+  "failures": [],
+  "legalLoop": false,
+  "paymentLoop": false,
+  "duplicateAction": false,
+  "missingLegalResolved": true,
+  "pass": true,
+  "writtenAt": "2026-07-20T15:40:15.510Z",
+  "testRunId": "L09gghJ8zjeuF8Gp5sba",
+  "jobId": "spkQhASCQlwh3xY6gac2",
+  "pay1": {
+    "ok": true,
+    "jobId": "spkQhASCQlwh3xY6gac2",
+    "status": "discovery_paid_assigned",
+    "paymentStatus": "mock_paid"
+  },
+  "pay2Error": "{\"error\":{\"message\":\"Test ödemesi yalnızca ödeme bekleyen işler için kullanılabilir\",\"status\":\"FAILED_PRECONDITION\"}}",
+  "rawTechnical": false,
+  "productionDataAffected": "NO"
+}

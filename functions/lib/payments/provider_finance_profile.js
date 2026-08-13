@@ -33,8 +33,9 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.repairStrictSandboxFinanceIsolation = exports.reviewStrictSandboxCompany = exports.createProviderWithdrawalRequest = exports.reviewProviderFinanceProfile = exports.saveProviderFinanceProfile = exports.getProviderFinanceProfile = void 0;
+exports.repairStrictSandboxFinanceIsolation = exports.reviewStrictSandboxCompany = exports.createProviderWithdrawalRequest = exports.reviewProviderFinanceProfile = exports.saveProviderFinanceProfile = exports.listProviderFinanceReviews = exports.getProviderFinanceProfile = void 0;
 exports.getProviderFinanceProfileHandler = getProviderFinanceProfileHandler;
+exports.listProviderFinanceReviewsHandler = listProviderFinanceReviewsHandler;
 exports.saveProviderFinanceProfileHandler = saveProviderFinanceProfileHandler;
 exports.reviewProviderFinanceProfileHandler = reviewProviderFinanceProfileHandler;
 exports.reviewStrictSandboxCompanyHandler = reviewStrictSandboxCompanyHandler;
@@ -43,6 +44,7 @@ exports.createProviderWithdrawalRequestHandler = createProviderWithdrawalRequest
 const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
 const provider_finance_private_1 = require("./provider_finance_private");
+const staff_permissions_1 = require("../admin/staff_permissions");
 const db = () => admin.firestore();
 const OWNER_FIELDS = new Set([
     'legalStatus', 'legalCompanyTitle', 'registeredTitle', 'taxOffice', 'taxNumber',
@@ -54,16 +56,41 @@ function requireAuth(request) {
         throw new https_1.HttpsError('unauthenticated', 'Giriş gerekli.');
     return request.auth.uid;
 }
-async function assertAccounting(uid) {
-    const user = (await db().collection('users').doc(uid).get()).data() ?? {};
-    if (user.isAdmin !== true && !['admin', 'staff', 'super_admin', 'accounting'].includes(String(user.role ?? ''))) {
-        throw new https_1.HttpsError('permission-denied', 'Muhasebe yetkisi gerekli.');
-    }
+async function assertAccounting(request) {
+    const staff = await (0, staff_permissions_1.loadStaffContext)(request);
+    (0, staff_permissions_1.assertStaffPermission)(staff, 'accounting.review');
 }
 async function getProviderFinanceProfileHandler(request) {
     const uid = requireAuth(request);
     const snap = await db().collection('providerFinancePrivate').doc(uid).get();
     return { ok: true, profile: (0, provider_finance_private_1.maskedFinanceProfile)(snap.data() ?? {}) };
+}
+async function listProviderFinanceReviewsHandler(request) {
+    requireAuth(request);
+    await assertAccounting(request);
+    const snapshot = await db().collection('providerFinancePrivate')
+        .where('reviewStatus', 'in', ['pending_accounting_review', 'pending_document_review'])
+        .limit(100)
+        .get();
+    const reviews = await Promise.all(snapshot.docs.map(async (doc) => {
+        const data = doc.data();
+        const user = (await db().collection('users').doc(doc.id).get()).data() ?? {};
+        const masked = (0, provider_finance_private_1.maskedFinanceProfile)(data);
+        return {
+            providerId: doc.id,
+            providerName: String(user.fullName ?? `${data.contactName ?? ''} ${data.contactSurname ?? ''}`).trim(),
+            providerEmail: String(user.email ?? data.email ?? ''),
+            legalStatus: data.legalStatus ?? null,
+            reviewStatus: data.reviewStatus ?? 'draft',
+            paymentEligible: masked.paymentEligible,
+            identityNumberMasked: masked.identityNumberMasked,
+            ibanMasked: masked.ibanMasked,
+            verifiedAddress: String(data.verifiedAddress ?? ''),
+            phoneNumber: String(data.phoneNumber ?? ''),
+            submittedAt: data.updatedAt ?? null,
+        };
+    }));
+    return { ok: true, reviews };
 }
 async function saveProviderFinanceProfileHandler(request) {
     const uid = requireAuth(request);
@@ -98,7 +125,7 @@ async function saveProviderFinanceProfileHandler(request) {
 }
 async function reviewProviderFinanceProfileHandler(request) {
     const actor = requireAuth(request);
-    await assertAccounting(actor);
+    await assertAccounting(request);
     const providerId = String(request.data?.providerId ?? '').trim();
     const status = String(request.data?.status ?? '');
     if (!providerId || !provider_finance_private_1.FINANCE_REVIEW_STATUSES.includes(status))
@@ -237,6 +264,7 @@ async function createProviderWithdrawalRequestHandler(request) {
     return { ok: true, requestId: ref.id, status: 'pending' };
 }
 exports.getProviderFinanceProfile = (0, https_1.onCall)({ enforceAppCheck: true }, getProviderFinanceProfileHandler);
+exports.listProviderFinanceReviews = (0, https_1.onCall)({ enforceAppCheck: true }, listProviderFinanceReviewsHandler);
 exports.saveProviderFinanceProfile = (0, https_1.onCall)({ enforceAppCheck: true }, saveProviderFinanceProfileHandler);
 exports.reviewProviderFinanceProfile = (0, https_1.onCall)({ enforceAppCheck: true }, reviewProviderFinanceProfileHandler);
 exports.createProviderWithdrawalRequest = (0, https_1.onCall)({ enforceAppCheck: true }, createProviderWithdrawalRequestHandler);

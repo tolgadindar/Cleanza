@@ -1,0 +1,21 @@
+﻿node : node:fs:2422
+At C:\Users\qwerty\AppData\Local\Temp\ps-script-76ae81a8-d388-4942-9490-e3449d51236d.ps1:106 char:39
++ ... se2_clean"; node tool/phase14_e2e/phase14_scheduling_gaps_live.js 2>& ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (node:fs:2422:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    return binding.writeFileUtf8(
+                   ^
+
+Error: EBUSY: resource busy or locked, open 'C:\Cleanza\cleanza_phase2_clean\.tool-results\phase14-live\live-phase14-sc
+heduling-gaps.json'
+    at Object.writeFileSync (node:fs:2422:20)
+    at main (C:\Cleanza\cleanza_phase2_clean\tool\phase14_e2e\phase14_scheduling_gaps_live.js:743:6) {
+  errno: -4082,
+  code: 'EBUSY',
+  syscall: 'open',
+  path: 'C:\\Cleanza\\cleanza_phase2_clean\\.tool-results\\phase14-live\\live-phase14-scheduling-gaps.json'
+}
+
+Node.js v24.18.0

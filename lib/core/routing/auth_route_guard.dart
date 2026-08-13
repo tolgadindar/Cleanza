@@ -3,14 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/controller/auth_provider.dart';
+import '../auth/login_preferences.dart';
 import '../../screens/login_screen.dart';
 import '../../screens/onboarding_screen.dart';
 import '../../screens/role_selection_screen.dart';
 import '../constants/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../legal/release/legal_release_route_widget.dart';
 import 'app_routes.dart';
 import 'pending_return_route.dart';
 import '../../screens/auth_wrapper.dart';
+import '../../screens/crm/crm_access_denied_panel.dart';
 
 /// Central auth guard for web deep links and app startup.
 class AuthRouteGuard {
@@ -60,6 +63,18 @@ class AuthGateScreen extends ConsumerWidget {
 
     final authUser = authAsync.valueOrNull;
     if (authUser == null) {
+      if (AppRoutes.isCrmRoute(normalized)) {
+        AuthRouteGuard.log(
+          requestedRoute: normalized,
+          decision: 'crm-staff-login-required',
+        );
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          await PendingReturnRoute.save(normalized);
+          AppRoutes.replaceBrowserRoute(normalized);
+        });
+        return CrmStaffLoginEntryScreen(requestedRoute: normalized);
+      }
+
       if (AppRoutes.isProtectedRoute(normalized)) {
         AuthRouteGuard.log(
           requestedRoute: normalized,
@@ -89,10 +104,17 @@ class AuthGateScreen extends ConsumerWidget {
       decision: 'authenticated-resolver',
     );
 
+    if (AppRoutes.isLegalRoute(normalized)) {
+      return LegalReleaseRouteWidget(route: normalized);
+    }
+
     return AuthenticatedRouteResolver(requestedRoute: normalized);
   }
 
   Widget _buildPublicEntry(String normalized) {
+    if (AppRoutes.isLegalRoute(normalized)) {
+      return LegalReleaseRouteWidget(route: normalized);
+    }
     switch (normalized) {
       case AppRoutes.loginRoute:
         return const LoginEntryScreen();
@@ -103,7 +125,12 @@ class AuthGateScreen extends ConsumerWidget {
         return const OnboardingScreen();
       case '/':
       default:
-        return const LoginEntryScreen();
+        // İlk ziyarette karşılama sihirbazını göster; bu cihazda daha önce
+        // tamamlanmışsa (bkz. main.dart'taki senkron önbellek okuması)
+        // doğrudan rol seçimine geç.
+        return LoginPreferences.onboardingCompletedSync
+            ? const LoginEntryScreen()
+            : const OnboardingScreen();
     }
   }
 }

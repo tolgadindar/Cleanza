@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../core/auth/google_sign_in_button.dart';
 import '../core/auth/google_sign_in_lifecycle.dart';
+import '../core/auth/post_google_signin_security_gate.dart';
 import '../core/routing/post_auth_navigation.dart';
 import '../core/auth/app_mode.dart';
 import '../core/constants/app_constants.dart';
@@ -19,6 +21,7 @@ import '../core/firebase/auth_session_cleanup.dart';
 import '../core/legal/legal_acceptance_matrix.dart';
 import '../core/legal/legal_action_gate.dart';
 import '../core/legal/legal_public_policy_links.dart';
+import '../core/routing/app_routes.dart';
 import '../core/test_accounts/test_account_constants.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/validation_utils.dart';
@@ -32,8 +35,13 @@ import '../features/auth/controller/auth_provider.dart';
 class LoginScreen extends ConsumerStatefulWidget {
   /// Login entry workspace: customer | provider | corporate
   final String userType;
+  final bool staffEntry;
 
-  const LoginScreen({super.key, required this.userType});
+  const LoginScreen({
+    super.key,
+    required this.userType,
+    this.staffEntry = false,
+  });
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -115,6 +123,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       throw StateError('Authenticated profile could not be verified.');
     }
 
+    await ensurePostGoogleSignInSecurity(
+      context: context,
+      ref: ref,
+      userModel: userModel,
+    );
+    if (!mounted) return;
+
     if (requirePublicLegal) {
       final staffAuthority = await StaffAuthorityService.resolveCurrent(
         authUser: authUser,
@@ -173,9 +188,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
 
     return Scaffold(
-      backgroundColor: colorScheme.background,
+      backgroundColor: colorScheme.surface,
       appBar: AppBar(
-        title: Text(workspace.loginScreenTitleTr),
+        title: Text(
+          widget.staffEntry
+              ? 'CLEANZA PERSONEL GİRİŞİ'
+              : workspace.loginScreenTitleTr,
+        ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new),
           onPressed: () => Navigator.pop(context),
@@ -209,16 +228,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     "Platformumuza tekrar hoş geldiniz",
                     textAlign: TextAlign.center,
                     style: textTheme.headlineSmall?.copyWith(
-                      color: colorScheme.onBackground,
+                      color: colorScheme.onSurface,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    workspace.loginSubtitleTr,
+                    widget.staffEntry
+                        ? 'CRM alanına yalnızca yetkili Cleanza personel hesabınızla giriş yapın.'
+                        : workspace.loginSubtitleTr,
                     textAlign: TextAlign.center,
                     style: textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onBackground.withOpacity(0.8),
+                      color: colorScheme.onSurface.withValues(alpha: 0.8),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -236,9 +257,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     style: TextStyle(color: colorScheme.onSurface),
                     validator: ValidationUtils.validateEmail,
                     decoration: InputDecoration(
-                      labelText: "E-posta veya Telefon",
+                      labelText: "E-posta",
                       labelStyle: TextStyle(
-                        color: colorScheme.onSurface.withOpacity(0.7),
+                        color: colorScheme.onSurface.withValues(alpha: 0.7),
                       ),
                       prefixIcon: Icon(
                         Icons.email_outlined,
@@ -246,7 +267,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderSide: BorderSide(
-                          color: colorScheme.outline.withOpacity(0.5),
+                          color: colorScheme.outline.withValues(alpha: 0.5),
                         ),
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -276,7 +297,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     decoration: InputDecoration(
                       labelText: "Şifre",
                       labelStyle: TextStyle(
-                        color: colorScheme.onSurface.withOpacity(0.7),
+                        color: colorScheme.onSurface.withValues(alpha: 0.7),
                       ),
                       prefixIcon: Icon(
                         Icons.lock_outline,
@@ -298,7 +319,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderSide: BorderSide(
-                          color: colorScheme.outline.withOpacity(0.5),
+                          color: colorScheme.outline.withValues(alpha: 0.5),
                         ),
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -336,7 +357,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: Text(
                         "Şifremi Unuttum?",
                         style: TextStyle(
-                          color: colorScheme.primary.withOpacity(0.7),
+                          color: colorScheme.primary.withValues(alpha: 0.7),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -374,7 +395,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     children: [
                       Expanded(
                         child: Divider(
-                          color: colorScheme.primary.withOpacity(0.2),
+                          color: colorScheme.primary.withValues(alpha: 0.2),
                         ),
                       ),
                       Padding(
@@ -382,14 +403,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         child: Text(
                           "veya",
                           style: TextStyle(
-                            color: colorScheme.primary.withOpacity(0.5),
+                            color: colorScheme.primary.withValues(alpha: 0.5),
                             fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
                       Expanded(
                         child: Divider(
-                          color: colorScheme.primary.withOpacity(0.2),
+                          color: colorScheme.primary.withValues(alpha: 0.2),
                         ),
                       ),
                     ],
@@ -398,77 +419,77 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 24),
 
                   // --- Sosyal Giriş ---
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SizedBox(
-                          height: 48,
-                          child: Center(
-                            child: buildGoogleSignInButton(
-                              enabled: !_isLoading,
+                  buildGoogleSignInButton(enabled: !_isLoading),
+                  if (!kIsWeb && (Platform.isIOS || Platform.isMacOS)) ...[
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 48,
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: _isLoading ? null : _handleAppleSignIn,
+                        style: socialButtonStyle,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.apple,
+                              size: 24,
+                              color: AppTheme.textCream,
                             ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: _isLoading ? null : _handleAppleSignIn,
-                          style: socialButtonStyle,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.apple,
-                                size: 24,
+                            const SizedBox(width: 8),
+                            Text(
+                              'Apple ile devam et',
+                              style: TextStyle(
                                 color: AppTheme.textCream,
+                                fontWeight: FontWeight.bold,
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                "Apple",
-                                style: TextStyle(
-                                  color: AppTheme.textCream,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
 
                   const SizedBox(height: 32),
 
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        "Hesabınız yok mu?",
-                        style: const TextStyle(color: AppTheme.textCream),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const RegisterScreen(),
+                  if (!widget.staffEntry)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          "Hesabınız yok mu?",
+                          style: const TextStyle(color: AppTheme.textCream),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const RegisterScreen(),
+                              ),
+                            );
+                          },
+                          child: const Text(
+                            "Kayıt Ol",
+                            style: TextStyle(
+                              color: AppTheme.textCream,
+                              fontWeight: FontWeight.bold,
                             ),
-                          );
-                        },
-                        child: const Text(
-                          "Kayıt Ol",
-                          style: TextStyle(
-                            color: AppTheme.textCream,
-                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
 
                   const SizedBox(height: 16),
                   const LegalPublicPolicyLinks(),
+                  TextButton(
+                    onPressed: () =>
+                        Navigator.of(context).pushNamed(AppRoutes.legalRoute),
+                    child: const Text(
+                      'Hukuki Metinler',
+                      style: TextStyle(color: AppTheme.accentMustard),
+                    ),
+                  ),
                   SizedBox(height: 20.h),
                 ],
               ),

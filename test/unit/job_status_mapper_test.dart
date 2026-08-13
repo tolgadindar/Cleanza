@@ -172,12 +172,18 @@ void main() {
   group('JobStatusMapper cancellation', () {
     test('provider_on_the_way cannot be customer-cancelled', () {
       final job = _job(status: JobStatusValue.providerOnTheWay);
-      expect(JobStatusMapper.canCustomerCancel(job), isFalse);
+      expect(
+        JobStatusMapper.canCustomerCancel(job, actorUid: job.customerId),
+        isFalse,
+      );
     });
 
     test('offer_accepted before departure can be cancelled', () {
       final job = _job(status: JobStatusValue.offerAccepted);
-      expect(JobStatusMapper.canCustomerCancel(job), isTrue);
+      expect(
+        JobStatusMapper.canCustomerCancel(job, actorUid: job.customerId),
+        isTrue,
+      );
     });
   });
 

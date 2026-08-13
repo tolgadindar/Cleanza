@@ -1,0 +1,16 @@
+{
+  "demoRole": "Customer",
+  "screenName": "Customer Dashboard (Ana Sayfa)",
+  "localUrl": "http://127.0.0.1:5000/#/customer-home",
+  "dataMode": "Super Test sandbox (cleanza.supertest@cleanza.com.tr → customer persona)",
+  "readyForProductOwnerReview": "YES",
+  "blockers": {
+    "jU": false,
+    "picker": false,
+    "loginWall": false,
+    "dashboard": true
+  },
+  "bodySnippet": "Geri\nAna Sayfa\n6\nHesap menüsü C\nCleanza\nMüşteri\nAna Sayfa Sekme 1 / 5\nAktif İşim Sekme 2 / 5\nProjem Sekme 3 / 5\nMesajlar Sekme 4 / 5\nHesap Sekme 5 / 5\nMerhaba, Cleanza 👋 Konak, İzmir\n6\nHangi hizmete ihtiyacınız var?\nBurada işiniz kayıtlı, güvenli ve kontrol altında.\nÖdeme Bekleyen İşiniz Var 13 adet iş ödeme onayı bekliyor.\n%20 İNDİRİM İlk Hizmetinde Tanışma Fırsatı Fırsatı Yakala\nAcil Usta Çağır",
+  "screenshot": ".tool-results/full-role-demo-v2/screenshots/customer/01-customer-dashboard.png",
+  "capturedAt": "2026-07-29T06:07:25.046Z"
+}

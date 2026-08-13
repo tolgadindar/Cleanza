@@ -291,7 +291,8 @@ class DiscoveryFlowService {
         }
       }
       return count;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('DISCOVERY_FLOW_SERVICE_COUNT_FAILED error=$e');
       return 0;
     }
   }

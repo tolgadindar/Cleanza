@@ -1,9 +1,9 @@
 import * as admin from 'firebase-admin';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { callIyzico, createIyzicoClient } from './iyzico_client';
-import { assertIyzicoConfigured, IYZICO_API_KEY, IYZICO_SECRET_KEY, readIyzicoConfig } from './iyzico_config';
+import { assertIyzicoConfigured, assertIyzicoEnvironmentForRecord, IYZICO_API_KEY, IYZICO_SECRET_KEY, readIyzicoConfig } from './iyzico_config';
 import { assertReversalAllowed, minorToMoney } from './phase12_domain';
-import { assertPrivateFinanceIsolation } from './provider_finance_private';
+import { assertLiveFinanceOwnership, assertPrivateFinanceIsolation } from './provider_finance_private';
 
 const db = () => admin.firestore();
 
@@ -21,9 +21,18 @@ export async function reverseIyzicoPaymentHandler(request: CallableRequest<{paym
   const providerId = String(payment.providerId ?? '');
   const finance = await db().collection('providerFinancePrivate').doc(providerId).get();
   if (!finance.exists) throw new HttpsError('failed-precondition', 'Ödeme hesabı bilgileri eksik.');
-  assertPrivateFinanceIsolation(finance.data() ?? {}, providerId, String(payment.testRunId ?? ''));
+  if (payment.isTestData === true) {
+    assertPrivateFinanceIsolation(finance.data() ?? {}, providerId, String(payment.testRunId ?? ''));
+  } else {
+    assertLiveFinanceOwnership(finance.data() ?? {}, providerId);
+  }
   const config = readIyzicoConfig();
   assertIyzicoConfigured(config);
+  const paymentEnvironment = assertIyzicoEnvironmentForRecord(
+    config,
+    payment.isTestData === true,
+    payment.environment,
+  );
   const client = createIyzicoClient(config);
   const conversationId = `reverse_${id}_${operation}`;
   const body = operation === 'cancel'
@@ -37,7 +46,7 @@ export async function reverseIyzicoPaymentHandler(request: CallableRequest<{paym
     if (result.status !== 'success') throw new Error('reversal_failed');
     const state = operation === 'cancel' ? 'cancelled' : 'refunded';
     await ref.update({state, reversedAt: now, updatedAt: now});
-    await db().collection('paymentAuditEvents').add({paymentIntentId: id, eventType: state, environment: 'sandbox', createdAt: now});
+    await db().collection('paymentAuditEvents').add({paymentIntentId: id, eventType: state, environment: paymentEnvironment, createdAt: now});
     return {ok: true, state, idempotent: false};
   } catch (_) {
     if (operation === 'refund') await ref.update({state: 'paid_held', updatedAt: admin.firestore.FieldValue.serverTimestamp()});

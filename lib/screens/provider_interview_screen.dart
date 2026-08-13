@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 
+import '../core/services/service_catalog.dart';
 import '../core/utils/safe_dropdown.dart';
 import '../utils/turkish_cities.dart';
 import '../core/theme/app_theme.dart';
@@ -88,6 +90,10 @@ class _ProviderInterviewScreenState
 
   String? _primaryCategory;
   final List<String> _additionalCategories = [];
+  // Usta belge sistemi (operatör talebi 2026-08-03): bazı kategoriler
+  // (ör. Kombi ve Klima -> Klima / Kombi-Doğalgaz) bağımsız belge
+  // gerektiren alt uzmanlıklara ayrılır. Key: resolved serviceId.
+  final Map<String, Set<String>> _selectedSubcategoryIds = {};
   final TextEditingController _experienceController = TextEditingController();
   final TextEditingController _bioController = TextEditingController();
   final TextEditingController _referenceNameController =
@@ -99,6 +105,7 @@ class _ProviderInterviewScreenState
   bool _hasQualificationDoc = false;
   bool _hasIdentityDoc = false;
   bool _hasPortfolioPhotos = false;
+  bool _hasCriminalRecordDoc = false;
   bool _hasTaxPlate = false;
   bool _hasChamberRegistration = false;
 
@@ -161,6 +168,7 @@ class _ProviderInterviewScreenState
     _hasQualificationDoc = docs['qualificationCertificateConfirmed'] == true;
     _hasIdentityDoc = docs['identityDocumentConfirmed'] == true;
     _hasPortfolioPhotos = docs['portfolioPhotosConfirmed'] == true;
+    _hasCriminalRecordDoc = docs['criminalRecordConfirmed'] == true;
     _hasTaxPlate = docs['taxPlateProvided'] == true;
     _hasChamberRegistration = docs['chamberRegistrationProvided'] == true;
     _referenceNameController.text = docs['referenceName']?.toString() ?? '';
@@ -531,10 +539,165 @@ class _ProviderInterviewScreenState
               );
             }).toList(),
           ),
+          if (_allSelectedCategories.isNotEmpty) ...[
+            SizedBox(height: 24.h),
+            Text(
+              'Gerekli Belgeler',
+              style: TextStyle(
+                color: colorScheme.onBackground,
+                fontWeight: FontWeight.bold,
+                fontSize: 16.sp,
+              ),
+            ),
+            SizedBox(height: 4.h),
+            Text(
+              'Seçtiğin uzmanlıklara göre hangi belgelerin isteneceğini aşağıda görebilirsin. '
+              'Değerlendirme şimdilik Cleanza ekibi tarafından manuel yapılır.',
+              style: TextStyle(
+                color: colorScheme.onSurface.withOpacity(0.7),
+                fontSize: 13.sp,
+              ),
+            ),
+            SizedBox(height: 12.h),
+            ..._allSelectedCategories.map(
+              (cat) => _buildCategoryDocumentPanel(colorScheme, cat),
+            ),
+          ],
         ],
       ),
     );
   }
+
+  Widget _buildCategoryDocumentPanel(ColorScheme colorScheme, String categoryName) {
+    final config = ServiceCatalog.resolve(serviceName: categoryName);
+    if (config == null) {
+      return const SizedBox.shrink();
+    }
+    final subcategories = config.regulatedSubcategories;
+
+    Widget panel({required Widget child}) => Container(
+      margin: EdgeInsets.only(bottom: 10.h),
+      padding: EdgeInsets.all(12.w),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
+      ),
+      child: child,
+    );
+
+    Widget title() => Text(
+      categoryName,
+      style: TextStyle(
+        color: colorScheme.onBackground,
+        fontWeight: FontWeight.w700,
+        fontSize: 13.5.sp,
+      ),
+    );
+
+    if (subcategories.isNotEmpty) {
+      final selected = _selectedSubcategoryIds[config.serviceId] ?? const <String>{};
+      return panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            title(),
+            SizedBox(height: 4.h),
+            Text(
+              'Bu kategori alt uzmanlıklara ayrılır — çalıştığın alan(lar)ı seç.',
+              style: TextStyle(
+                color: colorScheme.onSurface.withOpacity(0.65),
+                fontSize: 12.sp,
+              ),
+            ),
+            SizedBox(height: 8.h),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: subcategories.map((sub) {
+                final isSelected = selected.contains(sub.id);
+                return FilterChip(
+                  label: Text(sub.label),
+                  selected: isSelected,
+                  onSelected: (val) => setState(() {
+                    final set = _selectedSubcategoryIds.putIfAbsent(
+                      config.serviceId,
+                      () => <String>{},
+                    );
+                    if (val) {
+                      set.add(sub.id);
+                    } else {
+                      set.remove(sub.id);
+                    }
+                  }),
+                  selectedColor: AppTheme.accentMustard,
+                  labelStyle: TextStyle(
+                    color: isSelected
+                        ? AppTheme.backgroundOlive
+                        : AppTheme.textCream,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.sp,
+                  ),
+                  backgroundColor: AppTheme.backgroundOlive,
+                );
+              }).toList(),
+            ),
+            for (final sub in subcategories.where(
+              (s) => selected.contains(s.id) && s.requiredProviderDocuments.isNotEmpty,
+            )) ...[
+              SizedBox(height: 8.h),
+              Text(
+                '${sub.label}: ${_docLabels(sub.requiredProviderDocuments)}',
+                style: TextStyle(
+                  color: AppTheme.accentMustard,
+                  fontSize: 12.sp,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    if (config.requiredProviderDocuments.isNotEmpty) {
+      return panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            title(),
+            SizedBox(height: 4.h),
+            Text(
+              'Gerekli belge: ${_docLabels(config.requiredProviderDocuments)}',
+              style: TextStyle(
+                color: AppTheme.accentMustard,
+                fontSize: 12.sp,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return panel(
+      child: Row(
+        children: [
+          Expanded(child: title()),
+          Text(
+            'Temel belgeler yeterli',
+            style: TextStyle(
+              color: colorScheme.onSurface.withOpacity(0.6),
+              fontSize: 12.sp,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _docLabels(List<String> ids) =>
+      ids.map((id) => id.replaceAll('_', ' ')).join(', ');
 
   void _toggleAdditionalCategory(String cat, bool select) {
     setState(() {
@@ -690,6 +853,17 @@ class _ProviderInterviewScreenState
             isRequired: true,
             value: _hasPortfolioPhotos,
             onChanged: (v) => setState(() => _hasPortfolioPhotos = v ?? false),
+          ),
+          _buildDocCheckbox(
+            colorScheme,
+            title: 'Adli sicil kaydı',
+            subtitle: 'Zorunlu — başvuru için gerekli',
+            helperText:
+                'e-Devlet üzerinden alınan adli sicil kaydı belgesi (arşiv kaydı dahil) her usta için zorunludur.',
+            isRequired: true,
+            value: _hasCriminalRecordDoc,
+            onChanged: (v) =>
+                setState(() => _hasCriminalRecordDoc = v ?? false),
           ),
           SizedBox(height: 24.h),
           Text(
@@ -1172,7 +1346,10 @@ class _ProviderInterviewScreenState
   }
 
   bool get _requiredDocsComplete =>
-      _hasQualificationDoc && _hasIdentityDoc && _hasPortfolioPhotos;
+      _hasQualificationDoc &&
+      _hasIdentityDoc &&
+      _hasPortfolioPhotos &&
+      _hasCriminalRecordDoc;
 
   Widget _buildFieldHelper(
     ColorScheme colorScheme,
@@ -1424,6 +1601,9 @@ class _ProviderInterviewScreenState
         if (!_hasPortfolioPhotos) {
           return 'Önceki iş fotoğrafları veya portföy onayı zorunludur.';
         }
+        if (!_hasCriminalRecordDoc) {
+          return 'Adli sicil kaydı onayı zorunludur.';
+        }
         return null;
       case 3:
         if (_selectedDistricts.isEmpty) {
@@ -1487,6 +1667,7 @@ class _ProviderInterviewScreenState
         'qualificationCertificateConfirmed': _hasQualificationDoc,
         'identityDocumentConfirmed': _hasIdentityDoc,
         'portfolioPhotosConfirmed': _hasPortfolioPhotos,
+        'criminalRecordConfirmed': _hasCriminalRecordDoc,
         'taxPlateProvided': _hasTaxPlate,
         'chamberRegistrationProvided': _hasChamberRegistration,
         if (_referenceNameController.text.trim().isNotEmpty)
@@ -1580,6 +1761,16 @@ class _ProviderInterviewScreenState
             'interviewCompleted': true,
           }, SetOptions(merge: true));
 
+      // Usta belge sistemi (operatör onayı 2026-08-03): seçilen
+      // kategorilerden herhangi biri mesleki belge zorunlu tutuyorsa
+      // (bkz. ServiceCatalog.requiredProviderDocuments) ve usta "belgem
+      // var" onay kutusunu işaretlediyse, admin incelemesine düşecek bir
+      // "pending" yeterlilik kaydı oluştur. Onaylanana kadar bu kategoride
+      // riskli işlere teklif veremez — bkz. regulated_work_gate.ts.
+      if (_hasQualificationDoc) {
+        await _submitRegulatedCapabilityRequests(selectedCategories);
+      }
+
       if (mounted) {
         showThemedSnackBar(
           context,
@@ -1602,6 +1793,58 @@ class _ProviderInterviewScreenState
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  /// Selected categories that require a professional document (per
+  /// ServiceCatalog matrix) each get a 'pending' providerCapabilities
+  /// record submitted for admin review. Best-effort: a failure here must
+  /// not block the provider application itself, which already succeeded.
+  Future<void> _submitRegulatedCapabilityRequests(
+    List<String> selectedCategoryNames,
+  ) async {
+    final callable = FirebaseFunctions.instanceFor(
+      region: 'us-central1',
+    ).httpsCallable('submitProviderCapabilityRequest');
+    final requestedKeys = <String>{};
+    for (final categoryName in selectedCategoryNames) {
+      // Selected categories are display names ('Elektrik', 'Kombi ve
+      // Klima') — resolve to the catalog serviceId ('elektrik', 'klima')
+      // before checking requiredProviderDocuments.
+      final config = ServiceCatalog.resolve(serviceName: categoryName);
+      if (config == null) continue;
+
+      if (config.regulatedSubcategories.isNotEmpty) {
+        final selectedSubIds =
+            _selectedSubcategoryIds[config.serviceId] ?? const <String>{};
+        for (final sub in config.regulatedSubcategories) {
+          if (!selectedSubIds.contains(sub.id)) continue;
+          if (sub.requiredProviderDocuments.isEmpty) continue;
+          final key = '${config.serviceId}_${sub.id}';
+          if (!requestedKeys.add(key)) continue;
+          try {
+            await callable.call(<String, dynamic>{
+              'categoryId': config.serviceId,
+              'subcategoryId': sub.id,
+            });
+          } catch (_) {
+            // Best-effort — provider can resubmit later from their
+            // profile; don't block the application flow on this.
+          }
+        }
+        continue;
+      }
+
+      if (config.requiredProviderDocuments.isEmpty) continue;
+      if (!requestedKeys.add(config.serviceId)) continue;
+      try {
+        await callable.call(<String, dynamic>{
+          'categoryId': config.serviceId,
+        });
+      } catch (_) {
+        // Best-effort — provider can resubmit later from their profile;
+        // don't block the application flow on this.
+      }
     }
   }
 }

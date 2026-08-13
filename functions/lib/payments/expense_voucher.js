@@ -33,13 +33,14 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getExpenseVoucherPrintDocument = exports.advanceExpenseVoucher = exports.createExpenseVoucher = exports.VOUCHER_STATES = void 0;
+exports.listMyExpenseVouchers = exports.getExpenseVoucherPrintDocument = exports.advanceExpenseVoucher = exports.createExpenseVoucher = exports.VOUCHER_STATES = void 0;
 exports.calculateVoucher = calculateVoucher;
 exports.voucherId = voucherId;
 exports.assertVoucherTransition = assertVoucherTransition;
 exports.assertIssueDeadline = assertIssueDeadline;
 exports.createExpenseVoucherHandler = createExpenseVoucherHandler;
 exports.advanceExpenseVoucherHandler = advanceExpenseVoucherHandler;
+exports.listMyExpenseVouchersHandler = listMyExpenseVouchersHandler;
 exports.getExpenseVoucherPrintDocumentHandler = getExpenseVoucherPrintDocumentHandler;
 const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
@@ -140,6 +141,37 @@ async function advanceExpenseVoucherHandler(request) {
     });
     return { ok: true, voucherId: id, state: next };
 }
+/**
+ * Lets a provider see their own gider pusulası (expense voucher) history —
+ * previously there was no way for a provider to discover past vouchers
+ * without already knowing the document id (they are created by accounting,
+ * not the provider), so "where are my past invoices" had no answer.
+ */
+async function listMyExpenseVouchersHandler(request) {
+    if (!request.auth)
+        throw new https_1.HttpsError('unauthenticated', 'Giriş gerekli.');
+    const snapshot = await admin.firestore().collection('expenseVouchersPrivate')
+        .where('providerId', '==', request.auth.uid)
+        .orderBy('createdAt', 'desc')
+        .limit(100)
+        .get();
+    const vouchers = snapshot.docs.map((doc) => {
+        const data = doc.data();
+        return {
+            voucherId: doc.id,
+            serial: data.serial ?? null,
+            jobId: data.jobId ?? null,
+            serviceDescription: data.serviceDescription ?? null,
+            state: data.state ?? 'draft',
+            grossMinor: data.grossMinor ?? 0,
+            withheldMinor: data.withheldMinor ?? 0,
+            netPayableMinor: data.netPayableMinor ?? 0,
+            issuedAt: data.issuedAt ?? null,
+            createdAt: data.createdAt ?? null,
+        };
+    });
+    return { ok: true, vouchers };
+}
 async function getExpenseVoucherPrintDocumentHandler(request) {
     if (!request.auth)
         throw new https_1.HttpsError('unauthenticated', 'Giriş gerekli.');
@@ -159,3 +191,4 @@ async function getExpenseVoucherPrintDocumentHandler(request) {
 exports.createExpenseVoucher = (0, https_1.onCall)({ enforceAppCheck: true }, createExpenseVoucherHandler);
 exports.advanceExpenseVoucher = (0, https_1.onCall)({ enforceAppCheck: true }, advanceExpenseVoucherHandler);
 exports.getExpenseVoucherPrintDocument = (0, https_1.onCall)({ enforceAppCheck: true }, getExpenseVoucherPrintDocumentHandler);
+exports.listMyExpenseVouchers = (0, https_1.onCall)({ enforceAppCheck: true }, listMyExpenseVouchersHandler);

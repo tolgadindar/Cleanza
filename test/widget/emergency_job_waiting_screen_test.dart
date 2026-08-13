@@ -5,8 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:cleanza/core/marketplace/job_cancellation.dart';
+import 'package:cleanza/core/marketplace/customer_cancellation_policy.dart';
 import 'package:cleanza/core/marketplace/emergency_job_ux.dart';
+import 'package:cleanza/core/marketplace/job_action_policy.dart';
 import 'package:cleanza/core/marketplace/job_lifecycle.dart';
 import 'package:cleanza/core/theme/app_theme.dart';
 import 'package:cleanza/features/auth/controller/auth_provider.dart';
@@ -15,6 +16,7 @@ import 'package:cleanza/models/job_card.dart';
 import 'package:cleanza/models/user_model.dart';
 import 'package:cleanza/screens/emergency_job_waiting_screen.dart';
 import 'package:cleanza/services/firestore_service.dart';
+import 'package:cleanza/widgets/customer/customer_job_cancel_sheet.dart';
 
 class MockFirebaseStorage extends Mock implements FirebaseStorage {}
 
@@ -33,6 +35,8 @@ class _RecordingFirestoreService extends FirestoreService {
     required String jobId,
     required String customerId,
     String? cancelReason,
+    String? cancellationReasonCode,
+    bool requestReview = false,
   }) async {
     cancelCalled = true;
     cancelledJobId = jobId;
@@ -97,8 +101,9 @@ void main() {
     expect(find.text(EmergencyJobUx.waitingPrimaryText), findsOneWidget);
     expect(find.text(EmergencyJobUx.waitingSecondaryText), findsOneWidget);
     expect(find.text(EmergencyJobUx.noOffersYetText), findsOneWidget);
-    // waiting_offers uses JobActionPolicy.cancelLabelFor → 'İşi İptal Et'
-    expect(find.text('İşi İptal Et'), findsOneWidget);
+    // Cancellation is rendered via the canonical CustomerJobActionsBar /
+    // CustomerCancellationPolicy.directCancelLabel, not a screen-local label.
+    expect(find.text(CustomerCancellationPolicy.directCancelLabel), findsOneWidget);
   });
 
   testWidgets('back button does not cancel emergency request', (tester) async {
@@ -158,18 +163,27 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('İşi İptal Et'));
+    await tester.tap(find.text(CustomerCancellationPolicy.directCancelLabel));
     await tester.pumpAndSettle();
 
-    expect(find.text(JobCancellation.dialogTitle), findsOneWidget);
-    expect(find.text(JobCancellation.dialogBody), findsOneWidget);
-    expect(find.text(JobCancellation.dialogDismiss), findsOneWidget);
-    expect(find.text(JobCancellation.dialogConfirm), findsOneWidget);
+    // Cancellation now opens the reason-selection sheet
+    // (CustomerJobCancelSheet), not the old JobCancellation dialog. Its
+    // confirm button shares the same label text as the trigger button
+    // behind it (both "Talebi İptal Et" by design), so scope by widget
+    // type (ElevatedButton) to target the sheet's button specifically.
+    final sheetConfirmButton = find.widgetWithText(
+      ElevatedButton,
+      CustomerCancellationPolicy.confirmDialogConfirm,
+    );
+    expect(find.text(CustomerCancellationPolicy.confirmDialogTitle), findsOneWidget);
+    expect(find.text(CustomerCancellationPolicy.confirmDialogImpact), findsOneWidget);
+    expect(find.text(JobActionPolicy.cancelDialogDismiss), findsOneWidget);
+    expect(sheetConfirmButton, findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'Test iptal nedeni');
+    await tester.tap(find.text(CustomerCancellationReason.options.first.label));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(JobCancellation.dialogConfirm));
+    await tester.tap(sheetConfirmButton);
     await tester.pumpAndSettle();
 
     expect(firestoreService.cancelCalled, isTrue);

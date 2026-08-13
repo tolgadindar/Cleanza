@@ -30,7 +30,11 @@ function text(value) {
     return String(value ?? '').trim();
 }
 function normalizeKey(value) {
-    return text(value).toLocaleLowerCase('tr-TR').replace(/\s+/g, '_');
+    return text(value)
+        .toLocaleLowerCase('tr-TR')
+        .replace(/[/\\|]+/g, '_')
+        .replace(/\s+/g, '_')
+        .replace(/_+/g, '_');
 }
 function observationDedupeKey(jobId) {
     return `job:${text(jobId)}`;

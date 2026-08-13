@@ -77,7 +77,7 @@ class ProviderOfferDisplay {
               JobStatusValue.paymentPending) {
         return const ProviderOfferCardStatus(
           label: 'Kabul edildi • Ödeme bekleniyor',
-          colorArgb: 0xFFC98A3D,
+          colorArgb: 0xFFF59E0B,
           isAccepted: true,
           opensActiveJob: true,
         );
@@ -110,7 +110,7 @@ class ProviderOfferDisplay {
 
     return const ProviderOfferCardStatus(
       label: 'Bekliyor',
-      colorArgb: 0xFFC98A3D,
+      colorArgb: 0xFFF59E0B,
       isAccepted: false,
       opensActiveJob: false,
     );

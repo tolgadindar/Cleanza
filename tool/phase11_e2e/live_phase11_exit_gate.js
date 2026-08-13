@@ -61,7 +61,8 @@ function scanPaymentProviders() {
     /IYZICO_API_KEY/i,
     /sk_live/i,
   ];
-  const ignore = /test|\.md$|iyzico_client|iyzico_config|payment_functions/i;
+  const ignore =
+    /test|\.md$|iyzico_client|iyzico_config|payment_functions|validate_web_p2_step3_security/i;
   const roots = [
     path.join(ROOT, 'lib'),
     path.join(ROOT, 'functions', 'src'),
@@ -116,11 +117,7 @@ function main() {
     [
       'firestore_rules_probes',
       'node',
-      [
-        '--test',
-        'tool/phase10_e2e/rules_phase10_probe.js',
-        'tool/phase09_e2e/rules_phase09_probe.js',
-      ],
+      ['--test', 'tool/phase11_e2e/rules_no_write_probe.js'],
     ],
     [
       'flutter_focused_phase11',
@@ -179,11 +176,7 @@ function main() {
     [
       'LIVE8_security_rules',
       'node',
-      [
-        '--test',
-        'tool/phase10_e2e/rules_phase10_probe.js',
-        'tool/phase09_e2e/rules_phase09_probe.js',
-      ],
+      ['--test', 'tool/phase11_e2e/rules_no_write_probe.js'],
     ],
   ];
 

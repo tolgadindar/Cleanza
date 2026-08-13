@@ -90,6 +90,7 @@ exports.submitPestApplicationReport = (0, https_1.onCall)({ region: 'us-central1
         visitId,
         providerId: uid,
         organizationId: job.organizationId ?? null,
+        categoryId: String(job.category ?? job.serviceId ?? ''),
         targetPest,
         applicationArea,
         productDetails,
@@ -212,6 +213,7 @@ exports.submitMaintenanceVisitReport = (0, https_1.onCall)({ region: 'us-central
         providerId: uid,
         organizationId: job.organizationId ?? null,
         serviceLocationId: job.serviceLocationId ?? null,
+        categoryId: String(job.category ?? job.serviceId ?? ''),
         kind,
         maintenanceDomain: kind === 'authorized_periodic_inspection'
             ? 'authorized_official_control'

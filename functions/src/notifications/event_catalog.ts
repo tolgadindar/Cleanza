@@ -55,6 +55,18 @@ export const EVENT_COPY: Record<NotificationEventKey, EventCopy> = {
     emailSubject: 'Cleanza | İş durumu güncellendi',
     actionRoute: '/job_detail',
   },
+  workProgressReminder: {
+    title: 'İş kanıtlarınızı yüklemeyi unutmayın',
+    body: 'Başlattığınız iş için başlangıç/bitiş fotoğraflarını yüklemeniz gerekiyor.',
+    actionRoute: '/provider_job_detail',
+  },
+  completionReminder: {
+    title: 'İşiniz onayınızı bekliyor',
+    body: 'Ustanız işi tamamladı. Onay kodunu girerek işi kapatabilirsiniz.',
+    emailSubject: 'Cleanza | İşiniz onayınızı bekliyor',
+    smsBody: 'Cleanza: İşiniz tamamlandı, onay kodunu girerek kapatmayı unutmayın.',
+    actionRoute: '/job_detail',
+  },
   marketing: {
     title: 'Cleanza',
     body: 'Cleanza duyurusu',
@@ -102,5 +114,28 @@ export const REMINDER_COPY = {
     body: 'Talebiniz aktif. Uygun ustalarla eşleştiğinde teklif alacaksınız.',
     step: 2,
     delayMinutes: 24 * 60 + 60,
+  },
+  workStarted_step1: {
+    eventKey: 'workProgressReminder' as NotificationEventKey,
+    title: 'İş kanıtlarınızı yüklemeyi unutmayın',
+    body: 'Başlattığınız iş için başlangıç/bitiş fotoğraflarını yüklemeyi unutmayın.',
+    step: 1,
+    delayMinutes: 120,
+  },
+  workCompleted_step1: {
+    eventKey: 'completionReminder' as NotificationEventKey,
+    title: 'İşiniz onayınızı bekliyor',
+    body: 'Ustanız işi tamamladı. Onay kodunu girerek işi kapatabilirsiniz.',
+    smsBody: 'Cleanza: İşiniz tamamlandı, onay kodunu girerek kapatmayı unutmayın.',
+    step: 1,
+    delayMinutes: 60,
+  },
+  workCompleted_step2: {
+    eventKey: 'completionReminder' as NotificationEventKey,
+    title: 'İş onayınız hâlâ bekleniyor',
+    body: 'İşiniz tamamlandı olarak işaretlendi. Onay kodunu girerek süreci kapatabilirsiniz.',
+    smsBody: 'Cleanza: İşiniz hâlâ onayınızı bekliyor. Onay kodunu girmeyi unutmayın.',
+    step: 2,
+    delayMinutes: 24 * 60,
   },
 };

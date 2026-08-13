@@ -2,7 +2,21 @@
 ====================
 Exact name (EN): Tam Regresyon ve iyzico Öncesi Kontrol
 Exact name (TR): Tam Regresyon ve iyzico Öncesi Kontrol
-Status: NOT STARTED
+Status: VERIFIED
+
+Checkpoint (2026-08-07)
+-----------------------
+- Customer, corporate, provider specializations, discovery, team leader/member,
+  and CRM admin live role loops: PASS after Phase 11 P0/P1 repairs.
+- Full Flutter regression: 1087 PASS, 3 skipped, 0 failed.
+- Functions tests: 476 PASS; TypeScript build PASS; web release build PASS.
+- Phase 06 carried P1: CLOSED via targeted
+  repairStuckImplementationWorkplan deploy (no full Firebase deploy).
+- No-write Firebase Rules simulation: PASS for 11 protected collections;
+  shared-data write probes were replaced and no Firestore writes were committed.
+- Current aggregate evidence:
+  .tool-results/phase11-live/live-phase11-exit-gate-2026-08-07.json
+- PRE-IYZIYO EXIT GATE: PASS; P0=0; P1=0; PHASE 12 allowed.
 
 Authority
 ---------

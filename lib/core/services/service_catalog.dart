@@ -194,6 +194,23 @@ extension ServiceFamilyKey on ServiceFamily {
   }
 }
 
+/// Bir kategori altındaki bağımsız-belgeli alt uzmanlık (ör. klima
+/// kategorisi altında 'Klima' ve 'Kombi / Doğalgaz'). Usta belge sistemi
+/// (operatör onayı 2026-08-03) — bkz. [ServiceTypeConfig.regulatedSubcategories].
+class RegulatedSubcategory {
+  const RegulatedSubcategory({
+    required this.id,
+    required this.label,
+    this.requiredProviderDocuments = const [],
+    this.regulatedWorkIndicators = const [],
+  });
+
+  final String id;
+  final String label;
+  final List<String> requiredProviderDocuments;
+  final List<String> regulatedWorkIndicators;
+}
+
 /// Tek bir servis türü konfigürasyonu.
 class ServiceTypeConfig {
   const ServiceTypeConfig({
@@ -224,6 +241,8 @@ class ServiceTypeConfig {
     this.supportsRecurring = false,
     this.allowedProviderRoles = const ['provider_normal'],
     this.requiredProviderDocuments = const [],
+    this.regulatedWorkIndicators = const [],
+    this.regulatedSubcategories = const [],
     this.requiredTrainingModules = const [],
     this.intakeFormSchemaId,
     this.discoveryFormSchemaId,
@@ -263,7 +282,34 @@ class ServiceTypeConfig {
   final bool supportsCorporateJob;
   final bool supportsRecurring;
   final List<String> allowedProviderRoles;
+
+  /// Belge kimlikleri (ör. 'pest_application_permit'). Kategori-belge
+  /// eşleme matrisinin (usta belge sistemi, operatör onayı 2026-08-03)
+  /// parçasıdır. Semantik:
+  /// - [requiredProviderDocuments] boşsa: bu kategori hiçbir zaman ek
+  ///   mesleki belge istemez (yalnızca temel doğrulama yeterli).
+  /// - [requiredProviderDocuments] doluysa ve [regulatedWorkIndicators]
+  ///   boşsa: belge KATEGORİNİN TAMAMI için zorunludur (ör. İlaçlama).
+  /// - Her ikisi de doluysa: belge yalnızca iş detayında
+  ///   [regulatedWorkIndicators] içindeki anahtar kelimelerden biri
+  ///   eşleştiğinde zorunlu hâle gelir (ör. Elektrik'te "panel_yenileme"
+  ///   seçilirse mesleki belge istenir; basit priz/anahtar işinde istenmez).
   final List<String> requiredProviderDocuments;
+
+  /// [requiredProviderDocuments] için koşullu tetikleyici anahtar
+  /// kelimeler — bkz. yukarıdaki alan dokümantasyonu. İş tarafında
+  /// functions/marketplace/regulated_work_gate.ts, usta tarafında
+  /// provider_interview_screen.dart bu alanı okur.
+  final List<String> regulatedWorkIndicators;
+
+  /// Bir kategori birden fazla, birbirinden bağımsız belge gerektiren
+  /// alt uzmanlığa ayrılıyorsa (ör. 'Kombi ve Klima' -> 'Klima' /
+  /// 'Kombi ve Doğalgaz') kullanılır. Boşsa kategori dallanmaz — üstteki
+  /// düz [requiredProviderDocuments]/[regulatedWorkIndicators] geçerlidir.
+  /// Doluysa üstteki düz alanlar YOK SAYILIR; her alt kategori kendi
+  /// belge/anahtar-kelime setini taşır (usta belge sistemi, operatör
+  /// onayı 2026-08-03).
+  final List<RegulatedSubcategory> regulatedSubcategories;
   final List<String> requiredTrainingModules;
   final String? intakeFormSchemaId;
   final String? discoveryFormSchemaId;
@@ -386,6 +432,16 @@ class ServiceCatalog {
       allowedProviderRoles: _normalEmergency,
       intakeFormSchemaId: 'intake_elektrik',
       riskLevel: 'high',
+      // Usta belge sistemi (operatör onayı 2026-08-03): basit priz/anahtar/
+      // avize işi mesleki belge istemez; panel, topraklama ve tesisat
+      // yenileme gibi riskli işler mesleki belge zorunlu kılar.
+      requiredProviderDocuments: ['elektrik_mesleki_yeterlilik_belgesi'],
+      regulatedWorkIndicators: [
+        'panel_yenileme',
+        'tesisat_yenileme',
+        'komple_tesisat',
+        'topraklama',
+      ],
       aliases: ['elektrikci', 'elektrik ariza', 'elektrik tesisat'],
     ),
     ServiceTypeConfig(
@@ -413,6 +469,15 @@ class ServiceCatalog {
       allowedProviderRoles: _normalEmergency,
       intakeFormSchemaId: 'intake_su_tesisati',
       riskLevel: 'high',
+      // Usta belge sistemi (operatör onayı 2026-08-03): basit tıkanıklık/
+      // musluk/batarya işi mesleki belge istemez; komple/banyo tesisatı
+      // yenileme gibi büyük işler mesleki belge zorunlu kılar.
+      requiredProviderDocuments: ['su_tesisati_mesleki_belge'],
+      regulatedWorkIndicators: [
+        'komple_tesisat',
+        'banyo_tesisati',
+        'tesisat_yenileme',
+      ],
       aliases: ['tesisat', 'su kacagi', 'tikaniklik', 'sihhi tesisat'],
     ),
     ServiceTypeConfig(
@@ -512,6 +577,11 @@ class ServiceCatalog {
       supportsTeamJob: true,
       allowedProviderRoles: _normal,
       intakeFormSchemaId: 'intake_boya',
+      // Usta belge sistemi (operatör onayı 2026-08-03): iç mekân boya
+      // mesleki belge istemez; dış cephe / yüksek alan işleri yüksekte
+      // çalışma eğitimi beyanı zorunlu kılar.
+      requiredProviderDocuments: ['yuksekte_calisma_egitimi_beyani'],
+      regulatedWorkIndicators: ['dis_cephe', 'iskele', 'yukseklik'],
       aliases: ['boya', 'badana', 'duvar tamiri', 'alci', 'siva'],
     ),
 
@@ -685,7 +755,18 @@ class ServiceCatalog {
         'provider_normal',
         'authorized_periodic_control_specialist',
       ],
-      requiredProviderDocuments: [],
+      // Usta belge sistemi (operatör onayı 2026-08-03): normal periyodik
+      // bakım ziyareti belge istemez; resmî rapor düzenlenen paketler
+      // (topraklama, elektrik tesisatı, kaldırma ekipmanı vb.) yetkili
+      // uzman belgesi zorunlu kılar — normal bakım ustası resmî kontrol
+      // raporu düzenleyemez.
+      requiredProviderDocuments: ['periyodik_kontrol_yetki_belgesi'],
+      regulatedWorkIndicators: [
+        'resmi_kontrol',
+        'topraklama_raporu',
+        'kaldirma_ekipmani_raporu',
+        'authorized_periodic_inspection',
+      ],
       intakeFormSchemaId: 'intake_periodic_maintenance',
       workflowTemplateId: 'recurring_service',
       riskLevel: 'medium',
@@ -711,6 +792,30 @@ class ServiceCatalog {
       intakeFormSchemaId: 'intake_klima',
       riskLevel: 'high',
       safetyNotes: 'Gaz/elektrik güvenliği ve yükseklik riskine dikkat.',
+      // Usta belge sistemi (operatör onayı 2026-08-03): bu kategori 'Klima'
+      // ve 'Kombi / Doğalgaz' olmak üzere iki bağımsız alt uzmanlığa
+      // ayrılır (ayrı bir üst kategori değil, çünkü müşteri tarafında
+      // ikisi de aynı 'Kombi ve Klima' kategorisi altında talep ediliyor).
+      // Klima bakım/temizlik/montaj mesleki belge istemez; gaz hattı/yanma
+      // sistemi/doğal gaz tesisatı işleri teknik servis yeterliliği
+      // zorunlu kılar. Düz requiredProviderDocuments/regulatedWorkIndicators
+      // alanları burada kasıtlı olarak boş — regulatedSubcategories geçerli.
+      regulatedSubcategories: [
+        RegulatedSubcategory(id: 'klima', label: 'Klima'),
+        RegulatedSubcategory(
+          id: 'kombi_dogalgaz',
+          label: 'Kombi / Doğalgaz',
+          requiredProviderDocuments: [
+            'dogalgaz_teknik_servis_yeterlilik_belgesi',
+          ],
+          regulatedWorkIndicators: [
+            'dogalgaz',
+            'gaz_hatti',
+            'yanma_sistemi',
+            'kombi',
+          ],
+        ),
+      ],
       aliases: [
         'klima bakim',
         'klima temizlik',
@@ -759,6 +864,37 @@ class ServiceCatalog {
         'avize',
         'dusakabin',
         'dolap',
+        // master_category_catalog.dart'ta 'kapi_pencere' kategorisi
+        // linkedServiceIds ile zaten 'montaj'a bağlı — usta işe alım
+        // sihirbazındaki 'Kapı / Pencere' seçeneği bu yüzden ayrı bir
+        // serviceId değil, montaj'ın bir alias'ı (normal belgeler yeterli).
+        'kapı / pencere',
+        'kapi pencere',
+      ],
+    ),
+
+    // Bahçe / dış alan
+    ServiceTypeConfig(
+      serviceId: 'peyzaj',
+      serviceName: 'Peyzaj',
+      family: ServiceFamily.repairTechnical,
+      fulfillmentModel: FulfillmentModel.directOffer,
+      pricingModel: PricingModel.providerOffer,
+      canRequireDiscovery: true,
+      allowedProviderRoles: _normal,
+      intakeFormSchemaId: 'intake_peyzaj',
+      // Usta belge sistemi (operatör onayı 2026-08-03): normal kategori —
+      // özel mesleki belge istemez, temel doğrulama (kimlik, referans vb.)
+      // yeterli. master_category_catalog.dart'taki 'bahce_dis' kategorisi
+      // bu serviceId'e linkedServiceIds ile bağlıydı ama bu kayıt eksikti.
+      aliases: [
+        'bahce',
+        'peyzaj duzenleme',
+        'cim',
+        'sulama',
+        'bahce duvari',
+        'dis alan',
+        'bahce temizlik',
       ],
     ),
 
@@ -864,7 +1000,76 @@ class ServiceCatalog {
       discoveryFormSchemaId: 'discovery_tadilat',
       intakeFormSchemaId: 'intake_tadilat',
       riskLevel: 'high',
+      // Usta belge sistemi (operatör onayı 2026-08-03): bu kategori
+      // zaten her zaman keşif gerektirir (alwaysRequiresDiscovery), ama
+      // yükseklik/iskele işi ayrıca yüksekte çalışma eğitimi beyanı
+      // zorunlu kılar — çatı/teras işi doğası gereği neredeyse hep bu
+      // kapsamda olduğundan burada koşul yerine kategori geneline
+      // uygulanır (regulatedWorkIndicators boş bırakılır).
+      requiredProviderDocuments: ['yuksekte_calisma_egitimi_beyani'],
       aliases: ['cati', 'teras', 'izolasyon', 'su yalitimi', 'membran'],
+    ),
+
+    // M — Çilingir / Su Arıtma / Demir Doğrama (eksik kategoriler — canlı QA
+    // bulgusu: müşteri bu hizmetler için platformda arama yapabilecek bir
+    // kategori bulamıyordu, bkz. görev "eksik kategoriler").
+    ServiceTypeConfig(
+      serviceId: 'cilingir',
+      serviceName: 'Çilingir',
+      family: ServiceFamily.repairTechnical,
+      fulfillmentModel: FulfillmentModel.directOffer,
+      pricingModel: PricingModel.providerOffer,
+      canRequireDiscovery: false,
+      // Kapıda/kasada kalma gibi acil durumlar sık — rozetli acil ustalar
+      // da teklif verebilsin (Elektrik/Su Tesisatı ile aynı desen).
+      allowedProviderRoles: _normalEmergency,
+      intakeFormSchemaId: 'intake_cilingir',
+      aliases: [
+        'kilit',
+        'anahtar',
+        'anahtarci',
+        'kapi kilidi',
+        'kasa acma',
+        'kilit degisimi',
+        'kapida kaldim',
+        'celik kapi kilidi',
+      ],
+    ),
+    ServiceTypeConfig(
+      serviceId: 'su_aritma',
+      serviceName: 'Su Arıtma',
+      family: ServiceFamily.installation,
+      fulfillmentModel: FulfillmentModel.directOffer,
+      pricingModel: PricingModel.providerOffer,
+      canRequireDiscovery: false,
+      allowedProviderRoles: _normal,
+      intakeFormSchemaId: 'intake_su_aritma',
+      aliases: [
+        'su aritma cihazi',
+        'su filtresi',
+        'filtre degisimi',
+        'reverse osmoz',
+        'ro cihazi',
+      ],
+    ),
+    ServiceTypeConfig(
+      serviceId: 'demir_dograma',
+      serviceName: 'Demir Doğrama',
+      family: ServiceFamily.installation,
+      fulfillmentModel: FulfillmentModel.directOffer,
+      pricingModel: PricingModel.providerOffer,
+      canRequireDiscovery: true,
+      discoverySizeThreshold: 15,
+      allowedProviderRoles: _normal,
+      intakeFormSchemaId: 'intake_demir_dograma',
+      aliases: [
+        'korkuluk',
+        'demir kapi',
+        'guvenlik kapisi',
+        'ferforje',
+        'demir pencere',
+        'demir parmaklik',
+      ],
     ),
 
     // L — Şikayet kontrol (operator)

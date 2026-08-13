@@ -1,0 +1,15 @@
+{
+  "runtimeFirebaseAppId": "1:257449390490:web:7d6bb2082820a0336f4a23",
+  "registeredTokenAppIdMatch": true,
+  "tokenSetBeforeAppCheckInit": true,
+  "exchangeHttpStatus": 200,
+  "exchangeSafeError": "none",
+  "rootCause": null,
+  "correctionApplied": "live session: IndexedDB auth + App Check exchange + UI staff tab",
+  "appCheckVerification": true,
+  "protectedCallable": true,
+  "tokenExposed": true,
+  "crmShellLoaded": true,
+  "staffScreenLoaded": true,
+  "adminReady": true
+}

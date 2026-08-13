@@ -1,0 +1,378 @@
+{
+  "startedAt": "2026-07-20T13:08:26.666Z",
+  "steps": [
+    {
+      "step": 1,
+      "name": "Corporate actor opens corporate workspace",
+      "result": "PASS",
+      "detail": {
+        "uid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+      }
+    },
+    {
+      "step": 2,
+      "name": "Organization exists or is created",
+      "result": "PASS",
+      "detail": {
+        "organizationId": "cleanza_super_test_org",
+        "status": 200
+      }
+    },
+    {
+      "step": 3,
+      "name": "Branch and service location exist",
+      "result": "PASS",
+      "detail": {
+        "locId": "cleanza_super_test_org_loc1",
+        "locStatus": 200,
+        "branchStatus": 200
+      }
+    },
+    {
+      "step": 4,
+      "name": "Requester creates a location-scoped request",
+      "result": "PASS",
+      "detail": {
+        "ok": true,
+        "jobId": "job_1ca018f104efc652458ea936c31c664c",
+        "approvalStatus": "pending",
+        "requestType": "direct_service",
+        "status": "approval_required",
+        "duplicate": false
+      }
+    },
+    {
+      "step": 5,
+      "name": "Request enters approval_required",
+      "result": "PASS",
+      "detail": {
+        "approvalStatus": "pending",
+        "status": "approval_required"
+      }
+    },
+    {
+      "step": 6,
+      "name": "Viewer/unauthorized actor cannot approve",
+      "result": "PASS",
+      "detail": {
+        "viewerBlocked": true,
+        "requesterBlocked": true
+      }
+    },
+    {
+      "step": 7,
+      "name": "Authorized Approver approves",
+      "result": "PASS",
+      "detail": {
+        "ok": true,
+        "approvalStatus": "approved",
+        "approvalId": "apr_c9ebf44c9b88e6b6464b11cd3066858a",
+        "duplicate": false
+      }
+    },
+    {
+      "step": 8,
+      "name": "Budget check passes",
+      "result": "PASS",
+      "detail": {
+        "budgetBlocked": false,
+        "reservation": "reserved"
+      }
+    },
+    {
+      "step": 9,
+      "name": "Eligible provider or team submits an offer",
+      "result": "PASS",
+      "detail": {
+        "offerId": "ffcc0210a680dc35e25981c2"
+      }
+    },
+    {
+      "step": 10,
+      "name": "Authorized corporate actor selects the offer",
+      "result": "PASS",
+      "detail": {
+        "success": true,
+        "jobId": "job_1ca018f104efc652458ea936c31c664c",
+        "status": "payment_pending",
+        "paymentStatus": "pending",
+        "acceptedOfferId": "ffcc0210a680dc35e25981c2",
+        "acceptedProviderId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+      }
+    },
+    {
+      "step": 11,
+      "name": "Unauthorized actor cannot initiate payment",
+      "result": "PASS",
+      "detail": {
+        "unauthorizedPayBlocked": true
+      }
+    },
+    {
+      "step": 12,
+      "name": "Finance selects mock payment",
+      "result": "PASS",
+      "detail": {
+        "ok": true,
+        "jobId": "job_1ca018f104efc652458ea936c31c664c",
+        "paymentId": "cpay_ac368bd5c9307a4830173ecb",
+        "assignmentId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+        "duplicate": false
+      }
+    },
+    {
+      "step": 13,
+      "name": "Only missing legal documents appear",
+      "result": "PASS",
+      "detail": {
+        "note": "legal gate enforced via assertLegalRequirements before payment"
+      }
+    },
+    {
+      "step": 14,
+      "name": "Mock payment resumes once / idempotent",
+      "result": "PASS",
+      "detail": {
+        "ok": true,
+        "jobId": "job_1ca018f104efc652458ea936c31c664c",
+        "duplicate": true,
+        "paymentId": "cpay_ac368bd5c9307a4830173ecb",
+        "assignmentId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+      }
+    },
+    {
+      "step": 15,
+      "name": "One assignment becomes active",
+      "result": "PASS",
+      "detail": {
+        "assigned": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+        "payStatus": "odemeAlindi"
+      }
+    },
+    {
+      "step": 16,
+      "name": "Assigned provider receives authorized address/navigation",
+      "result": "PASS",
+      "detail": {
+        "fullAddressHidden": false,
+        "payStatus": "odemeAlindi"
+      }
+    },
+    {
+      "step": 17,
+      "name": "Corporate workspace shows execution/report state",
+      "result": "PASS",
+      "detail": {
+        "paymentStatus": "odemeAlindi",
+        "corporateMockPaymentCompleted": true
+      }
+    },
+    {
+      "step": 18,
+      "name": "Another organization/non-member cannot read private data",
+      "result": "PASS",
+      "detail": {
+        "status": 403
+      }
+    },
+    {
+      "step": 19,
+      "name": "Recurring maintenance plan created and legally accepted",
+      "result": "PASS",
+      "detail": {
+        "ok": true,
+        "planId": "GDFHwirKfRrkgOHmvIBm",
+        "nextOccurrenceUtc": "2026-07-20T06:00:00.000Z"
+      }
+    },
+    {
+      "step": 20,
+      "name": "Maintenance occurrence generation is controlled and idempotent",
+      "result": "PASS",
+      "detail": {
+        "occurrenceOk": true,
+        "occurrenceIdempotent": true
+      }
+    },
+    {
+      "step": 21,
+      "name": "Refresh creates no duplicate request/approval/payment/assignment/plan",
+      "result": "PASS",
+      "detail": {
+        "createDup": {
+          "ok": true,
+          "jobId": "job_1ca018f104efc652458ea936c31c664c",
+          "approvalStatus": "pending",
+          "requestType": "direct_service",
+          "status": "approval_required",
+          "duplicate": true
+        },
+        "approvalDup": {
+          "ok": true,
+          "approvalStatus": "approved",
+          "approvalId": "apr_c9ebf44c9b88e6b6464b11cd3066858a",
+          "duplicate": true
+        },
+        "payDup": {
+          "ok": true,
+          "jobId": "job_1ca018f104efc652458ea936c31c664c",
+          "duplicate": true,
+          "paymentId": "cpay_ac368bd5c9307a4830173ecb",
+          "assignmentId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+        },
+        "planDup": {
+          "ok": true,
+          "planId": "GDFHwirKfRrkgOHmvIBm",
+          "nextOccurrenceUtc": "2026-08-20T06:00:00.000Z",
+          "idempotent": true
+        }
+      }
+    },
+    {
+      "step": 22,
+      "name": "No production data is affected",
+      "result": "PASS",
+      "detail": {
+        "orgTest": true,
+        "jobTest": true,
+        "testRunId": "9msrAeN0XzZ5DZI6n46e"
+      }
+    }
+  ],
+  "uid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+  "startSuperTestRun": {
+    "ok": true,
+    "testRunId": "9msrAeN0XzZ5DZI6n46e",
+    "parentJobId": "s3f1bGXtHpjyD1JgiR7d",
+    "scenarioType": "normal_job",
+    "scenarioName": "Normal Elektrik İşi",
+    "currentStepId": "normal_job_created",
+    "currentExpectedRole": "provider",
+    "currentExpectedAction": "Teklif Gönder"
+  },
+  "testRunId": "9msrAeN0XzZ5DZI6n46e",
+  "legalNotes": [
+    "accepted:platform_membership_agreement",
+    "accepted:corporate_customer_agreement",
+    "accepted:corporate_authorized_user_agreement",
+    "accepted:trust_and_safety_policy",
+    "accepted:complaint_and_appeal_policy",
+    "accepted:service_request_summary",
+    "accepted:corporate_approval_record",
+    "accepted:accepted_offer_record",
+    "accepted:payment_terms",
+    "accepted:corporate_recurring_plan"
+  ],
+  "jobId": "job_1ca018f104efc652458ea936c31c664c",
+  "create": {
+    "ok": true,
+    "jobId": "job_1ca018f104efc652458ea936c31c664c",
+    "approvalStatus": "pending",
+    "requestType": "direct_service",
+    "status": "approval_required",
+    "duplicate": false
+  },
+  "viewerApproveError": "{\"error\":{\"message\":\"Onay yetkiniz yok\",\"status\":\"PERMISSION_DENIED\"}}",
+  "requesterApproveError": "{\"error\":{\"message\":\"Görev ayrılığı: talep eden aktörü onaylayamaz\",\"status\":\"PERMISSION_DENIED\"}}",
+  "approval": {
+    "ok": true,
+    "approvalStatus": "approved",
+    "approvalId": "apr_c9ebf44c9b88e6b6464b11cd3066858a",
+    "duplicate": false
+  },
+  "offerId": "ffcc0210a680dc35e25981c2",
+  "offerWrite": true,
+  "offerSubmitCallableError": "{\"error\":{\"message\":\"jobId ve step gerekli\",\"status\":\"INVALID_ARGUMENT\"}}",
+  "offerAccept": {
+    "success": true,
+    "jobId": "job_1ca018f104efc652458ea936c31c664c",
+    "status": "payment_pending",
+    "paymentStatus": "pending",
+    "acceptedOfferId": "ffcc0210a680dc35e25981c2",
+    "acceptedProviderId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+  },
+  "unauthorizedPayError": "{\"error\":{\"message\":\"Finans yetkisi olmadan ödeme başlatılamaz\",\"status\":\"PERMISSION_DENIED\"}}",
+  "payment": {
+    "ok": true,
+    "jobId": "job_1ca018f104efc652458ea936c31c664c",
+    "paymentId": "cpay_ac368bd5c9307a4830173ecb",
+    "assignmentId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "duplicate": false
+  },
+  "paymentRetry": {
+    "ok": true,
+    "jobId": "job_1ca018f104efc652458ea936c31c664c",
+    "duplicate": true,
+    "paymentId": "cpay_ac368bd5c9307a4830173ecb",
+    "assignmentId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+  },
+  "foreignOrgRead": {
+    "status": 403
+  },
+  "foreignJobRead": {
+    "status": 403
+  },
+  "plan": {
+    "ok": true,
+    "planId": "GDFHwirKfRrkgOHmvIBm",
+    "nextOccurrenceUtc": "2026-07-20T06:00:00.000Z"
+  },
+  "occurrence": {
+    "first": {
+      "ok": true,
+      "alreadyExisted": false,
+      "occurrenceId": "GDFHwirKfRrkgOHmvIBm_2026-07-20",
+      "projectId": "plan:GDFHwirKfRrkgOHmvIBm:occ:2026-07-20",
+      "jobId": "U5CGVlhC8iOC0tYkMUwq",
+      "workPackageIds": [
+        "GDFHwirKfRrkgOHmvIBm_2026-07-20__elektrik",
+        "GDFHwirKfRrkgOHmvIBm_2026-07-20__temizlik"
+      ],
+      "nextOccurrenceUtc": "2026-08-20T06:00:00.000Z"
+    },
+    "second": {
+      "ok": true,
+      "alreadyExisted": true,
+      "occurrenceId": "GDFHwirKfRrkgOHmvIBm_2026-07-20",
+      "reason": "duplicate_occurrence",
+      "projectId": "plan:GDFHwirKfRrkgOHmvIBm:occ:2026-07-20",
+      "jobId": "U5CGVlhC8iOC0tYkMUwq",
+      "workPackageIds": [
+        "GDFHwirKfRrkgOHmvIBm_2026-07-20__elektrik",
+        "GDFHwirKfRrkgOHmvIBm_2026-07-20__temizlik"
+      ],
+      "messageTr": "Bu ziyaret daha önce oluşturulmuş."
+    }
+  },
+  "duplicates": {
+    "createDup": {
+      "ok": true,
+      "jobId": "job_1ca018f104efc652458ea936c31c664c",
+      "approvalStatus": "pending",
+      "requestType": "direct_service",
+      "status": "approval_required",
+      "duplicate": true
+    },
+    "approvalDup": {
+      "ok": true,
+      "approvalStatus": "approved",
+      "approvalId": "apr_c9ebf44c9b88e6b6464b11cd3066858a",
+      "duplicate": true
+    },
+    "payDup": {
+      "ok": true,
+      "jobId": "job_1ca018f104efc652458ea936c31c664c",
+      "duplicate": true,
+      "paymentId": "cpay_ac368bd5c9307a4830173ecb",
+      "assignmentId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+    },
+    "planDup": {
+      "ok": true,
+      "planId": "GDFHwirKfRrkgOHmvIBm",
+      "nextOccurrenceUtc": "2026-08-20T06:00:00.000Z",
+      "idempotent": true
+    }
+  },
+  "overall": "PASS",
+  "finishedAt": "2026-07-20T13:10:02.301Z"
+}

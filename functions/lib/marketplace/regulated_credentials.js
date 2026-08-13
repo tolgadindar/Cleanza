@@ -4,6 +4,7 @@ exports.evaluateRegulatedProviderEligibility = exports.PEST_REQUIRED_DOCS = expo
 exports.isPestJob = isPestJob;
 exports.isPeriodicJob = isPeriodicJob;
 exports.isAuthorizedInspection = isAuthorizedInspection;
+exports.toDate = toDate;
 exports.assertPestProviderEligible = assertPestProviderEligible;
 exports.assertPeriodicSpecialistEligible = assertPeriodicSpecialistEligible;
 /**

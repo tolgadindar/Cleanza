@@ -40,6 +40,40 @@ test('neighborhood and category filters are exact and normalized', () => {
   assert.equal(matchesProviderMapFilters(row, { city: 'izmir', district: 'konak', neighborhood: 'akinci', category: 'elektrik' }), true);
 });
 
+test('provider map projection falls back to an approximate İzmir district centroid when no real centroid is on file', () => {
+  const row = providerMapProjection('p', {
+    providerStatus: 'approved',
+    documentsApproved: true,
+    serviceCity: 'İzmir',
+    serviceDistricts: ['Konak'],
+  });
+  assert.equal(row.centroidLat, 38.42);
+  assert.equal(row.centroidLng, 27.13);
+});
+
+test('provider map projection never fabricates a centroid outside the İzmir pilot market', () => {
+  const row = providerMapProjection('p', {
+    providerStatus: 'approved',
+    documentsApproved: true,
+    serviceCity: 'Ankara',
+    serviceDistricts: ['Çankaya'],
+  });
+  assert.equal(row.centroidLat, null);
+  assert.equal(row.centroidLng, null);
+});
+
+test('a real serviceAreaCentroid always takes priority over the district fallback', () => {
+  const row = providerMapProjection('p', {
+    providerStatus: 'approved',
+    documentsApproved: true,
+    serviceCity: 'İzmir',
+    serviceDistricts: ['Konak'],
+    serviceAreaCentroid: { lat: 38.41, lng: 27.14 },
+  });
+  assert.equal(row.centroidLat, 38.41);
+  assert.equal(row.centroidLng, 27.14);
+});
+
 test('capacity eligibility uses activeJobCount against canonical capacity', () => {
   const eligible = providerMapProjection('eligible', {
     providerStatus: 'approved',

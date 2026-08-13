@@ -1,0 +1,36 @@
+﻿{
+    "runtimeStarted":  true,
+    "focusedPassed":  0,
+    "overallStatus":  "FAIL",
+    "fullTestsRun":  false,
+    "focusedFailed":  0,
+    "rulesTests":  "N/A",
+    "command":  "run",
+    "failures":  [
+                     "STARTUP_TIMEOUT_OR_HTTP_FAIL:http=0"
+                 ],
+    "formatResult":  "N/A",
+    "deployment":  "N/A",
+    "runtimeAction":  "started",
+    "flutterProcessId":  12660,
+    "cursorPreview":  "SKIPPED",
+    "httpCheck":  0,
+    "completedAt":  "2026-08-07T13:34:16.2611709Z",
+    "externalBrowserOpened":  false,
+    "port":  5000,
+    "browserOpened":  false,
+    "fullPassed":  0,
+    "fullFailed":  0,
+    "processId":  null,
+    "skippedItems":  [
+                         "CURSOR_PREVIEW_NOT_REQUESTED_USE_OPEN"
+                     ],
+    "analyzeResult":  "N/A",
+    "changedFiles":  [
+
+                     ],
+    "functionsBuild":  "N/A",
+    "focusedTestsRun":  false,
+    "manualAcceptanceRoute":  "http://localhost:5000",
+    "startedAt":  "2026-08-07T13:32:12.1215895Z"
+}

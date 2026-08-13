@@ -44,7 +44,7 @@ void main() {
       final periodic = categories.firstWhere(
         (c) => c['id'] == 'periodic_maintenance',
       );
-      expect(pest['name'], 'İlaçlama');
+      expect(pest['name'], 'İlaçlama / Haşere');
       expect(periodic['name'], 'Periyodik Bakım');
     });
   });

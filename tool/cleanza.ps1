@@ -179,7 +179,24 @@ function Test-CleanzaAppShell {
       return @{ ok = $false; detail = 'connection_error_page' }
     }
     if ($c -match '(?i)flutter_bootstrap|flutter\.js|main\.dart\.js|flutter_service_worker|Flutter') {
-      return @{ ok = $true; detail = 'flutter_shell'; length = $c.Length }
+      # `flutter run -d web-server` exposes index.html before dart2js has
+      # finished. Treating that bootstrap shell as READY produces a white
+      # page and records a dead/temporary listener PID. The compiled entry
+      # asset is the first stable signal that the application can render.
+      try {
+        $entry = Invoke-WebRequest -Uri "$AppUrl/main.dart.js" -UseBasicParsing -TimeoutSec 8
+        if ([int]$entry.StatusCode -eq 200 -and ([string]$entry.Content).Length -gt 1024) {
+          return @{
+            ok = $true
+            detail = 'flutter_compiled_entry'
+            length = $c.Length
+            entryLength = ([string]$entry.Content).Length
+          }
+        }
+        return @{ ok = $false; detail = 'flutter_entry_not_ready' }
+      } catch {
+        return @{ ok = $false; detail = 'flutter_entry_not_ready' }
+      }
     }
     if ($c.Length -lt 200) {
       return @{ ok = $false; detail = "body_too_small:$($c.Length)" }

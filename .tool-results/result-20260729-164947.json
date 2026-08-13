@@ -1,0 +1,27 @@
+﻿{
+    "failures":  "deploy:2",
+    "manualAcceptanceRoute":  "N/A",
+    "fullFailed":  0,
+    "focusedFailed":  0,
+    "completedAt":  "2026-07-29T13:49:47.5263265Z",
+    "formatResult":  "N/A",
+    "rulesTests":  "N/A",
+    "fullTestsRun":  false,
+    "overallStatus":  "FAIL",
+    "changedFiles":  [
+
+                     ],
+    "functionsBuild":  "OK",
+    "skippedItems":  [
+
+                     ],
+    "startedAt":  "2026-07-29T13:47:14.5379580Z",
+    "analyzeResult":  "N/A",
+    "focusedTestsRun":  false,
+    "focusedPassed":  0,
+    "runtimeStarted":  false,
+    "fullPassed":  0,
+    "command":  "deploy-function:createCustomerJobRequest",
+    "port":  5000,
+    "deployment":  "FAIL_EXIT_2"
+}

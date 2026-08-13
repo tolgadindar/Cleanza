@@ -12,9 +12,21 @@ import '../super_test/super_test_persona.dart';
 import '../super_test/super_test_persona_service.dart';
 import '../super_test/strict_super_test_canonical_state.dart';
 import '../workspace/canonical_workspace.dart';
+import '../../services/push_notification_service.dart';
 import 'app_routes.dart';
 import 'pending_return_route.dart';
 import 'post_login_route_resolver.dart';
+import 'staff_routing.dart';
+
+const _customerStaffSkipped = StaffRouteResolution(
+  uid: '',
+  staffDocPath: 'staff/<customer-path-skipped>',
+  staffDocExists: false,
+  isStaff: false,
+  canAccessCrm: false,
+  finalRoute: 'customer',
+  readSource: 'skipped',
+);
 
 /// Resolves post-login / post-register destination with staff-first priority.
 class PostAuthNavigation {
@@ -48,6 +60,17 @@ class PostAuthNavigation {
     }
     return storedPersona == null ||
         SuperTestPersonaX.canonicalize(storedPersona) != resolvedPersona;
+  }
+
+  static StrictSuperTestPublicLoginResolution?
+  effectiveStrictResolutionForPublicEntry({
+    required StrictSuperTestPublicLoginResolution? strictResolution,
+    required CanonicalWorkspace? intendedWorkspace,
+  }) {
+    // An explicit public entry card is a real user choice. The server remains
+    // authoritative for Super Test eligibility, but the stored persona must
+    // not override the workspace the user just selected.
+    return intendedWorkspace == null ? strictResolution : null;
   }
 
   static bool appearsStrictSuperTestIdentity(UserModel userModel) {
@@ -166,8 +189,12 @@ class PostAuthNavigation {
       );
       routingUserModel = authoritative.userModel;
       final strictResolution = authoritative.strictResolution;
+      final effectiveStrictResolution = effectiveStrictResolutionForPublicEntry(
+        strictResolution: strictResolution,
+        intendedWorkspace: intendedWorkspace,
+      );
       final persona =
-          strictResolution?.persona ??
+          effectiveStrictResolution?.persona ??
           SuperTestLoginDiagnostics.personaForPublicEntry(
             intended:
                 intendedWorkspace ??
@@ -181,7 +208,7 @@ class PostAuthNavigation {
       ref.read(activeSuperTestPersonaProvider.notifier).state = persona;
       SuperTestSession.activePersona = persona;
       selectedMode =
-          strictResolution?.mode ??
+          effectiveStrictResolution?.mode ??
           switch (persona) {
             SuperTestPersona.customer => AppUserMode.customer,
             SuperTestPersona.corporateRequester => AppUserMode.corporate,
@@ -190,8 +217,10 @@ class PostAuthNavigation {
       ref.read(selectedAppModeProvider.notifier).state = selectedMode;
       ref.read(activeWorkspaceProvider.notifier).state =
           CanonicalWorkspaceX.fromAppUserMode(selectedMode);
-      if (strictResolution != null) {
-        await WorkspaceAccess.persist(strictResolution.persistedWorkspace);
+      if (effectiveStrictResolution != null) {
+        await WorkspaceAccess.persist(
+          effectiveStrictResolution.persistedWorkspace,
+        );
       } else if (intendedWorkspace != null) {
         await WorkspaceAccess.persist(intendedWorkspace);
       }
@@ -211,7 +240,7 @@ class PostAuthNavigation {
         routingUserModel.activeTestPersona,
       );
       final needsAlign = shouldAlignPublicLoginPersona(
-        strictResolution: strictResolution,
+        strictResolution: effectiveStrictResolution,
         storedPersona: stored,
         resolvedPersona: persona,
       );
@@ -254,19 +283,28 @@ class PostAuthNavigation {
       }
     }
 
+    final pendingReturn = await PendingReturnRoute.consume();
+    final returningToCrm = AppRoutes.isCrmRoute(pendingReturn ?? '');
     var decision = await PostLoginRouteResolver.resolvePostLoginRoute(
       authUser,
       userModel: routingUserModel,
       selectedMode: selectedMode,
+      // Ordinary customer/provider login avoids an unnecessary staff read.
+      // A CRM return must perform the server-authoritative staff resolution;
+      // otherwise valid staff briefly land on the customer home and only a
+      // manual CRM reload repairs the route.
+      staffResolution: returningToCrm ? null : _customerStaffSkipped,
     );
-    final pendingReturn = await PendingReturnRoute.consume();
     if (pendingReturn != null && AppRoutes.isProtectedRoute(pendingReturn)) {
       decision = PostLoginRouteResolver.applyRequestedRoute(
         decision,
         requestedRoute: pendingReturn,
       );
     }
-    decision.logDebug(source: 'PostAuthNavigation');
+    if (AppRoutes.isCrmRoute(decision.route) ||
+        AppRoutes.isCrmRoute(pendingReturn ?? '')) {
+      decision.logDebug(source: 'PostAuthNavigation');
+    }
 
     if (!context.mounted) {
       SuperTestLoginDiagnostics.log(
@@ -277,6 +315,20 @@ class PostAuthNavigation {
         failureKind: 'context_unmounted_after_auth',
         resolvedPersona: selectedMode?.name,
       );
+      final navContext =
+          PushNotificationService.instance.navigatorKey.currentContext;
+      if (navContext != null && navContext.mounted) {
+        debugPrint(
+          '[PostAuthNavigation] context unmounted — retrying navigation via '
+          'root navigator (route=${decision.route})',
+        );
+        await PostLoginRouteResolver.navigateToDecision(navContext, decision);
+      } else {
+        debugPrint(
+          '[PostAuthNavigation] context unmounted — no root navigator; '
+          'relying on CRM auth gate rebuild (route=${decision.route})',
+        );
+      }
       return;
     }
     await PostLoginRouteResolver.navigateToDecision(context, decision);

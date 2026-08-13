@@ -1,6 +1,11 @@
 import 'package:cleanza/core/auth/app_mode.dart';
+import 'package:cleanza/core/routing/canonical_post_auth_resolver.dart';
 import 'package:cleanza/core/routing/app_routes.dart';
+import 'package:cleanza/core/routing/post_auth_navigation.dart';
 import 'package:cleanza/core/routing/post_login_route_resolver.dart';
+import 'package:cleanza/core/super_test/super_test_persona.dart';
+import 'package:cleanza/core/super_test/super_test_persona_service.dart';
+import 'package:cleanza/core/workspace/canonical_workspace.dart';
 import 'package:cleanza/models/user_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -12,6 +17,7 @@ UserModel _user({
   String workspace = 'discovery_operator',
   String runId = 'phase11-run',
   bool provider = true,
+  List<String>? roles,
 }) {
   return UserModel(
     uid: 'routing-user',
@@ -22,6 +28,7 @@ UserModel _user({
     isProvider: provider,
     providerStatus: provider ? 'approved' : null,
     interviewCompleted: provider ? true : null,
+    roles: roles,
     isTestAccount: isTestAccount,
     isSuperTestAccount: isSuperTestAccount,
     isTestData: isTestData,
@@ -37,6 +44,29 @@ PostLoginRouteDecision _fallback(UserModel user, AppUserMode mode) {
 
 void main() {
   group('strict Super Test canonical routing precedence', () {
+    test('explicit customer entry overrides stored strict team persona', () {
+      const strict = StrictSuperTestPublicLoginResolution(
+        persona: SuperTestPersona.teamMember,
+        mode: AppUserMode.provider,
+        persistedWorkspace: CanonicalWorkspace.provider,
+      );
+
+      expect(
+        PostAuthNavigation.effectiveStrictResolutionForPublicEntry(
+          strictResolution: strict,
+          intendedWorkspace: CanonicalWorkspace.customer,
+        ),
+        isNull,
+      );
+      expect(
+        PostAuthNavigation.effectiveStrictResolutionForPublicEntry(
+          strictResolution: strict,
+          intendedWorkspace: null,
+        ),
+        same(strict),
+      );
+    });
+
     test('customer to discovery succeeds despite stale customer route', () {
       final user = _user();
       final result = PostLoginRouteResolver.applyRequestedRoute(
@@ -44,7 +74,7 @@ void main() {
         requestedRoute: AppRoutes.customerHomeRoute,
       );
 
-      expect(result.route, AppRoutes.providerHomeRoute);
+      expect(result.route, AppRoutes.discoveryHomeRoute);
       expect(result.selectedMode, AppUserMode.provider);
       expect(
         PostLoginRouteResolver.shouldReconcileCanonicalHomeRoute(
@@ -68,7 +98,7 @@ void main() {
       );
 
       expect(mode, AppUserMode.provider);
-      expect(rebuilt.route, AppRoutes.providerHomeRoute);
+      expect(rebuilt.route, AppRoutes.discoveryHomeRoute);
     });
 
     test('browser refresh resolves canonical discovery workspace', () {
@@ -82,7 +112,7 @@ void main() {
         requestedRoute: AppRoutes.customerHomeRoute,
       );
 
-      expect(result.route, AppRoutes.providerHomeRoute);
+      expect(result.route, AppRoutes.discoveryHomeRoute);
     });
 
     test('stale local customer mode cannot override canonical persona', () {
@@ -102,7 +132,7 @@ void main() {
         requestedRoute: AppRoutes.providerHomeRoute,
       );
 
-      expect(result.route, AppRoutes.providerHomeRoute);
+      expect(result.route, AppRoutes.discoveryHomeRoute);
       expect(result.selectedMode, AppUserMode.provider);
       expect(
         PostLoginRouteResolver.shouldReconcileCanonicalHomeRoute(
@@ -110,7 +140,7 @@ void main() {
           requestedRoute: AppRoutes.providerHomeRoute,
           decision: result,
         ),
-        isFalse,
+        isTrue,
       );
     });
 
@@ -136,11 +166,11 @@ void main() {
         isTestData: false,
       );
       final providerResult = PostLoginRouteResolver.applyRequestedRoute(
-        _fallback(customer, AppUserMode.customer),
+        _fallback(customer, AppUserMode.provider),
         requestedRoute: AppRoutes.providerHomeRoute,
       );
       final customerResult = PostLoginRouteResolver.applyRequestedRoute(
-        _fallback(customer, AppUserMode.provider),
+        _fallback(customer, AppUserMode.customer),
         requestedRoute: AppRoutes.customerHomeRoute,
       );
 
@@ -179,6 +209,29 @@ void main() {
       );
 
       expect(user.toMap(), before);
+    });
+
+    test('team member overlay removes stale team authority roles', () {
+      final storedLeader = _user(
+        persona: 'team_member',
+        workspace: 'team_member',
+        roles: const ['provider', 'team_owner', 'team_leader'],
+      );
+
+      final member = SuperTestPersonaService.applyPersonaOverlayTo(
+        storedLeader,
+        SuperTestPersona.teamMember,
+      );
+
+      expect(member.primaryRole, 'team_member');
+      expect(member.roles, contains('team_member'));
+      expect(member.roles, isNot(contains('team_owner')));
+      expect(member.roles, isNot(contains('team_manager')));
+      expect(member.roles, isNot(contains('team_leader')));
+      expect(
+        CanonicalPostAuthResolver.resolveActorRole(member),
+        CanonicalActorRole.teamMember,
+      );
     });
   });
 }

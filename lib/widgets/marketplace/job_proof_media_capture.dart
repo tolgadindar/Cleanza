@@ -22,6 +22,7 @@ class JobProofMediaCapture extends ConsumerStatefulWidget {
     required this.required,
     this.offerId,
     this.onRequirementMetChanged,
+    this.requiredLabels = const [],
   });
 
   final String jobId;
@@ -29,6 +30,11 @@ class JobProofMediaCapture extends ConsumerStatefulWidget {
   final bool required;
   final String? offerId;
   final ValueChanged<bool>? onRequirementMetChanged;
+
+  /// Category-specific required shot labels (Kanıt ve kalite sistemi §11).
+  /// Empty for categories without a defined checklist — keeps the generic
+  /// "any one photo/video is enough" behavior.
+  final List<String> requiredLabels;
 
   @override
   ConsumerState<JobProofMediaCapture> createState() => _JobProofMediaCaptureState();
@@ -75,7 +81,11 @@ class _JobProofMediaCaptureState extends ConsumerState<JobProofMediaCapture> {
       stream: _service.watchStage(widget.jobId, widget.stage),
       builder: (context, snapshot) {
         final records = snapshot.data ?? const [];
-        final met = records.isNotEmpty;
+        final hasChecklist = widget.requiredLabels.isNotEmpty;
+        final presentLabels = records.map((r) => r.label).whereType<String>().toSet();
+        final met = hasChecklist
+            ? widget.requiredLabels.every(presentLabels.contains)
+            : records.isNotEmpty;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           widget.onRequirementMetChanged?.call(!widget.required || met);
         });
@@ -164,28 +174,78 @@ class _JobProofMediaCaptureState extends ConsumerState<JobProofMediaCapture> {
               ],
               if (widget.required && !met) ...[
                 const SizedBox(height: 8),
-                const Text(
-                  'Bu adım için canlı kamera kaydı zorunludur.',
-                  style: TextStyle(color: Colors.orangeAccent, fontSize: 12),
+                Text(
+                  hasChecklist
+                      ? 'Bu kategori için tüm gerekli kanıtlar zorunludur.'
+                      : 'Bu adım için canlı kamera kaydı zorunludur.',
+                  style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
                 ),
               ],
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _uploading ? null : () => _capture(isVideo: false),
-                    icon: const Icon(Icons.photo_camera_outlined),
-                    label: const Text('Fotoğraf çek'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _uploading ? null : () => _capture(isVideo: true),
-                    icon: const Icon(Icons.videocam_outlined),
-                    label: const Text('Video çek'),
-                  ),
-                ],
-              ),
+              if (hasChecklist)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: widget.requiredLabels.map((label) {
+                    final done = presentLabels.contains(label);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Icon(
+                            done ? Icons.check_circle : Icons.radio_button_unchecked,
+                            color: done
+                                ? AppTheme.accentMustard
+                                : AppTheme.textCream.withValues(alpha: 0.5),
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              label,
+                              style: TextStyle(
+                                color: done
+                                    ? AppTheme.textCream
+                                    : AppTheme.textCream.withValues(alpha: 0.75),
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: _uploading
+                                ? null
+                                : () => _capture(isVideo: false, label: label),
+                            icon: const Icon(Icons.photo_camera_outlined, size: 20),
+                            tooltip: 'Fotoğraf çek',
+                          ),
+                          IconButton(
+                            onPressed: _uploading
+                                ? null
+                                : () => _capture(isVideo: true, label: label),
+                            icon: const Icon(Icons.videocam_outlined, size: 20),
+                            tooltip: 'Video çek',
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                )
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _uploading ? null : () => _capture(isVideo: false),
+                      icon: const Icon(Icons.photo_camera_outlined),
+                      label: const Text('Fotoğraf çek'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _uploading ? null : () => _capture(isVideo: true),
+                      icon: const Icon(Icons.videocam_outlined),
+                      label: const Text('Video çek'),
+                    ),
+                  ],
+                ),
               if (showMockShortcut) ...[
                 const SizedBox(height: 10),
                 OutlinedButton(
@@ -204,7 +264,7 @@ class _JobProofMediaCaptureState extends ConsumerState<JobProofMediaCapture> {
     );
   }
 
-  Future<void> _capture({required bool isVideo}) async {
+  Future<void> _capture({required bool isVideo, String? label}) async {
     setState(() {
       _uploading = true;
       _progress = 0;
@@ -232,6 +292,8 @@ class _JobProofMediaCaptureState extends ConsumerState<JobProofMediaCapture> {
         onProgress: (value) {
           if (mounted) setState(() => _progress = value);
         },
+        label: label,
+        requiredLabels: widget.requiredLabels,
       );
       if (mounted) {
         showThemedSnackBar(context, 'Kanıt yüklendi', type: FeedbackType.success);

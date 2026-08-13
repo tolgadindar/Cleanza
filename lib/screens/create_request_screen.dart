@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/errors/safe_user_error.dart';
 import '../core/theme/app_theme.dart';
 import 'package:uuid/uuid.dart';
 import 'package:image_picker/image_picker.dart';
@@ -1320,7 +1321,14 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       }
     } catch (e) {
       if (mounted) {
-        showThemedSnackBar(context, 'Kamera/galeri açılamadı: $e', type: FeedbackType.error);
+        showThemedSnackBar(
+          context,
+          SafeUserError.messageFor(
+            e,
+            fallback: 'Kamera/galeri açılamadı. Lütfen erişim izinlerini kontrol edip tekrar deneyin.',
+          ),
+          type: FeedbackType.error,
+        );
       }
     }
   }

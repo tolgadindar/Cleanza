@@ -30,18 +30,46 @@ void main() {
       for (final type in [
         LegalDocumentType.prohibitedConductPolicy,
         LegalDocumentType.sanctionsPolicy,
-        LegalDocumentType.trustAndSafetyPolicy,
-        LegalDocumentType.directServiceAgreement,
-        LegalDocumentType.paymentTerms,
-        LegalDocumentType.pestApplicationReport,
-        LegalDocumentType.periodicVisitReport,
-        LegalDocumentType.corporateApprovalRecord,
       ]) {
         final t = LegalTemplateCatalog.byDocumentType(type);
         expect(t, isNotNull, reason: type);
         expect(t!.allowsUse(isTestData: false), isFalse, reason: type);
       }
     });
+
+    test(
+      'lawyer-approved real content templates allow production use',
+      () {
+        for (final type in [
+          LegalDocumentType.directServiceAgreement,
+          LegalDocumentType.discoveryServiceAgreement,
+          LegalDocumentType.offerRecord,
+          LegalDocumentType.workOrder,
+          // platformMembershipAgreement reuses the already lawyer-approved
+          // Platform Kullanici Sozlesmesi content (release/content/
+          // platform_terms_v2_content.dart, published 2026-08-02) instead of
+          // carrying its own placeholder text - see
+          // legal_template_catalog.dart's _platformMembershipAgreement().
+          LegalDocumentType.platformMembershipAgreement,
+          // Drafted by the operator on 2026-08-03 (composed from already
+          // published platform rules: platform_terms_v2_content.dart's
+          // Yasakli Kullanim/Askı-Fesih/Uyusmazlik clauses and Cleanza
+          // İlkeleri's sanction principles) - see
+          // legal_template_catalog.dart's _trustAndSafetyPolicy() /
+          // _complaintAndAppealPolicy().
+          LegalDocumentType.trustAndSafetyPolicy,
+          LegalDocumentType.complaintAndAppealPolicy,
+          LegalDocumentType.paymentTerms,
+          LegalDocumentType.pestApplicationReport,
+          LegalDocumentType.periodicVisitReport,
+          LegalDocumentType.corporateApprovalRecord,
+        ]) {
+          final t = LegalTemplateCatalog.byDocumentType(type);
+          expect(t, isNotNull, reason: type);
+          expect(t!.allowsUse(isTestData: false), isTrue, reason: type);
+        }
+      },
+    );
 
     test('hidden Constitution internals not in public disclosure', () {
       expect(

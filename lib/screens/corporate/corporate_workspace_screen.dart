@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/legal/legal_acceptance_matrix.dart';
+import '../../core/legal/workspace_legal_activation_gate.dart';
 import '../../core/shell/adaptive_workspace_shell.dart';
 import '../../core/shell/shell_navigation.dart';
 import '../../core/shell/workspace_destinations.dart';
@@ -14,9 +18,12 @@ import '../../services/organization_service.dart';
 import 'corporate_dashboard_body.dart';
 import 'corporate_maintenance_plans_body.dart';
 import 'corporate_onboarding_screen.dart';
+import 'corporate_team_body.dart';
+import 'corporate_invoices_body.dart';
 import '../../core/corporate/corporate_dashboard_snapshot.dart';
 import '../../models/corporate_maintenance_plan.dart';
 import '../../services/corporate_recurring_service.dart';
+import '../../services/regulated_report_service.dart';
 
 /// Canonical corporate workspace host with responsive navigation.
 class CorporateWorkspaceScreen extends ConsumerStatefulWidget {
@@ -30,7 +37,8 @@ class CorporateWorkspaceScreen extends ConsumerStatefulWidget {
 }
 
 class _CorporateWorkspaceScreenState
-    extends ConsumerState<CorporateWorkspaceScreen> {
+    extends ConsumerState<CorporateWorkspaceScreen>
+    with WorkspaceLegalGateMixin {
   static const _selectedOrgPrefKey = 'cleanza_selected_organization_id';
 
   int _tab = 0;
@@ -44,6 +52,16 @@ class _CorporateWorkspaceScreenState
     super.initState();
     _selectedOrgId = widget.organizationId;
     _bootstrapFuture = _loadBootstrap();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(
+        checkWorkspaceLegalGate(
+          ref: ref,
+          actionKey: LegalProtectedAction.corporateOnboard,
+          workspace: 'corporate',
+          personaRole: 'corporate_requester',
+        ),
+      );
+    });
   }
 
   Future<_CorporateBootstrap> _loadBootstrap() async {
@@ -199,6 +217,34 @@ class _CorporateWorkspaceScreenState
         return _CorporateReportsHost(
           organizationId: orgId,
           organizationName: data.organization?.displayName,
+        );
+      case 'team':
+        if (orgId == null || orgId.isEmpty) {
+          return const _CorporatePlaceholderBody(
+            title: 'Ekip',
+            subtitle: 'Önce bir kurum seçin veya oluşturun.',
+          );
+        }
+        return CorporateTeamBody(
+          organizationId: orgId,
+          membership: OrganizationService.membershipFor(
+            memberships: data.memberships,
+            organizationId: orgId,
+          ),
+        );
+      case 'invoices':
+        if (orgId == null || orgId.isEmpty) {
+          return const _CorporatePlaceholderBody(
+            title: 'Faturalar',
+            subtitle: 'Önce bir kurum seçin veya oluşturun.',
+          );
+        }
+        return CorporateInvoicesBody(
+          organizationId: orgId,
+          membership: OrganizationService.membershipFor(
+            memberships: data.memberships,
+            organizationId: orgId,
+          ),
         );
       case 'home':
       default:
@@ -512,39 +558,44 @@ class _CorporateHomeDashboardHost extends StatelessWidget {
             return FutureBuilder<List<Map<String, dynamic>>>(
               future: recurring.listOrgJobs(orgId),
               builder: (context, jobSnap) {
-                final snapshot = CorporateDashboardSnapshot.build(
-                  jobs: jobSnap.data ?? const [],
-                  plans: planSnap.data ?? const [],
-                  occurrences: occSnap.data ?? const [],
-                  reports: const [],
-                  nowUtc: DateTime.now().toUtc(),
-                );
-                return Column(
-                  children: [
-                    Expanded(
-                      child: CorporateDashboardBody(
-                        snapshot: snapshot,
-                        organizationName: organization?.displayName,
-                        onCreateRequest: onCreateRequest,
-                        onOpenMaintenance: onOpenMaintenance,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      child: Row(
-                        children: [
-                          TextButton(
-                            onPressed: onSwitchOrganization,
-                            child: const Text('Kurum değiştir'),
+                return FutureBuilder<List<CorporateReportRecord>>(
+                  future: RegulatedReportService().listOrgReports(orgId),
+                  builder: (context, reportSnap) {
+                    final snapshot = CorporateDashboardSnapshot.build(
+                      jobs: jobSnap.data ?? const [],
+                      plans: planSnap.data ?? const [],
+                      occurrences: occSnap.data ?? const [],
+                      reports: reportSnap.data ?? const [],
+                      nowUtc: DateTime.now().toUtc(),
+                    );
+                    return Column(
+                      children: [
+                        Expanded(
+                          child: CorporateDashboardBody(
+                            snapshot: snapshot,
+                            organizationName: organization?.displayName,
+                            onCreateRequest: onCreateRequest,
+                            onOpenMaintenance: onOpenMaintenance,
                           ),
-                          TextButton(
-                            onPressed: onCreateNew,
-                            child: const Text('Yeni kurum'),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          child: Row(
+                            children: [
+                              TextButton(
+                                onPressed: onSwitchOrganization,
+                                child: const Text('Kurum değiştir'),
+                              ),
+                              TextButton(
+                                onPressed: onCreateNew,
+                                child: const Text('Yeni kurum'),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
-                  ],
+                        ),
+                      ],
+                    );
+                  },
                 );
               },
             );
@@ -570,10 +621,28 @@ class _CorporateReportsHost extends StatelessWidget {
         organizationName: organizationName,
       );
     }
-    return CorporateReportsBody(
-      reports: const [],
-      locationHistory: const [],
-      organizationName: organizationName,
+    return FutureBuilder<List<CorporateReportRecord>>(
+      future: RegulatedReportService().listOrgReports(organizationId!),
+      builder: (context, snap) {
+        final reports = snap.data ?? const [];
+        final byLocation = <String, List<CorporateReportRecord>>{};
+        for (final r in reports) {
+          final key = r.serviceLocationId ?? 'unknown';
+          byLocation.putIfAbsent(key, () => []).add(r);
+        }
+        return CorporateReportsBody(
+          reports: reports,
+          locationHistory: byLocation.entries
+              .map(
+                (e) => CorporateLocationHistoryEntry(
+                  serviceLocationId: e.key,
+                  records: e.value,
+                ),
+              )
+              .toList(),
+          organizationName: organizationName,
+        );
+      },
     );
   }
 }

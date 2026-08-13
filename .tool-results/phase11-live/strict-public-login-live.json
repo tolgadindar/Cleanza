@@ -1,0 +1,13 @@
+{
+  "scenario": "strict_supertest_public_customer_login",
+  "startedAt": "2026-07-21T13:51:34.918Z",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "screenshots": [],
+  "pass": false,
+  "http": 200,
+  "error": "locator.click: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Müşteri').first()\u001b[22m\n\n    at clickText (C:\\Cleanza\\cleanza_phase2_clean\\tool\\phase11_e2e\\verify_strict_public_login_ui.js:12:17)\n    at main (C:\\Cleanza\\cleanza_phase2_clean\\tool\\phase11_e2e\\verify_strict_public_login_ui.js:54:11)",
+  "finalUrl": "http://localhost:5000/#/login",
+  "finishedAt": "2026-07-21T13:52:27.343Z"
+}

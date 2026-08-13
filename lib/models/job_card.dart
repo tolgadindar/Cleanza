@@ -725,7 +725,16 @@ class JobCard {
       impersonatedProviderId: map['impersonatedProviderId'],
       isProject: map['isProject'] as bool? ?? false,
       requiredCrew: (map['requiredCrew'] as num?)?.toInt(),
-      createdAt: _readDate(map['createdAt']) ?? DateTime.now(),
+      // A missing `createdAt` (legacy docs, or any write path that skipped
+      // it) must not be treated as "just now" — that fabricates a fresh
+      // timestamp for old jobs, making stale listings show "Az önce" forever
+      // and sort to the top of the feed ahead of genuinely new jobs. Fall
+      // back through the other real timestamps already on the doc before
+      // giving up, same precedence as TurkishRelativeTime.resolveJobSortTime.
+      createdAt: _readDate(map['createdAt']) ??
+          _readDate(map['publishedAt']) ??
+          _readDate(map['updatedAt']) ??
+          DateTime.now(),
       publishedAt: _readDate(map['publishedAt']),
       updatedAt: _readDate(map['updatedAt']),
       scheduledDate: _readDate(map['scheduledDate']),

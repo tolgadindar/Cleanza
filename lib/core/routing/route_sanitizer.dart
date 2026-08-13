@@ -43,6 +43,12 @@ class RouteSanitizer {
     while (normalized.startsWith('//')) {
       normalized = normalized.substring(1);
     }
+    if (normalized == '/crm' || normalized == '/crm/') {
+      return crmDashboard;
+    }
+    if (normalized == '/settings') {
+      return '/account/settings';
+    }
     return normalized;
   }
 }

@@ -9,29 +9,30 @@ void main() {
     late String mainDart;
 
     setUp(() {
-      bootstrap = File('lib/core/firebase/app_check_bootstrap.dart').readAsStringSync();
-      config = File('lib/core/firebase/app_check_config.dart').readAsStringSync();
+      bootstrap = File(
+        'lib/core/firebase/app_check_bootstrap.dart',
+      ).readAsStringSync();
+      config = File(
+        'lib/core/firebase/app_check_config.dart',
+      ).readAsStringSync();
       mainDart = File('lib/main.dart').readAsStringSync();
     });
 
     test('release web path uses reCAPTCHA Enterprise provider', () {
-      final releaseSection = bootstrap.split('if (!AppCheckConfig.hasRecaptchaSiteKey)').last;
+      final releaseSection = bootstrap
+          .split('if (!AppCheckConfig.hasRecaptchaSiteKey)')
+          .last;
       expect(releaseSection, contains('ReCaptchaEnterpriseProvider'));
       expect(releaseSection, contains('AppCheckConfig.recaptchaSiteKey'));
       expect(releaseSection, isNot(contains('ReCaptchaV3Provider')));
-      // debug key only appears in kDebugMode branch
-      final debugBranch = bootstrap.split('if (kDebugMode)').length > 1
-          ? bootstrap.split('if (kDebugMode)')[1].split('return;')[0]
-          : '';
-      expect(debugBranch, contains('localhost-debug-only'));
-      expect(debugBranch, contains('ReCaptchaV3Provider'));
+      expect(bootstrap, isNot(contains('localhost-debug-only')));
     });
 
-    test('debug provider isolated to kDebugMode web only', () {
-      expect(bootstrap, contains('if (kDebugMode)'));
-      expect(bootstrap, contains('localhost-debug-only'));
-      expect(bootstrap, contains('AndroidProvider.playIntegrity'));
-      expect(bootstrap, contains('AppleProvider.deviceCheck'));
+    test('debug localhost activates debug provider without production key', () {
+      expect(bootstrap, contains('prepareLocalWebAppCheckDebugToken'));
+      expect(bootstrap, contains('_activateLocalhostWebAppCheck'));
+      expect(bootstrap, contains('localhost debug provider active'));
+      expect(bootstrap, isNot(contains('localhost-debug-only')));
     });
 
     test('does not log App Check tokens', () {

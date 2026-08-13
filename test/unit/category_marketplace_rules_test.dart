@@ -39,5 +39,16 @@ void main() {
         isFalse,
       );
     });
+
+    test('Boya / Badana slash label requires discovery', () {
+      expect(
+        CategoryMarketplaceRules.requiresDiscoveryForJob(
+          categoryId: 'boya_badana',
+          categoryName: 'Boya / Badana',
+          serviceName: 'Dekoratif Boya',
+        ),
+        isTrue,
+      );
+    });
   });
 }

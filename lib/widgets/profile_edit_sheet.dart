@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../core/theme/app_theme.dart';
 import '../core/users/public_display_name.dart';
@@ -9,6 +12,7 @@ import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/user_model.dart';
 import '../utils/feedback_utils.dart';
+import 'common/media_source_sheet.dart';
 
 Future<bool?> showProfileEditSheet({
   required BuildContext context,
@@ -57,6 +61,10 @@ class _ProfileEditSheetState extends ConsumerState<ProfileEditSheet> {
   late final TextEditingController _districtController;
   bool _isSaving = false;
   String? _error;
+  final ImagePicker _picker = ImagePicker();
+  bool _isUploadingPhoto = false;
+  Uint8List? _pendingPhotoPreview;
+  String? _photoUrl;
 
   @override
   void initState() {
@@ -66,6 +74,7 @@ class _ProfileEditSheetState extends ConsumerState<ProfileEditSheet> {
     _bioController = TextEditingController(text: widget.user.bio ?? '');
     _cityController = TextEditingController(text: widget.user.city ?? '');
     _districtController = TextEditingController(text: widget.user.district ?? '');
+    _photoUrl = widget.user.photoUrl;
   }
 
   String? _guessFirstName() {
@@ -87,6 +96,47 @@ class _ProfileEditSheetState extends ConsumerState<ProfileEditSheet> {
     _cityController.dispose();
     _districtController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    if (_isUploadingPhoto) return;
+    final file = await pickMediaFromSourceChoice(
+      context,
+      picker: _picker,
+      imageQuality: 85,
+      maxWidth: 800,
+    );
+    if (file == null || !mounted) return;
+
+    final bytes = await file.readAsBytes();
+    setState(() {
+      _pendingPhotoPreview = bytes;
+      _isUploadingPhoto = true;
+    });
+
+    try {
+      final contentType = file.mimeType ?? 'image/jpeg';
+      final url = await ref.read(firestoreServiceProvider).uploadProfilePhoto(
+            uid: widget.user.uid,
+            bytes: bytes,
+            contentType: contentType,
+          );
+      ref.invalidate(currentUserModelProvider);
+      if (!mounted) return;
+      setState(() {
+        _photoUrl = url;
+        _isUploadingPhoto = false;
+      });
+      showThemedSnackBar(context, 'Profil fotoğrafın güncellendi.', type: FeedbackType.success);
+    } catch (e) {
+      debugPrint('PROFILE_PHOTO_PICK_UPLOAD_FAILED error=$e');
+      if (!mounted) return;
+      setState(() {
+        _pendingPhotoPreview = null;
+        _isUploadingPhoto = false;
+      });
+      showThemedSnackBar(context, 'Fotoğraf yüklenemedi, tekrar dener misin?', type: FeedbackType.error);
+    }
   }
 
   Future<void> _save() async {
@@ -165,6 +215,8 @@ class _ProfileEditSheetState extends ConsumerState<ProfileEditSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Center(child: _buildAvatarPicker()),
+              const SizedBox(height: 16),
               Text(
                 widget.title,
                 style: const TextStyle(
@@ -215,6 +267,82 @@ class _ProfileEditSheetState extends ConsumerState<ProfileEditSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildAvatarPicker() {
+    ImageProvider? backgroundImage;
+    if (_pendingPhotoPreview != null) {
+      backgroundImage = MemoryImage(_pendingPhotoPreview!);
+    } else if (_photoUrl != null && _photoUrl!.isNotEmpty) {
+      backgroundImage = NetworkImage(_photoUrl!);
+    }
+
+    return GestureDetector(
+      onTap: _isUploadingPhoto ? null : _pickPhoto,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 84,
+            height: 84,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppTheme.backgroundOlive,
+              border: Border.all(
+                color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                width: 2,
+              ),
+              image: backgroundImage != null
+                  ? DecorationImage(image: backgroundImage, fit: BoxFit.cover)
+                  : null,
+            ),
+            child: backgroundImage == null
+                ? const Icon(
+                    Icons.person,
+                    color: AppTheme.secondaryGrey,
+                    size: 38,
+                  )
+                : null,
+          ),
+          if (_isUploadingPhoto)
+            Positioned.fill(
+              child: Container(
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.black45,
+                ),
+                child: const Center(
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppTheme.accentMustard,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          Positioned(
+            bottom: -2,
+            right: -2,
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppTheme.accentMustard,
+                border: Border.all(color: AppTheme.surfaceOlive, width: 2),
+              ),
+              child: const Icon(
+                Icons.camera_alt,
+                size: 14,
+                color: AppTheme.backgroundOlive,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

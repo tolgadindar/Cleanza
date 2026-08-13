@@ -1,0 +1,28 @@
+{
+  "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+  "ids": {
+    "provPrimary": "p13prov_pri",
+    "provBackup1": "p13prov_b1",
+    "provBackup2": "p13prov_b2",
+    "provFullCap": "p13prov_full",
+    "jobEmergency": "p13job_emrg"
+  },
+  "checks": {
+    "backendPrimary": true,
+    "backendBackup1": true,
+    "backendBackup2": true,
+    "backendIneligibleExclusions": true,
+    "fullCapacityExclusionReason": true,
+    "emergencyPrimary": false,
+    "emergencyBackup1": false,
+    "emergencyBackup2": false,
+    "ineligibleExclusions": true,
+    "fullCapacityExcluded": true,
+    "exclusionReasonFullCapacity": false
+  },
+  "failures": [
+    "getAdminEmergencyCandidates:page.evaluate: FirebaseError: AppCheck: Fetch server returned an HTTP error status. HTTP status: 403. (appCheck/fetch-status-error).\n    at M (https://www.gstatic.com/firebasejs/10.12.5/firebase-app-check-compat.js:1:9142)\n    at async ee (https://www.gstatic.com/firebasejs/10.12.5/firebase-app-check-compat.js:3:905)\n    at async v.getAppCheckToken (https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js:1:3984)\n    at async v.getContext (https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js:1:4178)\n    at async T (https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js:1:5381)\n    at async eval (eval at evaluate (:234:30), <anonymous>:5:22)\n    at async <anonymous>:260:30"
+  ],
+  "sensitiveDataExposure": 0,
+  "productionDataAffected": false
+}

@@ -1,6 +1,7 @@
 import Link from "next/link";
+import Image from "next/image";
 import CtaButton from "./CtaButton";
-import { APP_LINKS, EMAIL_INFO, EMAIL_SUPPORT, REGISTERED_LEGAL_ENTITY } from "@/lib/site";
+import { APP_LINKS, EMAIL_INFO, REGISTERED_LEGAL_ENTITY, SUPPORT_PHONE_DISPLAY } from "@/lib/site";
 
 export default function SiteFooter() {
   const year = new Date().getFullYear();
@@ -11,7 +12,10 @@ export default function SiteFooter() {
         <div className="absolute inset-0 bg-gradient-to-r from-[var(--accent)]/10 via-transparent to-white/5" />
         <div className="relative flex flex-col gap-10 text-white">
           <div className="flex flex-col gap-4">
-            <h2 className="text-2xl font-bold sm:text-3xl">Cleanza ile başlayın</h2>
+            <Link href="/" className="flex w-fit items-center gap-3 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]" aria-label="Cleanza ana sayfa">
+              <Image src="/cleanza-logo.png" alt="Cleanza logosu" width={64} height={64} />
+              <h2 className="text-2xl font-bold sm:text-3xl">Cleanza ile başlayın</h2>
+            </Link>
             <p className="max-w-2xl text-sm text-white/80 sm:text-base">
               Hizmet talebi oluşturmak, teklif almak veya usta olarak başvurmak için web uygulamasını kullanın.
             </p>
@@ -55,10 +59,9 @@ export default function SiteFooter() {
               <h3 className="mb-3 text-lg font-semibold">İletişim</h3>
               <div className="flex flex-col gap-1 text-sm text-white/75">
                 <a href={`mailto:${EMAIL_INFO}`}>{EMAIL_INFO}</a>
-                <a href={`mailto:${EMAIL_SUPPORT}`}>{EMAIL_SUPPORT}</a>
-                <p className="mt-3 text-xs text-white/60">
-                  Telefon destek hattı Netgsm aktivasyonu sonrası duyurulacaktır.
-                </p>
+                <a href={`tel:${SUPPORT_PHONE_DISPLAY.replace(/\s/g, "")}`}>
+                  {SUPPORT_PHONE_DISPLAY}
+                </a>
               </div>
             </div>
           </div>

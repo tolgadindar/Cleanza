@@ -21,7 +21,10 @@
   <link rel="icon" type="image/png" href="favicon.png"/>
 
   <title>Cleanza</title>
+  <meta name="cleanza-build" content="multi-role-20260729">
   <link rel="manifest" href="manifest.json">
+
+  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBzHpinSxwda7guPcuo8L_IGwTaCnJ7e7M" async defer></script>
 
   <script>
     (function () {
@@ -44,8 +47,28 @@
       if (!isLocal) return;
       try {
         var token = localStorage.getItem('cleanza_app_check_debug_token');
-        if (token) self.FIREBASE_APPCHECK_DEBUG_TOKEN = token;
+        if (token) {
+          self.FIREBASE_APPCHECK_DEBUG_TOKEN = token;
+        }
       } catch (_) {}
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register = function () {
+          return Promise.resolve({
+            unregister: function () { return Promise.resolve(true); },
+            update: function () { return Promise.resolve(); },
+            addEventListener: function () {},
+          });
+        };
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          regs.forEach(function (reg) { reg.unregister(); });
+        });
+      }
+      if (window.caches && caches.keys) {
+        caches.keys().then(function (keys) {
+          keys.forEach(function (key) { caches.delete(key); });
+        });
+      }
     })();
   </script>
 </head>

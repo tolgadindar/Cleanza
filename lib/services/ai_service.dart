@@ -188,6 +188,55 @@ class AiService {
     return Map<String, dynamic>.from(result.data);
   }
 
+  /// Cleanza Rehber serbest sohbet (Canlı Destek) — gerçek LLM yanıtı.
+  Future<Map<String, dynamic>> sendCleanzaRehberMessage({
+    required String message,
+    String? conversationId,
+    String? testRunId,
+  }) async {
+    final result = await _functions
+        .httpsCallable('sendCleanzaRehberMessage')
+        .call({
+          'message': message,
+          if (conversationId != null) 'conversationId': conversationId,
+          if (testRunId != null && testRunId.isNotEmpty) 'testRunId': testRunId,
+        });
+    return Map<String, dynamic>.from(result.data);
+  }
+
+  /// Usta Rehber serbest sohbet (usta tarafı) — gerçek LLM yanıtı.
+  Future<Map<String, dynamic>> sendProviderRehberMessage({
+    required String message,
+    String? conversationId,
+    String? testRunId,
+  }) async {
+    final result = await _functions
+        .httpsCallable('sendProviderRehberMessage')
+        .call({
+          'message': message,
+          if (conversationId != null) 'conversationId': conversationId,
+          if (testRunId != null && testRunId.isNotEmpty) 'testRunId': testRunId,
+        });
+    return Map<String, dynamic>.from(result.data);
+  }
+
+  /// CRM Rehber serbest sohbet (personel tarafı) — gerçek LLM yanıtı,
+  /// her mesajda canlı operasyonel özetle (anlaşmazlık/SLA/onay) beslenir.
+  Future<Map<String, dynamic>> sendCrmRehberMessage({
+    required String message,
+    String? conversationId,
+    String? caseId,
+    String? testRunId,
+  }) async {
+    final result = await _functions.httpsCallable('sendCrmRehberMessage').call({
+      'message': message,
+      if (conversationId != null) 'conversationId': conversationId,
+      if (caseId != null && caseId.isNotEmpty) 'caseId': caseId,
+      if (testRunId != null && testRunId.isNotEmpty) 'testRunId': testRunId,
+    });
+    return Map<String, dynamic>.from(result.data);
+  }
+
   Future<void> submitFeedback({
     required String runId,
     required String feedbackType,

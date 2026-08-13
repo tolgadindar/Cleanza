@@ -142,6 +142,7 @@ class _CrmQualityControlScreenState extends State<CrmQualityControlScreen> {
                         padding: const EdgeInsets.all(12),
                         child: DropdownButtonFormField<String>(
                           value: _view,
+                          isExpanded: true,
                           decoration: const InputDecoration(
                             labelText: 'Görünüm',
                           ),
@@ -149,7 +150,10 @@ class _CrmQualityControlScreenState extends State<CrmQualityControlScreen> {
                               .map(
                                 (e) => DropdownMenuItem(
                                   value: e.key,
-                                  child: Text(e.value),
+                                  child: Text(
+                                    e.value,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               )
                               .toList(),

@@ -82,6 +82,18 @@ export function maskedFinanceProfile(data: Record<string, unknown>) {
     identityNumberMasked: masked(data.identityNumber),
     requiredFields: LEGAL_STATUSES.includes(data.legalStatus as ProviderLegalStatus)
       ? requiredFinanceFields(data.legalStatus as ProviderLegalStatus) : [],
+    // Non-sensitive fields are returned in full so the provider can see
+    // exactly what is on file (previously only masked digits were sent
+    // back, so the saved company/contact info was invisible to its owner
+    // after submission — a usta had no way to confirm what they'd typed).
+    legalCompanyTitle: data.legalCompanyTitle ?? null,
+    registeredTitle: data.registeredTitle ?? null,
+    taxOffice: data.taxOffice ?? null,
+    verifiedAddress: data.verifiedAddress ?? null,
+    contactName: data.contactName ?? null,
+    contactSurname: data.contactSurname ?? null,
+    email: data.email ?? null,
+    phoneNumber: data.phoneNumber ?? null,
   };
 }
 
@@ -92,6 +104,18 @@ export function assertPrivateFinanceIsolation(finance: Record<string, unknown>, 
   }
 }
 
-export function clientSafeFinanceResult() {
-  return {ok: true, status: 'active', environmentName: 'sandbox'};
+/**
+ * Live (real-money) equivalent of assertPrivateFinanceIsolation. A real
+ * payment/payout/sub-merchant request must own the finance profile it
+ * targets and must never touch a sandbox-tagged (test) profile — the
+ * inverse of the sandbox check above, not a relaxation of it.
+ */
+export function assertLiveFinanceOwnership(finance: Record<string, unknown>, providerId: string): void {
+  if (!providerId || finance.providerId !== providerId || finance.isTestData === true || finance.environment === 'sandbox') {
+    throw new HttpsError('permission-denied', 'Ödeme hesabı sahipliği doğrulanamadı.');
+  }
+}
+
+export function clientSafeFinanceResult(environmentName: 'sandbox' | 'live' = 'sandbox') {
+  return {ok: true, status: 'active', environmentName};
 }

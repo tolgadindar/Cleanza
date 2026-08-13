@@ -48,6 +48,8 @@ exports.DEFAULT_NOTIFICATION_SETTINGS = {
     messageReceived: { email: false, sms: false, inApp: true },
     providerApplicationStatus: { email: true, sms: true, inApp: true },
     paymentStatus: { email: true, sms: true, inApp: true },
+    workProgressReminder: { email: false, sms: false, inApp: true },
+    completionReminder: { email: true, sms: true, inApp: true },
     marketing: { email: false, sms: false, inApp: false },
 };
 const EVENT_KEYS = Object.keys(exports.DEFAULT_NOTIFICATION_SETTINGS);

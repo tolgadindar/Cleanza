@@ -62,18 +62,18 @@ class JobMedia {
   /// Firestore-safe map for nested `media[]` items.
   /// Never use FieldValue.serverTimestamp() inside arrays.
   Map<String, dynamic> toFirestoreMap() => {
-        'type': type,
-        'url': url,
-        'storagePath': storagePath,
-        'fileName': fileName,
-        'contentType': contentType,
-        'sizeBytes': sizeBytes,
-        'uploadedAt': Timestamp.now(),
-        if (capturedAt != null) 'capturedAt': Timestamp.fromDate(capturedAt!),
-        if (capturedByUserId != null) 'capturedByUserId': capturedByUserId,
-        'workflowStage': workflowStage,
-        if (relatedJobId != null) 'relatedJobId': relatedJobId,
-      };
+    'type': type,
+    'url': url,
+    'storagePath': storagePath,
+    'fileName': fileName,
+    'contentType': contentType,
+    'sizeBytes': sizeBytes,
+    'uploadedAt': Timestamp.now(),
+    if (capturedAt != null) 'capturedAt': Timestamp.fromDate(capturedAt!),
+    if (capturedByUserId != null) 'capturedByUserId': capturedByUserId,
+    'workflowStage': workflowStage,
+    if (relatedJobId != null) 'relatedJobId': relatedJobId,
+  };
 
   factory JobMedia.fromMap(Map<String, dynamic> map) {
     return JobMedia(

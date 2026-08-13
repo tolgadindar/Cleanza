@@ -194,13 +194,20 @@ class ProviderPhoneVerificationResolver {
     return TrustValidation.normalizeTurkishPhone(doc['phoneNumber'] as String?);
   }
 
+  /// Firestore's phoneNumberE164 (written by the Netgsm OTP flow, see
+  /// FirestoreService.syncPhoneVerificationFields) is the authoritative
+  /// verified-phone source. `authPhone` (FirebaseAuth.currentUser.phoneNumber)
+  /// is a legacy signal from the pre-Netgsm native phone-auth era and can be
+  /// stale/mismatched on accounts that predate the migration — it must not
+  /// outrank the Firestore-tracked number, or a correctly-verified candidate
+  /// phone gets spuriously flagged as "changed, re-verify" against it.
   static String? _pickVerifiedPhone({
     String? authPhone,
     String? userPhone,
     String? providerPhone,
     String? candidatePhone,
   }) {
-    for (final phone in [authPhone, userPhone, providerPhone, candidatePhone]) {
+    for (final phone in [userPhone, providerPhone, authPhone, candidatePhone]) {
       final normalized = TrustValidation.normalizeTurkishPhone(phone);
       if (normalized != null && TrustValidation.hasValidTurkishPhone(normalized)) {
         return normalized;

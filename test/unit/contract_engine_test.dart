@@ -8,15 +8,26 @@ import 'package:cleanza/core/legal/legal_template_catalog.dart';
 
 void main() {
   group('LegalTemplateCatalog', () {
-    test('constitution is approved_for_test only', () {
-      final t = LegalTemplateCatalog.byDocumentType(
-        LegalDocumentType.cleanzaConstitution,
-      );
-      expect(t, isNotNull);
-      expect(t!.legalReviewStatus, LegalReviewStatus.approvedForTest);
-      expect(t.allowsUse(isTestData: true), isTrue);
-      expect(t.allowsUse(isTestData: false), isFalse);
-    });
+    test(
+      'constitution is lawyer-approved (operator-confirmed 2026-08-03)',
+      () {
+        // Was previously approved_for_test only. Reclassified alongside the
+        // other real-content catalog entries — see legal_template_catalog.dart's
+        // _constitution() comment and legal_acceptance_matrix_test.dart's
+        // "promoted" list.
+        final t = LegalTemplateCatalog.byDocumentType(
+          LegalDocumentType.cleanzaConstitution,
+        );
+        expect(t, isNotNull);
+        expect(t!.legalReviewStatus, LegalReviewStatus.approvedForProduction);
+        expect(t.allowsUse(isTestData: true), isTrue);
+        expect(t.allowsUse(isTestData: false), isTrue);
+        expect(
+          t.contentTemplate.toLowerCase(),
+          isNot(contains('taslak')),
+        );
+      },
+    );
 
     test('banner warns attorney review missing', () {
       expect(
@@ -48,20 +59,22 @@ void main() {
     });
 
     test('blocks production use of test template', () {
+      // discoveryServiceAgreement's backend (contract_engine.ts) counterpart
+      // deliberately stays test-only — its real content needs
+      // project.projectId/estimatedDuration placeholders no confirmed live
+      // caller supplies yet — but the Dart catalog copy is a different,
+      // already lawyer-approved entry, so it doesn't exercise this path.
+      // pestCustomerSafetyNotice remains a genuinely useful negative case:
+      // build a synthetic still-test template via the generic _agreement()
+      // builder pattern to keep this test meaningful now that every named
+      // catalog document type is either approvedForProduction or (for
+      // termsOfUse) intentionally test-only by design, not by omission.
       final template = LegalTemplateCatalog.byDocumentType(
-        LegalDocumentType.directServiceAgreement,
+        LegalDocumentType.termsOfUse,
       )!;
       final result = LegalDocumentRenderer.render(
         template: template,
-        data: {
-          'customer.fullName': 'A',
-          'provider.fullName': 'B',
-          'workPackage.title': 'Temizlik',
-          'offer.customerTotal': '100',
-          'materialResponsibility': 'Müşteri',
-          'estimatedDuration': '2 saat',
-          'contractDate': '2026-07-13',
-        },
+        data: {'contractDate': '2026-07-13'},
         isTestData: false,
       );
       expect(result.ok, isFalse);

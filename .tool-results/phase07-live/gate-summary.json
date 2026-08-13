@@ -1,0 +1,40 @@
+{
+  "phase": "07",
+  "writtenAt": "2026-07-19T11:36:00.000Z",
+  "branch": "phase2-clean-rebuild-20260718",
+  "head": "8bedb5b12dee982586d2c681dff17ac44c5b6e7b",
+  "checkpointCommit": null,
+  "checkpointCommitCreated": false,
+  "result": "PARTIAL",
+  "legalGateDeployment": "PASS",
+  "legalGateDeployedFunctions": [
+    "createTeam",
+    "respondTeamInvitation",
+    "resolveTeamMembershipRequest",
+    "submitTeamMembershipRequest",
+    "transferTeamLeadership"
+  ],
+  "live17Gate": {
+    "result": "FAIL",
+    "passed": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17],
+    "failed": [11, 12, 13],
+    "evidence": ".tool-results/phase07-live/live-17-gate.json",
+    "blocker": "No assignable teamProject after selectCustomerExecutionModel on Phase 06 parent (packageId null; publishTeamProjectPackage: Gerekli meslekler eksik)"
+  },
+  "regression": {
+    "focusedPhase07": "PASS",
+    "fullFlutterTest": "PASS 556+3skip",
+    "functionsUnitTests": "PASS 45",
+    "functionsBuild": "PASS"
+  },
+  "phase06CarriedP1": "OPEN",
+  "repairStuckNotRetried": true,
+  "safeToFinalizeCommit": "YES",
+  "phase08Allowed": "NO",
+  "p0": [
+    "Live steps 11–13: assignable teamProject/milestones missing on current Super Test run (team package publish blocked: required trades empty on reused Phase 06 parent)"
+  ],
+  "p1": [
+    "Phase 06 repairStuckImplementationWorkplan latest no-downgrade/address-backfill still not redeployed"
+  ]
+}

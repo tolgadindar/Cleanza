@@ -1,6 +1,12 @@
-/// 13 adımlı saha keşif süreci (çalışma modeli bilgilendirmesi dahil).
-/// Risk analizi, fotoğraf adımından ÖNCE gelir — koşullu risk_area medyası
-/// final doğrulamada sürpriz eksik oluşturmasın.
+/// 12 adımlı saha keşif süreci (çalışma modeli bilgilendirmesi + rapor
+/// gönderimi son adımda birleşik). Risk analizi, fotoğraf adımından ÖNCE
+/// gelir — koşullu risk_area medyası final doğrulamada sürpriz eksik
+/// oluşturmasın.
+///
+/// Not: eskiden ayrı bir 13. "Raporu Gönder" adımı vardı ama gönder
+/// düğmesi zaten son adımdan (o zaman 11 = Çalışma Modeli Bilgilendirmesi)
+/// doğrudan gönderiyordu — o adıma navigasyonla hiç ulaşılamıyordu. Rapor
+/// durumu/doğrulama özeti artık son adımın içeriğine taşındı.
 enum DiscoveryInspectionStep {
   taskSummary(0, 'Görev Özeti'),
   addressAccess(1, 'Adres / Erişim Kontrolü'),
@@ -13,8 +19,7 @@ enum DiscoveryInspectionStep {
   requiredTrades(8, 'Gerekli Usta Kategorileri'),
   workSequence(9, 'İş Sıralaması / Öncelik Planı'),
   reportSummary(10, 'Rapor Özeti'),
-  executionModelBriefing(11, 'Çalışma Modeli Bilgilendirmesi'),
-  submitReport(12, 'Raporu Gönder');
+  executionModelBriefing(11, 'Çalışma Modeli Bilgilendirmesi ve Gönder');
 
   const DiscoveryInspectionStep(this.stepIndex, this.title);
 
@@ -28,7 +33,7 @@ enum DiscoveryInspectionStep {
     );
   }
 
-  static const totalSteps = 13;
+  static const totalSteps = 12;
 
   static const submitBlockedMessage =
       'Rapor gönderilemedi. Eksik zorunlu alanlar var.';

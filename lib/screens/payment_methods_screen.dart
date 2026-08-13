@@ -50,7 +50,7 @@ class PaymentMethodsScreen extends StatelessWidget {
               icon: const Icon(Icons.add),
               label: const Text("Yeni Kart Ekle"),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF0F172A),
+                foregroundColor: const Color(0xFF2F3E2E),
                 minimumSize: const Size(double.infinity, 50),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
@@ -130,7 +130,7 @@ class PaymentMethodsScreen extends StatelessWidget {
                   );
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0F172A),
+                  backgroundColor: const Color(0xFF2F3E2E),
                   padding: EdgeInsets.symmetric(vertical: 16),
                 ),
                 child: const Text("Kartı Kaydet", style: TextStyle(color: Colors.white)),

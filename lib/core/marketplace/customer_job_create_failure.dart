@@ -157,10 +157,20 @@ class CustomerJobCreateFailure implements Exception {
         return message.trim().isNotEmpty
             ? message.trim()
             : SafeUserError.generalRequestFailure;
+      case 'market_closed':
+      case 'market_location_denied':
+        return message.trim().isNotEmpty
+            ? message.trim()
+            : 'Cleanza henüz bu bölgede hizmet vermiyor.';
+      case 'rate_limit_exceeded':
+        return 'Çok fazla istek gönderildi. Lütfen kısa süre sonra tekrar deneyin.';
     }
 
     if (code == 'unauthenticated') {
       return 'İş talebi oluşturulamadı: Oturum açmanız gerekiyor.';
+    }
+    if (code == 'resource-exhausted') {
+      return 'Çok fazla istek gönderildi. Lütfen kısa süre sonra tekrar deneyin.';
     }
     if (code == 'not-found') {
       return SafeUserError.generalRequestFailure;

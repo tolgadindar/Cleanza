@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/errors/safe_user_error.dart';
 import '../../core/marketplace/provider_favorite_helper.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/auth_provider.dart';
@@ -42,7 +43,11 @@ class ProviderFavoriteButton extends ConsumerWidget {
           }
         } catch (e) {
           if (context.mounted) {
-            showThemedSnackBar(context, 'Favori güncellenemedi: $e', type: FeedbackType.error);
+            showThemedSnackBar(
+              context,
+              'Favori güncellenemedi: ${SafeUserError.messageFor(e)}',
+              type: FeedbackType.error,
+            );
           }
         }
       },

@@ -11,6 +11,7 @@ exports.membershipCanAcceptOffer = membershipCanAcceptOffer;
 exports.membershipCanFinance = membershipCanFinance;
 exports.defaultApprovalPolicy = defaultApprovalPolicy;
 exports.defaultBudgetPolicy = defaultBudgetPolicy;
+exports.defaultSlaPolicy = defaultSlaPolicy;
 exports.actorKeyForRole = actorKeyForRole;
 /**
  * Shared organization membership + permission resolution (Phase 08).
@@ -233,6 +234,18 @@ function defaultBudgetPolicy() {
         perRequestLimit: 100000,
         locationBudgets: {},
         categoryBudgets: {},
+    };
+}
+/**
+ * P1: corporate SLA policy — how long a corporate request may sit unanswered
+ * before it's flagged as an SLA breach for ops to act on. Enforced by the
+ * checkCorporateSlaBreaches scheduled function (corporate_sla_monitor.ts),
+ * not the dead lib/services/sla_service.dart client stub.
+ */
+function defaultSlaPolicy() {
+    return {
+        leadResponseMinutes: 30,
+        providerAcceptTimeoutMinutes: 60,
     };
 }
 function actorKeyForRole(role) {

@@ -27,7 +27,7 @@ void main() {
           email: 'p@test.com',
           userType: 'provider',
           rating: 4.6,
-          totalJobs: 12,
+          reviewCount: 12,
           createdAt: DateTime(2024),
         ),
       );
@@ -36,6 +36,23 @@ void main() {
       expect(rating.reviewCount, 12);
       expect(rating.isNewProvider, isFalse);
       expect(rating.sublabel, isNull);
+    });
+
+    test('completed jobs alone do not count as reviews (regression: '
+        'previously showed totalJobs instead of the real review count)', () {
+      final rating = ProviderRatingResolver.resolve(
+        UserModel(
+          uid: 'p1',
+          email: 'p@test.com',
+          userType: 'provider',
+          rating: 4.6,
+          totalJobs: 50,
+          createdAt: DateTime(2024),
+        ),
+      );
+
+      expect(rating.reviewCount, 0);
+      expect(rating.isNewProvider, isTrue);
     });
 
     test('formats Turkish decimal score', () {

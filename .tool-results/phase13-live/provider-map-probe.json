@@ -1,0 +1,17 @@
+{
+  "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+  "header": "Dashboard Sekme 1 / 11\nMüşteriler Sekme 2 / 11\nUstalar Sekme 3 / 11\nUsta Haritası Sekme 4 / 11\nİşler Sekme 5 / 11\nÖdemeler Sekme 6 / 11\nMuhasebe Sekme 7 / 11\nGider Pusulaları Sekme 8 / 11\nUyuşmazlıklar Sekme 9 / 11\nGüvenlik ve Denetim Sekme 10 / 11\nSistem Sağlığı Sekme 11 / 11\nMüşteriler\nGlobal arama\nAdmin\ntolgaadindaar3535@gmail.com\nEşleşen müşteri yok.\nÇıkış",
+  "inputs": [
+    {
+      "tag": "INPUT",
+      "label": "Müşteri adı, soyadı, telefon veya e-posta ara",
+      "placeholder": ""
+    },
+    {
+      "tag": "TEXTAREA",
+      "label": "",
+      "placeholder": ""
+    }
+  ],
+  "fillError": "locator.fill: Timeout 5000ms exceeded.\nCall log:\n  - waiting for getByRole('textbox', { name: /Sandbox testRunId/i })\n"
+}

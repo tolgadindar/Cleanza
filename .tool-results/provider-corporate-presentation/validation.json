@@ -1,0 +1,34 @@
+{
+  "totalRoles": 6,
+  "totalSlides": 119,
+  "roles": {
+    "standard-provider": {
+      "slides": 22,
+      "nextAdvances": true
+    },
+    "badged-provider": {
+      "slides": 11,
+      "nextAdvances": true
+    },
+    "discovery-operator": {
+      "slides": 24,
+      "nextAdvances": true
+    },
+    "team-leader": {
+      "slides": 22,
+      "nextAdvances": true
+    },
+    "team-member": {
+      "slides": 16,
+      "nextAdvances": true
+    },
+    "corporate-customer": {
+      "slides": 24,
+      "nextAdvances": true
+    }
+  },
+  "nextButton": "PASS",
+  "previousButton": "PASS",
+  "roleSwitcher": "PASS",
+  "presentationUrl": "file:///c:/Cleanza/cleanza_phase2_clean/.tool-results/provider-corporate-presentation/index.html"
+}

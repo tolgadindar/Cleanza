@@ -27,6 +27,7 @@ import '../core/payment/mock_payment_service.dart';
 import '../core/pricing/customer_offer_pricing.dart';
 import '../core/users/public_display_name.dart';
 import '../widgets/customer/customer_appointment_card.dart';
+import '../widgets/customer/customer_job_review_section.dart';
 import '../widgets/customer/customer_job_status_panel.dart';
 import '../widgets/customer/customer_job_timeline.dart';
 import '../widgets/customer/incoming_provider_offer_card.dart';
@@ -36,7 +37,8 @@ import '../utils/feedback_utils.dart';
 import '../core/marketplace/provider_permission_resolver.dart';
 import 'crm/crm_dashboard_data.dart';
 import 'crm/widgets/crm_dashboard_widgets.dart';
-import '../widgets/customer/customer_job_actions_bar.dart';
+import '../widgets/customer/customer_universal_cancel_section.dart';
+import '../widgets/customer/change_order_banner.dart';
 import '../widgets/customer/customer_workplan_approval_section.dart';
 import '../widgets/marketplace/job_status_chip.dart';
 import '../widgets/marketplace/job_workflow_media_gallery.dart';
@@ -109,8 +111,20 @@ class JobDetailScreen extends ConsumerWidget {
         elevation: 0,
         iconTheme: const IconThemeData(color: AppTheme.textCream),
       ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(24.w, 8, 24.w, 16),
+          child: CustomerUniversalCancelSection(
+            job: job,
+            onCancelled: () {
+              ref.invalidate(jobByIdProvider(job.id));
+              ref.invalidate(currentUserModelProvider);
+            },
+          ),
+        ),
+      ),
       body: SingleChildScrollView(
-        padding: EdgeInsets.all(24.w),
+        padding: EdgeInsets.fromLTRB(24.w, 24.w, 24.w, 120.h),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -318,6 +332,7 @@ class JobDetailScreen extends ConsumerWidget {
                 isPaid) ...[
               SizedBox(height: 28.h),
               _buildAssignedProviderSection(context, ref, job.providerId!),
+              ChangeOrderBanner(job: job),
             ],
 
             if (job.discoveryReport != null) ...[
@@ -327,8 +342,6 @@ class JobDetailScreen extends ConsumerWidget {
 
             SizedBox(height: 28.h),
             _buildOffersSection(context, ref, job),
-            SizedBox(height: 24.h),
-            CustomerJobActionsBar(job: job),
           ],
         ),
       ),
@@ -676,6 +689,13 @@ class JobDetailScreen extends ConsumerWidget {
       );
     }
 
+    if (job.paymentStage == PaymentStage.released) {
+      return CustomerJobReviewSection(
+        jobId: job.id,
+        providerId: job.acceptedProviderId ?? job.providerId ?? '',
+      );
+    }
+
     if (job.paymentStage == PaymentStage.dispute) {
       return Container(
         width: double.infinity,
@@ -727,63 +747,6 @@ class JobDetailScreen extends ConsumerWidget {
                   fontWeight: FontWeight.w500,
                 ),
               ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDiscoveryReportSection(JobCard job) {
-    final report = job.discoveryReport;
-    if (report == null) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionTitle('Keşif Raporu'),
-        SizedBox(height: 12.h),
-        Container(
-          width: double.infinity,
-          padding: EdgeInsets.all(16.w),
-          decoration: BoxDecoration(
-            color: AppTheme.surfaceOlive,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (report['summary'] != null)
-                Text(
-                  report['summary'].toString(),
-                  style: TextStyle(
-                    color: AppTheme.textCream.withValues(alpha: 0.9),
-                    height: 1.45,
-                  ),
-                ),
-              if (report['riskNotes'] != null) ...[
-                SizedBox(height: 10.h),
-                Text(
-                  'Risk: ${report['riskNotes']}',
-                  style: TextStyle(
-                    color: AppTheme.textCream.withValues(alpha: 0.8),
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-              if (report['estimatedDuration'] != null) ...[
-                SizedBox(height: 6.h),
-                Text(
-                  'Tahmini süre: ${report['estimatedDuration']}',
-                  style: TextStyle(
-                    color: AppTheme.textCream.withValues(alpha: 0.8),
-                    fontSize: 13,
-                  ),
-                ),
-              ],
             ],
           ),
         ),
@@ -1421,15 +1384,15 @@ class _DiscoveryFixedPaymentSectionState
     );
 
     final pricing = DiscoveryPricing.fromMap(widget.job.discoveryPricing);
-    final tierLabel =
-        pricing?.label ??
-        (widget.job.discoveryTier != null
-            ? (CleanzaDiscoveryPricing
-                      .tiers[widget.job.discoveryTier!]
-                      ?.label ??
-                  'Keşif')
-            : 'Keşif');
-    final customerTotal = pricing?.customerTotal ?? 0;
+    // discoveryPricing is only persisted once an operator accepts the job
+    // (discovery_operator_requests.ts computes it lazily) — before that,
+    // fall back to the same fixed-tier computation so the customer sees
+    // the real amount they'll be charged, not a misleading ₺0.00.
+    final fallbackPricing = CleanzaDiscoveryPricing.compute(
+      widget.job.discoveryTier ?? 'standard',
+    );
+    final tierLabel = pricing?.label ?? fallbackPricing.label;
+    final customerTotal = pricing?.customerTotal ?? fallbackPricing.customerTotal;
 
     return Container(
       width: double.infinity,
@@ -1992,7 +1955,10 @@ class _CrmAdminOfferRow extends ConsumerWidget {
     final pricingSnapshot =
         offer['pricingSnapshot'] as Map<String, dynamic>? ?? pricing;
     final providerAmount = (offer['providerAmount'] as num?)?.toDouble();
-    final customerTotal = (offer['customerTotal'] as num?)?.toDouble();
+    // customerTotal is intentionally not stored on the shared/public offer
+    // doc (other bidding providers must not see it — spec §6.3); recompute
+    // it here the same way the customer's own screen does.
+    final customerTotal = CustomerOfferPricing.fromOfferMap(offer).customerTotal;
     final status = offer['status'] as String? ?? 'pending';
     final createdAt = _parseOfferDate(offer['createdAt']);
     final updatedAt = _parseOfferDate(offer['updatedAt']);
@@ -2057,7 +2023,7 @@ class _CrmAdminOfferRow extends ConsumerWidget {
                 style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
               ),
               Text(
-                'Müşteri toplam: ${customerTotal?.toStringAsFixed(2) ?? '—'} ₺',
+                'Müşteri toplam: ${customerTotal.toStringAsFixed(2)} ₺',
                 style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
               ),
               if (pricingSnapshot != null && pricingSnapshot.isNotEmpty)

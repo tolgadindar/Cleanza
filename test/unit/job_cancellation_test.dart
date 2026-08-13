@@ -25,35 +25,36 @@ JobCard _job({
 void main() {
   group('JobCancellation', () {
     test('customer can cancel waiting emergency job', () {
-      expect(JobCancellation.canCustomerCancel(_job()), isTrue);
+      final job = _job();
+      expect(
+        JobCancellation.canCustomerCancel(job, actorUid: job.customerId),
+        isTrue,
+      );
     });
 
     test('customer can cancel waiting normal job', () {
+      final job = _job(
+        title: 'Elektrik arızası',
+        status: JobLifecycleStatus.waitingOffers,
+      );
       expect(
-        JobCancellation.canCustomerCancel(
-          _job(
-            title: 'Elektrik arızası',
-            status: JobLifecycleStatus.waitingOffers,
-          ),
-        ),
+        JobCancellation.canCustomerCancel(job, actorUid: job.customerId),
         isTrue,
       );
     });
 
     test('customer can cancel offer accepted before provider departure', () {
+      final job = _job(status: JobLifecycleStatus.offerAccepted);
       expect(
-        JobCancellation.canCustomerCancel(
-          _job(status: JobLifecycleStatus.offerAccepted),
-        ),
+        JobCancellation.canCustomerCancel(job, actorUid: job.customerId),
         isTrue,
       );
     });
 
     test('customer cannot cancel after provider is on the way', () {
+      final job = _job(status: JobLifecycleStatus.providerOnTheWay);
       expect(
-        JobCancellation.canCustomerCancel(
-          _job(status: JobLifecycleStatus.providerOnTheWay),
-        ),
+        JobCancellation.canCustomerCancel(job, actorUid: job.customerId),
         isFalse,
       );
     });

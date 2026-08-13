@@ -148,6 +148,7 @@ export const submitPestApplicationReport = onCall(
     visitId,
     providerId: uid,
     organizationId: job.organizationId ?? null,
+    categoryId: String(job.category ?? job.serviceId ?? ''),
     targetPest,
     applicationArea,
     productDetails,
@@ -307,6 +308,7 @@ export const submitMaintenanceVisitReport = onCall(
     providerId: uid,
     organizationId: job.organizationId ?? null,
     serviceLocationId: job.serviceLocationId ?? null,
+    categoryId: String(job.category ?? job.serviceId ?? ''),
     kind,
     maintenanceDomain:
       kind === 'authorized_periodic_inspection'

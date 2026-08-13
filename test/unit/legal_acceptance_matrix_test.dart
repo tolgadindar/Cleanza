@@ -30,17 +30,7 @@ void main() {
     });
 
     test('new Step 3 types exist in catalog as approved_for_test', () {
-      const needed = [
-        LegalDocumentType.termsOfUse,
-        LegalDocumentType.serviceRequestSummary,
-        LegalDocumentType.offerRecord,
-        LegalDocumentType.acceptedOfferRecord,
-        LegalDocumentType.paymentTerms,
-        LegalDocumentType.workOrder,
-        LegalDocumentType.corporateCustomerAgreement,
-        LegalDocumentType.pestProviderAgreement,
-        LegalDocumentType.periodicMaintenancePlan,
-      ];
+      const needed = [LegalDocumentType.termsOfUse];
       for (final type in needed) {
         final t = LegalTemplateCatalog.byDocumentType(type);
         expect(t, isNotNull, reason: 'missing catalog template for $type');
@@ -49,6 +39,68 @@ void main() {
         expect(t.allowsUse(isTestData: false), isFalse);
       }
     });
+
+    test(
+      'lawyer-approved real content templates are approved_for_production',
+      () {
+        const promoted = [
+          LegalDocumentType.customerFrameworkAgreement,
+          LegalDocumentType.providerFrameworkAgreement,
+          LegalDocumentType.discoveryOperatorFrameworkAgreement,
+          LegalDocumentType.teamOwnerFrameworkAgreement,
+          LegalDocumentType.teamMemberFrameworkAgreement,
+          LegalDocumentType.corporateCustomerAgreement,
+          LegalDocumentType.corporateAuthorizedUserAgreement,
+          LegalDocumentType.discoveryServiceAgreement,
+          LegalDocumentType.directServiceAgreement,
+          LegalDocumentType.offerRecord,
+          LegalDocumentType.workOrder,
+          LegalDocumentType.changeOrder,
+          LegalDocumentType.otpAcceptanceRecord,
+          LegalDocumentType.finalDeliveryRecord,
+          LegalDocumentType.distanceServicePreInformationForm,
+          LegalDocumentType.correctionRequest,
+          LegalDocumentType.warrantyRecord,
+          LegalDocumentType.cancellationSettlementRecord,
+          LegalDocumentType.incidentReport,
+          LegalDocumentType.platformMembershipAgreement,
+          LegalDocumentType.trustAndSafetyPolicy,
+          LegalDocumentType.complaintAndAppealPolicy,
+          LegalDocumentType.kvkkInformationNotice,
+          LegalDocumentType.serviceRequestSummary,
+          LegalDocumentType.acceptedOfferRecord,
+          LegalDocumentType.paymentTerms,
+          LegalDocumentType.teamOfferRecord,
+          LegalDocumentType.workPackageServiceAgreement,
+          LegalDocumentType.teamProjectAgreement,
+          LegalDocumentType.confirmedRosterAcceptance,
+          LegalDocumentType.corporateApprovalRecord,
+          LegalDocumentType.corporateRecurringPlan,
+          LegalDocumentType.pestProviderAgreement,
+          LegalDocumentType.pestCustomerSafetyNotice,
+          LegalDocumentType.pestApplicationReport,
+          LegalDocumentType.periodicMaintenancePlan,
+          LegalDocumentType.periodicVisitReport,
+        ];
+        for (final type in promoted) {
+          final t = LegalTemplateCatalog.byDocumentType(type);
+          expect(t, isNotNull, reason: 'missing catalog template for $type');
+          expect(
+            t!.legalReviewStatus,
+            LegalReviewStatus.approvedForProduction,
+            reason: type,
+          );
+          expect(t.isTestTemplate, isFalse, reason: type);
+          expect(t.allowsUse(isTestData: true), isTrue, reason: type);
+          expect(t.allowsUse(isTestData: false), isTrue, reason: type);
+          expect(
+            t.contentTemplate.contains(LegalTemplateCatalog.attorneyReviewBanner),
+            isFalse,
+            reason: '$type must not carry the unreviewed-draft banner',
+          );
+        }
+      },
+    );
   });
 
   group('role and scope mapping', () {

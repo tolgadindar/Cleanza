@@ -50,7 +50,9 @@ class DiscoveryFieldEditor extends StatelessWidget {
               ),
               _badge(
                 field.requiredLabel,
-                field.required ? AppTheme.accentMustard : AppTheme.secondaryGrey,
+                field.required
+                    ? AppTheme.accentMustard
+                    : AppTheme.secondaryGrey,
               ),
             ],
           ),
@@ -87,7 +89,11 @@ class DiscoveryFieldEditor extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -123,13 +129,14 @@ class DiscoveryFieldEditor extends StatelessWidget {
         );
       case DiscoveryFieldType.singleSelect:
         final current = value?.toString();
-        final selected = (current != null &&
+        final selected =
+            (current != null &&
                 current.isNotEmpty &&
                 field.options.contains(current))
             ? current
             : null;
         return DropdownButtonFormField<String>(
-          key: ValueKey('select_${field.id}_$selected'),
+          key: ValueKey('select_${field.id}'),
           initialValue: selected,
           dropdownColor: AppTheme.surfaceOlive,
           style: const TextStyle(color: AppTheme.textCream),
@@ -163,7 +170,10 @@ class DiscoveryFieldEditor extends StatelessWidget {
                 onChanged(next.toList());
               },
               selectedColor: AppTheme.accentMustard.withValues(alpha: 0.35),
-              labelStyle: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+              labelStyle: const TextStyle(
+                color: AppTheme.textCream,
+                fontSize: 12,
+              ),
             );
           }).toList(),
         );

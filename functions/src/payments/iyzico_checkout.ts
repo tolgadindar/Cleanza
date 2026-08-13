@@ -1,20 +1,81 @@
 import * as admin from 'firebase-admin';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { assertLegalRequirements, LegalProtectedAction } from '../legal/legal_acceptance_assert';
+import { assertLegalReleaseProductionReady } from '../legal/legal_release';
 import { calculateCleanzaPricing, readProviderAmountFromOffer } from '../pricing/cleanza_pricing';
 import { readFinanceConfig } from '../pricing/finance_config';
-import { assertIyzicoConfigured, IYZICO_API_KEY, IYZICO_SECRET_KEY, readIyzicoConfig } from './iyzico_config';
+import { assertIyzicoConfigured, assertIyzicoEnvironmentForRecord, IYZICO_API_KEY, IYZICO_SECRET_KEY, readIyzicoConfig } from './iyzico_config';
 import { createIyzicoClient, initializeCheckoutForm } from './iyzico_client';
 import { assertMoneyEquation, isStrictIsolatedTest, minorToMoney, moneyToMinor } from './phase12_domain';
 import { resolveClientIp } from './payment_helpers';
-import { assertPrivateFinanceIsolation, isApprovedFinanceProfile } from './provider_finance_private';
+import { assertLiveFinanceOwnership, assertPrivateFinanceIsolation, isApprovedFinanceProfile } from './provider_finance_private';
 import { assertMarketLocationAllowed } from '../admin/market_location_management';
+import { membershipCanFinance, resolveOrgMembership } from '../marketplace/organization_membership';
+import { assertCumulativeBudget } from '../marketplace/corporate_recurring_system';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const Iyzipay = require('iyzipay');
 
-type CheckoutRequest = { jobId?: string; offerId?: string; purpose?: string };
+type CheckoutRequest = {
+  jobId?: string;
+  offerId?: string;
+  purpose?: string;
+  actorKey?: string;
+  actingRole?: string;
+};
 const db = () => admin.firestore();
+
+/**
+ * P1: corporate jobs are approved against job.estimatedAmount, but the real
+ * spend is only known once an offer is actually paid — re-validate the FINAL
+ * amount against budget policy here, before initiating checkout (payment
+ * can't safely be "un-captured" after the fact). Mirrors the same guard in
+ * corporate_payment.ts's markCorporateMockPayment.
+ */
+async function assertCorporateCheckoutBudgetOk(params: {
+  jobId: string;
+  job: Record<string, unknown>;
+  finalAmount: number;
+}): Promise<void> {
+  const { jobId, job, finalAmount } = params;
+  const budgetPolicy = (job.budgetPolicy || {}) as Record<string, unknown>;
+  const perRequestLimit =
+    typeof budgetPolicy.perRequestLimit === 'number' ? budgetPolicy.perRequestLimit : null;
+  const reservationId = `bres_${jobId}`;
+  const jobRef = db().collection('jobs').doc(jobId);
+  if (perRequestLimit != null && finalAmount > perRequestLimit) {
+    await jobRef.update({
+      budgetBlocked: true,
+      budgetBlockReason: 'per_request_limit_checkout',
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    throw new HttpsError(
+      'failed-precondition',
+      'Bütçe aşımı: kabul edilen teklif tutarı limiti aşıyor',
+      { code: 'PER_REQUEST_BUDGET_EXCEEDED' },
+    );
+  }
+  try {
+    await assertCumulativeBudget({
+      organizationId: String(job.organizationId ?? ''),
+      serviceLocationId: String(job.serviceLocationId ?? ''),
+      categoryId: String(job.category ?? job.serviceId ?? ''),
+      amount: finalAmount,
+      budgetPolicy,
+      excludeReservationId: reservationId,
+    });
+  } catch (error) {
+    await jobRef.update({
+      budgetBlocked: true,
+      budgetBlockReason:
+        error instanceof HttpsError
+          ? String((error.details as { code?: string })?.code ?? 'cumulative_limit_checkout')
+          : 'cumulative_limit_checkout',
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    throw error;
+  }
+}
 
 function required(data: Record<string, unknown>, key: string, message: string): string {
   const value = String(data[key] ?? '').trim();
@@ -44,7 +105,25 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
   const job = jobSnap.data() ?? {};
   const offer = offerSnap.data() ?? {};
   const user = userSnap.data() ?? {};
-  if (String(job.customerId ?? job.userId ?? '') !== uid) throw new HttpsError('permission-denied', 'Bu ödeme için yetkiniz yok.');
+  const organizationId = String(job.organizationId ?? '').trim();
+  if (organizationId) {
+    // Corporate job — any finance-authorized org member may pay, not just the requester.
+    const membership = await resolveOrgMembership(uid, organizationId, {
+      actorKey: String(request.data?.actorKey ?? '').trim() || undefined,
+      actingRole: String(request.data?.actingRole ?? '').trim() || undefined,
+    });
+    if (!membershipCanFinance(membership)) {
+      throw new HttpsError('permission-denied', 'Finans yetkisi olmadan ödeme başlatılamaz.');
+    }
+    if (String(job.approvalStatus ?? '') !== 'approved') {
+      throw new HttpsError('failed-precondition', 'Onaylanmamış talep için ödeme başlatılamaz.');
+    }
+    if (job.budgetBlocked === true) {
+      throw new HttpsError('failed-precondition', 'Bütçe aşımı nedeniyle ödeme engellendi.');
+    }
+  } else if (String(job.customerId ?? job.userId ?? '') !== uid) {
+    throw new HttpsError('permission-denied', 'Bu ödeme için yetkiniz yok.');
+  }
   if (String(offer.jobId ?? '') !== jobId) throw new HttpsError('failed-precondition', 'Teklif iş ilişkisi doğrulanamadı.');
   const providerId = String(offer.providerId ?? '').trim();
   if (!providerId) throw new HttpsError('failed-precondition', 'Usta ilişkisi doğrulanamadı.');
@@ -61,21 +140,32 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
   }
   await assertLegalRequirements({
     uid,
-    actionKey: LegalProtectedAction.customerPaymentInitiate,
+    actionKey: organizationId ? LegalProtectedAction.corporatePayment : LegalProtectedAction.customerPaymentInitiate,
     isTestData: job.isTestData === true,
     testRunId,
-    scope: { jobId, offerId },
+    scope: organizationId ? { organizationId, jobId, offerId } : { jobId, offerId },
   });
+  assertLegalReleaseProductionReady(job.isTestData === true);
 
   const providerFinance = await db().collection('providerFinancePrivate').doc(providerId).get();
   const subMerchantKey = String(providerFinance.data()?.subMerchantKey ?? '').trim();
   if (!providerFinance.exists || !subMerchantKey) {
     throw new HttpsError('failed-precondition', 'Ustanın iyzico ödeme hesabı hazır değil.');
   }
-  assertPrivateFinanceIsolation(providerFinance.data() ?? {}, providerId, testRunId);
+  if (job.isTestData === true) {
+    assertPrivateFinanceIsolation(providerFinance.data() ?? {}, providerId, testRunId);
+  } else {
+    assertLiveFinanceOwnership(providerFinance.data() ?? {}, providerId);
+  }
   if (!isApprovedFinanceProfile(providerFinance.data() ?? {})) {
     throw new HttpsError('failed-precondition', 'Ustanın vergi ve ödeme profili henüz onaylanmadı.');
   }
+  const config = readIyzicoConfig();
+  assertIyzicoConfigured(config);
+  const paymentEnvironment = assertIyzicoEnvironmentForRecord(
+    config,
+    job.isTestData === true,
+  );
 
   const serviceCity = String(job.city ?? '').trim();
   const serviceDistrict = String(job.district ?? '').trim();
@@ -94,6 +184,10 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
   const grossMinor = moneyToMinor(pricing.customerTotal);
   const platformMinor = grossMinor - providerMinor;
   assertMoneyEquation(grossMinor, platformMinor, providerMinor);
+
+  if (organizationId) {
+    await assertCorporateCheckoutBudgetOk({ jobId, job, finalAmount: pricing.customerTotal });
+  }
 
   const paymentId = `iyz_${jobId}_${offerId}`;
   const paymentRef = db().collection('payments').doc(paymentId);
@@ -124,6 +218,7 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
       providerId,
       jobId,
       offerId,
+      organizationId: organizationId || null,
       state: 'initialization_pending',
       initializationLeaseUntil: leaseUntil,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -142,8 +237,6 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
   const address = required(user, 'verifiedAddress', 'Ödeme için doğrulanmış fatura adresi gereklidir.');
   const city = required(user, 'city', 'Ödeme için şehir bilgisi gereklidir.');
 
-  const config = readIyzicoConfig();
-  assertIyzicoConfigured(config);
   const now = admin.firestore.FieldValue.serverTimestamp();
   const conversationId = `conv_${paymentId}`;
   const basketId = `basket_${paymentId}`;
@@ -153,12 +246,13 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
     providerId,
     jobId,
     offerId,
+    organizationId: organizationId || null,
     grossMinor,
     platformCommissionMinor: platformMinor,
     providerAmountMinor: providerMinor,
     currency: 'TRY',
     provider: 'iyzico',
-    environment: 'sandbox',
+    environment: paymentEnvironment,
     state: 'initialization_pending',
     testRunId: testRunId || null,
     isTestData: job.isTestData === true,
@@ -187,7 +281,7 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
   const checkoutExpiresAt = admin.firestore.Timestamp.fromMillis(Date.now() + Number(result.tokenExpireTime ?? 1800) * 1000);
   await privateRef.set({ paymentIntentId: paymentId, iyzicoToken: result.token, paymentPageUrl: result.paymentPageUrl, checkoutExpiresAt, conversationId, basketId, createdAt: now, updatedAt: now });
   await paymentRef.update({ state: 'awaiting_customer_payment', checkoutExpiresAt, updatedAt: now });
-  await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: 'payment_initialized', correlationId: conversationId, environment: 'sandbox', isTestData: job.isTestData === true, testRunId: testRunId || null, createdAt: now });
+  await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: 'payment_initialized', correlationId: conversationId, environment: paymentEnvironment, isTestData: job.isTestData === true, testRunId: testRunId || null, createdAt: now });
   return { paymentIntentId: paymentId, paymentPageUrl: result.paymentPageUrl, expiresAt: checkoutExpiresAt, state: 'awaiting_customer_payment', idempotent: false };
 }
 

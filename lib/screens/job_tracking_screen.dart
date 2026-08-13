@@ -17,7 +17,7 @@ class JobTrackingScreen extends ConsumerStatefulWidget {
 }
 
 class _JobTrackingScreenState extends ConsumerState<JobTrackingScreen> {
-  static const Color kNavyBlue = Color(0xFF0F172A);
+  static const Color kNavyBlue = Color(0xFF2F3E2E);
   GoogleMapController? _mapController;
 
   String _timeAgo(DateTime time) => TurkishRelativeTime.format(time);

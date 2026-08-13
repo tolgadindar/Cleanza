@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/crm/crm_query_diagnostics.dart';
 import '../../../core/theme/app_theme.dart';
 
 class CrmSectionCard extends StatelessWidget {
@@ -220,7 +221,11 @@ class CrmQueryErrorCard extends StatelessWidget {
   final VoidCallback? onRetry;
 
   String get _message {
-    return 'Veriler yüklenemedi. Tekrar deneyin.';
+    return CrmQueryDiagnostics.fromError(error, queryName: queryName).message;
+  }
+
+  String get _title {
+    return CrmQueryDiagnostics.fromError(error, queryName: queryName).title;
   }
 
   @override
@@ -237,7 +242,7 @@ class CrmQueryErrorCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            queryName,
+            _title,
             style: TextStyle(
               color: Colors.red.shade100,
               fontWeight: FontWeight.w700,

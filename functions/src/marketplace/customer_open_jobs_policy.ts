@@ -4,6 +4,9 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 
+import { maxOpenJobsForUser } from '../test_accounts/approved_sandbox_test_policy';
+
+/** Default caps when no user context is available (production). */
 export const MAX_OPEN_CUSTOMER_JOBS_SANDBOX = 10;
 export const MAX_OPEN_CUSTOMER_JOBS_LIVE = 10;
 
@@ -12,12 +15,18 @@ export const CUSTOMER_JOB_TERMINAL_STATUSES = new Set([
   'completed',
   'cancelled',
   'canceled',
+  'customer_cancelled',
+  'discovery_cancelled',
+  'project_completed',
+  'provider_cancelled',
+  'rejected',
   'closed',
   'refunded',
   'dispute_resolved',
   'job_closed',
   'finalized',
   'archived',
+  'expired',
 ]);
 
 export function maxOpenCustomerJobs(environment: 'sandbox' | 'live'): number {
@@ -42,9 +51,11 @@ export async function countOpenCustomerJobs(customerId: string): Promise<number>
 export async function assertCustomerOpenJobLimit(
   customerId: string,
   environment: 'sandbox' | 'live',
+  user?: Record<string, unknown>,
 ): Promise<{ openCount: number; maxAllowed: number }> {
   const openCount = await countOpenCustomerJobs(customerId);
-  const maxAllowed = maxOpenCustomerJobs(environment);
+  const maxAllowed =
+    user != null ? maxOpenJobsForUser(user) : maxOpenCustomerJobs(environment);
   if (openCount >= maxAllowed) {
     throw new HttpsError(
       'resource-exhausted',

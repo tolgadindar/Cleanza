@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/jobs/job_display_formatter.dart';
 import '../../core/marketplace/offer_count_label.dart';
@@ -6,12 +7,14 @@ import '../../core/jobs/job_media_display_item.dart';
 import '../../core/jobs/job_media_resolver.dart';
 import '../../core/marketplace/job_kind.dart';
 import '../../core/theme/app_theme.dart';
+import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/job_card.dart';
+import '../../services/discovery_flow_service.dart';
 import '../../utils/string_utils.dart';
 import 'job_media_thumbnail.dart';
 
 /// Provider job list row with fixed layout constraints (web-safe, no ScreenUtil width scaling).
-class JobListingCard extends StatelessWidget {
+class JobListingCard extends ConsumerWidget {
   const JobListingCard({
     super.key,
     required this.job,
@@ -34,10 +37,22 @@ class JobListingCard extends StatelessWidget {
   static const double compactBreakpoint = 700;
 
   static const Color _surface = AppTheme.surfaceOlive;
-  static const Color _border = Color(0xFF555C4A);
+  static const Color _border = Color(0x66FFFFFF);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final viewer = viewerUid;
+    final hasPendingOffer = viewer == null
+        ? false
+        : ref
+                  .watch(
+                    providerPendingOfferProvider(
+                      ProviderJobOfferKey(jobId: job.id, providerId: viewer),
+                    ),
+                  )
+                  .value !=
+              null;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxWidth = constraints.maxWidth.isFinite
@@ -63,7 +78,9 @@ class JobListingCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: _border.withValues(alpha: 0.55)),
                   ),
-                  child: isCompact ? _buildCompactLayout() : _buildDesktopLayout(),
+                  child: isCompact
+                      ? _buildCompactLayout(hasPendingOffer)
+                      : _buildDesktopLayout(hasPendingOffer),
                 ),
               ),
             ),
@@ -73,7 +90,7 @@ class JobListingCard extends StatelessWidget {
     );
   }
 
-  Widget _buildDesktopLayout() {
+  Widget _buildDesktopLayout(bool hasPendingOffer) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -87,13 +104,13 @@ class JobListingCard extends StatelessWidget {
         const SizedBox(width: 16),
         SizedBox(
           width: actionColumnWidth,
-          child: _buildActionColumn(),
+          child: _buildActionColumn(hasPendingOffer: hasPendingOffer),
         ),
       ],
     );
   }
 
-  Widget _buildCompactLayout() {
+  Widget _buildCompactLayout(bool hasPendingOffer) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -105,7 +122,7 @@ class JobListingCard extends StatelessWidget {
         const SizedBox(height: 12),
         _buildInfoColumn(showInlineActions: false),
         const SizedBox(height: 12),
-        _buildActionColumn(fullWidth: true),
+        _buildActionColumn(fullWidth: true, hasPendingOffer: hasPendingOffer),
       ],
     );
   }
@@ -181,7 +198,19 @@ class JobListingCard extends StatelessWidget {
     );
   }
 
-  Widget _buildActionColumn({bool fullWidth = false}) {
+  Widget _buildActionColumn({
+    bool fullWidth = false,
+    required bool hasPendingOffer,
+  }) {
+    // Discovery-only jobs never take priced offers (see
+    // provider_job_detail_screen.dart's isDiscoveryOperatorTask panel) — the
+    // discovery operator sends an acceptance request instead, so this button
+    // must not read "Teklif Ver"/"Teklifi Güncelle" for them.
+    final isDiscoveryJob = DiscoveryFlowService.isDiscoveryJob(job);
+    final buttonLabel = isDiscoveryJob
+        ? 'Kabul İsteği Gönder'
+        : (hasPendingOffer ? 'Teklifi Güncelle' : 'Teklif Ver');
+    final buttonHighlighted = !isDiscoveryJob && hasPendingOffer;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -191,19 +220,28 @@ class JobListingCard extends StatelessWidget {
           child: ElevatedButton(
             onPressed: onOfferTap,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.accentMustard,
-              foregroundColor: AppTheme.primaryOlive,
+              backgroundColor: buttonHighlighted
+                  ? AppTheme.surfaceOlive
+                  : AppTheme.accentMustard,
+              foregroundColor: buttonHighlighted
+                  ? AppTheme.accentMustard
+                  : AppTheme.primaryOlive,
               elevation: 0,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               minimumSize: const Size(0, 44),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: buttonHighlighted
+                    ? const BorderSide(color: AppTheme.accentMustard)
+                    : BorderSide.none,
+              ),
             ),
-            child: const Text(
-              'Teklif Ver',
+            child: Text(
+              buttonLabel,
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
             ),
           ),
         ),
@@ -366,7 +404,7 @@ class _JobListThumbnail extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppTheme.primaryOlive.withValues(alpha: 0.65),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFF555C4A).withValues(alpha: 0.5)),
+          border: Border.all(color: const Color(0x66FFFFFF).withValues(alpha: 0.5)),
         ),
         child: child,
       ),

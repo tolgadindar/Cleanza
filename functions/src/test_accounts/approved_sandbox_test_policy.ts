@@ -1,0 +1,85 @@
+/**
+ * Server-authoritative markers for approved sandbox / Super Test accounts.
+ * Never trust client-supplied flags without matching users/{uid} document fields.
+ */
+export const APPROVED_SANDBOX_CREATED_FOR = new Set([
+  'cleanza_simple_test',
+  'cleanza_super_test',
+]);
+
+/** Production limits — unchanged for non-approved accounts. */
+export const PRODUCTION_CREATE_JOB_RATE_LIMIT = {
+  maxAttempts: 10,
+  windowSeconds: 3600,
+} as const;
+
+export const PRODUCTION_MAX_OPEN_CUSTOMER_JOBS = 10;
+
+/** Elevated limits for approved sandbox test accounts only. */
+export const SANDBOX_CREATE_JOB_RATE_LIMIT = {
+  maxAttempts: 100,
+  windowSeconds: 3600,
+} as const;
+
+export const SANDBOX_MAX_OPEN_CUSTOMER_JOBS = 100;
+
+export type ApprovedSandboxUser = {
+  uid: string;
+  isApproved: boolean;
+  createdFor: string | null;
+  testRunId: string | null;
+};
+
+function hasText(value: unknown): boolean {
+  return String(value ?? '').trim().length > 0;
+}
+
+/**
+ * Approved when users/{uid} carries server-side test markers:
+ * - isTestAccount + isTestData
+ * - createdFor in allowlist OR active Super Test run id
+ */
+export function resolveApprovedSandboxUser(
+  uid: string,
+  user: Record<string, unknown>,
+): ApprovedSandboxUser {
+  const createdFor = hasText(user.createdFor) ? String(user.createdFor).trim() : null;
+  const testRunId = hasText(user.testRunId)
+    ? String(user.testRunId).trim()
+    : hasText(user.activeSuperTestRunId)
+      ? String(user.activeSuperTestRunId).trim()
+      : null;
+
+  const hasApprovedCreatedFor =
+    createdFor != null && APPROVED_SANDBOX_CREATED_FOR.has(createdFor);
+  const isSuperTestWithRun =
+    user.isTestAccount === true &&
+    user.isSuperTestAccount === true &&
+    hasText(user.activeSuperTestRunId);
+
+  const isApproved =
+    user.isTestAccount === true &&
+    user.isTestData === true &&
+    (hasApprovedCreatedFor || isSuperTestWithRun);
+
+  return {
+    uid,
+    isApproved,
+    createdFor,
+    testRunId,
+  };
+}
+
+export function createJobRateLimitForUser(user: Record<string, unknown>) {
+  const approved = resolveApprovedSandboxUser('', user);
+  return approved.isApproved
+    ? { ...SANDBOX_CREATE_JOB_RATE_LIMIT }
+    : { ...PRODUCTION_CREATE_JOB_RATE_LIMIT };
+}
+
+export function maxOpenJobsForUser(user: Record<string, unknown>): number {
+  const approved = resolveApprovedSandboxUser('', user);
+  return approved.isApproved
+    ? SANDBOX_MAX_OPEN_CUSTOMER_JOBS
+    : PRODUCTION_MAX_OPEN_CUSTOMER_JOBS;
+}

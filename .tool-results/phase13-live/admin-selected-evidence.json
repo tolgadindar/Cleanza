@@ -1,0 +1,19 @@
+{
+  "capturedAt": "2026-07-22T19:52:57.121Z",
+  "probes": [
+    {
+      "port": "64579",
+      "url": "http://localhost:5000/#/crm/dashboard",
+      "body": "Dashboard\ntolgaadindaar3535@gmail.com\nGlobal arama\nAdmin\nÇıkış\nSANDBOX / TEST VERİLERİ\nSandbox\nCanlı\n0 Aktif müşteriler\n50 Onaylı ustalar\n0 Bekleyen ustalar\n0 Askıdaki ustalar\n0 Aktif işler\n0 Düzeltme bekleyen\n0 Emanette ödeme\n0 Ödeme hataları\n0 Muhasebe kuyruğu\n0 Gider pusulası kuyruğu\n0 Açık uyuşmazlıklar\n0 Güvenlik uyarıları",
+      "sem": "Dashboardtolgaadindaar3535@gmail.comGlobal aramaAdminÇıkışSANDBOX / TEST VERİLERİSandboxCanlı0\nAktif müşteriler50\nOnaylı ustalar0\nBekleyen ustalar0\nAskıdaki ustalar0\nAktif işler0\nDüzeltme bekleyen0\nEmanette ödeme0\nÖdeme hataları0\nMuhasebe kuyruğu0\nGider pusulası kuyruğu0\nAçık uyuşmazlıklar0\nGüvenlik uyarıları Dashboardtolgaadindaar3535@gmail.comGlobal aramaAdminÇıkışSANDBOX / TEST VERİLERİSandboxCanlı0\nAktif müşteriler50\nOnaylı ustalar0\nBekleyen ustalar0\nAskıdaki ustalar0\nAktif işler0\nDüzeltme bekleyen0\nEmanette ödeme0\nÖdeme hataları0\nMuhasebe kuyruğu0\nGider pusulası kuyruğu0\nAçık uyuşmazlıklar0\nGüvenlik uyarıları Dashboardtolgaadindaar3535@gmail.comGlobal aramaAdminÇıkışSANDBOX / TEST VERİLERİSandboxCanlı0\nAktif müşteriler50\nOnaylı ustalar0\nBekleyen ustalar0\nAskıdaki ustalar0\nAktif işler0\nDüzeltme bekleyen0\nEmanette ödeme0\nÖdeme hataları0\nMuhasebe kuyruğu0\nGider pusulası kuyruğu0\nAçık uyuşmazlıklar0\nGüvenlik uyarıları Dashboardtolgaadindaar3535@gmail.comGlobal aramaAdminÇıkışSANDBOX / TEST VERİLERİSandboxCanlı0\nAktif müşteriler50\nOnaylı ustalar0\nBekleyen ustalar0\nAskıdaki ustalar0\nAktif işler0\nDüzeltme bekleyen0\nEmanette ödeme0\nÖdeme hataları0\nMuhasebe kuyruğu0\nGider pusulası kuyruğu0\nAçık uyuşmazlıklar0\nGüvenlik uyarıları  Dashboard tolgaadindaar3535@gmail.com Global arama Admin Çıkış SANDBOX / TEST VERİLERİ Sandbox Canlı 0\nAktif müşteriler50\nOnaylı ustalar0\nBekleyen ustalar0\nAskıdaki ustalar0\nAktif işler0\nDüzeltme bekleyen0\nEmanette ödeme0\nÖdeme hataları0\nMuhasebe kuyruğu0\nGider pusulası kuyruğu0\nAçık uyuşmazlıklar0\nGüvenlik uyarıları 0\nAktif müşteriler50\nOnaylı ustalar0\nBekleyen ustalar0\nAskıdaki ustalar0\nAktif işler0\nDüzeltme bekleyen0\nEmanette ödeme0\nÖdeme hataları0\nMuhasebe kuyruğu0\nGider pusulası kuyruğu0\nAçık uyuşmazlıklar0\nGüvenlik uyarıları 0\nAktif müşteriler 50\nOnaylı ustalar 0\nBekleyen ustalar 0\nAskıdaki ustalar 0\nAktif işler 0\nDüzeltme bekleyen 0\nEmanette ödeme 0\nÖdeme hataları 0\nMuhasebe kuyruğu 0\nGider pusulası kuyruğu 0\nAçık uyuşmazlıklar 0\nGüvenlik uyarıları",
+      "pages": [
+        "http://localhost:5000/#/crm/dashboard"
+      ]
+    }
+  ],
+  "adminUidSeen": false,
+  "staleUidSeen": false,
+  "crmNavigation": true,
+  "permissionError": false,
+  "screenshot": "C:\\Cleanza\\cleanza_phase2_clean\\.tool-results\\phase13-live\\phase13-after-admin-selected.png"
+}

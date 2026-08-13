@@ -308,10 +308,13 @@ class DiscoveryRequirementService {
         'plumbing_and_electrical' => 'Birden fazla usta kategorisi gerekiyor.',
         'sequential_work' ||
         'multiple_dependent_tasks' => 'İşler belirli sırayla yapılmalı.',
-        DiscoveryFlowConstants.reasonDemolition ||
-        'debris_removal' ||
-        DiscoveryFlowConstants.reasonMeasurementRequired ||
-        'area_above_threshold' => 'Kırma/söküm ve ölçüm gerekiyor.',
+        DiscoveryFlowConstants.reasonDemolition =>
+          'Kırma/söküm işi gerekiyor.',
+        'debris_removal' => 'Moloz çıkışı ve tahliyesi gerekiyor.',
+        DiscoveryFlowConstants.reasonMeasurementRequired =>
+          'Yerinde ölçüm gerekiyor.',
+        'area_above_threshold' =>
+          'Alan büyüklüğü nedeniyle yerinde değerlendirme gerekiyor.',
         'waterproofing_required' ||
         'exterior_high_altitude' ||
         'scaffolding_required' ||

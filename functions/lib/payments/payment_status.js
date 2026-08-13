@@ -47,7 +47,7 @@ function view(id, payment) {
         status: payment.state ?? 'awaiting_customer_payment',
         currency: payment.currency ?? 'TRY',
         grossMinor: payment.grossMinor,
-        environment: payment.environment ?? 'sandbox',
+        environment: payment.environment ?? null,
         checkoutExpiresAt: payment.checkoutExpiresAt ?? null,
         paidAt: payment.verifiedAt ?? null,
     };

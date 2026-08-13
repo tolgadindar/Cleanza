@@ -1,0 +1,19 @@
+{
+  "networkEvents": [
+    {
+      "endpoint": "exchangeDebugToken",
+      "status": 200,
+      "safeBody": "{\n  \"ttl\": \"3600s\",\n  \"token\": \"[JWT]\"\n}\n",
+      "projectRef": "cleanza-d4662"
+    }
+  ],
+  "browserFetch": {
+    "hasGlobal": true,
+    "globalType": "string",
+    "hasLs": true,
+    "browserExchangeStatus": 403,
+    "browserExchangeError": "{\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"App attestation failed.\",\n    \"status\": \"PERMISSION_DENIED\"\n  }\n}\n",
+    "endpoint": "exchangeDebugToken"
+  },
+  "debugModeLikely": true
+}

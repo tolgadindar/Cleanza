@@ -214,16 +214,16 @@ class _CorporateOnboardingScreenState
                 ),
                 _namedFields(
                   children: [
-                    _field(_taxNumber, 'Vergi no (placeholder)'),
-                    _field(_taxOffice, 'Vergi dairesi (placeholder)'),
-                    _field(_invoiceEmail, 'Fatura e-posta (placeholder)'),
+                    _field(_taxNumber, 'Vergi no'),
+                    _field(_taxOffice, 'Vergi dairesi'),
+                    _field(_invoiceEmail, 'Fatura e-posta'),
                     _field(
                       _invoiceAddress,
-                      'Fatura adresi (placeholder)',
+                      'Fatura adresi',
                       maxLines: 2,
                     ),
                     Text(
-                      'Gerçek fatura / ödeme sağlayıcıları henüz bağlı değil.',
+                      'Resmi e-Fatura entegrasyonu yakında; şimdilik Cleanza tarafından düzenlenen dahili fatura kaydı kullanılır.',
                       style: TextStyle(
                         color: AppTheme.textCream.withValues(alpha: 0.7),
                         fontSize: 12,

@@ -1,0 +1,183 @@
+{
+  "runStamp": "2026-07-30T11-52-11-233Z",
+  "testRunId": "wizard_live_1785412331993",
+  "categoryCount": 12,
+  "passed": 0,
+  "failed": 12,
+  "results": [
+    {
+      "category": "Temizlik",
+      "canonicalId": "temizlik",
+      "jobCreate": "FAIL",
+      "activeFlow": "FAIL",
+      "providerProjection": "FAIL",
+      "cancellation": "SKIP",
+      "jobId": null,
+      "notes": [
+        "{\"error\":{\"details\":{\"reasonCode\":\"super_test_run_missing\",\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\"},\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\",\"status\":\"FAILED_PRECONDITION\"}}"
+      ],
+      "pass": false
+    },
+    {
+      "category": "Su Tesisatı",
+      "canonicalId": "su_tesisati",
+      "jobCreate": "FAIL",
+      "activeFlow": "FAIL",
+      "providerProjection": "FAIL",
+      "cancellation": "SKIP",
+      "jobId": null,
+      "notes": [
+        "{\"error\":{\"details\":{\"reasonCode\":\"super_test_run_missing\",\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\"},\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\",\"status\":\"FAILED_PRECONDITION\"}}"
+      ],
+      "pass": false
+    },
+    {
+      "category": "Elektrik",
+      "canonicalId": "elektrik",
+      "jobCreate": "FAIL",
+      "activeFlow": "FAIL",
+      "providerProjection": "FAIL",
+      "cancellation": "SKIP",
+      "jobId": null,
+      "notes": [
+        "{\"error\":{\"details\":{\"reasonCode\":\"super_test_run_missing\",\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\"},\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\",\"status\":\"FAILED_PRECONDITION\"}}"
+      ],
+      "pass": false
+    },
+    {
+      "category": "Boya / Badana",
+      "canonicalId": "boya_badana",
+      "jobCreate": "FAIL",
+      "activeFlow": "FAIL",
+      "providerProjection": "FAIL",
+      "cancellation": "SKIP",
+      "jobId": null,
+      "notes": [
+        "{\"error\":{\"details\":{\"reasonCode\":\"super_test_run_missing\",\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\"},\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\",\"status\":\"FAILED_PRECONDITION\"}}"
+      ],
+      "pass": false
+    },
+    {
+      "category": "Montaj",
+      "canonicalId": "montaj",
+      "jobCreate": "FAIL",
+      "activeFlow": "FAIL",
+      "providerProjection": "FAIL",
+      "cancellation": "SKIP",
+      "jobId": null,
+      "notes": [
+        "{\"error\":{\"details\":{\"reasonCode\":\"super_test_run_missing\",\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\"},\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\",\"status\":\"FAILED_PRECONDITION\"}}"
+      ],
+      "pass": false
+    },
+    {
+      "category": "Tadilat",
+      "canonicalId": "tadilat",
+      "jobCreate": "FAIL",
+      "activeFlow": "FAIL",
+      "providerProjection": "FAIL",
+      "cancellation": "SKIP",
+      "jobId": null,
+      "notes": [
+        "{\"error\":{\"details\":{\"reasonCode\":\"super_test_run_missing\",\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\"},\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\",\"status\":\"FAILED_PRECONDITION\"}}"
+      ],
+      "pass": false
+    },
+    {
+      "category": "Beyaz Eşya",
+      "canonicalId": "beyaz_esya",
+      "jobCreate": "FAIL",
+      "activeFlow": "FAIL",
+      "providerProjection": "FAIL",
+      "cancellation": "SKIP",
+      "jobId": null,
+      "notes": [
+        "{\"error\":{\"details\":{\"reasonCode\":\"super_test_run_missing\",\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\"},\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\",\"status\":\"FAILED_PRECONDITION\"}}"
+      ],
+      "pass": false
+    },
+    {
+      "category": "Kombi ve Klima",
+      "canonicalId": "klima",
+      "jobCreate": "FAIL",
+      "activeFlow": "FAIL",
+      "providerProjection": "FAIL",
+      "cancellation": "SKIP",
+      "jobId": null,
+      "notes": [
+        "{\"error\":{\"details\":{\"reasonCode\":\"super_test_run_missing\",\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\"},\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\",\"status\":\"FAILED_PRECONDITION\"}}"
+      ],
+      "pass": false
+    },
+    {
+      "category": "Peyzaj",
+      "canonicalId": "peyzaj",
+      "jobCreate": "FAIL",
+      "activeFlow": "FAIL",
+      "providerProjection": "FAIL",
+      "cancellation": "SKIP",
+      "jobId": null,
+      "notes": [
+        "{\"error\":{\"details\":{\"reasonCode\":\"super_test_run_missing\",\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\"},\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\",\"status\":\"FAILED_PRECONDITION\"}}"
+      ],
+      "pass": false
+    },
+    {
+      "category": "Kapı / Pencere",
+      "canonicalId": "kapi_pencere",
+      "jobCreate": "FAIL",
+      "activeFlow": "FAIL",
+      "providerProjection": "FAIL",
+      "cancellation": "SKIP",
+      "jobId": null,
+      "notes": [
+        "{\"error\":{\"details\":{\"reasonCode\":\"super_test_run_missing\",\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\"},\"message\":\"Aktif Super Test oturumu hazırlanamadı. Form bilgileriniz korundu.\",\"status\":\"FAILED_PRECONDITION\"}}"
+      ],
+      "pass": false
+    },
+    {
+      "category": "İlaçlama / Haşere",
+      "canonicalId": "pest_control",
+      "jobCreate": "FAIL",
+      "activeFlow": "FAIL",
+      "providerProjection": "FAIL",
+      "cancellation": "SKIP",
+      "jobId": null,
+      "notes": [
+        "{\"error\":{\"details\":{\"reasonCode\":\"rate_limit_exceeded\",\"action\":\"createCustomerJobRequest\"},\"message\":\"Çok fazla istek gönderildi. Lütfen kısa süre sonra tekrar deneyin.\",\"status\":\"RESOURCE_EXHAUSTED\"}}"
+      ],
+      "pass": false
+    },
+    {
+      "category": "Periyodik Bakım",
+      "canonicalId": "periodic_maintenance",
+      "jobCreate": "FAIL",
+      "activeFlow": "FAIL",
+      "providerProjection": "FAIL",
+      "cancellation": "SKIP",
+      "jobId": null,
+      "notes": [
+        "{\"error\":{\"details\":{\"reasonCode\":\"rate_limit_exceeded\",\"action\":\"createCustomerJobRequest\"},\"message\":\"Çok fazla istek gönderildi. Lütfen kısa süre sonra tekrar deneyin.\",\"status\":\"RESOURCE_EXHAUSTED\"}}"
+      ],
+      "pass": false
+    }
+  ],
+  "priceResearch": [
+    {
+      "category": "Temizlik",
+      "result": "PASS",
+      "notes": []
+    },
+    {
+      "category": "Su Tesisatı",
+      "result": "PASS",
+      "notes": []
+    },
+    {
+      "category": "Elektrik",
+      "result": "PASS",
+      "notes": []
+    }
+  ],
+  "writtenAt": "2026-07-30T11:55:16.219Z"
+}

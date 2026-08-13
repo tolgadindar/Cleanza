@@ -9,6 +9,7 @@ class LoginPreferences {
   static const _lastEmailKey = 'cleanza_last_login_email';
   static const _loginTypeKey = 'cleanza_last_login_type';
   static const _activeWorkspaceKey = 'cleanza_active_workspace';
+  static const _onboardingCompletedKey = 'cleanza_onboarding_completed';
 
   /// Login entry / workspace: customer | provider | corporate
 
@@ -73,9 +74,31 @@ class LoginPreferences {
     await _prefs!.remove(_activeWorkspaceKey);
   }
 
+  static bool _onboardingCompletedCache = false;
+
+  /// Bu cihazda kullanıcının karşılama (onboarding) ekranını daha önce
+  /// tamamlayıp tamamlamadığı — main.dart'ta uygulama açılırken bir kez
+  /// okunup senkron erişim için önbelleğe alınır (bkz. [onboardingCompletedSync]).
+  static Future<bool> hasCompletedOnboarding() async {
+    await ensureInitialized();
+    _onboardingCompletedCache = _prefs!.getBool(_onboardingCompletedKey) ?? false;
+    return _onboardingCompletedCache;
+  }
+
+  static Future<void> setOnboardingCompleted() async {
+    await ensureInitialized();
+    _onboardingCompletedCache = true;
+    await _prefs!.setBool(_onboardingCompletedKey, true);
+  }
+
+  /// Senkron okuma — yalnızca [hasCompletedOnboarding] uygulama açılışında
+  /// bir kez çağrıldıktan sonra güvenilirdir (main.dart'ta yapılır).
+  static bool get onboardingCompletedSync => _onboardingCompletedCache;
+
   /// Test-only: drop cached SharedPreferences so mocks rebind.
   @visibleForTesting
   static void resetForTest() {
     _prefs = null;
+    _onboardingCompletedCache = false;
   }
 }

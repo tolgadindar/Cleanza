@@ -1,0 +1,46 @@
+{
+  "writtenAt": "2026-07-20T12:58:22.754Z",
+  "discovery": {
+    "jobId": "K5wP3mJWtbBAkriRJ7IT",
+    "testRunId": "vmZlbErqP7XZLJ0nP753",
+    "status": "discovery_paid_assigned",
+    "discoveryOperatorId": "61bCwjY2FOOSjMn2IBtXoGbJeFq2",
+    "discoveryOperatorEmail": "phase11.discovery.1784552304809@cleanza.com.tr",
+    "pointerPatched": false
+  },
+  "stepByStep": {
+    "parentJobId": "EjwkoCD5Q3LT3Czy97ZG",
+    "testRunId": "vmZlbErqP7XZLJ0nP753",
+    "activeChildId": "35Me0WFu2C51gh3X4x6C",
+    "children": [
+      {
+        "id": "35Me0WFu2C51gh3X4x6C",
+        "status": "ready_for_offers",
+        "sequenceIndex": 0,
+        "visibleToNormalProviders": true
+      },
+      {
+        "id": "6gPPOAybJtwMkXwXIXrg",
+        "status": "waiting_dependency",
+        "sequenceIndex": 1,
+        "visibleToNormalProviders": false
+      }
+    ]
+  },
+  "team": {
+    "exitCode": 1,
+    "stdoutTail": "",
+    "stderrTail": "FATAL Error: {\"error\":{\"details\":{\"code\":\"LEGAL_ACCEPTANCE_REQUIRED\",\"actionKey\":\"team_offer_submit\",\"missingDocumentTypes\":[\"team_owner_framework_agreement\",\"team_project_agreement\"],\"isTestData\":true},\"message\":\"LEGAL_ACCEPTANCE_REQUIRED: Eksik belgeler: team_owner_framework_agreement, team_project_agreement. İşleme devam etmek için sözleşmeleri inceleyip kabul edin.\",\"status\":\"FAILED_PRECONDITION\"}}\n    at IncomingMessage.<anonymous> (C:\\Cleanza\\cleanza_phase2_clean\\tool\\phase07_e2e\\bootstrap_fresh_team_project.js:47:20)\n    at IncomingMessage.emit (node:events:521:24)\n    at endReadableNT (node:internal/streams/readable:1729:12)\n    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)\n",
+    "evidence": {
+      "parentJobId": "vNfb6DFNHugt8wzMUhSN",
+      "packageId": "3pC1GWAz0pH87EHaU9vs",
+      "result": "FAIL"
+    }
+  },
+  "errors": [],
+  "CLEANZA_DISCOVERY_JOB_ID": "K5wP3mJWtbBAkriRJ7IT",
+  "CLEANZA_DISCOVERY_OPERATOR_EMAIL": "phase11.discovery.1784552304809@cleanza.com.tr",
+  "CLEANZA_PHASE06_PARENT_JOB_ID": "EjwkoCD5Q3LT3Czy97ZG",
+  "CLEANZA_PHASE06_ACTIVE_CHILD_ID": "35Me0WFu2C51gh3X4x6C",
+  "pass": true
+}

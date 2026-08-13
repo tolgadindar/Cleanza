@@ -64,6 +64,7 @@ async function resolveServiceAvailability(input) {
             message: exports.MISSING_LOCATION_MESSAGE,
         };
     }
+    let categoryOverrides = input.categoryOverrides;
     if (!input.skipMarketCheck) {
         const market = await (0, market_location_management_1.resolveMarketEligibilityForAddress)({
             city,
@@ -83,17 +84,45 @@ async function resolveServiceAvailability(input) {
                 message: market.message,
             };
         }
+        categoryOverrides = market.categoryOverrides;
     }
-    const requiresDiscovery = (0, discovery_rules_1.requiresDiscoveryForJob)({
-        categoryId,
-        categoryName,
-        serviceId: input.serviceId,
-        serviceName: input.serviceName,
-        categoryMetadata: input.categoryMetadata,
-    });
+    // Admin manuel kategori kontrolü: usta-varsa-otomatik-açılır sistemin yerini
+    // alır. Override yoksa (undefined) eski otomatik davranış aynen sürer.
+    const categoryOverride = categoryOverrides?.[categoryId];
+    if (categoryOverride === true) {
+        return {
+            available: true,
+            requiresDiscovery: false,
+            matchedProviderCount: 0,
+            matchedDiscoveryProviderCount: 0,
+            matchedProviderIds: [],
+            reasonCode: 'available',
+        };
+    }
+    if (categoryOverride === false) {
+        return {
+            available: false,
+            requiresDiscovery: false,
+            matchedProviderCount: 0,
+            matchedDiscoveryProviderCount: 0,
+            matchedProviderIds: [],
+            reasonCode: 'no_provider',
+            message: exports.UNAVAILABLE_MESSAGE,
+        };
+    }
+    const requiresDiscovery = input.requiresDiscoveryHint === true ||
+        (0, discovery_rules_1.requiresDiscoveryForJob)({
+            categoryId,
+            categoryName,
+            serviceId: input.serviceId,
+            serviceName: input.serviceName,
+            categoryMetadata: input.categoryMetadata,
+        });
     const location = { city, district, neighborhood };
     const probe = categoryProbe(input);
-    const providers = await loadApprovedProviders();
+    const providers = input.loadApprovedProviders
+        ? await input.loadApprovedProviders()
+        : await loadApprovedProviders();
     if (input.trace) {
         console.log('PROVIDER_AVAILABILITY_SCAN_STARTED', {
             totalProviders: providers.length,
@@ -151,13 +180,12 @@ async function resolveServiceAvailability(input) {
         });
         if (matching.length === 0) {
             return {
-                available: false,
+                available: true,
                 requiresDiscovery: true,
                 matchedProviderCount: 0,
                 matchedDiscoveryProviderCount: 0,
                 matchedProviderIds: [],
-                reasonCode: 'no_discovery_provider',
-                message: exports.DISCOVERY_UNAVAILABLE_MESSAGE,
+                reasonCode: 'available',
             };
         }
         return {
@@ -185,6 +213,16 @@ async function resolveServiceAvailability(input) {
         requiresDiscovery: false,
     });
     if (matching.length === 0) {
+        if (input.sandboxAvailabilityBypass && !requiresDiscovery) {
+            return {
+                available: true,
+                requiresDiscovery: false,
+                matchedProviderCount: 0,
+                matchedDiscoveryProviderCount: 0,
+                matchedProviderIds: [],
+                reasonCode: 'available',
+            };
+        }
         return {
             available: false,
             requiresDiscovery: false,

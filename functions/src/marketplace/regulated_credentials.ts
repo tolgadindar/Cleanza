@@ -61,7 +61,7 @@ function parseTruthy(v: unknown): boolean {
   return v === true || v === 'true' || v === 1 || v === '1';
 }
 
-function toDate(value: unknown): Date | null {
+export function toDate(value: unknown): Date | null {
   if (!value) return null;
   if (value instanceof Date) return value;
   if (typeof value === 'string' || typeof value === 'number') {

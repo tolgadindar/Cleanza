@@ -1,0 +1,48 @@
+{
+  "at": "2026-07-30T16:00:10.879Z",
+  "browserCapture": {
+    "consoleErrors": [],
+    "mimeFailures": []
+  },
+  "categoryCount": 0,
+  "availability": {
+    "available": true,
+    "requiresDiscovery": false,
+    "matchedProviderCount": 0,
+    "matchedDiscoveryProviderCount": 0,
+    "matchedProviderIds": [],
+    "reasonCode": "available",
+    "message": null
+  },
+  "createError": null,
+  "created": {
+    "success": true,
+    "jobId": "bvsEbxwaSo8glS7yFBI1",
+    "status": "open",
+    "offerStatus": "waiting_offers",
+    "requiresDiscovery": false,
+    "needsPhoneVerification": false,
+    "matchedProviderCount": 0,
+    "reasonCode": "available",
+    "projectClassification": "standard_service",
+    "projectDeskReview": false
+  },
+  "job": {
+    "status": "open",
+    "categoryId": "kapi_pencere",
+    "serviceName": "Sineklik"
+  },
+  "userAfter": {
+    "testRunId": "manual_flow_role_testing",
+    "activeCustomerJobId": "bvsEbxwaSo8glS7yFBI1",
+    "hasActiveCustomerFlow": true
+  },
+  "jobId": "bvsEbxwaSo8glS7yFBI1",
+  "customerVisible": true,
+  "consoleAppCheckErrors": [],
+  "consoleCategoryPermissionErrors": [],
+  "consoleMimeErrors": 0,
+  "mimeFailures": [],
+  "consoleCrmErrors": [],
+  "pass": true
+}

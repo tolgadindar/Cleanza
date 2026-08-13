@@ -9,7 +9,7 @@ import 'job_media_storage_errors.dart';
 
 class JobMediaUploadService {
   JobMediaUploadService({FirebaseStorage? storage})
-      : _storage = storage ?? _productionStorage();
+    : _storage = storage ?? _productionStorage();
 
   final FirebaseStorage _storage;
 
@@ -37,7 +37,9 @@ class JobMediaUploadService {
     final authUser = FirebaseAuth.instance.currentUser;
     if (authUser == null) {
       throw JobMediaUploadException(
-        userMessage: JobMediaStorageErrors.userMessageForCode('unauthenticated'),
+        userMessage: JobMediaStorageErrors.userMessageForCode(
+          'unauthenticated',
+        ),
         debugDetail: 'FirebaseAuth.currentUser is null',
         code: 'unauthenticated',
       );
@@ -45,7 +47,8 @@ class JobMediaUploadService {
     if (authUser.uid != customerId) {
       throw JobMediaUploadException(
         userMessage: JobMediaStorageErrors.userMessageForCode('unauthorized'),
-        debugDetail: 'Auth uid=${authUser.uid} does not match customerId=$customerId',
+        debugDetail:
+            'Auth uid=${authUser.uid} does not match customerId=$customerId',
         code: 'unauthorized',
       );
     }
@@ -55,7 +58,9 @@ class JobMediaUploadService {
     } catch (e, st) {
       _uploadLog('getIdToken failed: $e\n$st');
       throw JobMediaUploadException(
-        userMessage: JobMediaStorageErrors.userMessageForCode('unauthenticated'),
+        userMessage: JobMediaStorageErrors.userMessageForCode(
+          'unauthenticated',
+        ),
         debugDetail: 'getIdToken failed: $e',
         code: 'unauthenticated',
       );
@@ -100,7 +105,8 @@ class JobMediaUploadService {
         final originalName = _originalFileName(file);
         final safeName = _safeFileName(originalName);
         final timestamp = DateTime.now().millisecondsSinceEpoch;
-        final storagePath = 'job_media/$customerId/$jobId/${timestamp}_$safeName';
+        final storagePath =
+            'job_media/$customerId/$jobId/${timestamp}_$safeName';
         final contentType = _resolveContentType(file, safeName, bytes);
         _assertAcceptedContentType(contentType, file.isVideo);
 
@@ -245,14 +251,12 @@ class JobMediaUploadService {
 
   void _uploadLog(String message) {
     debugPrint('[JobMediaUpload] $message');
-    if (kDebugMode || kIsWeb) {
-      print('[JobMediaUpload] $message');
-    }
   }
 
   String _originalFileName(PendingJobMedia file) {
     if (file.name.trim().isNotEmpty) return file.name.trim();
-    if (file.isVideo) return 'video_${DateTime.now().millisecondsSinceEpoch}.mp4';
+    if (file.isVideo)
+      return 'video_${DateTime.now().millisecondsSinceEpoch}.mp4';
     return 'photo_${DateTime.now().millisecondsSinceEpoch}.jpg';
   }
 
@@ -265,7 +269,11 @@ class JobMediaUploadService {
     return value.replaceAll(RegExp(r'[^\x20-\x7E]'), '_');
   }
 
-  String _resolveContentType(PendingJobMedia file, String safeName, Uint8List bytes) {
+  String _resolveContentType(
+    PendingJobMedia file,
+    String safeName,
+    Uint8List bytes,
+  ) {
     final fromBytes = _detectContentTypeFromBytes(bytes);
     if (fromBytes != null) return fromBytes;
 
@@ -276,11 +284,16 @@ class JobMediaUploadService {
       }
     }
 
-    return file.isVideo ? _videoContentType(safeName) : _imageContentType(safeName);
+    return file.isVideo
+        ? _videoContentType(safeName)
+        : _imageContentType(safeName);
   }
 
   String? _detectContentTypeFromBytes(Uint8List bytes) {
-    if (bytes.length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF) {
       return 'image/jpeg';
     }
     if (bytes.length >= 8 &&

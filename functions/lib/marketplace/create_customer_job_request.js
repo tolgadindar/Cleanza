@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createCustomerJobRequest = void 0;
+exports.__createCustomerJobRequestTestHelpers = exports.createCustomerJobRequest = void 0;
 exports.handleCreateCustomerJobRequest = handleCreateCustomerJobRequest;
 const https_1 = require("firebase-functions/v2/https");
 const admin = __importStar(require("firebase-admin"));
@@ -51,6 +51,8 @@ const phone_identity_registry_1 = require("../identity/phone_identity_registry")
 const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const app_check_policy_1 = require("../security/app_check_policy");
 const project_desk_core_1 = require("./project_desk_core");
+const customer_job_create_sandbox_context_1 = require("./customer_job_create_sandbox_context");
+const approved_sandbox_test_policy_1 = require("../test_accounts/approved_sandbox_test_policy");
 const INTAKE_FIELD_KEYS = new Set([
     'title',
     'description',
@@ -94,7 +96,18 @@ function isCustomerUser(data) {
     if (data.isCustomer === true)
         return true;
     const roles = stringList(data.roles).map((role) => role.toLowerCase());
-    return roles.includes('customer');
+    if (roles.includes('customer'))
+        return true;
+    // SuperTest persona overlay (mirrors discovery_operator_requests.ts): the
+    // client-side persona switcher never writes userType/isCustomer/roles to
+    // Firestore, only activeTestPersona — so a server-verified sandbox account
+    // currently switched into the customer persona must be recognized here too.
+    const isSuperTestAccount = data.isTestAccount === true && data.isSuperTestAccount === true;
+    const persona = String(data.activeTestPersona ?? '').trim().toLowerCase();
+    if (isSuperTestAccount && (persona === 'customer' || persona === 'corporate_requester')) {
+        return true;
+    }
+    return false;
 }
 function isProfileComplete(data) {
     if (data.profileCompleted === true)
@@ -214,11 +227,6 @@ async function handleCreateCustomerJobRequest(request) {
         });
     }
     const uid = request.auth.uid;
-    await (0, abuse_rate_limit_1.assertUserRateLimit)({
-        subjectId: uid,
-        action: 'createCustomerJobRequest',
-        ...abuse_rate_limit_1.RATE_LIMITS.createCustomerJobRequest,
-    });
     console.log('CUSTOMER_CREATE_DEBUG_USER', {
         uid,
         email: request.auth.token.email ?? null,
@@ -234,6 +242,12 @@ async function handleCreateCustomerJobRequest(request) {
         });
     }
     const user = userSnap.data();
+    const rateLimit = (0, approved_sandbox_test_policy_1.createJobRateLimitForUser)(user);
+    await (0, abuse_rate_limit_1.assertUserRateLimit)({
+        subjectId: uid,
+        action: 'createCustomerJobRequest',
+        ...rateLimit,
+    });
     if (!isCustomerUser(user)) {
         console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', 'not_customer');
         (0, job_create_errors_1.throwJobCreateError)('failed-precondition', {
@@ -243,6 +257,9 @@ async function handleCreateCustomerJobRequest(request) {
                 userType: user.userType,
                 roles: user.roles,
                 isCustomer: user.isCustomer,
+                isTestAccount: user.isTestAccount,
+                isSuperTestAccount: user.isSuperTestAccount,
+                activeTestPersona: user.activeTestPersona,
             },
             ...ctx,
         });
@@ -256,13 +273,11 @@ async function handleCreateCustomerJobRequest(request) {
             ...ctx,
         });
     }
-    const inputIsTestData = input.isTestData === true;
-    const userIsSuperTest = user.isTestAccount === true && user.isSuperTestAccount === true;
-    const isTestData = inputIsTestData || userIsSuperTest;
     const inputTestRunId = String(input.testRunId ?? '').trim();
     const activeRunId = String(user.activeSuperTestRunId ?? '').trim();
     const actorKey = String(input.actorKey ?? '').trim();
-    if (isTestData) {
+    const sandbox = (0, customer_job_create_sandbox_context_1.resolveCustomerJobCreateSandboxContext)(user, uid, input);
+    if (sandbox.isSuperTestIsolation) {
         if (user.isTestAccount !== true || user.isSuperTestAccount !== true) {
             (0, job_create_errors_1.throwJobCreateError)('failed-precondition', {
                 reasonCode: 'super_test_boundary',
@@ -308,7 +323,8 @@ async function handleCreateCustomerJobRequest(request) {
     await (0, legal_acceptance_assert_1.assertLegalRequirements)({
         uid,
         actionKey: legal_acceptance_assert_1.LegalProtectedAction.customerRequestSubmit,
-        isTestData,
+        isTestData: sandbox.legalIsTestData,
+        testRunId: sandbox.legalTestRunId,
         scope: {
             categoryId: ctx.categoryId || undefined,
             serviceId: ctx.serviceId || (0, discovery_rules_1.deriveServiceId)(ctx.serviceName) || undefined,
@@ -324,6 +340,7 @@ async function handleCreateCustomerJobRequest(request) {
     const description = String(input.description ?? '').trim();
     const fullAddress = String(input.fullAddress ?? '').trim();
     const isEmergency = input.isEmergency === true;
+    const clientRequiresDiscovery = input.requiresDiscovery === true;
     const phoneState = await (0, phone_verification_core_1.loadTrustedPhoneState)(uid, request.auth?.token?.phone_number ?? undefined);
     let phoneVerified = phoneState.phoneVerified;
     if (phoneVerified && phoneState.phoneNumberE164) {
@@ -385,14 +402,16 @@ async function handleCreateCustomerJobRequest(request) {
             ...ctx,
         });
     }
+    let marketCategoryOverrides = {};
     try {
-        await (0, market_location_management_1.assertMarketLocationAllowed)({
+        const marketResult = await (0, market_location_management_1.assertMarketLocationAllowed)({
             city,
             district,
             action: isEmergency ? 'emergency_job' : 'normal_job',
-            environment: isTestData ? 'sandbox' : 'live',
-            testRunId: isTestData ? (inputTestRunId || activeRunId || undefined) : undefined,
+            environment: sandbox.sandboxEnvironment,
+            testRunId: sandbox.sandboxTestRunId,
         });
+        marketCategoryOverrides = marketResult.categoryOverrides;
     }
     catch (error) {
         const message = error instanceof Error ? error.message : resolve_service_availability_1.UNAVAILABLE_MESSAGE;
@@ -414,10 +433,12 @@ async function handleCreateCustomerJobRequest(request) {
         categoryMetadata: input.categoryMetadata && typeof input.categoryMetadata === 'object'
             ? input.categoryMetadata
             : null,
+        requiresDiscoveryHint: clientRequiresDiscovery,
         trace: true,
-        environment: isTestData ? 'sandbox' : 'live',
-        testRunId: isTestData ? (inputTestRunId || activeRunId || undefined) : undefined,
+        environment: sandbox.sandboxEnvironment,
+        testRunId: sandbox.sandboxTestRunId,
         skipMarketCheck: true,
+        categoryOverrides: marketCategoryOverrides,
     });
     console.log('CUSTOMER_CREATE_DEBUG_MATCHED_PROVIDERS', {
         count: availability.matchedProviderIds.length,
@@ -425,9 +446,11 @@ async function handleCreateCustomerJobRequest(request) {
         requiresDiscovery: availability.requiresDiscovery,
     });
     if (!availability.available) {
-        // Super Test isolation: allow direct (non-discovery) create when no live
+        const requiresDiscoveryFlow = clientRequiresDiscovery || availability.requiresDiscovery;
+        // Super Test / sandbox: allow direct (non-discovery) create when no live
         // provider roster matches — same UID offers as provider_normal persona.
-        if (!(isTestData && userIsSuperTest && !availability.requiresDiscovery)) {
+        if (!(sandbox.sandboxAvailabilityBypass && !requiresDiscoveryFlow) &&
+            !requiresDiscoveryFlow) {
             console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', availability.reasonCode);
             const reasonCode = availability.reasonCode === 'no_discovery_provider'
                 ? 'no_discovery_provider'
@@ -450,7 +473,7 @@ async function handleCreateCustomerJobRequest(request) {
             reasonCode: availability.reasonCode,
         });
     }
-    const requiresDiscovery = availability.requiresDiscovery;
+    const requiresDiscovery = clientRequiresDiscovery || availability.requiresDiscovery;
     const publicLocation = (0, job_private_data_1.buildPublicLocationText)({ city, district, neighborhood });
     const publicName = resolvePublicName(user);
     const customerEmail = String(user.email ?? request.auth.token.email ?? '').trim();
@@ -529,10 +552,14 @@ async function handleCreateCustomerJobRequest(request) {
         if ((0, text_normalize_1.hasText)(user.createdFor))
             payload.createdFor = user.createdFor;
     }
-    if (isTestData) {
+    if (sandbox.markJobAsSandboxData) {
         payload.isTestData = true;
-        payload.testRunId = inputTestRunId;
-        payload.customerActorKey = 'supertest:customer';
+        if (sandbox.jobSandboxTestRunId) {
+            payload.testRunId = sandbox.jobSandboxTestRunId;
+        }
+        if (sandbox.isSuperTestIsolation) {
+            payload.customerActorKey = 'supertest:customer';
+        }
     }
     const scheduledDateRaw = input.scheduledDate;
     if (scheduledDateRaw != null && String(scheduledDateRaw).trim().length > 0) {
@@ -594,8 +621,8 @@ async function handleCreateCustomerJobRequest(request) {
         });
     }
     console.log('JOB_DOC_CREATE_STARTED', { jobId });
-    const jobEnvironment = isTestData ? 'sandbox' : 'live';
-    await (0, customer_open_jobs_policy_1.assertCustomerOpenJobLimit)(uid, jobEnvironment);
+    const jobEnvironment = sandbox.sandboxEnvironment;
+    await (0, customer_open_jobs_policy_1.assertCustomerOpenJobLimit)(uid, jobEnvironment, user);
     const FieldValueForUser = (0, admin_sdk_1.adminFieldValue)();
     try {
         const batch = (0, admin_sdk_1.adminFirestore)().batch();
@@ -620,6 +647,14 @@ async function handleCreateCustomerJobRequest(request) {
         });
     }
     console.log('JOB_DOC_CREATE_SUCCESS', { jobId, status: effectiveStatus, offerStatus: effectiveOfferStatus });
+    const { setCustomerActiveFlow } = await Promise.resolve().then(() => __importStar(require('./customer_active_flow')));
+    const flowType = requiresDiscovery ? 'discovery_request' : 'normal_job';
+    await setCustomerActiveFlow({
+        customerId: uid,
+        jobId,
+        projectId: jobId,
+        flowType,
+    });
     return {
         success: true,
         jobId,
@@ -650,3 +685,4 @@ exports.createCustomerJobRequest = (0, https_1.onCall)({ region: 'us-central1' }
         });
     }
 });
+exports.__createCustomerJobRequestTestHelpers = { isCustomerUser };

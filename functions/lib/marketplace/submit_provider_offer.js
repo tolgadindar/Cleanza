@@ -14,6 +14,7 @@ const app_check_policy_1 = require("../security/app_check_policy");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
 const project_desk_core_1 = require("./project_desk_core");
+const provider_offer_eligibility_1 = require("./provider_offer_eligibility");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 async function submitProviderOfferHandler(request) {
     (0, app_check_policy_1.observeAppCheckToken)(request, 'submitProviderOffer');
@@ -50,56 +51,81 @@ async function submitProviderOfferHandler(request) {
     if (assignedProvider && assignedProvider !== providerId) {
         throw new https_1.HttpsError('failed-precondition', 'Bu işe zaten bir usta atanmış.');
     }
-    const status = (0, phone_verification_core_1.text)(job.status);
-    const offerStatus = (0, phone_verification_core_1.text)(job.offerStatus);
     const openStatuses = new Set(['open', 'waiting_offers', 'offer_received', 'discovery_request_open']);
-    if (!openStatuses.has(status) && offerStatus !== 'waiting_offers' && offerStatus !== 'locked_until_discovery') {
-        throw new https_1.HttpsError('failed-precondition', 'Bu iş artık teklif kabul etmiyor.');
-    }
-    const existing = await db().collection('offers')
-        .where('jobId', '==', jobId)
-        .where('providerId', '==', providerId)
-        .where('status', '==', 'pending')
-        .limit(1)
-        .get();
-    if (!existing.empty) {
-        throw new https_1.HttpsError('already-exists', 'Bu iş için zaten bekleyen bir teklifiniz var.');
-    }
     const providerSnap = await db().collection('users').doc(providerId).get();
     const provider = providerSnap.data() ?? {};
-    const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(price);
     const customerId = (0, phone_verification_core_1.text)(job.customerId ?? job.userId);
     if (!customerId)
         throw new https_1.HttpsError('failed-precondition', 'İş müşteri bilgisi eksik.');
+    // Category / service-area / badge-trust / regulated-credential gate —
+    // see provider_offer_eligibility.ts for what this covers and why it
+    // exists (previously enforced only client-side).
+    await (0, provider_offer_eligibility_1.assertProviderCanSubmitOffer)({ providerId, provider, job });
+    const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(price);
     const offerRef = db().collection('offers').doc();
-    const publicFields = (0, cleanza_pricing_1.pricingFieldsForFirestore)(pricing);
-    await offerRef.set({
-        jobId,
-        providerId,
-        customerId,
-        providerName: (0, phone_verification_core_1.text)(provider.publicDisplayName ?? provider.displayName) || 'Usta',
-        providerEmail: (0, phone_verification_core_1.text)(provider.email),
-        price: pricing.providerAmount,
-        note,
-        status: 'pending',
-        createdAt: firestore_1.FieldValue.serverTimestamp(),
-        updatedAt: firestore_1.FieldValue.serverTimestamp(),
-        ...publicFields,
-        ...(provider.isTestAccount === true ? { isTestAccount: true } : {}),
+    // Public offer doc is readable by any signed-in user (firestore.rules
+    // `offers/{offerId}: allow read: if isSignedIn()`) — internal revenue
+    // fields (cleanzaGrossRevenue, cleanzaNetAfterIyzico) must never land here;
+    // onOfferCreated already mirrors the full breakdown into the staff-only
+    // admin_financials/current subcollection via createOfferAdminFinancials.
+    const publicFields = (0, cleanza_pricing_1.pricingFieldsForCustomer)(pricing);
+    const jobRef = db().collection('jobs').doc(jobId);
+    // Duplicate-pending-offer check + offer create + job counters are done
+    // inside one transaction so two concurrent submits from the same
+    // provider/job can't both pass the "no pending offer yet" read before
+    // either write lands (Firestore transactions retry on conflicting reads,
+    // so only one of the concurrent calls can win).
+    await db().runTransaction(async (tx) => {
+        const jobSnapTx = await tx.get(jobRef);
+        if (!jobSnapTx.exists)
+            throw new https_1.HttpsError('not-found', 'İş bulunamadı.');
+        const jobTx = jobSnapTx.data();
+        const assignedProviderTx = (0, phone_verification_core_1.text)(jobTx.providerId);
+        if (assignedProviderTx && assignedProviderTx !== providerId) {
+            throw new https_1.HttpsError('failed-precondition', 'Bu işe zaten bir usta atanmış.');
+        }
+        const statusTx = (0, phone_verification_core_1.text)(jobTx.status);
+        const offerStatusTx = (0, phone_verification_core_1.text)(jobTx.offerStatus);
+        if (!openStatuses.has(statusTx) &&
+            offerStatusTx !== 'waiting_offers' &&
+            offerStatusTx !== 'locked_until_discovery') {
+            throw new https_1.HttpsError('failed-precondition', 'Bu iş artık teklif kabul etmiyor.');
+        }
+        const existingTx = await tx.get(db().collection('offers')
+            .where('jobId', '==', jobId)
+            .where('providerId', '==', providerId)
+            .where('status', '==', 'pending')
+            .limit(1));
+        if (!existingTx.empty) {
+            throw new https_1.HttpsError('already-exists', 'Bu iş için zaten bekleyen bir teklifiniz var.');
+        }
+        tx.set(offerRef, {
+            jobId,
+            providerId,
+            customerId,
+            providerName: (0, phone_verification_core_1.text)(provider.publicDisplayName ?? provider.displayName) || 'Usta',
+            providerEmail: (0, phone_verification_core_1.text)(provider.email),
+            price: pricing.providerAmount,
+            note,
+            status: 'pending',
+            createdAt: firestore_1.FieldValue.serverTimestamp(),
+            updatedAt: firestore_1.FieldValue.serverTimestamp(),
+            ...publicFields,
+            ...(provider.isTestAccount === true ? { isTestAccount: true } : {}),
+        });
+        const jobUpdate = {
+            offerCount: Number(jobTx.offerCount ?? 0) + 1,
+            updatedAt: firestore_1.FieldValue.serverTimestamp(),
+        };
+        if (openStatuses.has(statusTx)) {
+            jobUpdate.status = 'offer_received';
+            jobUpdate.offerStatus = 'offers_received';
+        }
+        else if (offerStatusTx === 'waiting_offers') {
+            jobUpdate.offerStatus = 'offers_received';
+        }
+        tx.update(jobRef, jobUpdate);
     });
-    const nextOfferCount = Number(job.offerCount ?? 0) + 1;
-    const jobUpdate = {
-        offerCount: nextOfferCount,
-        updatedAt: firestore_1.FieldValue.serverTimestamp(),
-    };
-    if (openStatuses.has(status)) {
-        jobUpdate.status = 'offer_received';
-        jobUpdate.offerStatus = 'offers_received';
-    }
-    else if (offerStatus === 'waiting_offers') {
-        jobUpdate.offerStatus = 'offers_received';
-    }
-    await db().collection('jobs').doc(jobId).update(jobUpdate);
     return { ok: true, offerId: offerRef.id };
 }
 exports.submitProviderOffer = (0, https_1.onCall)({ region: 'us-central1' }, submitProviderOfferHandler);

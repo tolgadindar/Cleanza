@@ -1,0 +1,216 @@
+{
+  "runStamp": "2026-07-30T13-26-04-619Z",
+  "testRunId": "manual_flow_role_testing",
+  "legalRunId": "legal_gate_hOcscMEUWSepn591Vk3YoXDlyyJ3",
+  "customerEmail": "customer.test@cleanza.com.tr",
+  "providerEmail": "provider.test@cleanza.com.tr",
+  "passed": 9,
+  "failed": 3,
+  "rows": [
+    {
+      "CATEGORY": "Temizlik",
+      "SERVICE": "Ev Temizliği",
+      "REQUEST_MODE": "Planned job",
+      "MEDIA": "Attached",
+      "FINAL_SUBMIT": "PASS",
+      "CUSTOMER_VISIBLE": "PASS",
+      "PROVIDER_VISIBLE": "PASS",
+      "ADDRESS_PRIVATE": "PASS",
+      "CANCELLATION": "PASS",
+      "RESULT": "PASS",
+      "NOTES": [
+        "status=open"
+      ],
+      "jobId": "qMjOsql5YzhnGDM5WjPR",
+      "testRunId": "manual_flow_role_testing"
+    },
+    {
+      "CATEGORY": "Su Tesisatı",
+      "SERVICE": "Su Kaçağı",
+      "REQUEST_MODE": "Urgent job",
+      "MEDIA": "Attached",
+      "FINAL_SUBMIT": "PASS",
+      "CUSTOMER_VISIBLE": "PASS",
+      "PROVIDER_VISIBLE": "PASS",
+      "ADDRESS_PRIVATE": "PASS",
+      "CANCELLATION": "PASS",
+      "RESULT": "PASS",
+      "NOTES": [
+        "status=open"
+      ],
+      "jobId": "7e36kaorjtVNkx7y2TwM",
+      "testRunId": "manual_flow_role_testing"
+    },
+    {
+      "CATEGORY": "Elektrik",
+      "SERVICE": "Arıza",
+      "REQUEST_MODE": "Planned job",
+      "MEDIA": "Attached",
+      "FINAL_SUBMIT": "PASS",
+      "CUSTOMER_VISIBLE": "PASS",
+      "PROVIDER_VISIBLE": "PASS",
+      "ADDRESS_PRIVATE": "PASS",
+      "CANCELLATION": "PASS",
+      "RESULT": "PASS",
+      "NOTES": [
+        "status=open"
+      ],
+      "jobId": "VapoddTIpDAUD5wwTmvp",
+      "testRunId": "manual_flow_role_testing"
+    },
+    {
+      "CATEGORY": "Boya / Badana",
+      "SERVICE": "İç Cephe Boya",
+      "REQUEST_MODE": "Planned job",
+      "MEDIA": "Attached",
+      "FINAL_SUBMIT": "PASS",
+      "CUSTOMER_VISIBLE": "PASS",
+      "PROVIDER_VISIBLE": "PASS",
+      "ADDRESS_PRIVATE": "PASS",
+      "CANCELLATION": "PASS",
+      "RESULT": "PASS",
+      "NOTES": [
+        "status=open"
+      ],
+      "jobId": "nFLkDqAMX8G7NEkbaSQ2",
+      "testRunId": "manual_flow_role_testing"
+    },
+    {
+      "CATEGORY": "Montaj",
+      "SERVICE": "TV Ünitesi / Televizyon Montajı",
+      "REQUEST_MODE": "Planned job",
+      "MEDIA": "Attached",
+      "FINAL_SUBMIT": "PASS",
+      "CUSTOMER_VISIBLE": "PASS",
+      "PROVIDER_VISIBLE": "PASS",
+      "ADDRESS_PRIVATE": "PASS",
+      "CANCELLATION": "PASS",
+      "RESULT": "PASS",
+      "NOTES": [
+        "status=open"
+      ],
+      "jobId": "Aa2s1g2Y75k3rPLgo2ce",
+      "testRunId": "manual_flow_role_testing"
+    },
+    {
+      "CATEGORY": "Tadilat",
+      "SERVICE": "Banyo Tadilatı",
+      "REQUEST_MODE": "Discovery request",
+      "MEDIA": "Attached",
+      "FINAL_SUBMIT": "PASS",
+      "CUSTOMER_VISIBLE": "PASS",
+      "PROVIDER_VISIBLE": "PASS",
+      "ADDRESS_PRIVATE": "PASS",
+      "CANCELLATION": "PASS",
+      "RESULT": "PASS",
+      "NOTES": [
+        "status=discovery_request_open"
+      ],
+      "jobId": "xu8EuoqKIhJnOFqkXkeo",
+      "testRunId": "manual_flow_role_testing"
+    },
+    {
+      "CATEGORY": "Beyaz Eşya",
+      "SERVICE": "Çamaşır Makinesi",
+      "REQUEST_MODE": "Planned job",
+      "MEDIA": "Attached",
+      "FINAL_SUBMIT": "PASS",
+      "CUSTOMER_VISIBLE": "PASS",
+      "PROVIDER_VISIBLE": "PASS",
+      "ADDRESS_PRIVATE": "PASS",
+      "CANCELLATION": "PASS",
+      "RESULT": "PASS",
+      "NOTES": [
+        "status=open"
+      ],
+      "jobId": "If6IxxrInvYm1QnQ6NDT",
+      "testRunId": "manual_flow_role_testing"
+    },
+    {
+      "CATEGORY": "Kombi ve Klima",
+      "SERVICE": "Klima Bakımı",
+      "REQUEST_MODE": "Planned job",
+      "MEDIA": "Attached",
+      "FINAL_SUBMIT": "PASS",
+      "CUSTOMER_VISIBLE": "PASS",
+      "PROVIDER_VISIBLE": "PASS",
+      "ADDRESS_PRIVATE": "PASS",
+      "CANCELLATION": "PASS",
+      "RESULT": "PASS",
+      "NOTES": [
+        "status=open"
+      ],
+      "jobId": "5h9q5sWieKNhhKKotPRD",
+      "testRunId": "manual_flow_role_testing"
+    },
+    {
+      "CATEGORY": "Peyzaj",
+      "SERVICE": "Bahçe Bakımı",
+      "REQUEST_MODE": "Planned job",
+      "MEDIA": "Attached",
+      "FINAL_SUBMIT": "PASS",
+      "CUSTOMER_VISIBLE": "PASS",
+      "PROVIDER_VISIBLE": "PASS",
+      "ADDRESS_PRIVATE": "PASS",
+      "CANCELLATION": "PASS",
+      "RESULT": "PASS",
+      "NOTES": [
+        "status=open"
+      ],
+      "jobId": "sP86YVeYcICwcNADwMUT",
+      "testRunId": "manual_flow_role_testing"
+    },
+    {
+      "CATEGORY": "Kapı / Pencere",
+      "SERVICE": "Kapı Tamiri",
+      "REQUEST_MODE": "Planned job",
+      "MEDIA": "Attached",
+      "FINAL_SUBMIT": "FAIL",
+      "CUSTOMER_VISIBLE": "FAIL",
+      "PROVIDER_VISIBLE": "FAIL",
+      "ADDRESS_PRIVATE": "FAIL",
+      "CANCELLATION": "SKIP",
+      "RESULT": "FAIL",
+      "NOTES": [
+        "{\"error\":{\"details\":{\"reasonCode\":\"rate_limit_exceeded\",\"action\":\"createCustomerJobRequest\"},\"message\":\"Çok fazla istek gönderildi. Lütfen kısa süre sonra tekrar deneyin.\",\"status\":\"RESOURCE_EXHAUSTED\"}}"
+      ],
+      "jobId": null,
+      "testRunId": "manual_flow_role_testing"
+    },
+    {
+      "CATEGORY": "İlaçlama / Haşere",
+      "SERVICE": "Hamam Böceği",
+      "REQUEST_MODE": "Planned job",
+      "MEDIA": "Attached",
+      "FINAL_SUBMIT": "FAIL",
+      "CUSTOMER_VISIBLE": "FAIL",
+      "PROVIDER_VISIBLE": "FAIL",
+      "ADDRESS_PRIVATE": "FAIL",
+      "CANCELLATION": "SKIP",
+      "RESULT": "FAIL",
+      "NOTES": [
+        "{\"error\":{\"details\":{\"reasonCode\":\"rate_limit_exceeded\",\"action\":\"createCustomerJobRequest\"},\"message\":\"Çok fazla istek gönderildi. Lütfen kısa süre sonra tekrar deneyin.\",\"status\":\"RESOURCE_EXHAUSTED\"}}"
+      ],
+      "jobId": null,
+      "testRunId": "manual_flow_role_testing"
+    },
+    {
+      "CATEGORY": "Periyodik Bakım",
+      "SERVICE": "Klima Bakımı",
+      "REQUEST_MODE": "Recurring request",
+      "MEDIA": "Attached",
+      "FINAL_SUBMIT": "FAIL",
+      "CUSTOMER_VISIBLE": "FAIL",
+      "PROVIDER_VISIBLE": "FAIL",
+      "ADDRESS_PRIVATE": "FAIL",
+      "CANCELLATION": "SKIP",
+      "RESULT": "FAIL",
+      "NOTES": [
+        "{\"error\":{\"details\":{\"reasonCode\":\"rate_limit_exceeded\",\"action\":\"createCustomerJobRequest\"},\"message\":\"Çok fazla istek gönderildi. Lütfen kısa süre sonra tekrar deneyin.\",\"status\":\"RESOURCE_EXHAUSTED\"}}"
+      ],
+      "jobId": null,
+      "testRunId": "manual_flow_role_testing"
+    }
+  ],
+  "writtenAt": "2026-07-30T13:31:22.511Z"
+}

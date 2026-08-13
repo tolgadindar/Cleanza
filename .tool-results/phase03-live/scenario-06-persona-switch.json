@@ -1,8 +1,8 @@
 {
   "scenario": 6,
-  "base": "http://127.0.0.1:5001",
+  "base": "http://127.0.0.1:5000",
   "result": "PASS",
-  "runBefore": "SET",
+  "runBefore": null,
   "personas": [
     {
       "name": "customer",
@@ -80,6 +80,6 @@
     "team_member:ok:ui",
     "corporate_requester:ok:ui"
   ],
-  "runAfter": "SET",
-  "writtenAt": "2026-07-19T04:12:53.131Z"
+  "runAfter": null,
+  "writtenAt": "2026-07-28T20:44:32.198Z"
 }

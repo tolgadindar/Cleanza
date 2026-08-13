@@ -3,6 +3,7 @@ class CleanzaPricingConfig {
     required this.platformCommissionRate,
     required this.vatRate,
     required this.iyzicoRate,
+    required this.iyzicoFixedFeeTry,
     required this.currency,
     required this.pricingVersion,
   });
@@ -10,6 +11,7 @@ class CleanzaPricingConfig {
   final double platformCommissionRate;
   final double vatRate;
   final double iyzicoRate;
+  final double iyzicoFixedFeeTry;
   final String currency;
   final String pricingVersion;
 }
@@ -23,6 +25,7 @@ class CleanzaPricingResult {
     required this.platformFeeVat,
     required this.subtotalBeforeIyzico,
     required this.iyzicoRate,
+    required this.iyzicoFixedFeeTry,
     required this.iyzicoFeeGross,
     required this.customerTotal,
     required this.providerPayoutAmount,
@@ -39,6 +42,7 @@ class CleanzaPricingResult {
   final double platformFeeVat;
   final double subtotalBeforeIyzico;
   final double iyzicoRate;
+  final double iyzicoFixedFeeTry;
   final double iyzicoFeeGross;
   final double customerTotal;
   final double providerPayoutAmount;
@@ -80,6 +84,7 @@ class CleanzaPricingResult {
       'platformFeeVat': platformFeeVat,
       'subtotalBeforeIyzico': subtotalBeforeIyzico,
       'iyzicoRate': iyzicoRate,
+      'iyzicoFixedFeeTry': iyzicoFixedFeeTry,
       'iyzicoFeeGross': iyzicoFeeGross,
       'customerTotal': customerTotal,
       'providerPayoutAmount': providerPayoutAmount,
@@ -99,6 +104,7 @@ class CleanzaPricingResult {
       'platformFeeVat': platformFeeVat,
       'subtotalBeforeIyzico': subtotalBeforeIyzico,
       'iyzicoRate': iyzicoRate,
+      'iyzicoFixedFeeTry': iyzicoFixedFeeTry,
       'iyzicoFeeGross': iyzicoFeeGross,
       'customerTotal': customerTotal,
       'providerPayoutAmount': providerPayoutAmount,
@@ -133,13 +139,34 @@ class CleanzaPricing {
   static const pricingVersion = 'cleanza_formula_v2';
   static const platformCommissionRate = 0.15;
   static const vatRate = 0.20;
-  static const iyzicoRate = 0.00;
+  // Cleanza's internal payment-processing cost — never passed on to the
+  // customer or deducted from the provider's payout, see calculate().
+  // Matches the real iyzico "Pazaryeri Sanal POS Kullanım Sözleşmesi"
+  // (Madde 9): "%2.29 + 0.25TRY'lik kısmını (BSMV dahil) Komisyon Ücreti
+  // olarak kendisi alır."
+  static const iyzicoRate = 0.0229;
+  static const iyzicoFixedFeeTry = 0.25;
   static const currency = 'TRY';
+
+  static const _tieredCommissionThreshold = 100000;
+  static const _tieredCommissionRateBelowOrAtThreshold = 0.15;
+  static const _tieredCommissionRateAboveThreshold = 0.08;
+
+  /// Sabit komisyon dilimi — providerAmount <= 100.000 TL için %15, üzeri
+  /// için %8. Yalnızca önizleme/görüntüleme amaçlıdır; sunucu
+  /// (functions/src/pricing/cleanza_pricing.ts:resolveCommissionRate) her
+  /// zaman yeniden hesaplar ve tek yetkili kaynaktır.
+  static double resolveCommissionRate(double providerAmount) {
+    return providerAmount <= _tieredCommissionThreshold
+        ? _tieredCommissionRateBelowOrAtThreshold
+        : _tieredCommissionRateAboveThreshold;
+  }
 
   static const defaultConfig = CleanzaPricingConfig(
     platformCommissionRate: platformCommissionRate,
     vatRate: vatRate,
     iyzicoRate: iyzicoRate,
+    iyzicoFixedFeeTry: iyzicoFixedFeeTry,
     currency: currency,
     pricingVersion: pricingVersion,
   );
@@ -161,25 +188,35 @@ class CleanzaPricing {
       throw ArgumentError('iyzicoRate must be less than 1');
     }
 
-    final platformFeeNet =
-        roundMoney(providerAmount * config.platformCommissionRate);
+    // Commission is a fixed, amount-based tier — never taken from config
+    // (see resolveCommissionRate doc comment). config.platformCommissionRate
+    // is kept only for backward-compatible CleanzaPricingConfig shape and is
+    // ignored.
+    final platformCommissionRate = resolveCommissionRate(providerAmount);
+    final platformFeeNet = roundMoney(providerAmount * platformCommissionRate);
     final platformFeeVat = roundMoney(platformFeeNet * config.vatRate);
     final subtotalBeforeIyzico = roundMoney(
       providerAmount + platformFeeNet + platformFeeVat,
     );
-    final customerTotal = config.iyzicoRate <= 0
-        ? subtotalBeforeIyzico
-        : roundMoney(subtotalBeforeIyzico / (1 - config.iyzicoRate));
-    final iyzicoFeeGross = roundMoney(customerTotal * config.iyzicoRate);
+    // iyzico's cost is Cleanza's internal payment-processing expense — it
+    // must never be passed on to the customer. customerTotal is therefore
+    // always exactly subtotalBeforeIyzico; iyzicoFeeGross is computed
+    // separately, purely to record what Cleanza pays out of its own
+    // commission revenue (see cleanzaNetAfterIyzico below).
+    final customerTotal = subtotalBeforeIyzico;
+    final iyzicoFeeGross = roundMoney(
+      subtotalBeforeIyzico * config.iyzicoRate + config.iyzicoFixedFeeTry,
+    );
 
     return CleanzaPricingResult(
       providerAmount: providerAmount,
-      platformCommissionRate: config.platformCommissionRate,
+      platformCommissionRate: platformCommissionRate,
       platformFeeNet: platformFeeNet,
       platformFeeVat: platformFeeVat,
       vatRate: config.vatRate,
       subtotalBeforeIyzico: subtotalBeforeIyzico,
       iyzicoRate: config.iyzicoRate,
+      iyzicoFixedFeeTry: config.iyzicoFixedFeeTry,
       iyzicoFeeGross: iyzicoFeeGross,
       customerTotal: customerTotal,
       providerPayoutAmount: providerAmount,

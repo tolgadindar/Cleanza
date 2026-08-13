@@ -519,12 +519,22 @@ export async function getDisputeCaseHandler(request: CallableRequest) {
     .get();
   const holds = await getActiveReleaseHolds(text(data.jobId), text(data.paymentId));
   const warrantySnap = await db().collection('job_warranties').doc(text(data.jobId)).get();
+  const compensationSnap = await db().collection('compensation_records')
+    .where('disputeId', '==', disputeId)
+    .limit(20)
+    .get();
+  const correctionSnap = await db().collection('correction_jobs')
+    .where('disputeId', '==', disputeId)
+    .limit(10)
+    .get();
   return {
     dispute: sanitizeDisputeProjection(isParty ? data : data),
     evidence: evidenceSnap.docs.map((d) => sanitizeDisputeProjection({ id: d.id, ...(d.data() as Json) })),
     decisions: decisionsSnap.docs.map((d) => sanitizeDisputeProjection({ id: d.id, ...(d.data() as Json) })),
     releaseHolds: holds.map((h) => sanitizeDisputeProjection(h)),
     warranty: warrantySnap.exists ? sanitizeDisputeProjection(warrantySnap.data() as Json) : null,
+    compensationRecords: compensationSnap.docs.map((d) => sanitizeDisputeProjection({ id: d.id, ...(d.data() as Json) })),
+    correctionJobs: correctionSnap.docs.map((d) => sanitizeDisputeProjection({ id: d.id, ...(d.data() as Json) })),
   };
 }
 

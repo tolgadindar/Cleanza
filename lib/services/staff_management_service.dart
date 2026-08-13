@@ -156,6 +156,39 @@ class StaffManagementService {
     );
   }
 
+  Future<AdminStaffSummary> updateProfile({
+    required String staffId,
+    required String reason,
+    String? firstName,
+    String? lastName,
+    String? teamId,
+    String? supervisorId,
+  }) async {
+    final result = await _functions.httpsCallable('updateStaffProfile').call({
+      'staffId': staffId,
+      'reason': reason,
+      if (firstName != null) 'firstName': firstName,
+      if (lastName != null) 'lastName': lastName,
+      if (teamId != null) 'teamId': teamId,
+      if (supervisorId != null) 'supervisorId': supervisorId,
+    });
+    return AdminStaffSummary.fromMap(
+      Map<String, dynamic>.from(result.data['staff'] as Map),
+    );
+  }
+
+  Future<AdminStaffSummary> terminateStaff({
+    required String staffId,
+    required String reason,
+  }) async {
+    final result = await _functions
+        .httpsCallable('terminateStaffAccount')
+        .call({'staffId': staffId, 'reason': reason});
+    return AdminStaffSummary.fromMap(
+      Map<String, dynamic>.from(result.data['staff'] as Map),
+    );
+  }
+
   Future<AdminStaffSummary> suspendStaff({
     required String staffId,
     required String reason,

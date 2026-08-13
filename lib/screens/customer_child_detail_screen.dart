@@ -15,6 +15,7 @@ import '../services/discovery_flow_service.dart';
 import '../utils/feedback_utils.dart';
 import '../widgets/orchestration/current_action_directive_card.dart';
 import 'customer_child_offers_screen.dart';
+import 'customer_quality_review_screen.dart';
 import 'payment_pending_screen.dart';
 
 /// Müşteri alt iş detayı — kapsam ve durum aksiyonu.
@@ -410,6 +411,16 @@ class CustomerChildDetailScreen extends ConsumerWidget {
             ),
           ),
         );
+        return;
+      case CurrentActionKeys.approveQuality:
+        if (!context.mounted) return;
+        final changed = await Navigator.push<bool>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CustomerQualityReviewScreen(jobId: child.id),
+          ),
+        );
+        if (changed == true) ref.invalidate(jobByIdProvider(child.id));
         return;
       default:
         if (context.mounted) Navigator.pop(context);

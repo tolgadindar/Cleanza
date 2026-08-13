@@ -1,0 +1,33 @@
+{
+  "scenario": "phase04_travel",
+  "jobId": "K5wP3mJWtbBAkriRJ7IT",
+  "before": "discovery_paid_assigned",
+  "steps": [
+    {
+      "step": "arrived_early",
+      "ok": false,
+      "blocked": true
+    },
+    {
+      "step": "on_the_way",
+      "status": "discovery_operator_on_the_way"
+    },
+    {
+      "step": "arrived",
+      "status": "discovery_operator_arrived"
+    },
+    {
+      "step": "started",
+      "status": "discovery_in_progress"
+    }
+  ],
+  "notes": [
+    "operator_session:phase11.discovery.1784552304809@cleanza.com.tr",
+    "negative_out_of_order_blocked",
+    "accepted:discovery_operator_framework_agreement",
+    "accepted:discovery_service_agreement"
+  ],
+  "result": "PASS",
+  "after": "discovery_in_progress",
+  "writtenAt": "2026-07-20T13:01:01.602Z"
+}

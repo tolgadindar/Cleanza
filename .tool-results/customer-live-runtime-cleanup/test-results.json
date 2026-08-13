@@ -1,0 +1,28 @@
+{
+  "task": "customer-live-runtime-cleanup",
+  "at": "2026-07-30T15:30:27.876Z",
+  "phase": "03-customer-job-intake",
+  "rateLimitWasDirectBlocker": true,
+  "maxOpenJobsWasBlocker": true,
+  "sandboxLimitsIncreased": true,
+  "productionLimitsUnchanged": true,
+  "functionTests": { "pass": 192, "fail": 2, "note": "2 pre-existing scheduling_system failures" },
+  "sandboxPolicyTests": { "pass": 9, "fail": 0 },
+  "flutterFocusedTests": { "pass": 18, "fail": 0 },
+  "webBuild": "PASS",
+  "androidBuild": "PASS",
+  "deploy": {
+    "required": true,
+    "scope": ["createCustomerJobRequest", "resetSandboxCustomerJobTestState"],
+    "result": "PASS"
+  },
+  "liveRequest": {
+    "pass": true,
+    "jobId": "GHEZ2XlMMOjWtSiXwoPE",
+    "category": "Kapı / Pencere",
+    "service": "Sineklik",
+    "availability": { "available": true, "reasonCode": "available", "matched": 0 }
+  },
+  "readyFor12CategoryRetest": true,
+  "readyForPoManualRetest": true
+}

@@ -1,0 +1,37 @@
+{
+  "at": "2026-07-30T17:47:34.844Z",
+  "avail": {
+    "available": true,
+    "requiresDiscovery": false,
+    "matchedProviderCount": 0,
+    "matchedDiscoveryProviderCount": 0,
+    "matchedProviderIds": [],
+    "reasonCode": "available",
+    "message": null
+  },
+  "created": {
+    "success": true,
+    "jobId": "prcPqg9EiZN75K9ThC2D",
+    "status": "open",
+    "offerStatus": "waiting_offers",
+    "requiresDiscovery": false,
+    "needsPhoneVerification": false,
+    "matchedProviderCount": 0,
+    "reasonCode": "available",
+    "projectClassification": "standard_service",
+    "projectDeskReview": false
+  },
+  "job": {
+    "status": "open",
+    "title": "Ev Temizliği",
+    "categoryId": "temizlik",
+    "serviceName": "Ev Temizliği",
+    "fullAddress": null,
+    "publicLocationText": "Alsancak, Konak, İzmir"
+  },
+  "jobId": "prcPqg9EiZN75K9ThC2D",
+  "titleOk": true,
+  "customerVisible": true,
+  "addressPrivate": true,
+  "pass": true
+}

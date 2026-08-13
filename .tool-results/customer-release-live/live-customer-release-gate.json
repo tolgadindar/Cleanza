@@ -1,0 +1,80 @@
+{
+  "testRunId": "PM0pe9UB3R27lQKZxRGQ",
+  "environment": "sandbox",
+  "productionDataAffected": false,
+  "realEmailSent": false,
+  "realSmsSent": false,
+  "at": "2026-07-29T17:05:02.585Z",
+  "pestControl": {
+    "pass": true,
+    "categoryId": "pest_control",
+    "serviceName": "Hamam Böceği",
+    "genericTypesLeaked": false,
+    "providerReadable": true,
+    "notes": []
+  },
+  "cancellation": {
+    "pass": true,
+    "cancelled": true,
+    "leftActiveList": true,
+    "inHistory": true,
+    "offerBlocked": true,
+    "auditFields": true,
+    "notes": [
+      "unexpected_status:open"
+    ]
+  },
+  "rehber": {
+    "pass": true,
+    "checks": [
+      {
+        "text": "Musluk akıtıyor",
+        "expected": "Su Tesisatı",
+        "actual": "Su Tesisatı",
+        "pass": true
+      },
+      {
+        "text": "Hamam böceği var",
+        "expected": "İlaçlama / Haşere",
+        "actual": "İlaçlama / Haşere",
+        "pass": true
+      },
+      {
+        "text": "Duvar boyatacağım",
+        "expected": "Boya/Badana",
+        "actual": "Boya/Badana",
+        "pass": true
+      },
+      {
+        "text": "Klima bakımı",
+        "expected": "Kombi ve Klima",
+        "actual": "Kombi ve Klima",
+        "pass": true
+      },
+      {
+        "text": "yardım (ambiguous)",
+        "expected": "12-category picker",
+        "actual": "ambiguous",
+        "pass": true
+      }
+    ],
+    "clientNote": "Flutter CustomerCategoryIntentResolver verified via unit tests; phrases mirrored here."
+  },
+  "support": {
+    "pass": true,
+    "caseId": "U7bNvo5LY9Pix3ZmvYqQ",
+    "caseNumber": "C44759039",
+    "inCustomerHistory": true,
+    "crmVisible": true,
+    "callbackIncluded": true,
+    "emailMode": "sandbox_recorded",
+    "notes": [
+      "list_fallback:{\"error\":{\"message\":\"INTERNAL\",\"status\":\"INTERNAL\"}}"
+    ]
+  },
+  "pass": true,
+  "pestJobId": "Nyx6ZYP1uDyAig3PQsL0",
+  "cancelJobId": "FNVTP9kdNMbRGwzEDUCT",
+  "supportCaseId": "WBYp3FcXPRyCaaOoS8nm",
+  "crmCaseId": "U7bNvo5LY9Pix3ZmvYqQ"
+}

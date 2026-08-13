@@ -85,7 +85,9 @@ class LegalDocumentPrepare {
         if (testRunId != null) 'testRunId': testRunId,
         'transactionType': actionKey,
         'requiredPartyUserIds': [userId],
-        'partyRoleByUserId': {userId: 'party'},
+        'partyRoleByUserId': {
+          userId: LegalActionContext.active?.actorKey ?? 'party',
+        },
         'placeholderData': placeholderData,
         'materialIdentity': materialIdentity,
         if (projectId != null) ...{

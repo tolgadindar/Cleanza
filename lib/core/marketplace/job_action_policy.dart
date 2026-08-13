@@ -2,6 +2,7 @@ import '../../core/payment/mock_payment_completion_policy.dart';
 import '../../models/job_card.dart';
 import '../orchestration/current_action_resolver.dart';
 import '../orchestration/current_action_result.dart';
+import 'customer_cancellation_policy.dart';
 import 'discovery_flow_constants.dart';
 import 'job_status_mapper.dart';
 
@@ -35,7 +36,8 @@ class JobActionPolicy {
   static const cancelLabel = 'İşi Kapat / İptal Et';
   static const requestCancelReviewLabel = 'İptal Talebi Oluştur';
   static const createComplaintLabel = 'Şikayet Oluştur';
-  static const closeLabel = 'Kapat';
+  static const closeLabel = 'İş Geçmişine Dön';
+  static const cancelJobLabel = 'Talebi İptal Et';
   static const completeLabel = 'İşi Tamamla';
   static const confirmOtpLabel = 'OTP Onayı Ver';
   static const viewOffersLabel = 'Teklifleri Gör';
@@ -121,26 +123,13 @@ class JobActionPolicy {
     }
   }
 
-  static String cancelLabelFor(JobCard job) {
-    final status = normalizeStatus(job);
-    if (status == JobStatusValue.discoveryRequestOpen ||
-        status == JobStatusValue.discoveryRequired) {
-      return 'Talebi İptal Et';
-    }
-    if (status == JobStatusValue.discoveryPaymentPending ||
-        status == JobStatusValue.paymentPending) {
-      return 'Ödeme Sürecini İptal Et';
-    }
-    if (status == JobStatusValue.offerReceived ||
-        status == JobStatusValue.waitingOffers ||
-        status == JobStatusValue.readyForOffers ||
-        status == JobStatusValue.offerWaiting) {
-      return 'İşi İptal Et';
-    }
-    if (canCustomerRequestCancelReview(job)) {
-      return requestCancelReviewLabel;
-    }
-    return cancelLabel;
+  static String cancelLabelFor(JobCard job, {String? actorUid}) {
+    final decision = CustomerCancellationPolicy.evaluate(
+      job: job,
+      actorUid: actorUid,
+    );
+    if (decision.visible) return decision.primaryLabel;
+    return cancelJobLabel;
   }
 
   static String normalizeStatus(JobCard job) =>
@@ -149,14 +138,14 @@ class JobActionPolicy {
   static String resolveStatus(JobCard job) =>
       JobStatusMapper.resolveStatus(job);
 
-  static bool canCustomerCancel(JobCard job) =>
-      JobStatusMapper.canCustomerCancel(job);
+  static bool canCustomerCancel(JobCard job, {String? actorUid}) =>
+      CustomerCancellationPolicy.canDirectCancel(job, actorUid: actorUid);
 
-  static bool canCustomerRequestCancelReview(JobCard job) =>
-      JobStatusMapper.canCustomerRequestCancelReview(job);
+  static bool canCustomerRequestCancelReview(JobCard job, {String? actorUid}) =>
+      CustomerCancellationPolicy.canRequestReview(job, actorUid: actorUid);
 
-  static bool isLateStageBlocked(JobCard job) =>
-      canCustomerRequestCancelReview(job);
+  static bool isLateStageBlocked(JobCard job, {String? actorUid}) =>
+      canCustomerRequestCancelReview(job, actorUid: actorUid);
 
   static bool isAwaitingProviderOtp(JobCard job) {
     final status = resolveStatus(job);
@@ -196,12 +185,16 @@ class JobActionPolicy {
         resolveStatus(job) == JobStatusValue.offerReceived;
   }
 
-  static bool canPerform(JobCard job, JobCustomerAction action) {
+  static bool canPerform(
+    JobCard job,
+    JobCustomerAction action, {
+    String? actorUid,
+  }) {
     switch (action) {
       case JobCustomerAction.cancelRequest:
-        return canCustomerCancel(job);
+        return canCustomerCancel(job, actorUid: actorUid);
       case JobCustomerAction.requestCancelReview:
-        return canCustomerRequestCancelReview(job);
+        return canCustomerRequestCancelReview(job, actorUid: actorUid);
       case JobCustomerAction.createComplaint:
         return canCreateComplaint(job);
       case JobCustomerAction.closeJob:
@@ -225,10 +218,10 @@ class JobActionPolicy {
         action == JobCustomerAction.requestCancelReview;
   }
 
-  /// Secondary utilities only — never primary business workflow actions.
   static List<JobCustomerAction> visibleActions(
     JobCard job, {
     bool compact = false,
+    String? actorUid,
   }) {
     final status = normalizeStatus(job);
     final actions = <JobCustomerAction>[];
@@ -246,9 +239,9 @@ class JobActionPolicy {
         status == JobStatusValue.expired) {
       actions.add(JobCustomerAction.closeJob);
     } else {
-      if (canCustomerCancel(job)) {
+      if (canCustomerCancel(job, actorUid: actorUid)) {
         actions.add(JobCustomerAction.cancelRequest);
-      } else if (canCustomerRequestCancelReview(job)) {
+      } else if (canCustomerRequestCancelReview(job, actorUid: actorUid)) {
         actions.add(JobCustomerAction.requestCancelReview);
       }
     }
@@ -256,8 +249,8 @@ class JobActionPolicy {
     return actions;
   }
 
-  static bool shouldShowLateStagePolicyBanner(JobCard job) {
-    return canCustomerRequestCancelReview(job);
+  static bool shouldShowLateStagePolicyBanner(JobCard job, {String? actorUid}) {
+    return canCustomerRequestCancelReview(job, actorUid: actorUid);
   }
 
   static bool validateTransition(JobCard job, String targetStatus) {

@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/user_model.dart';
 import '../../utils/feedback_utils.dart';
+import '../../screens/pro_profile_screen.dart';
 import 'customer_offer_total_display.dart';
 import 'provider_star_rating.dart';
 import 'provider_favorite_button.dart';
@@ -67,12 +68,14 @@ class IncomingProviderOfferCard extends ConsumerWidget {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(16.w),
-      decoration: _cardDecoration,
+      decoration: _cardDecoration(false),
       child: child,
     );
   }
 
-  BoxDecoration get _cardDecoration => BoxDecoration(
+  BoxDecoration _cardDecoration(bool isBadged) {
+    if (!isBadged) {
+      return BoxDecoration(
         color: AppTheme.primaryOlive.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
@@ -84,6 +87,29 @@ class IncomingProviderOfferCard extends ConsumerWidget {
           ),
         ],
       );
+    }
+    // Rozetli usta: altın gradyan çerçeve + hafif parlak kart — diğer
+    // ustalardan bilinçli olarak görsel ayrışsın (kullanıcı talebi).
+    return BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          AppTheme.primaryOlive.withValues(alpha: 0.65),
+          AppTheme.accentMustard.withValues(alpha: 0.14),
+        ],
+      ),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.85), width: 1.6),
+      boxShadow: [
+        BoxShadow(
+          color: AppTheme.accentMustard.withValues(alpha: 0.28),
+          blurRadius: 18,
+          offset: const Offset(0, 6),
+        ),
+      ],
+    );
+  }
 
   Widget _buildCard(BuildContext context, UserModel provider) {
     final rating = ProviderRatingResolver.resolve(provider);
@@ -91,21 +117,50 @@ class IncomingProviderOfferCard extends ConsumerWidget {
     final specialty = ProviderSummaryBuilder.specialtyTitle(provider);
     final location = ProviderSummaryBuilder.locationLine(provider);
     final roleBadge = ProviderPermissionResolver.readableTierLabel(provider);
+    final isBadged = ProviderPermissionResolver.isBadged(provider);
     final statusStyle = _statusStyle(status);
 
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(16.w),
-      decoration: _cardDecoration,
+      decoration: _cardDecoration(isBadged),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          if (isBadged)
+            Padding(
+              padding: EdgeInsets.only(bottom: 10.h),
+              child: Row(
+                children: [
+                  const Icon(Icons.workspace_premium, color: AppTheme.accentMustard, size: 16),
+                  SizedBox(width: 6.w),
+                  Text(
+                    'Rozetli Usta',
+                    style: TextStyle(
+                      color: AppTheme.accentMustard,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12.sp,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ProProfileScreen(providerId: provider.uid),
+              ),
+            ),
+            child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _ProviderAvatar(
                 photoUrl: provider.photoUrl,
                 name: PublicDisplayName.forProvider(provider),
+                isBadged: isBadged,
               ),
               SizedBox(width: 12.w),
               Expanded(
@@ -196,6 +251,7 @@ class IncomingProviderOfferCard extends ConsumerWidget {
                 ),
               ),
             ],
+            ),
           ),
           SizedBox(height: 12.h),
           ProviderStarRating(rating: rating),
@@ -335,34 +391,50 @@ class _OfferStatusStyle {
 }
 
 class _ProviderAvatar extends StatelessWidget {
-  const _ProviderAvatar({this.photoUrl, this.name});
+  const _ProviderAvatar({this.photoUrl, this.name, this.isBadged = false});
 
   final String? photoUrl;
   final String? name;
+  final bool isBadged;
 
   @override
   Widget build(BuildContext context) {
     final initial = (name?.trim().isNotEmpty == true) ? name!.trim()[0].toUpperCase() : 'U';
 
-    if (photoUrl != null && photoUrl!.trim().isNotEmpty) {
-      return CircleAvatar(
-        radius: 28,
-        backgroundColor: AppTheme.surfaceOlive,
-        backgroundImage: NetworkImage(photoUrl!.trim()),
-      );
-    }
+    final avatar = (photoUrl != null && photoUrl!.trim().isNotEmpty)
+        ? CircleAvatar(
+            radius: 28,
+            backgroundColor: AppTheme.surfaceOlive,
+            backgroundImage: NetworkImage(photoUrl!.trim()),
+          )
+        : CircleAvatar(
+            radius: 28,
+            backgroundColor: AppTheme.surfaceOlive,
+            child: Text(
+              initial,
+              style: const TextStyle(
+                color: AppTheme.accentMustard,
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+              ),
+            ),
+          );
 
-    return CircleAvatar(
-      radius: 28,
-      backgroundColor: AppTheme.surfaceOlive,
-      child: Text(
-        initial,
-        style: const TextStyle(
-          color: AppTheme.accentMustard,
-          fontWeight: FontWeight.bold,
-          fontSize: 20,
-        ),
+    if (!isBadged) return avatar;
+
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: AppTheme.accentMustard, width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.accentMustard.withValues(alpha: 0.4),
+            blurRadius: 8,
+          ),
+        ],
       ),
+      child: avatar,
     );
   }
 }

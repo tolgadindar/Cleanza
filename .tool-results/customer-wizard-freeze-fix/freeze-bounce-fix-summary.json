@@ -1,0 +1,39 @@
+{
+  "at": "2026-07-30T18:11:21.166Z",
+  "phase": "03",
+  "fixes": {
+    "selectionFreeze": [
+      "pest_control_intake_schema switch fallthrough corrupting service_goal state",
+      "missing ValueKey on choice widgets causing state reuse across question insert/remove",
+      "idempotent commitAnswer/commitServiceType in JobIntakeState",
+      "idempotent onTap guards on DiscoveryOptionTile selections"
+    ],
+    "stepBounce": [
+      "JobIntakeWizardTransitionGuard mutex on all _goNext/_goBack paths",
+      "nextEnabled tied to transition lock",
+      "stale async availability guard with generation + fromStep check"
+    ],
+    "globalRebuilds": [
+      "removed currentUserModelProvider invalidate after job create",
+      "summary step uses ref.read instead of ref.watch",
+      "categoryAvailabilityServiceProvider uses ref.read",
+      "RoleResolutionService session cache by role-relevant fields"
+    ],
+    "busyPointer": [
+      "LinearProgressIndicator during transition lock",
+      "transition guard release in finally on availability path",
+      "no AbsorbPointer full-screen overlay added"
+    ]
+  },
+  "liveCallableRegression": {
+    "flow": "Su Tesisatı → Musluk / Batarya Değişimi",
+    "jobId": "0yUYwhmIqTP3JrKy6HVu",
+    "pass": true,
+    "customerVisible": true,
+    "mediaUploadCount": 1,
+    "consoleApplicationErrors": []
+  },
+  "widgetTests": "20/20 PASS",
+  "webBuild": "PASS",
+  "analysis": "PASS (no new errors in changed files)"
+}

@@ -3,7 +3,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 /// Build-time App Check configuration (Web P2 Step 3).
 ///
 /// Production web requires `RECAPTCHA_SITE_KEY` (reCAPTCHA Enterprise) in
-/// `.env.prod` or `--dart-define=RECAPTCHA_SITE_KEY=...` at build time.
+/// `env.prod` or `--dart-define=RECAPTCHA_SITE_KEY=...` at build time.
 /// Do not commit real keys; register the Enterprise site key in Firebase Console.
 class AppCheckConfig {
   AppCheckConfig._();

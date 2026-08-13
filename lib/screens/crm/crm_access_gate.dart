@@ -6,15 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/auth/app_mode.dart';
 import '../../core/firebase/firestore_bootstrap.dart';
-import '../../core/routing/post_login_route_resolver.dart';
 import '../../core/routing/staff_routing.dart';
-import '../../core/test_accounts/test_account_routing.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../../models/staff_model.dart';
-import '../../models/user_model.dart';
-import '../../services/auth_service.dart';
 import 'crm_access_denied_panel.dart';
 
 /// Waits for Firebase Auth + server-only staff/{uid} before CRM access.
@@ -45,39 +40,34 @@ class _CrmAccessGateState extends ConsumerState<CrmAccessGate> {
     _watchedUid = authUser.uid;
     _sessionVersion = null;
     _permissionsVersion = null;
-    _staffWatch = FirestoreBootstrap.productionFirestore
-        .collection('staff')
-        .doc(authUser.uid)
-        .snapshots(includeMetadataChanges: false)
-        .listen((snapshot) {
-          if (!snapshot.exists) {
-            ref.invalidate(staffRouteResolutionProvider);
-            return;
-          }
-          final staff = StaffModel.fromMap(authUser.uid, snapshot.data()!);
-          if (!staff.canAccessCrm) {
-            ref.invalidate(staffRouteResolutionProvider);
-            return;
-          }
-          final sessionVersion = staff.sessionVersion;
-          final permissionsVersion = staff.permissionsVersion;
-          if (_sessionVersion != null &&
-              (sessionVersion > _sessionVersion! ||
-                  permissionsVersion > _permissionsVersion!)) {
-            ref.invalidate(staffRouteResolutionProvider);
-          }
-          _sessionVersion = sessionVersion;
-          _permissionsVersion = permissionsVersion;
-        });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.invalidate(crmStaffAccessProvider);
-      ref.invalidate(staffRouteResolutionProvider);
-    });
+    try {
+      _staffWatch = FirestoreBootstrap.productionFirestore
+          .collection('staff')
+          .doc(authUser.uid)
+          .snapshots(includeMetadataChanges: false)
+          .listen((snapshot) {
+            if (!snapshot.exists) {
+              ref.invalidate(staffRouteResolutionProvider);
+              return;
+            }
+            final staff = StaffModel.fromMap(authUser.uid, snapshot.data()!);
+            if (!staff.canAccessCrm) {
+              ref.invalidate(staffRouteResolutionProvider);
+              return;
+            }
+            final sessionVersion = staff.sessionVersion;
+            final permissionsVersion = staff.permissionsVersion;
+            if (_sessionVersion != null &&
+                (sessionVersion > _sessionVersion! ||
+                    permissionsVersion > _permissionsVersion!)) {
+              ref.invalidate(staffRouteResolutionProvider);
+            }
+            _sessionVersion = sessionVersion;
+            _permissionsVersion = permissionsVersion;
+          });
+    } catch (e) {
+      debugPrint('[CrmAccessGate] staff watch skipped: ${e.runtimeType}');
+    }
   }
 
   @override
@@ -103,7 +93,9 @@ class _CrmAccessGateState extends ConsumerState<CrmAccessGate> {
       ),
       data: (authUser) {
         if (authUser == null) {
-          return const CrmStaffLoginRequiredPanel();
+          return const CrmStaffLoginEntryScreen(
+            requestedRoute: '/crm/dashboard',
+          );
         }
         _syncStaffWatch(authUser);
 
@@ -113,19 +105,12 @@ class _CrmAccessGateState extends ConsumerState<CrmAccessGate> {
           loading: () => const CrmAuthLoadingScaffold(
             message: 'Personel kaydı sunucudan okunuyor...',
           ),
-          error: (error, _) => CrmAccessDeniedPanel(
-            resolution: StaffRouteResolution(
-              uid: authUser.uid,
-              email: authUser.email,
-              staffDocPath: 'staff/${authUser.uid}',
-              staffDocExists: false,
-              isStaff: false,
-              canAccessCrm: false,
-              finalRoute: 'staff-read-error',
-              readSource: 'server',
-              firestoreErrorMessage: error.toString(),
-            ),
-            title: 'Personel kaydı okunamadı.',
+          error: (error, _) => CrmStaffResolutionErrorPanel(
+            error: error,
+            onRetry: () {
+              ref.invalidate(crmStaffAccessProvider);
+              ref.invalidate(staffRouteResolutionProvider);
+            },
           ),
           data: (resolution) {
             resolution.logDebug(source: 'CrmAccessGate');
@@ -143,85 +128,13 @@ class _CrmAccessGateState extends ConsumerState<CrmAccessGate> {
               );
             }
 
-            return _CrmNonStaffRedirect(
-              email: authUser.email,
+            return CrmAccessDeniedPanel(
               resolution: resolution,
+              title: 'Bu alan yalnızca aktif Cleanza personeli içindir.',
             );
           },
         );
       },
-    );
-  }
-}
-
-class _CrmNonStaffRedirect extends StatefulWidget {
-  const _CrmNonStaffRedirect({required this.email, required this.resolution});
-
-  final String? email;
-  final StaffRouteResolution resolution;
-
-  @override
-  State<_CrmNonStaffRedirect> createState() => _CrmNonStaffRedirectState();
-}
-
-class _CrmNonStaffRedirectState extends State<_CrmNonStaffRedirect> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _redirect());
-  }
-
-  Future<void> _redirect() async {
-    final authUser = FirebaseAuth.instance.currentUser;
-    if (authUser == null || !mounted) return;
-
-    try {
-      UserModel? userModel = await AuthService().getUserById(authUser.uid);
-      if (!mounted) return;
-      final testMode = TestAccountRouting.preferredModeForEmail(authUser.email);
-      if (testMode != null) {
-        await TestAccountRouting.navigateAfterSignIn(
-          context,
-          authUser: authUser,
-          selectedMode: testMode,
-        );
-        return;
-      }
-
-      AppUserMode? selectedMode;
-      if (userModel != null) {
-        final modes = AppModeResolver.availableModes(userModel);
-        if (modes.length == 1) {
-          selectedMode = modes.first;
-        } else if (userModel.userType == 'customer') {
-          selectedMode = AppUserMode.customer;
-        } else if (userModel.userType == 'provider' ||
-            userModel.isProvider == true) {
-          selectedMode = AppUserMode.provider;
-        }
-      }
-
-      final decision = PostLoginRouteResolver.resolveNonStaffRoute(
-        userModel,
-        staffResolution: widget.resolution,
-        selectedMode: selectedMode,
-      );
-      if (!mounted) return;
-      await PostLoginRouteResolver.navigateToDecision(context, decision);
-    } catch (e) {
-      debugPrint('[CrmNonStaffRedirect] redirect failed: $e');
-      if (!mounted) return;
-      Navigator.of(
-        context,
-        rootNavigator: true,
-      ).pushNamedAndRemoveUntil(PostLoginRoutes.customerHome, (_) => false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return const CrmAuthLoadingScaffold(
-      message: 'Uygulama alanına yönlendiriliyor...',
     );
   }
 }

@@ -5,6 +5,8 @@ const DISCOVERY_CATEGORY_IDS = new Set([
   'renovation',
   'komple_tadilat',
   'komple-tadilat',
+  'boya_badana',
+  'painting',
 ]);
 
 const DISCOVERY_SERVICE_IDS = new Set([
@@ -23,6 +25,10 @@ const DISCOVERY_CATEGORY_NAMES = new Set([
   'su tesisatı yenileme',
   'boya badana',
 ]);
+
+function normalizeCategoryLabel(value: unknown): string {
+  return normalizeTr(value).replace(/\//g, ' ').replace(/\s+/g, ' ').trim();
+}
 
 export function deriveServiceId(serviceName: unknown): string {
   const normalized = normalizeTr(serviceName);
@@ -45,13 +51,14 @@ export function requiresDiscoveryForJob(input: {
   const serviceId = normalizeTr(input.serviceId);
   if (serviceId && DISCOVERY_SERVICE_IDS.has(serviceId)) return true;
 
-  const categoryName = normalizeTr(input.categoryName);
+  const categoryName = normalizeCategoryLabel(input.categoryName);
   if (categoryName) {
     if (DISCOVERY_CATEGORY_NAMES.has(categoryName)) return true;
     if (categoryName.includes('tadilat') || categoryName.includes('komple')) return true;
   }
 
   const serviceName = normalizeTr(input.serviceName);
+  if (serviceName.includes('dekoratif boya')) return true;
   if (serviceName.includes('tadilat') || serviceName.includes('komple')) return true;
 
   return false;

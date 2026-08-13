@@ -1,0 +1,130 @@
+{
+  "generatedAt": "2026-07-26T16:33:11.444Z",
+  "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+  "pass": 7,
+  "fail": 1,
+  "skipped": 8,
+  "results": [
+    {
+      "id": "auth-admin",
+      "label": "admin custom token (ADC required)",
+      "pass": false,
+      "error": "Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.",
+      "skipped": true
+    },
+    {
+      "id": "01",
+      "label": "customer ambiguous draft",
+      "pass": true,
+      "detail": {
+        "conversationId": "807U4c1LCAp5VSOshDNu"
+      }
+    },
+    {
+      "id": "02",
+      "label": "continue draft",
+      "pass": true,
+      "detail": {
+        "district": "Bornova"
+      }
+    },
+    {
+      "id": "03",
+      "label": "confirm requires explicit flag",
+      "pass": true,
+      "detail": {
+        "denied": true
+      }
+    },
+    {
+      "id": "04",
+      "label": "large estimate non-binding",
+      "pass": true,
+      "detail": {
+        "isBindingPrice": false
+      }
+    },
+    {
+      "id": "05",
+      "label": "provider brief sanitized",
+      "pass": false,
+      "error": "provider_auth_unavailable:Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information."
+    },
+    {
+      "id": "06",
+      "label": "agent copilot summary",
+      "pass": false,
+      "skipped": true,
+      "error": "admin_token_unavailable"
+    },
+    {
+      "id": "07",
+      "label": "agent cannot approve refund recommendation",
+      "pass": false,
+      "skipped": true,
+      "error": "admin_token_unavailable"
+    },
+    {
+      "id": "08",
+      "label": "safe message moderation",
+      "pass": true,
+      "detail": {
+        "action": "allow"
+      }
+    },
+    {
+      "id": "09",
+      "label": "phone bypass blocked",
+      "pass": true,
+      "detail": {
+        "action": "block_message"
+      }
+    },
+    {
+      "id": "10",
+      "label": "threat urgent workflow",
+      "pass": true,
+      "detail": {
+        "action": "create_urgent_case"
+      }
+    },
+    {
+      "id": "11",
+      "label": "moderation review audited",
+      "pass": false,
+      "skipped": true,
+      "error": "admin_token_unavailable"
+    },
+    {
+      "id": "12",
+      "label": "pilot readiness overview",
+      "pass": false,
+      "skipped": true,
+      "error": "admin_token_unavailable"
+    },
+    {
+      "id": "13",
+      "label": "pilot evaluate immutable record",
+      "pass": false,
+      "skipped": true,
+      "error": "admin_token_unavailable"
+    },
+    {
+      "id": "14",
+      "label": "pilot launch approval",
+      "pass": false,
+      "skipped": true,
+      "error": "admin_token_unavailable"
+    },
+    {
+      "id": "15",
+      "label": "pilot monitoring overview",
+      "pass": false,
+      "skipped": true,
+      "error": "admin_token_unavailable"
+    }
+  ],
+  "iyzicoCalled": false,
+  "productionBusinessDataAffected": false,
+  "adminTokenAvailable": false
+}

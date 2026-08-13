@@ -84,6 +84,7 @@ class MarketDistrictSummary {
     required this.emergencyJobs,
     required this.lastChangeReason,
     required this.updatedByStaffId,
+    required this.categoryOverrides,
   });
 
   final String id;
@@ -97,6 +98,9 @@ class MarketDistrictSummary {
   final bool emergencyJobs;
   final String? lastChangeReason;
   final String? updatedByStaffId;
+  /// categoryId -> true (admin açık) / false (admin kapalı). Anahtar yoksa
+  /// otomatik usta-eşleşmesi davranışı geçerlidir.
+  final Map<String, bool> categoryOverrides;
 
   factory MarketDistrictSummary.fromMap(Map<String, dynamic> map) =>
       MarketDistrictSummary(
@@ -111,6 +115,10 @@ class MarketDistrictSummary {
         emergencyJobs: map['emergencyJobs'] == true,
         lastChangeReason: map['lastChangeReason'] as String?,
         updatedByStaffId: map['updatedByStaffId'] as String?,
+        categoryOverrides: (map['categoryOverrides'] as Map?)?.map(
+              (key, value) => MapEntry(key as String, value == true),
+            ) ??
+            const {},
       );
 }
 
@@ -152,12 +160,14 @@ class MarketLocationService {
   Future<List<MarketCitySummary>> listCities({
     String environment = 'sandbox',
     String? testRunId,
+    String? query,
   }) async {
     final result = await _functions
         .httpsCallable('getAdminMarketLocations')
         .call({
           'environment': environment,
           if (testRunId != null && testRunId.isNotEmpty) 'testRunId': testRunId,
+          if (query != null && query.trim().isNotEmpty) 'query': query.trim(),
         });
     final data = Map<String, dynamic>.from(result.data as Map);
     final cities = (data['cities'] as List? ?? const [])
@@ -220,6 +230,28 @@ class MarketLocationService {
       'providerOnboarding': providerOnboarding,
       'normalJobs': normalJobs,
       'emergencyJobs': emergencyJobs,
+      'environment': environment,
+      if (testRunId != null && testRunId.isNotEmpty) 'testRunId': testRunId,
+    });
+  }
+
+  /// Admin manuel kategori aç/kapa. `available: null` -> override'ı temizler
+  /// (otomatik usta-eşleşmesi davranışına döner).
+  Future<void> setCategoryAvailabilityOverride({
+    required String city,
+    required String district,
+    required String categoryId,
+    required bool? available,
+    required String reason,
+    String environment = 'sandbox',
+    String? testRunId,
+  }) async {
+    await _functions.httpsCallable('setCategoryAvailabilityOverride').call({
+      'city': city,
+      'district': district,
+      'categoryId': categoryId,
+      'available': available,
+      'reason': reason,
       'environment': environment,
       if (testRunId != null && testRunId.isNotEmpty) 'testRunId': testRunId,
     });

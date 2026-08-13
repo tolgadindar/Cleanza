@@ -1,0 +1,31 @@
+{
+  "scenario": "phase13_market_location_live_acceptance",
+  "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+  "startedAt": "2026-07-26T06:59:24.662Z",
+  "checks": {
+    "marketStateBeforePilot": "customer_pilot",
+    "enabledDistrictConfigured": true,
+    "disabledDistrictConfigured": true,
+    "consumerAccessEnabledDistrict": true,
+    "consumerAccessDisabledDistrict": true,
+    "corporateAccessEnabledDistrict": true,
+    "providerOnlyModeDisabledDistrict": true,
+    "otherCityConsumerDenied": true,
+    "serviceAddressControlsEligibility": true,
+    "cleanJobCountsTowardPilot": true,
+    "dirtyJobExcludedFromPilot": true,
+    "pilotCounterReadable": true,
+    "automaticExpansionBlocked": true,
+    "pilotReviewMessageExact": true,
+    "noAutomaticMarketStateChange": true,
+    "adminLocationList": true,
+    "immutableAuditRecords": true,
+    "sensitiveDataExposure": true
+  },
+  "failures": [],
+  "p0": [],
+  "iyzicoCalled": false,
+  "productionBusinessDataAffected": false,
+  "finishedAt": "2026-07-26T06:59:50.361Z",
+  "pass": true
+}

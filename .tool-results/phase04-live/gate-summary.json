@@ -1,0 +1,26 @@
+{
+  "phase": 4,
+  "name": "Keşif Yaşam Döngüsü",
+  "status": "VERIFIED",
+  "verifiedAt": "2026-07-19T05:20:00.000Z",
+  "jobId": "ynpj396Yiyu1DhtxTXzM",
+  "p0": 0,
+  "p1": 0,
+  "phase05Allowed": true,
+  "autoStartPhase05": false,
+  "scenarios": {
+    "01_travel": "PASS",
+    "02_report_decision": "PASS",
+    "03_negative_out_of_order": "PASS"
+  },
+  "automated": {
+    "analyze_errors": 0,
+    "focused_tests": "PASS",
+    "functions_build": "PASS",
+    "functions_tests": "PASS",
+    "flutter_test": "PASS",
+    "web_build": "PASS",
+    "targeted_deploy": "PASS"
+  },
+  "evidenceDir": ".tool-results/phase04-live/"
+}

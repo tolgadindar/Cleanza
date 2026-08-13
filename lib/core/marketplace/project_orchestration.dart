@@ -1,4 +1,5 @@
 import '../../models/job_card.dart';
+import 'customer_job_lifecycle.dart';
 import 'job_status_mapper.dart';
 import 'workplan_child_ordering.dart';
 
@@ -286,6 +287,35 @@ class ProjectOrchestration {
     final completed = ordered.where(isCompletedChild).length;
     final total = ordered.isEmpty ? 1 : ordered.length;
     final progress = ((completed / total) * 100).round().clamp(0, 100);
+
+    if (CustomerJobLifecycle.isTerminal(parent.firestoreStatus)) {
+      final cancelled = CustomerJobLifecycle.isCancelled(
+        parent.firestoreStatus,
+      );
+      return _snap(
+        parent: parent,
+        children: children,
+        ordered: ordered,
+        activeGroup: const [],
+        active: null,
+        next: null,
+        completed: completed,
+        total: total,
+        progress: progress,
+        action: CustomerProjectActionType.none,
+        title: parent.title,
+        explanation: cancelled
+            ? 'Bu iş talebi iptal edildi.'
+            : 'Bu iş tamamlandı.',
+        button: 'İş Geçmişine Dön',
+        now: JobStatusMapper.turkishLabel(parent.firestoreStatus, job: parent),
+        need: cancelled ? 'Bu iş talebi iptal edildi.' : 'İşlem gerekmiyor',
+        nextStep: '',
+        phase: cancelled ? 'İptal' : 'Tamamlandı',
+        blockReason: null,
+        discoveryReport: discoveryReport,
+      );
+    }
 
     if (CustomerActiveFlowNeeds.needsExecutionModel(parent)) {
       return _snap(

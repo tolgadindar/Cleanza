@@ -44,11 +44,19 @@ UserModel _provider() {
 void main() {
   group('Cancellation policy', () {
     test('customer can cancel normal waiting job', () {
-      expect(JobStatusMapper.canCustomerCancel(_job()), isTrue);
+      final job = _job();
+      expect(
+        JobStatusMapper.canCustomerCancel(job, actorUid: job.customerId),
+        isTrue,
+      );
     });
 
     test('customer can cancel emergency waiting job', () {
-      expect(JobStatusMapper.canCustomerCancel(_job(emergency: true)), isTrue);
+      final job = _job(emergency: true);
+      expect(
+        JobStatusMapper.canCustomerCancel(job, actorUid: job.customerId),
+        isTrue,
+      );
     });
 
     test('cancelled job disappears from provider active listing', () {

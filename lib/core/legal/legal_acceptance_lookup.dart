@@ -62,10 +62,17 @@ class LegalAcceptanceLookup {
     }
 
     final db = firestore ?? FirebaseFirestore.instance;
+    // Ordered by acceptedAtServer desc so the cap below always keeps the
+    // most recent acceptances — acceptanceId is random hex, so an unordered
+    // limit() silently drops arbitrary (including just-accepted) records
+    // once a user passes 250 total accepted documents (regression: this
+    // stuck a heavy test account in an infinite "accept this doc" loop,
+    // since its newly-accepted record kept losing the coin-flip ordering).
     final snap = await db
         .collection('legalAcceptances')
         .where('userId', isEqualTo: uid)
         .where('acceptanceStatus', isEqualTo: LegalAcceptanceStatus.accepted)
+        .orderBy('acceptedAtServer', descending: true)
         .limit(250)
         .get();
 

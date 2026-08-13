@@ -211,6 +211,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         return Icons.event_repeat_outlined;
       case 'carpenter_outlined':
         return Icons.handyman_outlined; // Fallback to handyman
+      case 'key_outlined':
+        return Icons.vpn_key_outlined;
+      case 'fence_outlined':
+        return Icons.fence;
       default:
         return Icons.category_outlined;
     }
@@ -220,6 +224,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   String _getIconNameForCategory(String name) {
     final n = name.toLowerCase();
     if (n.contains('temiz')) return 'cleaning_services_outlined';
+    if (n.contains('çilingir') || n.contains('cilingir')) return 'key_outlined';
+    if (n.contains('arıtma') || n.contains('aritma')) {
+      return 'water_drop_outlined';
+    }
+    if (n.contains('doğrama') || n.contains('dograma')) return 'fence_outlined';
     if (n.contains('tesisat') || n.contains('su')) return 'plumbing_outlined';
     if (n.contains('elektrik')) return 'bolt_outlined';
     if (n.contains('boya')) return 'format_paint_outlined';

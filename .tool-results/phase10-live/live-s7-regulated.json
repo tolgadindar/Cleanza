@@ -1,0 +1,81 @@
+{
+  "scenario": "S7_regulated",
+  "flowType": "PEST CONTROL",
+  "notes": [
+    "legal_templates_soft:{\"error\":{\"message\":\"Yetkisiz.\",\"status\":\"PERMISSION_DENIED\"}}",
+    "mock_paid",
+    "missing_evidence_denied:{\"error\":{\"details\":{\"code\":\"EVIDENCE_REQUIRED\"},\"message\":\"Bu adımı geçmek için başlangıç ve bitiş kanıtı zorunludur.\",\"status\":\"FAILED_PRECONDITION\"}}",
+    "early_otp_denied:{\"error\":{\"details\":{\"code\":\"WRONG_STATUS\",\"reasons\":[\"wrong_status\",\"work_started\"]},\"message\":\"OTP onayı bu aşamada yapılamaz.\",\"status\":\"FAILED_PRECONDITION\"}}",
+    "bitirdim:{\"ok\":true,\"jobId\":\"h4glyaS5Z1qu5DD7vFIR\",\"step\":\"completed\",\"status\":\"work_completed\",\"previousStatus\":\"work_started\"}",
+    "credential_eval:{\"ok\":true,\"eligible\":true,\"domain\":\"pest_control\"}",
+    "wrong_run_eval:{\"ok\":true,\"eligible\":false,\"domain\":\"pest_control\",\"reasons\":[\"test_credential_in_production\"],\"messageTr\":\"Test yetki ",
+    "pest_report:pest_rpt_h4glyaS5Z1qu5DD7vFIR_h4glyaS5Z1qu5DD7vFIR",
+    "otp_before_review_denied:{\"error\":{\"details\":{\"code\":\"WRONG_STATUS\",\"reasons\":[\"wrong_status\",\"work_completed\"]},\"message\":\"OTP onayı bu aşamada yapılamaz.\",\"status\":\"FAILED_PRECONDITION\"}}",
+    "duplicate_otp_denied:{\"error\":{\"message\":\"Bu iş zaten tamamlandı\",\"status\":\"FAILED_PRECONDITION\"}}"
+  ],
+  "failures": [],
+  "pass": true,
+  "writtenAt": "2026-07-20T12:36:07.917Z",
+  "uid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+  "testRunId": "vmZlbErqP7XZLJ0nP753",
+  "jobId": "h4glyaS5Z1qu5DD7vFIR",
+  "offerId": "VLYEXkFM3cl7eNPtlj48",
+  "afterBitirdim": {
+    "ok": true,
+    "jobId": "h4glyaS5Z1qu5DD7vFIR",
+    "step": "completed",
+    "status": "work_completed",
+    "previousStatus": "work_started"
+  },
+  "credentialGate": {
+    "ok": true,
+    "eligible": true,
+    "domain": "pest_control"
+  },
+  "regulatedReport": {
+    "ok": true,
+    "reportId": "pest_rpt_h4glyaS5Z1qu5DD7vFIR_h4glyaS5Z1qu5DD7vFIR",
+    "contentHash": "3fdb66fced0a107530d083b2156d286d369e62bdc9a2d263093bfe9d0fc792b9",
+    "duplicate": false
+  },
+  "missingReportClosureDenial": "PASS",
+  "qualityReview": {
+    "ok": true,
+    "jobId": "h4glyaS5Z1qu5DD7vFIR",
+    "status": "otp_pending",
+    "reviewId": "jqr_dbeaf1e1228b744f",
+    "idempotent": false
+  },
+  "otp": {
+    "ok": true,
+    "jobId": "h4glyaS5Z1qu5DD7vFIR",
+    "status": "completed",
+    "otpConfirmed": true,
+    "finalDeliveryId": "fd_h4glyaS5Z1qu5DD7vFIR",
+    "finalDeliveryCreated": true,
+    "addressViewersRevoked": [
+      "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+    ],
+    "paymentReleaseStatus": "mock_released",
+    "payoutStatus": "mock_completed",
+    "unlockedChildIds": []
+  },
+  "finalJob": {
+    "status": "completed",
+    "operationalAddressRevoked": true,
+    "addressLocked": true,
+    "finalDeliveryId": "fd_h4glyaS5Z1qu5DD7vFIR",
+    "qualityApproved": true,
+    "testRunId": "vmZlbErqP7XZLJ0nP753",
+    "isTestData": true,
+    "categoryId": "ilaclama",
+    "regulatedDomain": null
+  },
+  "finalDelivery": {
+    "exists": true,
+    "id": "fd_h4glyaS5Z1qu5DD7vFIR"
+  },
+  "providerEligibilityPass": true,
+  "phase09Regression": false,
+  "postClosureProviderAddress": false
+}

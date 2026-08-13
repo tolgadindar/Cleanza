@@ -7,11 +7,13 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../utils/feedback_utils.dart';
+import '../../../widgets/common/media_source_sheet.dart';
 import '../../../widgets/media/captured_media_preview_sheet.dart';
 import '../models/job_media_models.dart';
 import '../services/job_media_limits.dart';
 
-/// Job creation media — live camera capture only (no gallery).
+/// Job creation media — user explicitly chooses live camera capture or
+/// uploading an existing photo/video from their device.
 class IntakeMediaStep extends StatefulWidget {
   const IntakeMediaStep({
     super.key,
@@ -76,7 +78,11 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
     final validation = await JobMediaLimits.validateFiles([media]);
     if (!validation.isValid) {
       if (mounted) {
-        showThemedSnackBar(context, validation.message, type: FeedbackType.warning);
+        showThemedSnackBar(
+          context,
+          validation.message,
+          type: FeedbackType.warning,
+        );
       }
       return null;
     }
@@ -116,17 +122,13 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
     setState(() => _isPicking = true);
     try {
       final capturedAt = DateTime.now();
-      // Web: ImageSource.camera is unreliable (no getUserMedia in many
-      // headless/E2E contexts). Gallery opens the file chooser and still
-      // requires at least one photo — business rule unchanged.
-      final source = kIsWeb ? ImageSource.gallery : ImageSource.camera;
-      final file = isVideo
-          ? await _picker.pickVideo(source: source)
-          : await _picker.pickImage(
-              source: source,
-              imageQuality: JobMediaLimits.imageQuality,
-              maxWidth: JobMediaLimits.maxImageWidth.toDouble(),
-            );
+      final file = await pickMediaFromSourceChoice(
+        context,
+        picker: _picker,
+        isVideo: isVideo,
+        imageQuality: JobMediaLimits.imageQuality,
+        maxWidth: JobMediaLimits.maxImageWidth.toDouble(),
+      );
       if (file == null || !mounted) return;
 
       final bytes = await file.readAsBytes();
@@ -138,18 +140,20 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
       );
       if (confirmed != true || !mounted) return;
 
-      final media = await _fromCapture(file: file, isVideo: isVideo, capturedAt: capturedAt);
+      final media = await _fromCapture(
+        file: file,
+        isVideo: isVideo,
+        capturedAt: capturedAt,
+      );
       if (media != null) {
         await _appendMedia([media]);
       }
     } catch (e) {
-      debugPrint('[IntakeMediaStep] camera capture failed: $e');
+      debugPrint('[IntakeMediaStep] media capture failed: $e');
       if (mounted) {
         showThemedSnackBar(
           context,
-          kIsWeb
-              ? 'Bu adım için canlı kamera erişimi gerekiyor.'
-              : 'Kamera açılamadı. Lütfen izin verin ve tekrar deneyin.',
+          'Fotoğraf/video alınamadı. Lütfen izin verin ve tekrar deneyin.',
           type: FeedbackType.error,
         );
       }
@@ -191,7 +195,8 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
   @override
   Widget build(BuildContext context) {
     final summary = JobMediaLimits.selectionSummary(widget.media);
-    final hasWarning = _validationWarning != null && _validationWarning!.isNotEmpty;
+    final hasWarning =
+        _validationWarning != null && _validationWarning!.isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -202,12 +207,12 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
           children: [
             _UploadButton(
               icon: Icons.photo_camera_outlined,
-              label: 'Fotoğraf çek',
+              label: 'Fotoğraf ekle',
               onTap: _isPicking ? null : () => _capture(isVideo: false),
             ),
             _UploadButton(
               icon: Icons.videocam_outlined,
-              label: 'Video çek',
+              label: 'Video ekle',
               onTap: _isPicking ? null : () => _capture(isVideo: true),
             ),
           ],
@@ -216,7 +221,9 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
         Text(
           summary,
           style: TextStyle(
-            color: hasWarning ? Colors.amber.shade200 : AppTheme.textCream.withValues(alpha: 0.8),
+            color: hasWarning
+                ? Colors.amber.shade200
+                : AppTheme.textCream.withValues(alpha: 0.8),
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
@@ -225,7 +232,11 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
           const SizedBox(height: 6),
           Text(
             _validationWarning!,
-            style: TextStyle(color: Colors.amber.shade200, fontSize: 12, height: 1.35),
+            style: TextStyle(
+              color: Colors.amber.shade200,
+              fontSize: 12,
+              height: 1.35,
+            ),
           ),
         ],
         if (widget.uploadProgress != null) ...[
@@ -239,7 +250,10 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
           const SizedBox(height: 4),
           Text(
             'Yükleniyor... ${(widget.uploadProgress! * 100).round()}%',
-            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.75), fontSize: 12),
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.75),
+              fontSize: 12,
+            ),
           ),
         ],
         const SizedBox(height: 16),
@@ -249,11 +263,16 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
             decoration: BoxDecoration(
               color: AppTheme.surfaceOlive,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+              border: Border.all(
+                color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+              ),
             ),
             child: Text(
-              'Henüz medya eklenmedi. Canlı kamera ile en az 1 fotoğraf veya video zorunludur.',
-              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.8), height: 1.4),
+              'Henüz medya eklenmedi. Kamerayla çekebilir ya da cihazından en az 1 fotoğraf/video yükleyebilirsin.',
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.8),
+                height: 1.4,
+              ),
             ),
           )
         else
@@ -276,31 +295,37 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
           decoration: BoxDecoration(
             color: AppTheme.surfaceOlive,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+            border: Border.all(
+              color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+            ),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(9),
             child: item.isVideo
                 ? const Center(
-                    child: Icon(Icons.play_circle_outline, color: AppTheme.accentMustard, size: 36),
+                    child: Icon(
+                      Icons.play_circle_outline,
+                      color: AppTheme.accentMustard,
+                      size: 36,
+                    ),
                   )
                 : item.bytes != null
-                    ? Image.memory(item.bytes!, fit: BoxFit.cover)
-                    : FutureBuilder<Uint8List>(
-                        future: item.readBytes(),
-                        builder: (context, snapshot) {
-                          if (!snapshot.hasData) {
-                            return const Center(
-                              child: SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              ),
-                            );
-                          }
-                          return Image.memory(snapshot.data!, fit: BoxFit.cover);
-                        },
-                      ),
+                ? Image.memory(item.bytes!, fit: BoxFit.cover)
+                : FutureBuilder<Uint8List>(
+                    future: item.readBytes(),
+                    builder: (context, snapshot) {
+                      if (!snapshot.hasData) {
+                        return const Center(
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        );
+                      }
+                      return Image.memory(snapshot.data!, fit: BoxFit.cover);
+                    },
+                  ),
           ),
         ),
         Positioned(

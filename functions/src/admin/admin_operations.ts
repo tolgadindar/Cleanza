@@ -5,6 +5,7 @@ import { adminFirestore } from '../test_accounts/admin_sdk';
 import { assertPanelAdmin } from '../test_accounts/panel_admin_auth';
 import { assertEnvironmentIsolation } from './admin_control_center';
 import { assertStaffPermission, loadStaffContext, PermissionScope } from './staff_permissions';
+import { resolveIzmirDistrictCentroid } from './izmir_district_centroids';
 
 type Json = Record<string, unknown>;
 type Environment = 'sandbox' | 'live';
@@ -113,8 +114,20 @@ function masked(value: unknown): string {
 
 export function providerMapProjection(id: string, data: Json): Json {
   const centroid = data.serviceAreaCentroid as Json | GeoPoint | undefined;
-  const lat = centroid instanceof GeoPoint ? centroid.latitude : Number((centroid as Json | undefined)?.lat);
-  const lng = centroid instanceof GeoPoint ? centroid.longitude : Number((centroid as Json | undefined)?.lng);
+  let lat = centroid instanceof GeoPoint ? centroid.latitude : Number((centroid as Json | undefined)?.lat);
+  let lng = centroid instanceof GeoPoint ? centroid.longitude : Number((centroid as Json | undefined)?.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    // No real geocoded centroid on file for this provider yet — fall back to an
+    // approximate district-center pin (İzmir pilot only) so the CRM map isn't empty.
+    const fallback = resolveIzmirDistrictCentroid(
+      String(data.serviceCity ?? ''),
+      stringList(data.serviceDistricts),
+    );
+    if (fallback) {
+      lat = fallback.lat;
+      lng = fallback.lng;
+    }
+  }
   const activeJobs = Number(data.activeJobCount ?? (data.activeJobId ? 1 : 0));
   const capacity = resolveProviderCapacity(data);
   return {
@@ -234,13 +247,16 @@ export async function searchAdminRecords(request: CallableRequest): Promise<Json
   const environment = environmentFrom(body);
   const needle = normalizeTurkishSearch(body.query);
   if (needle.length < 2) throw new HttpsError('invalid-argument', 'En az iki karakter girin.');
+  const entityFilter = String(body.entityType ?? 'all').trim();
   const isTest = environment === 'sandbox';
-  const [users, jobs, payments] = await Promise.all([
+  const [users, jobs, payments, supportCases] = await Promise.all([
     db().collection('users').where('isTestData', '==', isTest).limit(MAX_QUERY_LIMIT).get(),
     db().collection('jobs').where('isTestData', '==', isTest).limit(MAX_QUERY_LIMIT).get(),
     db().collection('payments').where('isTestData', '==', isTest).limit(MAX_QUERY_LIMIT).get(),
+    db().collection('crm_cases').where('isTestData', '==', isTest).limit(MAX_QUERY_LIMIT).get(),
   ]);
   const results: Json[] = [];
+  const include = (type: string) => entityFilter === 'all' || entityFilter === type;
   for (const doc of users.docs) {
     const identity = customerIdentityProjection(doc.id, doc.data());
     const provider = providerMapProjection(doc.id, doc.data());
@@ -250,21 +266,146 @@ export async function searchAdminRecords(request: CallableRequest): Promise<Json
       ...(provider.serviceDistricts as string[]), ...(provider.serviceNeighborhoods as string[]),
       provider.primaryCategory, ...(provider.serviceCategories as string[]),
     ].join(' '));
-    if (haystack.includes(needle)) results.push({ type: doc.data().isProvider === true ? 'provider' : 'customer', ...identity, provider: doc.data().isProvider === true ? provider : null });
+    if (!haystack.includes(needle)) continue;
+    const type = doc.data().isProvider === true ? 'provider' : 'customer';
+    if (!include(type)) continue;
+    results.push({
+      type,
+      ...identity,
+      email: masked(identity.email),
+      phoneNumber: masked(identity.phoneNumber),
+      provider: doc.data().isProvider === true ? provider : null,
+    });
   }
   for (const doc of jobs.docs) {
     const data = doc.data();
-    if (normalizeTurkishSearch(`${doc.id} ${data.category ?? ''} ${data.district ?? ''} ${data.neighborhood ?? ''}`).includes(needle)) {
-      results.push({ type: 'job', id: doc.id, status: data.status, category: data.category, district: data.district, neighborhood: data.neighborhood, environment });
+    const desk = data.projectDesk as Json | undefined;
+    const isProjectDesk = desk != null && typeof desk === 'object';
+    const haystack = normalizeTurkishSearch([
+      doc.id,
+      data.title,
+      data.category,
+      data.district,
+      data.neighborhood,
+      data.city,
+    ].join(' '));
+    if (!haystack.includes(needle)) continue;
+    if (isProjectDesk && include('project_desk')) {
+      results.push({
+        type: 'project_desk',
+        id: doc.id,
+        title: data.title ?? doc.id,
+        queue: desk?.queue ?? null,
+        classification: data.projectClassification ?? desk?.classification ?? null,
+        city: data.city,
+        district: data.district,
+        environment,
+      });
+      continue;
     }
+    if (include('job')) {
+      results.push({
+        type: 'job',
+        id: doc.id,
+        title: data.title ?? doc.id,
+        status: data.status,
+        category: data.category,
+        district: data.district,
+        neighborhood: data.neighborhood,
+        environment,
+      });
+    }
+  }
+  for (const doc of supportCases.docs) {
+    const data = doc.data();
+    if (!include('support_case')) continue;
+    const haystack = normalizeTurkishSearch([
+      doc.id,
+      data.title,
+      data.caseType,
+      data.status,
+      data.customerId,
+      data.subject,
+    ].join(' '));
+    if (!haystack.includes(needle)) continue;
+    results.push({
+      type: 'support_case',
+      id: doc.id,
+      title: data.title ?? data.subject ?? doc.id,
+      caseType: data.caseType,
+      status: data.status,
+      environment,
+    });
   }
   for (const doc of payments.docs) {
     const data = doc.data();
+    if (!include('payment')) continue;
     if (normalizeTurkishSearch(`${doc.id} ${data.paymentReference ?? ''} ${data.conversationId ?? ''}`).includes(needle)) {
       results.push({ type: 'payment', id: doc.id, status: data.status, paymentReference: data.paymentReference, environment });
     }
   }
   return { environment, query: needle, bounded: true, limit: MAX_QUERY_LIMIT, results: results.slice(0, 50) };
+}
+
+function isCustomerUser(data: Json): boolean {
+  const roles = Array.isArray(data.roles) ? data.roles.map(String) : [];
+  return data.isCustomer === true || data.userType === 'customer' || roles.includes('customer');
+}
+
+function isApprovedProviderUser(data: Json): boolean {
+  return data.isProvider === true
+    && data.providerStatus === 'approved'
+    && data.isProviderApproved === true;
+}
+
+export async function listApprovedProvidersHandler(request: CallableRequest): Promise<Json> {
+  await assertAdminPermission(request, 'providers.read');
+  const body = (request.data ?? {}) as Json;
+  const environment = environmentFrom(body);
+  const isTest = environment === 'sandbox';
+  const limit = Math.min(Math.max(Number(body.limit ?? 100), 1), MAX_QUERY_LIMIT);
+  // Firestore's `== isTestData` excludes docs where the field was never set —
+  // real provider accounts created before isTestData existed (or via a path
+  // that never wrote it) silently vanished from the live CRM list even when
+  // fully approved. Filter isTestData in-memory instead so "missing" counts
+  // as live, matching this field's fallback convention everywhere else.
+  const snap = await db().collection('users')
+    .where('providerStatus', '==', 'approved')
+    .where('isProviderApproved', '==', true)
+    .limit(MAX_QUERY_LIMIT)
+    .get();
+  const scoped = snap.docs.filter((doc) => (doc.data().isTestData === true) === isTest);
+  const providers = scoped.slice(0, limit).map((doc) => ({
+    ...providerMapProjection(doc.id, doc.data()),
+    id: doc.id,
+    displayName: String(doc.data().displayName ?? doc.data().email ?? ''),
+    email: masked(doc.data().email),
+  }));
+  return { environment, bounded: true, limit, providers };
+}
+
+export async function listAdminCustomersHandler(request: CallableRequest): Promise<Json> {
+  await assertAdminPermission(request, 'customers.read');
+  const body = (request.data ?? {}) as Json;
+  const environment = environmentFrom(body);
+  const isTest = environment === 'sandbox';
+  const limit = Math.min(Math.max(Number(body.limit ?? 100), 1), MAX_QUERY_LIMIT);
+  const snap = await db().collection('users')
+    .where('isTestData', '==', isTest)
+    .limit(limit)
+    .get();
+  const customers = snap.docs
+    .filter((doc) => isCustomerUser(doc.data()) && !isApprovedProviderUser(doc.data()))
+    .map((doc) => {
+      const identity = customerIdentityProjection(doc.id, doc.data());
+      return {
+        type: 'customer',
+        ...identity,
+        email: masked(identity.email),
+        phoneNumber: masked(identity.phoneNumber),
+      };
+    });
+  return { environment, bounded: true, limit, customers };
 }
 
 export async function getProviderMapData(request: CallableRequest): Promise<Json> {
@@ -461,6 +602,8 @@ export async function getAuthorizedOperationalLocation(request: CallableRequest)
 }
 
 export const adminGlobalSearch = onCall({ enforceAppCheck: true }, searchAdminRecords);
+export const listAdminApprovedProviders = onCall({ enforceAppCheck: true }, listApprovedProvidersHandler);
+export const listAdminCustomers = onCall({ enforceAppCheck: true }, listAdminCustomersHandler);
 export const getAdminProviderMap = onCall({ enforceAppCheck: true }, getProviderMapData);
 export const getAdminEmergencyCandidates = onCall({ enforceAppCheck: true }, getEmergencyCandidates);
 export const correctAdminCustomerIdentity = onCall({ enforceAppCheck: true }, correctCustomerIdentity);

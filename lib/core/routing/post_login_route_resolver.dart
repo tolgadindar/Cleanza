@@ -2,19 +2,24 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/user_model.dart';
+import '../../screens/corporate/corporate_workspace_screen.dart';
 import '../../screens/crm/crm_dashboard_screen.dart';
 import '../../screens/customer/customer_price_research_screen.dart';
 import '../../screens/home_screen.dart';
 import '../../screens/mode_selection_screen.dart';
 import '../../screens/onboarding_screen.dart';
+import '../../screens/provider_discovery_home_screen.dart';
 import '../../screens/provider_home_screen.dart';
 import '../../screens/provider_interview_screen.dart';
+import '../../screens/role_route_feedback_screen.dart';
+import '../../screens/teams/team_workspace_screen.dart';
 import '../auth/app_mode.dart';
 import '../super_test/super_test_persona.dart';
 import '../super_test/super_test_persona_registry.dart';
 import '../super_test/strict_super_test_canonical_state.dart';
 import '../test_accounts/test_account_constants.dart';
 import 'app_routes.dart';
+import 'canonical_post_auth_resolver.dart';
 import 'staff_routing.dart';
 
 class PostLoginRoutes {
@@ -24,6 +29,9 @@ class PostLoginRoutes {
   static const modeSelection = AppRoutes.roleSelectionRoute;
   static const customerHome = AppRoutes.customerHomeRoute;
   static const providerHome = AppRoutes.providerHomeRoute;
+  static const discoveryHome = AppRoutes.discoveryHomeRoute;
+  static const corporateHome = AppRoutes.corporateHomeRoute;
+  static const teamWorkspace = AppRoutes.teamWorkspaceRoute;
   static const providerInterview = AppRoutes.providerInterviewRoute;
   static const priceResearch = AppRoutes.priceResearchRoute;
   static const providerEntry = AppRoutes.providerEntryRoute;
@@ -39,6 +47,9 @@ class PostLoginRouteDecision {
     this.staffResolution,
     this.userModel,
     this.selectedMode,
+    this.actorRole,
+    this.shellHint,
+    this.requestedDeepLink,
   });
 
   final String route;
@@ -46,16 +57,22 @@ class PostLoginRouteDecision {
   final StaffRouteResolution? staffResolution;
   final UserModel? userModel;
   final AppUserMode? selectedMode;
+  final CanonicalActorRole? actorRole;
+  final PostAuthShellHint? shellHint;
+  final String? requestedDeepLink;
 
   bool get isCrmDashboard => route == AppRoutes.crmDashboardRoute;
 
   void logDebug({required String source}) {
+    if (staffResolution?.readSource == 'skipped') {
+      return;
+    }
     staffResolution?.logDebug(source: source);
     print(
-      '[PostLoginRoute][$source] selectedMode=${selectedMode?.name ?? 'null'}',
+      '[PostLoginRoute][$source] actor=${actorRole?.storageKey ?? 'null'} '
+      'selectedMode=${selectedMode?.name ?? 'null'} route=$route '
+      'deepLink=${requestedDeepLink ?? 'null'}',
     );
-    print('[PostLoginRoute][$source] final route = $route');
-    print('[PostLoginRoute][$source] navigation method = internal');
     print('[PostLoginRoute][$source] reason: $reason');
   }
 }
@@ -71,28 +88,16 @@ class PostLoginRouteResolver {
     UserModel? userModel, {
     AppUserMode? sessionMode,
   }) {
-    final persona = strictSuperTestPersona(userModel);
-    if (persona == null) return sessionMode;
-    switch (SuperTestPersonaRegistry.routePathFor(persona)) {
-      case AppRoutes.customerHomeRoute:
-        return AppUserMode.customer;
-      case AppRoutes.providerHomeRoute:
-        return AppUserMode.provider;
-      default:
-        return sessionMode;
-    }
+    return CanonicalPostAuthResolver.effectiveSessionMode(
+      userModel,
+      sessionMode: sessionMode,
+    );
   }
 
   static String? canonicalHomeRouteForStrictSuperTest(UserModel? userModel) {
     final persona = strictSuperTestPersona(userModel);
-    if (persona == null) {
-      return null;
-    }
-    final route = SuperTestPersonaRegistry.routePathFor(persona);
-    return route == AppRoutes.customerHomeRoute ||
-            route == AppRoutes.providerHomeRoute
-        ? route
-        : null;
+    if (persona == null) return null;
+    return SuperTestPersonaRegistry.routePathFor(persona);
   }
 
   static bool shouldReconcileCanonicalHomeRoute(
@@ -101,15 +106,15 @@ class PostLoginRouteResolver {
     required PostLoginRouteDecision decision,
   }) {
     final canonicalRoute = canonicalHomeRouteForStrictSuperTest(userModel);
-    if (canonicalRoute == null || decision.route != canonicalRoute) {
-      return false;
-    }
+    if (canonicalRoute == null) return false;
     final requested = AppRoutes.normalizePath(requestedRoute);
-    if (requested != AppRoutes.customerHomeRoute &&
-        requested != AppRoutes.providerHomeRoute) {
-      return false;
-    }
-    return requested != canonicalRoute;
+    if (requested == canonicalRoute) return false;
+    if (decision.route != canonicalRoute) return false;
+    return requested == AppRoutes.customerHomeRoute ||
+        requested == AppRoutes.providerHomeRoute ||
+        requested == AppRoutes.discoveryHomeRoute ||
+        requested == AppRoutes.teamWorkspaceRoute ||
+        requested == AppRoutes.corporateHomeRoute;
   }
 
   static Future<PostLoginRouteDecision> resolvePostLoginRoute(
@@ -124,21 +129,6 @@ class PostLoginRouteResolver {
           uid: user.uid,
           email: user.email,
         );
-    print('[AuthRoute] currentUser.uid: ${user.uid}');
-    print('[AuthRoute] currentUser.email: ${user.email ?? 'null'}');
-    print(
-      '[AuthRoute] staff doc path: ${staff.staffDocPath} exists: ${staff.staffDocExists}',
-    );
-    print('[AuthRoute] staff doc data: ${staff.staffDocData}');
-    print(
-      '[AuthRoute] users/${user.uid} loaded in userModel: ${userModel != null}',
-    );
-    if (userModel != null) {
-      print(
-        '[AuthRoute] user providerStatus=${userModel.providerStatus} isProvider=${userModel.isProvider}',
-      );
-      AppModeResolver.logModes(userModel, source: 'resolvePostLoginRoute');
-    }
 
     if (staff.canAccessCrm && !TestAccountConstants.isMatrixEmail(user.email)) {
       return PostLoginRouteDecision(
@@ -158,6 +148,16 @@ class PostLoginRouteResolver {
               ? AppUserMode.customer
               : AppUserMode.provider);
       if (userModel != null) {
+        if (user.email == TestAccountConstants.discoveryEmail) {
+          return PostLoginRouteDecision(
+            route: PostLoginRoutes.discoveryHome,
+            reason: 'matrix discovery operator account',
+            staffResolution: staff,
+            userModel: userModel,
+            selectedMode: AppUserMode.provider,
+            actorRole: CanonicalActorRole.discoveryOperator,
+          );
+        }
         return resolveForMode(userModel, mode: mode, staffResolution: staff);
       }
     }
@@ -173,32 +173,44 @@ class PostLoginRouteResolver {
     UserModel? userModel, {
     StaffRouteResolution? staffResolution,
     AppUserMode? selectedMode,
+    String? requestedRoute,
   }) {
-    if (userModel == null) {
-      return PostLoginRouteDecision(
-        route: PostLoginRoutes.onboarding,
-        reason: 'no users/{uid} document — onboarding',
-        staffResolution: staffResolution,
+    // CanonicalPostAuthResolver.resolveNonStaff picks the home route from the
+    // fixed-priority actor role (provider outranks customer for any
+    // dual-capability account) and never consults the session mode — by
+    // design, real dual-role users are routed through the explicit
+    // mode-selection screen instead. Matrix sandbox accounts skip that
+    // screen entirely (shouldSkipModeSelection), so on a full page reload —
+    // where the in-memory selected mode is gone — they always fell back to
+    // the provider home even if the user had switched to customer mode.
+    // Route matrix accounts by their restored session mode directly, the
+    // same way an explicit mode switch already does via resolveForMode.
+    if (userModel != null &&
+        TestAccountConstants.isMatrixEmail(userModel.email) &&
+        userModel.email != TestAccountConstants.discoveryEmail) {
+      final mode = CanonicalPostAuthResolver.effectiveSessionMode(
+        userModel,
+        sessionMode: selectedMode,
       );
+      if (mode != null) {
+        var decision = resolveForMode(
+          userModel,
+          mode: mode,
+          staffResolution: staffResolution,
+        );
+        final requested = requestedRoute?.trim();
+        if (requested != null && requested.isNotEmpty) {
+          decision = applyRequestedRoute(decision, requestedRoute: requested);
+        }
+        return decision;
+      }
     }
 
-    AppModeResolver.logModes(userModel, source: 'resolveNonStaffRoute');
-    final modes = AppModeResolver.availableModes(userModel);
-
-    if (modes.length > 1 && selectedMode == null) {
-      return PostLoginRouteDecision(
-        route: PostLoginRoutes.modeSelection,
-        reason: 'dual customer+provider capability — mode selection required',
-        staffResolution: staffResolution,
-        userModel: userModel,
-      );
-    }
-
-    final mode = selectedMode ?? modes.first;
-    return resolveForMode(
-      userModel,
-      mode: mode,
+    return CanonicalPostAuthResolver.resolveNonStaff(
+      userModel: userModel,
       staffResolution: staffResolution,
+      selectedMode: selectedMode,
+      requestedRoute: requestedRoute,
     );
   }
 
@@ -207,40 +219,73 @@ class PostLoginRouteResolver {
     required AppUserMode mode,
     StaffRouteResolution? staffResolution,
   }) {
-    if (mode == AppUserMode.customer) {
-      print('[AuthRoute] mode=customer => customer-home');
+    final actor = CanonicalPostAuthResolver.resolveActorRole(userModel);
+    if (mode == AppUserMode.corporate ||
+        actor == CanonicalActorRole.corporateCustomer) {
+      return PostLoginRouteDecision(
+        route: PostLoginRoutes.corporateHome,
+        reason: 'corporate mode selected',
+        staffResolution: staffResolution,
+        userModel: userModel,
+        selectedMode: AppUserMode.corporate,
+        actorRole: CanonicalActorRole.corporateCustomer,
+      );
+    }
+
+    if (mode == AppUserMode.customer || actor == CanonicalActorRole.customer) {
       return PostLoginRouteDecision(
         route: PostLoginRoutes.customerHome,
         reason: 'customer mode selected',
         staffResolution: staffResolution,
         userModel: userModel,
+        selectedMode: AppUserMode.customer,
+        actorRole: CanonicalActorRole.customer,
+      );
+    }
+
+    if (actor == CanonicalActorRole.discoveryOperator) {
+      return PostLoginRouteDecision(
+        route: PostLoginRoutes.discoveryHome,
+        reason: 'discovery operator home',
+        staffResolution: staffResolution,
+        userModel: userModel,
+        selectedMode: AppUserMode.provider,
+        actorRole: actor,
+      );
+    }
+
+    if (actor == CanonicalActorRole.teamLeader ||
+        actor == CanonicalActorRole.teamMember) {
+      return PostLoginRouteDecision(
+        route: PostLoginRoutes.teamWorkspace,
+        reason: 'team workspace',
+        staffResolution: staffResolution,
+        userModel: userModel,
         selectedMode: mode,
+        actorRole: actor,
       );
     }
 
     if (userModel.needsProviderInterview) {
-      print(
-        '[AuthRoute] mode=provider interview incomplete => provider-interview',
-      );
       return PostLoginRouteDecision(
         route: PostLoginRoutes.providerInterview,
         reason: 'provider mode — interview incomplete',
         staffResolution: staffResolution,
         userModel: userModel,
-        selectedMode: mode,
+        selectedMode: AppUserMode.provider,
+        actorRole: actor,
       );
     }
 
-    final pending = userModel.shouldShowProviderPendingScreen;
-    print('[AuthRoute] mode=provider pending=$pending => provider-home');
     return PostLoginRouteDecision(
       route: PostLoginRoutes.providerHome,
-      reason: pending
+      reason: userModel.shouldShowProviderPendingScreen
           ? 'provider mode — pending review panel'
           : 'provider mode — approved home',
       staffResolution: staffResolution,
       userModel: userModel,
-      selectedMode: mode,
+      selectedMode: AppUserMode.provider,
+      actorRole: actor ?? CanonicalActorRole.standardProvider,
     );
   }
 
@@ -249,74 +294,45 @@ class PostLoginRouteResolver {
     required String requestedRoute,
   }) {
     final path = AppRoutes.normalizePath(requestedRoute);
-    if (!AppRoutes.isProtectedRoute(path)) {
+    if (!AppRoutes.isProtectedRoute(path)) return fallback;
+
+    if (path == AppRoutes.crmRootRoute || path == AppRoutes.crmDashboardRoute) {
+      if (fallback.staffResolution?.canAccessCrm == true) {
+        return PostLoginRouteDecision(
+          route: AppRoutes.crmDashboardRoute,
+          reason: 'deep-link CRM dashboard (active staff)',
+          staffResolution: fallback.staffResolution,
+          userModel: fallback.userModel,
+        );
+      }
       return fallback;
     }
 
-    final user = fallback.userModel;
-    if (user == null) return fallback;
+    return CanonicalPostAuthResolver.applyRequestedRoute(
+      fallback,
+      requestedRoute: requestedRoute,
+    );
+  }
 
-    final canonicalMode = effectiveModeForUser(user);
-    if (canonicalMode != null &&
-        (path == AppRoutes.customerHomeRoute ||
-            path == AppRoutes.providerHomeRoute)) {
-      return resolveForMode(
-        user,
-        mode: canonicalMode,
-        staffResolution: fallback.staffResolution,
-      );
-    }
+  static bool _routeNameIsCrmAuthGate(String? routeName) {
+    if (routeName == null || routeName.isEmpty) return false;
+    final path = AppRoutes.normalizePath(routeName);
+    return path == AppRoutes.crmDashboardRoute ||
+        path == AppRoutes.crmRootRoute;
+  }
 
-    switch (path) {
-      case AppRoutes.customerHomeRoute:
-        return resolveForMode(
-          user,
-          mode: AppUserMode.customer,
-          staffResolution: fallback.staffResolution,
-        );
-      case AppRoutes.providerHomeRoute:
-        return resolveForMode(
-          user,
-          mode: AppUserMode.provider,
-          staffResolution: fallback.staffResolution,
-        );
-      case AppRoutes.providerInterviewRoute:
-        return PostLoginRouteDecision(
-          route: PostLoginRoutes.providerInterview,
-          reason: 'deep-link provider interview',
-          staffResolution: fallback.staffResolution,
-          userModel: user,
-          selectedMode: AppUserMode.provider,
-        );
-      case AppRoutes.priceResearchRoute:
-        return PostLoginRouteDecision(
-          route: PostLoginRoutes.priceResearch,
-          reason: 'deep-link price research',
-          staffResolution: fallback.staffResolution,
-          userModel: user,
-          selectedMode: AppUserMode.customer,
-        );
-      case AppRoutes.providerEntryRoute:
-        if (user.shouldShowProviderPendingScreen) {
-          return PostLoginRouteDecision(
-            route: PostLoginRoutes.providerInterview,
-            reason: 'deep-link provider entry — interview required',
-            staffResolution: fallback.staffResolution,
-            userModel: user,
-            selectedMode: AppUserMode.provider,
-          );
-        }
-        return resolveForMode(
-          user,
-          mode: AppUserMode.provider,
-          staffResolution: fallback.staffResolution,
-        );
-      default:
-        return fallback;
+  static Future<void> _navigateToCrmDashboard(NavigatorState navigator) async {
+    AppRoutes.replaceBrowserRoute(AppRoutes.crmDashboardRoute);
+    while (navigator.canPop()) {
+      navigator.pop();
     }
+    final currentName = ModalRoute.of(navigator.context)?.settings.name;
+    if (_routeNameIsCrmAuthGate(currentName)) return;
+    await navigator.pushReplacementNamed(AppRoutes.crmDashboardRoute);
   }
 
   static Widget buildHomeWidget(PostLoginRouteDecision decision) {
+    final hint = decision.shellHint;
     switch (decision.route) {
       case AppRoutes.crmDashboardRoute:
         return const CrmDashboardScreen();
@@ -325,15 +341,36 @@ class PostLoginRouteResolver {
       case PostLoginRoutes.providerInterview:
         return ProviderInterviewScreen(user: decision.userModel!);
       case PostLoginRoutes.providerHome:
-        return const ProviderHomeScreen();
+        return ProviderHomeScreen(
+          emphasizeBadged:
+              decision.actorRole == CanonicalActorRole.badgedProvider,
+        );
+      case PostLoginRoutes.discoveryHome:
+        return ProviderDiscoveryHomeScreen(
+          initialTabId: hint?.initialDestinationId,
+        );
+      case PostLoginRoutes.teamWorkspace:
+        return const TeamWorkspaceScreen();
+      case PostLoginRoutes.corporateHome:
+        return const CorporateWorkspaceScreen();
       case PostLoginRoutes.customerHome:
-        return const HomeScreen();
+        return HomeScreen(initialDestinationId: hint?.initialDestinationId);
       case PostLoginRoutes.priceResearch:
         return const CustomerPriceResearchScreen();
+      case AppRoutes.accessDeniedRoute:
+        return RoleRouteFeedbackScreen.accessDenied(
+          detail: decision.requestedDeepLink == null
+              ? null
+              : 'İstenen rota: ${decision.requestedDeepLink}',
+        );
+      case AppRoutes.accountInactiveRoute:
+        return RoleRouteFeedbackScreen.accountInactive();
+      case AppRoutes.notFoundRoute:
+        return RoleRouteFeedbackScreen.notFound();
       case PostLoginRoutes.onboarding:
         return const OnboardingScreen();
       default:
-        return const OnboardingScreen();
+        return RoleRouteFeedbackScreen.notFound();
     }
   }
 
@@ -344,68 +381,63 @@ class PostLoginRouteResolver {
     if (!context.mounted) return;
 
     final navigator = Navigator.of(context, rootNavigator: true);
-    debugPrint('[PostLoginRoute] final route = ${decision.route}');
-    debugPrint('[PostLoginRoute] navigation method = internal');
-
     final browserPath =
         AppRoutes.decisionRouteToPath(decision.route) ??
         (decision.route.startsWith('/') ? decision.route : null);
     if (browserPath != null) {
-      debugPrint('[PostLoginRoute] browser hash sync = $browserPath');
       AppRoutes.replaceBrowserRoute(browserPath);
+    }
+
+    Future<void> pushNamed(String route) {
+      return navigator.pushNamedAndRemoveUntil(route, (_) => false);
     }
 
     switch (decision.route) {
       case AppRoutes.crmDashboardRoute:
-        await navigator.pushNamedAndRemoveUntil(
-          AppRoutes.crmDashboardRoute,
-          (_) => false,
-        );
+      case AppRoutes.crmRootRoute:
+        await _navigateToCrmDashboard(navigator);
         return;
       case PostLoginRoutes.modeSelection:
-      case AppRoutes.roleSelectionRoute:
-        await navigator.pushNamedAndRemoveUntil(
-          AppRoutes.roleSelectionRoute,
-          (_) => false,
-        );
+        await pushNamed(AppRoutes.roleSelectionRoute);
         return;
       case PostLoginRoutes.providerInterview:
-      case AppRoutes.providerInterviewRoute:
-        await navigator.pushNamedAndRemoveUntil(
-          AppRoutes.providerInterviewRoute,
-          (_) => false,
-        );
+        await pushNamed(AppRoutes.providerInterviewRoute);
         return;
       case PostLoginRoutes.providerHome:
-      case AppRoutes.providerHomeRoute:
-        await navigator.pushNamedAndRemoveUntil(
-          AppRoutes.providerHomeRoute,
-          (_) => false,
-        );
+        await pushNamed(AppRoutes.providerHomeRoute);
+        return;
+      case PostLoginRoutes.discoveryHome:
+        await pushNamed(AppRoutes.discoveryHomeRoute);
+        return;
+      case PostLoginRoutes.teamWorkspace:
+        await pushNamed(AppRoutes.teamWorkspaceRoute);
+        return;
+      case PostLoginRoutes.corporateHome:
+        await pushNamed(AppRoutes.corporateHomeRoute);
         return;
       case PostLoginRoutes.customerHome:
-      case AppRoutes.customerHomeRoute:
-        await navigator.pushNamedAndRemoveUntil(
-          AppRoutes.customerHomeRoute,
-          (_) => false,
-        );
+        await pushNamed(AppRoutes.customerHomeRoute);
         return;
       case PostLoginRoutes.priceResearch:
-        await navigator.pushNamedAndRemoveUntil(
-          AppRoutes.priceResearchRoute,
-          (_) => false,
-        );
+        await pushNamed(AppRoutes.priceResearchRoute);
         return;
       case PostLoginRoutes.onboarding:
-      case AppRoutes.onboardingRoute:
-        await navigator.pushNamedAndRemoveUntil(
-          AppRoutes.onboardingRoute,
+        await pushNamed(AppRoutes.onboardingRoute);
+        return;
+      case AppRoutes.accessDeniedRoute:
+      case AppRoutes.accountInactiveRoute:
+      case AppRoutes.notFoundRoute:
+        await navigator.pushAndRemoveUntil(
+          MaterialPageRoute(
+            settings: RouteSettings(name: decision.route),
+            builder: (_) => buildHomeWidget(decision),
+          ),
           (_) => false,
         );
         return;
       default:
         await navigator.pushAndRemoveUntil(
-          MaterialPageRoute(builder: (context) => const OnboardingScreen()),
+          MaterialPageRoute(builder: (_) => buildHomeWidget(decision)),
           (_) => false,
         );
     }

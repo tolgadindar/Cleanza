@@ -35,6 +35,8 @@ dependencies:
   cached_network_image: ^3.4.1
   url_launcher: ^6.3.1
   lottie: ^2.7.0
+  pdf: ^3.11.1
+  printing: ^5.13.4
   flutter_localizations:
     sdk: flutter
   webview_flutter: ^4.13.1
@@ -86,8 +88,8 @@ flutter:
     - assets/brand/
     - assets/images/
     - assets/data/tr_localities.json
-    - .env.dev
-    - .env.prod
+    - env.dev
+    - env.prod
 
   # To add custom fonts to your application, add a fonts section here,
   # in this "flutter" section. Each entry in this list should have a
@@ -110,9 +112,8 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/uygulama_icon.png"
+  image_path: "assets/images/uygulama_icon_android.png"
   min_sdk_android: 21
-  adaptive_icon_background: "#2F3E2E"
-  adaptive_icon_foreground: "assets/images/uygulama_icon.png"
-  adaptive_icon_padding: 420  # Maksimum küçültme
+  adaptive_icon_background: "#BACECD"
+  adaptive_icon_foreground: "assets/images/uygulama_icon_android.png"
   remove_alpha_ios: true

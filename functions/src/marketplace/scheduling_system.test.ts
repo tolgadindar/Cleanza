@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
@@ -131,6 +133,15 @@ describe('schedule block enforcement', () => {
     assert.equal(validateCalendarBreakOverlap(start, end, calendar), 'Usta bu saat aralığında müsait değil.');
   });
 
+  // isScheduleBlockActive() filters blocks whose endAt is already in the
+  // past relative to `now` (defaults to the real wall-clock time when the
+  // caller omits it). These two tests fix fixture dates in 2026-07-27, so
+  // they must pin `now` to that same window — otherwise they silently
+  // "expire" and start failing on any later run date, which is exactly
+  // what happened here (regression confirmed 2026-08-04: not a product
+  // bug, a time-bomb test).
+  const fixedNow = new Date('2026-07-27T08:00:00+03:00');
+
   it('denies approved leave blocks', () => {
     const start = new Date('2026-07-27T10:00:00+03:00');
     const end = new Date('2026-07-27T11:00:00+03:00');
@@ -140,7 +151,7 @@ describe('schedule block enforcement', () => {
       endAt: '2026-07-27T12:00:00+03:00',
     }];
     assert.match(
-      validateScheduleBlocks(start, end, blocks) ?? '',
+      validateScheduleBlocks(start, end, blocks, fixedNow) ?? '',
       /izin veya kapalı zaman/,
     );
   });
@@ -153,7 +164,10 @@ describe('schedule block enforcement', () => {
       startAt: '2026-07-27T06:00:00+03:00',
       endAt: '2026-07-27T08:00:00+03:00',
     }];
-    assert.equal(validateProviderCalendarAvailability(start, end, calendar, blocks), null);
+    assert.equal(
+      validateProviderCalendarAvailability(start, end, calendar, blocks, fixedNow),
+      null,
+    );
   });
 
   it('ignores cancelled and expired blocks', () => {
@@ -182,5 +196,84 @@ describe('schedule block enforcement', () => {
     const monday = new Date('2026-07-27T10:00:00+03:00');
     assert.equal(istanbulDayOfWeek(monday), 1);
     assert.equal(istanbulMinutesOfDay(monday), 10 * 60);
+  });
+});
+
+describe('P1: reportProviderNoShow — customer self-service backup/no-show path', () => {
+  const root = join(__dirname, '..', '..');
+  const src = readFileSync(join(root, 'src', 'marketplace', 'scheduling_system.ts'), 'utf8');
+  const handlerBody = src.slice(
+    src.indexOf('export async function reportProviderNoShowHandler'),
+  );
+
+  it('only the job owner (customer) can report a no-show', () => {
+    assert.match(handlerBody, /text\(job\.customerId\) !== uid/);
+  });
+
+  it('is only allowed once a provider is already on the way or arrived', () => {
+    assert.match(
+      src,
+      /NO_SHOW_ELIGIBLE_STATUSES = new Set\(\['provider_on_the_way', 'provider_arrived'\]\)/,
+    );
+    assert.match(handlerBody, /NO_SHOW_ELIGIBLE_STATUSES\.has\(text\(job\.status\)\)/);
+  });
+
+  it('lists candidates without activating anything when no slot is chosen', () => {
+    assert.match(handlerBody, /if \(!activateSlot\) \{/);
+    assert.match(handlerBody, /getBackupProviderCandidatesInternal\(job, environment, testRunId\)/);
+  });
+
+  it('reuses the same activation core as the staff-only activateBackupProviderHandler (no duplicate workflow)', () => {
+    const staffBody = src.slice(
+      src.indexOf('export async function activateBackupProviderHandler'),
+      src.indexOf('export async function reportProviderNoShowHandler'),
+    );
+    assert.match(staffBody, /activateBackupProviderCore\(\{/);
+    assert.match(handlerBody, /activateBackupProviderCore\(\{/);
+  });
+
+  it('is registered as a callable in index.ts', () => {
+    const indexSrc = readFileSync(join(root, 'src', 'index.ts'), 'utf8');
+    assert.match(indexSrc, /reportProviderNoShow/);
+  });
+
+  it('logs the report as a queryable, provider-visible record — not just a side effect of activation', () => {
+    const body = src.slice(
+      src.indexOf('export async function reportProviderNoShowHandler'),
+      src.indexOf('if (!activateSlot)'),
+    );
+    assert.match(body, /collection\('providerNoShowReports'\)/);
+    assert.match(body, /status: 'reported'/);
+  });
+});
+
+describe('P1: disputeProviderNoShowReport — the reported provider can contest it', () => {
+  const root = join(__dirname, '..', '..');
+  const src = readFileSync(join(root, 'src', 'marketplace', 'scheduling_system.ts'), 'utf8');
+  const handlerBody = src.slice(
+    src.indexOf('export async function disputeProviderNoShowReportHandler'),
+    src.indexOf('export async function rescheduleJobHandler'),
+  );
+
+  it('only the reported provider can dispute their own report', () => {
+    assert.match(handlerBody, /text\(report\.providerId\) !== uid/);
+  });
+
+  it('requires a real statement, not an empty rubber-stamp dispute', () => {
+    assert.match(handlerBody, /statement\.length < 10/);
+  });
+
+  it('cannot dispute a report that was already responded to', () => {
+    assert.match(handlerBody, /text\(report\.status\) !== 'reported'/);
+  });
+
+  it('marks the report disputed with the provider statement attached, never deletes it', () => {
+    assert.match(handlerBody, /status: 'disputed'/);
+    assert.match(handlerBody, /providerStatement: statement/);
+  });
+
+  it('is registered as a callable in index.ts', () => {
+    const indexSrc = readFileSync(join(root, 'src', 'index.ts'), 'utf8');
+    assert.match(indexSrc, /disputeProviderNoShowReport/);
   });
 });

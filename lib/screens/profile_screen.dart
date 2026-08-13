@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -9,12 +9,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'account_settings_screen.dart';
+import 'customer/cleanza_rehber_chat_screen.dart';
 import 'favorite_providers_screen.dart';
 import 'chat_detail_screen.dart';
 import 'role_selection_screen.dart';
 import 'login_screen.dart';
 import 'contract_screen.dart';
 import 'address_screen.dart';
+import 'referral_invite_screen.dart';
 import 'notification_settings_screen.dart';
 import 'legal/public_legal_documents_screen.dart';
 import 'legal/my_legal_documents_screen.dart';
@@ -30,6 +32,7 @@ import '../core/theme/app_theme.dart';
 import '../widgets/phone_verification_gate.dart';
 import '../utils/feedback_utils.dart';
 import '../config/support_config.dart';
+import '../config/legal_company_config.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -52,7 +55,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
       if (user == null) {
         showThemedSnackBar(
           context,
-          "GiriÅŸ yapmalÄ±sÄ±nÄ±z",
+          "Giriş yapmalısınız",
           type: FeedbackType.error,
         );
         return;
@@ -91,7 +94,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
         if (context.mounted) {
           showThemedSnackBar(
             context,
-            "Profil fotoÄŸrafÄ± gÃ¼ncellendi",
+            "Profil fotoğrafı güncellendi",
             type: FeedbackType.success,
           );
         }
@@ -99,7 +102,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
         if (context.mounted) {
           showThemedSnackBar(
             context,
-            "YÃ¼kleme hatasÄ±: ${e.code} ${e.message}",
+            "Yükleme hatası: ${e.code} ${e.message}",
             type: FeedbackType.error,
           );
         }
@@ -107,7 +110,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
         if (context.mounted) {
           showThemedSnackBar(
             context,
-            "YÃ¼kleme hatasÄ±: $e",
+            "Yükleme hatası: $e",
             type: FeedbackType.error,
           );
         }
@@ -242,7 +245,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                               return authUser!.displayName!;
                             if (authUser?.email?.isNotEmpty == true)
                               return authUser!.email!;
-                            return "KullanÄ±cÄ±";
+                            return "Kullanıcı";
                           })(),
                           style: const TextStyle(
                             fontSize: 18,
@@ -293,7 +296,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: const Text(
-                            'DoÄŸrulanmÄ±ÅŸ Ãœye',
+                            'Doğrulanmış Üye',
                             style: TextStyle(
                               color: CleanzaColors.background,
                               fontSize: 10,
@@ -331,7 +334,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    "HakkÄ±mda",
+                    "Hakkımda",
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
@@ -342,7 +345,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                   Text(
                     (currentUserAsync.value?.bio ?? "").isNotEmpty
                         ? currentUserAsync.value!.bio!
-                        : "HenÃ¼z kendinizi tanÄ±tmadÄ±nÄ±z.",
+                        : "Henüz kendinizi tanıtmadınız.",
                     style: TextStyle(
                       color: AppTheme.textCream.withOpacity(0.85),
                       fontSize: 13,
@@ -355,7 +358,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
 
             SizedBox(height: 32.h),
 
-            _buildSectionHeader("Hesap AyarlarÄ±"),
+            _buildSectionHeader("Hesap Ayarları"),
 
             _buildMenuItem(
               context,
@@ -369,7 +372,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
             _buildMenuItem(
               context,
               icon: Icons.favorite_border_rounded,
-              title: "Takip EttiÄŸim Ustalar",
+              title: "Takip Ettiğim Ustalar",
               subtitle: "",
               color: AppTheme.textCream,
               destination: const FavoriteProvidersScreen(),
@@ -377,16 +380,25 @@ class ProfileScreenLegacy extends ConsumerWidget {
 
             _buildMenuItem(
               context,
+              icon: Icons.card_giftcard_outlined,
+              title: "Arkadaşını Davet Et",
+              subtitle: "Referans kodunu paylaş",
+              color: AppTheme.textCream,
+              destination: const ReferralInviteScreen(),
+            ),
+
+            _buildMenuItem(
+              context,
               icon: Icons.notifications_outlined,
               title: "Bildirimler",
-              subtitle: "AÃ§Ä±k",
+              subtitle: "Açık",
               color: AppTheme.textCream,
               destination: const NotificationSettingsScreen(),
             ),
             _buildMenuItem(
               context,
               icon: Icons.lock_outline_rounded,
-              title: "Gizlilik & GÃ¼venlik",
+              title: "Gizlilik & Güvenlik",
               subtitle: "",
               color: AppTheme.textCream,
               destination: const PrivacyPolicyScreen(),
@@ -394,16 +406,16 @@ class ProfileScreenLegacy extends ConsumerWidget {
             _buildMenuItem(
               context,
               icon: Icons.account_balance_outlined,
-              title: "Cleanza AnayasasÄ±",
-              subtitle: "Kamuya aÃ§Ä±k ilkeler",
+              title: "Cleanza İlkeleri",
+              subtitle: "Kamuya açık ilkeler",
               color: AppTheme.textCream,
               destination: const CleanzaConstitutionScreen(),
             ),
             _buildMenuItem(
               context,
               icon: Icons.gavel_outlined,
-              title: "YasaklÄ± DavranÄ±ÅŸ ve YaptÄ±rÄ±mlar",
-              subtitle: "RolÃ¼nÃ¼ze uygulanan kurallar",
+              title: "Yasaklı Davranış ve Yaptırımlar",
+              subtitle: "Rolünüze uygulanan kurallar",
               color: AppTheme.textCream,
               destination: const ProhibitedConductPolicyScreen(
                 initialRoleHint: 'customer',
@@ -412,7 +424,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
             _buildMenuItem(
               context,
               icon: Icons.policy_outlined,
-              title: "Kamuya AÃ§Ä±k Hukuki Belgeler",
+              title: "Kamuya Açık Hukuki Belgeler",
               subtitle: "",
               color: AppTheme.textCream,
               destination: const PublicLegalDocumentsScreen(),
@@ -420,7 +432,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
             _buildMenuItem(
               context,
               icon: Icons.folder_shared_outlined,
-              title: "SÃ¶zleÅŸmelerim ve Belgelerim",
+              title: "Sözleşmelerim ve Belgelerim",
               subtitle: "",
               color: AppTheme.textCream,
               destination: const MyLegalDocumentsScreen(),
@@ -428,7 +440,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
             _buildMenuItem(
               context,
               icon: Icons.description_outlined,
-              title: "SÃ¶zleÅŸme / Haklar",
+              title: "Sözleşme / Haklar",
               subtitle: "",
               color: AppTheme.textCream,
               destination: const ContractScreen(),
@@ -441,10 +453,10 @@ class ProfileScreenLegacy extends ConsumerWidget {
             _buildMenuItem(
               context,
               icon: Icons.headset_mic_outlined,
-              title: "CanlÄ± Destek",
-              subtitle: "7/24",
+              title: "Canlı Destek",
+              subtitle: "Cleanza Rehber",
               color: AppTheme.textCream,
-              destination: const SupportScreen(),
+              destination: const CleanzaRehberChatScreen(),
             ),
 
             SizedBox(height: 24.h),
@@ -462,7 +474,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                 child: Icon(Icons.logout_rounded, color: kRed),
               ),
               title: Text(
-                "Ã‡Ä±kÄ±ÅŸ Yap",
+                "Çıkış Yap",
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 16,
@@ -495,7 +507,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                         if (context.mounted) {
                           showThemedSnackBar(
                             context,
-                            "BaÄŸlantÄ± aÃ§Ä±lamadÄ±",
+                            "Bağlantı açılamadı",
                             type: FeedbackType.error,
                           );
                         }
@@ -508,15 +520,15 @@ class ProfileScreenLegacy extends ConsumerWidget {
                         vertical: 6,
                       ),
                       minimumSize: Size.zero,
-                      foregroundColor: const Color(0xFFA5A58D).withOpacity(0.9),
-                      overlayColor: const Color(0xFFA5A58D).withOpacity(0.25),
+                      foregroundColor: const Color(0xFFF59E0B).withOpacity(0.9),
+                      overlayColor: const Color(0xFFF59E0B).withOpacity(0.25),
                     ),
                     child: Text(
                       "Â© 2026 Cleanza",
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFFA5A58D).withOpacity(0.9),
+                        color: const Color(0xFFF59E0B).withOpacity(0.9),
                       ),
                     ),
                   ),
@@ -533,7 +545,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
   String _buildCompactLocation(String? city, String? district) {
     final c = (city ?? "").trim();
     final d = (district ?? "").trim();
-    if (c.isEmpty && d.isEmpty) return "Konum: Ä°l/Ä°lÃ§e seÃ§in";
+    if (c.isEmpty && d.isEmpty) return "Konum: İl/İlçe seçin";
     if (c.isNotEmpty && d.isNotEmpty) return "$d, $c";
     return c.isNotEmpty ? c : d;
   }
@@ -544,7 +556,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
     if (user == null) {
       showThemedSnackBar(
         context,
-        "Profil bilgileri yÃ¼klenemedi, lÃ¼tfen tekrar deneyin.",
+        "Profil bilgileri yüklenemedi, lütfen tekrar deneyin.",
         type: FeedbackType.error,
       );
       ref.invalidate(currentUserModelProvider);
@@ -575,7 +587,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              "Profili DÃ¼zenle",
+              "Profili Düzenle",
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -668,8 +680,8 @@ class ProfileScreenLegacy extends ConsumerWidget {
               maxLines: 3,
               style: TextStyle(color: colorScheme.onSurface),
               decoration: InputDecoration(
-                labelText: "HakkÄ±mda",
-                hintText: "Kendinizi kÄ±saca tanÄ±tÄ±n...",
+                labelText: "Hakkımda",
+                hintText: "Kendinizi kısaca tanıtın...",
                 labelStyle: TextStyle(
                   color: colorScheme.onSurface.withOpacity(0.7),
                 ),
@@ -705,7 +717,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                     if (displayNameController.text.trim().isEmpty) {
                       showThemedSnackBar(
                         context,
-                        "Ad Soyad alanÄ± boÅŸ bÄ±rakÄ±lamaz",
+                        "Ad Soyad alanı boş bırakılamaz",
                         type: FeedbackType.error,
                       );
                       return;
@@ -713,7 +725,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                     if (phoneController.text.trim().isEmpty) {
                       showThemedSnackBar(
                         context,
-                        "Telefon alanÄ± boÅŸ bÄ±rakÄ±lamaz",
+                        "Telefon alanı boş bırakılamaz",
                         type: FeedbackType.error,
                       );
                       return;
@@ -742,7 +754,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                       Navigator.pop(context);
                       showThemedSnackBar(
                         context,
-                        "Profil gÃ¼ncellendi!",
+                        "Profil güncellendi!",
                         type: FeedbackType.success,
                       );
                     }
@@ -764,7 +776,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text("DeÄŸiÅŸiklikleri Kaydet"),
+                child: const Text("Değişiklikleri Kaydet"),
               ),
             ),
           ],
@@ -875,20 +887,20 @@ class SupportScreen extends ConsumerStatefulWidget {
 class _SupportScreenState extends ConsumerState<SupportScreen> {
   final List<Map<String, String>> _quickReplies = [
     {
-      'question': 'Hesap bilgilerimi nasÄ±l deÄŸiÅŸtirebilirim?',
-      'answer': 'Profil sayfasÄ±ndan hesap bilgilerinizi gÃ¼ncelleyebilirsiniz.',
+      'question': 'Hesap bilgilerimi nasıl değiştirebilirim?',
+      'answer': 'Profil sayfasından hesap bilgilerinizi güncelleyebilirsiniz.',
     },
     {
-      'question': 'Ã–deme yÃ¶ntemimi nasÄ±l eklerim?',
-      'answer': 'Profil > Ã–deme YÃ¶ntemleri menÃ¼sÃ¼nden kart ekleyebilirsiniz.',
+      'question': 'Ödeme yöntemimi nasıl eklerim?',
+      'answer': 'Profil > Ödeme Yöntemleri menüsünden kart ekleyebilirsiniz.',
     },
     {
-      'question': 'Ä°ptal politikasÄ± nedir?',
-      'answer': 'Ä°ÅŸ baÅŸlamadan Ã¶nce Ã¼cretsiz iptal hakkÄ±nÄ±z vardÄ±r.',
+      'question': 'İptal politikası nedir?',
+      'answer': 'İş başlamadan önce ücretsiz iptal hakkınız vardır.',
     },
     {
-      'question': 'Usta bulamadÄ±m, ne yapmalÄ±yÄ±m?',
-      'answer': 'Acil Usta Ã‡aÄŸÄ±r bÃ¶lÃ¼mÃ¼nden en yakÄ±n ustayÄ± Ã§aÄŸÄ±rabilirsiniz.',
+      'question': 'Usta bulamadım, ne yapmalıyım?',
+      'answer': 'Acil Usta Çağır bölümünden en yakın ustayı çağırabilirsiniz.',
     },
   ];
 
@@ -903,7 +915,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
       backgroundColor: colorScheme.background,
       appBar: AppBar(
         title: Text(
-          "CanlÄ± Destek",
+          "Canlı Destek",
           style: TextStyle(
             color: colorScheme.onBackground,
             fontWeight: FontWeight.bold,
@@ -919,7 +931,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "Size nasÄ±l yardÄ±mcÄ± olabiliriz?",
+              "Size nasıl yardımcı olabiliriz?",
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -1028,7 +1040,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                 child: Column(
                   children: [
                     Text(
-                      "Daha fazla yardÄ±ma mÄ± ihtiyacÄ±nÄ±z var?",
+                      "Daha fazla yardıma mı ihtiyacınız var?",
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
@@ -1039,7 +1051,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                     ElevatedButton.icon(
                       onPressed: () async {
                         const message =
-                            'Merhaba, Cleanza destek ekibine ulaÅŸmak istiyorum.';
+                            'Merhaba, Cleanza destek ekibine ulaşmak istiyorum.';
                         final whatsappUrl =
                             'https://wa.me/${supportWhatsappPhone}?text=${Uri.encodeComponent(message)}';
 
@@ -1051,7 +1063,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                             if (context.mounted) {
                               showThemedSnackBar(
                                 context,
-                                'WhatsApp aÃ§Ä±lamadÄ±',
+                                'WhatsApp açılamadı',
                                 type: FeedbackType.error,
                               );
                             }
@@ -1090,7 +1102,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
               child: ElevatedButton(
                 onPressed: () async {
                   const message =
-                      'Merhaba, Cleanza canlÄ± destek ekibine baÄŸlanmak istiyorum.';
+                      'Merhaba, Cleanza canlı destek ekibine bağlanmak istiyorum.';
                   final whatsappUrl =
                       'https://wa.me/$supportWhatsappPhone?text=${Uri.encodeComponent(message)}';
 
@@ -1103,7 +1115,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                       if (context.mounted) {
                         showThemedSnackBar(
                           context,
-                          'WhatsApp uygulamasÄ± bulunamadÄ±.',
+                          'WhatsApp uygulaması bulunamadı.',
                           type: FeedbackType.error,
                         );
                       }
@@ -1132,13 +1144,56 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                     Icon(Icons.chat, color: Colors.white),
                     SizedBox(width: 8),
                     Text(
-                      "WhatsApp Ä°le BaÄŸlan",
+                      "WhatsApp İle Bağlan",
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                       ),
                     ),
                   ],
+                ),
+              ),
+            ),
+            SizedBox(height: 12.h),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  final url = Uri(
+                    scheme: 'tel',
+                    path: LegalCompanyConfig.supportPhoneNormalized,
+                  );
+                  try {
+                    if (!await launchUrl(url)) {
+                      if (context.mounted) {
+                        showThemedSnackBar(
+                          context,
+                          'Arama başlatılamadı.',
+                          type: FeedbackType.error,
+                        );
+                      }
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      showThemedSnackBar(
+                        context,
+                        'Hata: $e',
+                        type: FeedbackType.error,
+                      );
+                    }
+                  }
+                },
+                icon: const Icon(Icons.call),
+                label: Text(
+                  "Bizi Arayın (${LegalCompanyConfig.supportPhoneDisplay})",
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  side: BorderSide(color: AppTheme.primaryOlive),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),

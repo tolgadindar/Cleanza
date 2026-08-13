@@ -17,11 +17,14 @@ export default function SiteHeader() {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/10 bg-[#2f3520]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-white/10 bg-[#2f3e2e]/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
         <Link href="/" className="flex items-center gap-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
-          <Image src="/cleanza-logo.png" alt="Cleanza logosu" width={40} height={40} priority />
-          <span className="text-lg font-bold text-white">Cleanza</span>
+          <Image src="/cleanza-logo.png" alt="Cleanza logosu" width={56} height={56} priority />
+          <span>
+            <span className="block text-lg font-bold leading-none text-white">Cleanza</span>
+            <span className="mt-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--accent)]">Hizmet Platformu</span>
+          </span>
         </Link>
 
         <nav className="hidden items-center gap-5 lg:flex" aria-label="Ana menü">

@@ -11,7 +11,9 @@ void main() {
 
     setUp(() {
       routes = File('lib/core/routing/app_routes.dart').readAsStringSync();
-      resolver = File('lib/core/routing/post_login_route_resolver.dart').readAsStringSync();
+      resolver = File(
+        'lib/core/routing/canonical_post_auth_resolver.dart',
+      ).readAsStringSync();
       mainDart = File('lib/main.dart').readAsStringSync();
       siteTs = File('web-landing/lib/site.ts').readAsStringSync();
     });
@@ -23,9 +25,11 @@ void main() {
     });
 
     test('price research resolves to CustomerPriceResearchScreen', () {
-      expect(resolver, contains('PostLoginRoutes.priceResearch'));
-      expect(resolver, contains('CustomerPriceResearchScreen'));
       expect(resolver, contains("reason: 'deep-link price research'"));
+      expect(
+        File('lib/core/routing/post_login_route_resolver.dart').readAsStringSync(),
+        contains('CustomerPriceResearchScreen'),
+      );
     });
 
     test('provider entry route is protected and wired', () {

@@ -107,8 +107,12 @@ export const RATE_LIMITS = {
   reportPlatformMessage: { maxAttempts: 10, windowSeconds: 300 },
   blockPlatformParticipant: { maxAttempts: 20, windowSeconds: 300 },
   saveCustomerPriceEstimate: { maxAttempts: 20, windowSeconds: 300 },
+  submitCustomerPriceResearch: { maxAttempts: 15, windowSeconds: 3600 },
+  submitProviderPriceIndication: { maxAttempts: 30, windowSeconds: 3600 },
   searchMarketplaceProviders: { maxAttempts: 40, windowSeconds: 60 },
   claimVerifiedPhone: { maxAttempts: 5, windowSeconds: 3600 },
   createCustomerJobRequest: { maxAttempts: 10, windowSeconds: 3600 },
   submitProviderOffer: { maxAttempts: 30, windowSeconds: 3600 },
+  updateProviderOffer: { maxAttempts: 30, windowSeconds: 3600 },
+  submitJobReview: { maxAttempts: 10, windowSeconds: 3600 },
 } as const;

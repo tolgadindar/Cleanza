@@ -3,7 +3,7 @@
  * Phase 08: plan shell. Phase 09: idempotent occurrence generation.
  */
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import {
@@ -11,6 +11,7 @@ import {
   LegalProtectedAction,
 } from '../legal/legal_acceptance_assert';
 import {
+  defaultSlaPolicy,
   membershipCanApprove,
   membershipCanCreate,
   ORG_ROLES,
@@ -47,6 +48,107 @@ async function assertOrgMember(
   },
 ) {
   return resolveOrgMembership(uid, organizationId, options);
+}
+
+/**
+ * P0: a member scoped to specific branches/locations (permissions.allowedLocationIds)
+ * must not create or approve requests for a different location. An empty/absent
+ * list means unrestricted (org-wide role, e.g. owner/admin) — preserves existing
+ * behavior for orgs that never set up branch-scoped roles.
+ */
+export function assertLocationAllowed(
+  membership: Record<string, unknown>,
+  serviceLocationId: string,
+): void {
+  const perms = (membership.permissions || {}) as Record<string, unknown>;
+  const allowed = Array.isArray(perms.allowedLocationIds)
+    ? (perms.allowedLocationIds as unknown[]).map(String)
+    : [];
+  if (allowed.length > 0 && !allowed.includes(serviceLocationId)) {
+    throw new HttpsError(
+      'permission-denied',
+      'Bu hizmet konumu için yetkiniz yok',
+    );
+  }
+}
+
+/**
+ * P0: monthly/location/category cumulative budget enforcement. perRequestLimit
+ * alone only caught a single oversized request — an org could still approve an
+ * unlimited NUMBER of requests each under that cap. Sums existing reserved/
+ * consumed corporateBudgetReservations for the current calendar month (UTC).
+ */
+export async function assertCumulativeBudget(params: {
+  organizationId: string;
+  serviceLocationId: string;
+  categoryId: string;
+  amount: number;
+  budgetPolicy: Record<string, unknown>;
+  /** Exclude this reservation from the existing-spend sum — used when
+   * re-validating a reservation against its own final (post-offer) amount
+   * instead of the estimate it was originally reserved with. */
+  excludeReservationId?: string;
+}): Promise<void> {
+  const { organizationId, serviceLocationId, categoryId, amount, budgetPolicy, excludeReservationId } = params;
+  if (amount <= 0) return;
+
+  const monthlyLimit =
+    typeof budgetPolicy.monthlyLimit === 'number' ? budgetPolicy.monthlyLimit : null;
+  const locationBudgets = (budgetPolicy.locationBudgets || {}) as Record<string, unknown>;
+  const categoryBudgets = (budgetPolicy.categoryBudgets || {}) as Record<string, unknown>;
+  const locationLimit =
+    typeof locationBudgets[serviceLocationId] === 'number'
+      ? (locationBudgets[serviceLocationId] as number)
+      : null;
+  const categoryLimit =
+    typeof categoryBudgets[categoryId] === 'number'
+      ? (categoryBudgets[categoryId] as number)
+      : null;
+
+  if (monthlyLimit == null && locationLimit == null && categoryLimit == null) return;
+
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const snap = await db()
+    .collection('corporateBudgetReservations')
+    .where('organizationId', '==', organizationId)
+    .where('status', 'in', ['reserved', 'consumed'])
+    .where('createdAt', '>=', monthStart)
+    .get();
+
+  let monthlyTotal = 0;
+  let locationTotal = 0;
+  let categoryTotal = 0;
+  for (const doc of snap.docs) {
+    if (excludeReservationId && doc.id === excludeReservationId) continue;
+    const r = doc.data() as Record<string, unknown>;
+    const rAmount = typeof r.amount === 'number' ? r.amount : 0;
+    monthlyTotal += rAmount;
+    if (String(r.serviceLocationId ?? '') === serviceLocationId) locationTotal += rAmount;
+    if (String(r.categoryId ?? '') === categoryId) categoryTotal += rAmount;
+  }
+
+  if (monthlyLimit != null && monthlyTotal + amount > monthlyLimit) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Bütçe aşımı: aylık kurumsal bütçe limiti dolmuş',
+      { code: 'MONTHLY_BUDGET_EXCEEDED' },
+    );
+  }
+  if (locationLimit != null && locationTotal + amount > locationLimit) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Bütçe aşımı: bu lokasyon için bütçe limiti dolmuş',
+      { code: 'LOCATION_BUDGET_EXCEEDED' },
+    );
+  }
+  if (categoryLimit != null && categoryTotal + amount > categoryLimit) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Bütçe aşımı: bu kategori için bütçe limiti dolmuş',
+      { code: 'CATEGORY_BUDGET_EXCEEDED' },
+    );
+  }
 }
 
 function daysInMonth(year: number, month: number): number {
@@ -743,6 +845,7 @@ export const createCorporateRequest = onCall(async (request) => {
   const branchId = String(location.branchId ?? '').trim() || null;
   const buildingId =
     String(location.buildingId ?? location.facilityId ?? '').trim() || null;
+  assertLocationAllowed(membership, serviceLocationId);
 
   const isTestData = org.isTestData === true;
   let testRunId = String(org.testRunId ?? '').trim();
@@ -763,6 +866,15 @@ export const createCorporateRequest = onCall(async (request) => {
       (org.budgetLimit as Record<string, unknown>) ||
       {}),
   } as Record<string, unknown>;
+  const slaPolicy = {
+    ...defaultSlaPolicy(),
+    ...((org.slaPolicy as Record<string, unknown>) || {}),
+  } as Record<string, unknown>;
+  const leadResponseMinutes =
+    typeof slaPolicy.leadResponseMinutes === 'number' ? slaPolicy.leadResponseMinutes : 30;
+  const leadResponseDeadlineAt = Timestamp.fromMillis(
+    Date.now() + leadResponseMinutes * 60_000,
+  );
 
   const perRequestLimit =
     typeof budgetPolicy.perRequestLimit === 'number'
@@ -872,6 +984,9 @@ export const createCorporateRequest = onCall(async (request) => {
     idempotencyKey,
     approvalPolicy,
     budgetPolicy,
+    slaPolicy,
+    leadResponseDeadlineAt,
+    slaBreached: false,
     budgetReservationStatus: 'none',
     budgetBlocked: false,
     createdAt: adminFieldValue().serverTimestamp(),
@@ -936,6 +1051,7 @@ export const approveCorporateRequest = onCall(async (request) => {
   if (!membershipCanApprove(membership)) {
     throw new HttpsError('permission-denied', 'Onay yetkiniz yok');
   }
+  assertLocationAllowed(membership, serviceLocationId);
 
   const approvalPolicy = (job.approvalPolicy || {}) as Record<string, unknown>;
   const selfApprovalAllowed =
@@ -1028,6 +1144,25 @@ export const approveCorporateRequest = onCall(async (request) => {
       'failed-precondition',
       'Bütçe aşımı: talep onaylanamaz',
     );
+  }
+  try {
+    await assertCumulativeBudget({
+      organizationId,
+      serviceLocationId,
+      categoryId: String(job.category ?? job.serviceId ?? ''),
+      amount,
+      budgetPolicy,
+    });
+  } catch (error) {
+    await jobRef.update({
+      budgetBlocked: true,
+      budgetBlockReason:
+        error instanceof HttpsError
+          ? String((error.details as { code?: string })?.code ?? 'cumulative_limit')
+          : 'cumulative_limit',
+      updatedAt: adminFieldValue().serverTimestamp(),
+    });
+    throw error;
   }
 
   const reservationId = `bres_${jobId}`;

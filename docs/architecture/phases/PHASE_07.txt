@@ -9,7 +9,7 @@ Finalization: Finalize Phase 07 provider team network (trade derivation + legal 
 Live 17-step gate: PASS (1–17); evidence `.tool-results/phase07-live/live-17-gate-complete.json`
 Fresh team project: bJuFrRzAaLlT98c22GyJ / milestone 5jw6Aa8srKWaW1DJapxP / package BjlVjr519OdE1rkWaHdX
 Legal-gate / targeted CF deploy: PASS (team package publish + seedLegalTestTemplates)
-Phase 06 carried P1: OPEN (repairStuck not retried; do not claim global P1=0)
+Phase 06 carried P1: CLOSED (targeted repairStuck deploy PASS, 2026-08-07)
 
 PHASE 07 VERIFIED: YES
 PHASE 08 allowed: YES (do not auto-start)
@@ -38,7 +38,7 @@ Forbidden
 - Screen-local workflow invention
 - Auto-commit; full Firebase deploy; iyzico before Phase 12
 - Auto-executing business actions after legal acceptance
-- Auto-retry repairStuckImplementationWorkplan
+- Re-deploying repairStuckImplementationWorkplan without a new verified revision
 
 Scope
 -----

@@ -45,6 +45,17 @@ const personal = {
     strict_1.default.equal(result.includes('TR001234'), false);
     strict_1.default.equal(result.includes('"identityNumber":"123"'), false);
 });
+(0, node_test_1.default)('masked response still returns non-sensitive fields in full so the owner can see what is on file', () => {
+    const result = (0, provider_finance_private_1.maskedFinanceProfile)(company);
+    strict_1.default.equal(result.legalCompanyTitle, 'Example');
+    strict_1.default.equal(result.taxOffice, 'Office');
+    strict_1.default.equal(result.verifiedAddress, 'Address');
+    strict_1.default.equal(result.contactName, 'A');
+    strict_1.default.equal(result.contactSurname, 'B');
+    strict_1.default.equal(result.email, 'a@example.test');
+    strict_1.default.equal(result.phoneNumber, '+900');
+    strict_1.default.equal(result.ibanMasked, '****1234');
+});
 (0, node_test_1.default)('voucher math uses supplied accountant rates and no universal rate', () => {
     const value = (0, expense_voucher_1.calculateVoucher)(100000, [{ code: 'withholding', rateBasisPoints: 1250 }]);
     strict_1.default.equal(value.withheldMinor, 12500);

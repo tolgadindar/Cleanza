@@ -15,6 +15,7 @@ import {
   buildCustomerDraft,
   buildProviderBrief,
   circuitBreakerOpen,
+  classifyCustomerIntent,
   CUSTOMER_AI_FALLBACK_TR,
   moderatePlatformText,
   sanitizeCustomerAiProjection,
@@ -174,9 +175,18 @@ export async function continueCustomerAiDraftHandler(request: CallableRequest) {
   if (!conversationId || !answer) throw new HttpsError('invalid-argument', 'Taslak ve yanıt gerekli.');
   const row = await loadDraft(conversationId, uid);
   const draft = { ...(row.draft as Json) } as Json;
-  if (!text(draft.serviceDistrict) && answer.length >= 2) {
+  const missing = ((draft.missingFields as string[]) ?? []);
+  if (!text(draft.serviceDistrict) && answer.length >= 2 && missing.includes('serviceDistrict')) {
     draft.serviceDistrict = answer;
-    draft.missingFields = ((draft.missingFields as string[]) ?? []).filter((f) => f !== 'serviceDistrict');
+    draft.missingFields = missing.filter((f) => f !== 'serviceDistrict');
+  } else if (missing.includes('category') || !text(draft.category) || text(draft.category) === 'Belirsiz') {
+    const classified = classifyCustomerIntent(answer);
+    if (classified.category) {
+      draft.category = classified.category;
+      draft.subcategory = classified.subcategory;
+      draft.confidence = classified.confidence;
+      draft.missingFields = ((draft.missingFields as string[]) ?? []).filter((f) => f !== 'category');
+    }
   }
   const corr = correlationId();
   await db().collection('ai_conversations').doc(conversationId).set({

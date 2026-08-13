@@ -265,6 +265,19 @@ export function defaultBudgetPolicy(): Record<string, unknown> {
   };
 }
 
+/**
+ * P1: corporate SLA policy — how long a corporate request may sit unanswered
+ * before it's flagged as an SLA breach for ops to act on. Enforced by the
+ * checkCorporateSlaBreaches scheduled function (corporate_sla_monitor.ts),
+ * not the dead lib/services/sla_service.dart client stub.
+ */
+export function defaultSlaPolicy(): Record<string, unknown> {
+  return {
+    leadResponseMinutes: 30,
+    providerAcceptTimeoutMinutes: 60,
+  };
+}
+
 export function actorKeyForRole(role: string): string {
   switch (role) {
     case ORG_ROLES.owner:

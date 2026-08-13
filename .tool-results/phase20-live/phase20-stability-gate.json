@@ -1,0 +1,23 @@
+{
+  "refreshes": [
+    {
+      "i": 1,
+      "status": 200,
+      "len": 2466,
+      "white": false
+    },
+    {
+      "i": 2,
+      "status": 200,
+      "len": 2466,
+      "white": false
+    },
+    {
+      "i": 3,
+      "status": 200,
+      "len": 2466,
+      "white": false
+    }
+  ],
+  "pass": true
+}

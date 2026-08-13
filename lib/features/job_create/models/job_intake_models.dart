@@ -1,4 +1,11 @@
-enum IntakeQuestionType { singleChoice, multiChoice, text, number, photo, yesNo }
+enum IntakeQuestionType {
+  singleChoice,
+  multiChoice,
+  text,
+  number,
+  photo,
+  yesNo,
+}
 
 class IntakeOption {
   const IntakeOption({required this.id, required this.label});
@@ -33,6 +40,10 @@ class JobIntakeCategoryConfig {
     required this.questions,
     this.photosRecommended = false,
     this.photosRequired = false,
+    this.serviceTypeStepTitle,
+    this.serviceTypeStepHelper,
+    this.descriptionHelper,
+    this.serviceTypePickerTitle,
   });
 
   final String id;
@@ -42,6 +53,10 @@ class JobIntakeCategoryConfig {
   final List<IntakeQuestion> questions;
   final bool photosRecommended;
   final bool photosRequired;
+  final String? serviceTypeStepTitle;
+  final String? serviceTypeStepHelper;
+  final String? descriptionHelper;
+  final String? serviceTypePickerTitle;
 }
 
 enum WizardStepKind {

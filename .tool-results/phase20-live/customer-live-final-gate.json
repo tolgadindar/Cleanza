@@ -1,0 +1,75 @@
+{
+  "scenario": "phase20_customer_live_final_gate",
+  "startedAt": "2026-07-27T11:32:45.871Z",
+  "checks": {
+    "customerSession": true,
+    "inlineCardAbsent": true,
+    "firstUseLabel": true,
+    "customerHomeLive": true,
+    "bottomNavOverlap": true,
+    "assistantLauncherTap": true,
+    "assistantSheet": true,
+    "quickActions": true,
+    "quickActionRoutes": true,
+    "customerConfirmationRequired": true,
+    "ilaclamaLive": true,
+    "periodicLive": true,
+    "ilaclamaSelectable": true,
+    "periodicSelectable": true,
+    "aiCategorySuggestions": true,
+    "keyboardBehavior": true,
+    "mobileLayout": true,
+    "desktopLayout": true,
+    "refreshStability": true,
+    "whiteScreenStatus": true,
+    "noFatalConsole": true
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "refreshResults": [
+    {
+      "attempt": 1,
+      "bodyLen": 1085,
+      "url": "http://localhost:5000/#/customer-home"
+    },
+    {
+      "attempt": 2,
+      "bodyLen": 1085,
+      "url": "http://localhost:5000/#/customer-home"
+    },
+    {
+      "attempt": 3,
+      "bodyLen": 1085,
+      "url": "http://localhost:5000/#/customer-home"
+    }
+  ],
+  "customerSession": {
+    "primaryEmail": "customer.test@cleanza.com.tr",
+    "primaryProvisioned": false,
+    "primaryAuthError": "INVALID_LOGIN_CREDENTIALS",
+    "usedEmail": "cleanza.supertest@cleanza.com.tr",
+    "persona": "supertest customer workspace (Müşteri entry)",
+    "fallbackUsed": true,
+    "fallbackAuthOk": true,
+    "finalUrl": "http://localhost:5000/#/customer-home",
+    "signedIn": true
+  },
+  "assistantTapMode": "semantics-button",
+  "quickActionCounts": {
+    "Hizmetimi Belirle": 1,
+    "Fiyat Aralığını Öğren": 1,
+    "Talep Oluştur": 1,
+    "Aktif İşimi Sor": 1,
+    "Sorun Bildir": 1
+  },
+  "quickActionsFound": [
+    "Hizmetimi Belirle",
+    "Fiyat Aralığını Öğren",
+    "Talep Oluştur",
+    "Aktif İşimi Sor",
+    "Sorun Bildir"
+  ],
+  "fatalConsoleErrors": [],
+  "pass": true,
+  "finishedAt": "2026-07-27T11:34:49.914Z"
+}

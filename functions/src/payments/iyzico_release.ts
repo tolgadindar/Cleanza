@@ -1,14 +1,14 @@
 import * as admin from 'firebase-admin';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { callIyzico, createIyzicoClient } from './iyzico_client';
-import { assertIyzicoConfigured, IYZICO_API_KEY, IYZICO_SECRET_KEY, readIyzicoConfig } from './iyzico_config';
+import { assertIyzicoConfigured, assertIyzicoEnvironmentForRecord, IYZICO_API_KEY, IYZICO_SECRET_KEY, readIyzicoConfig } from './iyzico_config';
 import {
   assertJobClosureForReleaseWithHolds,
   assertProviderReleaseActor,
   PaymentVerificationError,
   validatePaymentRecordForJob,
 } from './payment_verification';
-import { assertPrivateFinanceIsolation, isApprovedFinanceProfile } from './provider_finance_private';
+import { assertLiveFinanceOwnership, assertPrivateFinanceIsolation, isApprovedFinanceProfile } from './provider_finance_private';
 
 const db = () => admin.firestore();
 
@@ -74,7 +74,11 @@ export async function approveIyzicoProviderReleaseHandler(
 
   const finance = await db().collection('providerFinancePrivate').doc(actorUid).get();
   if (!finance.exists) throw new HttpsError('failed-precondition', 'Ödeme hesabı bilgileri eksik.');
-  assertPrivateFinanceIsolation(finance.data() ?? {}, actorUid, String(payment.testRunId ?? ''));
+  if (payment.isTestData === true) {
+    assertPrivateFinanceIsolation(finance.data() ?? {}, actorUid, String(payment.testRunId ?? ''));
+  } else {
+    assertLiveFinanceOwnership(finance.data() ?? {}, actorUid);
+  }
   const financeData = finance.data() ?? {};
   if (!isApprovedFinanceProfile(financeData)) {
     throw new HttpsError('failed-precondition', 'Ödeme profili muhasebe onayı bekliyor.');
@@ -109,6 +113,11 @@ export async function approveIyzicoProviderReleaseHandler(
 
   const config = readIyzicoConfig();
   assertIyzicoConfigured(config);
+  const paymentEnvironment = assertIyzicoEnvironmentForRecord(
+    config,
+    payment.isTestData === true,
+    payment.environment,
+  );
   await ref.update({ state: 'release_pending', updatedAt: admin.firestore.FieldValue.serverTimestamp() });
   try {
     const client = createIyzicoClient(config);
@@ -131,7 +140,7 @@ export async function approveIyzicoProviderReleaseHandler(
     await db().collection('paymentAuditEvents').add({
       paymentIntentId: paymentId,
       eventType: 'provider_release_approved',
-      environment: 'sandbox',
+      environment: paymentEnvironment,
       createdAt: now,
     });
     return { ok: true, state: 'provider_release_approved', idempotent: false };

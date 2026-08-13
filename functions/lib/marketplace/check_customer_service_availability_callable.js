@@ -3,6 +3,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.checkCustomerServiceAvailability = void 0;
 exports.handleCheckCustomerServiceAvailability = handleCheckCustomerServiceAvailability;
 const https_1 = require("firebase-functions/v2/https");
+const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const customer_job_create_sandbox_context_1 = require("./customer_job_create_sandbox_context");
 const discovery_rules_1 = require("./discovery_rules");
 const resolve_service_availability_1 = require("./resolve_service_availability");
 async function handleCheckCustomerServiceAvailability(request) {
@@ -17,14 +19,26 @@ async function handleCheckCustomerServiceAvailability(request) {
     const categoryMetadata = input.categoryMetadata && typeof input.categoryMetadata === 'object'
         ? input.categoryMetadata
         : null;
-    const requiresDiscovery = input.requiresDiscovery === true ||
-        (0, discovery_rules_1.requiresDiscoveryForJob)({
-            categoryId,
-            categoryName,
-            serviceId,
-            serviceName,
-            categoryMetadata,
-        });
+    const requiresDiscoveryHint = input.requiresDiscovery === true;
+    const requiresDiscoveryFromRules = (0, discovery_rules_1.requiresDiscoveryForJob)({
+        categoryId,
+        categoryName,
+        serviceId,
+        serviceName,
+        categoryMetadata,
+    });
+    const requiresDiscovery = requiresDiscoveryHint || requiresDiscoveryFromRules;
+    let environment = 'live';
+    let testRunId;
+    let sandboxAvailabilityBypass = false;
+    if (request.auth?.uid) {
+        const userSnap = await (0, admin_sdk_1.adminFirestore)().collection('users').doc(request.auth.uid).get();
+        const user = (userSnap.data() ?? {});
+        const sandbox = (0, customer_job_create_sandbox_context_1.resolveCustomerJobCreateSandboxContext)(user, request.auth.uid, input);
+        environment = sandbox.sandboxEnvironment;
+        testRunId = sandbox.sandboxTestRunId;
+        sandboxAvailabilityBypass = sandbox.sandboxAvailabilityBypass;
+    }
     const result = await (0, resolve_service_availability_1.checkCustomerServiceAvailabilityServer)({
         city,
         district,
@@ -34,6 +48,10 @@ async function handleCheckCustomerServiceAvailability(request) {
         serviceId,
         serviceName,
         categoryMetadata,
+        requiresDiscoveryHint: requiresDiscovery,
+        environment,
+        testRunId,
+        sandboxAvailabilityBypass,
     });
     return {
         available: result.available,

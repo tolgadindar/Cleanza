@@ -1,0 +1,22 @@
+{
+  "scenario": "phase04_finalize_readonly_job",
+  "jobId": "ynpj396Yiyu1DhtxTXzM",
+  "status": "workplan_waiting_first_job_approval",
+  "discoveryStatus": "report_submitted",
+  "customerActionType": "approve_first_workplan_jobs",
+  "customerExecutionModel": "step_by_step",
+  "childJobIds": [
+    "HxfqtQu90H24aEjp2QsO",
+    "6FkcBBDhzj8vuQqL82yF"
+  ],
+  "childCount": 2,
+  "duplicateChildJobs": false,
+  "mutated": false,
+  "result": "PASS",
+  "notes": [
+    "read_only_no_callables",
+    "no_advance_report_regen_select",
+    "child_count_matches_live_regen"
+  ],
+  "writtenAt": "2026-07-19T05:35:33.419Z"
+}

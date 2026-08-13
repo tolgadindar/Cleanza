@@ -1,0 +1,49 @@
+{
+  "at": "2026-07-30T19:00:10.394Z",
+  "jobId": "elaFRj6IqpzfMFNkAdI0",
+  "beforeUser": {
+    "hasActiveCustomerFlow": false,
+    "activeCustomerJobId": null
+  },
+  "beforeJob": {
+    "status": "cancelled",
+    "serviceName": "Musluk / Batarya Değişimi"
+  },
+  "reconcile": {
+    "cleared": false,
+    "reason": "no_active_flow"
+  },
+  "cancel": {
+    "success": true,
+    "jobId": "elaFRj6IqpzfMFNkAdI0",
+    "idempotent": true,
+    "status": "cancelled"
+  },
+  "afterReconcile": {
+    "hasActiveCustomerFlow": false,
+    "activeCustomerJobId": null
+  },
+  "afterCancel": {
+    "hasActiveCustomerFlow": false,
+    "activeCustomerJobId": null
+  },
+  "refreshUser": {
+    "hasActiveCustomerFlow": false,
+    "activeCustomerJobId": null
+  },
+  "availability": {
+    "available": true,
+    "requiresDiscovery": false,
+    "matchedProviderCount": 0,
+    "matchedDiscoveryProviderCount": 0,
+    "matchedProviderIds": [],
+    "reasonCode": "available",
+    "message": null
+  },
+  "removedFromActive": true,
+  "activeCustomerJobIdCleared": true,
+  "hasActiveCustomerFlowFalse": true,
+  "terminalStatus": true,
+  "refreshPersistence": true,
+  "newRequestAllowed": true
+}

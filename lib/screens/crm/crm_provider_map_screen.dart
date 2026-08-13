@@ -1,13 +1,25 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
+import '../../core/crm/crm_staff_environment.dart';
 import '../../core/crm/provider_map_data.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/staff_model.dart';
 import '../../services/admin_operations_service.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 
+enum CrmProviderMapMode { map, emergency }
+
 class CrmProviderMapScreen extends StatefulWidget {
-  const CrmProviderMapScreen({super.key});
+  const CrmProviderMapScreen({
+    super.key,
+    required this.staff,
+    this.mode = CrmProviderMapMode.map,
+  });
+
+  final StaffModel staff;
+  final CrmProviderMapMode mode;
 
   @override
   State<CrmProviderMapScreen> createState() => _CrmProviderMapScreenState();
@@ -15,38 +27,57 @@ class CrmProviderMapScreen extends StatefulWidget {
 
 class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
   final _service = AdminOperationsService();
-  final _runController = TextEditingController();
-  final _cityController = TextEditingController(text: 'İzmir');
+  final _cityController = TextEditingController();
   final _districtController = TextEditingController();
   final _neighborhoodController = TextEditingController();
   final _categoryController = TextEditingController();
   bool _availableOnly = false;
   bool _emergencyOnly = false;
+  bool _showTechnical = false;
+  late String _environment;
   AdminProviderMapItem? _selected;
   Future<AdminProviderMapResult>? _result;
+  final _emergencyJobIdController = TextEditingController();
+  Future<Map<String, dynamic>>? _emergencyCandidatesResult;
+
+  bool get _isEmergency => widget.mode == CrmProviderMapMode.emergency;
+
+  @override
+  void initState() {
+    super.initState();
+    _environment = CrmStaffEnvironment.environmentFor(widget.staff);
+    if (_isEmergency) _emergencyOnly = true;
+  }
 
   @override
   void dispose() {
-    _runController.dispose();
     _cityController.dispose();
     _districtController.dispose();
     _neighborhoodController.dispose();
     _categoryController.dispose();
+    _emergencyJobIdController.dispose();
     super.dispose();
   }
 
+  String? get _testRunId => CrmStaffEnvironment.testRunIdFor(widget.staff);
+
   void _load() {
-    if (_runController.text.trim().isEmpty) {
+    if (_environment == 'sandbox' &&
+        (_testRunId == null || _testRunId!.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sandbox testRunId zorunludur.')),
+        const SnackBar(
+          content: Text(
+            'Sandbox acil sevk için izole test oturumu gerekli. Personel testRun bağlamı bulunamadı.',
+          ),
+        ),
       );
       return;
     }
     setState(() {
       _selected = null;
       _result = _service.providerMap(
-        environment: 'sandbox',
-        testRunId: _runController.text.trim(),
+        environment: _environment,
+        testRunId: _testRunId ?? '',
         city: _cityController.text.trim(),
         district: _districtController.text.trim(),
         neighborhood: _neighborhoodController.text.trim(),
@@ -57,33 +88,107 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
     });
   }
 
+  void _loadEmergencyCandidatesForJob() {
+    final jobId = _emergencyJobIdController.text.trim();
+    if (jobId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Aday listesi için iş kimliği girin.')),
+      );
+      return;
+    }
+    if (_testRunId == null || _testRunId!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Sandbox acil sevk için izole test oturumu gerekli. Personel testRun bağlamı bulunamadı.',
+          ),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _emergencyCandidatesResult = _service.emergencyCandidates(
+        jobId: jobId,
+        testRunId: _testRunId!,
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
         _filters(),
+        if (_environment == 'sandbox' &&
+            (_testRunId == null || _testRunId!.isEmpty))
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 12),
+            child: CrmEmptyState(
+              message:
+                  'Sandbox ortamında izole testRun oturumu seçilmedi. Sonuçlar yüklenemez.',
+              icon: Icons.science_outlined,
+            ),
+          ),
+        if (_isEmergency && _emergencyCandidatesResult != null)
+          Expanded(
+            flex: 2,
+            child: FutureBuilder<Map<String, dynamic>>(
+              future: _emergencyCandidatesResult,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(
+                    child: CircularProgressIndicator(
+                      color: AppTheme.accentMustard,
+                    ),
+                  );
+                }
+                if (snapshot.hasError || !snapshot.hasData) {
+                  return Center(
+                    child: CrmQueryErrorCard(
+                      queryName: 'Sıralı Acil Adaylar',
+                      error: snapshot.error ?? 'Veri alınamadı',
+                      onRetry: _loadEmergencyCandidatesForJob,
+                    ),
+                  );
+                }
+                return _emergencyCandidatesPanel(snapshot.data!);
+              },
+            ),
+          ),
         Expanded(
           child: _result == null
-              ? const CrmEmptyState(
-                  message: 'İzole testRunId girip kapsamı yükleyin.',
-                  icon: Icons.map_outlined,
+              ? CrmEmptyState(
+                  message: _isEmergency
+                      ? 'Filtreleri seçip acil sevk adaylarını yükleyin.'
+                      : 'Filtreleri seçip usta haritasını yükleyin.',
+                  icon: _isEmergency
+                      ? Icons.emergency_outlined
+                      : Icons.map_outlined,
                 )
               : FutureBuilder<AdminProviderMapResult>(
                   future: _result,
                   builder: (context, snapshot) {
                     if (snapshot.connectionState != ConnectionState.done) {
-                      return const Center(child: CircularProgressIndicator());
+                      return const Center(
+                        child: CircularProgressIndicator(
+                          color: AppTheme.accentMustard,
+                        ),
+                      );
                     }
                     if (snapshot.hasError || !snapshot.hasData) {
                       return Center(
                         child: CrmQueryErrorCard(
-                          queryName: 'Usta Haritası',
+                          queryName: _isEmergency
+                              ? 'Acil Sevk'
+                              : 'Usta Haritası',
                           error: snapshot.error ?? 'Veri alınamadı',
                           onRetry: _load,
                         ),
                       );
                     }
-                    return _mapAndList(snapshot.data!);
+                    return _isEmergency
+                        ? _emergencyList(snapshot.data!)
+                        : _mapAndList(snapshot.data!);
                   },
                 ),
         ),
@@ -101,74 +206,187 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
       color: AppTheme.surfaceOlive,
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              width: 190,
-              child: Semantics(
-                label: 'Sandbox testRunId',
-                textField: true,
-                child: TextField(
-                  controller: _runController,
-                  decoration: decoration('Sandbox testRunId'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: 120,
+                  child: DropdownButtonFormField<String>(
+                    value: _environment,
+                    decoration: decoration('Ortam'),
+                    items: const [
+                      DropdownMenuItem(value: 'live', child: Text('Canlı')),
+                      DropdownMenuItem(value: 'sandbox', child: Text('Test')),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _environment = value);
+                    },
+                  ),
+                ),
+                SizedBox(
+                  width: 130,
+                  child: TextField(
+                    controller: _cityController,
+                    decoration: decoration('İl'),
+                  ),
+                ),
+                SizedBox(
+                  width: 130,
+                  child: TextField(
+                    controller: _districtController,
+                    decoration: decoration('İlçe'),
+                  ),
+                ),
+                SizedBox(
+                  width: 140,
+                  child: TextField(
+                    controller: _neighborhoodController,
+                    decoration: decoration('Mahalle'),
+                  ),
+                ),
+                SizedBox(
+                  width: 140,
+                  child: TextField(
+                    controller: _categoryController,
+                    decoration: decoration('Kategori'),
+                  ),
+                ),
+                FilterChip(
+                  label: const Text('Müsaitlik'),
+                  selected: _availableOnly,
+                  onSelected: (v) => setState(() => _availableOnly = v),
+                ),
+                FilterChip(
+                  label: const Text('Acil yetki'),
+                  selected: _emergencyOnly,
+                  onSelected: (v) => setState(() => _emergencyOnly = v),
+                ),
+                FilledButton.icon(
+                  onPressed: _load,
+                  icon: const Icon(Icons.search),
+                  label: const Text('Uygula'),
+                ),
+                if (_isEmergency)
+                  OutlinedButton.icon(
+                    onPressed: _openOperationalLocation,
+                    icon: const Icon(Icons.location_searching),
+                    label: const Text('Operasyon konumu'),
+                  ),
+              ],
+            ),
+            if (_isEmergency) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 200,
+                    child: TextField(
+                      controller: _emergencyJobIdController,
+                      decoration: decoration('İş kimliği ile sıralı adaylar'),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _loadEmergencyCandidatesForJob,
+                    icon: const Icon(Icons.priority_high),
+                    label: const Text('Adayları Getir'),
+                  ),
+                ],
+              ),
+            ],
+            TextButton.icon(
+              onPressed: () => setState(() => _showTechnical = !_showTechnical),
+              icon: Icon(
+                _showTechnical ? Icons.expand_less : Icons.expand_more,
+              ),
+              label: const Text('Gelişmiş / Teknik bilgiler'),
+            ),
+            if (_showTechnical)
+              Text(
+                'Ortam: $_environment'
+                '${_testRunId != null && _testRunId!.isNotEmpty ? ' • testRun bağlamı aktif' : ' • testRun bağlamı yok'}',
+                style: const TextStyle(
+                  color: AppTheme.secondaryGrey,
+                  fontSize: 11,
                 ),
               ),
-            ),
-            SizedBox(
-              width: 130,
-              child: TextField(
-                controller: _cityController,
-                decoration: decoration('Şehir'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _emergencyList(AdminProviderMapResult result) {
+    if (result.providers.isEmpty) {
+      return const CrmEmptyState(
+        message: 'Seçilen filtrelere uygun acil sevk adayı bulunamadı.',
+        icon: Icons.person_off_outlined,
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.all(12),
+      itemCount: result.providers.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (context, index) => _emergencyCard(result.providers[index]),
+    );
+  }
+
+  Widget _emergencyCard(AdminProviderMapItem provider) {
+    return Card(
+      color: AppTheme.surfaceOlive,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              provider.displayName.isEmpty
+                  ? 'İsimsiz usta'
+                  : provider.displayName,
+              style: const TextStyle(
+                color: AppTheme.textCream,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            SizedBox(
-              width: 130,
-              child: TextField(
-                controller: _districtController,
-                decoration: decoration('İlçe'),
+            const SizedBox(height: 4),
+            Text(
+              '${provider.primaryCategory} • ${provider.serviceCity} • ${provider.serviceDistricts.join(', ')}',
+              style: const TextStyle(
+                color: AppTheme.secondaryGrey,
+                fontSize: 12,
               ),
             ),
-            SizedBox(
-              width: 140,
-              child: TextField(
-                controller: _neighborhoodController,
-                decoration: decoration('Mahalle'),
+            const SizedBox(height: 4),
+            Text(
+              'Müsaitlik: ${provider.availableNow ? 'Müsait' : 'Meşgul'} • '
+              'Acil yetki: ${provider.emergencyCapable ? 'Var' : 'Yok'} • '
+              'Aktif iş: ${provider.activeJobCount}',
+              style: const TextStyle(
+                color: AppTheme.secondaryGrey,
+                fontSize: 12,
               ),
             ),
-            SizedBox(
-              width: 140,
-              child: TextField(
-                controller: _categoryController,
-                decoration: decoration('Kategori'),
-              ),
-            ),
-            FilterChip(
-              label: const Text('Şimdi müsait'),
-              selected: _availableOnly,
-              onSelected: (v) => setState(() => _availableOnly = v),
-            ),
-            FilterChip(
-              label: const Text('Acil yetkin'),
-              selected: _emergencyOnly,
-              onSelected: (v) => setState(() => _emergencyOnly = v),
-            ),
-            FilledButton.icon(
-              onPressed: _load,
-              icon: const Icon(Icons.search),
-              label: const Text('Uygula'),
-            ),
-            OutlinedButton.icon(
-              onPressed: _openEmergencyDispatch,
-              icon: const Icon(Icons.emergency_outlined),
-              label: const Text('Acil sevk'),
-            ),
-            OutlinedButton.icon(
-              onPressed: _openOperationalLocation,
-              icon: const Icon(Icons.location_searching),
-              label: const Text('Operasyon konumu'),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                OutlinedButton(
+                  onPressed: () => _openEmergencyDispatchForProvider(provider),
+                  child: const Text('Sevk et'),
+                ),
+                OutlinedButton(
+                  onPressed: () => setState(() => _selected = provider),
+                  child: const Text('Profil'),
+                ),
+              ],
             ),
           ],
         ),
@@ -176,160 +394,227 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
     );
   }
 
-  void _showEmergencyInvitationSnack(
-    ScaffoldMessengerState messenger, {
-    required bool success,
-  }) {
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Semantics(
-          liveRegion: true,
-          label: success
-              ? 'Acil davet gönderildi.'
-              : 'Davet yinelenemedi veya usta artık uygun değil.',
-          child: Text(
-            success
-                ? 'Acil davet gönderildi.'
-                : 'Davet yinelenemedi veya usta artık uygun değil.',
+  Widget _emergencyCandidatesPanel(Map<String, dynamic> data) {
+    final candidates = (data['candidates'] as List? ?? const [])
+        .cast<Map<String, dynamic>>();
+    final exclusions = (data['exclusions'] as List? ?? const [])
+        .cast<Map<String, dynamic>>();
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        const Text(
+          'Sıralı Adaylar',
+          style: TextStyle(
+            color: AppTheme.textCream,
+            fontWeight: FontWeight.w700,
           ),
+        ),
+        const SizedBox(height: 8),
+        if (candidates.isEmpty)
+          const CrmEmptyState(
+            message: 'Bu iş için uygun aday bulunamadı.',
+            icon: Icons.person_off_outlined,
+          ),
+        for (final candidate in candidates) _candidateCard(candidate),
+        const SizedBox(height: 16),
+        Text(
+          'Hariç Tutulan Ustalar (${exclusions.length})',
+          style: const TextStyle(
+            color: AppTheme.textCream,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        for (final exclusion in exclusions) _exclusionCard(exclusion),
+      ],
+    );
+  }
+
+  Widget _candidateCard(Map<String, dynamic> candidate) {
+    final eligibilityReasons = (candidate['eligibilityReasons'] as List? ?? const [])
+        .map((e) => e.toString())
+        .toList();
+    return Card(
+      color: AppTheme.surfaceOlive,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  '#${candidate['rank']} ${candidate['rankLabel'] ?? ''}',
+                  style: const TextStyle(
+                    color: AppTheme.accentMustard,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  '${candidate['estimatedArrivalMinutes'] ?? '—'} dk tahmini varış',
+                  style: const TextStyle(
+                    color: AppTheme.secondaryGrey,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              (candidate['displayName'] as String?)?.isNotEmpty == true
+                  ? candidate['displayName'] as String
+                  : 'İsimsiz usta',
+              style: const TextStyle(
+                color: AppTheme.textCream,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: eligibilityReasons
+                  .map(
+                    (reason) => Chip(
+                      label: Text(reason, style: const TextStyle(fontSize: 11)),
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () => _dispatchCandidate(candidate),
+              child: const Text('Davet et'),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Future<void> _openEmergencyDispatch() async {
-    final messenger = ScaffoldMessenger.of(context);
+  Widget _exclusionCard(Map<String, dynamic> exclusion) {
+    return Card(
+      color: AppTheme.surfaceOlive,
+      child: ListTile(
+        dense: true,
+        title: Text(
+          (exclusion['displayName'] as String?)?.isNotEmpty == true
+              ? exclusion['displayName'] as String
+              : 'İsimsiz usta',
+          style: const TextStyle(color: AppTheme.textCream),
+        ),
+        subtitle: Text(
+          'Hariç tutulma nedeni: ${exclusion['exclusionReason'] ?? 'belirtilmedi'} • '
+          'Aktif iş: ${exclusion['activeJobCount'] ?? '—'}',
+          style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _dispatchCandidate(Map<String, dynamic> candidate) async {
+    final jobId = _emergencyJobIdController.text.trim();
+    final providerId = candidate['id']?.toString();
+    if (jobId.isEmpty || providerId == null || providerId.isEmpty) return;
+    if (_testRunId == null || _testRunId!.isEmpty) return;
+    try {
+      await _service.sendEmergencyInvitation(
+        jobId: jobId,
+        providerId: providerId,
+        testRunId: _testRunId!,
+        approximateDistanceKm:
+            (candidate['approximateDistanceKm'] as num?)?.toDouble() ?? 0,
+      );
+      _showEmergencyInvitationSnack(success: true);
+    } on FirebaseFunctionsException catch (e) {
+      _showEmergencyInvitationSnack(
+        success: false,
+        duplicateOrIneligible:
+            e.code == 'already-exists' || e.code == 'failed-precondition',
+      );
+    } catch (_) {
+      _showEmergencyInvitationSnack(success: false);
+    }
+  }
+
+  /// Single feedback point for both the legacy provider-card dialog and the
+  /// ranked-candidate panel — announced via [Semantics.liveRegion] so screen
+  /// readers pick up the outcome of a time-sensitive emergency dispatch.
+  void _showEmergencyInvitationSnack({
+    required bool success,
+    bool duplicateOrIneligible = false,
+  }) {
+    if (!mounted) return;
+    final message = success
+        ? 'Acil davet gönderildi.'
+        : duplicateOrIneligible
+        ? 'Davet yinelenemedi veya usta artık uygun değil.'
+        : 'Acil davet gönderilemedi.';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Semantics(liveRegion: true, child: Text(message))),
+    );
+  }
+
+  Future<void> _openEmergencyDispatchForProvider(
+    AdminProviderMapItem provider,
+  ) async {
     final jobController = TextEditingController();
-    final dispatch = await showDialog<Map<String, dynamic>>(
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Acil sevk adayları'),
+        title: const Text('Acil sevk'),
         content: TextField(
           controller: jobController,
           decoration: const InputDecoration(labelText: 'Acil iş kimliği'),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Vazgeç'),
           ),
           FilledButton(
-            onPressed: () async {
-              try {
-                final result = await _service.emergencyCandidates(
-                  jobId: jobController.text.trim(),
-                  testRunId: _runController.text.trim(),
-                );
-                if (dialogContext.mounted) Navigator.pop(dialogContext, result);
-              } catch (_) {
-                if (dialogContext.mounted) {
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    const SnackBar(
-                      content: Text('Acil adaylar güvenli biçimde alınamadı.'),
-                    ),
-                  );
-                }
-              }
-            },
-            child: const Text('Sırala'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Davet gönder'),
           ),
         ],
       ),
     );
-    final emergencyJobId = jobController.text.trim();
+    if (confirmed != true || !mounted) {
+      jobController.dispose();
+      return;
+    }
+    final jobId = jobController.text.trim();
     jobController.dispose();
-    if (!mounted || dispatch == null) return;
-    final candidates = (dispatch['candidates'] as List? ?? const [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
-    final exclusions = (dispatch['exclusions'] as List? ?? const [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            const ListTile(
-              title: Text('Acil sevk sıralaması'),
-              subtitle: Text(
-                'Yaklaşık servis alanı konumu kullanılır; özel adres gösterilmez.',
-              ),
-            ),
-            for (final row in exclusions)
-              Semantics(
-                label:
-                    '${row['displayName'] ?? 'Usta'} exclusion ${row['exclusionReason'] ?? ''}',
-                child: ListTile(
-                  leading: const Icon(Icons.block, color: Colors.orange),
-                  title: Text(row['displayName']?.toString() ?? 'Usta'),
-                  subtitle: Text(
-                    'Hariç tutuldu: ${row['exclusionReason'] ?? '—'}',
-                  ),
-                  isThreeLine: true,
-                ),
-              ),
-            for (final row in candidates)
-              Semantics(
-                label:
-                    '${row['displayName'] ?? 'Usta'} rank ${row['rank'] ?? '—'}',
-                child: ListTile(
-                  leading: CircleAvatar(child: Text('${row['rank'] ?? '—'}')),
-                  title: Text(row['displayName']?.toString() ?? 'Usta'),
-                  subtitle: Text(
-                    '${row['approximateDistanceKm'] ?? '—'} km • ${row['estimatedArrivalMinutes'] ?? '—'} dk • kapasite ${row['capacityRemaining'] ?? 0}\n${(row['eligibilityReasons'] as List? ?? const []).join(', ')}',
-                  ),
-                  isThreeLine: true,
-                  trailing: FilledButton(
-                    onPressed: () async {
-                      try {
-                        await _service.sendEmergencyInvitation(
-                          jobId: emergencyJobId,
-                          providerId: row['id']?.toString() ?? '',
-                          testRunId: _runController.text.trim(),
-                          approximateDistanceKm:
-                              (row['approximateDistanceKm'] as num?)
-                                  ?.toDouble() ??
-                              999,
-                        );
-                        if (sheetContext.mounted) {
-                          Navigator.pop(sheetContext);
-                        }
-                        if (mounted) {
-                          _showEmergencyInvitationSnack(
-                            messenger,
-                            success: true,
-                          );
-                        }
-                      } catch (_) {
-                        if (sheetContext.mounted) {
-                          Navigator.pop(sheetContext);
-                        }
-                        if (mounted) {
-                          _showEmergencyInvitationSnack(
-                            messenger,
-                            success: false,
-                          );
-                        }
-                      }
-                    },
-                    child: const Text('Davet et'),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+    if (jobId.isEmpty || _testRunId == null) return;
+    try {
+      await _service.sendEmergencyInvitation(
+        jobId: jobId,
+        providerId: provider.id,
+        testRunId: _testRunId!,
+        approximateDistanceKm: 0,
+      );
+      _showEmergencyInvitationSnack(success: true);
+    } on FirebaseFunctionsException catch (e) {
+      _showEmergencyInvitationSnack(
+        success: false,
+        duplicateOrIneligible:
+            e.code == 'already-exists' || e.code == 'failed-precondition',
+      );
+    } catch (_) {
+      _showEmergencyInvitationSnack(success: false);
+    }
   }
 
   Future<void> _openOperationalLocation() async {
-    if (_runController.text.trim().isEmpty) {
+    if (_testRunId == null || _testRunId!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sandbox testRunId zorunludur.')),
+        const SnackBar(
+          content: Text('Operasyon konumu için sandbox test bağlamı gerekli.'),
+        ),
       );
       return;
     }
@@ -360,7 +645,7 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
     try {
       final result = await _service.operationalLocation(
         jobId: jobId,
-        testRunId: _runController.text.trim(),
+        testRunId: _testRunId!,
       );
       if (!mounted) return;
       await showDialog<void>(
@@ -369,7 +654,6 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
           title: const Text('Denetimli iş konumu'),
           content: Text(
             'Operasyon konumu: ${result['operationalLocation'] ?? '—'}\n'
-            'Kayıtlı iş adresi: ${result['exactAddress'] ?? '—'}\n'
             'Erişim denetim kaydı oluşturuldu.',
           ),
           actions: [
@@ -478,10 +762,7 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
               '${provider.primaryCategory} • ${provider.providerTier} • ${provider.rating.toStringAsFixed(1)} ★',
             ),
             Text(
-              'Aktif iş: ${provider.activeJobCount} • Kapasite: ${provider.capacityRemaining} • Tahmini yanıt: ${provider.avgResponseMinutes} dk',
-            ),
-            Text(
-              'Belgeler: ${provider.documentsValid ? "geçerli" : "uygun değil"}',
+              'Aktif iş: ${provider.activeJobCount} • Kapasite: ${provider.capacityRemaining}',
             ),
           ],
         ),

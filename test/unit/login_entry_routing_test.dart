@@ -2,6 +2,7 @@ import 'package:cleanza/core/routing/app_routes.dart';
 import 'package:cleanza/core/routing/auth_route_guard.dart';
 import 'package:cleanza/features/auth/controller/auth_provider.dart';
 import 'package:cleanza/screens/login_screen.dart';
+import 'package:cleanza/screens/onboarding_screen.dart';
 import 'package:cleanza/screens/role_selection_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -72,7 +73,7 @@ void main() {
   });
 
   group('logged-out auth routing', () {
-    testWidgets('root / shows LoginEntryScreen not RoleSelection', (
+    testWidgets('root / shows public onboarding, not role selection', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -83,9 +84,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(LoginEntryScreen), findsOneWidget);
+      expect(find.byType(OnboardingScreen), findsOneWidget);
       expect(find.byType(RoleSelectionScreen), findsNothing);
-      expect(find.text("Cleanza'ya Giriş"), findsOneWidget);
     });
 
     testWidgets('/login shows LoginEntryScreen not RoleSelection', (

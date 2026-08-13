@@ -4,9 +4,12 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/theme/app_theme.dart';
+import '../core/marketplace/provider_permission_resolver.dart';
 import '../core/users/public_display_name.dart';
+import '../models/review_model.dart';
 import '../utils/feedback_utils.dart';
 import 'chat_detail_screen.dart';
+import 'provider_reviews_screen.dart';
 import '../features/auth/controller/firestore_provider.dart';
 
 /// Müşterinin usta profiline baktığı ekran.
@@ -83,6 +86,28 @@ class ProProfileScreen extends ConsumerWidget {
                             name,
                             style: const TextStyle(color: AppTheme.textCream, fontSize: 22, fontWeight: FontWeight.bold),
                           ),
+                          if (ProviderPermissionResolver.isBadged(provider)) ...[
+                            SizedBox(height: 6.h),
+                            Container(
+                              padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                              decoration: BoxDecoration(
+                                color: AppTheme.accentMustard.withOpacity(0.18),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: AppTheme.accentMustard.withOpacity(0.6)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.verified_rounded, size: 14, color: AppTheme.accentMustard),
+                                  SizedBox(width: 4.w),
+                                  const Text(
+                                    'Rozetli Usta',
+                                    style: TextStyle(color: AppTheme.accentMustard, fontSize: 12, fontWeight: FontWeight.w700),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -123,25 +148,27 @@ class ProProfileScreen extends ConsumerWidget {
                             )
                           : Text("Hizmet alanı belirtilmedi", style: TextStyle(color: AppTheme.textCream.withOpacity(0.7))),
                       SizedBox(height: 32.h),
-                      const Text("Tamamlanan İşler", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textCream)),
+                      const Text("Öncesi / Sonrası İş Örnekleri", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textCream)),
                       SizedBox(height: 12.h),
-                      Text("Portfolyo eklenmedi.", style: TextStyle(color: AppTheme.textCream.withOpacity(0.7))),
+                      _PortfolioSection(providerId: providerId),
                       SizedBox(height: 32.h),
-                      const Text("Müşteri Yorumları", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textCream)),
-                      SizedBox(height: 12.h),
-                      Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(20.w),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.reviews_outlined, size: 50, color: AppTheme.textCream.withOpacity(0.7)),
-                              SizedBox(height: 12.h),
-                              Text("Henüz yorum yok", style: TextStyle(color: AppTheme.textCream.withOpacity(0.85), fontSize: 14)),
-                            ],
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text("Müşteri Yorumları", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textCream)),
+                          TextButton(
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ProviderReviewsScreen(providerId: providerId),
+                              ),
+                            ),
+                            child: const Text('Tümünü Gör'),
                           ),
-                        ),
+                        ],
                       ),
+                      SizedBox(height: 4.h),
+                      _ReviewsPreviewSection(providerId: providerId),
                       SizedBox(height: 80.h),
                     ],
                   ),
@@ -189,6 +216,168 @@ class ProProfileScreen extends ConsumerWidget {
         border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
       ),
       child: Text(text, style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600)),
+    );
+  }
+}
+
+class _PortfolioSection extends ConsumerWidget {
+  const _PortfolioSection({required this.providerId});
+  final String providerId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final portfolioAsync = ref.watch(providerPortfolioProvider(providerId));
+    return portfolioAsync.when(
+      data: (items) {
+        if (items.isEmpty) {
+          return Text(
+            "Henüz iş örneği paylaşılmadı.",
+            style: TextStyle(color: AppTheme.textCream.withOpacity(0.7)),
+          );
+        }
+        return SizedBox(
+          height: 120.h,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: items.length,
+            separatorBuilder: (_, __) => SizedBox(width: 10.w),
+            itemBuilder: (context, index) {
+              final item = items[index];
+              final imageUrl = item['imageUrl']?.toString() ?? '';
+              final title = item['title']?.toString() ?? '';
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Stack(
+                  children: [
+                    SizedBox(
+                      width: 120.w,
+                      height: 120.h,
+                      child: imageUrl.isNotEmpty
+                          ? Image.network(imageUrl, fit: BoxFit.cover)
+                          : Container(color: AppTheme.surfaceOlive),
+                    ),
+                    if (title.isNotEmpty)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                          color: Colors.black.withOpacity(0.55),
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 11),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, __) => Text(
+        "Portfolyo yüklenemedi.",
+        style: TextStyle(color: AppTheme.textCream.withOpacity(0.7)),
+      ),
+    );
+  }
+}
+
+class _ReviewsPreviewSection extends ConsumerWidget {
+  const _ReviewsPreviewSection({required this.providerId});
+  final String providerId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reviewsAsync = ref.watch(providerReviewsProvider(providerId));
+    return reviewsAsync.when(
+      data: (reviews) {
+        if (reviews.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: EdgeInsets.all(20.w),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.reviews_outlined, size: 50, color: AppTheme.textCream.withOpacity(0.7)),
+                  SizedBox(height: 12.h),
+                  Text("Henüz yorum yok", style: TextStyle(color: AppTheme.textCream.withOpacity(0.85), fontSize: 14)),
+                ],
+              ),
+            ),
+          );
+        }
+        final preview = reviews.take(3).toList();
+        return Column(
+          children: preview.map((r) => _ReviewPreviewTile(review: r)).toList(),
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, __) => Text(
+        "Yorumlar yüklenemedi.",
+        style: TextStyle(color: AppTheme.textCream.withOpacity(0.7)),
+      ),
+    );
+  }
+}
+
+class _ReviewPreviewTile extends ConsumerWidget {
+  const _ReviewPreviewTile({required this.review});
+  final ReviewModel review;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final customerAsync = ref.watch(userByIdProvider(review.customerId));
+    final customerName = customerAsync.maybeWhen(
+      data: (c) => PublicDisplayName.forUser(c, fallback: 'Anonim'),
+      orElse: () => 'Anonim',
+    );
+    return Container(
+      margin: EdgeInsets.only(bottom: 10.h),
+      padding: EdgeInsets.all(12.w),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  customerName,
+                  style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
+                ),
+              ),
+              Row(
+                children: List.generate(
+                  5,
+                  (i) => Icon(
+                    i < review.rating ? Icons.star : Icons.star_border,
+                    size: 14,
+                    color: Colors.amber,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (review.comment.isNotEmpty) ...[
+            SizedBox(height: 6.h),
+            Text(
+              review.comment,
+              style: TextStyle(color: AppTheme.textCream.withOpacity(0.85), fontSize: 13),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

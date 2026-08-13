@@ -1,0 +1,181 @@
+{
+  "startedAt": "2026-07-19T17:17:10.767Z",
+  "steps": [
+    {
+      "name": "sign_in",
+      "ok": true,
+      "detail": {
+        "uid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+      }
+    },
+    {
+      "name": "ensure_super_test",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "success": true,
+        "uid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+        "email": "cleanza.supertest@cleanza.com.tr",
+        "authCreated": false,
+        "authRepaired": true,
+        "userDocumentReady": true,
+        "providerDocumentReady": true,
+        "categoryCount": 12,
+        "serviceCount": 12,
+        "organizationId": "cleanza_super_test_org"
+      }
+    },
+    {
+      "name": "start_super_test_run",
+      "ok": true,
+      "detail": {
+        "runId": "Z0q38UjwJBuNcM0DcoUB",
+        "body": {
+          "ok": true,
+          "testRunId": "Z0q38UjwJBuNcM0DcoUB",
+          "parentJobId": "8Sk33yQIjjbVrnQtnYpB",
+          "scenarioType": "normal_job",
+          "scenarioName": "Normal Elektrik İşi",
+          "currentStepId": "normal_job_created",
+          "currentExpectedRole": "provider",
+          "currentExpectedAction": "Teklif Gönder"
+        }
+      }
+    },
+    {
+      "name": "legal_docs_seeded",
+      "ok": true,
+      "detail": {
+        "legalNotes": [
+          "accepted:corporate_customer_agreement",
+          "accepted:corporate_recurring_plan",
+          "accepted:platform_membership_agreement",
+          "accepted:customer_framework_agreement",
+          "accepted:service_request_summary",
+          "accepted:pest_customer_safety_notice"
+        ]
+      }
+    },
+    {
+      "name": "create_maintenance_plan",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "planId": "p09_plan_Z0q38Ujw_6uf4",
+        "nextOccurrenceUtc": "2026-07-19T06:00:00.000Z"
+      }
+    },
+    {
+      "name": "generate_occurrence_once",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "alreadyExisted": false,
+        "occurrenceId": "p09_plan_Z0q38Ujw_6uf4_2026-07-19",
+        "projectId": "plan:p09_plan_Z0q38Ujw_6uf4:occ:2026-07-19",
+        "jobId": "5kKb0ZnK6cViOFAkKRtt",
+        "workPackageIds": [
+          "p09_plan_Z0q38Ujw_6uf4_2026-07-19__elektrik",
+          "p09_plan_Z0q38Ujw_6uf4_2026-07-19__temizlik"
+        ],
+        "nextOccurrenceUtc": "2026-08-19T06:00:00.000Z"
+      }
+    },
+    {
+      "name": "generate_occurrence_retry_idempotent",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "not_due",
+        "nextOccurrenceUtc": "2026-08-19T06:00:00.000Z"
+      }
+    },
+    {
+      "name": "no_duplicate_july_without_force",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "not_due",
+        "nextOccurrenceUtc": "2026-08-19T06:00:00.000Z"
+      }
+    },
+    {
+      "name": "stale_plan_version_denied",
+      "ok": true,
+      "detail": {
+        "error": {
+          "details": {
+            "code": "STALE_PLAN_VERSION"
+          },
+          "message": "Plan sürümü güncel değil. Ziyaret oluşturulamadı.",
+          "status": "FAILED_PRECONDITION"
+        }
+      }
+    },
+    {
+      "name": "no_occurrence_after_cancel",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "plan_cancelled"
+      }
+    },
+    {
+      "name": "corporate_isolation_wrong_org",
+      "ok": true,
+      "detail": {
+        "error": {
+          "message": "Kurum üyeliği bulunamadı",
+          "status": "PERMISSION_DENIED"
+        }
+      }
+    },
+    {
+      "name": "create_pest_job",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "jobId": "job_9e32c438bbba09cdcea4de9a2bb63656",
+        "approvalStatus": "pending",
+        "requestType": "direct_service",
+        "status": "approval_required",
+        "duplicate": false
+      }
+    },
+    {
+      "name": "pest_provider_credential_eligible",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "eligible": true,
+        "domain": "pest_control"
+      }
+    },
+    {
+      "name": "wrong_owner_or_ineligible_denied",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "eligible": false,
+        "domain": "pest_control",
+        "reasons": [
+          "permit_missing_or_expired",
+          "responsible_parties_incomplete",
+          "product_authorization_missing",
+          "required_documents_missing"
+        ],
+        "messageTr": "Yetki belgesinin süresi dolmuş veya bulunamadı."
+      }
+    }
+  ],
+  "p0": [],
+  "p1": [],
+  "testRunId": "Z0q38UjwJBuNcM0DcoUB",
+  "occurrenceId": "p09_plan_Z0q38Ujw_6uf4_2026-07-19",
+  "occurrenceJobId": "5kKb0ZnK6cViOFAkKRtt",
+  "pestJobId": "job_9e32c438bbba09cdcea4de9a2bb63656",
+  "nextOccurrenceUtc": "2026-08-19T06:00:00.000Z",
+  "finishedAt": "2026-07-19T17:18:24.731Z",
+  "pass": true,
+  "failedSteps": []
+}

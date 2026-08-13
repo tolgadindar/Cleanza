@@ -1,29 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cleanza/core/search/customer_home_search.dart';
-import 'package:cleanza/models/user_model.dart';
 
+// Provider matching moved server-side (searchMarketplaceProviders) in
+// "Phase 20: complete UX and product integrity hardening" — this filter is
+// category-only now; see the class doc comment in customer_home_search.dart.
 void main() {
   group('CustomerHomeSearchFilter', () {
-    test('finds providers by public display name without strict userType filter', () {
-      final provider = UserModel(
-        uid: 'p1',
-        email: 'usta@test.com',
-        userType: 'customer',
-        displayName: '',
-        providerStatus: 'approved',
-        isProvider: true,
-        createdAt: DateTime(2024, 1, 1),
-        firstName: 'Ahmet',
-        lastName: 'Usta',
-        profession: 'Elektrik',
-        serviceCategories: const ['Elektrik'],
-      );
-
-      final filter = CustomerHomeSearchFilter('elek');
-      expect(filter.matchesProvider(provider), isTrue);
-    });
-
     test('filters categories with Turkish normalization', () {
       final filter = CustomerHomeSearchFilter('temiz');
       final categories = [

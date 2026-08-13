@@ -319,6 +319,18 @@ class WorkspaceDestinationCatalog {
             icon: Icons.bar_chart_outlined,
             selectedIcon: Icons.bar_chart,
           ),
+          WorkspaceDestination(
+            id: 'team',
+            label: 'Ekip',
+            icon: Icons.groups_outlined,
+            selectedIcon: Icons.groups,
+          ),
+          WorkspaceDestination(
+            id: 'invoices',
+            label: 'Faturalar',
+            icon: Icons.receipt_long_outlined,
+            selectedIcon: Icons.receipt_long,
+          ),
           account,
         ];
       case WorkspaceKind.admin:

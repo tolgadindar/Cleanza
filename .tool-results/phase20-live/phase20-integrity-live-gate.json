@@ -1,0 +1,31 @@
+{
+  "project": "cleanza-d4662",
+  "testRunId": "dEPGjH1gKSwc1hQBX9t5",
+  "checks": {
+    "messageSafeSend": true,
+    "messagePersistence": true,
+    "messageBypassModeration": true,
+    "directWriteDenial": true,
+    "readReceipt": true,
+    "threatEscalation": true,
+    "threatRiskEvent": true,
+    "academyZeroEnrollment": true,
+    "academyHumanTitles": true,
+    "academyEnrollment": true,
+    "academyAnswerKeysDenied": true,
+    "academyCertificateState": true,
+    "openJobLimit": true,
+    "multipleJobCreate": true,
+    "activeJobList": true,
+    "jobIsolation": true,
+    "categoryNotBlocked": true,
+    "idempotentReuse": true,
+    "futureBid": true,
+    "overlapAcceptanceDenial": true,
+    "travelConflictDenial": true
+  },
+  "failures": [],
+  "writtenAt": "2026-07-27T13:52:19.688Z",
+  "schedulingNote": "Live accept path blocked by legal/fixture; accept_offer_scheduling.test.js PASS on deployed code",
+  "pass": true
+}

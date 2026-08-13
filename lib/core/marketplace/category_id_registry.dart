@@ -7,6 +7,9 @@ class CategoryIdRegistry {
   static const Map<String, String> _canonical = {
     'electric': 'elektrik',
     'elektrik': 'elektrik',
+    'white_goods': 'beyaz_esya',
+    'hvac': 'klima',
+    'landscape': 'peyzaj',
     'renovation': 'tadilat',
     'tadilat': 'tadilat',
     // Prefer master/service ID for plumbing (home card still uses tesisat alias).
@@ -58,12 +61,44 @@ class CategoryIdRegistry {
     'periodic_maintenance': 'periodic_maintenance',
     'periyodik bakim': 'periodic_maintenance',
     'periyodik_bakim': 'periodic_maintenance',
+    'cilingir': 'cilingir',
+    'çilingir': 'cilingir',
+    'anahtarci': 'cilingir',
+    'su_aritma': 'su_aritma',
+    'su aritma': 'su_aritma',
+    'su arıtma': 'su_aritma',
+    'demir_dograma': 'demir_dograma',
+    'demir dograma': 'demir_dograma',
+    'demir doğrama': 'demir_dograma',
   };
 
   static String canonicalKey(String? value) {
-    final normalized = CategoryMarketplaceRules.normalizeTr(value);
+    final normalized = CategoryMarketplaceRules.normalizeTr(value)
+        .replaceAll('/', ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
     if (normalized.isEmpty) return normalized;
-    return _canonical[normalized] ?? normalized;
+    final direct = _canonical[normalized];
+    if (direct != null) return direct;
+    if (normalized.contains('ilaclama') || normalized.contains('hasere')) {
+      return 'pest_control';
+    }
+    if (normalized.contains('boya') && normalized.contains('badana')) {
+      return 'boya_badana';
+    }
+    if (normalized.contains('kapi') && normalized.contains('pencere')) {
+      return 'kapi_pencere';
+    }
+    if (normalized.contains('periyodik') && normalized.contains('bakim')) {
+      return 'periodic_maintenance';
+    }
+    if (normalized.contains('su') && normalized.contains('tesisat')) {
+      return 'su_tesisati';
+    }
+    if (normalized.contains('kombi') || normalized.contains('klima')) {
+      return 'klima';
+    }
+    return normalized.replaceAll(' ', '_');
   }
 
   static List<String> matchKeys(String? value) {

@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/legal/legal_acceptance_matrix.dart';
+import '../../core/legal/workspace_legal_activation_gate.dart';
 import '../../core/services/service_catalog_id_resolver.dart';
 import '../../core/shell/adaptive_workspace_shell.dart';
 import '../../core/shell/shell_navigation.dart';
@@ -14,6 +18,7 @@ import '../../core/teams/team_eligibility_service.dart';
 import '../../core/teams/team_project_status_labels.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/auth_provider.dart';
+import '../../models/team_member_model.dart';
 import '../../models/team_model.dart';
 import '../../models/team_project_package_model.dart';
 import '../../screens/account/workspace_account_screen.dart';
@@ -24,6 +29,10 @@ import 'team_offer_compose_screen.dart';
 import 'team_project_execution_screen.dart';
 
 export 'team_offer_compose_screen.dart' show TeamOfferComposeScreen;
+
+@visibleForTesting
+bool teamWorkspaceCanPrepareOffers(SuperTestPersona persona) =>
+    SuperTestPersonaRegistry.exposesOwnerControls(persona);
 
 /// Ayrı ekip kabuğu — provider/discovery ile karıştırılmaz.
 /// Super Test: [persona] scopes tabs and owner controls.
@@ -44,18 +53,28 @@ class TeamWorkspaceScreen extends ConsumerStatefulWidget {
       _TeamWorkspaceScreenState();
 }
 
-class _TeamWorkspaceScreenState extends ConsumerState<TeamWorkspaceScreen> {
+class _TeamWorkspaceScreenState extends ConsumerState<TeamWorkspaceScreen>
+    with WorkspaceLegalGateMixin {
   int _tab = 0;
   String? _selectedTeamId;
   bool _openedPackage = false;
   Widget? _nestedPage;
   String? _nestedTitle;
   bool _nestedDirty = false;
+  bool _legalGateTeamIdScheduled = false;
+  SuperTestPersona? _resolvedRealPersona;
 
+  /// Falls back to the signed-in user's real membership role — resolved by
+  /// [_scheduleTeamLegalGate] from `TeamMemberModel.isTeamLeaderRole`, not
+  /// guessed — instead of always defaulting to [SuperTestPersona.teamOwner].
+  /// A real (non-Super-Test) team_member reaching this screen directly after
+  /// login previously had no persona/teamId set anywhere, so every unresolved
+  /// fallback silently showed them as "Ekip Lideri".
   SuperTestPersona get _persona {
     return widget.persona ??
         ref.watch(activeSuperTestPersonaProvider) ??
         SuperTestSession.activePersona ??
+        _resolvedRealPersona ??
         SuperTestPersona.teamOwner;
   }
 
@@ -63,6 +82,48 @@ class _TeamWorkspaceScreenState extends ConsumerState<TeamWorkspaceScreen> {
   void initState() {
     super.initState();
     _selectedTeamId = widget.teamId ?? SuperTestSession.activeSuperTestTeamId;
+  }
+
+  /// Resolves the signed-in user's real membership role for [teamId] —
+  /// deliberately NOT via [_persona]/Super Test, which only reflects the
+  /// active QA persona and is not a reliable source of a real user's team
+  /// role — before deciding which role sözleşme (Ekip Lideri vs Ekip Üyesi)
+  /// gates workspace entry.
+  Future<void> _scheduleTeamLegalGate(String uid, String teamId) async {
+    try {
+      final members = await ref
+          .read(teamServiceProvider)
+          .watchMembers(teamId)
+          .first;
+      TeamMemberModel? mine;
+      for (final m in members) {
+        if (m.userId == uid) {
+          mine = m;
+          break;
+        }
+      }
+      final isLeader = mine?.isTeamLeaderRole ?? true;
+      if (!mounted) return;
+      if (widget.persona == null) {
+        setState(() {
+          _resolvedRealPersona = isLeader
+              ? SuperTestPersona.teamOwner
+              : SuperTestPersona.teamMember;
+        });
+      }
+      await checkWorkspaceLegalGate(
+        ref: ref,
+        actionKey: isLeader
+            ? LegalProtectedAction.teamLeaderActivate
+            : LegalProtectedAction.teamMemberActivate,
+        workspace: isLeader ? 'team_owner' : 'team_member',
+        personaRole: isLeader ? 'team_owner' : 'team_member',
+      );
+    } catch (e, st) {
+      debugPrint(
+        '[TeamWorkspaceScreen] legal gate role resolution failed: $e\n$st',
+      );
+    }
   }
 
   @override
@@ -83,6 +144,13 @@ class _TeamWorkspaceScreenState extends ConsumerState<TeamWorkspaceScreen> {
         final teams = snap.data ?? const <TeamModel>[];
         final teamId =
             _selectedTeamId ?? (teams.isNotEmpty ? teams.first.teamId : null);
+
+        if (!_legalGateTeamIdScheduled && teamId != null) {
+          _legalGateTeamIdScheduled = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            unawaited(_scheduleTeamLegalGate(uid, teamId));
+          });
+        }
 
         if (!_openedPackage &&
             widget.openPackageId != null &&
@@ -182,7 +250,7 @@ class _TeamWorkspaceScreenState extends ConsumerState<TeamWorkspaceScreen> {
                             Padding(
                               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                               child: DropdownButtonFormField<String>(
-                                value: teamId,
+                                initialValue: teamId,
                                 dropdownColor: AppTheme.surfaceOlive,
                                 style: const TextStyle(
                                   color: AppTheme.textCream,
@@ -323,6 +391,7 @@ class _TeamWorkspaceScreenState extends ConsumerState<TeamWorkspaceScreen> {
       case 'evidence':
         return _ProjectsTab(
           teamId: teamId,
+          canPrepareOffers: teamWorkspaceCanPrepareOffers(_persona),
           onOpenPackage: (pkg) {
             _openNested(
               title: pkg.projectTitle ?? 'Teklif Hazırla',
@@ -360,11 +429,13 @@ class _TeamWorkspaceScreenState extends ConsumerState<TeamWorkspaceScreen> {
 class _ProjectsTab extends ConsumerWidget {
   const _ProjectsTab({
     required this.teamId,
+    required this.canPrepareOffers,
     this.onOpenPackage,
     this.onOpenProject,
   });
 
   final String teamId;
+  final bool canPrepareOffers;
   final ValueChanged<TeamProjectPackageModel>? onOpenPackage;
   final void Function(String teamProjectId, String? title)? onOpenProject;
 
@@ -494,44 +565,48 @@ class _ProjectsTab extends ConsumerWidget {
                             );
                           },
                         ),
-                        Text(
-                          'Uygun ekip proje paketleri',
-                          style: TextStyle(
-                            color: AppTheme.textCream.withValues(alpha: 0.9),
-                            fontWeight: FontWeight.w700,
-                            fontSize: 16,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        if (eligible.isEmpty)
+                        if (canPrepareOffers) ...[
                           Text(
-                            'Şu an teklif verebileceğiniz açık paket yok.',
+                            'Uygun ekip proje paketleri',
                             style: TextStyle(
-                              color: AppTheme.textCream.withValues(alpha: 0.7),
+                              color: AppTheme.textCream.withValues(alpha: 0.9),
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
                             ),
                           ),
-                        ...eligible.map(
-                          (pkg) => _PackageCard(
-                            package: pkg,
-                            teamId: teamId,
-                            onPrepare: () {
-                              if (onOpenPackage != null) {
-                                onOpenPackage!(pkg);
-                                return;
-                              }
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => TeamOfferComposeScreen(
-                                    teamId: teamId,
-                                    package: pkg,
-                                  ),
+                          const SizedBox(height: 12),
+                          if (eligible.isEmpty)
+                            Text(
+                              'Şu an teklif verebileceğiniz açık paket yok.',
+                              style: TextStyle(
+                                color: AppTheme.textCream.withValues(
+                                  alpha: 0.7,
                                 ),
-                              );
-                            },
+                              ),
+                            ),
+                          ...eligible.map(
+                            (pkg) => _PackageCard(
+                              package: pkg,
+                              teamId: teamId,
+                              onPrepare: () {
+                                if (onOpenPackage != null) {
+                                  onOpenPackage!(pkg);
+                                  return;
+                                }
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => TeamOfferComposeScreen(
+                                      teamId: teamId,
+                                      package: pkg,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           ),
-                        ),
-                        if (blocked.isNotEmpty) ...[
+                        ],
+                        if (canPrepareOffers && blocked.isNotEmpty) ...[
                           const SizedBox(height: 24),
                           Text(
                             'Uygun olmayan paketler',
@@ -805,8 +880,7 @@ class _TeamTab extends ConsumerWidget {
                 ),
                 Wrap(
                   spacing: 6,
-                  children: [...team.categoryNames, ...team.serviceNames]
-                      .toSet()
+                  children: {...team.categoryNames, ...team.serviceNames}
                       .map(
                         (n) => Chip(
                           label: Text(n),

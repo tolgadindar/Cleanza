@@ -39,6 +39,21 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
   bool _declaration = false;
   bool _consent = false;
   bool _busy = true;
+  bool _hasSavedProfile = false;
+  ProviderFinanceProfile? _profile;
+
+  String? _maskedValueFor(String field) {
+    switch (field) {
+      case 'iban':
+        return _profile?.ibanMasked;
+      case 'taxNumber':
+        return _profile?.taxNumberMasked;
+      case 'identityNumber':
+        return _profile?.identityNumberMasked;
+      default:
+        return null;
+    }
+  }
 
   List<String> get _fields {
     if (_type == 'LIMITED_OR_JOINT_STOCK_COMPANY') {
@@ -90,10 +105,25 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
       final profile = await _service.loadMaskedProfile();
       if (!mounted) return;
       setState(() {
+        _profile = profile;
+        _hasSavedProfile = profile.hasSavedProfile;
         if (_types.containsKey(profile.legalStatus)) {
           _type = profile.legalStatus!;
         }
         _reviewStatus = profile.reviewStatus;
+        // Non-sensitive fields are prefilled with the real saved value so
+        // the usta can see and edit what's already on file. Sensitive
+        // fields (IBAN, tax/identity number) are never re-populated in
+        // full — only the masked hint below the field shows what's saved.
+        _controllers['legalCompanyTitle']?.text =
+            profile.legalCompanyTitle ?? '';
+        _controllers['registeredTitle']?.text = profile.registeredTitle ?? '';
+        _controllers['taxOffice']?.text = profile.taxOffice ?? '';
+        _controllers['verifiedAddress']?.text = profile.verifiedAddress ?? '';
+        _controllers['contactName']?.text = profile.contactName ?? '';
+        _controllers['contactSurname']?.text = profile.contactSurname ?? '';
+        _controllers['email']?.text = profile.email ?? '';
+        _controllers['phoneNumber']?.text = profile.phoneNumber ?? '';
         _busy = false;
       });
     } catch (_) {
@@ -127,7 +157,11 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
       }
       final result = await _service.save(values);
       if (!mounted) return;
-      setState(() => _reviewStatus = result.reviewStatus);
+      setState(() {
+        _profile = result;
+        _hasSavedProfile = result.hasSavedProfile;
+        _reviewStatus = result.reviewStatus;
+      });
       _message('Bilgiler güvenli incelemeye gönderildi.');
     } catch (_) {
       _message('Bilgiler kaydedilemedi. Lütfen tekrar deneyin.');
@@ -178,6 +212,43 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
+                  if (_hasSavedProfile) ...[
+                    SizedBox(height: 12.h),
+                    Container(
+                      width: double.infinity,
+                      padding: EdgeInsets.all(14.w),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceOlive,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppTheme.secondaryGrey.withValues(
+                            alpha: 0.3,
+                          ),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Sistemde kayıtlı IBAN',
+                            style: TextStyle(
+                              color: AppTheme.secondaryGrey,
+                              fontSize: 12,
+                            ),
+                          ),
+                          SizedBox(height: 4.h),
+                          Text(
+                            _profile?.ibanMasked ?? 'Kayıt yok',
+                            style: const TextStyle(
+                              color: AppTheme.textCream,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   SizedBox(height: 16.h),
                   DropdownButtonFormField<String>(
                     initialValue: _type,
@@ -195,24 +266,27 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
                     onChanged: (value) => setState(() => _type = value!),
                   ),
                   SizedBox(height: 16.h),
-                  ..._fields.map(
-                    (field) => Padding(
+                  ..._fields.map((field) {
+                    final masked = _maskedValueFor(field);
+                    return Padding(
                       padding: EdgeInsets.only(bottom: 12.h),
                       child: TextFormField(
                         controller: _controllers[field],
-                        obscureText:
-                            field == 'taxNumber' ||
-                            field == 'identityNumber' ||
-                            field == 'iban',
                         style: const TextStyle(color: AppTheme.textCream),
-                        decoration: InputDecoration(labelText: _labels[field]),
+                        decoration: InputDecoration(
+                          labelText: _labels[field],
+                          helperText: masked != null
+                              ? 'Kayıtlı: $masked — değiştirmek için yeni değer girin'
+                              : null,
+                          helperMaxLines: 2,
+                        ),
                         validator: (value) =>
                             value == null || value.trim().isEmpty
                             ? 'Bu alan zorunludur'
                             : null,
                       ),
-                    ),
-                  ),
+                    );
+                  }),
                   if (_type == 'PERSONAL_NON_TAXPAYER') ...[
                     CheckboxListTile(
                       value: _declaration,

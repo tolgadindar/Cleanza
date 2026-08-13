@@ -1,0 +1,62 @@
+{
+  "phase": "06",
+  "gate": "RESUME_COMPLETE",
+  "writtenAt": "2026-07-19T09:05:00.000Z",
+  "branch": "phase2-clean-rebuild-20260718",
+  "result": "VERIFIED",
+  "ids": {
+    "discoveryParentJobId": "ynpj396Yiyu1DhtxTXzM",
+    "firstPackage": "HxfqtQu90H24aEjp2QsO",
+    "secondPackage": "6FkcBBDhzj8vuQqL82yF",
+    "offerId": "V8tlnwJkJK0zDXqaPpu4",
+    "testRunId": "307eacfabaa07b5132b0"
+  },
+  "dependencyRootCause": "project_trade_registry stub assigned every trade defaultPhase=1; buildChildDrafts keyed only by phase → duplicate sequenceIndex=0 and empty dependencyJobIds",
+  "canonicalOrder": {
+    "first": {
+      "id": "HxfqtQu90H24aEjp2QsO",
+      "trade": "plumbing_infrastructure",
+      "sequenceIndex": 0,
+      "dependencyJobIds": []
+    },
+    "second": {
+      "id": "6FkcBBDhzj8vuQqL82yF",
+      "trade": "tile_ceramic",
+      "sequenceIndex": 1,
+      "dependencyJobIds": ["HxfqtQu90H24aEjp2QsO"]
+    }
+  },
+  "deployed": {
+    "acceptOfferForJob": true,
+    "repairStuckImplementationWorkplan": true,
+    "repairStuckLatestSafetyAddressPatch": false,
+    "repairStuckLatestDeployBlocker": "Failed to list functions for cleanza-d4662 (retried once)"
+  },
+  "live": {
+    "repair": "PASS",
+    "exactlyOneOfferable": true,
+    "laterBlocked": true,
+    "offerReused": "V8tlnwJkJK0zDXqaPpu4",
+    "offerAccept": "PASS",
+    "mockPay": "PASS",
+    "yolaGate": "PASS (primary action Yola Çık; not advanced)",
+    "duplicateChildren": false,
+    "fullAddressField": "location/locality unlocked; street fullAddress field absent on parent test data",
+    "mapsUi": "VISIBLE via AuthorizedAddressNavigationCard when payment_received + accepted provider"
+  },
+  "automated": {
+    "flutterAnalyze": "PASS (0 errors; 797 pre-existing infos/warnings)",
+    "focusedTests": "PASS 62",
+    "phase0345Regression": "PASS",
+    "fullFlutterTest": "PASS 546+3skip",
+    "functionsUnitTests": "PASS 5",
+    "functionsBuild": "PASS",
+    "webReleaseBuild": "PASS"
+  },
+  "safeToCommit": "YES",
+  "phase07Allowed": "YES",
+  "p0": [],
+  "p1": [
+    "Latest repairStuckImplementationWorkplan revision (paid-package no-downgrade + address backfill) not redeployed — listing failed after one retry; core dependency-graph revision remains ACTIVE from prior deploy"
+  ]
+}

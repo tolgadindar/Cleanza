@@ -23,18 +23,50 @@ class AppRoutes {
 
   static const String customerHomeRoute = '/customer-home';
   static const String providerHomeRoute = '/provider-home';
+  static const String discoveryHomeRoute = '/discovery-home';
   static const String corporateHomeRoute = '/corporate-home';
   static const String teamWorkspaceRoute = '/team-workspace';
   static const String providerInterviewRoute = '/provider-interview';
   static const String messagesRoute = '/messages';
   static const String offersRoute = '/offers';
+  static const String notificationsRoute = '/notifications';
+  static const String profileRoute = '/profile';
+  static const String jobsRoute = '/jobs';
+  static const String addressesRoute = '/addresses';
+  static const String settingsRoute = '/settings';
   static const String accountSettingsRoute = '/account/settings';
   static const String jobCreateRoute = '/job-create';
   static const String priceResearchRoute = '/price-research';
   static const String providerEntryRoute = '/provider-entry';
+  static const String accessDeniedRoute = '/access-denied';
+  static const String accountInactiveRoute = '/account-inactive';
+  static const String notFoundRoute = '/not-found';
+
+  /// Kamuya açık hukuki metinler — oturum gerektirmez.
+  static const String legalRoute = '/legal';
+  static const String legalPlatformTermsRoute = '/legal/platform-terms';
+  static const String legalKvkkRoute = '/legal/kvkk';
+  static const String legalPrivacyCookiesRoute = '/legal/privacy-cookies';
+  static const String legalPreInformationRoute =
+      '/legal/pre-information-cancellation';
+  static const String legalMarketingConsentRoute = '/legal/marketing-consent';
+  static const String legalCancellationRoute = '/legal/cancellation-request';
+
+  static const Set<String> legalRoutes = {
+    legalRoute,
+    legalPlatformTermsRoute,
+    legalKvkkRoute,
+    legalPrivacyCookiesRoute,
+    legalPreInformationRoute,
+    legalMarketingConsentRoute,
+    legalCancellationRoute,
+  };
 
   static const String crmDashboardRoute = '/crm/dashboard';
   static const String crmProviderReviewRoute = '/crm/provider-review';
+
+  /// Shorthand web entry — normalized to [crmDashboardRoute].
+  static const String crmRootRoute = '/crm';
 
   /// Legacy dev route — redirects staff users to CRM provider review.
   static const String adminProviderReviewRoute = '/dev/admin/provider-review';
@@ -44,20 +76,30 @@ class AppRoutes {
     loginRoute,
     roleSelectionRoute,
     onboardingRoute,
+    ...legalRoutes,
   };
 
   static const Set<String> protectedRoutes = {
     customerHomeRoute,
     providerHomeRoute,
+    discoveryHomeRoute,
     corporateHomeRoute,
     teamWorkspaceRoute,
     providerInterviewRoute,
     messagesRoute,
     offersRoute,
+    notificationsRoute,
+    profileRoute,
+    jobsRoute,
+    addressesRoute,
+    settingsRoute,
     accountSettingsRoute,
     jobCreateRoute,
     priceResearchRoute,
     providerEntryRoute,
+    accessDeniedRoute,
+    accountInactiveRoute,
+    crmRootRoute,
     crmDashboardRoute,
     crmProviderReviewRoute,
     adminProviderReviewRoute,
@@ -68,7 +110,8 @@ class AppRoutes {
       return readWebRouteFromBrowser() ?? '/';
     }
     final base = routeName.split('?').first.trim();
-    return base.startsWith('/') ? base : '/$base';
+    final withSlash = base.startsWith('/') ? base : '/$base';
+    return RouteSanitizer.sanitizeInternalRoute(withSlash).split('?').first;
   }
 
   static bool isPublicRoute(String? routeName) {
@@ -76,8 +119,15 @@ class AppRoutes {
     return publicRoutes.contains(path);
   }
 
+  static bool isLegalRoute(String? routeName) {
+    if (routeName == null || routeName.isEmpty) return false;
+    final path = normalizePath(routeName);
+    return legalRoutes.contains(path);
+  }
+
   static bool isProtectedRoute(String? routeName) {
     final path = normalizePath(routeName);
+    if (isLegalRoute(path)) return false;
     if (protectedRoutes.contains(path)) return true;
     return path.startsWith('/crm/');
   }
@@ -85,7 +135,8 @@ class AppRoutes {
   static bool isCrmRoute(String? route) {
     if (route == null || route.isEmpty) return false;
     final path = normalizePath(route);
-    return path == crmDashboardRoute ||
+    return path == crmRootRoute ||
+        path == crmDashboardRoute ||
         path == crmProviderReviewRoute ||
         path.startsWith('/crm/');
   }
@@ -130,9 +181,10 @@ class AppRoutes {
 
   static String? decisionRouteToPath(String decisionRoute) {
     switch (decisionRoute) {
+      case crmRootRoute:
       case crmDashboardRoute:
-      case '/crm/dashboard':
       case 'crm/dashboard':
+      case 'crm':
         return crmDashboardRoute;
       case customerHomeRoute:
       case 'customer-home':
@@ -140,6 +192,9 @@ class AppRoutes {
       case providerHomeRoute:
       case 'provider-home':
         return providerHomeRoute;
+      case discoveryHomeRoute:
+      case 'discovery-home':
+        return discoveryHomeRoute;
       case corporateHomeRoute:
       case 'corporate-home':
         return corporateHomeRoute;

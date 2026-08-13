@@ -1,0 +1,110 @@
+/**
+ * Server-authoritative customer review submission (usta profili genişletmesi,
+ * operatör talebi 2026-08-03). The client previously wrote directly to the
+ * `reviews` collection with no validation at all — no check that the caller
+ * was actually the job's customer, that the job was completed, or that a
+ * job wasn't reviewed twice. firestore.rules now denies all direct client
+ * writes to `reviews`; this callable is the only way a review gets created.
+ */
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
+import { observeAppCheckToken } from '../security/app_check_policy';
+import { adminFirestore, adminFieldValue } from '../test_accounts/admin_sdk';
+
+const db = () => adminFirestore();
+
+/** Job statuses that represent genuinely finished work — cancelled/rejected
+ * jobs are not reviewable. Mirrors the 'completed' family used elsewhere
+ * (see customer_open_jobs_policy.ts's CUSTOMER_JOB_TERMINAL_STATUSES, which
+ * is broader and includes cancellation states this deliberately excludes). */
+const REVIEWABLE_STATUSES = new Set(['completed', 'project_completed']);
+
+function isValidRating(rating: unknown): boolean {
+  const n = Number(rating);
+  return Number.isInteger(n) && n >= 1 && n <= 5;
+}
+
+function resolveReviewedProviderId(job: Record<string, unknown>): string {
+  return String(job.acceptedProviderId ?? job.assignedProviderId ?? job.providerId ?? '').trim();
+}
+
+export const __jobReviewsTestHelpers = {
+  REVIEWABLE_STATUSES,
+  isValidRating,
+  resolveReviewedProviderId,
+};
+
+export const submitJobReview = onCall({ region: 'us-central1' }, async (request) => {
+  observeAppCheckToken(request, 'submitJobReview');
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
+
+  await assertUserRateLimit({
+    subjectId: uid,
+    action: 'submitJobReview',
+    ...RATE_LIMITS.submitJobReview,
+  });
+
+  const jobId = String(request.data?.jobId ?? '').trim();
+  if (!jobId) throw new HttpsError('invalid-argument', 'jobId gerekli.');
+
+  if (!isValidRating(request.data?.rating)) {
+    throw new HttpsError('invalid-argument', 'Puan 1 ile 5 arasında tam sayı olmalı.');
+  }
+  const rating = Number(request.data?.rating);
+  const comment = String(request.data?.comment ?? '').trim();
+  if (comment.length > 1000) {
+    throw new HttpsError('invalid-argument', 'Yorum en fazla 1000 karakter olabilir.');
+  }
+
+  const jobSnap = await db().collection('jobs').doc(jobId).get();
+  if (!jobSnap.exists) throw new HttpsError('not-found', 'İş bulunamadı.');
+  const job = jobSnap.data() as Record<string, unknown>;
+
+  if (String(job.customerId ?? '') !== uid) {
+    throw new HttpsError('permission-denied', 'Bu işi yalnızca müşterisi değerlendirebilir.');
+  }
+
+  const status = String(job.status ?? '').trim().toLowerCase();
+  if (!REVIEWABLE_STATUSES.has(status)) {
+    throw new HttpsError('failed-precondition', 'Yalnızca tamamlanmış işler değerlendirilebilir.');
+  }
+
+  const providerId = resolveReviewedProviderId(job);
+  if (!providerId) {
+    throw new HttpsError('failed-precondition', 'Bu işe atanmış bir usta bulunamadı.');
+  }
+
+  // Deterministic doc id (== jobId) enforces one review per job at the
+  // write layer, not just an application-level check.
+  const reviewRef = db().collection('reviews').doc(jobId);
+  const existing = await reviewRef.get();
+  if (existing.exists) {
+    throw new HttpsError('already-exists', 'Bu iş için zaten bir değerlendirme gönderilmiş.');
+  }
+
+  const FieldValue = adminFieldValue();
+  const isTestData = job.isTestData === true;
+  const batch = db().batch();
+  batch.set(reviewRef, {
+    jobId,
+    providerId,
+    customerId: uid,
+    rating,
+    comment,
+    createdAt: FieldValue.serverTimestamp(),
+    isTestData,
+    testRunId: isTestData ? (job.testRunId ?? null) : null,
+  });
+  // Denormalized counter for customer-facing "N değerlendirme" displays —
+  // see lib/core/marketplace/provider_rating_resolver.dart, which
+  // previously (incorrectly) showed completed-job count instead.
+  batch.set(
+    db().collection('users').doc(providerId),
+    { reviewCount: FieldValue.increment(1) },
+    { merge: true },
+  );
+  await batch.commit();
+
+  return { ok: true };
+});

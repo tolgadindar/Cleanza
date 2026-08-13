@@ -66,6 +66,14 @@ export async function applyPaidJobSideEffects(params: {
     return;
   }
 
+  if (job?.organizationId) {
+    await consumeCorporateBudgetReservation({
+      jobId,
+      organizationId: String(job.organizationId),
+      finalAmount: amount ?? providerAmount ?? 0,
+    });
+  }
+
   if (purpose === 'offer_accept' && providerId) {
     await acceptOfferAfterPayment({
       jobId,
@@ -77,6 +85,40 @@ export async function applyPaidJobSideEffects(params: {
   }
 
   await markJobPaid(jobId, providerId);
+}
+
+/**
+ * P1: real iyzico payment webhook counterpart to markCorporateMockPayment's
+ * reservation consumption — a corporate job's budget reservation was created
+ * at approval time against job.estimatedAmount; once the job is actually
+ * paid, replace it with the real gross amount so cumulative budget totals
+ * (see corporate_recurring_system.ts assertCumulativeBudget) reflect what
+ * was truly spent, not the original estimate. Budget LIMITS are enforced
+ * earlier, before checkout is initiated (iyzico_checkout.ts) — money has
+ * already moved by the time this webhook fires, so this step only reconciles
+ * bookkeeping and never rejects the payment.
+ */
+async function consumeCorporateBudgetReservation(params: {
+  jobId: string;
+  organizationId: string;
+  finalAmount: number;
+}): Promise<void> {
+  const { jobId, organizationId, finalAmount } = params;
+  const reservationId = `bres_${jobId}`;
+  await db()
+    .collection('corporateBudgetReservations')
+    .doc(reservationId)
+    .set(
+      {
+        reservationId,
+        organizationId,
+        jobId,
+        amount: finalAmount,
+        status: 'consumed',
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
 }
 
 async function acceptOfferAfterPayment(params: {

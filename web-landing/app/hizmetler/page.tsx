@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
 import { PageTitle, Section } from "@/components/ContentBlocks";
 import PageShell from "@/components/PageShell";
@@ -6,6 +7,7 @@ import CtaButton from "@/components/CtaButton";
 import { SERVICE_CATEGORIES } from "@/lib/services";
 import { buildPageMetadata } from "@/lib/seo";
 import { APP_LINKS, canonicalUrl } from "@/lib/site";
+import { SERVICE_SEO_PAGES } from "@/lib/service-pages";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Hizmetler",
@@ -38,12 +40,22 @@ export default function HizmetlerPage() {
         lead="Aşağıdaki kategoriler Cleanza uygulamasında talep oluşturabileceğiniz hizmet alanlarıdır. Uygunluk konum ve pilot kapsama göre değişebilir."
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {SERVICE_CATEGORIES.map((cat) => (
-          <article key={cat.id} className="backdrop-card rounded-2xl p-5">
-            <h2 className="text-lg font-semibold text-white">{cat.name}</h2>
-            <p className="mt-2 text-sm text-white/75">{cat.summary}</p>
-          </article>
-        ))}
+        {SERVICE_CATEGORIES.map((cat, index) => {
+          const detail = SERVICE_SEO_PAGES[index];
+          return (
+            <article key={cat.id} className="backdrop-card rounded-2xl p-5">
+              <h2 className="text-lg font-semibold text-white">
+                <Link href={`/hizmetler/${detail.slug}`} className="hover:text-[var(--accent)] hover:underline">
+                  {cat.name}
+                </Link>
+              </h2>
+              <p className="mt-2 text-sm text-white/75">{cat.summary}</p>
+              <Link href={`/hizmetler/${detail.slug}`} className="mt-3 inline-block text-sm font-semibold text-[var(--accent)] hover:underline">
+                Kapsam ve hazırlık bilgileri →
+              </Link>
+            </article>
+          );
+        })}
       </div>
       <Section title="Hizmet talebi oluşturma">
         <p>

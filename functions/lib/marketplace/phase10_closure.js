@@ -1,12 +1,13 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.__phase10TestHooks = exports.markJobCancellationMockState = exports.rejectContractChangeOrder = exports.activateContractChangeOrderMockPayment = exports.acceptContractChangeOrder = exports.resolveJobIncident = exports.createJobIncident = exports.submitJobCorrection = exports.requestJobCorrection = exports.approveJobQualityReview = exports.recordJobEvidenceStage = void 0;
+exports.__phase10TestHooks = exports.markJobCancellationMockState = exports.rejectContractChangeOrder = exports.activateContractChangeOrderMockPayment = exports.acceptContractChangeOrder = exports.resolveJobIncident = exports.createJobIncident = exports.adminForceCompleteJob = exports.submitJobCorrection = exports.requestJobCorrection = exports.approveJobQualityReview = exports.recordJobEvidenceStage = void 0;
 exports.isMockPaymentJob = isMockPaymentJob;
 exports.evaluateEvidenceComplete = evaluateEvidenceComplete;
 exports.evaluateOtpEligibilityPure = evaluateOtpEligibilityPure;
 exports.loadOtpGateContext = loadOtpGateContext;
 exports.createFinalDeliveryRecord = createFinalDeliveryRecord;
 exports.revokeOperationalAddressAccess = revokeOperationalAddressAccess;
+exports.applyChangeOrderPaymentSideEffects = applyChangeOrderPaymentSideEffects;
 /**
  * Phase 10 — Evidence, quality, correction, Change Order, incident, OTP gates,
  * final delivery and address revocation. Server is the authority.
@@ -15,8 +16,11 @@ const crypto_1 = require("crypto");
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const firestore_1 = require("firebase-admin/firestore");
+const category_evidence_checklist_1 = require("./category_evidence_checklist");
+const staff_permissions_1 = require("../admin/staff_permissions");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const MAX_OTP_ATTEMPTS = 5;
+const MAX_CORRECTION_CYCLES = 2;
 const FINAL_DELIVERIES = 'finalDeliveries';
 const JOB_CORRECTIONS = 'jobCorrections';
 const JOB_INCIDENTS = 'jobIncidents';
@@ -61,6 +65,10 @@ function workflowOf(job) {
     return job.workflow ?? {};
 }
 /** Pure evidence completeness from job + optional evidence docs. */
+function hasAllLabels(list, required) {
+    const present = new Set(list.map((e) => String(e.label ?? '').trim()).filter(Boolean));
+    return required.every((label) => present.has(label));
+}
 function evaluateEvidenceComplete(job, evidenceDocs = []) {
     const workflow = workflowOf(job);
     const beforeList = Array.isArray(workflow.beforeMedia)
@@ -70,16 +78,26 @@ function evaluateEvidenceComplete(job, evidenceDocs = []) {
         ? workflow.afterMedia
         : [];
     const stages = new Set(evidenceDocs.map((d) => String(d.evidenceStage ?? '').trim()));
-    const beforeOk = workflow.beforeMediaCompleted === true ||
-        job.beforeMediaComplete === true ||
-        job.hasBeforeEvidence === true ||
-        beforeList.length > 0 ||
-        stages.has('before');
-    const afterOk = workflow.afterMediaCompleted === true ||
-        job.afterMediaComplete === true ||
-        job.hasAfterEvidence === true ||
-        afterList.length > 0 ||
-        stages.has('after');
+    const category = String(job.category ?? '').trim();
+    const beforeRequired = (0, category_evidence_checklist_1.requiredBeforeLabels)(category);
+    const afterRequired = (0, category_evidence_checklist_1.requiredAfterLabels)(category);
+    // Category-specific checklist (Kanıt ve kalite sistemi §11): a generic
+    // "at least one photo" no longer satisfies categories with a defined
+    // multi-shot checklist — every required label must be present.
+    const beforeOk = beforeRequired.length > 0
+        ? hasAllLabels(beforeList, beforeRequired)
+        : workflow.beforeMediaCompleted === true ||
+            job.beforeMediaComplete === true ||
+            job.hasBeforeEvidence === true ||
+            beforeList.length > 0 ||
+            stages.has('before');
+    const afterOk = afterRequired.length > 0
+        ? hasAllLabels(afterList, afterRequired)
+        : workflow.afterMediaCompleted === true ||
+            job.afterMediaComplete === true ||
+            job.hasAfterEvidence === true ||
+            afterList.length > 0 ||
+            stages.has('after');
     return { beforeOk, afterOk, ok: beforeOk && afterOk };
 }
 /** Pure OTP eligibility (no I/O). */
@@ -232,11 +250,18 @@ async function loadOtpGateContext(jobId, job) {
             .get(),
     ]);
     const workflow = workflowOf(job);
-    const reviewApproved = !reviewsSnap.empty ||
+    // Quality review is auto-approved by default (the customer isn't asked
+    // for a separate confirmation step) — evidence completeness, open
+    // corrections and blocking incidents are already their own independent
+    // gate checks and remain fully enforced. A job can opt into the manual
+    // approveJobQualityReview flow instead by setting
+    // phase10ReviewRequired:true (not currently used by any live creation
+    // path, kept for a future staff-flagged-job case).
+    const reviewApproved = job.phase10ReviewRequired !== true ||
+        !reviewsSnap.empty ||
         workflow.qualityApproved === true ||
         job.qualityApproved === true ||
-        job.customerQualityApproved === true ||
-        job.phase10ReviewRequired === false;
+        job.customerQualityApproved === true;
     return {
         evidenceDocs: evidenceSnap.docs.map((d) => d.data()),
         openCorrectionCount: correctionsSnap.size,
@@ -562,6 +587,19 @@ exports.requestJobCorrection = (0, https_1.onCall)(async (request) => {
             status: 'correction_required',
         };
     }
+    // Cap correction cycles per job (Kanıt ve kalite sistemi §11 abuse guard):
+    // an unlimited reopen loop lets a customer indefinitely delay OTP/payout
+    // (see evaluateOtpEligibilityPure OPEN_CORRECTION). After MAX_CORRECTION_CYCLES
+    // total requests on this job, further ones must go through support/admin
+    // (jobs.force_closure), not silently reopen the loop again.
+    const priorCycles = await db()
+        .collection(JOB_CORRECTIONS)
+        .where('jobId', '==', jobId)
+        .limit(MAX_CORRECTION_CYCLES)
+        .get();
+    if (priorCycles.size >= MAX_CORRECTION_CYCLES) {
+        throw new https_1.HttpsError('resource-exhausted', 'Bu iş için düzeltme talebi limiti doldu. Lütfen destek ile iletişime geçin.', { code: 'CORRECTION_LIMIT_REACHED' });
+    }
     const correctionId = `jcorr_${(0, crypto_1.randomBytes)(8).toString('hex')}`;
     const ts = (0, admin_sdk_1.adminFieldValue)().serverTimestamp();
     await db().collection(JOB_CORRECTIONS).doc(correctionId).set({
@@ -663,6 +701,138 @@ exports.submitJobCorrection = (0, https_1.onCall)(async (request) => {
         lastStatusAt: ts,
     }, { merge: true });
     return { ok: true, correctionId: activeId, status: 'correction_resubmitted' };
+});
+/**
+ * Admin-only escape hatch for a job stuck because the customer will not (or
+ * cannot) confirm OTP — e.g. an unreachable customer, or a correction loop
+ * that hit MAX_CORRECTION_CYCLES. Still requires real, complete evidence and
+ * no open blocking incident; only the OTP code and any lingering open
+ * correction are bypassed. Reuses the same closure primitives as
+ * confirmJobOtp (createFinalDeliveryRecord, revokeOperationalAddressAccess)
+ * rather than a second parallel closure workflow.
+ */
+exports.adminForceCompleteJob = (0, https_1.onCall)(async (request) => {
+    const ctx = await (0, staff_permissions_1.loadStaffContext)(request);
+    (0, staff_permissions_1.assertStaffPermission)(ctx, 'jobs.force_closure');
+    const actorUid = request.auth.uid;
+    const jobId = String(request.data?.jobId ?? '').trim();
+    const reason = String(request.data?.reason ?? '').trim();
+    if (!jobId || reason.length < 10) {
+        throw new https_1.HttpsError('invalid-argument', 'jobId ve en az 10 karakterlik bir gerekçe gerekli.');
+    }
+    const jobRef = db().collection('jobs').doc(jobId);
+    const jobSnap = await jobRef.get();
+    if (!jobSnap.exists)
+        throw new https_1.HttpsError('not-found', 'İş bulunamadı');
+    const job = jobSnap.data();
+    if (String(job.status ?? '') === 'completed' || job.completedAt != null) {
+        throw new https_1.HttpsError('failed-precondition', 'Bu iş zaten tamamlandı.');
+    }
+    const eligibleStatuses = [
+        'work_completed',
+        'work_completed_waiting_otp',
+        'correction_required',
+        'correction_resubmitted',
+        'otp_pending',
+    ];
+    if (!eligibleStatuses.includes(String(job.status ?? ''))) {
+        throw new https_1.HttpsError('failed-precondition', 'Bu iş şu anda zorunlu kapanış için uygun durumda değil.');
+    }
+    const gateCtx = await loadOtpGateContext(jobId, job);
+    if (gateCtx.hasFinalDelivery) {
+        throw new https_1.HttpsError('failed-precondition', 'Bu iş için teslim kaydı zaten oluşturuldu.', { code: 'DUPLICATE_FINAL_DELIVERY' });
+    }
+    const evidence = evaluateEvidenceComplete(job, gateCtx.evidenceDocs);
+    if (!evidence.ok) {
+        throw new https_1.HttpsError('failed-precondition', 'Kanıt tamamlanmadan zorunlu kapanış yapılamaz.', { code: 'EVIDENCE_INCOMPLETE' });
+    }
+    if (gateCtx.blockingIncidentOpen > 0) {
+        throw new https_1.HttpsError('failed-precondition', 'Açık güvenlik olayı varken zorunlu kapanış yapılamaz.', { code: 'BLOCKING_INCIDENT' });
+    }
+    const ts = (0, admin_sdk_1.adminFieldValue)().serverTimestamp();
+    const openCorrections = await db()
+        .collection(JOB_CORRECTIONS)
+        .where('jobId', '==', jobId)
+        .where('status', 'in', ['open', 'resubmitted', 'in_progress'])
+        .get();
+    await Promise.all(openCorrections.docs.map((doc) => doc.ref.set({
+        status: 'admin_closed',
+        adminClosedBy: actorUid,
+        adminClosedReason: reason,
+        adminClosedAt: ts,
+        updatedAt: ts,
+    }, { merge: true })));
+    const delivery = await createFinalDeliveryRecord({
+        jobId,
+        job,
+        actorUid,
+        otpConfirmedBy: actorUid,
+    });
+    const workflow = workflowOf(job);
+    const jobPayload = {
+        status: 'completed',
+        completedAt: ts,
+        completedDate: ts,
+        updatedAt: ts,
+        lastStatusAt: ts,
+        progressPercent: 100,
+        finalDeliveryId: delivery.finalDeliveryId,
+        operationalAddressRevoked: true,
+        workflow: {
+            ...workflow,
+            otpRequired: true,
+            otpConfirmed: true,
+            otpUsedAt: ts,
+            completedAt: ts,
+            finalDeliveryId: delivery.finalDeliveryId,
+            otpBypassedByAdmin: true,
+            otpBypassReason: reason,
+            otpBypassedBy: actorUid,
+            otpBypassedAt: ts,
+        },
+    };
+    await jobRef.set(jobPayload, { merge: true });
+    const revoked = await revokeOperationalAddressAccess(jobId, {
+        ...job,
+        ...jobPayload,
+    });
+    const providerId = String(job.acceptedProviderId ?? job.providerId ?? '').trim();
+    if (providerId) {
+        const lockPayload = {
+            activeJobId: firestore_1.FieldValue.delete(),
+            isLockedByActiveJob: false,
+            lockReason: firestore_1.FieldValue.delete(),
+            updatedAt: ts,
+        };
+        await db().collection('users').doc(providerId).set(lockPayload, { merge: true });
+        await db().collection('providers').doc(providerId).set(lockPayload, { merge: true });
+    }
+    await db()
+        .collection('adminAuditEvents')
+        .add({
+        actorUid,
+        action: 'job_force_completed',
+        targetType: 'job',
+        targetId: jobId,
+        reason,
+        correctionsClosed: openCorrections.docs.map((d) => d.id),
+        isTestData: job.isTestData === true,
+        testRunId: job.testRunId ?? null,
+        serverTimestamp: ts,
+    });
+    console.log('ADMIN_FORCE_COMPLETE_JOB', {
+        jobId,
+        actorUid,
+        correctionsClosed: openCorrections.size,
+        addressViewersRevoked: revoked,
+    });
+    return {
+        ok: true,
+        jobId,
+        status: 'completed',
+        finalDeliveryId: delivery.finalDeliveryId,
+        correctionsClosed: openCorrections.size,
+    };
 });
 /** Blocking / non-blocking incident hooks for closure. */
 exports.createJobIncident = (0, https_1.onCall)(async (request) => {
@@ -830,6 +1000,42 @@ exports.acceptContractChangeOrder = (0, https_1.onCall)(async (request) => {
         needsMockPayment: needsPayment,
     };
 });
+/**
+ * Real-payment activation — called from the iyzico webhook once a Change
+ * Order's price delta is actually captured. Shares the same "resume
+ * original job context" write as the mock-payment path below so there is
+ * exactly one place a Change Order transitions to activated.
+ */
+async function applyChangeOrderPaymentSideEffects(params) {
+    const { changeOrderId, jobId } = params;
+    if (!changeOrderId)
+        return;
+    const ref = db().collection('contractChangeOrders').doc(changeOrderId);
+    const snap = await ref.get();
+    if (!snap.exists)
+        return;
+    const co = snap.data();
+    if (String(co.status) === 'activated')
+        return;
+    const ts = (0, admin_sdk_1.adminFieldValue)().serverTimestamp();
+    await ref.set({
+        status: 'activated',
+        paidAt: ts,
+        activatedAt: ts,
+        updatedAt: ts,
+    }, { merge: true });
+    const resolvedJobId = jobId || String(co.jobId ?? co.parentJobId ?? '').trim();
+    if (resolvedJobId) {
+        await db()
+            .collection('jobs')
+            .doc(resolvedJobId)
+            .set({
+            activeChangeOrderId: changeOrderId,
+            changeOrderActivatedAt: ts,
+            updatedAt: ts,
+        }, { merge: true });
+    }
+}
 /** Strict Super Test mock payment + activate Change Order once. */
 exports.activateContractChangeOrderMockPayment = (0, https_1.onCall)(async (request) => {
     const uid = requireAuth(request);

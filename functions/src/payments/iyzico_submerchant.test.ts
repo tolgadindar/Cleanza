@@ -18,6 +18,22 @@ test('strict Sandbox testRun isolation is required', () => {
   assert.throws(() => buildVerifiedSubMerchantRequest('provider', user, {...finance, environment: 'production'}));
 });
 
+const liveUser = {isProviderApproved: true, providerStatus: 'approved'};
+const liveFinance = {...finance, isTestData: undefined, testRunId: undefined, environment: undefined};
+
+test('P0: a real (non-test) provider can create a sub-merchant with a real, approved finance profile', () => {
+  assert.doesNotThrow(() => buildVerifiedSubMerchantRequest('provider', liveUser, liveFinance));
+});
+
+test('P0: a real provider is rejected if the finance profile is still sandbox-tagged (never bridge test money to a real payout, or vice versa)', () => {
+  assert.throws(() => buildVerifiedSubMerchantRequest('provider', liveUser, {...liveFinance, isTestData: true}));
+  assert.throws(() => buildVerifiedSubMerchantRequest('provider', liveUser, {...liveFinance, environment: 'sandbox'}));
+});
+
+test('P0: a real provider cannot claim someone else\'s finance profile', () => {
+  assert.throws(() => buildVerifiedSubMerchantRequest('provider', liveUser, {...liveFinance, providerId: 'someone-else'}));
+});
+
 test('sanitized failure retains classification without protected values', () => {
   const result = sanitizeSubMerchantFailure({
     status: 'failure', errorCode: '2000', errorMessage: 'protected input',
@@ -28,7 +44,7 @@ test('sanitized failure retains classification without protected values', () => 
     httpStatus: 200,
     iyzicoStatus: 'failure',
     errorCode: '2000',
-    errorMessage: 'iyzico Sandbox alt üye işyeri isteğini reddetti.',
+    errorMessage: 'iyzico ödeme hesabı isteğini reddetti.',
     conversationId: 'submerchant_provider',
     requestStage: 'create',
     correlationId: 'correlation-1',
@@ -46,6 +62,6 @@ test('network failure omits exception text and protected data', () => {
   );
   assert.equal(result.httpStatus, null);
   assert.equal(result.errorCode, 'ECONNRESET');
-  assert.equal(result.errorMessage, 'iyzico Sandbox ağına güvenli bağlantı kurulamadı.');
+  assert.equal(result.errorMessage, 'iyzico ağına güvenli bağlantı kurulamadı.');
   assert.equal(JSON.stringify(result).includes('protected address'), false);
 });

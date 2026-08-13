@@ -1,0 +1,16 @@
+{
+  "at": "2026-07-30T19:04:34.506Z",
+  "base": "http://localhost:5000",
+  "jobId": "elaFRj6IqpzfMFNkAdI0",
+  "loggedIn": false,
+  "activeTabOpened": false,
+  "activeShowsOrchestration": false,
+  "activeShowsEmptyOrHistory": true,
+  "removedFromActive": true,
+  "historyOpened": false,
+  "visibleInHistory": false,
+  "refreshPersistence": true,
+  "newRequestAllowed": false,
+  "consoleErrors": [],
+  "pass": false
+}

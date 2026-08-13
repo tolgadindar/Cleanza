@@ -26,6 +26,8 @@ class ResolvedRoleProfile {
 class RoleResolutionService {
   RoleResolutionService._();
 
+  static final Map<String, ResolvedRoleProfile> _sessionCache = {};
+
   static const providerMergeKeys = [
     'providerRole',
     'providerStatus',
@@ -75,7 +77,15 @@ class RoleResolutionService {
   ];
 
   static ResolvedRoleProfile resolve(UserModel user) {
-    debugPrint('ROLE_RESOLUTION_STARTED uid=${user.uid}');
+    final cacheKey = _cacheKey(user);
+    final cached = _sessionCache[cacheKey];
+    if (cached != null) {
+      return cached;
+    }
+
+    if (kDebugMode) {
+      debugPrint('ROLE_RESOLUTION_STARTED uid=${user.uid}');
+    }
     final roles = <String>{...?user.roles};
 
     if (user.isCustomer == true || user.userType == 'customer') {
@@ -104,12 +114,31 @@ class RoleResolutionService {
       isActive: user.resolvedIsActive,
     );
 
-    debugPrint(
-      'ROLE_RESOLUTION_RESULT uid=${user.uid} primary=${result.primaryRole} '
-      'providerRole=${result.providerRole} roles=${result.roles}',
-    );
+    if (kDebugMode) {
+      debugPrint(
+        'ROLE_RESOLUTION_RESULT uid=${user.uid} primary=${result.primaryRole} '
+        'providerRole=${result.providerRole} roles=${result.roles}',
+      );
+    }
+    _sessionCache[cacheKey] = result;
     return result;
   }
+
+  static String _cacheKey(UserModel user) {
+    return [
+      user.uid,
+      user.primaryRole ?? '',
+      user.userType,
+      user.isCustomer,
+      user.isProvider,
+      user.isProviderRole,
+      user.staffRole ?? '',
+      user.resolvedProviderRoleKey ?? '',
+      (user.roles ?? const []).join(','),
+    ].join('|');
+  }
+
+  static void clearSessionCache() => _sessionCache.clear();
 
   static Map<String, dynamic> mergeProfileMaps({
     required String uid,

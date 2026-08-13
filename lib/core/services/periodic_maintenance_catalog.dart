@@ -202,7 +202,16 @@ class PeriodicMaintenanceCatalog {
       'provider_normal',
       'authorized_periodic_control_specialist',
     ],
-    requiredProviderDocuments: [],
+    // Usta belge sistemi (operatör onayı 2026-08-03) — bkz.
+    // service_catalog.dart'taki aynı kategori girdisi; iki tanım
+    // birbirinden bağımsız oluşturulduğu için elle senkron tutulmalı.
+    requiredProviderDocuments: ['periyodik_kontrol_yetki_belgesi'],
+    regulatedWorkIndicators: [
+      'resmi_kontrol',
+      'topraklama_raporu',
+      'kaldirma_ekipmani_raporu',
+      'authorized_periodic_inspection',
+    ],
     intakeFormSchemaId: 'intake_periodic_maintenance',
     workflowTemplateId: 'recurring_service',
     riskLevel: 'medium',

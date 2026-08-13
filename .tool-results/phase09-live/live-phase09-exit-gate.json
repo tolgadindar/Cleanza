@@ -1,0 +1,532 @@
+{
+  "startedAt": "2026-07-19T18:18:31.859Z",
+  "steps": [
+    {
+      "name": "sign_in",
+      "ok": true,
+      "detail": {
+        "uid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+      }
+    },
+    {
+      "name": "super_test_run",
+      "ok": true,
+      "detail": {
+        "runId": "PBuxKnxeLNAifZbFHqoA"
+      }
+    },
+    {
+      "name": "pest_request_created",
+      "ok": true,
+      "detail": {
+        "success": true,
+        "jobId": "O8rX108laX6XX2NzOucV",
+        "status": "open",
+        "offerStatus": "waiting_offers",
+        "requiresDiscovery": false,
+        "needsPhoneVerification": false,
+        "matchedProviderCount": 0,
+        "reasonCode": "available"
+      }
+    },
+    {
+      "name": "credential_valid_eligible",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "eligible": true,
+        "domain": "pest_control"
+      }
+    },
+    {
+      "name": "credential_wrong_owner_denied",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "eligible": false,
+        "domain": "pest_control",
+        "reasons": [
+          "permit_missing_or_expired",
+          "responsible_parties_incomplete",
+          "product_authorization_missing",
+          "required_documents_missing"
+        ],
+        "messageTr": "Yetki belgesinin süresi dolmuş veya bulunamadı."
+      }
+    },
+    {
+      "name": "credential_expired_denied",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "eligible": false,
+        "domain": "pest_control",
+        "reasons": [
+          "permit_missing_or_expired"
+        ],
+        "messageTr": "Yetki belgesinin süresi dolmuş veya bulunamadı.",
+        "hooksDeployed": true,
+        "evidenceViaWrongOwnerFallback": false
+      }
+    },
+    {
+      "name": "credential_test_in_production_denied",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "eligible": false,
+        "domain": "pest_control",
+        "reasons": [
+          "test_credential_in_production"
+        ],
+        "messageTr": "Test yetki belgesi üretim işlemlerinde kullanılamaz.",
+        "hooksDeployed": true,
+        "note": null
+      }
+    },
+    {
+      "name": "pest_offer_legal_missing_only",
+      "ok": true,
+      "detail": {
+        "offerLegal": [
+          "accepted:provider_framework_agreement",
+          "accepted:offer_record"
+        ]
+      }
+    },
+    {
+      "name": "pest_offer_created",
+      "ok": true,
+      "detail": {
+        "offerId": "UEv1BrkgvP3NQJ8ubJdc",
+        "error": null,
+        "status": 200
+      }
+    },
+    {
+      "name": "pest_offer_legal_no_loop",
+      "ok": true,
+      "detail": {
+        "offerLegal2": [
+          "accepted:provider_framework_agreement",
+          "accepted:offer_record"
+        ]
+      }
+    },
+    {
+      "name": "pest_offer_accepted",
+      "ok": true,
+      "detail": {
+        "success": true,
+        "jobId": "O8rX108laX6XX2NzOucV",
+        "status": "payment_pending",
+        "paymentStatus": "pending",
+        "acceptedOfferId": "UEv1BrkgvP3NQJ8ubJdc",
+        "acceptedProviderId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+      }
+    },
+    {
+      "name": "pest_single_assignment",
+      "ok": true,
+      "detail": {
+        "assigned": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+        "acceptRetry": {
+          "error": {
+            "message": "Bu iş için teklif kabul edilemez",
+            "status": "FAILED_PRECONDITION"
+          }
+        }
+      }
+    },
+    {
+      "name": "pest_mock_payment",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "jobId": "O8rX108laX6XX2NzOucV",
+        "status": "payment_received",
+        "paymentStatus": "mock_paid"
+      }
+    },
+    {
+      "name": "pest_payment_no_loop",
+      "ok": true,
+      "detail": {
+        "error": {
+          "message": "Test ödemesi yalnızca ödeme bekleyen işler için kullanılabilir",
+          "status": "FAILED_PRECONDITION"
+        }
+      }
+    },
+    {
+      "name": "pest_address_after_assignment",
+      "ok": true,
+      "detail": {
+        "city": "İstanbul",
+        "fullAddressHidden": false,
+        "hasFullAddress": false,
+        "navigation": [
+          "Google Haritalar",
+          "Yandex Navigasyon"
+        ]
+      }
+    },
+    {
+      "name": "pest_execution_order",
+      "ok": true,
+      "detail": [
+        {
+          "step": "on_the_way",
+          "ok": true,
+          "status": "provider_on_the_way",
+          "detail": {
+            "ok": true,
+            "jobId": "O8rX108laX6XX2NzOucV",
+            "step": "on_the_way",
+            "status": "provider_on_the_way",
+            "previousStatus": "payment_received"
+          }
+        },
+        {
+          "step": "arrived",
+          "ok": true,
+          "status": "provider_arrived",
+          "detail": {
+            "ok": true,
+            "jobId": "O8rX108laX6XX2NzOucV",
+            "step": "arrived",
+            "status": "provider_arrived",
+            "previousStatus": "provider_on_the_way"
+          }
+        },
+        {
+          "step": "started",
+          "ok": true,
+          "status": "work_started",
+          "detail": {
+            "ok": true,
+            "jobId": "O8rX108laX6XX2NzOucV",
+            "step": "started",
+            "status": "work_started",
+            "previousStatus": "provider_arrived"
+          }
+        },
+        {
+          "step": "completed",
+          "ok": true,
+          "status": "otp_pending",
+          "detail": {
+            "ok": true,
+            "jobId": "O8rX108laX6XX2NzOucV",
+            "step": "completed",
+            "status": "otp_pending",
+            "previousStatus": "work_started"
+          }
+        }
+      ]
+    },
+    {
+      "name": "pest_application_report",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "reportId": "pest_rpt_O8rX108laX6XX2NzOucV_O8rX108laX6XX2NzOucV",
+        "contentHash": "eb9d47ae84ec3adcd8d2bbd6b786ca0d77b6f2ce1fb7ac7524d028054c95f91a",
+        "duplicate": false
+      }
+    },
+    {
+      "name": "pest_report_no_duplicate",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "reportId": "pest_rpt_O8rX108laX6XX2NzOucV_O8rX108laX6XX2NzOucV",
+        "duplicate": true,
+        "messageTr": "Bu bakım ziyareti tamamlandı."
+      }
+    },
+    {
+      "name": "pest_report_acknowledged",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "reportId": "pest_rpt_O8rX108laX6XX2NzOucV_O8rX108laX6XX2NzOucV",
+        "duplicate": false
+      }
+    },
+    {
+      "name": "pest_job_completed",
+      "ok": true,
+      "detail": {
+        "finalStatus": "completed"
+      }
+    },
+    {
+      "name": "periodic_plan_created",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "planId": "p09_exit_PBuxKnxe_es6q",
+        "nextOccurrenceUtc": "2026-07-19T06:00:00.000Z"
+      }
+    },
+    {
+      "name": "periodic_occurrence_once",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "alreadyExisted": false,
+        "occurrenceId": "p09_exit_PBuxKnxe_es6q_2026-07-19",
+        "projectId": "plan:p09_exit_PBuxKnxe_es6q:occ:2026-07-19",
+        "jobId": "B483XfEnSDtexdECIl6S",
+        "workPackageIds": [
+          "p09_exit_PBuxKnxe_es6q_2026-07-19__elektrik",
+          "p09_exit_PBuxKnxe_es6q_2026-07-19__temizlik"
+        ],
+        "nextOccurrenceUtc": "2026-08-19T06:00:00.000Z"
+      }
+    },
+    {
+      "name": "periodic_occurrence_retry_no_dup",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "alreadyExisted": true,
+        "occurrenceId": "p09_exit_PBuxKnxe_es6q_2026-07-19",
+        "reason": "duplicate_occurrence",
+        "projectId": "plan:p09_exit_PBuxKnxe_es6q:occ:2026-07-19",
+        "jobId": "B483XfEnSDtexdECIl6S",
+        "workPackageIds": [
+          "p09_exit_PBuxKnxe_es6q_2026-07-19__elektrik",
+          "p09_exit_PBuxKnxe_es6q_2026-07-19__temizlik"
+        ],
+        "messageTr": "Bu ziyaret daha önce oluşturulmuş."
+      }
+    },
+    {
+      "name": "periodic_corporate_approval",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "approvalStatus": "approved",
+        "approvalId": "apr_1b8f4b725bce295b01f7ae22444106c3",
+        "duplicate": false
+      }
+    },
+    {
+      "name": "periodic_unauthorized_approver_blocked",
+      "ok": true,
+      "detail": {
+        "error": {
+          "message": "Onay yetkiniz yok",
+          "status": "PERMISSION_DENIED"
+        }
+      }
+    },
+    {
+      "name": "periodic_job_ready",
+      "ok": true,
+      "detail": {
+        "occJobStatus": "waiting_offers",
+        "occJobRun": "PBuxKnxeLNAifZbFHqoA",
+        "activeRun": "PBuxKnxeLNAifZbFHqoA"
+      }
+    },
+    {
+      "name": "periodic_offer_created",
+      "ok": true,
+      "detail": {
+        "offerId": "t88qySDwVVDv4wZ6fwwB",
+        "error": null,
+        "status": 200
+      }
+    },
+    {
+      "name": "periodic_offer_accepted",
+      "ok": true,
+      "detail": {
+        "success": true,
+        "jobId": "B483XfEnSDtexdECIl6S",
+        "status": "payment_pending",
+        "paymentStatus": "pending",
+        "acceptedOfferId": "t88qySDwVVDv4wZ6fwwB",
+        "acceptedProviderId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+      }
+    },
+    {
+      "name": "periodic_mock_payment",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "jobId": "B483XfEnSDtexdECIl6S",
+        "paymentId": "cpay_10b7816e117a4929a8d1564f",
+        "assignmentId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+        "duplicate": false
+      }
+    },
+    {
+      "name": "periodic_execution_order",
+      "ok": true,
+      "detail": [
+        {
+          "step": "on_the_way",
+          "ok": true,
+          "r": {
+            "ok": true,
+            "jobId": "B483XfEnSDtexdECIl6S",
+            "step": "on_the_way",
+            "status": "provider_on_the_way",
+            "previousStatus": "payment_received"
+          }
+        },
+        {
+          "step": "arrived",
+          "ok": true,
+          "r": {
+            "ok": true,
+            "jobId": "B483XfEnSDtexdECIl6S",
+            "step": "arrived",
+            "status": "provider_arrived",
+            "previousStatus": "provider_on_the_way"
+          }
+        },
+        {
+          "step": "started",
+          "ok": true,
+          "r": {
+            "ok": true,
+            "jobId": "B483XfEnSDtexdECIl6S",
+            "step": "started",
+            "status": "work_started",
+            "previousStatus": "provider_arrived"
+          }
+        },
+        {
+          "step": "completed",
+          "ok": true,
+          "r": {
+            "ok": true,
+            "jobId": "B483XfEnSDtexdECIl6S",
+            "step": "completed",
+            "status": "otp_pending",
+            "previousStatus": "work_started"
+          }
+        }
+      ]
+    },
+    {
+      "name": "maintenance_report_submitted",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "reportId": "maint_rpt_p09_exit_PBuxKnxe_es6q_2026-07-19_p09_exit_PBuxKnxe_es6q_2026-07-19",
+        "contentHash": "1400f1a7b9d5c37dfdd9d12b350e9ec8c9d6d17960e76c909d85e159033c17e7",
+        "duplicate": false
+      }
+    },
+    {
+      "name": "maintenance_report_immutable_duplicate",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "reportId": "maint_rpt_p09_exit_PBuxKnxe_es6q_2026-07-19_p09_exit_PBuxKnxe_es6q_2026-07-19",
+        "duplicate": true,
+        "messageTr": "Bu bakım ziyareti tamamlandı."
+      }
+    },
+    {
+      "name": "maintenance_correction_separate",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "correctionId": "MO0KyxaMycxovx7xeQXJ"
+      }
+    },
+    {
+      "name": "maintenance_report_corporate_ack",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "reportId": "maint_rpt_p09_exit_PBuxKnxe_es6q_2026-07-19_p09_exit_PBuxKnxe_es6q_2026-07-19",
+        "duplicate": false
+      }
+    },
+    {
+      "name": "occurrence_closed",
+      "ok": true,
+      "detail": {
+        "occStatus": "closed"
+      }
+    },
+    {
+      "name": "plan_remains_active_next_date",
+      "ok": true,
+      "detail": {
+        "planStatus": "active",
+        "nextUtc": "2026-08-19T06:00:00.000Z"
+      }
+    },
+    {
+      "name": "next_occurrence_no_premature_dup",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "not_due",
+        "nextOccurrenceUtc": "2026-08-19T06:00:00.000Z"
+      }
+    },
+    {
+      "name": "rules_deny_client_occurrence_write",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "rules_deny_client_credential_write",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "rules_deny_client_report_write",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "rules_org_isolation",
+      "ok": true,
+      "detail": {
+        "error": {
+          "message": "Kurum üyeliği bulunamadı",
+          "status": "PERMISSION_DENIED"
+        }
+      }
+    }
+  ],
+  "ids": {
+    "testRunId": "PBuxKnxeLNAifZbFHqoA",
+    "pestJobId": "O8rX108laX6XX2NzOucV",
+    "offerId": "UEv1BrkgvP3NQJ8ubJdc",
+    "pestReportId": "pest_rpt_O8rX108laX6XX2NzOucV_O8rX108laX6XX2NzOucV",
+    "planId": "p09_exit_PBuxKnxe_es6q",
+    "occurrenceId": "p09_exit_PBuxKnxe_es6q_2026-07-19",
+    "occurrenceJobId": "B483XfEnSDtexdECIl6S",
+    "maintReportId": "maint_rpt_p09_exit_PBuxKnxe_es6q_2026-07-19_p09_exit_PBuxKnxe_es6q_2026-07-19"
+  },
+  "loops": {
+    "legal": 0,
+    "payment": 0
+  },
+  "duplicates": {
+    "occurrence": 0,
+    "payment": 0,
+    "report": 0,
+    "completion": 0,
+    "offer": 0
+  },
+  "p0": [],
+  "p1": [],
+  "credentialTestInProductionLive": "YES",
+  "prematureAddressExposure": "NO",
+  "finishedAt": "2026-07-19T18:21:18.967Z",
+  "pass": true,
+  "failedSteps": []
+}

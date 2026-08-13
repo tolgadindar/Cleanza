@@ -6,4 +6,6 @@ export type NotificationEventKey =
   | 'messageReceived'
   | 'providerApplicationStatus'
   | 'paymentStatus'
+  | 'workProgressReminder'
+  | 'completionReminder'
   | 'marketing';

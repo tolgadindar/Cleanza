@@ -133,7 +133,7 @@ class SuperTestPersonaRegistry {
       case SuperTestPersona.providerPestControl:
       case SuperTestPersona.providerPeriodicSpecialist:
       case SuperTestPersona.discoveryOperator:
-        return '/provider-home';
+        return '/discovery-home';
       case SuperTestPersona.teamOwner:
       case SuperTestPersona.teamManager:
       case SuperTestPersona.teamLeader:

@@ -40,7 +40,6 @@ class AuthController {
     required String password,
     required String userType,
     required String phoneNumber,
-    required PhoneAuthCredential phoneCredential,
     String? displayName,
   }) async {
     try {
@@ -50,7 +49,6 @@ class AuthController {
         userType: userType,
         displayName: displayName,
         phoneNumber: phoneNumber,
-        phoneCredential: phoneCredential,
       );
     } catch (e) {
       rethrow;

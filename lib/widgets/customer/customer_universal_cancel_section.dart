@@ -36,6 +36,7 @@ class CustomerUniversalCancelSection extends ConsumerWidget {
     );
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (decision.visible &&

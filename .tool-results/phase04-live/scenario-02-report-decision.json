@@ -1,0 +1,34 @@
+{
+  "scenario": "phase04_report_decision",
+  "jobId": "K5wP3mJWtbBAkriRJ7IT",
+  "before": "discovery_in_progress",
+  "notes": [
+    "report_submitted:execution_model_selection_pending",
+    "child_count:2",
+    "execution_model_selected"
+  ],
+  "result": "PASS",
+  "submit": {
+    "ok": true,
+    "jobId": "K5wP3mJWtbBAkriRJ7IT",
+    "childJobIds": [
+      "jTPcMZctnWq9HxOiusMk",
+      "i9jkxEtFZnRbITmlk4u9"
+    ],
+    "status": "execution_model_selection_pending",
+    "duplicate": false
+  },
+  "afterReport": "execution_model_selection_pending",
+  "decision": {
+    "ok": true,
+    "model": "step_by_step",
+    "parentJobId": "K5wP3mJWtbBAkriRJ7IT",
+    "status": "workplan_waiting_first_job_approval",
+    "preparedChildIds": [
+      "jTPcMZctnWq9HxOiusMk"
+    ]
+  },
+  "afterDecision": "workplan_waiting_first_job_approval",
+  "customerActionType": "approve_first_workplan_jobs",
+  "writtenAt": "2026-07-20T13:01:07.474Z"
+}

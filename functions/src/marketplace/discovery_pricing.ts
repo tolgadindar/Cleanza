@@ -20,10 +20,17 @@ export const DISCOVERY_TIERS: Record<DiscoveryTier, DiscoveryTierConfig> = {
   complex: { tier: 'complex', label: 'Kapsamlı Keşif', operatorBaseAmount: 1000 },
 };
 
-// Cleanza fiyat formülü ile uyumlu oranlar (cleanza_formula_v2).
+// Cleanza fiyat formülü ile uyumlu oranlar (cleanza_formula_v2). Keşif
+// bedelleri (500-1000 TL) her zaman 100.000 TL diliminin altında kaldığı
+// için %15 komisyon her zaman doğrudur — bkz. cleanza_pricing.ts
+// resolveCommissionRate.
 const COMMISSION_RATE = 0.15;
 const VAT_RATE = 0.2;
-const IYZICO_RATE = 0.0;
+// Cleanza'nın iç ödeme işleme maliyeti — müşteriye asla yansıtılmaz, bkz.
+// cleanza_pricing.ts calculateCleanzaPricing. Gerçek iyzico "Pazaryeri Sanal
+// POS Kullanım Sözleşmesi" (Madde 9) oranı: %2.29 + 0.25TRY (BSMV dahil).
+const IYZICO_RATE = 0.0229;
+const IYZICO_FIXED_FEE_TRY = 0.25;
 const CURRENCY = 'TRY';
 
 function round2(value: number): number {
@@ -52,9 +59,12 @@ export function computeDiscoveryPricing(tier: DiscoveryTier): DiscoveryPricing {
   const platformFeeNet = round2(x * COMMISSION_RATE);
   const platformFeeVat = round2(platformFeeNet * VAT_RATE);
   const subtotalBeforeIyzico = round2(x + platformFeeNet + platformFeeVat);
-  const customerTotal =
-    IYZICO_RATE <= 0 ? subtotalBeforeIyzico : round2(subtotalBeforeIyzico / (1 - IYZICO_RATE));
-  const iyzicoFeeGross = round2(customerTotal * IYZICO_RATE);
+  // iyzico's cost is Cleanza's internal cost — customerTotal is always
+  // exactly subtotalBeforeIyzico, never grossed up for it.
+  const customerTotal = subtotalBeforeIyzico;
+  const iyzicoFeeGross = round2(
+    subtotalBeforeIyzico * IYZICO_RATE + IYZICO_FIXED_FEE_TRY,
+  );
 
   return {
     tier: config.tier,

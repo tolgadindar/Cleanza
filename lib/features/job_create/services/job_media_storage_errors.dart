@@ -48,10 +48,7 @@ class JobMediaStorageErrors {
     );
   }
 
-  static JobMediaUploadException fromGeneric(
-    Object error, {
-    String? code,
-  }) {
+  static JobMediaUploadException fromGeneric(Object error, {String? code}) {
     final normalized = normalizeCode(code);
     return JobMediaUploadException(
       userMessage: userMessageForCode(normalized),

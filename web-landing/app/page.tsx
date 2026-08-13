@@ -7,6 +7,7 @@ import PageShell from "@/components/PageShell";
 import { FAQ_ITEMS } from "@/lib/faq";
 import { PILOT_CITY, PILOT_DISCLAIMER, PILOT_DISTRICTS } from "@/lib/pilot-locations";
 import { SERVICE_CATEGORIES } from "@/lib/services";
+import { SERVICE_SEO_PAGES } from "@/lib/service-pages";
 import { APP_LINKS, SITE_URL } from "@/lib/site";
 
 const customerSteps = [
@@ -43,9 +44,14 @@ export default function HomePage() {
       <section className="backdrop-card relative mb-10 overflow-hidden rounded-3xl p-8 sm:p-12">
         <div className="absolute inset-0 bg-gradient-to-r from-[var(--accent)]/15 via-transparent to-white/5" />
         <div className="relative flex flex-col gap-6">
-          <div className="flex items-center gap-3">
-            <Image src="/cleanza-logo.png" alt="" width={48} height={48} aria-hidden />
-            <p className="text-sm font-semibold text-[var(--accent)]">Cleanza · Hizmet platformu</p>
+          <div className="flex items-center gap-4">
+            <div className="rounded-2xl border border-white/15 bg-white/95 p-2 shadow-xl shadow-black/20">
+              <Image src="/cleanza-logo.png" alt="Cleanza" width={104} height={104} priority />
+            </div>
+            <div>
+              <p className="text-xl font-bold text-white">Cleanza</p>
+              <p className="text-sm font-semibold text-[var(--accent)]">Güvenilir hizmet platformu</p>
+            </div>
           </div>
           <h1 className="max-w-3xl text-3xl font-bold leading-tight text-white sm:text-5xl">
             İhtiyacın olan hizmete güvenle ulaş; teklifleri karşılaştır, işini takip et.
@@ -117,9 +123,13 @@ export default function HomePage() {
       <div className="mt-8">
         <Section title="Hizmet kategorileri" id="services">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {SERVICE_CATEGORIES.map((cat) => (
+            {SERVICE_CATEGORIES.map((cat, index) => (
               <article key={cat.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                <h3 className="font-semibold text-white">{cat.name}</h3>
+                <h3 className="font-semibold text-white">
+                  <Link href={`/hizmetler/${SERVICE_SEO_PAGES[index].slug}`} className="hover:text-[var(--accent)] hover:underline">
+                    {cat.name}
+                  </Link>
+                </h3>
                 <p className="mt-1 text-sm text-white/75">{cat.summary}</p>
               </article>
             ))}

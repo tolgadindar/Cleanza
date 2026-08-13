@@ -410,7 +410,12 @@ class SuperTestPersonaService {
           primaryRole: 'team_member',
           roles: [
             ...(user.roles ?? const <String>[]).where(
-              (r) => r != 'discovery' && r != 'discovery_operator',
+              (r) =>
+                  r != 'discovery' &&
+                  r != 'discovery_operator' &&
+                  r != 'team_owner' &&
+                  r != 'team_manager' &&
+                  r != 'team_leader',
             ),
             'provider',
             'team_member',
@@ -843,6 +848,7 @@ class SuperTestPersonaService {
         break;
     }
 
+    if (!context.mounted) return;
     await Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => screen),
       (_) => false,

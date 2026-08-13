@@ -1,0 +1,215 @@
+{
+  "startedAt": "2026-07-19T12:28:05.259Z",
+  "steps": [
+    {
+      "step": 1,
+      "name": "Approved Provider creates/ensures team → becomes leader",
+      "result": "PASS",
+      "detail": {
+        "teamId": "1RE3Lma8z0mNjNjVBGrh",
+        "leaderId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+        "status": "approved"
+      }
+    },
+    {
+      "step": 2,
+      "name": "Team visible in Ekipler for same-province Provider",
+      "result": "PASS",
+      "detail": {
+        "foundExact": true,
+        "discoverableCount": 1
+      }
+    },
+    {
+      "step": 3,
+      "name": "Public profile opens",
+      "result": "PASS",
+      "detail": {
+        "teamName": "Cleanza Süper Test Ekibi",
+        "hasPhoneField": false
+      }
+    },
+    {
+      "step": 4,
+      "name": "Active-member request sent",
+      "result": "PASS",
+      "detail": {
+        "requestId": "1ONohfEYpP9fPDdQ8JuK"
+      }
+    },
+    {
+      "step": 5,
+      "name": "Leader accepts",
+      "result": "PASS",
+      "detail": {
+        "ok": true,
+        "status": "accepted",
+        "rosterRole": "active_member",
+        "teamId": "1RE3Lma8z0mNjNjVBGrh",
+        "providerId": "vAW1SfBE4JdEMGqJRhk6wsNH66I3"
+      }
+    },
+    {
+      "step": 6,
+      "name": "Provider is active member",
+      "result": "PASS",
+      "detail": {
+        "rosterRole": "active_member",
+        "membershipStatus": "active",
+        "http": 200
+      }
+    },
+    {
+      "step": 7,
+      "name": "Another Provider requests reserve",
+      "result": "PASS",
+      "detail": {
+        "requestId": "0wnDBCx0h4eZ0VDFbKkY"
+      }
+    },
+    {
+      "step": 8,
+      "name": "Leader accepts reserve",
+      "result": "PASS",
+      "detail": {
+        "ok": true,
+        "status": "accepted",
+        "rosterRole": "reserve_member",
+        "teamId": "1RE3Lma8z0mNjNjVBGrh",
+        "providerId": "lIDqHoWs6IWMqPZ9hvSzqlPcQrC3"
+      }
+    },
+    {
+      "step": 9,
+      "name": "Rosters distinct",
+      "result": "PASS",
+      "detail": {
+        "activeRoster": "active_member",
+        "reserveRoster": "reserve_member"
+      }
+    },
+    {
+      "step": 10,
+      "name": "Internal message exchanged",
+      "result": "PASS",
+      "detail": {
+        "ok": true,
+        "messageId": "UGo9vkoYi7jEToLHuE9W"
+      }
+    },
+    {
+      "step": 11,
+      "name": "Leader assigns active member to test package",
+      "result": "PASS",
+      "detail": {
+        "ok": true,
+        "reused": true,
+        "memberId": "ihtxsRzDHhftoq7csVEhY64V5dy1"
+      }
+    },
+    {
+      "step": 12,
+      "name": "Assigned member sees task + authorized address",
+      "result": "PASS",
+      "detail": {
+        "assignedMemberSees": true
+      }
+    },
+    {
+      "step": 13,
+      "name": "Reserve/unassigned cannot see address",
+      "result": "PASS",
+      "detail": {
+        "reserveBlocked": true
+      }
+    },
+    {
+      "step": 14,
+      "name": "Provider reaches 5 memberships",
+      "result": "PASS",
+      "detail": {
+        "count": 5,
+        "createdForCap": 0
+      }
+    },
+    {
+      "step": 15,
+      "name": "Sixth acceptance denied with Turkish message",
+      "result": "PASS",
+      "detail": {
+        "sixthDenied": true,
+        "sixthMessage": "{\"error\":{\"message\":\"En fazla 5 ekipte aktif veya yedek üye olabilirsiniz.\",\"status\":\"RESOURCE_EXHAUSTED\"}}"
+      }
+    },
+    {
+      "step": 16,
+      "name": "Refresh creates no duplicates",
+      "result": "PASS",
+      "detail": {
+        "first": "1RE3Lma8z0mNjNjVBGrh",
+        "second": "1RE3Lma8z0mNjNjVBGrh"
+      }
+    },
+    {
+      "step": 17,
+      "name": "No production data affected",
+      "result": "PASS",
+      "detail": {
+        "isTestData": true,
+        "testRunId": "307eacfabaa07b5132b0"
+      }
+    }
+  ],
+  "leaderUid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+  "testRunId": "307eacfabaa07b5132b0",
+  "membershipCountStart": {
+    "ok": true,
+    "count": 5,
+    "max": 5,
+    "remaining": 0,
+    "limitMessage": "En fazla 5 ekipte aktif veya yedek üye olabilirsiniz."
+  },
+  "teamId": "1RE3Lma8z0mNjNjVBGrh",
+  "ephemeralProvider2": "phase07.provider.1784464107092@cleanza.com.tr",
+  "provider2Uid": "vAW1SfBE4JdEMGqJRhk6wsNH66I3",
+  "provider3Uid": "lIDqHoWs6IWMqPZ9hvSzqlPcQrC3",
+  "freshTeamRefs": {
+    "teamProjectId": "bJuFrRzAaLlT98c22GyJ",
+    "milestoneId": "5jw6Aa8srKWaW1DJapxP",
+    "workPackageId": "NHeIPMpmr9GPyTIIkxUS",
+    "packageId": "BjlVjr519OdE1rkWaHdX"
+  },
+  "notes": [
+    "reusing_existing_assignment:ihtxsRzDHhftoq7csVEhY64V5dy1"
+  ],
+  "assignment": {
+    "ok": true,
+    "reused": true,
+    "memberId": "ihtxsRzDHhftoq7csVEhY64V5dy1"
+  },
+  "assignedMemberCheck": {
+    "assigned": "ihtxsRzDHhftoq7csVEhY64V5dy1",
+    "assignTargetUid": "ihtxsRzDHhftoq7csVEhY64V5dy1",
+    "viewers": [
+      "ihtxsRzDHhftoq7csVEhY64V5dy1"
+    ],
+    "assignedMemberSees": true
+  },
+  "reserveCheck": {
+    "reserveUid": "lIDqHoWs6IWMqPZ9hvSzqlPcQrC3",
+    "reserveCanSee": false,
+    "reserveBlocked": true
+  },
+  "membershipCountAfter": {
+    "ok": true,
+    "count": 5,
+    "max": 5,
+    "remaining": 0,
+    "limitMessage": "En fazla 5 ekipte aktif veya yedek üye olabilirsiniz."
+  },
+  "createdForCap": [],
+  "finishedAt": "2026-07-19T12:29:01.356Z",
+  "overall": "PASS",
+  "failedSteps": [],
+  "evidenceLabel": "phase07-live-17-complete-2026-07-19T12:29:01.356Z"
+}

@@ -32,8 +32,10 @@ import '../../features/auth/controller/firestore_provider.dart';
 import '../../features/customer/category_availability_provider.dart';
 import '../../screens/customer_active_flow_screen.dart';
 import '../../screens/home_screen.dart';
+import '../../models/address_model.dart';
 import '../../services/firestore_service.dart';
 import '../../utils/feedback_utils.dart';
+import '../../widgets/marketplace/saved_address_picker.dart';
 import '../../widgets/marketplace/structured_address_fields.dart';
 import '../../widgets/phone_verification_gate.dart';
 import '../../widgets/profile_edit_sheet.dart';
@@ -58,10 +60,18 @@ class JobIntakeWizardScreen extends ConsumerStatefulWidget {
     super.key,
     required this.categoryName,
     this.initialDescription,
+    this.initialServiceType,
+    this.initialAnswers,
   });
 
   final String categoryName;
   final String? initialDescription;
+
+  /// Cleanza Rehber sohbet akışında önceden seçilmiş hizmet türü ve
+  /// yanıtlanmış "Ustanın bilmesi gerekenler" cevapları — verilirse
+  /// sihirbaz bu adımları atlayıp doğrudan konum adımından devam eder.
+  final String? initialServiceType;
+  final Map<String, dynamic>? initialAnswers;
 
   @override
   ConsumerState<JobIntakeWizardScreen> createState() =>
@@ -84,6 +94,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   String? _cachedSubmitPreviewError;
   bool _entryCheckInFlight = false;
   String? _stepValidationError;
+  bool _useManualAddressForm = false;
+  bool _hasSavedAddressesToReturnTo = false;
+  String? _selectedSavedAddressId;
   final _transitionGuard = JobIntakeWizardTransitionGuard();
   CategoryAvailabilityService get _availabilityService =>
       ref.read(categoryAvailabilityServiceProvider);
@@ -115,6 +128,22 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     if (initialDescription != null && initialDescription.isNotEmpty) {
       _descriptionController.text = initialDescription;
       _state.description = initialDescription;
+    }
+    final initialServiceType = widget.initialServiceType?.trim();
+    final initialAnswers = widget.initialAnswers;
+    if (initialServiceType != null && initialServiceType.isNotEmpty) {
+      _state.selectedServiceType = initialServiceType;
+      if (initialAnswers != null) _state.answers.addAll(initialAnswers);
+      // Cleanza Rehber zaten hizmet türünü ve detay sorularını sohbet
+      // içinde sordu — sihirbazı bu adımları atlayıp ilk konum/medya/
+      // zamanlama adımına konumlandır.
+      final skipIndex = _state.steps.indexWhere(
+        (s) =>
+            s.kind != WizardStepKind.category &&
+            s.kind != WizardStepKind.serviceType &&
+            s.kind != WizardStepKind.detailsChunk,
+      );
+      if (skipIndex > 0) _state.stepIndex = skipIndex;
     }
     final user = ref.read(currentUserModelProvider).value;
     if (user != null) {
@@ -512,13 +541,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
           },
         );
       case WizardStepKind.locationAddress:
-        return StructuredAddressFields(
-          initialCity: _state.city,
-          initialDistrict: _state.district,
-          initialNeighborhood: _state.neighborhood,
-          initialFullAddress: _state.fullAddress,
-          onChanged: _onAddressSelectionChanged,
-        );
+        return _buildAddressStep();
       case WizardStepKind.locationSite:
         return Column(
           children: [
@@ -641,11 +664,58 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   void _onAddressSelectionChanged(StructuredAddressSelection selection) {
     final normalized = selection.normalized();
     setState(() {
+      _selectedSavedAddressId = null;
       _state.city = normalized.city;
       _state.district = normalized.district;
       _state.neighborhood = normalized.neighborhood;
       _state.fullAddress = normalized.fullAddress;
     });
+  }
+
+  void _onSavedAddressSelected(AddressModel address) {
+    setState(() {
+      _selectedSavedAddressId = address.id;
+      _state.city = address.city;
+      _state.district = address.district;
+      _state.neighborhood = address.neighborhood;
+      _state.fullAddress = address.fullAddress;
+    });
+  }
+
+  /// Adres adımı: varsayılan olarak profildeki kayıtlı adreslerden seçim
+  /// sunar (müşterinin her talepte adresi yeniden yazması saçma — bkz.
+  /// kullanıcı talebi); kayıtlı adres yoksa veya müşteri "Yeni Adres
+  /// Ekle"ye basarsa mevcut manuel [StructuredAddressFields] formuna geçer.
+  Widget _buildAddressStep() {
+    if (!_useManualAddressForm) {
+      return SavedAddressPicker(
+        selectedAddressId: _selectedSavedAddressId,
+        onAddressSelected: _onSavedAddressSelected,
+        onAddNew: (hadSavedAddresses) => setState(() {
+          _useManualAddressForm = true;
+          _hasSavedAddressesToReturnTo = hadSavedAddresses;
+        }),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StructuredAddressFields(
+          initialCity: _state.city,
+          initialDistrict: _state.district,
+          initialNeighborhood: _state.neighborhood,
+          initialFullAddress: _state.fullAddress,
+          onChanged: _onAddressSelectionChanged,
+        ),
+        if (_hasSavedAddressesToReturnTo) ...[
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: () => setState(() => _useManualAddressForm = false),
+            child: const Text('Kayıtlı adreslerimden seç'),
+          ),
+        ],
+      ],
+    );
   }
 
   void _syncControllers() {
@@ -1090,6 +1160,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       final confirmed = await DiscoveryPreCreateConfirm.show(
         context,
         decision: flowDecision,
+        customerDeclinedDiscovery: _state.customerDeclinedDiscovery,
       );
       if (!confirmed || !mounted) return;
     }

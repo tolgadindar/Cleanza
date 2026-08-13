@@ -1,30 +1,42 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/crm/ai_assistance_data.dart';
+import '../../core/guide/customer_category_intent_resolver.dart';
+import '../../core/marketplace/job_status_mapper.dart';
 import '../../core/theme/app_theme.dart';
+import '../../features/auth/controller/auth_provider.dart';
+import '../../features/auth/controller/firestore_provider.dart';
 import '../../features/job_create/job_intake_wizard_screen.dart';
+import '../../models/job_card.dart';
 import '../../services/ai_service.dart';
 import '../../widgets/assistant/cleanza_assistant_actions.dart';
+import '../../widgets/guide/category_picker_sheet.dart';
+import 'customer_ai_assistant_chat_screen.dart';
 import 'customer_price_research_screen.dart';
+import 'customer_support_request_screen.dart';
 
-class CustomerAiAssistantScreen extends StatefulWidget {
+class CustomerAiAssistantScreen extends ConsumerStatefulWidget {
   const CustomerAiAssistantScreen({
     super.key,
     this.testRunId,
     this.embedded = false,
     this.initialAction,
+    this.relatedJobId,
   });
 
   final String? testRunId;
   final bool embedded;
   final CustomerAssistantAction? initialAction;
+  final String? relatedJobId;
 
   @override
-  State<CustomerAiAssistantScreen> createState() =>
+  ConsumerState<CustomerAiAssistantScreen> createState() =>
       _CustomerAiAssistantScreenState();
 }
 
-class _CustomerAiAssistantScreenState extends State<CustomerAiAssistantScreen> {
+class _CustomerAiAssistantScreenState
+    extends ConsumerState<CustomerAiAssistantScreen> {
   final _service = AiService();
   final _input = TextEditingController();
   final _answer = TextEditingController();
@@ -32,6 +44,10 @@ class _CustomerAiAssistantScreenState extends State<CustomerAiAssistantScreen> {
   String? _error;
   CustomerAiDraftResult? _result;
   String? _conversationId;
+  CustomerCategoryIntentResult? _localIntent;
+  String? _confirmedCategoryLabel;
+  List<JobCard>? _activeJobsResult;
+  bool _askedActiveJob = false;
 
   @override
   void initState() {
@@ -39,11 +55,15 @@ class _CustomerAiAssistantScreenState extends State<CustomerAiAssistantScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _applyInitialAction());
   }
 
-  void _applyInitialAction() {
+  Future<void> _applyInitialAction() async {
     final action = widget.initialAction;
     if (action == null) return;
     if (action == CustomerAssistantAction.createRequest) {
-      _openStandardForm();
+      await _openIntakeChat();
+      return;
+    }
+    if (action == CustomerAssistantAction.askActiveJob) {
+      await _loadActiveJobStatus();
       return;
     }
     if (action == CustomerAssistantAction.learnPriceRange) {
@@ -59,6 +79,10 @@ class _CustomerAiAssistantScreenState extends State<CustomerAiAssistantScreen> {
       }
       return;
     }
+    if (action == CustomerAssistantAction.reportIssue) {
+      _openSupportRequest();
+      return;
+    }
     _input.text = action.promptTr;
     setState(() {});
   }
@@ -70,6 +94,95 @@ class _CustomerAiAssistantScreenState extends State<CustomerAiAssistantScreen> {
     super.dispose();
   }
 
+  Future<void> _loadActiveJobStatus() async {
+    setState(() {
+      _loading = true;
+      _askedActiveJob = true;
+      _error = null;
+    });
+    try {
+      final uid = ref.read(currentUserModelProvider).value?.uid;
+      if (uid == null || uid.isEmpty) {
+        setState(() {
+          _loading = false;
+          _activeJobsResult = [];
+        });
+        return;
+      }
+      final jobs = await ref.read(
+        customerJobsProvider(uid).future,
+      );
+      final active = jobs
+          .where((job) => !JobStatusMapper.isTerminal(job.firestoreStatus, job: job))
+          .toList();
+      if (!mounted) return;
+      setState(() {
+        _activeJobsResult = active;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _activeJobsResult = [];
+        _error = 'Aktif iş bilgisi şu anda alınamadı.';
+      });
+    }
+  }
+
+  /// Cleanza Rehber'in kategoriye uygun, tek soru - tek cevap sohbet
+  /// akışı (mevcut JobIntakeState/soru şeması yeniden kullanılır).
+  Future<void> _openIntakeChat({String? categoryLabel}) async {
+    final route = MaterialPageRoute(
+      builder: (_) =>
+          CustomerAiAssistantChatScreen(initialCategoryLabel: categoryLabel),
+    );
+    if (widget.embedded) {
+      Navigator.pop(context);
+      await Navigator.push(context, route);
+      return;
+    }
+    await Navigator.pushReplacement(context, route);
+  }
+
+  Future<void> _openCategoryWizard({
+    String? categoryLabel,
+    String? initialDescription,
+  }) async {
+    var label = categoryLabel;
+    if (label == null || label.trim().isEmpty) {
+      label = await CategoryPickerSheet.show(context);
+    }
+    if (!mounted || label == null || label.trim().isEmpty) return;
+    final route = MaterialPageRoute(
+      builder: (_) => JobIntakeWizardScreen(
+        categoryName: label!,
+        initialDescription: initialDescription,
+      ),
+    );
+    if (widget.embedded) {
+      Navigator.pop(context);
+      await Navigator.push(context, route);
+      return;
+    }
+    await Navigator.pushReplacement(context, route);
+  }
+
+  void _openSupportRequest() {
+    final route = MaterialPageRoute(
+      builder: (_) => CustomerSupportRequestScreen(
+        relatedJobId: widget.relatedJobId,
+        testRunId: widget.testRunId,
+      ),
+    );
+    if (widget.embedded) {
+      Navigator.pop(context);
+      Navigator.push(context, route);
+      return;
+    }
+    Navigator.push(context, route);
+  }
+
   Future<void> _submitDescription() async {
     final text = _input.text.trim();
     if (text.length < 8) {
@@ -78,9 +191,12 @@ class _CustomerAiAssistantScreenState extends State<CustomerAiAssistantScreen> {
       );
       return;
     }
+    final local = CustomerCategoryIntentResolver.classify(text);
     setState(() {
       _loading = true;
       _error = null;
+      _localIntent = local;
+      _confirmedCategoryLabel = null;
     });
     try {
       final draft = await _service.createCustomerDraft(
@@ -145,16 +261,49 @@ class _CustomerAiAssistantScreenState extends State<CustomerAiAssistantScreen> {
     }
   }
 
-  void _openStandardForm() {
+  String? _resolvedCategoryLabel() {
+    if (_confirmedCategoryLabel != null) return _confirmedCategoryLabel;
+    final draftCategory = _result?.draft['category']?.toString().trim();
+    if (draftCategory != null &&
+        draftCategory.isNotEmpty &&
+        draftCategory != 'Belirsiz') {
+      return draftCategory;
+    }
+    return _localIntent?.primary?.intakeLabel;
+  }
+
+  Future<void> _continueWithCategory() async {
+    final intent = _localIntent;
+    final draftCategory = _resolvedCategoryLabel();
+    final description = _input.text.trim();
+    if (intent?.requiresManualPick == true && draftCategory == null) {
+      await _openIntakeChatWithDescription(description);
+      return;
+    }
+    final label = draftCategory ?? intent?.primary?.intakeLabel;
+    if (label == null || label.isEmpty) {
+      await _openIntakeChatWithDescription(description);
+      return;
+    }
+    await _openIntakeChatWithDescription(description, categoryLabel: label);
+  }
+
+  Future<void> _openIntakeChatWithDescription(
+    String description, {
+    String? categoryLabel,
+  }) async {
     final route = MaterialPageRoute(
-      builder: (_) => const JobIntakeWizardScreen(categoryName: 'Temizlik'),
+      builder: (_) => CustomerAiAssistantChatScreen(
+        initialCategoryLabel: categoryLabel,
+        initialDescription: description.isEmpty ? null : description,
+      ),
     );
     if (widget.embedded) {
       Navigator.pop(context);
-      Navigator.push(context, route);
+      await Navigator.push(context, route);
       return;
     }
-    Navigator.pushReplacement(context, route);
+    await Navigator.pushReplacement(context, route);
   }
 
   @override
@@ -167,7 +316,11 @@ class _CustomerAiAssistantScreenState extends State<CustomerAiAssistantScreen> {
         title: const Text('Akıllı Asistan'),
         actions: [
           TextButton(
-            onPressed: _openStandardForm,
+            onPressed: () => _openCategoryWizard(
+              initialDescription: _input.text.trim().isNotEmpty
+                  ? _input.text.trim()
+                  : null,
+            ),
             child: const Text('Standart form'),
           ),
         ],
@@ -177,8 +330,13 @@ class _CustomerAiAssistantScreenState extends State<CustomerAiAssistantScreen> {
   }
 
   Widget _buildContent() {
+    if (_askedActiveJob) return _buildActiveJobStatus();
     final draft = _result?.draft ?? {};
-    final category = draft['category'] as String? ?? '—';
+    final category =
+        _resolvedCategoryLabel() ?? draft['category'] as String? ?? '—';
+    final confidence =
+        _localIntent?.primary?.confidence ??
+        (draft['confidence'] as num?)?.toDouble();
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -205,7 +363,7 @@ class _CustomerAiAssistantScreenState extends State<CustomerAiAssistantScreen> {
             controller: _input,
             maxLines: 4,
             decoration: const InputDecoration(
-              hintText: 'Örn: 3+1 ev temizliği, Bornova',
+              hintText: 'Örn: Musluk akıtıyor, Konak',
               filled: true,
             ),
           ),
@@ -218,10 +376,23 @@ class _CustomerAiAssistantScreenState extends State<CustomerAiAssistantScreen> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('Taslak oluştur'),
+                : const Text('Kategoriyi belirle'),
           ),
         ] else ...[
           _section('Önerilen kategori', category),
+          if (confidence != null)
+            _section(
+              'Güven',
+              confidence >=
+                      CustomerCategoryIntentResolver.lowConfidenceThreshold
+                  ? 'Yüksek'
+                  : 'Düşük — kategori seçmeniz gerekebilir',
+            ),
+          if (_localIntent?.alternates.isNotEmpty == true)
+            _section(
+              'Diğer olasılıklar',
+              _localIntent!.alternates.map((a) => a.intakeLabel).join(', '),
+            ),
           if (_result?.assistantMessage != null)
             _section('Yanıt', _result!.assistantMessage!),
           if (_result?.clarifyingQuestion != null) ...[
@@ -243,15 +414,77 @@ class _CustomerAiAssistantScreenState extends State<CustomerAiAssistantScreen> {
               style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
             ),
           const SizedBox(height: 16),
+          if (_localIntent?.requiresManualPick == true)
+            OutlinedButton(
+              onPressed: () =>
+                  _openCategoryWizard(initialDescription: _input.text.trim()),
+              child: const Text('12 kategoriden seç'),
+            ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: _loading ? null : _continueWithCategory,
+            child: const Text('Kategoriyi onayla ve forma devam et'),
+          ),
+          const SizedBox(height: 8),
           FilledButton(
             onPressed: _loading ? null : _confirmDraft,
             child: const Text('Taslağı onayla ve talep oluştur'),
           ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: _openStandardForm,
-            child: const Text('Standart form ile devam et'),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildActiveJobStatus() {
+    if (_loading) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+    final jobs = _activeJobsResult ?? const [];
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (jobs.isEmpty) ...[
+          const Text(
+            'Şu anda aktif bir iş talebiniz görünmüyor.',
+            style: TextStyle(color: AppTheme.textCream),
           ),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: () => _openIntakeChatWithDescription(''),
+            child: const Text('Yeni Talep Oluştur'),
+          ),
+        ] else ...[
+          Text(
+            jobs.length == 1
+                ? 'Aktif işiniz:'
+                : 'Aktif işleriniz (${jobs.length}):',
+            style: const TextStyle(
+              color: AppTheme.accentMustard,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (final job in jobs)
+            Card(
+              color: AppTheme.surfaceOlive,
+              child: ListTile(
+                title: Text(
+                  job.serviceType?.trim().isNotEmpty == true
+                      ? job.serviceType!
+                      : job.category,
+                  style: const TextStyle(color: AppTheme.textCream),
+                ),
+                subtitle: Text(
+                  JobStatusMapper.turkishLabelForJob(job),
+                  style: const TextStyle(color: AppTheme.secondaryGrey),
+                ),
+              ),
+            ),
         ],
       ],
     );

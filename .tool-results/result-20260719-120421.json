@@ -1,0 +1,40 @@
+﻿{
+    "appShellDetail":  "flutter_shell",
+    "fullPassed":  0,
+    "runtimeAction":  "reused",
+    "startedAt":  "2026-07-19T09:04:18.7985178Z",
+    "command":  "open",
+    "deployment":  "N/A",
+    "completedAt":  "2026-07-19T09:04:21.9872248Z",
+    "runtimeStarted":  true,
+    "skippedItems":  [
+
+                     ],
+    "formatResult":  "N/A",
+    "changedFiles":  [
+
+                     ],
+    "analyzeResult":  "N/A",
+    "functionsBuild":  "N/A",
+    "cursorPreviewDetail":  "cursor --open-url (vscode://vscode.simple-browser/show?url=http%3A%2F%2Flocalhost%3A5000)",
+    "runtimeLog":  "C:\\Cleanza\\cleanza_phase2_clean\\.tool-results\\runtime\\cleanza-web.log",
+    "manualAcceptanceRoute":  "http://localhost:5000",
+    "cursorPreview":  "OPENED",
+    "overallStatus":  "PASS",
+    "flutterProcessId":  2004,
+    "port":  5000,
+    "browserOpened":  false,
+    "httpCheck":  200,
+    "rulesTests":  "N/A",
+    "fullTestsRun":  false,
+    "openedInsideCursor":  true,
+    "focusedFailed":  0,
+    "fullFailed":  0,
+    "failures":  [
+
+                 ],
+    "externalBrowserOpened":  false,
+    "focusedTestsRun":  false,
+    "focusedPassed":  0,
+    "processId":  22156
+}

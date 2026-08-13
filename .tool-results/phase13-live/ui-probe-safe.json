@@ -1,0 +1,29 @@
+{
+  "capturedAt": "2026-07-22T20:31:27.062Z",
+  "port": "64579",
+  "url": "http://localhost:5000/#/crm/dashboard",
+  "adminVisible": true,
+  "steps": {
+    "customerSearch": "Müşteriler\ntolgaadindaar3535@gmail.com\nGlobal arama\nAdmin\nÇıkış\nMüşteri araması yapın.",
+    "providerMapNav": {
+      "ok": true,
+      "labels": [
+        "Müşteriler\ntolgaadindaar3535@gmail.com\nGlobal arama\nAdmin\nÇıkış\nMüşteri araması yapın.",
+        "Müşteriler\ntolgaadindaar3535@gmail.com\nGlobal arama\nAdmin\nÇıkış\nMüşteri araması yapın.",
+        "Müşteriler\ntolgaadindaar3535@gmail.com\nGlobal arama\nAdmin\nÇıkış\nMüşteri araması yapın.",
+        "Müşteriler\ntolgaadindaar3535@gmail.com\nGlobal arama\nAdmin\nÇıkış\nMüşteri araması yapın.",
+        "Müşteriler",
+        "tolgaadindaar3535@gmail.com",
+        "Global arama",
+        "Admin",
+        "Çıkış",
+        "Müşteri araması yapın."
+      ],
+      "clicked": ""
+    },
+    "providerMapHeader": "Müşteriler\ntolgaadindaar3535@gmail.com\nGlobal arama\nAdmin\nÇıkış\nMüşteri araması yapın.",
+    "testRunFillError": "locator.fill: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('textbox', { name: /Sandbox testRunId/i })\n",
+    "providerMapLoad": "Müşteriler\ntolgaadindaar3535@gmail.com\nGlobal arama\nAdmin\nÇıkış\nMüşteri araması yapın.",
+    "locationDenial": "Müşteriler\ntolgaadindaar3535@gmail.com\nGlobal arama\nAdmin\nÇıkış\nMüşteri araması yapın."
+  }
+}

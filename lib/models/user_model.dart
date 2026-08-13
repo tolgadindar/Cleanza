@@ -1,4 +1,5 @@
 import 'address_model.dart';
+import '../core/firestore/firestore_timestamp.dart';
 import '../core/roles/cleanza_roles.dart';
 import '../core/roles/role_resolution_service.dart';
 import '../core/users/public_display_name.dart';
@@ -122,6 +123,12 @@ class UserModel {
   final bool? isTestAccount;
   final bool? isSuperTestAccount;
   final bool? isTestData;
+  /// The account's own seeded sandbox run id (e.g. TEST_ACTORS.md accounts).
+  /// Distinct from [activeSuperTestRunId], which is for a live/dual account
+  /// temporarily running a Super Test persona — plain sandbox actors never
+  /// set that field, so callables that gate on environment isolation need
+  /// this one to resolve their own testRunId.
+  final String? testRunId;
   final String? activeTestPersona;
   final String? activeWorkspace;
   final String? activeSuperTestRunId;
@@ -250,6 +257,7 @@ class UserModel {
     this.isTestAccount,
     this.isSuperTestAccount,
     this.isTestData,
+    this.testRunId,
     this.activeTestPersona,
     this.activeWorkspace,
     this.activeSuperTestRunId,
@@ -768,7 +776,7 @@ class UserModel {
       email: map['email'] ?? '',
       phoneNumber: map['phoneNumber'],
       phoneVerified: parseBool(map['phoneVerified']),
-      phoneVerifiedAt: map['phoneVerifiedAt']?.toDate(),
+      phoneVerifiedAt: firestoreTimestampToDate(map['phoneVerifiedAt']),
       phoneVerificationRequired: parseBool(map['phoneVerificationRequired']),
       displayName: map['displayName'],
       firstName: map['firstName'] as String?,
@@ -786,8 +794,8 @@ class UserModel {
           parseBool(map['isProvider']) ??
           roles?.contains('provider') ??
           userType == 'provider',
-      createdAt: map['createdAt']?.toDate() ?? DateTime.now(),
-      updatedAt: map['updatedAt']?.toDate(),
+      createdAt: firestoreTimestampToDateOrNow(map['createdAt']),
+      updatedAt: firestoreTimestampToDate(map['updatedAt']),
       profession: map['profession'],
       bio: map['bio'],
       rating: map['rating']?.toDouble(),
@@ -900,6 +908,7 @@ class UserModel {
       isTestAccount: parseBool(map['isTestAccount']),
       isSuperTestAccount: parseBool(map['isSuperTestAccount']),
       isTestData: parseBool(map['isTestData']),
+      testRunId: map['testRunId'] as String?,
       activeTestPersona: map['activeTestPersona'] as String?,
       activeWorkspace: map['activeWorkspace'] as String?,
       activeSuperTestRunId: map['activeSuperTestRunId'] as String?,
@@ -908,8 +917,12 @@ class UserModel {
           (map['activeTestTeamId'] ?? map['activeSuperTestTeamId']) as String?,
       profilePhotoUrl: map['profilePhotoUrl'] as String?,
       operatorSummary: map['operatorSummary'] as String?,
-      discoveryOperatorApprovedAt: map['discoveryOperatorApprovedAt']?.toDate(),
-      discoveryOperatorStartedAt: map['discoveryOperatorStartedAt']?.toDate(),
+      discoveryOperatorApprovedAt: firestoreTimestampToDate(
+        map['discoveryOperatorApprovedAt'],
+      ),
+      discoveryOperatorStartedAt: firestoreTimestampToDate(
+        map['discoveryOperatorStartedAt'],
+      ),
       completedDiscoveryCount: map['completedDiscoveryCount']?.toInt(),
       averageDiscoveryRating: map['averageDiscoveryRating']?.toDouble(),
       trainingCompleted: parseBool(map['trainingCompleted']),
@@ -1035,6 +1048,7 @@ class UserModel {
       if (isTestAccount != null) 'isTestAccount': isTestAccount,
       if (isSuperTestAccount != null) 'isSuperTestAccount': isSuperTestAccount,
       if (isTestData != null) 'isTestData': isTestData,
+      if (testRunId != null) 'testRunId': testRunId,
       if (activeTestPersona != null) 'activeTestPersona': activeTestPersona,
       if (activeWorkspace != null) 'activeWorkspace': activeWorkspace,
       if (activeTestTeamId != null) 'activeTestTeamId': activeTestTeamId,
@@ -1154,6 +1168,7 @@ class UserModel {
     bool? isTestAccount,
     bool? isSuperTestAccount,
     bool? isTestData,
+    String? testRunId,
     String? activeTestPersona,
     String? activeWorkspace,
     String? activeSuperTestRunId,
@@ -1283,6 +1298,7 @@ class UserModel {
       isTestAccount: isTestAccount ?? this.isTestAccount,
       isSuperTestAccount: isSuperTestAccount ?? this.isSuperTestAccount,
       isTestData: isTestData ?? this.isTestData,
+      testRunId: testRunId ?? this.testRunId,
       activeTestPersona: activeTestPersona ?? this.activeTestPersona,
       activeWorkspace: activeWorkspace ?? this.activeWorkspace,
       activeSuperTestRunId: activeSuperTestRunId ?? this.activeSuperTestRunId,

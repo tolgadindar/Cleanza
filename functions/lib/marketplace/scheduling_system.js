@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getCustomerAppointment = exports.resolveScheduleConflict = exports.getAdminScheduleOverview = exports.activateBackupProvider = exports.getBackupProviderCandidates = exports.getProviderCapacity = exports.rescheduleJob = exports.assignScheduledProvider = exports.getJobSchedulingOptions = exports.updateProviderAvailability = exports.getProviderCalendar = void 0;
+exports.getCustomerAppointment = exports.resolveScheduleConflict = exports.getAdminScheduleOverview = exports.disputeProviderNoShowReport = exports.reportProviderNoShow = exports.activateBackupProvider = exports.getBackupProviderCandidates = exports.getProviderCapacity = exports.rescheduleJob = exports.assignScheduledProvider = exports.getJobSchedulingOptions = exports.updateProviderAvailability = exports.getProviderCalendar = void 0;
 exports.intervalsOverlap = intervalsOverlap;
 exports.parseHmToMinutes = parseHmToMinutes;
 exports.isWorkingDay = isWorkingDay;
@@ -61,6 +61,8 @@ exports.assignScheduledProviderHandler = assignScheduledProviderHandler;
 exports.getProviderCapacityHandler = getProviderCapacityHandler;
 exports.getBackupProviderCandidatesHandler = getBackupProviderCandidatesHandler;
 exports.activateBackupProviderHandler = activateBackupProviderHandler;
+exports.reportProviderNoShowHandler = reportProviderNoShowHandler;
+exports.disputeProviderNoShowReportHandler = disputeProviderNoShowReportHandler;
 exports.rescheduleJobHandler = rescheduleJobHandler;
 exports.getAdminScheduleOverviewHandler = getAdminScheduleOverviewHandler;
 exports.resolveScheduleConflictHandler = resolveScheduleConflictHandler;
@@ -881,27 +883,17 @@ async function getBackupProviderCandidatesHandler(request) {
         })),
     };
 }
-async function activateBackupProviderHandler(request) {
-    const ctx = await (0, staff_permissions_1.loadStaffContext)(request);
-    (0, staff_permissions_1.assertStaffPermission)(ctx, 'jobs.assign');
-    const jobId = text(request.data?.jobId);
-    const slot = text(request.data?.slot);
-    if (!jobId)
-        throw new https_1.HttpsError('invalid-argument', 'İş kimliği gerekli.');
-    const scheduleRef = db().collection('job_scheduling').doc(jobId);
-    const scheduleSnap = await scheduleRef.get();
-    if (!scheduleSnap.exists)
-        throw new https_1.HttpsError('not-found', 'Planlama kaydı bulunamadı.');
-    const schedule = scheduleSnap.data();
-    const environment = requestEnvironment(request, ctx.environment);
-    const testRunId = text(request.data?.testRunId) || text(schedule.testRunId);
-    assertSchedulingIsolation(schedule, environment, testRunId);
-    const jobSnap = await db().collection('jobs').doc(jobId).get();
-    const job = jobSnap.data();
+/**
+ * Shared backup-activation core, used by both the staff-only
+ * activateBackupProviderHandler and the customer-facing no-show self-service
+ * path (reportProviderNoShowHandler) — one workflow, two authorized entry
+ * points, per Law 19 (no second parallel implementation).
+ */
+async function activateBackupProviderCore(params) {
+    const { jobId, job, schedule, scheduleRef, environment, testRunId, targetSlot, actorId, actorRole } = params;
     if (['started', 'completed'].includes(text(job.status))) {
         throw new https_1.HttpsError('failed-precondition', 'Başlamış veya tamamlanmış işte yedek devreye alınamaz.');
     }
-    const targetSlot = slot || (text(schedule.activeSlot) === 'primary' ? 'backup_1' : 'backup_2');
     const providerId = targetSlot === 'backup_2'
         ? text(schedule.backupProviderId2)
         : text(schedule.backupProviderId1);
@@ -913,8 +905,8 @@ async function activateBackupProviderHandler(request) {
         environment,
         testRunId,
         excludeJobId: jobId,
-        actorId: ctx.staffId,
-        actorRole: ctx.roleTemplate,
+        actorId,
+        actorRole,
         action: 'backup_activation_denied',
     });
     const corr = correlationId();
@@ -934,8 +926,8 @@ async function activateBackupProviderHandler(request) {
     }, { merge: true });
     await writeScheduleAudit({
         action: 'backup_provider_activated',
-        actorId: ctx.staffId,
-        actorRole: ctx.roleTemplate,
+        actorId,
+        actorRole,
         jobId,
         providerId,
         slot: targetSlot,
@@ -944,6 +936,157 @@ async function activateBackupProviderHandler(request) {
         testRunId,
     });
     return { ok: true, jobId, providerId, slot: targetSlot };
+}
+async function activateBackupProviderHandler(request) {
+    const ctx = await (0, staff_permissions_1.loadStaffContext)(request);
+    (0, staff_permissions_1.assertStaffPermission)(ctx, 'jobs.assign');
+    const jobId = text(request.data?.jobId);
+    const slot = text(request.data?.slot);
+    if (!jobId)
+        throw new https_1.HttpsError('invalid-argument', 'İş kimliği gerekli.');
+    const scheduleRef = db().collection('job_scheduling').doc(jobId);
+    const scheduleSnap = await scheduleRef.get();
+    if (!scheduleSnap.exists)
+        throw new https_1.HttpsError('not-found', 'Planlama kaydı bulunamadı.');
+    const schedule = scheduleSnap.data();
+    const environment = requestEnvironment(request, ctx.environment);
+    const testRunId = text(request.data?.testRunId) || text(schedule.testRunId);
+    assertSchedulingIsolation(schedule, environment, testRunId);
+    const jobSnap = await db().collection('jobs').doc(jobId).get();
+    const job = jobSnap.data();
+    const targetSlot = slot || (text(schedule.activeSlot) === 'primary' ? 'backup_1' : 'backup_2');
+    return activateBackupProviderCore({
+        jobId,
+        job,
+        schedule,
+        scheduleRef,
+        environment,
+        testRunId,
+        targetSlot,
+        actorId: ctx.staffId,
+        actorRole: ctx.roleTemplate,
+    });
+}
+/**
+ * P1: customer self-service for "usta gelmedi" (provider no-show) — until now
+ * only staff could see backup candidates (getBackupProviderCandidatesHandler)
+ * or activate one (activateBackupProviderHandler); a customer whose provider
+ * never arrives had no option but to contact support. Reuses the same
+ * candidate ranking + activation core; the refund/cancel escape hatch already
+ * exists via cancelCustomerJob's review-request path (provider_on_the_way is
+ * already in CUSTOMER_CANCEL_REVIEW).
+ */
+const NO_SHOW_ELIGIBLE_STATUSES = new Set(['provider_on_the_way', 'provider_arrived']);
+async function reportProviderNoShowHandler(request) {
+    const uid = text(request.auth?.uid);
+    if (!uid)
+        throw new https_1.HttpsError('unauthenticated', 'Giriş gerekli.');
+    const jobId = text(request.data?.jobId);
+    const activateSlot = text(request.data?.activateSlot);
+    if (!jobId)
+        throw new https_1.HttpsError('invalid-argument', 'İş kimliği gerekli.');
+    const jobRef = db().collection('jobs').doc(jobId);
+    const jobSnap = await jobRef.get();
+    if (!jobSnap.exists)
+        throw new https_1.HttpsError('not-found', 'İş bulunamadı.');
+    const job = { id: jobSnap.id, ...jobSnap.data() };
+    if (text(job.customerId) !== uid) {
+        throw new https_1.HttpsError('permission-denied', 'Bu işlem için yetkiniz yok.');
+    }
+    if (!NO_SHOW_ELIGIBLE_STATUSES.has(text(job.status))) {
+        throw new https_1.HttpsError('failed-precondition', 'Usta gelmedi bildirimi bu aşamada yapılamaz.');
+    }
+    const environment = requestEnvironment(request);
+    const testRunId = text(request.data?.testRunId) || text(job.testRunId);
+    assertSchedulingIsolation(job, environment, testRunId);
+    // P1: the report itself must be a queryable, provider-visible record — a
+    // no-show report used to be entirely one-sided (the provider never learned
+    // it happened and had no way to contest it). Logged once per report call,
+    // regardless of whether the customer goes on to activate a backup or not.
+    const reportedProviderId = text(job.acceptedProviderId || job.providerId);
+    if (reportedProviderId) {
+        const reportRef = db().collection('providerNoShowReports').doc();
+        await reportRef.set({
+            reportId: reportRef.id,
+            jobId,
+            customerId: uid,
+            providerId: reportedProviderId,
+            status: 'reported',
+            jobStatusAtReport: text(job.status),
+            isTestData: job.isTestData === true,
+            testRunId: testRunId || null,
+            createdAt: firestore_1.FieldValue.serverTimestamp(),
+        });
+    }
+    if (!activateSlot) {
+        // Step 1: just list candidates so the client can offer a choice.
+        const candidates = await getBackupProviderCandidatesInternal(job, environment, testRunId);
+        return {
+            ok: true,
+            jobId,
+            candidates: candidates.slice(0, 3).map((c) => ({
+                id: c.id,
+                backupRank: c.backupRank,
+                displayLabel: c.displayLabel,
+                capacityRemaining: c.capacityRemaining,
+                rating: c.rating,
+                providerTier: c.providerTier,
+            })),
+        };
+    }
+    // Step 2: customer chose a backup slot — activate it.
+    const scheduleRef = db().collection('job_scheduling').doc(jobId);
+    const scheduleSnap = await scheduleRef.get();
+    if (!scheduleSnap.exists)
+        throw new https_1.HttpsError('not-found', 'Planlama kaydı bulunamadı.');
+    const schedule = scheduleSnap.data();
+    return activateBackupProviderCore({
+        jobId,
+        job,
+        schedule,
+        scheduleRef,
+        environment,
+        testRunId,
+        targetSlot: activateSlot,
+        actorId: uid,
+        actorRole: 'customer_no_show_report',
+    });
+}
+/**
+ * P1: gives the reported provider a way to contest a no-show report against
+ * them — previously this was entirely one-sided (see reportProviderNoShowHandler).
+ * Does not overturn anything automatically; writes a statement onto the
+ * report record for CRM/staff review, matching the queryable-record pattern
+ * already used for cancellation events (customer_job_cancellation.ts).
+ */
+async function disputeProviderNoShowReportHandler(request) {
+    const uid = text(request.auth?.uid);
+    if (!uid)
+        throw new https_1.HttpsError('unauthenticated', 'Giriş gerekli.');
+    const reportId = text(request.data?.reportId);
+    const statement = text(request.data?.statement);
+    if (!reportId)
+        throw new https_1.HttpsError('invalid-argument', 'Rapor kimliği gerekli.');
+    if (statement.length < 10) {
+        throw new https_1.HttpsError('invalid-argument', 'Açıklama en az 10 karakter olmalı.');
+    }
+    const reportRef = db().collection('providerNoShowReports').doc(reportId);
+    const snap = await reportRef.get();
+    if (!snap.exists)
+        throw new https_1.HttpsError('not-found', 'Rapor bulunamadı.');
+    const report = snap.data();
+    if (text(report.providerId) !== uid) {
+        throw new https_1.HttpsError('permission-denied', 'Bu rapora itiraz edemezsiniz.');
+    }
+    if (text(report.status) !== 'reported') {
+        throw new https_1.HttpsError('failed-precondition', 'Bu rapor zaten yanıtlanmış.');
+    }
+    await reportRef.update({
+        status: 'disputed',
+        providerStatement: statement,
+        disputedAt: firestore_1.FieldValue.serverTimestamp(),
+    });
+    return { ok: true, reportId };
 }
 async function rescheduleJobHandler(request) {
     const uid = text(request.auth?.uid);
@@ -1141,6 +1284,8 @@ exports.rescheduleJob = (0, https_1.onCall)(rescheduleJobHandler);
 exports.getProviderCapacity = (0, https_1.onCall)(getProviderCapacityHandler);
 exports.getBackupProviderCandidates = (0, https_1.onCall)(getBackupProviderCandidatesHandler);
 exports.activateBackupProvider = (0, https_1.onCall)(activateBackupProviderHandler);
+exports.reportProviderNoShow = (0, https_1.onCall)(reportProviderNoShowHandler);
+exports.disputeProviderNoShowReport = (0, https_1.onCall)(disputeProviderNoShowReportHandler);
 exports.getAdminScheduleOverview = (0, https_1.onCall)(getAdminScheduleOverviewHandler);
 exports.resolveScheduleConflict = (0, https_1.onCall)(resolveScheduleConflictHandler);
 exports.getCustomerAppointment = (0, https_1.onCall)(getCustomerAppointmentHandler);

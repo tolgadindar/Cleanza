@@ -17,6 +17,7 @@ class ContractReviewScreen extends StatefulWidget {
     required this.documentHash,
     this.requireEarlyPerformance = false,
     this.isTestData = false,
+    this.isDocumentApproved = false,
     this.onAccepted,
     this.onRejected,
   });
@@ -28,6 +29,11 @@ class ContractReviewScreen extends StatefulWidget {
   final String documentHash;
   final bool requireEarlyPerformance;
   final bool isTestData;
+  // Whether this document's LegalReviewStatus is approvedForProduction —
+  // independent of whether the current actor is a sandbox test account. A
+  // test account accepting an already-approved document must not see a
+  // "draft, not for real use" warning.
+  final bool isDocumentApproved;
   final VoidCallback? onAccepted;
   final VoidCallback? onRejected;
 
@@ -115,27 +121,29 @@ class _ContractReviewScreenState extends State<ContractReviewScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (widget.isTestData) ...[
+                if (!widget.isDocumentApproved) ...[
+                  if (widget.isTestData) ...[
+                    Text(
+                      'TEST TASLAĞI\n'
+                      'HUKUKÇU ONAYI BEKLENİYOR\n'
+                      'GERÇEK İŞLEMLERDE KULLANILAMAZ',
+                      style: TextStyle(
+                        color: Colors.orange.shade100,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   Text(
-                    'TEST TASLAĞI\n'
-                    'HUKUKÇU ONAYI BEKLENİYOR\n'
-                    'GERÇEK İŞLEMLERDE KULLANILAMAZ',
+                    LegalTemplateCatalog.attorneyReviewBanner,
                     style: TextStyle(
-                      color: Colors.orange.shade100,
-                      fontWeight: FontWeight.w800,
+                      color: AppTheme.textCream.withValues(alpha: 0.9),
                       fontSize: 12,
-                      height: 1.35,
                     ),
                   ),
-                  const SizedBox(height: 8),
                 ],
-                Text(
-                  LegalTemplateCatalog.attorneyReviewBanner,
-                  style: TextStyle(
-                    color: AppTheme.textCream.withValues(alpha: 0.9),
-                    fontSize: 12,
-                  ),
-                ),
               ],
             ),
           ),

@@ -36,9 +36,12 @@ void main() {
         JobStatusValue.offerAccepted,
       ]) {
         final job = _job(status: status);
-        expect(JobActionPolicy.canCustomerCancel(job), isTrue);
         expect(
-          JobActionPolicy.visibleActions(job),
+          JobActionPolicy.canCustomerCancel(job, actorUid: job.customerId),
+          isTrue,
+        );
+        expect(
+          JobActionPolicy.visibleActions(job, actorUid: job.customerId),
           contains(JobCustomerAction.cancelRequest),
         );
       }
@@ -50,17 +53,29 @@ void main() {
         urgency: JobUrgency.hemen,
       );
       expect(JobKind.isEmergency(job), isTrue);
-      expect(JobActionPolicy.canCustomerCancel(job), isTrue);
+      expect(
+        JobActionPolicy.canCustomerCancel(job, actorUid: job.customerId),
+        isTrue,
+      );
     });
 
     test(
       'provider on the way cannot be cancelled directly; shows cancel review',
       () {
         final job = _job(status: JobStatusValue.providerOnTheWay);
-        expect(JobActionPolicy.canCustomerCancel(job), isFalse);
-        expect(JobActionPolicy.shouldShowLateStagePolicyBanner(job), isTrue);
         expect(
-          JobActionPolicy.visibleActions(job),
+          JobActionPolicy.canCustomerCancel(job, actorUid: job.customerId),
+          isFalse,
+        );
+        expect(
+          JobActionPolicy.shouldShowLateStagePolicyBanner(
+            job,
+            actorUid: job.customerId,
+          ),
+          isTrue,
+        );
+        expect(
+          JobActionPolicy.visibleActions(job, actorUid: job.customerId),
           contains(JobCustomerAction.requestCancelReview),
         );
       },

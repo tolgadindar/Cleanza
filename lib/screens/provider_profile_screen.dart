@@ -11,6 +11,7 @@ import 'profile_screen.dart'; // Ortak sayfalar (Address, Privacy vs.)
 import 'notification_settings_screen.dart';
 import 'provider_reviews_screen.dart'; // Yorum Sayfası
 import 'tax_settings_screen.dart'; // YENİ: Vergi Ayarları Ekranı
+import 'referral_invite_screen.dart';
 import 'provider_service_areas_screen.dart'; // Hizmet Alanlarım
 import 'provider_work_areas_screen.dart'; // Çalışma Bölgeleri
 import 'provider_portfolio_screen.dart'; // Portfolyo Yönetimi
@@ -36,7 +37,7 @@ class ProviderProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     const Color kNavyBlue = AppTheme.textCream;
     const Color kRed = Color(0xFFEF4444);
-    const footerColor = Color(0xFF6B705C);
+    const footerColor = Color(0xFF3D4F3C);
     final Uri footerUri = Uri.parse("https://cleanza.com.tr/");
 
     final currentUserAsync = ref.watch(currentUserModelProvider);
@@ -464,6 +465,14 @@ class ProviderProfileScreen extends ConsumerWidget {
               subtitle: "IBAN, Vergi Levhası",
               color: AppTheme.textCream,
               destination: const TaxSettingsScreen(), // Yeni sayfaya gider
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.card_giftcard_outlined,
+              title: "Arkadaşını Davet Et",
+              subtitle: "Referans kodunu paylaş",
+              color: AppTheme.textCream,
+              destination: const ReferralInviteScreen(),
             ),
 
             // -------------------------------------------------

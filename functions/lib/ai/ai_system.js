@@ -155,9 +155,19 @@ async function continueCustomerAiDraftHandler(request) {
         throw new https_1.HttpsError('invalid-argument', 'Taslak ve yanıt gerekli.');
     const row = await loadDraft(conversationId, uid);
     const draft = { ...row.draft };
-    if (!(0, ai_core_1.text)(draft.serviceDistrict) && answer.length >= 2) {
+    const missing = (draft.missingFields ?? []);
+    if (!(0, ai_core_1.text)(draft.serviceDistrict) && answer.length >= 2 && missing.includes('serviceDistrict')) {
         draft.serviceDistrict = answer;
-        draft.missingFields = (draft.missingFields ?? []).filter((f) => f !== 'serviceDistrict');
+        draft.missingFields = missing.filter((f) => f !== 'serviceDistrict');
+    }
+    else if (missing.includes('category') || !(0, ai_core_1.text)(draft.category) || (0, ai_core_1.text)(draft.category) === 'Belirsiz') {
+        const classified = (0, ai_core_1.classifyCustomerIntent)(answer);
+        if (classified.category) {
+            draft.category = classified.category;
+            draft.subcategory = classified.subcategory;
+            draft.confidence = classified.confidence;
+            draft.missingFields = (draft.missingFields ?? []).filter((f) => f !== 'category');
+        }
     }
     const corr = correlationId();
     await db().collection('ai_conversations').doc(conversationId).set({

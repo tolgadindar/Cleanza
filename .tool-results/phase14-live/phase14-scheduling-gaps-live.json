@@ -1,0 +1,18 @@
+﻿{
+  "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+  "LIVE_ACCEPTANCE": false,
+  "checks": {
+    "workingHoursDenial": true,
+    "scheduleBlockDenial": true,
+    "scheduleBlockCleared": true,
+    "travelGapDenial": true,
+    "travelGapSuccess": true,
+    "dailyCapacityDenial": true
+  },
+  "failures": [
+    "activate_backup2: page.evaluate: Error: Ustan─▒n bu saat i├ğin izin veya kapal─▒ zaman kayd─▒ bulunuyor.\n    at eval (eval at evaluate (:234:30), <anonymous>:42:21)\n    at async <anonymous>:260:30"
+  ],
+  "PRODUCTION_BUSINESS_DATA_AFFECTED": false,
+  "IYZIYO_CALLED": false,
+  "pass": false
+}

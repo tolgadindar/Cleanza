@@ -1,0 +1,354 @@
+{
+  "brandAssetAudit": [
+    {
+      "file": "web-landing/public/cleanza-logo.svg",
+      "surface": "landing header",
+      "status": "GENERATED PLACEHOLDER",
+      "replaceWith": "Approved Cleanza horizontal/lockup SVG"
+    },
+    {
+      "file": "web-landing/public/favicon.png",
+      "surface": "landing favicon",
+      "status": "TEMPORARY ASSET",
+      "replaceWith": "Approved favicon set from brand kit"
+    },
+    {
+      "file": "web-landing/public/og-image.png",
+      "surface": "landing OG",
+      "status": "TEMPORARY ASSET",
+      "replaceWith": "Approved 1200x630 OG image"
+    },
+    {
+      "file": "web-landing/public/icon-192.png",
+      "surface": "landing PWA",
+      "status": "TEMPORARY ASSET",
+      "replaceWith": "Approved icon-192"
+    },
+    {
+      "file": "web-landing/public/apple-touch-icon.png",
+      "surface": "landing apple-touch",
+      "status": "TEMPORARY ASSET",
+      "replaceWith": "Approved apple-touch-icon"
+    },
+    {
+      "file": "build/web/favicon.png",
+      "surface": "Flutter favicon",
+      "status": "TEMPORARY ASSET",
+      "replaceWith": "Approved favicon.png"
+    },
+    {
+      "file": "build/web/icons/Icon-192.png",
+      "surface": "Flutter manifest",
+      "status": "TEMPORARY ASSET",
+      "replaceWith": "Approved Icon-192/512 + maskable variants"
+    },
+    {
+      "file": "assets/images/logo.png",
+      "surface": "Flutter in-app logo",
+      "status": "APPROVED ORIGINAL ASSET",
+      "replaceWith": "Verify against final brand lockup"
+    },
+    {
+      "file": "assets/images/uygulama_ıcon.png",
+      "surface": "Flutter launcher / adaptive icon source",
+      "status": "APPROVED ORIGINAL ASSET",
+      "replaceWith": "Verify against final app icon master"
+    },
+    {
+      "file": "assets/images/Welcoming Emblem Logo for Cleanza.png",
+      "surface": "Flutter marketing/onboarding",
+      "status": "APPROVED ORIGINAL ASSET",
+      "replaceWith": "Optional: unify with single brand emblem"
+    }
+  ],
+  "landingRouteStatus": [
+    {
+      "route": "/",
+      "status": 200,
+      "ok": true,
+      "len": 56161
+    },
+    {
+      "route": "/hizmetler",
+      "status": 200,
+      "ok": true,
+      "len": 36050
+    },
+    {
+      "route": "/ustalar-icin",
+      "status": 200,
+      "ok": true,
+      "len": 31591
+    },
+    {
+      "route": "/nasil-calisir",
+      "status": 200,
+      "ok": true,
+      "len": 29383
+    },
+    {
+      "route": "/fiyat-arastir",
+      "status": 200,
+      "ok": true,
+      "len": 27382
+    },
+    {
+      "route": "/guvenlik",
+      "status": 200,
+      "ok": true,
+      "len": 29635
+    },
+    {
+      "route": "/garanti-ve-uyusmazlik",
+      "status": 200,
+      "ok": true,
+      "len": 28979
+    },
+    {
+      "route": "/hizmet-bolgeleri",
+      "status": 200,
+      "ok": true,
+      "len": 28538
+    },
+    {
+      "route": "/sss",
+      "status": 200,
+      "ok": true,
+      "len": 33951
+    },
+    {
+      "route": "/iletisim",
+      "status": 200,
+      "ok": true,
+      "len": 28907
+    },
+    {
+      "route": "/hakkimizda",
+      "status": 200,
+      "ok": true,
+      "len": 28064
+    },
+    {
+      "route": "/gizlilik",
+      "status": 200,
+      "ok": true,
+      "len": 30210
+    },
+    {
+      "route": "/mesafeli-satis",
+      "status": 200,
+      "ok": true,
+      "len": 29066
+    },
+    {
+      "route": "/teslimat-iade",
+      "status": 200,
+      "ok": true,
+      "len": 28874
+    },
+    {
+      "route": "/robots.txt",
+      "status": 200,
+      "ok": true,
+      "len": 97
+    },
+    {
+      "route": "/sitemap.xml",
+      "status": 200,
+      "ok": true,
+      "len": 2354
+    }
+  ],
+  "landingRoutesOk": true,
+  "flutterCoreOk": true,
+  "whiteScreenStability": "PASS",
+  "performanceBaseline": {
+    "mainDartJsBytes": 6838870,
+    "flutterBootstrapBytes": 9974,
+    "indexHtmlBytes": 2466,
+    "canvaskitBytes": 29831404,
+    "largestFlutterImages": [
+      {
+        "file": "logo.png",
+        "bytes": 791169
+      },
+      {
+        "file": "uygulama_%C4%B1con.png",
+        "bytes": 455980
+      },
+      {
+        "file": "onboarding2.png",
+        "bytes": 201764
+      },
+      {
+        "file": "onboarding3.png",
+        "bytes": 197141
+      },
+      {
+        "file": "onboarding1.png",
+        "bytes": 196413
+      }
+    ]
+  },
+  "placeholders": [
+    {
+      "label": "LEGAL_ENTITY",
+      "count": 1,
+      "classification": "production blocker"
+    },
+    {
+      "label": "RECAPTCHA_CONFIG_KEY",
+      "count": 6,
+      "classification": "console setup blocker"
+    },
+    {
+      "label": "LOCALHOST_IN_METADATA",
+      "count": 1,
+      "classification": "acceptable development-only"
+    },
+    {
+      "label": "LEGACY_STACK",
+      "count": 3,
+      "classification": "production blocker"
+    },
+    {
+      "label": "DEV_TODO",
+      "count": 6,
+      "classification": "non-user-visible technical identifier"
+    }
+  ],
+  "domainReview": {
+    "landing": "cleanza.com.tr / www.cleanza.com.tr → hosting:landing (firebase.json)",
+    "app": "app.cleanza.com.tr → hosting:app → build/web",
+    "admin": "admin.cleanza.com.tr → hosting:admin → build/web + #/crm/dashboard bootstrap",
+    "providerCta": "https://app.cleanza.com.tr/#/login (role selection in app)",
+    "priceCta": "https://app.cleanza.com.tr/#/customer-home (no dedicated price-research deep link)",
+    "legacyStacks": "web-app / web-admin not in firebase.json hosting"
+  },
+  "deepLinkGaps": [
+    "No public route /fiyat-arastir deep link in Flutter — price research entered from customer home / Cleanza Rehber",
+    "Provider onboarding deep link is /#/login then role flow — no /#/provider-interview public guarantee without auth"
+  ],
+  "responsiveReview": [
+    {
+      "viewport": 360,
+      "route": "/",
+      "status": 200,
+      "hasMain": true,
+      "hasSkip": true,
+      "overflowRisk": false
+    },
+    {
+      "viewport": 360,
+      "route": "/hizmetler",
+      "status": 200,
+      "hasMain": true,
+      "hasSkip": true,
+      "overflowRisk": false
+    },
+    {
+      "viewport": 360,
+      "route": "/iletisim",
+      "status": 200,
+      "hasMain": true,
+      "hasSkip": true,
+      "overflowRisk": false
+    },
+    {
+      "viewport": 390,
+      "route": "/",
+      "status": 200,
+      "hasMain": true,
+      "hasSkip": true,
+      "overflowRisk": false
+    },
+    {
+      "viewport": 390,
+      "route": "/hizmetler",
+      "status": 200,
+      "hasMain": true,
+      "hasSkip": true,
+      "overflowRisk": false
+    },
+    {
+      "viewport": 390,
+      "route": "/iletisim",
+      "status": 200,
+      "hasMain": true,
+      "hasSkip": true,
+      "overflowRisk": false
+    },
+    {
+      "viewport": 768,
+      "route": "/",
+      "status": 200,
+      "hasMain": true,
+      "hasSkip": true,
+      "overflowRisk": false
+    },
+    {
+      "viewport": 768,
+      "route": "/hizmetler",
+      "status": 200,
+      "hasMain": true,
+      "hasSkip": true,
+      "overflowRisk": false
+    },
+    {
+      "viewport": 768,
+      "route": "/iletisim",
+      "status": 200,
+      "hasMain": true,
+      "hasSkip": true,
+      "overflowRisk": false
+    },
+    {
+      "viewport": 1024,
+      "route": "/",
+      "status": 200,
+      "hasMain": true,
+      "hasSkip": true,
+      "overflowRisk": false
+    },
+    {
+      "viewport": 1024,
+      "route": "/hizmetler",
+      "status": 200,
+      "hasMain": true,
+      "hasSkip": true,
+      "overflowRisk": false
+    },
+    {
+      "viewport": 1024,
+      "route": "/iletisim",
+      "status": 200,
+      "hasMain": true,
+      "hasSkip": true,
+      "overflowRisk": false
+    },
+    {
+      "viewport": 1440,
+      "route": "/",
+      "status": 200,
+      "hasMain": true,
+      "hasSkip": true,
+      "overflowRisk": false
+    },
+    {
+      "viewport": 1440,
+      "route": "/hizmetler",
+      "status": 200,
+      "hasMain": true,
+      "hasSkip": true,
+      "overflowRisk": false
+    },
+    {
+      "viewport": 1440,
+      "route": "/iletisim",
+      "status": 200,
+      "hasMain": true,
+      "hasSkip": true,
+      "overflowRisk": false
+    }
+  ]
+}

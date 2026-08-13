@@ -1,0 +1,212 @@
+{
+  "startedAt": "2026-07-21T14:57:46.309Z",
+  "rootCause": "Invalid reuse of Phase 06 step_by_step parent ynpj396… (already paid/Yola). Children not packageable; requiredTrades empty → packageId null / publish “Gerekli meslekler eksik”. Fresh discovery→team path required.",
+  "notes": [
+    "fresh_test_run:dEPGjH1gKSwc1hQBX9t5",
+    "phase11_member:ClIpZQqbz5UtqeTlVz0pB8trhLw1",
+    "created:discovery_request_open",
+    "discovery_operator_bootstrapped",
+    "operator_request_ok",
+    "operator_selected",
+    "after_select:discovery_payment_pending",
+    "discovery_mock_paid",
+    "after_pay:discovery_paid_assigned",
+    "advance_on_the_way:discovery_operator_on_the_way",
+    "advance_arrived:discovery_operator_arrived",
+    "advance_started:discovery_in_progress",
+    "report_submitted",
+    "team_selected:package=sZbgW806MH5IERucMiuO",
+    "accepted:team_owner_framework_agreement:lac_513f90735075513c",
+    "accepted:team_project_agreement:lac_2d30c05ee565da6d",
+    "accepted:customer_framework_agreement:lac_99ce294882acc42d",
+    "accepted:team_offer_record:lac_f71101f8ee0f566f",
+    "accepted:team_project_agreement:lac_252f562fc7553dd3"
+  ],
+  "steps1113": {
+    "activeMemberAssigned": "YES",
+    "assignedMemberTask": "VISIBLE",
+    "assignedMemberAddress": "VISIBLE",
+    "googleMaps": "VISIBLE",
+    "yandexNav": "VISIBLE",
+    "reserveMemberAddress": "HIDDEN",
+    "unassignedMemberAddress": "HIDDEN",
+    "reserveJobAction": "DENIED",
+    "unassignedJobAction": "DENIED",
+    "duplicateAssignment": "NO"
+  },
+  "uid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+  "testRunId": "dEPGjH1gKSwc1hQBX9t5",
+  "teamId": "1RE3Lma8z0mNjNjVBGrh",
+  "activeMemberId": "ClIpZQqbz5UtqeTlVz0pB8trhLw1",
+  "activeMemberEmail": "phase11.live4.depgjh1gkswc1hqbx9t5@cleanza.com.tr",
+  "reserveMemberId": "0uqwgDN89ONlLgqxnJBatv50ehZ2",
+  "parentJobId": "iMW1fO215y4TcmoTNVd7",
+  "discoveryOperatorId": "ZwkkuBlx0cN139Tifdsok6TRjbR2",
+  "discoveryOperatorEmail": "phase07.discovery.1784645908766@cleanza.com.tr",
+  "operatorRequest": {
+    "ok": true,
+    "jobId": "iMW1fO215y4TcmoTNVd7",
+    "requestId": "ZwkkuBlx0cN139Tifdsok6TRjbR2",
+    "discoveryRequestCount": 1
+  },
+  "selectOperator": {
+    "ok": true,
+    "jobId": "iMW1fO215y4TcmoTNVd7",
+    "operatorId": "ZwkkuBlx0cN139Tifdsok6TRjbR2",
+    "status": "discovery_payment_pending"
+  },
+  "discoveryReport": {
+    "ok": true,
+    "jobId": "iMW1fO215y4TcmoTNVd7",
+    "childJobIds": [
+      "8VLt0CR6a3jWLvEPXzRY",
+      "dVmQ1utWE4SsEUQ77TTP"
+    ],
+    "status": "execution_model_selection_pending",
+    "duplicate": false
+  },
+  "statusAfterReport": "execution_model_selection_pending",
+  "executionModelStatus": "waiting_customer_selection",
+  "teamModelSelect": {
+    "ok": true,
+    "model": "team",
+    "parentJobId": "iMW1fO215y4TcmoTNVd7",
+    "status": "team_offer_waiting",
+    "waitlistOnly": false,
+    "packageId": "sZbgW806MH5IERucMiuO"
+  },
+  "packageId": "sZbgW806MH5IERucMiuO",
+  "children": [
+    {
+      "id": "8VLt0CR6a3jWLvEPXzRY",
+      "status": "draft_waiting_execution_model",
+      "serviceId": "su_tesisati",
+      "categoryId": "su_tesisati",
+      "tradeId": null,
+      "requiredTrade": "plumbing_infrastructure",
+      "title": "Su tesisatı hatlarının düzenlenmesi"
+    },
+    {
+      "id": "dVmQ1utWE4SsEUQ77TTP",
+      "status": "draft_waiting_execution_model",
+      "serviceId": "fayans_seramik",
+      "categoryId": "fayans_seramik",
+      "tradeId": null,
+      "requiredTrade": "tile_ceramic",
+      "title": "Duvar ve zemin seramik uygulamaları"
+    }
+  ],
+  "requiredTrades": [
+    "plumbing_infrastructure",
+    "tile_ceramic"
+  ],
+  "preOfferId": "tpo_dc16dbca3a20320c",
+  "offerLegalNotes": [
+    "accepted:team_owner_framework_agreement:lac_513f90735075513c",
+    "accepted:team_project_agreement:lac_2d30c05ee565da6d"
+  ],
+  "offerId": "tpo_dc16dbca3a20320c",
+  "teamOffer": {
+    "ok": true,
+    "offerId": "tpo_dc16dbca3a20320c",
+    "customerTotal": 5900,
+    "providerProjectPrice": 5000
+  },
+  "customerOfferLegalNotes": [
+    "accepted:customer_framework_agreement:lac_99ce294882acc42d",
+    "accepted:team_offer_record:lac_f71101f8ee0f566f",
+    "accepted:team_project_agreement:lac_252f562fc7553dd3"
+  ],
+  "teamOfferAccept": {
+    "ok": true,
+    "offerId": "tpo_dc16dbca3a20320c",
+    "teamId": "1RE3Lma8z0mNjNjVBGrh",
+    "teamProjectId": "DGLMmYhaS8OfN2EKkuN1",
+    "status": "team_offer_accepted_payment_pending",
+    "idempotent": false
+  },
+  "teamProjectId": "DGLMmYhaS8OfN2EKkuN1",
+  "teamMockPay": {
+    "ok": true,
+    "teamProjectId": "DGLMmYhaS8OfN2EKkuN1",
+    "status": "planning_assignments",
+    "idempotent": false,
+    "paymentProvider": "mock"
+  },
+  "packagePublished": "YES",
+  "milestones": [
+    {
+      "id": "h8t0zaKa6yZABPFFcKi7",
+      "status": "waiting_dependency",
+      "includedWorkPackageIds": [
+        "dVmQ1utWE4SsEUQ77TTP"
+      ]
+    },
+    {
+      "id": "iw7Dm8XA3KV51zSrk2Mh",
+      "status": "waiting_assignment",
+      "includedWorkPackageIds": [
+        "8VLt0CR6a3jWLvEPXzRY"
+      ]
+    }
+  ],
+  "milestoneId": "h8t0zaKa6yZABPFFcKi7",
+  "workPackageId": "dVmQ1utWE4SsEUQ77TTP",
+  "assignment": {
+    "ok": true,
+    "assignmentId": "gyLF3jW4E4YyJqFT5eJe",
+    "workPackageId": "dVmQ1utWE4SsEUQ77TTP",
+    "idempotent": false
+  },
+  "jobAfterAssign": {
+    "id": "dVmQ1utWE4SsEUQ77TTP",
+    "status": "assigned",
+    "customerExecutionModel": null,
+    "executionModelStatus": null,
+    "teamProjectPackageId": null,
+    "isTestData": true,
+    "testRunId": "dEPGjH1gKSwc1hQBX9t5",
+    "assignedDiscoveryOperatorId": null,
+    "childJobIds": [],
+    "assignedTeamMemberId": "ClIpZQqbz5UtqeTlVz0pB8trhLw1",
+    "addressViewerUids": [
+      "ClIpZQqbz5UtqeTlVz0pB8trhLw1"
+    ],
+    "fullAddressHidden": false,
+    "paymentStatus": "mock_paid"
+  },
+  "assignmentCount": 1,
+  "result": "PASS",
+  "finishedAt": "2026-07-21T15:00:40.257Z",
+  "productionDataAffected": "NO",
+  "fixture": {
+    "testRunId": "dEPGjH1gKSwc1hQBX9t5",
+    "parentJobId": "iMW1fO215y4TcmoTNVd7",
+    "teamProjectId": "DGLMmYhaS8OfN2EKkuN1",
+    "packageId": "sZbgW806MH5IERucMiuO",
+    "offerId": "tpo_dc16dbca3a20320c",
+    "teamOfferId": "tpo_dc16dbca3a20320c",
+    "paymentId": null,
+    "assignmentId": "gyLF3jW4E4YyJqFT5eJe",
+    "milestoneId": "h8t0zaKa6yZABPFFcKi7",
+    "workPackageId": "dVmQ1utWE4SsEUQ77TTP",
+    "customerUid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "teamLeaderUid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "teamLeaderPersona": "team_owner",
+    "activeMemberId": "ClIpZQqbz5UtqeTlVz0pB8trhLw1",
+    "activeMemberEmail": "phase11.live4.depgjh1gkswc1hqbx9t5@cleanza.com.tr",
+    "reserveMemberId": "0uqwgDN89ONlLgqxnJBatv50ehZ2",
+    "teamId": "1RE3Lma8z0mNjNjVBGrh",
+    "pendingActionResumedOnce": "N/A",
+    "duplicateOffers": 0,
+    "duplicateAcceptances": 0,
+    "duplicatePayments": 0,
+    "duplicateAssignments": 0,
+    "offerLegalNotes": [
+      "accepted:team_owner_framework_agreement:lac_513f90735075513c",
+      "accepted:team_project_agreement:lac_2d30c05ee565da6d"
+    ],
+    "result": "PASS",
+    "finishedAt": "2026-07-21T15:00:40.257Z"
+  }
+}

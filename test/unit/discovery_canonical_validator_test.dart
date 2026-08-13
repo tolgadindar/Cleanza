@@ -268,8 +268,18 @@ void main() {
         DiscoveryInspectionStep.riskMaterials.stepIndex,
         lessThan(DiscoveryInspectionStep.photoVideo.stepIndex),
       );
-      expect(DiscoveryInspectionStep.totalSteps, 13);
+      expect(DiscoveryInspectionStep.totalSteps, 12);
     });
+
+    test(
+      'execution model briefing is the final step (submit lives there, no separate unreachable review step)',
+      () {
+        expect(
+          DiscoveryInspectionStep.executionModelBriefing.stepIndex,
+          DiscoveryInspectionStep.totalSteps - 1,
+        );
+      },
+    );
 
     test('migrateStepIndex remaps legacy photo/trades/risk order', () {
       expect(

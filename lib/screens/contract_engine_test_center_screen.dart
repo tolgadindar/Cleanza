@@ -92,7 +92,7 @@ class _ContractEngineTestCenterScreenState
       isTestData: true,
     );
     _append(
-      'Yerel Anayasa render: ok=${render.ok} hash=${render.documentHash}\n'
+      'Yerel İlkeler render: ok=${render.ok} hash=${render.documentHash}\n'
       '${render.missingPlaceholders}',
     );
   }
@@ -383,7 +383,7 @@ class _ContractEngineTestCenterScreenState
   Widget _btn(String label, VoidCallback onPressed) => ElevatedButton(
     onPressed: _busy ? null : onPressed,
     style: ElevatedButton.styleFrom(
-      backgroundColor: const Color(0xFF252B21),
+      backgroundColor: const Color(0xFF3D4F3C),
       foregroundColor: AppTheme.accentMustard,
     ),
     child: Text(label, style: const TextStyle(fontSize: 12)),

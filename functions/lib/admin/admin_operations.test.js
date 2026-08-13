@@ -29,6 +29,37 @@ const admin_operations_1 = require("./admin_operations");
     const row = (0, admin_operations_1.providerMapProjection)('p', { providerStatus: 'approved', documentsApproved: true, serviceCity: 'İzmir', serviceDistricts: ['Konak'], serviceNeighborhoods: ['Akıncı'], primaryCategory: 'Elektrik' });
     strict_1.default.equal((0, admin_operations_1.matchesProviderMapFilters)(row, { city: 'izmir', district: 'konak', neighborhood: 'akinci', category: 'elektrik' }), true);
 });
+(0, node_test_1.default)('provider map projection falls back to an approximate İzmir district centroid when no real centroid is on file', () => {
+    const row = (0, admin_operations_1.providerMapProjection)('p', {
+        providerStatus: 'approved',
+        documentsApproved: true,
+        serviceCity: 'İzmir',
+        serviceDistricts: ['Konak'],
+    });
+    strict_1.default.equal(row.centroidLat, 38.42);
+    strict_1.default.equal(row.centroidLng, 27.13);
+});
+(0, node_test_1.default)('provider map projection never fabricates a centroid outside the İzmir pilot market', () => {
+    const row = (0, admin_operations_1.providerMapProjection)('p', {
+        providerStatus: 'approved',
+        documentsApproved: true,
+        serviceCity: 'Ankara',
+        serviceDistricts: ['Çankaya'],
+    });
+    strict_1.default.equal(row.centroidLat, null);
+    strict_1.default.equal(row.centroidLng, null);
+});
+(0, node_test_1.default)('a real serviceAreaCentroid always takes priority over the district fallback', () => {
+    const row = (0, admin_operations_1.providerMapProjection)('p', {
+        providerStatus: 'approved',
+        documentsApproved: true,
+        serviceCity: 'İzmir',
+        serviceDistricts: ['Konak'],
+        serviceAreaCentroid: { lat: 38.41, lng: 27.14 },
+    });
+    strict_1.default.equal(row.centroidLat, 38.41);
+    strict_1.default.equal(row.centroidLng, 27.14);
+});
 (0, node_test_1.default)('capacity eligibility uses activeJobCount against canonical capacity', () => {
     const eligible = (0, admin_operations_1.providerMapProjection)('eligible', {
         providerStatus: 'approved',

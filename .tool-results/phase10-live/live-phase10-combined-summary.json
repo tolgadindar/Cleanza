@@ -1,0 +1,47 @@
+{
+  "phase": 10,
+  "pass": false,
+  "status": "PARTIAL",
+  "reason": "S1/S2/S4/S5/S6 live PASS; S3 team quality path and S7 regulated integration not executed in this run. requestJobCorrection idempotent fix pending redeploy (Failed to list functions).",
+  "authoritativePhaseOrder": "18-PHASE PACKAGE",
+  "scenarios": {
+    "s1_direct_happy": {
+      "pass": true,
+      "evidence": ".tool-results/phase10-live/live-phase10-exit-gate.json",
+      "jobId": "aYD8bI5StV8ZpXtWI0bS",
+      "finalDeliveryId": "fd_aYD8bI5StV8ZpXtWI0bS",
+      "addressRevoked": true
+    },
+    "s2_correction": {
+      "pass": true,
+      "evidence": ".tool-results/phase10-live/s2-isolated.json",
+      "jobId": "aGmGw4k8TieNFntkmEG3",
+      "correctionId": "jcorr_8c69197cde09b7df",
+      "status": "otp_pending"
+    },
+    "s3_team_quality": {
+      "pass": false,
+      "executed": false,
+      "note": "Not executed in Phase 10 live gate this run"
+    },
+    "s4_change_order": {
+      "pass": true,
+      "evidence": ".tool-results/phase10-live/live-phase10-exit-gate.json"
+    },
+    "s5_blocking_incident": {
+      "pass": true,
+      "evidence": ".tool-results/phase10-live/live-phase10-exit-gate.json"
+    },
+    "s6_otp_abuse": {
+      "pass": true,
+      "evidence": ".tool-results/phase10-live/live-phase10-exit-gate.json",
+      "wrongDenied": 3
+    },
+    "s7_regulated": {
+      "pass": false,
+      "executed": false,
+      "note": "Not executed in Phase 10 live gate this run; Phase 09 exit gate remains prior evidence"
+    }
+  },
+  "writtenAt": "2026-07-19T19:42:00.000Z"
+}

@@ -14,6 +14,7 @@ class DiscoveryPreCreateConfirm {
   static Future<bool> show(
     BuildContext context, {
     required JobFlowDecision decision,
+    bool customerDeclinedDiscovery = false,
   }) async {
     final isProject =
         decision.requiresProject || decision.requestType == RequestType.project;
@@ -105,6 +106,29 @@ class DiscoveryPreCreateConfirm {
                       height: 1.45,
                     ),
                   ),
+                  if (customerDeclinedDiscovery && reasons.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppTheme.accentMustard.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppTheme.accentMustard.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Text(
+                        'Keşif istemediğinizi belirttiniz, ancak verdiğiniz '
+                        'diğer bilgiler nedeniyle saha keşfi zorunlu: '
+                        '${reasons.join(', ')}',
+                        style: const TextStyle(
+                          color: AppTheme.textCream,
+                          height: 1.4,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   Text(
                     isProject ? 'Neden proje?' : 'Neden keşif gerekiyor?',

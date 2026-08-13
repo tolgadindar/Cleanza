@@ -1,0 +1,19 @@
+{
+  "runtimeProjectId": "cleanza-d4662",
+  "runtimeProjectNumber": "257449390490",
+  "runtimeFirebaseAppId": "1:257449390490:web:7d6bb2082820a0336f4a23",
+  "registeredTokenAppIdMatch": true,
+  "registeredResourceHint": "projects/257449390490/apps/1:257449390490:web:7d6bb2082820a0336f4a23/debugTokens/*",
+  "localStorageTokenPresent": true,
+  "tokenSetBeforeAppCheckInit": true,
+  "exchangeHttpStatus": 200,
+  "exchangeSafeError": "{\n  \"ttl\": \"3600s\",\n  \"token\": \"eyJraWQiOiJrMnhhbUEiLCJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxOjI1NzQ0OTM5MDQ5MDp3ZWI6N2Q2YmIyMDgyODIwYTAzMzZmNGEyMyIsImF",
+  "exchangeRequestedAppId": "1",
+  "exchangeHadDebugTokenField": false,
+  "recaptchaConfigStatus": 200,
+  "recaptchaSiteKeyPresent": false,
+  "rootCause": "browser_timing_or_provider_misconfiguration",
+  "recaptchaSiteKeyMasked": null,
+  "serverSideClientExchangeStatus": 200,
+  "serverSideClientExchangeError": ""
+}

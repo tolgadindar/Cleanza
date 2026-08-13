@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:crypto/crypto.dart';
@@ -27,15 +28,40 @@ class AuthService {
   Stream<User?> get authStateChanges => _auth.authStateChanges();
 
   // Email/Password ile kayıt
+  // Telefon, Firebase'in kendi phone-auth'u yerine sunucu tarafı Netgsm OTP
+  // akışıyla (sendPhoneOtp/verifyPhoneOtp) doğrulanır — Türk operatörleri
+  // Firebase'in varsayılan SMS OTP'sini güvenilir şekilde iletmiyor.
+  // phoneOtpVerified/{phone} yalnızca verifyPhoneOtp (Admin SDK) tarafından
+  // yazılabildiği için client bu kaydı sahte olarak oluşturamaz.
   Future<UserModel?> signUpWithEmail({
     required String email,
     required String password,
     required String userType, // 'customer' veya 'provider'
     required String phoneNumber,
     String? displayName,
-    PhoneAuthCredential? phoneCredential,
   }) async {
     try {
+      final normalizedPhone = TrustValidation.normalizeTurkishPhone(
+        phoneNumber,
+      );
+      if (normalizedPhone == null) {
+        throw Exception('Geçerli bir telefon numarası gir.');
+      }
+      final verifiedDoc = await _firestore
+          .collection('phoneOtpVerified')
+          .doc(normalizedPhone)
+          .get();
+      final expiresAt = verifiedDoc.data()?['expiresAt'];
+      final isPhoneVerified =
+          verifiedDoc.exists &&
+          expiresAt is Timestamp &&
+          expiresAt.toDate().isAfter(DateTime.now());
+      if (!isPhoneVerified) {
+        throw Exception(
+          'Telefon doğrulaması zorunlu. Lütfen SMS kodunu doğrulayın.',
+        );
+      }
+
       // Firebase Auth ile kullanıcı oluştur
       UserCredential credential = await _auth.createUserWithEmailAndPassword(
         email: email,
@@ -50,19 +76,6 @@ class AuthService {
 
         // Display name güncelle
         await credential.user!.updateDisplayName(safeDisplayName);
-        // Telefon zorunlu: OTP credential yoksa hata fırlat
-        if (phoneCredential == null) {
-          throw Exception(
-            'Telefon doğrulaması zorunlu. Lütfen SMS kodunu doğrulayın.',
-          );
-        }
-        final normalizedPhone = TrustValidation.normalizeTurkishPhone(
-          phoneNumber,
-        );
-        if (normalizedPhone == null) {
-          throw Exception('Geçerli bir telefon numarası gir.');
-        }
-        await credential.user!.linkWithCredential(phoneCredential);
         // E-posta doğrulama gönder
         await credential.user!.sendEmailVerification();
         await credential.user!.reload();
@@ -71,7 +84,7 @@ class AuthService {
         final userModel = UserModel(
           uid: credential.user!.uid,
           email: email,
-          phoneNumber: credential.user!.phoneNumber ?? normalizedPhone,
+          phoneNumber: normalizedPhone,
           phoneVerified: true,
           displayName: safeDisplayName,
           photoUrl: credential.user!.photoURL,
@@ -87,6 +100,17 @@ class AuthService {
             .collection('users')
             .doc(credential.user!.uid)
             .set(userModel.toMap());
+
+        try {
+          await FirebaseFunctions.instance
+              .httpsCallable('claimVerifiedPhone')
+              .call({
+                'phoneE164': normalizedPhone,
+                'roles': [userType],
+              });
+        } catch (_) {
+          // Tek-telefon-tek-hesap eşleşmesi en iyi çaba; kayıt tamamlandı.
+        }
 
         return userModel;
       }
@@ -168,7 +192,8 @@ class AuthService {
       // Nötr yanıt — ham Firebase metni gösterme.
       return;
     } catch (e) {
-      if (e is Exception && e.toString().contains('Google ile kayıtlı')) rethrow;
+      if (e is Exception && e.toString().contains('Google ile kayıtlı'))
+        rethrow;
       return;
     }
   }

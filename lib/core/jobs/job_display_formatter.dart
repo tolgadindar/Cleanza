@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 
 import '../../features/job_create/job_intake_config.dart';
+import '../../features/job_create/pest_control_intake_schema.dart';
 import '../../models/job_card.dart';
+import '../marketplace/category_id_registry.dart';
 import '../marketplace/job_kind.dart';
 import '../marketplace/address_visibility_policy.dart';
 import '../marketplace/job_lifecycle.dart';
@@ -53,6 +55,18 @@ class JobDisplayFormatter {
     'accessNote': 'Erişim Notu',
     'extraNotes': 'Ek Notlar',
     'siteAccessType': 'Erişim Tipi',
+    'pest_type': 'Haşere türü',
+    'property_type': 'Mekân türü',
+    'affected_areas': 'Etkilenen alanlar',
+    'area_size_m2': 'Alan büyüklüğü',
+    'room_count': 'Oda sayısı',
+    'infestation_level': 'Yoğunluk',
+    'infestation_duration': 'Ne zamandır var',
+    'previous_treatment': 'Önceki ilaçlama',
+    'previous_treatment_note': 'Önceki ilaçlama notu',
+    'special_conditions': 'Hassas durumlar',
+    'service_goal': 'Hizmet amacı',
+    'recurring_interest': 'Periyodik hizmet',
   };
 
   static const _valueMap = {
@@ -146,6 +160,10 @@ class JobDisplayFormatter {
       }
     }
 
+    for (final question in PestControlIntakeSchema.questions) {
+      if (question.id == normalized) return question.label;
+    }
+
     if (kDebugMode) {
       debugPrint('[JobDisplayFormatter] unknownKey=$normalized');
     }
@@ -156,6 +174,20 @@ class JobDisplayFormatter {
     if (raw == null) return '-';
     if (raw is bool) return raw ? 'Evet' : 'Hayır';
     if (raw is num) return raw.toString();
+
+    // Multi-choice answers (e.g. "Sorun Nerede?": ['kitchen', 'bathroom'])
+    // are stored as a List — without this branch, `raw.toString()` below
+    // stringifies the whole Dart List as "[kitchen, bathroom]" and none of
+    // the per-item translation lookups match, leaking raw English option
+    // ids straight to the customer/provider screen. Translate each item
+    // through the same lookup as a single value, then join in Turkish.
+    if (raw is Iterable) {
+      final items = raw
+          .map((item) => formatValue(item, key: key))
+          .where((item) => item.isNotEmpty && item != '-')
+          .toList();
+      return items.isEmpty ? '-' : items.join(', ');
+    }
 
     var text = raw.toString().trim();
     if (text.isEmpty) return '-';
@@ -168,6 +200,12 @@ class JobDisplayFormatter {
     }
 
     if (key != null) {
+      for (final question in PestControlIntakeSchema.questions) {
+        if (question.id != key) continue;
+        for (final option in question.options) {
+          if (option.id == text) return option.label;
+        }
+      }
       for (final config in JobIntakeConfig.all) {
         for (final question in config.questions) {
           if (question.id != key) continue;
@@ -199,7 +237,9 @@ class JobDisplayFormatter {
     }
 
     if (kDebugMode && _looksInternal(text)) {
-      debugPrint('[JobDisplayFormatter] unknownValue=$text key=${key ?? 'null'}');
+      debugPrint(
+        '[JobDisplayFormatter] unknownValue=$text key=${key ?? 'null'}',
+      );
     }
 
     if (text.contains('_')) return 'Belirtilmedi';
@@ -215,7 +255,8 @@ class JobDisplayFormatter {
   }) {
     final rows = <JobDetailRow>[];
     final usedKeys = <String>{};
-    final hideSensitive = viewerUid != null &&
+    final hideSensitive =
+        viewerUid != null &&
         !AddressVisibilityPolicy.canViewFullAddress(
           job,
           viewerUid: viewerUid,
@@ -224,7 +265,8 @@ class JobDisplayFormatter {
 
     void addRow(String key, dynamic value) {
       if (skipKeys.contains(key)) return;
-      if (hideSensitive && AddressVisibilityPolicy.isSensitiveFieldKey(key)) return;
+      if (hideSensitive && AddressVisibilityPolicy.isSensitiveFieldKey(key))
+        return;
       if (value == null || value.toString().trim().isEmpty) return;
       if (usedKeys.contains(key)) return;
       usedKeys.add(key);
@@ -238,13 +280,24 @@ class JobDisplayFormatter {
 
     addRow('category', job.category);
     addRow('serviceType', job.serviceType ?? job.subCategory);
+    if (CategoryIdRegistry.canonicalKey(job.categoryId ?? '') ==
+        'pest_control') {
+      addRow('pest_type', job.answers?['pest_type'] ?? job.serviceType);
+      addRow('property_type', job.answers?['property_type']);
+      addRow('affected_areas', job.answers?['affected_areas']);
+      addRow('area_size_m2', job.answers?['area_size_m2']);
+      addRow('infestation_level', job.answers?['infestation_level']);
+      addRow('service_goal', job.answers?['service_goal']);
+    }
     addRow('city', job.city);
     addRow('district', job.district);
     if (!hideSensitive) {
       addRow('neighborhood', job.neighborhood);
       addRow('floor', job.floor);
     } else {
-      final neighborhood = AddressVisibilityPolicy.safeNeighborhoodLabel(job.neighborhood);
+      final neighborhood = AddressVisibilityPolicy.safeNeighborhoodLabel(
+        job.neighborhood,
+      );
       if (neighborhood != null) {
         addRow('neighborhood', neighborhood);
       }
@@ -261,8 +314,12 @@ class JobDisplayFormatter {
     final site = job.siteConditions;
     if (site != null) {
       for (final entry in site.entries) {
-        if (['floor', 'elevatorAvailable', 'parkingAvailable', 'propertyType']
-            .contains(entry.key)) {
+        if ([
+          'floor',
+          'elevatorAvailable',
+          'parkingAvailable',
+          'propertyType',
+        ].contains(entry.key)) {
           continue;
         }
         addRow(entry.key, entry.value);
@@ -272,6 +329,7 @@ class JobDisplayFormatter {
     const skipAnswerKeys = {
       'serviceType',
       'urgency',
+      'requestIntent',
       'preferredDateType',
       'preferredTimeRange',
       'materialProvidedBy',
@@ -350,7 +408,11 @@ class JobDisplayFormatter {
         .replaceAll('_', ' ')
         .split(' ')
         .where((part) => part.isNotEmpty)
-        .map((part) => part.length == 1 ? part.toUpperCase() : '${part[0].toUpperCase()}${part.substring(1)}')
+        .map(
+          (part) => part.length == 1
+              ? part.toUpperCase()
+              : '${part[0].toUpperCase()}${part.substring(1)}',
+        )
         .join(' ');
   }
 

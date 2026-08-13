@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../core/legal/legal_document_types.dart';
 import '../../core/legal/legal_template_catalog.dart';
+import '../../core/legal/release/legal_release_document.dart';
+import '../../core/legal/release/legal_release_registry.dart';
 import '../../core/theme/app_theme.dart';
+import 'legal_release_document_screen.dart';
+import 'prohibited_conduct_policy_screen.dart';
 
-/// Kamuya açık hukuki belgeler listesi (Anayasa + politikalar).
+/// Kamuya açık hukuki belgeler listesi (Cleanza İlkeleri + politikalar).
 class PublicLegalDocumentsScreen extends StatelessWidget {
   const PublicLegalDocumentsScreen({super.key, this.initialDocumentType});
 
@@ -13,7 +17,7 @@ class PublicLegalDocumentsScreen extends StatelessWidget {
   static final _entries = [
     (
       LegalDocumentType.cleanzaConstitution,
-      'Cleanza Anayasası',
+      'Cleanza İlkeleri',
       'Operasyonel ilkeler',
     ),
     (
@@ -75,26 +79,9 @@ class PublicLegalDocumentsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.orange.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.orange.withValues(alpha: 0.4)),
-            ),
-            child: Text(
-              LegalTemplateCatalog.attorneyReviewBanner,
-              style: TextStyle(
-                color: AppTheme.textCream.withValues(alpha: 0.95),
-                fontSize: 13,
-                height: 1.35,
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
           for (final e in _entries)
             Card(
-              color: const Color(0xFF252B21),
+              color: const Color(0xFF3D4F3C),
               child: ListTile(
                 title: Text(
                   e.$2,
@@ -113,23 +100,57 @@ class PublicLegalDocumentsScreen extends StatelessWidget {
                   Icons.chevron_right,
                   color: AppTheme.accentMustard,
                 ),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          LegalDocumentViewerScreen(documentType: e.$1),
-                    ),
-                  );
-                },
+                onTap: () => _open(context, e.$1),
               ),
             ),
         ],
       ),
     );
   }
+
+  /// Some catalog document types are stand-ins whose real, lawyer-approved
+  /// text lives in the release-track system (registration flow) or a
+  /// dedicated screen (conduct/sanctions) rather than in
+  /// LegalTemplateCatalog itself. Route to the real source instead of the
+  /// catalog's generic placeholder viewer.
+  void _open(BuildContext context, String documentType) {
+    final releaseType = switch (documentType) {
+      LegalDocumentType.termsOfUse =>
+        LegalReleaseDocumentType.platformUserAgreement,
+      LegalDocumentType.privacyPolicy ||
+      LegalDocumentType.cookiePolicy =>
+        LegalReleaseDocumentType.privacyCookiePolicy,
+      _ => null,
+    };
+    if (releaseType != null) {
+      final entry = LegalReleaseRegistry.byDocumentType(releaseType);
+      if (entry != null) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => LegalReleaseDocumentScreen(entry: entry),
+          ),
+        );
+        return;
+      }
+    }
+    if (documentType == LegalDocumentType.prohibitedConductPolicy ||
+        documentType == LegalDocumentType.sanctionsPolicy) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ProhibitedConductPolicyScreen(),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LegalDocumentViewerScreen(documentType: documentType),
+      ),
+    );
+  }
 }
 
-/// Cleanza Anayasası kısayolu.
+/// Cleanza İlkeleri kısayolu.
 class CleanzaConstitutionScreen extends StatelessWidget {
   const CleanzaConstitutionScreen({super.key});
 
@@ -153,6 +174,8 @@ class LegalDocumentViewerScreen extends StatelessWidget {
     final content = template?.contentTemplate ?? 'Belge bulunamadı.';
     final version = template?.version ?? '-';
     final status = template?.legalReviewStatus.labelTr ?? 'Taslak';
+    final isApproved =
+        template?.legalReviewStatus == LegalReviewStatus.approvedForProduction;
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
@@ -171,21 +194,23 @@ class LegalDocumentViewerScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Colors.orange.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              LegalTemplateCatalog.attorneyReviewBanner,
-              style: TextStyle(
-                color: AppTheme.textCream.withValues(alpha: 0.9),
-                fontSize: 12,
+          if (!isApproved) ...[
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                LegalTemplateCatalog.attorneyReviewBanner,
+                style: TextStyle(
+                  color: AppTheme.textCream.withValues(alpha: 0.9),
+                  fontSize: 12,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
+          ],
           SelectableText(
             content,
             style: const TextStyle(

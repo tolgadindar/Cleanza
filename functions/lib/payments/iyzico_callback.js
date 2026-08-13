@@ -41,6 +41,7 @@ const iyzico_config_1 = require("./iyzico_config");
 const iyzico_client_1 = require("./iyzico_client");
 const payment_helpers_1 = require("./payment_helpers");
 const phase12_domain_1 = require("./phase12_domain");
+const phase10_closure_1 = require("../marketplace/phase10_closure");
 const db = () => admin.firestore();
 function tokenFrom(req) {
     return typeof req.body?.token === 'string' ? req.body.token.trim() : '';
@@ -66,15 +67,16 @@ async function verifyIyzicoCallbackHandler(req, res) {
         if (!intentSnap.exists)
             return res.status(400).send(page(false));
         const intent = intentSnap.data() ?? {};
+        const config = (0, iyzico_config_1.readIyzicoConfig)();
+        (0, iyzico_config_1.assertIyzicoConfigured)(config);
+        const paymentEnvironment = (0, iyzico_config_1.assertIyzicoEnvironmentForRecord)(config, intent.isTestData === true, intent.environment);
         if (intent.state === 'paid_held' || intent.state === 'provider_release_approved') {
-            await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: 'callback_replay_ignored', environment: 'sandbox', createdAt: admin.firestore.FieldValue.serverTimestamp() });
+            await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: 'callback_replay_ignored', environment: paymentEnvironment, createdAt: admin.firestore.FieldValue.serverTimestamp() });
             if (intent.state === 'paid_held') {
                 await (0, payment_helpers_1.linkVerifiedPaymentToJob)({ jobId: String(intent.jobId), paymentIntentId: paymentId, paymentState: 'paid_held' });
             }
             return res.status(200).send(page(true));
         }
-        const config = (0, iyzico_config_1.readIyzicoConfig)();
-        (0, iyzico_config_1.assertIyzicoConfigured)(config);
         const result = await (0, payment_helpers_1.verifyCheckoutToken)({ client: (0, iyzico_client_1.createIyzicoClient)(config), token, conversationId: String(secret.conversationId) });
         const sanitized = (0, phase12_domain_1.validateRetrievedPayment)(intent, secret, result);
         const state = (0, phase12_domain_1.mapVerifiedState)(result);
@@ -90,10 +92,18 @@ async function verifyIyzicoCallbackHandler(req, res) {
             updatedAt: now,
         });
         await secretDoc.ref.update({ tokenConsumedAt: now, updatedAt: now });
-        await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: state === 'paid_held' ? 'payment_verified' : state === 'fraud_review' ? 'fraud_review' : 'payment_failed', environment: 'sandbox', createdAt: now });
+        await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: state === 'paid_held' ? 'payment_verified' : state === 'fraud_review' ? 'fraud_review' : 'payment_failed', environment: paymentEnvironment, createdAt: now });
         if (state === 'paid_held') {
-            await (0, payment_helpers_1.applyPaidJobSideEffects)({ jobId: String(intent.jobId), providerId: String(intent.providerId), offerId: String(intent.offerId), purpose: 'offer_accept', providerAmount: Number(intent.providerAmountMinor) / 100 });
-            await (0, payment_helpers_1.linkVerifiedPaymentToJob)({ jobId: String(intent.jobId), paymentIntentId: paymentId, paymentState: 'paid_held' });
+            if (intent.paymentType === 'change_order') {
+                await (0, phase10_closure_1.applyChangeOrderPaymentSideEffects)({
+                    changeOrderId: String(intent.changeOrderId),
+                    jobId: String(intent.jobId),
+                });
+            }
+            else {
+                await (0, payment_helpers_1.applyPaidJobSideEffects)({ jobId: String(intent.jobId), providerId: String(intent.providerId), offerId: String(intent.offerId), purpose: 'offer_accept', providerAmount: Number(intent.providerAmountMinor) / 100, amount: Number(intent.grossMinor) / 100 });
+                await (0, payment_helpers_1.linkVerifiedPaymentToJob)({ jobId: String(intent.jobId), paymentIntentId: paymentId, paymentState: 'paid_held' });
+            }
         }
         return res.status(200).send(page(state === 'paid_held'));
     }

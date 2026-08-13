@@ -47,8 +47,12 @@ class FirestoreBootstrap {
     _initialized = true;
 
     final options = Firebase.app().options;
-    print('[FirestoreBootstrap] Firebase initialized projectId=${options.projectId}');
-    print('[FirestoreBootstrap] Firestore settings applied kIsWeb=$kIsWeb persistenceEnabled=${firestore.settings.persistenceEnabled}');
+    print(
+      '[FirestoreBootstrap] Firebase initialized projectId=${options.projectId}',
+    );
+    print(
+      '[FirestoreBootstrap] Firestore settings applied kIsWeb=$kIsWeb persistenceEnabled=${firestore.settings.persistenceEnabled}',
+    );
   }
 
   /// Server-first user reads on web (memory cache only; no IndexedDB persistence).

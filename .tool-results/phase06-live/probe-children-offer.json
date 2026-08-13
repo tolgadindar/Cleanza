@@ -1,0 +1,56 @@
+{
+  "uid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+  "children": [
+    {
+      "id": "HxfqtQu90H24aEjp2QsO",
+      "http": 200,
+      "status": "ready_for_offers",
+      "title": "plumbing kapsamındaki uygulama",
+      "category": "plumbing",
+      "requiredTradeId": "plumbing",
+      "tradeKey": "plumbing",
+      "sequenceIndex": 0,
+      "phaseIndex": 1,
+      "dependencyJobIds": [],
+      "visibleToNormalProviders": true,
+      "acceptedOfferId": null,
+      "testRunId": "307eacfabaa07b5132b0"
+    },
+    {
+      "id": "6FkcBBDhzj8vuQqL82yF",
+      "http": 200,
+      "status": "ready_for_offers",
+      "title": "tiling kapsamındaki uygulama",
+      "category": "tiling",
+      "requiredTradeId": "tiling",
+      "tradeKey": "tiling",
+      "sequenceIndex": 0,
+      "phaseIndex": 1,
+      "dependencyJobIds": [],
+      "visibleToNormalProviders": true,
+      "acceptedOfferId": null,
+      "testRunId": "307eacfabaa07b5132b0"
+    }
+  ],
+  "offer": {
+    "http": 200,
+    "jobId": "HxfqtQu90H24aEjp2QsO",
+    "providerId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "status": "pending",
+    "price": null,
+    "testRunId": "307eacfabaa07b5132b0",
+    "isTestData": true
+  },
+  "parentReport": {
+    "selectedTrades": [
+      "plumbing",
+      "tiling"
+    ],
+    "summary": null,
+    "childJobIds": [
+      "HxfqtQu90H24aEjp2QsO",
+      "6FkcBBDhzj8vuQqL82yF"
+    ],
+    "nextStep": null
+  }
+}

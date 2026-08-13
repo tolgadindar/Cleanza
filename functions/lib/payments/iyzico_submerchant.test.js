@@ -21,6 +21,18 @@ const finance = { providerId: 'provider', isTestData: true, testRunId: 'run-1', 
     strict_1.default.throws(() => (0, iyzico_submerchant_1.buildVerifiedSubMerchantRequest)('provider', user, { ...finance, isTestData: false }));
     strict_1.default.throws(() => (0, iyzico_submerchant_1.buildVerifiedSubMerchantRequest)('provider', user, { ...finance, environment: 'production' }));
 });
+const liveUser = { isProviderApproved: true, providerStatus: 'approved' };
+const liveFinance = { ...finance, isTestData: undefined, testRunId: undefined, environment: undefined };
+(0, node_test_1.default)('P0: a real (non-test) provider can create a sub-merchant with a real, approved finance profile', () => {
+    strict_1.default.doesNotThrow(() => (0, iyzico_submerchant_1.buildVerifiedSubMerchantRequest)('provider', liveUser, liveFinance));
+});
+(0, node_test_1.default)('P0: a real provider is rejected if the finance profile is still sandbox-tagged (never bridge test money to a real payout, or vice versa)', () => {
+    strict_1.default.throws(() => (0, iyzico_submerchant_1.buildVerifiedSubMerchantRequest)('provider', liveUser, { ...liveFinance, isTestData: true }));
+    strict_1.default.throws(() => (0, iyzico_submerchant_1.buildVerifiedSubMerchantRequest)('provider', liveUser, { ...liveFinance, environment: 'sandbox' }));
+});
+(0, node_test_1.default)('P0: a real provider cannot claim someone else\'s finance profile', () => {
+    strict_1.default.throws(() => (0, iyzico_submerchant_1.buildVerifiedSubMerchantRequest)('provider', liveUser, { ...liveFinance, providerId: 'someone-else' }));
+});
 (0, node_test_1.default)('sanitized failure retains classification without protected values', () => {
     const result = (0, iyzico_submerchant_1.sanitizeSubMerchantFailure)({
         status: 'failure', errorCode: '2000', errorMessage: 'protected input',
@@ -31,7 +43,7 @@ const finance = { providerId: 'provider', isTestData: true, testRunId: 'run-1', 
         httpStatus: 200,
         iyzicoStatus: 'failure',
         errorCode: '2000',
-        errorMessage: 'iyzico Sandbox alt üye işyeri isteğini reddetti.',
+        errorMessage: 'iyzico ödeme hesabı isteğini reddetti.',
         conversationId: 'submerchant_provider',
         requestStage: 'create',
         correlationId: 'correlation-1',
@@ -44,6 +56,6 @@ const finance = { providerId: 'provider', isTestData: true, testRunId: 'run-1', 
     const result = (0, iyzico_submerchant_1.sanitizeSubMerchantFailure)({ message: 'protected address and contact', code: 'ECONNRESET' }, 'create', 'correlation-2');
     strict_1.default.equal(result.httpStatus, null);
     strict_1.default.equal(result.errorCode, 'ECONNRESET');
-    strict_1.default.equal(result.errorMessage, 'iyzico Sandbox ağına güvenli bağlantı kurulamadı.');
+    strict_1.default.equal(result.errorMessage, 'iyzico ağına güvenli bağlantı kurulamadı.');
     strict_1.default.equal(JSON.stringify(result).includes('protected address'), false);
 });

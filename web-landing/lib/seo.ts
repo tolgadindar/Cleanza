@@ -12,7 +12,8 @@ export function buildPageMetadata({ title, description, path }: PageSeo): Metada
   const fullTitle = path === "/" ? title : `${title} | Cleanza`;
 
   return {
-    title: fullTitle,
+    // Root layout adds the brand through its title template.
+    title,
     description,
     alternates: { canonical: url },
     openGraph: {

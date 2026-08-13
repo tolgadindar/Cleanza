@@ -99,7 +99,8 @@ class InAppNotificationWriter {
         emailEnabled: _channelEnabled(rawMap, 'jobCreated', 'email', settings.jobCreated.email),
         smsEnabled: _channelEnabled(rawMap, 'jobCreated', 'sms', settings.jobCreated.sms),
       );
-    } catch (_) {
+    } catch (e) {
+      debugPrint('IN_APP_NOTIFICATION_WRITER_RESOLVE_CHANNELS_FAILED uid=$uid error=$e');
       const defaults = NotificationSettings();
       return _ResolvedChannels(
         inAppEnabled: defaults.jobCreated.inApp,

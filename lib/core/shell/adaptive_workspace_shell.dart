@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../shell/workspace_destinations.dart';
 import '../../widgets/shell/global_account_menu.dart';
+import '../../widgets/branding/cleanza_home_logo.dart';
 import '../theme/app_theme.dart';
 
 /// One reusable adaptive shell for authenticated Cleanza workspaces.
@@ -57,25 +58,42 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
               onPressed: onBack ?? () => Navigator.of(context).maybePop(),
             )
           : null,
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      title: Row(
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 17,
+          CleanzaHomeLogo(
+            onTap: () {
+              final homeIndex = destinations.indexWhere((d) => d.id == 'home');
+              onDestinationSelected(homeIndex >= 0 ? homeIndex : 0);
+            },
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 17,
+                  ),
+                ),
+                if ((subtitle ?? '').trim().isNotEmpty)
+                  Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppTheme.textCream.withValues(alpha: 0.7),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+              ],
             ),
           ),
-          if ((subtitle ?? '').trim().isNotEmpty)
-            Text(
-              subtitle!,
-              style: TextStyle(
-                color: AppTheme.textCream.withValues(alpha: 0.7),
-                fontSize: 12,
-                fontWeight: FontWeight.w400,
-              ),
-            ),
         ],
       ),
       actions: [
@@ -186,23 +204,36 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
             leading: mode == ShellNavMode.extendedRail
                 ? Padding(
                     padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
                       children: [
-                        const Text(
-                          'Cleanza',
-                          style: TextStyle(
-                            color: AppTheme.accentMustard,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 18,
-                          ),
+                        CleanzaHomeLogo(
+                          size: 48,
+                          onTap: () {
+                            final homeIndex =
+                                destinations.indexWhere((d) => d.id == 'home');
+                            onDestinationSelected(homeIndex >= 0 ? homeIndex : 0);
+                          },
                         ),
-                        Text(
-                          workspace.chipLabelTr,
-                          style: TextStyle(
-                            color: AppTheme.textCream.withValues(alpha: 0.8),
-                            fontSize: 12,
-                          ),
+                        const SizedBox(width: 10),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Cleanza',
+                              style: TextStyle(
+                                color: AppTheme.accentMustard,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 18,
+                              ),
+                            ),
+                            Text(
+                              workspace.chipLabelTr,
+                              style: TextStyle(
+                                color: AppTheme.textCream.withValues(alpha: 0.8),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

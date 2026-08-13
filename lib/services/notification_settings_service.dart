@@ -85,7 +85,8 @@ class NotificationSettingsService {
       final defaults = CommunicationConsent.defaults();
       await _persistCommunicationConsent(uid, defaults, ensureCreated: true);
       return defaults;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('NOTIFICATION_SETTINGS_GET_CONSENT_FAILED uid=$uid error=$e');
       return CommunicationConsent.defaults();
     }
   }
@@ -101,7 +102,8 @@ class NotificationSettingsService {
     try {
       final doc = await _firestore.collection('admins').doc(uid).get();
       return doc.exists && doc.data()?['isActive'] == true;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('NOTIFICATION_SETTINGS_IS_ACTIVE_ADMIN_FAILED uid=$uid error=$e');
       return false;
     }
   }

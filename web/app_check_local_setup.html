@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Cleanza — Local App Check Setup</title>
+</head>
+<body>
+  <p>Local App Check kurulumu yapılıyor…</p>
+  <script>
+    (async function () {
+      var host = (location.hostname || '').toLowerCase();
+      if (host !== 'localhost' && host !== '127.0.0.1') {
+        document.body.textContent = 'Yalnızca localhost için kullanılabilir.';
+        return;
+      }
+      try {
+        var res = await fetch('http://127.0.0.1:5099/token', { cache: 'no-store' });
+        if (!res.ok) throw new Error('setup_unavailable');
+        var token = (await res.text()).trim();
+        if (!token) throw new Error('token_empty');
+        localStorage.setItem('cleanza_app_check_debug_token', token);
+        self.FIREBASE_APPCHECK_DEBUG_TOKEN = token;
+        location.replace(location.origin + '/');
+      } catch (_) {
+        document.body.textContent =
+          'App Check kurulumu başarısız. tool/localhost_app_check_demo.js çalıştırın.';
+      }
+    })();
+  </script>
+</body>
+</html>

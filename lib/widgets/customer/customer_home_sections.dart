@@ -128,20 +128,22 @@ class CustomerHomeSections {
           ),
         ),
         SizedBox(height: 12.h),
-        Wrap(
-          spacing: 10.w,
-          runSpacing: 10.h,
-          children: const [
-            _TrustChip(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _TrustChip(
               icon: Icons.verified_user_outlined,
               label: 'Onaylı ustalar',
             ),
-            _TrustChip(icon: Icons.lock_outline, label: 'Güvenli ödeme'),
-            _TrustChip(
+            SizedBox(height: 10.h),
+            const _TrustChip(icon: Icons.lock_outline, label: 'Güvenli ödeme'),
+            SizedBox(height: 10.h),
+            const _TrustChip(
               icon: Icons.photo_camera_outlined,
               label: 'Fotoğraf/video kanıtlı iş süreci',
             ),
-            _TrustChip(
+            SizedBox(height: 10.h),
+            const _TrustChip(
               icon: Icons.compare_arrows_outlined,
               label: 'Teklifleri karşılaştır',
             ),
@@ -340,7 +342,6 @@ class _TrustChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: (MediaQuery.sizeOf(context).width - 52.w) / 2,
       padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 12.h),
       decoration: BoxDecoration(
         color: AppTheme.surfaceOlive,

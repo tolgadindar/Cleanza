@@ -1,0 +1,324 @@
+{
+  "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+  "scenarios": {
+    "s00_repair_supertest": {
+      "ok": true,
+      "skipped": true,
+      "reason": "PHASE17_START_AT=s01"
+    },
+    "s01_record_observations": {
+      "ok": true,
+      "result": {
+        "count": 9,
+        "first": "Qzx5LE6qemaFAX7zP06V"
+      }
+    },
+    "s02_duplicate_ignored": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "idempotent": true,
+        "observationId": "Qzx5LE6qemaFAX7zP06V"
+      }
+    },
+    "s03_sparse_estimate": {
+      "ok": true,
+      "result": {
+        "estimate": {
+          "estimatedMinMinor": 1050813,
+          "estimatedMaxMinor": 1421688,
+          "typicalPriceMinor": 1075000,
+          "currency": "TRY",
+          "confidenceLevel": "medium_confidence",
+          "sampleSizeBand": "30+",
+          "geographicBasis": "Türkiye",
+          "scopeBasis": "Elektrik / priz",
+          "estimateExplanation": "Bu tahmin, ülke genelindeki doğrulanmış benzer işlere göre hesaplanmıştır.",
+          "exclusions": [
+            "Fiyat; alanın büyüklüğü, mevcut durum, kullanılacak malzeme, işçilik süresi ve ek işlemlere göre değişebilir.",
+            "Net fiyat, inceleme veya keşif sonrasında belirlenir."
+          ],
+          "modelVersion": "cleanza_price_v1",
+          "segmentTier": "national",
+          "sampleCount": 64,
+          "outlierCount": 8,
+          "excludedCount": 0,
+          "generatedAt": "2026-07-26T15:55:12.332Z",
+          "isBinding": false
+        },
+        "estimateId": "dxu78PD7Do5kge7Pu5Il",
+        "segmentTier": "national"
+      }
+    },
+    "s04_rich_estimate": {
+      "ok": true,
+      "result": {
+        "estimate": {
+          "estimatedMinMinor": 913750,
+          "estimatedMaxMinor": 1421688,
+          "typicalPriceMinor": 1075000,
+          "currency": "TRY",
+          "confidenceLevel": "high_confidence",
+          "sampleSizeBand": "30+",
+          "geographicBasis": "İzmir / Bornova",
+          "scopeBasis": "Elektrik / priz",
+          "estimateExplanation": "Bu tahmin, bölgenizde tamamlanan benzer Cleanza işlerine göre hesaplanmıştır.",
+          "exclusions": [
+            "Fiyat; alanın büyüklüğü, mevcut durum, kullanılacak malzeme, işçilik süresi ve ek işlemlere göre değişebilir.",
+            "Net fiyat, inceleme veya keşif sonrasında belirlenir."
+          ],
+          "modelVersion": "cleanza_price_v1",
+          "segmentTier": "district_detailed",
+          "sampleCount": 76,
+          "outlierCount": 8,
+          "excludedCount": 0,
+          "generatedAt": "2026-07-26T15:55:38.938Z",
+          "isBinding": false
+        },
+        "estimateId": "ELgigEYc64GtbdUWfSxA",
+        "segmentTier": "district_detailed"
+      }
+    },
+    "s05_customer_estimate": {
+      "ok": true,
+      "result": {
+        "estimatedMinMinor": 913750,
+        "estimatedMaxMinor": 1421688,
+        "estimatedRangeText": "9.138 TL – 14.217 TL",
+        "typicalPriceMinor": 1075000,
+        "currency": "TRY",
+        "confidenceLevel": "high_confidence",
+        "estimateExplanation": "Bu tahmin, bölgenizde tamamlanan benzer Cleanza işlerine göre hesaplanmıştır.",
+        "exclusions": [
+          "Fiyat; alanın büyüklüğü, mevcut durum, kullanılacak malzeme, işçilik süresi ve ek işlemlere göre değişebilir.",
+          "Net fiyat, inceleme veya keşif sonrasında belirlenir."
+        ],
+        "requiresDiscovery": false,
+        "requiresPhotoReview": false,
+        "isBinding": false,
+        "generatedAt": "2026-07-26T15:55:41.440Z"
+      }
+    },
+    "s06_large_uncertain": {
+      "ok": true,
+      "result": {
+        "estimatedMinMinor": 776688,
+        "estimatedMaxMinor": 2132532,
+        "estimatedRangeText": "7.767 TL – 21.325 TL",
+        "typicalPriceMinor": 1075000,
+        "currency": "TRY",
+        "confidenceLevel": "high_confidence",
+        "estimateExplanation": "Bu iş kapsamı geniş veya belirsiz olabilir; keşif veya fotoğraf incelemesi sonrası net fiyat belirlenir.",
+        "exclusions": [
+          "Fiyat; alanın büyüklüğü, mevcut durum, kullanılacak malzeme, işçilik süresi ve ek işlemlere göre değişebilir.",
+          "Net fiyat, inceleme veya keşif sonrasında belirlenir.",
+          "Keşif veya fotoğraf incelemesi gerekebilir."
+        ],
+        "requiresDiscovery": true,
+        "requiresPhotoReview": false,
+        "isBinding": false,
+        "generatedAt": "2026-07-26T15:55:43.281Z"
+      }
+    },
+    "s07_offer_in_range": {
+      "ok": true,
+      "result": {
+        "estimatedRangeText": "9.138 TL – 14.217 TL",
+        "confidenceLevel": "high_confidence",
+        "offerClassification": "within_expected_range",
+        "requiresExplanation": false,
+        "requiresDiscovery": false,
+        "scopeBasis": "Elektrik / priz",
+        "geographicBasis": "İzmir / Bornova"
+      }
+    },
+    "s08_unusual_high_offer": {
+      "ok": true,
+      "result": {
+        "estimatedRangeText": "9.138 TL – 14.217 TL",
+        "confidenceLevel": "high_confidence",
+        "offerClassification": "above_expected_range",
+        "requiresExplanation": true,
+        "requiresDiscovery": false,
+        "scopeBasis": "Elektrik / priz",
+        "geographicBasis": "İzmir / Bornova"
+      }
+    },
+    "s09_fixed_price_candidate": {
+      "ok": true,
+      "result": {
+        "candidates": [
+          {
+            "candidateId": "p17_cand_1785080292832",
+            "sampleCount": 25,
+            "environment": "sandbox",
+            "isTestData": true,
+            "city": "İzmir",
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "district": "Bornova",
+            "category": "Elektrik",
+            "dispersion": 0.15,
+            "packageId": "g9aBoSbTjDqnuswri8k3",
+            "status": "approved_for_pilot",
+            "updatedAt": {
+              "_seconds": 1785080365,
+              "_nanoseconds": 935000000
+            }
+          },
+          {
+            "candidateId": "p17_cand_1785080522353",
+            "sampleCount": 25,
+            "environment": "sandbox",
+            "isTestData": true,
+            "city": "İzmir",
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "district": "Bornova",
+            "category": "Elektrik",
+            "dispersion": 0.15,
+            "packageId": "IBi3gJOhvSmlqDArcoog",
+            "status": "approved_for_pilot",
+            "updatedAt": {
+              "_seconds": 1785080590,
+              "_nanoseconds": 297000000
+            }
+          },
+          {
+            "candidateId": "p17_cand_1785081276912",
+            "sampleCount": 25,
+            "environment": "sandbox",
+            "isTestData": true,
+            "city": "İzmir",
+            "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+            "district": "Bornova",
+            "category": "Elektrik",
+            "dispersion": 0.15,
+            "status": "review_ready"
+          }
+        ]
+      }
+    },
+    "s10_approve_fixed_price_pilot": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "packageId": "N0pmUbcoIuZTakNCfpHg",
+        "correlationId": "pr_3f376c1245f143b7"
+      }
+    },
+    "s11_create_campaign": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "campaignId": "PtJSRoVbM0exj7G0XKhn",
+        "correlationId": "pr_44c5ba143417433d"
+      }
+    },
+    "s12_approve_campaign": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "correlationId": "pr_74c86b0da4f9492b"
+      }
+    },
+    "s13_campaign_eligibility": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "discountMinor": 10000
+      }
+    },
+    "s14_apply_redemption": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "redemptionId": "NU7nn1AUm8wUklLcTvox",
+        "discountMinor": 10000,
+        "correlationId": "pr_7a65f748e5b847fd"
+      }
+    },
+    "s15_duplicate_redemption_denied": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "idempotent": true,
+        "redemptionId": "NU7nn1AUm8wUklLcTvox"
+      }
+    },
+    "s16_create_referral": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "code": "P17276912",
+        "referralId": "vZdBVEB4a1QKsniOduTg"
+      }
+    },
+    "s17_self_referral_denied": {
+      "ok": true,
+      "result": {
+        "denied": true,
+        "reason": "self_referral"
+      }
+    },
+    "s18_reward_before_completion_denied": {
+      "ok": true,
+      "result": {
+        "denied": true
+      }
+    },
+    "s19_finalize_referral_reward": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "correlationId": "pr_4592c5176b184912"
+      }
+    },
+    "s20_idempotent_reward": {
+      "ok": true,
+      "result": {
+        "ok": true,
+        "idempotent": true
+      }
+    },
+    "s21_growth_overview": {
+      "ok": true,
+      "result": {
+        "summary": {
+          "estimateViews": 22,
+          "activeCampaigns": 3,
+          "referralRecords": 2,
+          "issuedReferralRewards": 2
+        },
+        "environment": "sandbox",
+        "testRunId": "AeZFpUZSoFhXpJxG0pWG"
+      }
+    },
+    "s22_production_untouched": {
+      "ok": true,
+      "result": {
+        "isTestData": true,
+        "testRunId": "AeZFpUZSoFhXpJxG0pWG"
+      }
+    },
+    "s23_no_iyzico": {
+      "ok": true,
+      "result": {
+        "iyzicoCalled": false
+      }
+    },
+    "s24_estimate_not_binding": {
+      "ok": true
+    },
+    "s25_sanitized_provider": {
+      "ok": true
+    }
+  },
+  "failures": [],
+  "LIVE_ACCEPTANCE": true,
+  "PRODUCTION_BUSINESS_DATA_AFFECTED": false,
+  "IYZIYO_CALLED": false,
+  "authMode": "cdp_browser",
+  "packageId": "N0pmUbcoIuZTakNCfpHg",
+  "campaignId": "PtJSRoVbM0exj7G0XKhn",
+  "referralId": "vZdBVEB4a1QKsniOduTg",
+  "redeemDiscount": 10000
+}

@@ -171,6 +171,36 @@ void main() {
         isFalse,
       );
     });
+
+    test('live checkout visible only for the real job owner', () {
+      final liveJob = _paymentPendingJob().copyWith(
+        isTestData: false,
+        testRunId: null,
+      );
+      final liveCustomer = UserModel(
+        uid: liveJob.customerId,
+        email: 'customer@example.com',
+        displayName: 'Gerçek Müşteri',
+        userType: 'customer',
+        isCustomer: true,
+        createdAt: DateTime.now(),
+      );
+      final visible = IyzicoSandboxPaymentPolicy.evaluateCheckoutButton(
+        job: liveJob,
+        customer: liveCustomer,
+        isOwner: true,
+      );
+      expect(visible.visible, isTrue);
+      expect(visible.environment, 'live');
+
+      final crossed = IyzicoSandboxPaymentPolicy.evaluateCheckoutButton(
+        job: liveJob,
+        customer: _superTestCustomer(),
+        isOwner: true,
+      );
+      expect(crossed.visible, isFalse);
+      expect(crossed.hiddenReason, 'production_isolation_mismatch');
+    });
   });
 
   group('MockPaymentCompletionPolicy', () {
@@ -181,7 +211,10 @@ void main() {
         paymentState: 'paid_held',
         paymentStatus: PaymentStatus.odemeAlindi,
       );
-      expect(MockPaymentCompletionPolicy.hasPaymentLinkageHints(linked), isTrue);
+      expect(
+        MockPaymentCompletionPolicy.hasPaymentLinkageHints(linked),
+        isTrue,
+      );
 
       final deceptiveId = linked.copyWith(
         paymentIntentId: 'iyz_job-1_other-job-offer',
@@ -191,13 +224,19 @@ void main() {
         isTrue,
         reason: 'Hints are non-authoritative; server verifies exact linkage',
       );
-      expect(MockPaymentCompletionPolicy.hasRealPaymentRecord(deceptiveId), isFalse);
+      expect(
+        MockPaymentCompletionPolicy.hasRealPaymentRecord(deceptiveId),
+        isFalse,
+      );
 
       final mockJob = linked.copyWith(
         isMockPayment: true,
         paymentProvider: 'mock',
       );
-      expect(MockPaymentCompletionPolicy.hasPaymentLinkageHints(mockJob), isFalse);
+      expect(
+        MockPaymentCompletionPolicy.hasPaymentLinkageHints(mockJob),
+        isFalse,
+      );
     });
 
     test('provider release button only for real iyzico held states', () {
@@ -215,11 +254,16 @@ void main() {
 
       final wrongOfferState = eligible.copyWith(paymentState: 'fraud_review');
       expect(
-        MockPaymentCompletionPolicy.canShowProviderReleaseRequest(wrongOfferState),
+        MockPaymentCompletionPolicy.canShowProviderReleaseRequest(
+          wrongOfferState,
+        ),
         isFalse,
       );
 
-      final mockJob = eligible.copyWith(isMockPayment: true, paymentProvider: 'mock');
+      final mockJob = eligible.copyWith(
+        isMockPayment: true,
+        paymentProvider: 'mock',
+      );
       expect(
         MockPaymentCompletionPolicy.canShowProviderReleaseRequest(mockJob),
         isFalse,
@@ -268,27 +312,33 @@ void main() {
       expect(repositorySource, contains('approveIyzicoProviderRelease'));
     });
 
-    test('customer UI does not route completion into provider release callable', () {
-      final customerBar = File(
-        'lib/widgets/customer/customer_job_actions_bar.dart',
-      ).readAsStringSync();
-      final jobDetail = File(
-        'lib/screens/job_detail_screen.dart',
-      ).readAsStringSync();
-      expect(customerBar, isNot(contains('approveProviderRelease')));
-      expect(customerBar, isNot(contains('ProviderPaymentReleaseService')));
-      expect(jobDetail, isNot(contains('approveProviderRelease')));
-      expect(jobDetail, contains('providerReleasePendingMessage'));
-    });
+    test(
+      'customer UI does not route completion into provider release callable',
+      () {
+        final customerBar = File(
+          'lib/widgets/customer/customer_job_actions_bar.dart',
+        ).readAsStringSync();
+        final jobDetail = File(
+          'lib/screens/job_detail_screen.dart',
+        ).readAsStringSync();
+        expect(customerBar, isNot(contains('approveProviderRelease')));
+        expect(customerBar, isNot(contains('ProviderPaymentReleaseService')));
+        expect(jobDetail, isNot(contains('approveProviderRelease')));
+        expect(jobDetail, contains('providerReleasePendingMessage'));
+      },
+    );
 
-    test('provider job detail exposes release request for assigned provider', () {
-      final providerDetail = File(
-        'lib/screens/provider_job_detail_screen.dart',
-      ).readAsStringSync();
-      expect(providerDetail, contains('ProviderPaymentReleaseService'));
-      expect(providerDetail, contains('Ödeme Aktarımını Talep Et'));
-      expect(providerDetail, contains('canShowProviderReleaseRequest'));
-    });
+    test(
+      'provider job detail exposes release request for assigned provider',
+      () {
+        final providerDetail = File(
+          'lib/screens/provider_job_detail_screen.dart',
+        ).readAsStringSync();
+        expect(providerDetail, contains('ProviderPaymentReleaseService'));
+        expect(providerDetail, contains('Ödeme Aktarımını Talep Et'));
+        expect(providerDetail, contains('canShowProviderReleaseRequest'));
+      },
+    );
 
     test('payment repository requires offerId for checkout', () {
       final source = File(
@@ -320,13 +370,16 @@ void main() {
   });
 
   group('PaymentReversalService', () {
-    test('service layer calls reverseIyzicoPayment without customer UI exposure', () {
-      final source = File(
-        'lib/services/payment_reversal_service.dart',
-      ).readAsStringSync();
-      expect(source, contains('reverseIyzicoPayment'));
-      expect(source, contains('paymentIntentId'));
-      expect(source, isNot(contains('Scaffold')));
-    });
+    test(
+      'service layer calls reverseIyzicoPayment without customer UI exposure',
+      () {
+        final source = File(
+          'lib/services/payment_reversal_service.dart',
+        ).readAsStringSync();
+        expect(source, contains('reverseIyzicoPayment'));
+        expect(source, contains('paymentIntentId'));
+        expect(source, isNot(contains('Scaffold')));
+      },
+    );
   });
 }

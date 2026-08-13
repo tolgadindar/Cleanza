@@ -1,0 +1,124 @@
+{
+  "testRunId": "pr_gate_1785348197878",
+  "pestControl": {
+    "submit": "PASS",
+    "requestId": "NioqjoE71A4g6DwzskaY",
+    "status": "collecting_prices",
+    "publicLocation": "Akıncı, Konak, İzmir",
+    "fullAddressHidden": true,
+    "categoryAnswers": true
+  },
+  "categories": [
+    {
+      "category": "Temizlik",
+      "submit": "PASS",
+      "list": "PASS",
+      "provider": "PASS",
+      "cancel": "PASS",
+      "notes": [],
+      "requestId": "BynFCN36quxnz3UatLaZ"
+    },
+    {
+      "category": "Su Tesisatı",
+      "submit": "PASS",
+      "list": "PASS",
+      "provider": "PASS",
+      "cancel": "PASS",
+      "notes": [],
+      "requestId": "jOcMiHv3HHBf287zBbRz"
+    },
+    {
+      "category": "Elektrik",
+      "submit": "PASS",
+      "list": "PASS",
+      "provider": "PASS",
+      "cancel": "PASS",
+      "notes": [],
+      "requestId": "QXEj6bxX0YvpXH1NnUsV"
+    },
+    {
+      "category": "Boya / Badana",
+      "submit": "PASS",
+      "list": "PASS",
+      "provider": "PASS",
+      "cancel": "PASS",
+      "notes": [],
+      "requestId": "bZdwzEhvdPlSnpa4dtmw"
+    },
+    {
+      "category": "Montaj",
+      "submit": "PASS",
+      "list": "PASS",
+      "provider": "PASS",
+      "cancel": "PASS",
+      "notes": [],
+      "requestId": "gpQpm21TufQLO2DY01hg"
+    },
+    {
+      "category": "Tadilat",
+      "submit": "PASS",
+      "list": "PASS",
+      "provider": "PASS",
+      "cancel": "PASS",
+      "notes": [],
+      "requestId": "FKOvteCS9j3Gdz9MZY6J"
+    },
+    {
+      "category": "Beyaz Eşya",
+      "submit": "PASS",
+      "list": "PASS",
+      "provider": "PASS",
+      "cancel": "PASS",
+      "notes": [],
+      "requestId": "5mzKdvkPExB6ZZRcjI2c"
+    },
+    {
+      "category": "Kombi ve Klima",
+      "submit": "PASS",
+      "list": "PASS",
+      "provider": "PASS",
+      "cancel": "PASS",
+      "notes": [],
+      "requestId": "vhu7d7sK5Hua1X7k72nI"
+    },
+    {
+      "category": "Peyzaj",
+      "submit": "PASS",
+      "list": "PASS",
+      "provider": "PASS",
+      "cancel": "PASS",
+      "notes": [],
+      "requestId": "PMFA1b4K4CMQAOGbYZAF"
+    },
+    {
+      "category": "Kapı / Pencere",
+      "submit": "PASS",
+      "list": "PASS",
+      "provider": "PASS",
+      "cancel": "PASS",
+      "notes": [],
+      "requestId": "sHVoIlJlP6uPKCO54HoE"
+    },
+    {
+      "category": "İlaçlama / Haşere",
+      "submit": "PASS",
+      "list": "PASS",
+      "provider": "PASS",
+      "cancel": "PASS",
+      "notes": [],
+      "requestId": "fd8t9xxCfHmMSBWKMB2x"
+    },
+    {
+      "category": "Periyodik Bakım",
+      "submit": "PASS",
+      "list": "PASS",
+      "provider": "PASS",
+      "cancel": "PASS",
+      "notes": [],
+      "requestId": "1LHvH9YQG4DIeHEDu3l2"
+    }
+  ],
+  "passed": 12,
+  "failed": 0,
+  "writtenAt": "2026-07-29T18:03:56.137Z"
+}

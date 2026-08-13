@@ -18,6 +18,8 @@ class CategoryMarketplaceRules {
     'renovation',
     'komple_tadilat',
     'komple-tadilat',
+    'boya_badana',
+    'painting',
   };
 
   static const discoveryRequiredServiceIds = {
@@ -118,6 +120,7 @@ class CategoryMarketplaceRules {
     final normalizedServiceName = normalizeTr(serviceName);
     if (normalizedServiceName.isEmpty) return false;
     if (isDirectSmallRepair(serviceName: serviceName)) return false;
+    if (normalizedServiceName.contains('dekoratif boya')) return true;
     if (discoveryRequiredServiceIds.contains(deriveServiceId(serviceName)) ||
         normalizedServiceName == 'tadilat' ||
         normalizedServiceName.contains('komple tadilat') ||
@@ -154,6 +157,8 @@ class CategoryMarketplaceRules {
     return value
         .trim()
         .toLowerCase()
+        .replaceAll('/', ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
         .replaceAll('ı', 'i')
         .replaceAll('İ', 'i')
         .replaceAll('I', 'i')

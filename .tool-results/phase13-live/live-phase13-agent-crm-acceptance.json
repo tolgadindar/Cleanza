@@ -1,0 +1,41 @@
+{
+  "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+  "timestamp": "2026-07-26T08:58:04.216Z",
+  "LIVE_CASE_CREATED": true,
+  "LIVE_CASE_ASSIGNED": true,
+  "LIVE_NOTE_CREATED": true,
+  "LIVE_TASK_CREATED": true,
+  "LIVE_REASSIGNMENT": true,
+  "LIVE_RESOLUTION": true,
+  "LIVE_REOPEN": true,
+  "IMMUTABLE_TIMELINE": true,
+  "SENSITIVE_DATA_EXPOSURE": false,
+  "CUSTOMER_360": true,
+  "PROVIDER_360": true,
+  "ROLE_BASED_VISIBILITY": true,
+  "PRODUCTION_BUSINESS_DATA_AFFECTED": false,
+  "IYZIYO_CALLED": false,
+  "failures": [],
+  "caseId": "Ggc26VLEEbPz25r6atEv",
+  "taskId": "P8oMFfXMS59xwFlmwoeC",
+  "timelineActions": [
+    "case_created",
+    "agent_assigned",
+    "agent_assigned",
+    "status_changed",
+    "priority_changed",
+    "note_added",
+    "task_created",
+    "status_changed",
+    "agent_assigned",
+    "resolution",
+    "reopened"
+  ],
+  "dashboard": {
+    "assignedCases": 0,
+    "urgentCases": 0
+  },
+  "customerName": "İlknur Işık",
+  "sandboxIsolationDenied": true,
+  "pass": true
+}

@@ -1,0 +1,61 @@
+{
+  "phase": 11,
+  "writtenAt": "2026-08-07T00:00:00+03:00",
+  "supersedes": ".tool-results/phase11-live/live-phase11-exit-gate.json",
+  "automated": {
+    "flutterAnalyzeErrors": 0,
+    "flutterAnalyzeAdvisories": 741,
+    "flutterFull": {
+      "passed": 1087,
+      "skipped": 3,
+      "failed": 0
+    },
+    "functions": {
+      "testsPassed": 476,
+      "testsFailed": 0,
+      "typescriptBuild": "PASS"
+    },
+    "webReleaseBuild": "PASS",
+    "firestoreRulesNoWriteSimulation": {
+      "protectedCollections": 11,
+      "expectation": "DENY",
+      "passed": 11,
+      "failed": 0,
+      "writesCommitted": 0
+    },
+    "paymentProviderSecretScan": "PASS",
+    "gitDiffCheck": "PASS"
+  },
+  "liveEvidence": {
+    "discovery": [
+      ".tool-results/phase04-live/scenario-01-travel-arrive-start.json",
+      ".tool-results/phase04-live/scenario-02-report-decision.json"
+    ],
+    "directService": ".tool-results/phase05-live/scenario-01-direct-happy.json",
+    "projectPackages": ".tool-results/phase06-live/scenario-01-package-yola.json",
+    "team": ".tool-results/phase07-live/live-17-gate-complete.json",
+    "corporate": ".tool-results/phase08-live/live-22-gate.json",
+    "regulated": ".tool-results/phase09-live/live-phase09-exit-gate.json",
+    "qualityClosure": ".tool-results/phase10-live/live-phase10-exit-gate.json",
+    "roleLoops20260807": {
+      "customer": "PASS",
+      "corporate": "PASS",
+      "providerNormal": "PASS",
+      "providerBadged": "PASS",
+      "providerEmergency": "PASS",
+      "providerPest": "PASS",
+      "providerPeriodic": "PASS",
+      "discoveryOperator": "PASS",
+      "teamLeader": "PASS",
+      "teamMember": "PASS",
+      "crmAdmin": "PASS"
+    }
+  },
+  "targetedDeploys": {
+    "repairStuckImplementationWorkplan": "PASS"
+  },
+  "p0": [],
+  "p1": [],
+  "preIyzicoExitGate": "PASS",
+  "phase12MayStart": "YES"
+}

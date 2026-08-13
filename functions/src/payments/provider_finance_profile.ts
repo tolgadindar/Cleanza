@@ -4,6 +4,7 @@ import {
   FINANCE_REVIEW_STATUSES, isApprovedFinanceProfile, isCompleteFinanceProfile, LEGAL_STATUSES,
   maskedFinanceProfile, ProviderLegalStatus,
 } from './provider_finance_private';
+import {assertStaffPermission, loadStaffContext} from '../admin/staff_permissions';
 
 const db = () => admin.firestore();
 const OWNER_FIELDS = new Set([
@@ -17,17 +18,43 @@ function requireAuth(request: CallableRequest<unknown>): string {
   return request.auth.uid;
 }
 
-async function assertAccounting(uid: string): Promise<void> {
-  const user = (await db().collection('users').doc(uid).get()).data() ?? {};
-  if (user.isAdmin !== true && !['admin', 'staff', 'super_admin', 'accounting'].includes(String(user.role ?? ''))) {
-    throw new HttpsError('permission-denied', 'Muhasebe yetkisi gerekli.');
-  }
+async function assertAccounting(request: CallableRequest): Promise<void> {
+  const staff = await loadStaffContext(request);
+  assertStaffPermission(staff, 'accounting.review');
 }
 
 export async function getProviderFinanceProfileHandler(request: CallableRequest) {
   const uid = requireAuth(request);
   const snap = await db().collection('providerFinancePrivate').doc(uid).get();
   return {ok: true, profile: maskedFinanceProfile(snap.data() ?? {})};
+}
+
+export async function listProviderFinanceReviewsHandler(request: CallableRequest) {
+  requireAuth(request);
+  await assertAccounting(request);
+  const snapshot = await db().collection('providerFinancePrivate')
+    .where('reviewStatus', 'in', ['pending_accounting_review', 'pending_document_review'])
+    .limit(100)
+    .get();
+  const reviews = await Promise.all(snapshot.docs.map(async (doc) => {
+    const data = doc.data();
+    const user = (await db().collection('users').doc(doc.id).get()).data() ?? {};
+    const masked = maskedFinanceProfile(data);
+    return {
+      providerId: doc.id,
+      providerName: String(user.fullName ?? `${data.contactName ?? ''} ${data.contactSurname ?? ''}`).trim(),
+      providerEmail: String(user.email ?? data.email ?? ''),
+      legalStatus: data.legalStatus ?? null,
+      reviewStatus: data.reviewStatus ?? 'draft',
+      paymentEligible: masked.paymentEligible,
+      identityNumberMasked: masked.identityNumberMasked,
+      ibanMasked: masked.ibanMasked,
+      verifiedAddress: String(data.verifiedAddress ?? ''),
+      phoneNumber: String(data.phoneNumber ?? ''),
+      submittedAt: data.updatedAt ?? null,
+    };
+  }));
+  return {ok: true, reviews};
 }
 
 export async function saveProviderFinanceProfileHandler(request: CallableRequest<Record<string, unknown>>) {
@@ -60,7 +87,7 @@ export async function saveProviderFinanceProfileHandler(request: CallableRequest
 
 export async function reviewProviderFinanceProfileHandler(request: CallableRequest<Record<string, unknown>>) {
   const actor = requireAuth(request);
-  await assertAccounting(actor);
+  await assertAccounting(request);
   const providerId = String(request.data?.providerId ?? '').trim();
   const status = String(request.data?.status ?? '');
   if (!providerId || !FINANCE_REVIEW_STATUSES.includes(status as never)) throw new HttpsError('invalid-argument', 'Geçersiz inceleme kararı.');
@@ -188,6 +215,7 @@ export async function createProviderWithdrawalRequestHandler(request: CallableRe
 }
 
 export const getProviderFinanceProfile = onCall({enforceAppCheck: true}, getProviderFinanceProfileHandler);
+export const listProviderFinanceReviews = onCall({enforceAppCheck: true}, listProviderFinanceReviewsHandler);
 export const saveProviderFinanceProfile = onCall({enforceAppCheck: true}, saveProviderFinanceProfileHandler);
 export const reviewProviderFinanceProfile = onCall({enforceAppCheck: true}, reviewProviderFinanceProfileHandler);
 export const createProviderWithdrawalRequest = onCall({enforceAppCheck: true}, createProviderWithdrawalRequestHandler);

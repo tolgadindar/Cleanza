@@ -87,6 +87,37 @@ export async function advanceExpenseVoucherHandler(request: CallableRequest<Reco
   return {ok: true, voucherId: id, state: next};
 }
 
+/**
+ * Lets a provider see their own gider pusulası (expense voucher) history —
+ * previously there was no way for a provider to discover past vouchers
+ * without already knowing the document id (they are created by accounting,
+ * not the provider), so "where are my past invoices" had no answer.
+ */
+export async function listMyExpenseVouchersHandler(request: CallableRequest<Record<string, unknown>>) {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
+  const snapshot = await admin.firestore().collection('expenseVouchersPrivate')
+    .where('providerId', '==', request.auth.uid)
+    .orderBy('createdAt', 'desc')
+    .limit(100)
+    .get();
+  const vouchers = snapshot.docs.map((doc) => {
+    const data = doc.data();
+    return {
+      voucherId: doc.id,
+      serial: data.serial ?? null,
+      jobId: data.jobId ?? null,
+      serviceDescription: data.serviceDescription ?? null,
+      state: data.state ?? 'draft',
+      grossMinor: data.grossMinor ?? 0,
+      withheldMinor: data.withheldMinor ?? 0,
+      netPayableMinor: data.netPayableMinor ?? 0,
+      issuedAt: data.issuedAt ?? null,
+      createdAt: data.createdAt ?? null,
+    };
+  });
+  return {ok: true, vouchers};
+}
+
 export async function getExpenseVoucherPrintDocumentHandler(request: CallableRequest<Record<string, unknown>>) {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
   const id = String(request.data?.voucherId ?? '').trim();
@@ -103,3 +134,4 @@ export async function getExpenseVoucherPrintDocumentHandler(request: CallableReq
 export const createExpenseVoucher = onCall({enforceAppCheck: true}, createExpenseVoucherHandler);
 export const advanceExpenseVoucher = onCall({enforceAppCheck: true}, advanceExpenseVoucherHandler);
 export const getExpenseVoucherPrintDocument = onCall({enforceAppCheck: true}, getExpenseVoucherPrintDocumentHandler);
+export const listMyExpenseVouchers = onCall({enforceAppCheck: true}, listMyExpenseVouchersHandler);

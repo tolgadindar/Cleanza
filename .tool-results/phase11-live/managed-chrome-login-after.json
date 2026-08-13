@@ -1,0 +1,14 @@
+{
+  "uid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+  "documentUpdateTime": "2026-07-21T05:19:40.341983Z",
+  "userType": "customer",
+  "updatedAt": "2026-07-21T05:19:39.962Z",
+  "activeTestPersona": "discovery_operator",
+  "activeWorkspace": "discovery_operator",
+  "activeSuperTestRunId": "AeZFpUZSoFhXpJxG0pWG",
+  "isTestAccount": true,
+  "isSuperTestAccount": true,
+  "isTestData": true,
+  "primaryCategory": "elektrik",
+  "productionMarker": null
+}

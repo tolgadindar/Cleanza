@@ -1,0 +1,34 @@
+{
+  "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+  "ids": {
+    "provPrimary": "p13prov_pri",
+    "provBackup1": "p13prov_b1",
+    "provBackup2": "p13prov_b2",
+    "provFullCap": "p13prov_full",
+    "jobEmergency": "p13job_emrg"
+  },
+  "checks": {
+    "emergencyUiLoaded": true,
+    "primaryVisible": true,
+    "backup1Visible": true,
+    "backup2Visible": true,
+    "threeInviteButtons": true,
+    "fullCapacityExcluded": true,
+    "fullCapacityExclusionReason": true,
+    "addressExposure": 0,
+    "sensitiveDataExposure": 0,
+    "inviteButtonCount": 3,
+    "firstInvitation": true,
+    "successSemantics": true,
+    "invitationRecord": true,
+    "invitationRecordCount": 1,
+    "invitationAudit": true,
+    "duplicateAttempt": true,
+    "duplicateSemantics": true,
+    "duplicateRecordCreated": false,
+    "duplicateAuditCountUnchanged": true
+  },
+  "failures": [],
+  "cdpPort": "58464",
+  "bodySample": "Acil sevk sıralaması Yaklaşık servis alanı konumu kullanılır; özel adres gösterilmez.\nP13 Full Capacity exclusion FULL_CAPACITY P13 Full Capacity Hariç tutuldu: FULL_CAPACITY\nDavet et\nDavet et\nDavet et\nCleanza\nİletişim kutusu\nAcil sevk sıralaması Yaklaşık servis alanı konumu kullanılır; özel adres gösterilmez.\nP13 Full Capacity exclusion FULL_CAPACITY P13 Full Capacity Hariç tutuldu: FULL_CAPACITY\nDavet et\nDavet et\nDavet et"
+}

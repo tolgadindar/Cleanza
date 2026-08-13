@@ -40,9 +40,9 @@ class NotificationBellButton extends ConsumerWidget {
       child: Container(
         padding: EdgeInsets.all(10.w),
         decoration: BoxDecoration(
-          color: AppTheme.surfaceOlive,
+          color: AppTheme.accentMustard.withValues(alpha: 0.14),
           border: Border.all(
-            color: AppTheme.secondaryGrey.withValues(alpha: 0.3),
+            color: AppTheme.accentMustard.withValues(alpha: 0.4),
           ),
           shape: BoxShape.circle,
         ),
@@ -51,7 +51,7 @@ class NotificationBellButton extends ConsumerWidget {
           children: [
             const Icon(
               Icons.notifications_none_rounded,
-              color: AppTheme.textCream,
+              color: AppTheme.accentMustard,
             ),
             if (unreadCount > 0)
               Positioned(

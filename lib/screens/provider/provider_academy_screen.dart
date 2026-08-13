@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/auth/dashboard_access.dart';
 import '../../services/academy_service.dart';
 
-class ProviderAcademyScreen extends StatefulWidget {
+class ProviderAcademyScreen extends ConsumerStatefulWidget {
   const ProviderAcademyScreen({super.key});
 
   @override
-  State<ProviderAcademyScreen> createState() => _ProviderAcademyScreenState();
+  ConsumerState<ProviderAcademyScreen> createState() =>
+      _ProviderAcademyScreenState();
 }
 
-class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
+class _ProviderAcademyScreenState extends ConsumerState<ProviderAcademyScreen> {
   final _service = AcademyService();
   bool _loading = true;
   String? _error;
@@ -24,13 +27,43 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
     _load();
   }
 
+  /// Aktif Süper Test koşusu varsa 'sandbox' + o testRunId. Yoksa, hesabın
+  /// kendi sandbox işareti (isTestData + testRunId — TEST_ACTORS.md'deki
+  /// düz sandbox hesapları için, Süper Test persona'sı çalıştırmıyor olsalar
+  /// bile) kullanılır. İkisi de yoksa 'live'.
+  /// AcademyService'in varsayılanı ('sandbox') gerçek usta hesaplarını da
+  /// yanlışlıkla test verisi gibi işaretlerdi — bkz. görev #68. Ardından
+  /// sadece activeSuperTestRunId'ye bakmak da TEST_ACTORS.md hesaplarını
+  /// yanlışlıkla 'live' işaretledi (backend assertEnvironmentIsolation bu
+  /// hesapların isTestData:true olduğunu görünce "Ortam eşleşmiyor" ile
+  /// reddediyordu — canlı QA sırasında bulunan regresyon).
+  ({String environment, String? testRunId}) get _envArgs {
+    final profile = ref.read(providerDashboardAccessProvider).profile;
+    final superTestRunId = (profile?.activeSuperTestRunId ?? '').trim();
+    if (superTestRunId.isNotEmpty) {
+      return (environment: 'sandbox', testRunId: superTestRunId);
+    }
+    if (profile?.isTestData == true) {
+      final ownRunId = (profile?.testRunId ?? '').trim();
+      return (
+        environment: 'sandbox',
+        testRunId: ownRunId.isEmpty ? null : ownRunId,
+      );
+    }
+    return (environment: 'live', testRunId: null);
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final status = await _service.getProviderAcademyStatus();
+      final env = _envArgs;
+      final status = await _service.getProviderAcademyStatus(
+        environment: env.environment,
+        testRunId: env.testRunId,
+      );
       setState(() {
         _status = status;
         _loading = false;
@@ -54,24 +87,43 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
   Future<void> _startCourse(Map<String, dynamic> course) async {
     final courseId = '${course['courseId']}';
     final status = '${course['status'] ?? 'not_started'}';
-    setState(() => _loading = true);
-    if (status == 'not_started') {
-      await _service.enrollProviderInCourse({'courseId': courseId});
-    }
-    final coursePayload = await _service.getAcademyCourse(courseId: courseId);
-    final assessment = Map<String, dynamic>.from(
-      coursePayload['assessment'] as Map? ?? {},
-    );
+    final env = _envArgs;
     setState(() {
-      _activeCourse = Map<String, dynamic>.from(
-        coursePayload['course'] as Map? ?? course,
-      );
-      _questions = List<Map<String, dynamic>>.from(
-        assessment['questions'] as List? ?? const [],
-      );
-      _answers.clear();
-      _loading = false;
+      _loading = true;
+      _error = null;
     });
+    try {
+      if (status == 'not_started') {
+        await _service.enrollProviderInCourse({
+          'courseId': courseId,
+          'environment': env.environment,
+          if (env.testRunId != null) 'testRunId': env.testRunId,
+        });
+      }
+      final coursePayload = await _service.getAcademyCourse(
+        courseId: courseId,
+        environment: env.environment,
+        testRunId: env.testRunId,
+      );
+      final assessment = Map<String, dynamic>.from(
+        coursePayload['assessment'] as Map? ?? {},
+      );
+      setState(() {
+        _activeCourse = Map<String, dynamic>.from(
+          coursePayload['course'] as Map? ?? course,
+        );
+        _questions = List<Map<String, dynamic>>.from(
+          assessment['questions'] as List? ?? const [],
+        );
+        _answers.clear();
+        _loading = false;
+      });
+    } catch (_) {
+      setState(() {
+        _error = 'Kurs başlatılamadı. Lütfen tekrar deneyin.';
+        _loading = false;
+      });
+    }
   }
 
   Future<void> _submitAssessment() async {
@@ -85,26 +137,37 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
       }
       return {'questionId': id, 'value': _answers[id] == true};
     }).toList();
-    final result = await _service.submitAcademyAssessment({
-      'courseId': _activeCourse!['courseId'],
-      'answers': answers,
-    });
-    setState(() {
-      _loading = false;
-      _activeCourse = null;
-      _questions = const [];
-    });
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          result['passed'] == true
-              ? 'Sınav geçildi (${result['score']}%)'
-              : 'Sınav başarısız (${result['score']}%)',
+    final env = _envArgs;
+    try {
+      final result = await _service.submitAcademyAssessment({
+        'courseId': _activeCourse!['courseId'],
+        'answers': answers,
+        'environment': env.environment,
+        if (env.testRunId != null) 'testRunId': env.testRunId,
+      });
+      setState(() {
+        _loading = false;
+        _activeCourse = null;
+        _questions = const [];
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result['passed'] == true
+                ? 'Sınav geçildi (${result['score']}%)'
+                : 'Sınav başarısız (${result['score']}%)',
+          ),
         ),
-      ),
-    );
-    await _load();
+      );
+      await _load();
+    } catch (_) {
+      setState(() => _loading = false);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sınav gönderilemedi. Lütfen tekrar deneyin.')),
+      );
+    }
   }
 
   @override
@@ -129,13 +192,14 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
     );
 
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Cleanza Akademi'),
           bottom: const TabBar(
             isScrollable: true,
             tabs: [
+              Tab(text: 'Kılavuz'),
               Tab(text: 'Zorunlu Eğitimler'),
               Tab(text: 'Devam Edenler'),
               Tab(text: 'Tamamlananlar'),
@@ -146,6 +210,7 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
         ),
         body: TabBarView(
           children: [
+            _guideList(),
             _mandatoryCatalogList(required),
             _courseList(inProgress, emptyLabel: 'Devam eden eğitim yok'),
             _courseList(completed, emptyLabel: 'Tamamlanan eğitim yok'),
@@ -154,6 +219,65 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Tüm eğitimlerin (zorunlu + opsiyonel) kılavuz içeriğini durumdan
+  /// (tamamlandı/süresi geçti) bağımsız olarak her zaman gösterir.
+  Widget _guideList() {
+    final optional = List<Map<String, dynamic>>.from(
+      _status?['optionalCourses'] as List? ?? const [],
+    );
+    final all = [..._catalogCourses, ...optional];
+    if (all.isEmpty) {
+      return const Center(child: Text('Henüz eğitim kılavuzu bulunmuyor.'));
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: all.length,
+      itemBuilder: (context, index) {
+        final course = all[index];
+        final title = '${course['title'] ?? course['courseId']}';
+        final description = '${course['description'] ?? ''}'.trim();
+        final modules = List<Map<String, dynamic>>.from(
+          course['modules'] as List? ?? const [],
+        );
+        final status = '${course['status'] ?? 'not_started'}';
+        return Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ExpansionTile(
+            title: Text(title),
+            subtitle: description.isEmpty ? null : Text(description),
+            trailing: status == 'completed'
+                ? const Chip(label: Text('Tamamlandı'))
+                : null,
+            children: [
+              if (modules.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('Bu eğitim için kılavuz içeriği eklenmemiş.'),
+                )
+              else
+                ...modules.map(
+                  (mod) => Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${mod['title'] ?? ''}',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 6),
+                        Text('${mod['content'] ?? ''}'),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -174,6 +298,20 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
     return _courseList(items, emptyLabel: 'Zorunlu eğitim bulunamadı');
   }
 
+  static const Map<String, String> _statusLabelsTr = {
+    'not_started': 'Başlanmadı',
+    'enrolled': 'Kayıtlı',
+    'in_progress': 'Devam ediyor',
+    'completed': 'Tamamlandı',
+    'failed': 'Başarısız',
+    'expired': 'Süresi doldu',
+  };
+
+  static String _statusLabel(dynamic status) {
+    final key = '${status ?? 'not_started'}';
+    return _statusLabelsTr[key] ?? key;
+  }
+
   Widget _courseList(
     List<Map<String, dynamic>> items, {
     String? emptyLabel,
@@ -192,11 +330,12 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
         final description = '${item['description'] ?? ''}'.trim();
         final uiAction = actionLabel ?? '${item['uiAction'] ?? 'Başla'}';
         final completed = '${item['status']}' == 'completed';
+        final statusLabel = _statusLabel(item['status']);
         return ListTile(
           title: Text(title),
           subtitle: description.isEmpty
-              ? Text('Durum: ${item['status'] ?? 'not_started'}')
-              : Text('$description\nDurum: ${item['status'] ?? 'not_started'}'),
+              ? Text('Durum: $statusLabel')
+              : Text('$description\nDurum: $statusLabel'),
           isThreeLine: description.isNotEmpty,
           trailing: completed
               ? const Chip(label: Text('Tamamlandı'))
@@ -240,7 +379,7 @@ class _ProviderAcademyScreenState extends State<ProviderAcademyScreen> {
         final title = titleByCourse[courseId] ?? courseId;
         return ListTile(
           title: Text(title),
-          subtitle: Text('Durum: ${c['status']} • Puan: ${c['score'] ?? '-'}'),
+          subtitle: Text('Durum: ${_statusLabel(c['status'])} • Puan: ${c['score'] ?? '-'}'),
         );
       },
     );

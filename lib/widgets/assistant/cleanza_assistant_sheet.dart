@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../screens/crm/crm_ai_copilot_screen.dart';
+import '../../screens/crm/crm_rehber_chat_screen.dart';
+import '../../screens/customer/cleanza_rehber_chat_screen.dart';
 import '../../screens/customer/customer_ai_assistant_screen.dart';
 import '../../screens/provider/provider_ai_assistant_screen.dart';
+import '../../screens/provider/provider_rehber_chat_screen.dart';
 import '../../models/staff_model.dart';
 import 'cleanza_assistant_actions.dart';
 import 'cleanza_assistant_icon.dart';
@@ -205,20 +207,24 @@ class CleanzaAssistantSheet {
     ProviderAssistantAction? providerAction,
   ) {
     return switch (role) {
-      CleanzaAssistantRole.customer => CustomerAiAssistantScreen(
-        embedded: true,
-        testRunId: testRunId,
-        initialAction: customerAction,
-      ),
-      CleanzaAssistantRole.provider => ProviderAiAssistantScreen(
-        embedded: true,
-        testRunId: testRunId,
-        jobId: jobId,
-        initialAction: providerAction,
-      ),
+      CleanzaAssistantRole.customer => customerAction == null
+          ? CleanzaRehberChatScreen(embedded: true, testRunId: testRunId)
+          : CustomerAiAssistantScreen(
+              embedded: true,
+              testRunId: testRunId,
+              initialAction: customerAction,
+            ),
+      CleanzaAssistantRole.provider => providerAction == null
+          ? ProviderRehberChatScreen(embedded: true, testRunId: testRunId)
+          : ProviderAiAssistantScreen(
+              embedded: true,
+              testRunId: testRunId,
+              jobId: jobId,
+              initialAction: providerAction,
+            ),
       CleanzaAssistantRole.crm || CleanzaAssistantRole.admin =>
         staff != null
-            ? CrmAiCopilotScreen(staff: staff, caseId: caseId)
+            ? CrmRehberChatScreen(staff: staff, caseId: caseId, testRunId: testRunId, embedded: true)
             : const Center(
                 child: Text(
                   'CRM asistanı için oturum gerekli.',

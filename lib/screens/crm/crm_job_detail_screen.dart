@@ -1,9 +1,12 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/crm/crm_job_timeline.dart';
 import '../../core/jobs/job_display_formatter.dart';
+import '../../core/jobs/job_media_display_item.dart';
+import '../../core/legal/legal_document_types.dart';
 import '../../core/marketplace/job_status_mapper.dart';
 import '../../core/pricing/offer_pricing_snapshot.dart';
 import '../../core/theme/app_theme.dart';
@@ -13,6 +16,7 @@ import '../../models/job_card.dart';
 import '../../models/job_workflow.dart';
 import '../../models/staff_model.dart';
 import '../../models/user_model.dart';
+import '../legal/my_legal_documents_screen.dart';
 import 'crm_dashboard_data.dart';
 import 'crm_job_detail_admin_panel.dart';
 import 'widgets/crm_dashboard_widgets.dart';
@@ -80,7 +84,7 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 9, vsync: this);
+    _tabs = TabController(length: 10, vsync: this);
   }
 
   @override
@@ -117,6 +121,7 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
               Tab(text: 'Kabul'),
               Tab(text: 'Akış'),
               Tab(text: 'Medya'),
+              Tab(text: 'Sözleşmeler'),
               Tab(text: 'Muhasebe'),
               Tab(text: 'Loglar'),
               Tab(text: 'Müdahale'),
@@ -133,6 +138,7 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
               _acceptedOfferTab(job, offersAsync),
               _workflowTab(job, offersAsync),
               _mediaTab(job),
+              _contractsTab(job),
               _paymentTab(job, offersAsync),
               _logsTab(job, offersAsync, auditAsync, taskLogsAsync),
               widget.staff != null
@@ -195,7 +201,10 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
         ),
         const SizedBox(height: 8),
         for (final entry in answers.entries)
-          _row(entry.key, entry.value?.toString() ?? '—'),
+          _row(
+            JobDisplayFormatter.formatLabel(entry.key),
+            JobDisplayFormatter.formatValue(entry.value, key: entry.key),
+          ),
       ],
     ]);
   }
@@ -366,8 +375,8 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
 
   Widget _mediaTab(JobCard job) {
     final wf = job.workflow ?? const JobWorkflowState();
+    final creationMedia = job.mediaItems;
     final sections = <String, List<JobWorkflowMediaEntry>>{
-      'Müşteri iş açılış medyası': const [],
       'Önce medya': wf.beforeMedia,
       'Sırasında medya': wf.duringMedia,
       'Sonra medya': wf.afterMedia,
@@ -379,6 +388,17 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
         style: const TextStyle(color: AppTheme.textCream),
       ),
       const SizedBox(height: 12),
+      const Text(
+        'Müşteri iş açılış medyası',
+        style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w700),
+      ),
+      if (creationMedia.isEmpty)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text('—', style: TextStyle(color: AppTheme.secondaryGrey)),
+        )
+      else
+        for (final item in creationMedia) _creationMediaTile(item),
       for (final entry in sections.entries) ...[
         Text(entry.key, style: const TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w700)),
         if (entry.value.isEmpty)
@@ -390,6 +410,101 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
           for (final media in entry.value) _mediaTile(media),
       ],
     ]);
+  }
+
+  Widget _creationMediaTile(Map<String, dynamic> item) {
+    final parsed = JobMediaDisplayItem.fromSources(media: [item]);
+    final display = parsed.isEmpty ? null : parsed.first;
+    final url = display?.url ?? '';
+    final isImage = display?.isImage ?? false;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (url.isNotEmpty && isImage)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.network(
+                url,
+                width: 64,
+                height: 64,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) =>
+                    const Icon(Icons.broken_image, color: AppTheme.secondaryGrey),
+              ),
+            )
+          else
+            const Icon(Icons.insert_drive_file, color: AppTheme.secondaryGrey),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              display?.fileName ?? url,
+              style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _contractsTab(JobCard job) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('legalDocumentInstances')
+          .where('projectId', isEqualTo: job.id)
+          .limit(100)
+          .snapshots(),
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return CrmEmptyState(message: 'Sözleşmeler yüklenemedi: ${snap.error}');
+        }
+        if (!snap.hasData) {
+          return const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
+        }
+        final docs = snap.data!.docs;
+        if (docs.isEmpty) {
+          return const CrmEmptyState(
+            message: 'Bu işe bağlı sözleşme/belge bulunamadı.',
+            icon: Icons.description_outlined,
+          );
+        }
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: docs.length,
+          itemBuilder: (context, i) {
+            final d = docs[i].data();
+            final title = d['title']?.toString() ?? 'Belge';
+            final status = LegalDocumentStatus.labelTr(d['documentStatus']?.toString());
+            final hash = d['documentHash']?.toString() ?? '';
+            final short = hash.length >= 12 ? hash.substring(0, 12).toUpperCase() : hash;
+            return Card(
+              color: AppTheme.surfaceOlive,
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                title: Text(
+                  title,
+                  style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  [status, if (short.isNotEmpty) 'Hash: $short'].join(' · '),
+                  style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7), fontSize: 12),
+                ),
+                trailing: const Icon(Icons.visibility_outlined, color: AppTheme.accentMustard),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => LegalInstanceDetailScreen(
+                      documentInstanceId: docs[i].id,
+                      data: d,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   Widget _mediaTile(JobWorkflowMediaEntry media) {

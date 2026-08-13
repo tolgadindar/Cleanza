@@ -1,0 +1,20 @@
+{
+  "providerUid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+  "retryMode": true,
+  "preFinanceMeta": {
+    "exists": true,
+    "hasSubMerchantKey": true,
+    "hasSubMerchantExternalId": true,
+    "environment": "sandbox",
+    "status": "active"
+  },
+  "financeMeta": {
+    "exists": true,
+    "hasSubMerchantKey": true,
+    "hasSubMerchantExternalId": true,
+    "environment": "sandbox",
+    "status": "active"
+  },
+  "skippedInvoke": true,
+  "verdict": "SANDBOX_SUBMERCHANT_READY"
+}

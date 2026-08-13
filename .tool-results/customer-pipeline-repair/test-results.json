@@ -1,0 +1,233 @@
+{
+  "runStamp": "2026-07-30T14-41-19-360Z",
+  "rows": [
+    {
+      "CATEGORY": "Temizlik",
+      "SERVICE": "Ev Temizliği",
+      "MODE": "Planned job",
+      "SELECTIONS_STABLE": "N/A",
+      "SUMMARY_CORRECT": "N/A",
+      "SUBMIT_RESULT": "PASS",
+      "JOB_ID": "LT3lEkfZFvYDHDWlsZog",
+      "CUSTOMER_VISIBLE": "SKIP",
+      "PROVIDER_VISIBLE": "SKIP",
+      "ADDRESS_PRIVATE": "PASS",
+      "REFRESH_PASS": "SKIP",
+      "CONSOLE_CLEAN": "N/A",
+      "RESULT": "PASS",
+      "NOTES": [
+        "avail=true reason=available matched=0",
+        "status=open"
+      ]
+    },
+    {
+      "CATEGORY": "Su Tesisatı",
+      "SERVICE": "Su Kaçağı",
+      "MODE": "Planned job",
+      "SELECTIONS_STABLE": "N/A",
+      "SUMMARY_CORRECT": "N/A",
+      "SUBMIT_RESULT": "PASS",
+      "JOB_ID": "xHhQw0X6HD94Njxuiomg",
+      "CUSTOMER_VISIBLE": "SKIP",
+      "PROVIDER_VISIBLE": "SKIP",
+      "ADDRESS_PRIVATE": "PASS",
+      "REFRESH_PASS": "SKIP",
+      "CONSOLE_CLEAN": "N/A",
+      "RESULT": "PASS",
+      "NOTES": [
+        "avail=true reason=available matched=0",
+        "status=open"
+      ]
+    },
+    {
+      "CATEGORY": "Elektrik",
+      "SERVICE": "Arıza",
+      "MODE": "Planned job",
+      "SELECTIONS_STABLE": "N/A",
+      "SUMMARY_CORRECT": "N/A",
+      "SUBMIT_RESULT": "PASS",
+      "JOB_ID": "T52LamyjaPm4pYkECRGs",
+      "CUSTOMER_VISIBLE": "SKIP",
+      "PROVIDER_VISIBLE": "SKIP",
+      "ADDRESS_PRIVATE": "PASS",
+      "REFRESH_PASS": "SKIP",
+      "CONSOLE_CLEAN": "N/A",
+      "RESULT": "PASS",
+      "NOTES": [
+        "avail=true reason=available matched=7",
+        "status=open"
+      ]
+    },
+    {
+      "CATEGORY": "Boya / Badana",
+      "SERVICE": "Dekoratif Boya",
+      "MODE": "Discovery request",
+      "SELECTIONS_STABLE": "N/A",
+      "SUMMARY_CORRECT": "N/A",
+      "SUBMIT_RESULT": "PASS",
+      "JOB_ID": "nOEIFqwhcJcKwADx5jD9",
+      "CUSTOMER_VISIBLE": "SKIP",
+      "PROVIDER_VISIBLE": "SKIP",
+      "ADDRESS_PRIVATE": "PASS",
+      "REFRESH_PASS": "SKIP",
+      "CONSOLE_CLEAN": "N/A",
+      "RESULT": "PASS",
+      "NOTES": [
+        "avail=true reason=available matched=1",
+        "status=discovery_request_open"
+      ]
+    },
+    {
+      "CATEGORY": "Montaj",
+      "SERVICE": "TV Ünitesi / Televizyon Montajı",
+      "MODE": "Planned job",
+      "SELECTIONS_STABLE": "N/A",
+      "SUMMARY_CORRECT": "N/A",
+      "SUBMIT_RESULT": "PASS",
+      "JOB_ID": "F05w1BlUD4rDHuVnRzZP",
+      "CUSTOMER_VISIBLE": "SKIP",
+      "PROVIDER_VISIBLE": "SKIP",
+      "ADDRESS_PRIVATE": "PASS",
+      "REFRESH_PASS": "SKIP",
+      "CONSOLE_CLEAN": "N/A",
+      "RESULT": "PASS",
+      "NOTES": [
+        "avail=true reason=available matched=0",
+        "status=open"
+      ]
+    },
+    {
+      "CATEGORY": "Tadilat",
+      "SERVICE": "Banyo Tadilatı",
+      "MODE": "Discovery request",
+      "SELECTIONS_STABLE": "N/A",
+      "SUMMARY_CORRECT": "N/A",
+      "SUBMIT_RESULT": "PASS",
+      "JOB_ID": "g7OGtUqTsydGCHqpkywF",
+      "CUSTOMER_VISIBLE": "SKIP",
+      "PROVIDER_VISIBLE": "SKIP",
+      "ADDRESS_PRIVATE": "PASS",
+      "REFRESH_PASS": "SKIP",
+      "CONSOLE_CLEAN": "N/A",
+      "RESULT": "PASS",
+      "NOTES": [
+        "avail=true reason=available matched=2",
+        "status=discovery_request_open"
+      ]
+    },
+    {
+      "CATEGORY": "Beyaz Eşya",
+      "SERVICE": "Çamaşır Makinesi",
+      "MODE": "Planned job",
+      "SELECTIONS_STABLE": "N/A",
+      "SUMMARY_CORRECT": "N/A",
+      "SUBMIT_RESULT": "PASS",
+      "JOB_ID": "aq50hlpF3HLBKVG4EqM1",
+      "CUSTOMER_VISIBLE": "SKIP",
+      "PROVIDER_VISIBLE": "SKIP",
+      "ADDRESS_PRIVATE": "PASS",
+      "REFRESH_PASS": "SKIP",
+      "CONSOLE_CLEAN": "N/A",
+      "RESULT": "PASS",
+      "NOTES": [
+        "avail=true reason=available matched=0",
+        "status=open"
+      ]
+    },
+    {
+      "CATEGORY": "Kombi ve Klima",
+      "SERVICE": "Klima Bakımı",
+      "MODE": "Planned job",
+      "SELECTIONS_STABLE": "N/A",
+      "SUMMARY_CORRECT": "N/A",
+      "SUBMIT_RESULT": "FAIL",
+      "JOB_ID": "",
+      "CUSTOMER_VISIBLE": "SKIP",
+      "PROVIDER_VISIBLE": "SKIP",
+      "ADDRESS_PRIVATE": "SKIP",
+      "REFRESH_PASS": "SKIP",
+      "CONSOLE_CLEAN": "N/A",
+      "RESULT": "FAIL",
+      "NOTES": [
+        "avail=true reason=available matched=0",
+        "{\"error\":{\"details\":{\"reasonCode\":\"max_open_customer_jobs\",\"openCount\":10,\"maxAllowed\":10},\"message\":\"En fazla 10 aktif iş talebiniz olabilir. Mevcut işlerinizden birini tamamlayın veya iptal edin.\",\""
+      ]
+    },
+    {
+      "CATEGORY": "Peyzaj",
+      "SERVICE": "Bahçe Bakımı",
+      "MODE": "Planned job",
+      "SELECTIONS_STABLE": "N/A",
+      "SUMMARY_CORRECT": "N/A",
+      "SUBMIT_RESULT": "FAIL",
+      "JOB_ID": "",
+      "CUSTOMER_VISIBLE": "SKIP",
+      "PROVIDER_VISIBLE": "SKIP",
+      "ADDRESS_PRIVATE": "SKIP",
+      "REFRESH_PASS": "SKIP",
+      "CONSOLE_CLEAN": "N/A",
+      "RESULT": "FAIL",
+      "NOTES": [
+        "avail=true reason=available matched=0",
+        "{\"error\":{\"details\":{\"reasonCode\":\"max_open_customer_jobs\",\"openCount\":10,\"maxAllowed\":10},\"message\":\"En fazla 10 aktif iş talebiniz olabilir. Mevcut işlerinizden birini tamamlayın veya iptal edin.\",\""
+      ]
+    },
+    {
+      "CATEGORY": "Kapı / Pencere",
+      "SERVICE": "Kapı Tamiri",
+      "MODE": "Planned job",
+      "SELECTIONS_STABLE": "N/A",
+      "SUMMARY_CORRECT": "N/A",
+      "SUBMIT_RESULT": "FAIL",
+      "JOB_ID": "",
+      "CUSTOMER_VISIBLE": "SKIP",
+      "PROVIDER_VISIBLE": "SKIP",
+      "ADDRESS_PRIVATE": "SKIP",
+      "REFRESH_PASS": "SKIP",
+      "CONSOLE_CLEAN": "N/A",
+      "RESULT": "FAIL",
+      "NOTES": [
+        "avail=true reason=available matched=0",
+        "{\"error\":{\"details\":{\"reasonCode\":\"rate_limit_exceeded\",\"action\":\"createCustomerJobRequest\"},\"message\":\"Çok fazla istek gönderildi. Lütfen kısa süre sonra tekrar deneyin.\",\"status\":\"RESOURCE_EXHAUSTED"
+      ]
+    },
+    {
+      "CATEGORY": "İlaçlama / Haşere",
+      "SERVICE": "Hamam Böceği",
+      "MODE": "Planned job",
+      "SELECTIONS_STABLE": "N/A",
+      "SUMMARY_CORRECT": "N/A",
+      "SUBMIT_RESULT": "FAIL",
+      "JOB_ID": "",
+      "CUSTOMER_VISIBLE": "SKIP",
+      "PROVIDER_VISIBLE": "SKIP",
+      "ADDRESS_PRIVATE": "SKIP",
+      "REFRESH_PASS": "SKIP",
+      "CONSOLE_CLEAN": "N/A",
+      "RESULT": "FAIL",
+      "NOTES": [
+        "avail=true reason=available matched=0",
+        "{\"error\":{\"details\":{\"reasonCode\":\"rate_limit_exceeded\",\"action\":\"createCustomerJobRequest\"},\"message\":\"Çok fazla istek gönderildi. Lütfen kısa süre sonra tekrar deneyin.\",\"status\":\"RESOURCE_EXHAUSTED"
+      ]
+    },
+    {
+      "CATEGORY": "Periyodik Bakım",
+      "SERVICE": "Klima Bakımı",
+      "MODE": "Planned job",
+      "SELECTIONS_STABLE": "N/A",
+      "SUMMARY_CORRECT": "N/A",
+      "SUBMIT_RESULT": "FAIL",
+      "JOB_ID": "",
+      "CUSTOMER_VISIBLE": "SKIP",
+      "PROVIDER_VISIBLE": "SKIP",
+      "ADDRESS_PRIVATE": "SKIP",
+      "REFRESH_PASS": "SKIP",
+      "CONSOLE_CLEAN": "N/A",
+      "RESULT": "FAIL",
+      "NOTES": [
+        "avail=true reason=available matched=0",
+        "{\"error\":{\"details\":{\"reasonCode\":\"rate_limit_exceeded\",\"action\":\"createCustomerJobRequest\"},\"message\":\"Çok fazla istek gönderildi. Lütfen kısa süre sonra tekrar deneyin.\",\"status\":\"RESOURCE_EXHAUSTED"
+      ]
+    }
+  ]
+}

@@ -20,6 +20,7 @@ class JobWorkflowMediaEntry {
     this.uploadedAt,
     this.capturedAt,
     this.isMockMedia = false,
+    this.label,
   });
 
   final String url;
@@ -33,6 +34,9 @@ class JobWorkflowMediaEntry {
   final DateTime? uploadedAt;
   final DateTime? capturedAt;
   final bool isMockMedia;
+  /// Required-shot label for category evidence checklists (e.g. "Eski bağlantı").
+  /// Null for categories without a defined checklist.
+  final String? label;
 
   factory JobWorkflowMediaEntry.fromMap(Map<String, dynamic> map) {
     DateTime? uploadedAt;
@@ -54,6 +58,7 @@ class JobWorkflowMediaEntry {
       uploadedAt: uploadedAt,
       capturedAt: _readFirestoreDate(map['capturedAt']),
       isMockMedia: map['isMockMedia'] == true,
+      label: map['label'] as String?,
     );
   }
 
@@ -70,6 +75,7 @@ class JobWorkflowMediaEntry {
       if (uploadedAt != null) 'uploadedAt': uploadedAt,
       if (capturedAt != null) 'capturedAt': capturedAt,
       if (isMockMedia) 'isMockMedia': true,
+      if (label != null) 'label': label,
     };
   }
 }

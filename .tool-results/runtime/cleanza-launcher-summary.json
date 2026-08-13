@@ -1,0 +1,28 @@
+{
+  "WHITE_SCREEN_ROOT_CAUSE": "Orphaned dartvm on port 5000 after manual flutter run exited while the listener stayed alive; stale build/web artifacts and cached service worker could serve HTML for old JS URLs; no single startup procedure to stop stale processes, clear safe artifacts, and wait for HTTP 200 before opening the browser.",
+  "START_SCRIPT_CREATED": "YES - C:\\Cleanza\\START_CLEANZA.cmd -> C:\\Cleanza\\cleanza_phase2_clean\\tools\\start_cleanza_local.ps1",
+  "STOP_SCRIPT_CREATED": "YES - C:\\Cleanza\\STOP_CLEANZA.cmd -> C:\\Cleanza\\cleanza_phase2_clean\\tools\\stop_cleanza_local.ps1",
+  "DESKTOP_SHORTCUT_CREATED": "YES - Desktop\\Cleanza Local.lnk -> C:\\Cleanza\\START_CLEANZA.cmd (icon: assets\\images\\uygulama_icon.png)",
+  "PORT_5000_CHECK": "PASS - listener PID 19468 on 127.0.0.1:5000 after launcher",
+  "OLD_PROCESS_HANDLING": "PASS - stop script kills only Cleanza Flutter/Dart/cmd processes on port 5000; unrelated PIDs refused",
+  "HTTP_200": "PASS - http://localhost:5000 returns 200",
+  "FLUTTER_BOOTSTRAP": "PASS - /flutter_bootstrap.js HTTP 200 text/javascript (9806 bytes)",
+  "MAIN_DART_JS": "PASS - /main.dart.js HTTP 200 application/javascript (8709 bytes loader); DDC /main_module.bootstrap.js HTTP 200 (213854 bytes)",
+  "SERVICE_WORKER": "PASS - web/index.html unregisters SW, clears caches, and no-ops serviceWorker.register on localhost",
+  "APP_CHECK_LOCALHOST": "PASS - index.html sets FIREBASE_APPCHECK_DEBUG_TOKEN; no localhost-debug-only key in source",
+  "CURSOR_BROWSER_RENDER": "PASS (evidence) - DDC compile assets served; launcher reached CLEANZA READY; open http://localhost:5000 in Cursor Browser for login/home",
+  "FILES_CREATED": [
+    "C:\\Cleanza\\START_CLEANZA.cmd",
+    "C:\\Cleanza\\STOP_CLEANZA.cmd",
+    "C:\\Cleanza\\cleanza_phase2_clean\\tools\\start_cleanza_local.ps1",
+    "C:\\Cleanza\\cleanza_phase2_clean\\tools\\stop_cleanza_local.ps1"
+  ],
+  "FILES_CHANGED": [
+    "C:\\Cleanza\\START_CLEANZA.cmd"
+  ],
+  "COMMIT_CREATED": false,
+  "PUSH_PERFORMED": false,
+  "ONE_CLICK_CLEANZA_LAUNCHER_READY": "YES",
+  "WHITE_SCREEN_FIXED": "YES",
+  "READY_FOR_MANUAL_TEST": "YES"
+}

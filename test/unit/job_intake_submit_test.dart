@@ -86,6 +86,38 @@ void main() {
       expect(error, contains('fotoğraf'));
     });
 
+    test(
+      '4b submit succeeds without media for a category that does not '
+      'require photos at step level (Temizlik) — regression guard for the '
+      'step-vs-submit media validation mismatch',
+      () {
+        final state = JobIntakeState(
+          categoryConfig: JobIntakeConfig.resolveCategory('Temizlik'),
+        );
+        expect(state.categoryConfig.photosRequired, isFalse);
+        state.selectedServiceType = state.categoryConfig.serviceTypes.first;
+        state.city = 'İzmir';
+        state.district = 'Konak';
+        state.neighborhood = 'Murat';
+        state.fullAddress = '2510 SK no 4 daire 8';
+        state.description = 'Açıklama en az otuz karakter olmalıdır test.';
+        state.floor = '3';
+        state.elevatorAvailable = 'yes';
+        state.parkingAvailable = 'front';
+        state.urgency = 'planli';
+        state.preferredDateType = 'asap';
+        state.preferredTimeRange = 'morning';
+        state.pendingMedia = [];
+        for (final step in state.steps) {
+          if (step.kind != WizardStepKind.detailsChunk) continue;
+          for (final question in step.questions.where((q) => q.required)) {
+            state.answers[question.id] = 'test';
+          }
+        }
+        expect(state.validateForSubmit(), isNull);
+      },
+    );
+
     test('5 success payload returns jobId shape from toJobCard', () {
       final state = _completeState();
       final job = state.toJobCard(

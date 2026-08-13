@@ -119,8 +119,8 @@ class CustomerFlowNavButtons extends StatelessWidget {
     this.backLabel = 'Geri',
     this.nextLabel = 'Devam Et',
     this.nextEnabled = true,
-    this.primaryColor = const Color(0xFFD4AF37),
-    this.textColor = const Color(0xFFF5F0E1),
+    this.primaryColor = const Color(0xFFF59E0B),
+    this.textColor = const Color(0xFFFFFFFF),
     this.nextTextColor = Colors.black,
   });
 

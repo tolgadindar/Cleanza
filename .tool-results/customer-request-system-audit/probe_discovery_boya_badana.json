@@ -1,0 +1,26 @@
+{
+  "timestamp": "2026-07-30T14:12:03.313Z",
+  "availability": {
+    "available": true,
+    "requiresDiscovery": true,
+    "matchedProviderCount": 1,
+    "matchedDiscoveryProviderCount": 1,
+    "matchedProviderIds": [
+      "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+    ],
+    "reasonCode": "available",
+    "message": null
+  },
+  "create": null,
+  "createError": "{\"error\":{\"details\":{\"reasonCode\":\"rate_limit_exceeded\",\"action\":\"createCustomerJobRequest\"},\"message\":\"Çok fazla istek gönderildi. Lütfen kısa süre sonra tekrar deneyin.\",\"status\":\"RESOURCE_EXHAUSTED\"}}",
+  "job": null,
+  "checks": {
+    "availabilityTrue": true,
+    "requiresDiscovery": true,
+    "reasonNotContradictory": true,
+    "jobCreated": false,
+    "discoveryStatusOpen": false,
+    "normalProvidersHidden": false,
+    "addressProtected": true
+  }
+}

@@ -12,6 +12,7 @@ class JobStatusValue {
 
   static const draft = 'draft';
   static const pendingPhoneVerification = 'pending_phone_verification';
+  static const corporateApprovalRequired = 'approval_required';
   static const waitingOffers = 'waiting_offers';
   static const offerReceived = 'offer_received';
   static const paymentPending = 'payment_pending';
@@ -167,6 +168,10 @@ class JobStatusMapper {
         return JobStatusValue.draft;
       case 'pending_phone_verification':
         return JobStatusValue.pendingPhoneVerification;
+      case 'approval_required':
+      case 'approval_pending':
+      case 'awaiting_approval':
+        return JobStatusValue.corporateApprovalRequired;
       case 'project_review_required':
         return JobStatusValue.projectReviewRequired;
       case 'waiting_offers':
@@ -345,6 +350,8 @@ class JobStatusMapper {
         return 'Taslak';
       case JobStatusValue.pendingPhoneVerification:
         return 'Telefon Doğrulaması Bekleniyor';
+      case JobStatusValue.corporateApprovalRequired:
+        return 'Kurumsal onay bekleniyor';
       case JobStatusValue.projectReviewRequired:
         return 'Talebiniz Cleanza Proje Masası tarafından inceleniyor.';
       case JobStatusValue.waitingOffers:
@@ -479,7 +486,7 @@ class JobStatusMapper {
       case JobStatusChipTone.destructive:
         return AppTheme.secondaryGrey;
       case JobStatusChipTone.warning:
-        return const Color(0xFFC98A3D);
+        return const Color(0xFFF59E0B);
       case JobStatusChipTone.muted:
         return AppTheme.secondaryGrey;
       case JobStatusChipTone.success:
@@ -559,19 +566,6 @@ class JobStatusMapper {
 
   static bool canCustomerRequestCancelReview(JobCard job, {String? actorUid}) =>
       CustomerCancellationPolicy.canRequestReview(job, actorUid: actorUid);
-
-  static bool _providerRouteStarted(JobCard job) {
-    final raw = normalize(job.firestoreStatus);
-    if (raw == JobStatusValue.providerOnTheWay ||
-        raw == JobStatusValue.workStarted ||
-        raw == JobStatusValue.workCompleted ||
-        raw == JobStatusValue.otpPending) {
-      return true;
-    }
-    final providerLocation = job.providerLocation;
-    if (providerLocation != null && providerLocation.isNotEmpty) return true;
-    return false;
-  }
 
   static bool canTransition(String? from, String to, {JobCard? job}) {
     final current = job != null ? resolveStatus(job) : normalize(from);

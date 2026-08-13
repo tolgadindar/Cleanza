@@ -82,6 +82,35 @@ exports.processNotificationReminders = (0, scheduler_1.onSchedule)({
                     continue;
                 }
             }
+            if (relatedJobId && !relatedOfferId && eventKey === 'workProgressReminder') {
+                const jobDoc = await db().collection('jobs').doc(relatedJobId).get();
+                const job = jobDoc.data() ?? {};
+                const workflow = job.workflow ?? {};
+                const evidenceComplete = (workflow.beforeMediaCompleted === true && workflow.afterMediaCompleted === true) ||
+                    (job.hasBeforeEvidence === true && job.hasAfterEvidence === true);
+                if (job.status !== 'work_started' || evidenceComplete) {
+                    await doc.ref.update({
+                        status: 'skipped',
+                        cancelReason: evidenceComplete ? 'evidence_already_uploaded' : 'job_progressed',
+                        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                    });
+                    console.log('REMINDER_SKIPPED_WORK_PROGRESS', { reminderId: doc.id });
+                    continue;
+                }
+            }
+            if (relatedJobId && !relatedOfferId && eventKey === 'completionReminder') {
+                const jobDoc = await db().collection('jobs').doc(relatedJobId).get();
+                const job = jobDoc.data() ?? {};
+                if (job.status !== 'work_completed') {
+                    await doc.ref.update({
+                        status: 'skipped',
+                        cancelReason: 'job_already_confirmed_or_progressed',
+                        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                    });
+                    console.log('REMINDER_SKIPPED_COMPLETION', { reminderId: doc.id });
+                    continue;
+                }
+            }
             const notificationId = await (0, notification_engine_1.createNotificationForUser)(userId, eventKey, {
                 title: data.title,
                 body: data.body,

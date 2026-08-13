@@ -1,0 +1,32 @@
+{
+  "providerUid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+  "retryMode": false,
+  "uiSuccessSnack": true,
+  "uiFailureSnack": false,
+  "preFinanceMeta": {
+    "exists": true,
+    "hasSubMerchantKey": false,
+    "hasSubMerchantExternalId": false,
+    "environment": "sandbox",
+    "status": null
+  },
+  "bodySample": "Sandbox ödeme hesabı hazır.\nGeri\nVergi ve Ödeme Bilgileri\nDurum: approved_for_invoice\nYasal statü Limited / anonim şirket\nGüvenli incelemeye gönder\nSandbox ödeme hesabını hazırla\nBu bilgiler yalnızca yetkili sunucu işlemleriyle saklanır. Onay tamamlanmadan ödeme uygunluğu verilmez.\nSandbox ödeme hesabı hazır.",
+  "financeMeta": {
+    "exists": true,
+    "hasSubMerchantKey": true,
+    "hasSubMerchantExternalId": true,
+    "environment": "sandbox",
+    "status": "active"
+  },
+  "latestFailure": {
+    "httpStatus": "200",
+    "errorCode": "2000",
+    "errorMessage": "iyzico Sandbox alt üye işyeri isteğini reddetti.",
+    "conversationId": "submerchant_VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "correlationId": "SDn7GUrNDtE0UyUirq5q",
+    "requestStage": "create"
+  },
+  "failureDocCountDelta": 0,
+  "metadataError": "Command failed: cmd.exe /d /s /c firebase.cmd functions:log --only ensureIyzicoSubMerchant --project cleanza-d4662 -n 5",
+  "verdict": "SANDBOX_SUBMERCHANT_READY"
+}

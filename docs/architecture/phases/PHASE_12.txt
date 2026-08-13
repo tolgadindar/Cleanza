@@ -2,7 +2,7 @@
 ====================
 Exact name (EN): iyzico Sandbox ve Kontrollü Canlı Geçiş
 Exact name (TR): iyzico Sandbox ve Kontrollü Canlı Geçiş
-Status: NOT STARTED
+Status: IN PROGRESS — SANDBOX VERIFIED; CONTROLLED LIVE CODE READY, DEPLOYMENT/REAL-MONEY ACCEPTANCE PENDING
 
 Authority
 ---------
@@ -27,6 +27,23 @@ iyzico sandbox then controlled live. Forbidden before Phase 11 PASS.
 Exit criteria
 -------------
 Sandbox verified; controlled live approved.
+
+Current evidence (2026-08-07)
+-----------------------------
+- Phase 11 pre-iyzico gate: PASS.
+- Existing end-to-end iyzico sandbox gate: PASS (checkout, callback replay,
+  held payment, provider release, reversal/cancellation).
+- Functions full suite: PASS; focused Phase 12 environment/isolation suite:
+  46/46 PASS.
+- Flutter focused Phase 12 suite: 21/21 PASS.
+- Flutter analyze: exit 0, 0 errors (repository baseline warnings/info remain).
+- Production web build: PASS.
+- P0 fixes prepared locally: test/live environment crossing is fail-closed;
+  payment/audit/submerchant records use the actual environment; real customer
+  owners can see live checkout while Super Test remains sandbox-only.
+- No real-money API call and no payment-function deployment was performed.
+  Controlled live acceptance still requires explicit production-change and
+  real-money authorization.
 
 Legal law (all phases)
 ----------------------

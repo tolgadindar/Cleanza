@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../core/crm/crm_permission_guard.dart';
+import '../../core/crm/crm_staff_environment.dart';
+import '../../core/crm/market_location_labels.dart';
+import '../../core/services/service_catalog.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/staff_model.dart';
 import '../../services/market_location_service.dart';
@@ -18,18 +21,40 @@ class CrmMarketLocationsScreen extends StatefulWidget {
 
 class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
   final _service = MarketLocationService();
-  static const _testRunId = 'AeZFpUZSoFhXpJxG0pWG';
+  final _searchController = TextEditingController();
   bool _loading = true;
   String? _error;
   List<MarketCitySummary> _cities = const [];
+  List<MarketCitySummary> _filteredCities = const [];
   MarketCitySummary? _selectedCity;
   List<MarketDistrictSummary> _districts = const [];
   IzmirPilotStatus? _pilot;
+  int _provinceCount = 0;
+
+  String get _environment => CrmStaffEnvironment.environmentFor(widget.staff);
+  String? get _testRunId => CrmStaffEnvironment.testRunIdFor(widget.staff);
 
   @override
   void initState() {
     super.initState();
     _loadCities();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _applySearch(String query) {
+    final needle = query.trim().toLowerCase();
+    setState(() {
+      _filteredCities = needle.isEmpty
+          ? _cities
+          : _cities
+                .where((c) => c.city.toLowerCase().contains(needle))
+                .toList();
+    });
   }
 
   Future<void> _loadCities() async {
@@ -39,16 +64,19 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
     });
     try {
       final cities = await _service.listCities(
-        environment: 'sandbox',
+        environment: _environment,
         testRunId: _testRunId,
+        query: _searchController.text.trim(),
       );
       final pilot = await _service.getIzmirPilotStatus(
-        environment: 'sandbox',
+        environment: _environment,
         testRunId: _testRunId,
       );
       if (!mounted) return;
       setState(() {
         _cities = cities;
+        _filteredCities = cities;
+        _provinceCount = cities.length;
         _pilot = pilot;
         _loading = false;
       });
@@ -70,7 +98,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
     try {
       final detail = await _service.loadCityDetail(
         city: city.city,
-        environment: 'sandbox',
+        environment: _environment,
         testRunId: _testRunId,
       );
       if (!mounted) return;
@@ -92,6 +120,17 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
     required bool enableCustomers,
   }) async {
     if (!CrmPermissionGuard.canManageLocations(widget.staff)) return;
+    if (_environment == 'sandbox' &&
+        (_testRunId == null || _testRunId!.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Sandbox bölge değişikliği için testRun bağlamı gerekli.',
+          ),
+        ),
+      );
+      return;
+    }
     final reason = await _promptReason(
       enableCustomers
           ? 'Bölge müşteri erişimi aç'
@@ -108,13 +147,156 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
       normalJobs: enableCustomers,
       emergencyJobs: enableCustomers,
       marketState: enableCustomers ? 'customer_pilot' : 'provider_only',
-      environment: 'sandbox',
+      environment: _environment,
       testRunId: _testRunId,
     );
     if (_selectedCity != null) {
       await _openCity(_selectedCity!);
     }
     await _loadCities();
+  }
+
+  Future<void> _setCategoryOverride({
+    required MarketDistrictSummary district,
+    required String categoryId,
+    required bool? available,
+  }) async {
+    if (_environment == 'sandbox' &&
+        (_testRunId == null || _testRunId!.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Sandbox bölge değişikliği için testRun bağlamı gerekli.',
+          ),
+        ),
+      );
+      return;
+    }
+    final label = available == true
+        ? 'kategori aç'
+        : available == false
+        ? 'kategori kapat'
+        : 'kategori otomatiğe döndür';
+    final reason = await _promptReason('Manuel $label');
+    if (reason == null) return;
+    await _service.setCategoryAvailabilityOverride(
+      city: district.city,
+      district: district.district,
+      categoryId: categoryId,
+      available: available,
+      reason: reason,
+      environment: _environment,
+      testRunId: _testRunId,
+    );
+    if (_selectedCity != null) {
+      await _openCity(_selectedCity!);
+    }
+  }
+
+  Future<void> _openCategoryOverrides(MarketDistrictSummary district) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppTheme.surfaceOlive,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.75,
+          maxChildSize: 0.92,
+          expand: false,
+          builder: (ctx, scrollController) {
+            final categories = ServiceCatalog.all;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    '${district.district} — Kategori manuel kontrolü',
+                    style: const TextStyle(
+                      color: AppTheme.textCream,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    'Otomatik: usta varsa açık görünür. Açık/Kapalı seçilirse '
+                    'usta durumundan bağımsız olarak sabitlenir.',
+                    style: const TextStyle(
+                      color: AppTheme.secondaryGrey,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    controller: scrollController,
+                    padding: const EdgeInsets.all(16),
+                    itemCount: categories.length,
+                    itemBuilder: (context, index) {
+                      final category = categories[index];
+                      final override =
+                          district.categoryOverrides[category.serviceId];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                category.serviceName,
+                                style: const TextStyle(
+                                  color: AppTheme.textCream,
+                                ),
+                              ),
+                            ),
+                            DropdownButton<bool?>(
+                              value: override,
+                              dropdownColor: AppTheme.surfaceOlive,
+                              style: const TextStyle(
+                                color: AppTheme.textCream,
+                              ),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: null,
+                                  child: Text('Otomatik'),
+                                ),
+                                DropdownMenuItem(
+                                  value: true,
+                                  child: Text('Açık'),
+                                ),
+                                DropdownMenuItem(
+                                  value: false,
+                                  child: Text('Kapalı'),
+                                ),
+                              ],
+                              onChanged:
+                                  CrmPermissionGuard.canManageLocations(
+                                    widget.staff,
+                                  )
+                                  ? (value) async {
+                                      Navigator.pop(ctx);
+                                      await _setCategoryOverride(
+                                        district: district,
+                                        categoryId: category.serviceId,
+                                        available: value,
+                                      );
+                                    }
+                                  : null,
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<String?> _promptReason(String title) async {
@@ -193,20 +375,33 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
         Padding(
           padding: const EdgeInsets.all(12),
           child: Text(
-            'İzmir pilotu: ${_pilot?.cleanJobsCompleted ?? 0} / ${_pilot?.targetCleanJobs ?? 20} temiz iş',
+            'Türkiye il yönetimi: $_provinceCount il • İzmir pilotu: ${_pilot?.cleanJobsCompleted ?? 0} / ${_pilot?.targetCleanJobs ?? 20} temiz iş',
             style: const TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w600,
             ),
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: TextField(
+            controller: _searchController,
+            onChanged: _applySearch,
+            decoration: const InputDecoration(
+              labelText: 'İl veya ilçe ara',
+              prefixIcon: Icon(Icons.search),
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
         Expanded(
           child: ListView.separated(
             padding: const EdgeInsets.all(12),
-            itemCount: _cities.length,
+            itemCount: _filteredCities.length,
             separatorBuilder: (_, __) => const SizedBox(height: 8),
             itemBuilder: (context, index) {
-              final city = _cities[index];
+              final city = _filteredCities[index];
               return ListTile(
                 tileColor: AppTheme.surfaceOlive,
                 shape: RoundedRectangleBorder(
@@ -217,7 +412,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
                   style: const TextStyle(color: AppTheme.textCream),
                 ),
                 subtitle: Text(
-                  'Durum: ${city.marketState} • Müşteri ilçe: ${city.enabledConsumerDistrictCount} • Kurumsal ilçe: ${city.enabledCorporateDistrictCount}',
+                  'Durum: ${MarketLocationLabels.marketStateFor(city.marketState)} • Müşteri ilçe: ${city.enabledConsumerDistrictCount} • Kurumsal ilçe: ${city.enabledCorporateDistrictCount}',
                   style: const TextStyle(
                     color: AppTheme.secondaryGrey,
                     fontSize: 12,
@@ -353,6 +548,18 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
                                 child: const Text('Müşteri/Kurumsal kapat'),
                               ),
                             ),
+                          Semantics(
+                            label: 'market-district-category-overrides',
+                            button: true,
+                            child: OutlinedButton(
+                              onPressed: () => _openCategoryOverrides(district),
+                              child: Text(
+                                district.categoryOverrides.isEmpty
+                                    ? 'Kategori kontrolü'
+                                    : 'Kategori kontrolü (${district.categoryOverrides.length} manuel)',
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ],

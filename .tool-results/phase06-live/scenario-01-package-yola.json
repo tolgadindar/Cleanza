@@ -1,0 +1,301 @@
+{
+  "scenario": "phase06_package_to_yola",
+  "parentJobId": "EjwkoCD5Q3LT3Czy97ZG",
+  "notes": [
+    "repaired",
+    "publish_skipped_already_ready",
+    "WARN_offer_wrong_package:HxfqtQu90H24aEjp2QsO;expected:35Me0WFu2C51gh3X4x6C;creating_fresh_offer",
+    "offer_created:COtvjddo3opb0nL4VM2M",
+    "legal_accepted:customer_framework_agreement",
+    "legal_accepted:accepted_offer_record",
+    "offer_accepted",
+    "legal_accepted:customer_framework_agreement",
+    "legal_accepted:payment_terms",
+    "legal_accepted:direct_service_agreement",
+    "mock_paid",
+    "yola_gate_confirmed_not_advanced"
+  ],
+  "result": "PASS",
+  "uid": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+  "parentBefore": {
+    "id": "EjwkoCD5Q3LT3Czy97ZG",
+    "status": "implementation_workplan_active",
+    "title": "Phase 11 Discovery Bootstrap Projesi",
+    "paymentStatus": "mock_paid",
+    "customerExecutionModel": "step_by_step",
+    "customerActionType": null,
+    "acceptedOfferId": null,
+    "acceptedProviderId": null,
+    "fullAddress": null,
+    "city": "İzmir",
+    "district": "Konak",
+    "neighborhood": "Akıncı",
+    "fullAddressHidden": false,
+    "isTestData": true,
+    "testRunId": "vmZlbErqP7XZLJ0nP753",
+    "parentDiscoveryJobId": null,
+    "isProjectChild": null,
+    "sequenceIndex": null,
+    "phaseIndex": null,
+    "requiredTradeId": null,
+    "visibleToNormalProviders": false,
+    "dependencyJobIds": [],
+    "offerStatus": "locked_until_discovery"
+  },
+  "childrenBefore": [
+    {
+      "id": "35Me0WFu2C51gh3X4x6C",
+      "status": "ready_for_offers",
+      "sequenceIndex": 0,
+      "phaseIndex": 3,
+      "visibleToNormalProviders": true,
+      "dependencyJobIds": [],
+      "title": "Su tesisatı hatlarının düzenlenmesi",
+      "requiredTradeId": "plumbing_infrastructure",
+      "fullAddress": null,
+      "fullAddressHidden": true,
+      "testRunId": "vmZlbErqP7XZLJ0nP753",
+      "isTestData": true,
+      "parentDiscoveryJobId": "EjwkoCD5Q3LT3Czy97ZG",
+      "offerStatus": "waiting_offers",
+      "acceptedOfferId": null
+    },
+    {
+      "id": "6gPPOAybJtwMkXwXIXrg",
+      "status": "waiting_dependency",
+      "sequenceIndex": 1,
+      "phaseIndex": 6,
+      "visibleToNormalProviders": false,
+      "dependencyJobIds": [
+        "35Me0WFu2C51gh3X4x6C"
+      ],
+      "title": "Duvar ve zemin seramik uygulamaları",
+      "requiredTradeId": "tile_ceramic",
+      "fullAddress": null,
+      "fullAddressHidden": true,
+      "testRunId": "vmZlbErqP7XZLJ0nP753",
+      "isTestData": true,
+      "parentDiscoveryJobId": "EjwkoCD5Q3LT3Czy97ZG",
+      "offerStatus": "waiting_dependency",
+      "acceptedOfferId": null
+    }
+  ],
+  "repair": {
+    "ok": true,
+    "parentJobId": "EjwkoCD5Q3LT3Czy97ZG",
+    "repairs": [
+      "order_first:35Me0WFu2C51gh3X4x6C:seq=0",
+      "order_later:6gPPOAybJtwMkXwXIXrg:seq=1:deps=35Me0WFu2C51gh3X4x6C",
+      "canonical_first:35Me0WFu2C51gh3X4x6C",
+      "ensure_visibility:35Me0WFu2C51gh3X4x6C",
+      "reblock_later:6gPPOAybJtwMkXwXIXrg",
+      "testRun_expected_provider_normal"
+    ],
+    "childCount": 2,
+    "eligibleChildJobIds": [
+      "35Me0WFu2C51gh3X4x6C"
+    ],
+    "expectedChildJobId": "35Me0WFu2C51gh3X4x6C",
+    "openedChildJobId": "35Me0WFu2C51gh3X4x6C",
+    "repairedDocumentPaths": [
+      "jobs/35Me0WFu2C51gh3X4x6C"
+    ],
+    "repairedChildJobIds": [
+      "35Me0WFu2C51gh3X4x6C"
+    ],
+    "inheritedTestRunId": "vmZlbErqP7XZLJ0nP753",
+    "repairedFields": [
+      "testRunId",
+      "isTestData",
+      "parentDiscoveryJobId",
+      "projectId",
+      "isProjectChild",
+      "customerActorKey",
+      "customerId"
+    ],
+    "repairedActorKeys": [
+      "supertest:customer"
+    ],
+    "skippedUnsafeDocuments": []
+  },
+  "childrenAfterRepair": [
+    {
+      "id": "35Me0WFu2C51gh3X4x6C",
+      "status": "ready_for_offers",
+      "sequenceIndex": 0,
+      "phaseIndex": 3,
+      "visibleToNormalProviders": true,
+      "dependencyJobIds": [],
+      "title": "Su tesisatı hatlarının düzenlenmesi",
+      "requiredTradeId": "plumbing_infrastructure",
+      "fullAddress": null,
+      "fullAddressHidden": true,
+      "testRunId": "vmZlbErqP7XZLJ0nP753",
+      "isTestData": true,
+      "parentDiscoveryJobId": "EjwkoCD5Q3LT3Czy97ZG",
+      "offerStatus": "waiting_offers",
+      "acceptedOfferId": null
+    },
+    {
+      "id": "6gPPOAybJtwMkXwXIXrg",
+      "status": "waiting_dependency",
+      "sequenceIndex": 1,
+      "phaseIndex": 6,
+      "visibleToNormalProviders": false,
+      "dependencyJobIds": [
+        "35Me0WFu2C51gh3X4x6C"
+      ],
+      "title": "Duvar ve zemin seramik uygulamaları",
+      "requiredTradeId": "tile_ceramic",
+      "fullAddress": null,
+      "fullAddressHidden": true,
+      "testRunId": "vmZlbErqP7XZLJ0nP753",
+      "isTestData": true,
+      "parentDiscoveryJobId": "EjwkoCD5Q3LT3Czy97ZG",
+      "offerStatus": "waiting_dependency",
+      "acceptedOfferId": null
+    }
+  ],
+  "childrenAfterPublish": [
+    {
+      "id": "35Me0WFu2C51gh3X4x6C",
+      "status": "ready_for_offers",
+      "sequenceIndex": 0,
+      "phaseIndex": 3,
+      "visibleToNormalProviders": true,
+      "dependencyJobIds": [],
+      "title": "Su tesisatı hatlarının düzenlenmesi",
+      "requiredTradeId": "plumbing_infrastructure",
+      "fullAddress": null,
+      "fullAddressHidden": true,
+      "testRunId": "vmZlbErqP7XZLJ0nP753",
+      "isTestData": true,
+      "parentDiscoveryJobId": "EjwkoCD5Q3LT3Czy97ZG",
+      "offerStatus": "waiting_offers",
+      "acceptedOfferId": null
+    },
+    {
+      "id": "6gPPOAybJtwMkXwXIXrg",
+      "status": "waiting_dependency",
+      "sequenceIndex": 1,
+      "phaseIndex": 6,
+      "visibleToNormalProviders": false,
+      "dependencyJobIds": [
+        "35Me0WFu2C51gh3X4x6C"
+      ],
+      "title": "Duvar ve zemin seramik uygulamaları",
+      "requiredTradeId": "tile_ceramic",
+      "fullAddress": null,
+      "fullAddressHidden": true,
+      "testRunId": "vmZlbErqP7XZLJ0nP753",
+      "isTestData": true,
+      "parentDiscoveryJobId": "EjwkoCD5Q3LT3Czy97ZG",
+      "offerStatus": "waiting_dependency",
+      "acceptedOfferId": null
+    }
+  ],
+  "activeChildId": "35Me0WFu2C51gh3X4x6C",
+  "laterBlocked": true,
+  "existingOffer": {
+    "id": "V8tlnwJkJK0zDXqaPpu4",
+    "jobId": "HxfqtQu90H24aEjp2QsO",
+    "providerId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "status": "accepted",
+    "price": 900,
+    "testRunId": "307eacfabaa07b5132b0",
+    "isTestData": true
+  },
+  "offerId": "COtvjddo3opb0nL4VM2M",
+  "accept": {
+    "success": true,
+    "jobId": "35Me0WFu2C51gh3X4x6C",
+    "status": "payment_pending",
+    "paymentStatus": "pending",
+    "acceptedOfferId": "COtvjddo3opb0nL4VM2M",
+    "acceptedProviderId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2"
+  },
+  "childAfterAccept": "payment_pending",
+  "payment": {
+    "ok": true,
+    "jobId": "35Me0WFu2C51gh3X4x6C",
+    "status": "payment_received",
+    "paymentStatus": "mock_paid"
+  },
+  "childAfterPay": {
+    "status": "payment_received",
+    "paymentStatus": "mock_paid",
+    "fullAddress": "Akıncı, Konak, İzmir",
+    "fullAddressHidden": false,
+    "city": "İzmir",
+    "district": "Konak",
+    "neighborhood": "Akıncı"
+  },
+  "fullAddressAfterPay": true,
+  "currentProviderAction": "Yola Çık",
+  "childFinal": {
+    "id": "35Me0WFu2C51gh3X4x6C",
+    "status": "payment_received",
+    "title": "Su tesisatı hatlarının düzenlenmesi",
+    "paymentStatus": "mock_paid",
+    "customerExecutionModel": null,
+    "customerActionType": null,
+    "acceptedOfferId": "COtvjddo3opb0nL4VM2M",
+    "acceptedProviderId": "VjOazWgiUbXWSvNXZRiLdr8gZIG2",
+    "fullAddress": "Akıncı, Konak, İzmir",
+    "city": "İzmir",
+    "district": "Konak",
+    "neighborhood": "Akıncı",
+    "fullAddressHidden": false,
+    "isTestData": true,
+    "testRunId": "vmZlbErqP7XZLJ0nP753",
+    "parentDiscoveryJobId": "EjwkoCD5Q3LT3Czy97ZG",
+    "isProjectChild": true,
+    "sequenceIndex": 0,
+    "phaseIndex": 3,
+    "requiredTradeId": "plumbing_infrastructure",
+    "visibleToNormalProviders": true,
+    "dependencyJobIds": [],
+    "offerStatus": "accepted"
+  },
+  "childrenFinal": [
+    {
+      "id": "35Me0WFu2C51gh3X4x6C",
+      "status": "payment_received",
+      "sequenceIndex": 0,
+      "phaseIndex": 3,
+      "visibleToNormalProviders": true,
+      "dependencyJobIds": [],
+      "title": "Su tesisatı hatlarının düzenlenmesi",
+      "requiredTradeId": "plumbing_infrastructure",
+      "fullAddress": "Akıncı, Konak, İzmir",
+      "fullAddressHidden": false,
+      "testRunId": "vmZlbErqP7XZLJ0nP753",
+      "isTestData": true,
+      "parentDiscoveryJobId": "EjwkoCD5Q3LT3Czy97ZG",
+      "offerStatus": "accepted",
+      "acceptedOfferId": "COtvjddo3opb0nL4VM2M"
+    },
+    {
+      "id": "6gPPOAybJtwMkXwXIXrg",
+      "status": "waiting_dependency",
+      "sequenceIndex": 1,
+      "phaseIndex": 6,
+      "visibleToNormalProviders": false,
+      "dependencyJobIds": [
+        "35Me0WFu2C51gh3X4x6C"
+      ],
+      "title": "Duvar ve zemin seramik uygulamaları",
+      "requiredTradeId": "tile_ceramic",
+      "fullAddress": null,
+      "fullAddressHidden": true,
+      "testRunId": "vmZlbErqP7XZLJ0nP753",
+      "isTestData": true,
+      "parentDiscoveryJobId": "EjwkoCD5Q3LT3Czy97ZG",
+      "offerStatus": "waiting_dependency",
+      "acceptedOfferId": null
+    }
+  ],
+  "laterPackagesStillBlocked": true,
+  "exactlyOnePackageActive": true,
+  "writtenAt": "2026-07-20T13:04:47.216Z"
+}

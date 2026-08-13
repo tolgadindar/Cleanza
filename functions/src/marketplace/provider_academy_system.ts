@@ -29,6 +29,14 @@ type AcademyQuestion = {
   topicGroup: string;
 };
 
+type AcademyModule = {
+  moduleId: string;
+  title: string;
+  lessonCount: number;
+  /** Usta her zaman (sınavı geçmiş/süresi dolmuş olsa bile) okuyabileceği kılavuz metni. */
+  content: string;
+};
+
 type AcademyCourseDef = {
   courseId: string;
   title: string;
@@ -40,8 +48,12 @@ type AcademyCourseDef = {
   prerequisiteCourseIds: string[];
   applicableCategories: string[];
   applicableLevels: string[];
-  modules: { moduleId: string; title: string; lessonCount: number }[];
+  modules: AcademyModule[];
   questions: AcademyQuestion[];
+  /** Görüntüleme amaçlı soru sayısı. Verilmezse questions.length kullanılır
+   * — listeleme çağrılarında `questions` boş dönebildiği için (bkz.
+   * loadAllCourseDefs) ayrı tutulabilir. */
+  questionCount?: number;
 };
 
 export const ACADEMY_COURSE_CATALOG: AcademyCourseDef[] = [
@@ -56,7 +68,15 @@ export const ACADEMY_COURSE_CATALOG: AcademyCourseDef[] = [
     prerequisiteCourseIds: [],
     applicableCategories: ['Genel'],
     applicableLevels: ['kademe_1', 'kademe_2', 'kademe_3'],
-    modules: [{ moduleId: 'm1', title: 'Temel akış', lessonCount: 3 }],
+    modules: [{
+      moduleId: 'm1',
+      title: 'Temel akış',
+      lessonCount: 3,
+      content:
+        'Cleanza, müşteriler ile kendi nam ve hesabına hizmet sunan bağımsız hizmet sağlayıcıları buluşturan bir dijital platformdur. Usta, Cleanza\'nın çalışanı, temsilcisi veya ortağı değildir; kendi vergi, sigorta ve iş güvenliği yükümlülüklerinden kendisi sorumludur.\n\n'
+        + 'İş akışı sırasıyla şöyle işler: müşteri talep oluşturur, gerekiyorsa keşif yapılır, usta teklif verir, müşteri teklifi onaylar ve ödeme yapar, iş emri oluşur, usta işi tamamlar ve son olarak müşteri OTP ile teslimi onaylar. Her aşama sistemde kayıt altına alınır.\n\n'
+        + 'Platform üzerinden tanışılan bir müşteriyle işi veya ödemeyi sistem dışına taşımak (kayıt dışı iş, komisyonu dolanma) kesinlikle yasaktır ve hesap askıya alınmasına yol açabilir. Onaylanan kapsam dışında ücret veya süre doğuran işler, ancak Değişiklik Emri ile müşteri onayı alındıktan sonra yapılabilir.',
+    }],
     questions: [
       { questionId: 'q1', prompt: 'İş kapanışı kim tarafından doğrulanır?', type: 'multiple_choice', options: ['Müşteri OTP', 'Usta', 'Destek'], correctIndex: 0, topicGroup: 'kapanış' },
       { questionId: 'q2', prompt: 'Teklif kabulü yasal onaydan sonra otomatik iş başlatır.', type: 'true_false', correctBool: false, topicGroup: 'yasal' },
@@ -73,7 +93,15 @@ export const ACADEMY_COURSE_CATALOG: AcademyCourseDef[] = [
     prerequisiteCourseIds: ['academy_cleanza_system'],
     applicableCategories: ['Genel'],
     applicableLevels: ['kademe_1', 'kademe_2', 'kademe_3'],
-    modules: [{ moduleId: 'm1', title: 'İletişim', lessonCount: 2 }],
+    modules: [{
+      moduleId: 'm1',
+      title: 'İletişim',
+      lessonCount: 2,
+      content:
+        'Müşteriyle iletişim yalnızca uygulama içi mesajlaşma ve gerektiğinde platformun sağladığı arama kanalları üzerinden yürütülür. Kişisel telefon numarası, sosyal medya hesabı veya kayıt dışı iletişim bilgisi paylaşılamaz.\n\n'
+        + 'Mesajlar; net, saygılı ve profesyonel bir dille yazılır. Gecikme, ek iş ihtiyacı veya kapsam değişikliği gibi durumlar mümkün olan en kısa sürede müşteriye bildirilir — sürpriz bir gecikme veya ek ücret müşteri güvenini zedeler ve şikâyete yol açar.\n\n'
+        + 'Anlaşmazlık, tehdit, taciz veya uygunsuz bir talep durumunda usta kendi başına karşılık vermek yerine "Sorun Bildir" kanalını kullanmalı; platform bu tür durumları insan incelemesiyle değerlendirir.',
+    }],
     questions: [
       { questionId: 'q1', prompt: 'Müşteri telefonu paylaşılmalı mı?', type: 'true_false', correctBool: false, topicGroup: 'gizlilik' },
     ],
@@ -89,7 +117,15 @@ export const ACADEMY_COURSE_CATALOG: AcademyCourseDef[] = [
     prerequisiteCourseIds: ['academy_cleanza_system'],
     applicableCategories: ['Genel'],
     applicableLevels: ['kademe_1', 'kademe_2', 'kademe_3'],
-    modules: [{ moduleId: 'm1', title: 'Kanıt', lessonCount: 2 }],
+    modules: [{
+      moduleId: 'm1',
+      title: 'Kanıt',
+      lessonCount: 2,
+      content:
+        'İş öncesi ve iş sonrası fotoğraf/video kanıtı, sistemde zorunlu bir adımdır. İş öncesi kanıt, mevcut durumu (varsa hasar, eksik, ilgili alan) belgeler; iş sonrası kanıt yapılan işin tamamlandığını gösterir.\n\n'
+        + 'Kanıtlar net, tarihli ve ilgili alanı/işi gerçeğe uygun yansıtacak şekilde yüklenmelidir. Yanlış, eksik veya başka bir işe ait kanıt yüklemek sahte kanıt oluşturma sayılır ve yaptırım gerektirir.\n\n'
+        + 'Bir uyuşmazlık (düzeltme talebi, hasar iddiası, olay bildirimi) çıktığında bu kanıtlar incelemenin temel dayanağıdır — eksik kanıt, ustanın kendi lehine olan durumları bile ispatlamasını zorlaştırır.',
+    }],
     questions: [
       { questionId: 'q1', prompt: 'İş öncesi fotoğraf zorunlu mudur?', type: 'true_false', correctBool: true, topicGroup: 'kanıt' },
     ],
@@ -105,7 +141,15 @@ export const ACADEMY_COURSE_CATALOG: AcademyCourseDef[] = [
     prerequisiteCourseIds: ['academy_evidence'],
     applicableCategories: ['Genel'],
     applicableLevels: ['kademe_1', 'kademe_2', 'kademe_3'],
-    modules: [{ moduleId: 'm1', title: 'OTP', lessonCount: 2 }],
+    modules: [{
+      moduleId: 'm1',
+      title: 'OTP',
+      lessonCount: 2,
+      content:
+        'Usta "Bitirdim" bildirimi yaptığında iş otomatik olarak kabul edilmiş sayılmaz. Müşteri, kanıtları ve yapılan işi inceleme hakkına sahiptir; eksiklik varsa düzeltme talep edebilir.\n\n'
+        + 'İş, ancak müşterinin kendisine gönderilen tek kullanımlık OTP kodunu ustaya iletmesi ve ustanın bu kodu sistemde onaylamasıyla resmen kapanır. OTP kodu asla usta tarafından müşteri adına girilemez veya müşteriden zorla talep edilemez.\n\n'
+        + 'OTP onayı, müşterinin teslimi kabul ettiğini kayıt altına alır ve hakediş sürecini başlatır; ancak bu onay, kanundan doğan ayıplı hizmet ve tüketici haklarını ortadan kaldırmaz.',
+    }],
     questions: [
       { questionId: 'q1', prompt: 'OTP müşteri tarafından girilir.', type: 'true_false', correctBool: true, topicGroup: 'otp' },
     ],
@@ -121,7 +165,15 @@ export const ACADEMY_COURSE_CATALOG: AcademyCourseDef[] = [
     prerequisiteCourseIds: [],
     applicableCategories: ['Genel'],
     applicableLevels: ['kademe_1', 'kademe_2', 'kademe_3'],
-    modules: [{ moduleId: 'm1', title: 'Planlama', lessonCount: 2 }],
+    modules: [{
+      moduleId: 'm1',
+      title: 'Planlama',
+      lessonCount: 2,
+      content:
+        'Planlanan saatte gecikme yaşanacaksa müşteri, gecikme fark edilir edilmez uygulama içi mesajla bilgilendirilmelidir. Habersiz gecikme veya gelmeme, müşteri güvenini zedeler ve yaptırıma yol açabilir.\n\n'
+        + 'İptal ve yeniden planlama talepleri sistem üzerinden yapılır; sözlü veya mesajla anlaşılan bir tarih değişikliği, ilgili kayıt güncellenmeden resmi sayılmaz.\n\n'
+        + 'Usta kaynaklı tekrarlayan iptal/gecikmeler, güven puanını ve gelecekteki iş görünürlüğünü olumsuz etkiler; bu nedenle planlama değişiklikleri erken ve açık şekilde iletilmelidir.',
+    }],
     questions: [
       { questionId: 'q1', prompt: 'Gecikme durumunda müşteri bilgilendirilmeli mi?', type: 'true_false', correctBool: true, topicGroup: 'planlama' },
     ],
@@ -137,7 +189,15 @@ export const ACADEMY_COURSE_CATALOG: AcademyCourseDef[] = [
     prerequisiteCourseIds: [],
     applicableCategories: ['Genel'],
     applicableLevels: ['kademe_1', 'kademe_2', 'kademe_3'],
-    modules: [{ moduleId: 'm1', title: 'Mahremiyet', lessonCount: 2 }],
+    modules: [{
+      moduleId: 'm1',
+      title: 'Mahremiyet',
+      lessonCount: 2,
+      content:
+        'Tam adres ve müşteri iletişim bilgileri yalnızca atanmış işin yürütülmesi amacıyla kullanılabilir. Bu bilgiler kopyalanamaz, not alınıp başka işlerde kullanılamaz, üçüncü kişiye aktarılamaz ve iş sona erdikten sonra erişilmeye çalışılamaz.\n\n'
+        + 'Saha çalışması sırasında görülen kişisel eşyalar, aile bireyleri veya güvenlik sistemleri hakkında bilgi paylaşılamaz, fotoğraflanamaz ya da kaydedilemez — kanıt yükleme yalnızca işin kendisiyle ilgili alanları kapsar.\n\n'
+        + 'Kişisel veriler yalnızca hizmetin yürütülmesi, güvenlik ve uyuşmazlık incelemesi amacıyla işlenir; bu ilke Cleanza\'nın güvenlik ve yaptırım politikasının temelini oluşturur.',
+    }],
     questions: [
       { questionId: 'q1', prompt: 'Müşteri adresi dışarıda paylaşılabilir.', type: 'true_false', correctBool: false, topicGroup: 'gizlilik' },
     ],
@@ -153,7 +213,15 @@ export const ACADEMY_COURSE_CATALOG: AcademyCourseDef[] = [
     prerequisiteCourseIds: [],
     applicableCategories: ['Genel'],
     applicableLevels: ['kademe_1', 'kademe_2', 'kademe_3'],
-    modules: [{ moduleId: 'm1', title: 'Olay', lessonCount: 2 }],
+    modules: [{
+      moduleId: 'm1',
+      title: 'Olay',
+      lessonCount: 2,
+      content:
+        'İş sırasında bir hasar, yaralanma, kayıp/hırsızlık şüphesi, tehdit veya beklenmedik bir durum yaşanırsa usta bunu fark eder etmez uygulama içinden "Olay Bildirimi" ile kaydetmelidir. Olayı saklamak veya kendi başına çözmeye çalışmak, sonradan ortaya çıktığında ustanın aleyhine değerlendirilir.\n\n'
+        + 'Bildirimde olay türü, açıklama ve varsa kanıtlar (fotoğraf/video) eklenir. İnceleme sırasında hakediş bekletme veya görev erişimini sınırlandırma gibi geçici tedbirler uygulanabilir — bu bir suçlama değil, standart bir güvenlik önlemidir.\n\n'
+        + 'Nihai karar her zaman somut kayıtların incelenmesi ve ilgili kullanıcıya açıklama hakkı verilmesinden sonra, insan incelemesiyle verilir.',
+    }],
     questions: [
       { questionId: 'q1', prompt: 'Hasar durumunda olay kaydı açılmalı mı?', type: 'true_false', correctBool: true, topicGroup: 'olay' },
     ],
@@ -169,7 +237,15 @@ export const ACADEMY_COURSE_CATALOG: AcademyCourseDef[] = [
     prerequisiteCourseIds: ['academy_cleanza_system'],
     applicableCategories: ['Elektrik', 'Temizlik'],
     applicableLevels: ['kademe_2', 'kademe_3'],
-    modules: [{ moduleId: 'm1', title: 'Standartlar', lessonCount: 3 }],
+    modules: [{
+      moduleId: 'm1',
+      title: 'Standartlar',
+      lessonCount: 3,
+      content:
+        'Bazı kategoriler (ör. elektrik, tesisat, ilaçlama) mesleki yeterlilik belgesi, ruhsat veya sertifika gerektirir. Bu belgelerin güncel ve doğru olduğunu beyan etmek ustanın sorumluluğundadır; süresi dolan veya yanlış olduğu belirlenen belge, ilgili kategori yetkisinin askıya alınmasına yol açar.\n\n'
+        + 'Kategoriye özel iş güvenliği kuralları (ör. elektrikte kaçak akım kontrolü, kimyasal ürünlerde kişisel koruyucu ekipman) her işte eksiksiz uygulanmalıdır.\n\n'
+        + 'Kategori standartlarına aykırı bir uygulama tespit edildiğinde, bu durum bir olay bildirimi ve gerekiyorsa yaptırım süreci başlatabilir.',
+    }],
     questions: [
       { questionId: 'q1', prompt: 'Kategori standartlarına uyum zorunludur.', type: 'true_false', correctBool: true, topicGroup: 'standart' },
     ],
@@ -235,7 +311,13 @@ export async function ensureAcademyCatalog(environment: Environment, testRunId?:
   for (const course of ACADEMY_COURSE_CATALOG) {
     const ref = db().collection('academy_courses').doc(course.courseId);
     const snap = await ref.get();
-    if (snap.exists) continue;
+    // Admin-edited courses (source: 'admin') are never touched here — the
+    // seed only ever creates or refreshes its own seed-sourced docs. A
+    // pre-existing doc with no 'source' field is legacy seed data from
+    // before this field existed, so it's still refreshed (this is what
+    // picks up new/edited static catalog content like module text on an
+    // already-seeded environment).
+    if (snap.exists && snap.data()?.source === 'admin') continue;
     await ref.set({
       courseId: course.courseId,
       title: course.title,
@@ -249,11 +331,14 @@ export async function ensureAcademyCatalog(environment: Environment, testRunId?:
       applicableLevels: course.applicableLevels,
       modules: course.modules,
       questionCount: course.questions.length,
+      isActive: true,
+      source: 'seed',
       environment,
       isTestData: environment === 'sandbox',
       testRunId: text(testRunId) || null,
-      createdAt: FieldValue.serverTimestamp(),
-    });
+      updatedAt: FieldValue.serverTimestamp(),
+      ...(snap.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
+    }, { merge: true });
     const keyRef = db().collection('academy_assessment_keys').doc(course.courseId);
     await keyRef.set({
       courseId: course.courseId,
@@ -277,10 +362,57 @@ export async function ensureAcademyCatalog(environment: Environment, testRunId?:
   }
 }
 
-function getCourseDef(courseId: string): AcademyCourseDef {
-  const course = ACADEMY_COURSE_CATALOG.find((c) => c.courseId === courseId);
-  if (!course) throw new HttpsError('not-found', 'Kurs bulunamadı.');
-  return course;
+function courseDefFromDocs(courseDoc: Json, questions: AcademyQuestion[]): AcademyCourseDef {
+  return {
+    courseId: text(courseDoc.courseId),
+    title: text(courseDoc.title),
+    description: text(courseDoc.description),
+    mandatory: courseDoc.mandatory === true,
+    passingScore: Number(courseDoc.passingScore ?? DEFAULT_PASS_SCORE),
+    attemptLimit: Number(courseDoc.attemptLimit ?? DEFAULT_ATTEMPT_LIMIT),
+    validityDays: Number(courseDoc.validityDays ?? 365),
+    prerequisiteCourseIds: Array.isArray(courseDoc.prerequisiteCourseIds)
+      ? (courseDoc.prerequisiteCourseIds as string[])
+      : [],
+    applicableCategories: Array.isArray(courseDoc.applicableCategories)
+      ? (courseDoc.applicableCategories as string[])
+      : ['Genel'],
+    applicableLevels: Array.isArray(courseDoc.applicableLevels)
+      ? (courseDoc.applicableLevels as string[])
+      : ['kademe_1', 'kademe_2', 'kademe_3'],
+    modules: Array.isArray(courseDoc.modules) ? (courseDoc.modules as AcademyModule[]) : [],
+    questions,
+    questionCount: Number(courseDoc.questionCount ?? questions.length),
+  };
+}
+
+/**
+ * Kurs tanımını Firestore'dan (academy_courses + academy_assessment_keys)
+ * okur — admin panelinden eklenen/düzenlenen kurslar da buradan gelir.
+ * Statik ACADEMY_COURSE_CATALOG artık yalnızca ilk seed kaynağıdır (bkz.
+ * ensureAcademyCatalog); canlı okuma her zaman Firestore'a bakar.
+ */
+async function loadCourseDef(courseId: string): Promise<AcademyCourseDef> {
+  const [courseSnap, keySnap] = await Promise.all([
+    db().collection('academy_courses').doc(courseId).get(),
+    db().collection('academy_assessment_keys').doc(courseId).get(),
+  ]);
+  if (!courseSnap.exists) throw new HttpsError('not-found', 'Kurs bulunamadı.');
+  const courseDoc = courseSnap.data() as Json;
+  if (courseDoc.isActive === false) throw new HttpsError('not-found', 'Kurs bulunamadı.');
+  const questions = Array.isArray(keySnap.data()?.questions)
+    ? (keySnap.data()!.questions as AcademyQuestion[])
+    : [];
+  return courseDefFromDocs(courseDoc, questions);
+}
+
+/** Tüm aktif kursları (soru gövdesi olmadan — listeleme için) Firestore'dan okur. */
+async function loadAllCourseDefs(): Promise<AcademyCourseDef[]> {
+  const snap = await db().collection('academy_courses').limit(MAX_QUERY).get();
+  return snap.docs
+    .map((d) => d.data() as Json)
+    .filter((data) => data.isActive !== false)
+    .map((data) => courseDefFromDocs(data, []));
 }
 
 async function loadProvider(providerId: string): Promise<Json> {
@@ -322,7 +454,10 @@ export async function getAcademyCourseHandler(request: CallableRequest) {
   if (!uid) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
   const courseId = text(request.data?.courseId);
   if (!courseId) throw new HttpsError('invalid-argument', 'Kurs kimliği gerekli.');
-  const course = getCourseDef(courseId);
+  const environment = requestEnvironment(request);
+  const testRunId = text(request.data?.testRunId);
+  await ensureAcademyCatalog(environment, testRunId);
+  const course = await loadCourseDef(courseId);
   const shuffled = shuffleQuestions(course.questions, `${uid}:${courseId}:${Date.now()}`);
   return {
     course: {
@@ -356,7 +491,8 @@ export async function enrollProviderInCourseHandler(request: CallableRequest) {
   const testRunId = text(request.data?.testRunId);
   const provider = await loadProvider(providerId);
   assertEnvironmentIsolation(provider, environment, testRunId);
-  getCourseDef(courseId);
+  await ensureAcademyCatalog(environment, testRunId);
+  await loadCourseDef(courseId);
 
   const enrollId = `${providerId}_${courseId}`;
   const ref = db().collection('academy_enrollments').doc(enrollId);
@@ -387,7 +523,7 @@ export async function submitAcademyAssessmentHandler(request: CallableRequest) {
   const provider = await loadProvider(providerId);
   assertEnvironmentIsolation(provider, environment, testRunId);
 
-  const course = getCourseDef(courseId);
+  const course = await loadCourseDef(courseId);
   const enrollId = `${providerId}_${courseId}`;
   const enrollRef = db().collection('academy_enrollments').doc(enrollId);
   const enrollSnap = await enrollRef.get();
@@ -483,7 +619,7 @@ export async function issueCertificationInternal(params: {
   source: string;
   competency?: string;
 }): Promise<string> {
-  const course = getCourseDef(params.courseId);
+  const course = await loadCourseDef(params.courseId);
   const expiresAt = Timestamp.fromDate(
     new Date(Date.now() + course.validityDays * 86_400_000),
   );
@@ -561,7 +697,7 @@ function mergeCatalogCourseState(
     attemptCount: Number(enrollment?.attemptCount ?? 0),
     lastScore: enrollment?.lastScore ?? null,
     modules: course.modules,
-    questionCount: course.questions.length,
+    questionCount: course.questionCount ?? course.questions.length,
   };
 }
 
@@ -583,14 +719,15 @@ export async function getProviderAcademyStatusHandler(request: CallableRequest) 
     .limit(MAX_QUERY)
     .get();
 
-  const mandatoryDefs = ACADEMY_COURSE_CATALOG.filter((c) => c.mandatory);
+  const allDefs = await loadAllCourseDefs();
+  const mandatoryDefs = allDefs.filter((c) => c.mandatory);
   const enrollments: Json[] = enrollSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Json) }));
   const certifications: Json[] = certsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Json) }));
 
   const catalogCourses = mandatoryDefs.map((course) =>
     mergeCatalogCourseState(course, enrollments, certifications),
   );
-  const optionalCourses = ACADEMY_COURSE_CATALOG
+  const optionalCourses = allDefs
     .filter((c) => !c.mandatory)
     .map((course) => mergeCatalogCourseState(course, enrollments, certifications));
 
@@ -611,7 +748,7 @@ export async function getProviderAcademyStatusHandler(request: CallableRequest) 
       validityDays: c.validityDays,
       prerequisiteCourseIds: c.prerequisiteCourseIds,
       modules: c.modules,
-      questionCount: c.questions.length,
+      questionCount: c.questionCount ?? c.questions.length,
     })),
     catalogCourses,
     optionalCourses,
@@ -707,6 +844,205 @@ export async function getProviderCompetencyEligibilityHandler(request: CallableR
   return result;
 }
 
+function slugifyCourseId(title: string): string {
+  const base = title
+    .toLowerCase()
+    .replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's')
+    .replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ç/g, 'c')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 40);
+  return `academy_${base || randomUUID().replace(/-/g, '').slice(0, 12)}`;
+}
+
+export function parseModulesPayload(raw: unknown): AcademyModule[] {
+  if (!Array.isArray(raw)) throw new HttpsError('invalid-argument', 'En az bir modül gerekli.');
+  const modules = raw.map((m, i) => {
+    const mod = m as Json;
+    const title = text(mod.title);
+    const content = text(mod.content);
+    if (!title || !content) {
+      throw new HttpsError('invalid-argument', `Modül ${i + 1}: başlık ve içerik zorunludur.`);
+    }
+    return {
+      moduleId: text(mod.moduleId) || `m${i + 1}`,
+      title,
+      content,
+      lessonCount: Number(mod.lessonCount ?? 1) || 1,
+    };
+  });
+  if (modules.length === 0) throw new HttpsError('invalid-argument', 'En az bir modül gerekli.');
+  return modules;
+}
+
+export function parseQuestionsPayload(raw: unknown): AcademyQuestion[] {
+  if (!Array.isArray(raw)) throw new HttpsError('invalid-argument', 'En az bir sınav sorusu gerekli.');
+  const questions = raw.map((q, i) => {
+    const qd = q as Json;
+    const prompt = text(qd.prompt);
+    const type = text(qd.type);
+    if (!prompt) throw new HttpsError('invalid-argument', `Soru ${i + 1}: metin zorunludur.`);
+    if (type !== 'multiple_choice' && type !== 'true_false' && type !== 'scenario') {
+      throw new HttpsError('invalid-argument', `Soru ${i + 1}: geçersiz tür.`);
+    }
+    const question: AcademyQuestion = {
+      questionId: text(qd.questionId) || `q${i + 1}`,
+      prompt,
+      type: type as AcademyQuestion['type'],
+      topicGroup: text(qd.topicGroup) || 'genel',
+    };
+    if (type === 'multiple_choice') {
+      const options = Array.isArray(qd.options) ? (qd.options as string[]).map(text) : [];
+      const correctIndex = Number(qd.correctIndex);
+      if (options.length < 2 || !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length) {
+        throw new HttpsError('invalid-argument', `Soru ${i + 1}: en az 2 seçenek ve geçerli doğru cevap indeksi gerekli.`);
+      }
+      question.options = options;
+      question.correctIndex = correctIndex;
+    } else {
+      if (typeof qd.correctBool !== 'boolean') {
+        throw new HttpsError('invalid-argument', `Soru ${i + 1}: doğru/yanlış cevabı gerekli.`);
+      }
+      question.correctBool = qd.correctBool;
+    }
+    return question;
+  });
+  if (questions.length === 0) throw new HttpsError('invalid-argument', 'En az bir sınav sorusu gerekli.');
+  return questions;
+}
+
+/**
+ * Admin: yeni eğitim oluşturur (başlık, açıklama, modül içeriği, sınav
+ * soruları). `academy.content.manage` yetkisi — daha önce tanımlı ama hiç
+ * kullanılmayan bir yetki anahtarıydı (bkz. staff_permissions.ts).
+ */
+export async function createAcademyCourseHandler(request: CallableRequest) {
+  const ctx = await loadStaffContext(request);
+  assertStaffPermission(ctx, 'academy.content.manage');
+  const data = (request.data ?? {}) as Json;
+  const title = text(data.title);
+  if (!title) throw new HttpsError('invalid-argument', 'Eğitim başlığı zorunludur.');
+  const modules = parseModulesPayload(data.modules);
+  const questions = parseQuestionsPayload(data.questions);
+  const courseId = text(data.courseId) || slugifyCourseId(title);
+
+  const ref = db().collection('academy_courses').doc(courseId);
+  if ((await ref.get()).exists) {
+    throw new HttpsError('already-exists', 'Bu kimlikte bir eğitim zaten var.');
+  }
+
+  const now = FieldValue.serverTimestamp();
+  await ref.set({
+    courseId,
+    title,
+    description: text(data.description),
+    mandatory: data.mandatory === true,
+    passingScore: Number(data.passingScore ?? DEFAULT_PASS_SCORE),
+    attemptLimit: Number(data.attemptLimit ?? DEFAULT_ATTEMPT_LIMIT) || DEFAULT_ATTEMPT_LIMIT,
+    validityDays: Number(data.validityDays ?? 365) || 365,
+    prerequisiteCourseIds: Array.isArray(data.prerequisiteCourseIds)
+      ? (data.prerequisiteCourseIds as unknown[]).map(text)
+      : [],
+    applicableCategories: Array.isArray(data.applicableCategories)
+      ? (data.applicableCategories as unknown[]).map(text)
+      : ['Genel'],
+    applicableLevels: Array.isArray(data.applicableLevels)
+      ? (data.applicableLevels as unknown[]).map(text)
+      : ['kademe_1', 'kademe_2', 'kademe_3'],
+    modules,
+    questionCount: questions.length,
+    isActive: true,
+    source: 'admin',
+    createdBy: ctx.staffId,
+    createdAt: now,
+    updatedAt: now,
+  });
+  await db().collection('academy_assessment_keys').doc(courseId).set({
+    courseId,
+    questions,
+    updatedAt: now,
+  });
+  return { ok: true, courseId };
+}
+
+/**
+ * Admin: mevcut eğitimi düzenler veya `isActive: false` ile arşivler.
+ * Kurs/soru gövdesi tamamen değiştirilir (kısmi alan güncellemesi değil) —
+ * form her zaman tüm alanları gönderir.
+ */
+export async function updateAcademyCourseHandler(request: CallableRequest) {
+  const ctx = await loadStaffContext(request);
+  assertStaffPermission(ctx, 'academy.content.manage');
+  const data = (request.data ?? {}) as Json;
+  const courseId = text(data.courseId);
+  if (!courseId) throw new HttpsError('invalid-argument', 'Kurs kimliği gerekli.');
+  const ref = db().collection('academy_courses').doc(courseId);
+  const snap = await ref.get();
+  if (!snap.exists) throw new HttpsError('not-found', 'Eğitim bulunamadı.');
+
+  if (data.isActive === false) {
+    await ref.set({
+      isActive: false,
+      updatedBy: ctx.staffId,
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    return { ok: true, courseId, archived: true };
+  }
+
+  const title = text(data.title);
+  if (!title) throw new HttpsError('invalid-argument', 'Eğitim başlığı zorunludur.');
+  const modules = parseModulesPayload(data.modules);
+  const questions = parseQuestionsPayload(data.questions);
+
+  const now = FieldValue.serverTimestamp();
+  await ref.set({
+    title,
+    description: text(data.description),
+    mandatory: data.mandatory === true,
+    passingScore: Number(data.passingScore ?? DEFAULT_PASS_SCORE),
+    attemptLimit: Number(data.attemptLimit ?? DEFAULT_ATTEMPT_LIMIT) || DEFAULT_ATTEMPT_LIMIT,
+    validityDays: Number(data.validityDays ?? 365) || 365,
+    prerequisiteCourseIds: Array.isArray(data.prerequisiteCourseIds)
+      ? (data.prerequisiteCourseIds as unknown[]).map(text)
+      : [],
+    applicableCategories: Array.isArray(data.applicableCategories)
+      ? (data.applicableCategories as unknown[]).map(text)
+      : ['Genel'],
+    applicableLevels: Array.isArray(data.applicableLevels)
+      ? (data.applicableLevels as unknown[]).map(text)
+      : ['kademe_1', 'kademe_2', 'kademe_3'],
+    modules,
+    questionCount: questions.length,
+    isActive: true,
+    updatedBy: ctx.staffId,
+    updatedAt: now,
+  }, { merge: true });
+  await db().collection('academy_assessment_keys').doc(courseId).set({
+    courseId,
+    questions,
+    updatedAt: now,
+  });
+  return { ok: true, courseId, archived: false };
+}
+
+/** Admin: içerik+sorular dahil tam kurs listesi (yönetim ekranı için). */
+export async function listAcademyCoursesForAdminHandler(request: CallableRequest) {
+  const ctx = await loadStaffContext(request);
+  assertStaffPermission(ctx, 'academy.content.manage');
+  const snap = await db().collection('academy_courses').limit(MAX_QUERY).get();
+  const courses = await Promise.all(
+    snap.docs.map(async (d) => {
+      const courseDoc = d.data() as Json;
+      const keySnap = await db().collection('academy_assessment_keys').doc(d.id).get();
+      return {
+        ...courseDoc,
+        questions: keySnap.data()?.questions ?? [],
+      };
+    }),
+  );
+  return { courses };
+}
+
 export const listAcademyCourses = onCall(listAcademyCoursesHandler);
 export const getAcademyCourse = onCall(getAcademyCourseHandler);
 export const enrollProviderInCourse = onCall(enrollProviderInCourseHandler);
@@ -715,3 +1051,6 @@ export const getProviderAcademyStatus = onCall(getProviderAcademyStatusHandler);
 export const issueProviderCertification = onCall(issueProviderCertificationHandler);
 export const revokeProviderCertification = onCall(revokeProviderCertificationHandler);
 export const getProviderCompetencyEligibility = onCall(getProviderCompetencyEligibilityHandler);
+export const createAcademyCourse = onCall(createAcademyCourseHandler);
+export const updateAcademyCourse = onCall(updateAcademyCourseHandler);
+export const listAcademyCoursesForAdmin = onCall(listAcademyCoursesForAdminHandler);

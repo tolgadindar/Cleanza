@@ -1,0 +1,33 @@
+{
+  "startedAt": "2026-07-27T06:08:42.540Z",
+  "checks": {
+    "providerFloatingAssistant": true,
+    "customerFloatingAssistant": true,
+    "inlineCardRemoved": true,
+    "categoryIlaclama": false,
+    "categoryPeriodic": false,
+    "customerSheetOpens": false,
+    "whiteScreenStability": true
+  },
+  "pageErrors": [],
+  "consoleErrors": [],
+  "postLoginUrl": "http://localhost:5000/#/provider-home",
+  "provider": {
+    "url": "http://localhost:5000/#/provider-home",
+    "hasRehber": true,
+    "hasOldAsistanFab": false,
+    "hasOldPromoCard": false,
+    "preview": "İlanlar\nCleanza Akademi\nMüsaitlik\nÇıkış Yap\nYeni teklifler\nSıradaki işler\nTümü\nBugün\nAcil\nYakınımdaki İşler\nŞu anda hizmet alanınıza uygun açık ilan bulunmuyor.\nCleanza Rehber, usta asistanı\nİlanlar Sekme 1 / 6\nEkipler Sekme 2 / 6\nTeklifler Sekme 3 / 6\nMesajlar Sekme 4 / 6\nKazanç Sekme 5 / 6\nProfil Sekme 6 / 6"
+  },
+  "customer": {
+    "url": "http://localhost:5000/#/provider-home",
+    "hasRehber": true,
+    "hasOldPromoCard": false,
+    "hasIlaclama": false,
+    "hasPeriodic": false,
+    "preview": "İlanlar\nCleanza Akademi\nMüsaitlik\nÇıkış Yap\nYeni teklifler\nSıradaki işler\nTümü\nBugün\nAcil\nYakınımdaki İşler\nŞu anda hizmet alanınıza uygun açık ilan bulunmuyor.\nCleanza Rehber, usta asistanı\nİlanlar Sekme 1 / 6\nEkipler Sekme 2 / 6\nTeklifler Sekme 3 / 6\nMesajlar Sekme 4 / 6\nKazanç Sekme 5 / 6\nProfil Sekme 6 / 6",
+    "sheetOpened": false
+  },
+  "pass": false,
+  "finishedAt": "2026-07-27T06:09:42.711Z"
+}

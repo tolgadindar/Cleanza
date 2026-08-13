@@ -12,6 +12,7 @@ import '../core/legal/legal_acceptance_matrix.dart';
 import '../core/legal/legal_prerequisite_gate.dart';
 import '../core/marketplace/provider_job_privacy_view_model.dart';
 import '../core/marketplace/job_address_privacy.dart';
+import '../core/marketplace/category_evidence_checklist.dart';
 import '../widgets/marketplace/authorized_address_navigation_card.dart';
 import '../core/marketplace/job_lifecycle.dart';
 import '../core/marketplace/job_status_mapper.dart';
@@ -43,11 +44,18 @@ import '../widgets/phone_verification_gate.dart';
 import '../widgets/marketplace/emergency_badge.dart';
 import '../widgets/marketplace/job_status_chip.dart';
 import '../widgets/marketplace/job_proof_media_capture.dart';
+import '../widgets/messaging/platform_chat_entry_button.dart';
+import '../widgets/provider/provider_no_show_dispute_banner.dart';
+import '../widgets/provider/propose_change_order_button.dart';
+import '../widgets/provider/correction_job_banner.dart';
+import '../widgets/provider/customer_correction_request_banner.dart';
+import '../widgets/provider/regulated_report_entry_button.dart';
 import '../services/job_proof_media_service.dart';
 import '../services/discovery_flow_service.dart';
 import '../services/payment_verification_service.dart';
 import '../services/provider_payment_release_service.dart';
 import '../core/marketplace/discovery_flow_constants.dart';
+import '../core/pricing/discovery_pricing.dart';
 import '../widgets/provider/job_media_thumbnail.dart';
 import 'provider_discovery_active_screen.dart';
 import 'contract_screen.dart';
@@ -80,6 +88,9 @@ class _ProviderJobDetailScreenState
   bool _isStageUpdating = false;
   bool _isReleaseRequesting = false;
   bool _isRequestingDiscovery = false;
+  bool? _discoveryOperatorRequestSent;
+  bool _discoveryOperatorRequestChecked = false;
+  bool _discoveryOperatorRequestSubmitting = false;
   bool _isConfirmingOtp = false;
   String? _otpError;
   Timer? _locationUpdateTimer;
@@ -613,12 +624,16 @@ class _ProviderJobDetailScreenState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final workflow = job.workflow;
-      final beforeMet =
-          workflow?.beforeMediaCompleted == true ||
-          (workflow?.beforeMedia.isNotEmpty ?? false);
-      final afterMet =
-          workflow?.afterMediaCompleted == true ||
-          (workflow?.afterMedia.isNotEmpty ?? false);
+      final beforeMet = _evidenceStageMet(
+        completed: workflow?.beforeMediaCompleted == true,
+        media: workflow?.beforeMedia ?? const [],
+        requiredLabels: CategoryEvidenceChecklist.before(job.category),
+      );
+      final afterMet = _evidenceStageMet(
+        completed: workflow?.afterMediaCompleted == true,
+        media: workflow?.afterMedia ?? const [],
+        requiredLabels: CategoryEvidenceChecklist.after(job.category),
+      );
       if (_beforeStartProofMet != beforeMet ||
           _afterCompletionProofMet != afterMet) {
         setState(() {
@@ -856,11 +871,28 @@ class _ProviderJobDetailScreenState
                             )
                           : null,
                     ),
+                    if (assignedToCurrentProvider && workflowUnlocked) ...[
+                      PlatformChatEntryButton(
+                        otherUserId: job.customerId,
+                        otherUserLabel: 'Müşteri',
+                        jobId: job.id,
+                      ),
+                      ProviderNoShowDisputeBanner(
+                        jobId: job.id,
+                        providerId: providerUid ?? '',
+                      ),
+                      ProposeChangeOrderButton(job: job),
+                      CorrectionJobBanner(jobId: job.id, providerId: providerUid ?? ''),
+                      CustomerCorrectionRequestBanner(jobId: job.id),
+                      RegulatedReportEntryButton(job: job),
+                    ],
                     if (_beforeStartProofMet ||
                         JobStatusMapper.resolveStatus(job) ==
                             JobStatusValue.providerOnTheWay ||
                         JobStatusMapper.resolveStatus(job) ==
-                            JobStatusValue.workStarted) ...[
+                            JobStatusValue.workStarted ||
+                        JobStatusMapper.resolveStatus(job) ==
+                            JobStatusValue.correctionRequired) ...[
                       const SizedBox(height: 12),
                       _buildProofMediaSection(job),
                     ],
@@ -879,6 +911,17 @@ class _ProviderJobDetailScreenState
             _buildProofMediaSection(job),
             const SizedBox(height: 12),
             _buildLifecycleActions(job),
+            if (assignedToCurrentProvider && workflowUnlocked) ...[
+              PlatformChatEntryButton(
+                otherUserId: job.customerId,
+                otherUserLabel: 'Müşteri',
+                jobId: job.id,
+              ),
+              ProviderNoShowDisputeBanner(
+                jobId: job.id,
+                providerId: providerUid ?? '',
+              ),
+            ],
           ],
         ],
         const SizedBox(height: 16),
@@ -953,17 +996,39 @@ class _ProviderJobDetailScreenState
     return const SizedBox.shrink();
   }
 
+  /// Checklist-aware evidence completeness: when a category has a defined
+  /// required-shot checklist, every label must be present — a single
+  /// generic photo (or the legacy beforeMediaCompleted OR-fallback) is not
+  /// enough. Mirrors evaluateEvidenceComplete in phase10_closure.ts.
+  bool _evidenceStageMet({
+    required bool completed,
+    required List<dynamic> media,
+    required List<String> requiredLabels,
+  }) {
+    if (requiredLabels.isEmpty) {
+      return completed || media.isNotEmpty;
+    }
+    final present = media.map((e) => e.label as String?).whereType<String>().toSet();
+    return requiredLabels.every(present.contains);
+  }
+
   bool _canAdvanceLifecycle(JobCard job) {
     final status = JobStatusMapper.resolveStatus(job);
     final workflow = job.workflow;
     final beforeMet =
         _beforeStartProofMet ||
-        workflow?.beforeMediaCompleted == true ||
-        (workflow?.beforeMedia.isNotEmpty ?? false);
+        _evidenceStageMet(
+          completed: workflow?.beforeMediaCompleted == true,
+          media: workflow?.beforeMedia ?? const [],
+          requiredLabels: CategoryEvidenceChecklist.before(job.category),
+        );
     final afterMet =
         _afterCompletionProofMet ||
-        workflow?.afterMediaCompleted == true ||
-        (workflow?.afterMedia.isNotEmpty ?? false);
+        _evidenceStageMet(
+          completed: workflow?.afterMediaCompleted == true,
+          media: workflow?.afterMedia ?? const [],
+          requiredLabels: CategoryEvidenceChecklist.after(job.category),
+        );
 
     // Phase 05: before evidence after Başladım; after evidence before Bitirdim.
     if (status == JobStatusValue.workStarted && (!beforeMet || !afterMet)) {
@@ -979,8 +1044,11 @@ class _ProviderJobDetailScreenState
       final workflow = job.workflow;
       final beforeMet =
           _beforeStartProofMet ||
-          workflow?.beforeMediaCompleted == true ||
-          (workflow?.beforeMedia.isNotEmpty ?? false);
+          _evidenceStageMet(
+            completed: workflow?.beforeMediaCompleted == true,
+            media: workflow?.beforeMedia ?? const [],
+            requiredLabels: CategoryEvidenceChecklist.before(job.category),
+          );
       if (!beforeMet) return 'Önce başlangıç (before) foto/video yükleyin.';
       return 'Önce bitiş (after) foto/video yükleyin.';
     }
@@ -994,13 +1062,17 @@ class _ProviderJobDetailScreenState
       final workflow = job.workflow;
       final beforeMet =
           _beforeStartProofMet ||
-          workflow?.beforeMediaCompleted == true ||
-          (workflow?.beforeMedia.isNotEmpty ?? false);
+          _evidenceStageMet(
+            completed: workflow?.beforeMediaCompleted == true,
+            media: workflow?.beforeMedia ?? const [],
+            requiredLabels: CategoryEvidenceChecklist.before(job.category),
+          );
       if (!beforeMet) {
         return JobProofMediaCapture(
           jobId: job.id,
           stage: JobProofMediaStage.beforeStart,
           required: true,
+          requiredLabels: CategoryEvidenceChecklist.before(job.category),
           onRequirementMetChanged: (met) {
             if (_beforeStartProofMet != met) {
               setState(() => _beforeStartProofMet = met);
@@ -1012,6 +1084,7 @@ class _ProviderJobDetailScreenState
         jobId: job.id,
         stage: JobProofMediaStage.afterCompletion,
         required: true,
+        requiredLabels: CategoryEvidenceChecklist.after(job.category),
         onRequirementMetChanged: (met) {
           if (_afterCompletionProofMet != met) {
             setState(() => _afterCompletionProofMet = met);
@@ -1669,9 +1742,21 @@ class _ProviderJobDetailScreenState
     UserModel operator,
   ) {
     final pricing = job.discoveryPricing;
-    final earning = (pricing?['operatorBaseAmount'] as num?)?.toDouble();
+    // discoveryPricing is only persisted onto the job once an operator
+    // actually accepts (discovery_operator_requests.ts computes it lazily
+    // via computeDiscoveryPricing there too) — mirror that same fallback
+    // here so the operator sees the real fixed fee up front, not a blank
+    // dash, before deciding whether to request the job.
+    final fallbackTier = CleanzaDiscoveryPricing.compute(
+      job.discoveryTier ?? 'standard',
+    );
+    final earning =
+        (pricing?['operatorBaseAmount'] as num?)?.toDouble() ??
+        fallbackTier.operatorBaseAmount;
     final tierLabel =
-        pricing?['label']?.toString() ?? job.discoveryTier ?? 'Keşif';
+        pricing?['label']?.toString() ??
+        (job.discoveryTier != null ? fallbackTier.label : null) ??
+        'Keşif';
     final assignedToMe = job.assignedDiscoveryOperatorId == operator.uid;
     final status = job.firestoreStatus;
     final isRequestOpen =
@@ -1684,6 +1769,18 @@ class _ProviderJobDetailScreenState
     final showAssignedDirective =
         assignedToMe &&
         directive.currentPrimaryActionKey != 'discovery_accept_agreement';
+
+    if (isRequestOpen && !_discoveryOperatorRequestChecked) {
+      _discoveryOperatorRequestChecked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final sent = await DiscoveryFlowService().hasOperatorRequest(
+          job.id,
+          operator.uid,
+        );
+        if (!mounted) return;
+        setState(() => _discoveryOperatorRequestSent = sent);
+      });
+    }
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1736,7 +1833,7 @@ class _ProviderJobDetailScreenState
                 style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 13),
               ),
               Text(
-                earning != null ? '₺${earning.toStringAsFixed(2)}' : '—',
+                '₺${earning.toStringAsFixed(2)}',
                 style: const TextStyle(
                   color: AppTheme.accentMustard,
                   fontWeight: FontWeight.w700,
@@ -1771,57 +1868,86 @@ class _ProviderJobDetailScreenState
               style: TextStyle(color: AppTheme.textCream, fontSize: 13),
             )
           else if (isRequestOpen)
-            FutureBuilder<bool>(
-              future: DiscoveryFlowService().hasOperatorRequest(
-                job.id,
-                operator.uid,
-              ),
-              builder: (context, snap) {
-                final sent = snap.data == true;
-                return ElevatedButton(
-                  onPressed: sent
-                      ? null
-                      : () async {
-                          try {
-                            await DiscoveryFlowService().submitOperatorRequest(
-                              jobId: job.id,
-                              operator: operator,
-                            );
-                            if (!context.mounted) return;
-                            showThemedSnackBar(
-                              context,
-                              DiscoveryFlowConstants.operatorRequestSent,
-                              type: FeedbackType.success,
-                            );
-                            setState(() {});
-                          } catch (e) {
-                            if (!context.mounted) return;
-                            showThemedSnackBar(
-                              context,
-                              e.toString().replaceFirst('Exception: ', ''),
-                              type: FeedbackType.error,
-                            );
-                          }
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.accentMustard,
-                    foregroundColor: AppTheme.primaryOlive,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  child: Text(
-                    sent
-                        ? DiscoveryFlowConstants.operatorRequestAlreadySent
-                        : 'Kabul İsteği Gönder',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                );
-              },
-            )
+            _buildDiscoveryOperatorRequestButton(job, operator)
           else
             const SizedBox.shrink(),
         ],
       ),
     );
+  }
+
+  /// Renders busy/sent state from explicit fields instead of a `FutureBuilder`
+  /// whose `future:` was recreated (and its loading state briefly reset)
+  /// every time an unrelated `setState` rebuilt the parent panel — the root
+  /// cause of DISCOVERY-REQUEST-UI-SILENT (the button appeared to give no
+  /// feedback because its own "sent" flag kept resetting mid-flight, even
+  /// though the backend call and its result snackbar were already correct).
+  Widget _buildDiscoveryOperatorRequestButton(JobCard job, UserModel operator) {
+    final sent = _discoveryOperatorRequestSent == true;
+    return ElevatedButton(
+      onPressed: (sent || _discoveryOperatorRequestSubmitting)
+          ? null
+          : () => _submitDiscoveryOperatorRequest(job, operator),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppTheme.accentMustard,
+        foregroundColor: AppTheme.primaryOlive,
+        padding: const EdgeInsets.symmetric(vertical: 14),
+      ),
+      child: _discoveryOperatorRequestSubmitting
+          ? const SizedBox(
+              height: 18,
+              width: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppTheme.primaryOlive,
+              ),
+            )
+          : Text(
+              sent
+                  ? DiscoveryFlowConstants.operatorRequestAlreadySent
+                  : 'Kabul İsteği Gönder',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+    );
+  }
+
+  Future<void> _submitDiscoveryOperatorRequest(
+    JobCard job,
+    UserModel operator,
+  ) async {
+    setState(() => _discoveryOperatorRequestSubmitting = true);
+    try {
+      await DiscoveryFlowService().submitOperatorRequest(
+        jobId: job.id,
+        operator: operator,
+      );
+      if (!mounted) return;
+      setState(() {
+        _discoveryOperatorRequestSent = true;
+        _discoveryOperatorRequestSubmitting = false;
+      });
+      if (!context.mounted) return;
+      showThemedSnackBar(
+        context,
+        DiscoveryFlowConstants.operatorRequestSent,
+        type: FeedbackType.success,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final alreadySent = e.toString().contains('already-exists');
+      setState(() {
+        _discoveryOperatorRequestSubmitting = false;
+        if (alreadySent) _discoveryOperatorRequestSent = true;
+      });
+      if (!context.mounted) return;
+      showThemedSnackBar(
+        context,
+        alreadySent
+            ? DiscoveryFlowConstants.operatorRequestAlreadySent
+            : e.toString().replaceFirst('Exception: ', ''),
+        type: alreadySent ? FeedbackType.info : FeedbackType.error,
+      );
+    }
   }
 
   Future<void> _handleDiscoveryOperatorDirective(

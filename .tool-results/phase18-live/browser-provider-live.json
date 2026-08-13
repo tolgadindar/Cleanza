@@ -1,0 +1,94 @@
+{
+  "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+  "providerEmail": "p13prov_pri@test.cleanza.local",
+  "timestamp": "2026-07-26T20:00:51.214Z",
+  "PROVIDER_SESSION": true,
+  "steps": [
+    {
+      "id": "P1",
+      "label": "getProviderAiBrief",
+      "pass": true,
+      "detail": {
+        "todaySummary": "Bugün 20 iş planlandı.",
+        "nextAction": "Sıradaki adım: iş durumu \"completed\" — gerekli kanıt veya OTP adımını tamamlayın.",
+        "evidenceReminder": "Kapanıştan önce önce/sonra fotoğraf kanıtı gerekebilir.",
+        "eligibilityNote": null,
+        "correlationId": "ai_d19e20b1d6414836"
+      }
+    },
+    {
+      "id": "P2",
+      "label": "brief_sanitized",
+      "pass": true,
+      "detail": {
+        "keys": [
+          "todaySummary",
+          "nextAction",
+          "evidenceReminder",
+          "eligibilityNote",
+          "correlationId"
+        ]
+      }
+    },
+    {
+      "id": "P3",
+      "label": "createProviderMessageDraft",
+      "pass": true,
+      "detail": {
+        "recommendationId": "gXXG9GQf9oTAGfiEM3fz",
+        "draftText": "Merhaba, işinizle ilgili kısa bir güncelleme paylaşmak istiyorum.",
+        "requiresConfirmation": true,
+        "correlationId": "ai_5e21d46923ed47fa",
+        "jobId": "p16_dmg_1785069003545"
+      }
+    },
+    {
+      "id": "P4",
+      "label": "message_not_sent_automatically",
+      "pass": true,
+      "detail": {
+        "requiresConfirmation": true,
+        "autoSent": false
+      }
+    },
+    {
+      "id": "P5",
+      "label": "no_auto_offer_accept",
+      "pass": true,
+      "detail": {
+        "advisoryOnly": true
+      }
+    },
+    {
+      "id": "P6",
+      "label": "no_auto_schedule_change",
+      "pass": true,
+      "detail": {
+        "scheduleMutation": false,
+        "requiresConfirmation": true
+      }
+    },
+    {
+      "id": "P7",
+      "label": "no_auto_job_close",
+      "pass": true,
+      "detail": {
+        "jobClose": false,
+        "otpAuto": false
+      }
+    },
+    {
+      "id": "P8",
+      "label": "no_backup_or_private_customer_leak",
+      "pass": true,
+      "detail": {
+        "clean": true
+      }
+    }
+  ],
+  "failures": [],
+  "SENSITIVE_DATA_EXPOSURE": false,
+  "PRODUCTION_BUSINESS_DATA_AFFECTED": false,
+  "IYZIYO_CALLED": false,
+  "PASS": true
+}

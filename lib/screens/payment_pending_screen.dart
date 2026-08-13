@@ -20,6 +20,8 @@ import '../models/job_card.dart';
 import '../models/user_model.dart';
 import '../services/payment_service.dart';
 import '../utils/feedback_utils.dart';
+import '../core/routing/app_routes.dart';
+import '../widgets/legal/transaction_pre_information_panel.dart';
 import '../widgets/payment/payment_success_dialog.dart';
 import 'job_detail_screen.dart';
 
@@ -47,6 +49,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
   var _submittingMockPayment = false;
   var _submittingIyzicoPayment = false;
   var _openedLogged = false;
+  var _preInfoConfirmed = false;
 
   @override
   void initState() {
@@ -147,12 +150,11 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
       staff: staff,
       isOwner: isOwner,
     );
-    final iyzicoVisible =
-        IyzicoSandboxPaymentPolicy.evaluateSandboxCheckoutButton(
-          job: job,
-          customer: customer,
-          isOwner: isOwner,
-        );
+    final iyzicoVisible = IyzicoSandboxPaymentPolicy.evaluateCheckoutButton(
+      job: job,
+      customer: customer,
+      isOwner: isOwner,
+    );
 
     if (!_openedLogged) {
       _openedLogged = true;
@@ -228,13 +230,44 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
             ),
           ),
           SizedBox(height: 24.h),
-          if (iyzicoVisible.visible)
-            _buildIyzicoSandboxCard(
+          if (isOwner && offerId != null)
+            TransactionPreInformationPanel(
+              userId: ref.read(currentUserProvider).value?.uid ?? '',
+              role: 'customer',
+              serviceTypeLabel: job.title,
+              totalAmount:
+                  customerTotal ?? widget.customerTotal ?? job.agreedPrice ?? 0,
+              taxAmount: 0,
+              platformFee: 0,
+              discoveryFee: job.discoveryRequired
+                  ? ((job.discoveryPricing?['customerTotal'] as num?)
+                            ?.toDouble() ??
+                        0)
+                  : 0,
+              paymentMethodLabel: mockVisible.visible
+                  ? 'Test ödeme'
+                  : (iyzicoVisible.visible ? 'iyzico' : '—'),
+              performanceEstimate:
+                  job.scheduledDate?.toIso8601String().split('T').first ??
+                  'Planlanacak',
+              providerLabel: providerId ?? '—',
+              isDiscoveryPayment: job.discoveryRequired,
+              jobId: job.id,
+              offerId: offerId,
+              isTestData: job.isTestData == true,
+              testRunId: job.testRunId,
+              onConfirmed: () => setState(() => _preInfoConfirmed = true),
+            ),
+          if (isOwner && offerId != null) SizedBox(height: 16.h),
+          if (iyzicoVisible.visible && _preInfoConfirmed)
+            _buildIyzicoCard(
               job,
               customerTotal ?? widget.customerTotal ?? job.agreedPrice ?? 0,
               offerId!,
+              environment: iyzicoVisible.environment!,
             ),
-          if (mockVisible.visible) _buildMockPaymentCard(job),
+          if (mockVisible.visible && _preInfoConfirmed)
+            _buildMockPaymentCard(job),
           if (!mockVisible.visible && !iyzicoVisible.visible && isOwner)
             Container(
               padding: EdgeInsets.all(14.w),
@@ -246,7 +279,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
                 ),
               ),
               child: const Text(
-                'Gerçek ödeme altyapısı henüz aktif değil. Test hesabı ile giriş yaparak iş akışını test edebilirsiniz.',
+                'Bu iş için ödeme başlatma koşulları henüz tamamlanmadı.',
                 style: TextStyle(
                   color: AppTheme.secondaryGrey,
                   fontSize: 12.5,
@@ -271,7 +304,13 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
     );
   }
 
-  Widget _buildIyzicoSandboxCard(JobCard job, double amount, String offerId) {
+  Widget _buildIyzicoCard(
+    JobCard job,
+    double amount,
+    String offerId, {
+    required String environment,
+  }) {
+    final isSandbox = environment == 'sandbox';
     return Container(
       margin: EdgeInsets.only(bottom: 16.h),
       padding: EdgeInsets.all(16.w),
@@ -285,18 +324,20 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'iyzico Sandbox Ödeme',
-            style: TextStyle(
+          Text(
+            isSandbox ? 'iyzico Sandbox Ödeme' : 'Güvenli iyzico Ödemesi',
+            style: const TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w700,
               fontSize: 15,
             ),
           ),
           SizedBox(height: 8.h),
-          const Text(
-            'Gerçek iyzico sandbox ödeme akışını test etmek için kullanın.',
-            style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+          Text(
+            isSandbox
+                ? 'İzole test ödeme akışını doğrulamak için kullanın.'
+                : 'Ödemeniz iyzico güvenli ödeme sayfasında tamamlanır.',
+            style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
           ),
           SizedBox(height: 12.h),
           ElevatedButton(
@@ -315,7 +356,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Text(
-                    'iyzico ile Öde',
+                    'Ödemeyi Onayla',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
           ),

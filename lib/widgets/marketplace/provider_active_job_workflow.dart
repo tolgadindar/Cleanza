@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/marketplace/category_evidence_checklist.dart';
 import '../../core/marketplace/job_status_mapper.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/job_card.dart';
@@ -46,15 +47,23 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
 
     final departed = _hasPassed(status, JobStatusValue.providerOnTheWay);
     final arrived = departed;
+    final beforeRequiredLabels = CategoryEvidenceChecklist.before(job.category);
+    final afterRequiredLabels = CategoryEvidenceChecklist.after(job.category);
     final beforeDone =
         beforeProofMet ||
-        workflow.beforeMediaCompleted ||
-        workflow.beforeMedia.isNotEmpty;
+        (beforeRequiredLabels.isEmpty
+            ? workflow.beforeMediaCompleted || workflow.beforeMedia.isNotEmpty
+            : beforeRequiredLabels.every(
+                workflow.beforeMedia.map((e) => e.label).whereType<String>().toSet().contains,
+              ));
     final started = _hasPassed(status, JobStatusValue.workStarted);
     final afterDone =
         afterProofMet ||
-        workflow.afterMediaCompleted ||
-        workflow.afterMedia.isNotEmpty;
+        (afterRequiredLabels.isEmpty
+            ? workflow.afterMediaCompleted || workflow.afterMedia.isNotEmpty
+            : afterRequiredLabels.every(
+                workflow.afterMedia.map((e) => e.label).whereType<String>().toSet().contains,
+              ));
     final finished =
         _hasPassed(status, JobStatusValue.otpPending) ||
         status == JobStatusValue.completed;

@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/marketplace/customer_active_flow.dart';
+import '../core/marketplace/customer_job_lifecycle.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/project_orchestration.dart';
 import '../core/marketplace/workplan_child_ordering.dart';
 import '../core/errors/safe_user_error.dart';
 import '../core/orchestration/current_action_resolver.dart';
+import '../core/orchestration/current_action_result.dart';
 import '../core/shell/shell_navigation.dart';
 import '../core/theme/app_theme.dart';
 import '../core/time/job_timestamp_formatter.dart';
@@ -15,7 +17,9 @@ import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
 import '../services/discovery_flow_service.dart';
 import '../widgets/customer/customer_execution_model_section.dart';
-import '../widgets/customer/customer_job_actions_bar.dart';
+import '../widgets/customer/provider_no_show_section.dart';
+import '../widgets/messaging/platform_chat_entry_button.dart';
+import '../widgets/customer/customer_universal_cancel_section.dart';
 import '../widgets/customer/customer_team_project_section.dart';
 import '../widgets/orchestration/current_action_directive_card.dart';
 import '../core/teams/team_constants.dart';
@@ -30,15 +34,22 @@ import 'customer/customer_team_project_payment_screen.dart';
 import 'customer_child_detail_screen.dart';
 import 'customer_child_offers_screen.dart';
 import 'customer_project_screen.dart';
+import 'customer_quality_review_screen.dart';
 import 'customer_workplan_screen.dart';
 import 'job_detail_screen.dart';
+import 'my_jobs_screen.dart';
 import 'payment_pending_screen.dart';
 
 /// Aktif İşim — yalnızca güncel müşteri aksiyonu.
 class CustomerActiveFlowScreen extends ConsumerWidget {
-  const CustomerActiveFlowScreen({super.key, this.embedded = false});
+  const CustomerActiveFlowScreen({
+    super.key,
+    this.embedded = false,
+    this.overrideJobId,
+  });
 
   final bool embedded;
+  final String? overrideJobId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -61,7 +72,10 @@ class CustomerActiveFlowScreen extends ConsumerWidget {
         ),
       ),
       data: (user) {
-        String? jobId = CustomerActiveFlow.activeJobId(user);
+        String? jobId = overrideJobId?.trim();
+        jobId = (jobId != null && jobId.isNotEmpty)
+            ? jobId
+            : CustomerActiveFlow.activeJobId(user);
         if ((jobId == null || jobId.isEmpty) &&
             SuperTestGate.isEligibleUser(user)) {
           jobId =
@@ -70,10 +84,12 @@ class CustomerActiveFlowScreen extends ConsumerWidget {
               ref.watch(superTestParentJobIdProvider);
         }
         final hasFlow =
-            CustomerActiveFlow.hasActiveFlow(user) ||
-            (SuperTestGate.isEligibleUser(user) &&
-                jobId != null &&
-                jobId.isNotEmpty);
+            (CustomerActiveFlow.hasActiveFlow(user) ||
+                (SuperTestGate.isEligibleUser(user) &&
+                    jobId != null &&
+                    jobId.isNotEmpty)) &&
+            jobId != null &&
+            jobId.isNotEmpty;
         if (!hasFlow) {
           return _wrap(
             context,
@@ -86,17 +102,6 @@ class CustomerActiveFlowScreen extends ConsumerWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppTheme.textCream, height: 1.45),
                 ),
-              ),
-            ),
-          );
-        }
-        if (jobId == null) {
-          return _wrap(
-            context,
-            const Center(
-              child: Text(
-                'Aktif iş kaydı eksik. Destek ile iletişime geçin.',
-                style: TextStyle(color: AppTheme.textCream),
               ),
             ),
           );
@@ -130,7 +135,13 @@ class CustomerActiveFlowScreen extends ConsumerWidget {
                 ),
               );
             }
-            return _wrap(context, _ActiveJobBody(job: job));
+            if (CustomerJobLifecycle.isTerminal(job.firestoreStatus)) {
+              return _wrap(
+                context,
+                _TerminalActiveJobEmptyState(job: job, embedded: embedded),
+              );
+            }
+            return _wrap(context, _ActiveJobBody(job: job, embedded: embedded));
           },
         );
       },
@@ -157,9 +168,10 @@ class CustomerActiveFlowScreen extends ConsumerWidget {
 }
 
 class _ActiveJobBody extends ConsumerWidget {
-  const _ActiveJobBody({required this.job});
+  const _ActiveJobBody({required this.job, this.embedded = false});
 
   final JobCard job;
+  final bool embedded;
 
   bool get _isTeamMode => CustomerTeamOfferQuery.isTeamExecutionProject(job);
 
@@ -203,6 +215,12 @@ class _ActiveJobBody extends ConsumerWidget {
             CustomerTeamProjectSection(
               parentJobId: job.id,
               teamProjectId: job.selectedTeamProjectId,
+            ),
+            const SizedBox(height: 20),
+            CustomerUniversalCancelSection(
+              job: job,
+              showPolicyBanner: false,
+              onCancelled: () => ref.invalidate(currentUserModelProvider),
             ),
           ],
         );
@@ -249,6 +267,12 @@ class _ActiveJobBody extends ConsumerWidget {
                 onSelected: () => ref.invalidate(jobByIdProvider(job.id)),
               );
             },
+          ),
+          const SizedBox(height: 20),
+          CustomerUniversalCancelSection(
+            job: job,
+            showPolicyBanner: false,
+            onCancelled: () => ref.invalidate(currentUserModelProvider),
           ),
         ],
       );
@@ -300,13 +324,18 @@ class _ActiveJobBody extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 16),
-            _guidanceBlock(
-              now: orch.nowLabel,
-              need: orch.needToDoLabel,
-              next: orch.nextStepLabel,
-            ),
-            const SizedBox(height: 18),
-            _currentActionCard(context, ref, orch),
+            if (!CustomerJobLifecycle.isTerminal(job.firestoreStatus))
+              _guidanceBlock(
+                now: orch.nowLabel,
+                need: orch.needToDoLabel,
+                next: orch.nextStepLabel,
+              ),
+            if (CustomerJobLifecycle.isTerminal(job.firestoreStatus)) ...[
+              _CancelledSummaryCard(job: job),
+            ] else ...[
+              const SizedBox(height: 18),
+              _currentActionCard(context, ref, orch),
+            ],
             const SizedBox(height: 14),
             OutlinedButton(
               onPressed: () {
@@ -339,14 +368,38 @@ class _ActiveJobBody extends ConsumerWidget {
               child: const Text('İş Detayını Gör'),
             ),
             const SizedBox(height: 20),
-            CustomerJobActionsBar(
+            CustomerUniversalCancelSection(
               job: job,
               showPolicyBanner: false,
-              onCancelled: () => ref.invalidate(currentUserModelProvider),
+              onClose: () => _leaveActiveFlow(context),
+              onCancelled: () {
+                ref.invalidate(currentUserModelProvider);
+                _leaveActiveFlow(context);
+              },
             ),
           ],
         );
       },
+    );
+  }
+
+  void _leaveActiveFlow(BuildContext context) {
+    if (embedded) {
+      WorkspaceShellScope.openOrPush<void>(
+        context: context,
+        title: 'Ana Sayfa',
+        selectDestinationId: 'home',
+        embeddedPage: const SizedBox.shrink(),
+        fullScreenPage: const MyJobsScreen(),
+      );
+      return;
+    }
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+      return;
+    }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => const MyJobsScreen()),
     );
   }
 
@@ -412,11 +465,27 @@ class _ActiveJobBody extends ConsumerWidget {
     final directive = CurrentActionResolver.fromOrchestration(orch);
 
     if (!parallel) {
-      return CurrentActionDirectiveCard(
-        result: directive,
-        onPrimaryAction: directive.isExecutable
-            ? () => _onPrimary(context, ref, orch)
-            : null,
+      final st = JobStatusMapper.normalize(job.firestoreStatus);
+      final awaitingProvider =
+          st == JobStatusValue.providerOnTheWay || st == JobStatusValue.providerArrived;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CurrentActionDirectiveCard(
+            result: directive,
+            onPrimaryAction: directive.isExecutable
+                ? () => _onCurrentActionPrimary(context, ref, orch, directive)
+                : null,
+          ),
+          if (awaitingProvider)
+            ProviderNoShowSection(jobId: job.id, customerId: job.customerId),
+          if ((job.acceptedProviderId ?? job.providerId)?.isNotEmpty == true)
+            PlatformChatEntryButton(
+              otherUserId: (job.acceptedProviderId ?? job.providerId)!,
+              otherUserLabel: 'Usta',
+              jobId: job.id,
+            ),
+        ],
       );
     }
 
@@ -531,6 +600,35 @@ class _ActiveJobBody extends ConsumerWidget {
         ).showSnackBar(SnackBar(content: Text('$e')));
       }
     }
+  }
+
+  /// Routes the single primary CTA. [CurrentActionResolver] is the sole
+  /// authority on the action key (see job_action_policy.dart); this screen
+  /// must obey its routeTarget rather than re-deriving the action from
+  /// orch.actionType, which predates and does not model quality-review /
+  /// correction (the customer's "approve or request a fix" decision after a
+  /// provider marks a job done — see phase10_closure.ts). Every other action
+  /// key still falls through to the legacy orchestration switch in
+  /// [_onPrimary].
+  Future<void> _onCurrentActionPrimary(
+    BuildContext context,
+    WidgetRef ref,
+    ProjectOrchestrationSnapshot orch,
+    CurrentActionResult directive,
+  ) async {
+    if (directive.currentPrimaryActionKey == CurrentActionKeys.approveQuality) {
+      final changed = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CustomerQualityReviewScreen(jobId: job.id),
+        ),
+      );
+      if (changed == true) {
+        ref.invalidate(jobByIdProvider(job.id));
+      }
+      return;
+    }
+    await _onPrimary(context, ref, orch);
   }
 
   Future<void> _onPrimary(
@@ -870,9 +968,186 @@ class _TeamOfferReadyBody extends ConsumerWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 20),
+            CustomerUniversalCancelSection(
+              job: job,
+              showPolicyBanner: false,
+              onCancelled: () => ref.invalidate(currentUserModelProvider),
+            ),
           ],
         );
       },
     );
+  }
+}
+
+class _TerminalActiveJobEmptyState extends ConsumerStatefulWidget {
+  const _TerminalActiveJobEmptyState({
+    required this.job,
+    this.embedded = false,
+  });
+
+  final JobCard job;
+  final bool embedded;
+
+  @override
+  ConsumerState<_TerminalActiveJobEmptyState> createState() =>
+      _TerminalActiveJobEmptyStateState();
+}
+
+class _TerminalActiveJobEmptyStateState
+    extends ConsumerState<_TerminalActiveJobEmptyState> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reconcile());
+  }
+
+  Future<void> _reconcile() async {
+    try {
+      await ref.read(firestoreServiceProvider).reconcileCustomerActiveFlow();
+      if (mounted) {
+        ref.invalidate(currentUserModelProvider);
+      }
+    } catch (error, stack) {
+      debugPrint('CUSTOMER_TERMINAL_JOB_REDIRECTED reconcileFailed=$error');
+      debugPrint('$stack');
+    }
+  }
+
+  void _openHistory(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const MyJobsScreen()),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cancelled = CustomerJobLifecycle.isCancelled(widget.job.firestoreStatus);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              cancelled ? Icons.cancel_outlined : Icons.check_circle_outline,
+              color: AppTheme.accentMustard,
+              size: 48,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              cancelled
+                  ? 'Bu iş talebi iptal edildi.\nAktif iş listenizde görünmez.'
+                  : 'Bu iş talebi tamamlandı.\nAktif iş listenizde görünmez.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppTheme.textCream,
+                fontSize: 16,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 24),
+            OutlinedButton(
+              onPressed: () => _openHistory(context),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.accentMustard,
+                side: BorderSide(
+                  color: AppTheme.accentMustard.withValues(alpha: 0.55),
+                ),
+              ),
+              child: const Text('İş Geçmişine Dön'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CancelledSummaryCard extends StatelessWidget {
+  const _CancelledSummaryCard({required this.job});
+
+  final JobCard job;
+
+  @override
+  Widget build(BuildContext context) {
+    final cancelled = CustomerJobLifecycle.isCancelled(job.firestoreStatus);
+    final statusLabel = JobStatusMapper.turkishLabel(
+      job.firestoreStatus,
+      job: job,
+    );
+    final eventAt = job.lastStatusAt ?? job.updatedAt;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppTheme.secondaryGrey.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                cancelled ? Icons.cancel_outlined : Icons.check_circle_outline,
+                color: AppTheme.accentMustard,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  cancelled
+                      ? 'Bu iş talebi iptal edildi.'
+                      : 'Bu iş talebi sonuçlandı.',
+                  style: const TextStyle(
+                    color: AppTheme.textCream,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            (job.serviceName?.isNotEmpty == true)
+                ? job.serviceName!
+                : job.title,
+            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85)),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Durum: $statusLabel',
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.75),
+              fontSize: 13,
+            ),
+          ),
+          if (eventAt != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              cancelled
+                  ? 'İptal tarihi: ${_formatDate(eventAt)}'
+                  : 'Son güncelleme: ${_formatDate(eventAt)}',
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.75),
+                fontSize: 13,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    final d = date.day.toString().padLeft(2, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    return '$d.$m.${date.year}';
   }
 }

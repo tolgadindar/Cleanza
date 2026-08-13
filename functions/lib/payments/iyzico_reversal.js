@@ -61,9 +61,15 @@ async function reverseIyzicoPaymentHandler(request) {
     const finance = await db().collection('providerFinancePrivate').doc(providerId).get();
     if (!finance.exists)
         throw new https_1.HttpsError('failed-precondition', 'Ödeme hesabı bilgileri eksik.');
-    (0, provider_finance_private_1.assertPrivateFinanceIsolation)(finance.data() ?? {}, providerId, String(payment.testRunId ?? ''));
+    if (payment.isTestData === true) {
+        (0, provider_finance_private_1.assertPrivateFinanceIsolation)(finance.data() ?? {}, providerId, String(payment.testRunId ?? ''));
+    }
+    else {
+        (0, provider_finance_private_1.assertLiveFinanceOwnership)(finance.data() ?? {}, providerId);
+    }
     const config = (0, iyzico_config_1.readIyzicoConfig)();
     (0, iyzico_config_1.assertIyzicoConfigured)(config);
+    const paymentEnvironment = (0, iyzico_config_1.assertIyzicoEnvironmentForRecord)(config, payment.isTestData === true, payment.environment);
     const client = (0, iyzico_client_1.createIyzicoClient)(config);
     const conversationId = `reverse_${id}_${operation}`;
     const body = operation === 'cancel'
@@ -79,7 +85,7 @@ async function reverseIyzicoPaymentHandler(request) {
             throw new Error('reversal_failed');
         const state = operation === 'cancel' ? 'cancelled' : 'refunded';
         await ref.update({ state, reversedAt: now, updatedAt: now });
-        await db().collection('paymentAuditEvents').add({ paymentIntentId: id, eventType: state, environment: 'sandbox', createdAt: now });
+        await db().collection('paymentAuditEvents').add({ paymentIntentId: id, eventType: state, environment: paymentEnvironment, createdAt: now });
         return { ok: true, state, idempotent: false };
     }
     catch (_) {

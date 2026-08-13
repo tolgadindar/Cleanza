@@ -6,6 +6,9 @@ import {
   createIyzicoCheckoutSession,
 } from './payments/iyzico_checkout';
 import {
+  createChangeOrderCheckoutSession,
+} from './payments/change_order_checkout';
+import {
   iyzicoPaymentCallback,
 } from './payments/iyzico_callback';
 import {
@@ -17,13 +20,14 @@ import { verifyIyzicoPaymentForJob } from './payments/payment_verification';
 import { reverseIyzicoPayment } from './payments/iyzico_reversal';
 import {
   getProviderFinanceProfile,
+  listProviderFinanceReviews,
   saveProviderFinanceProfile,
   reviewProviderFinanceProfile,
   createProviderWithdrawalRequest,
   reviewStrictSandboxCompany,
   repairStrictSandboxFinanceIsolation,
 } from './payments/provider_finance_profile';
-import {createExpenseVoucher, advanceExpenseVoucher, getExpenseVoucherPrintDocument} from './payments/expense_voucher';
+import {createExpenseVoucher, advanceExpenseVoucher, getExpenseVoucherPrintDocument, listMyExpenseVouchers} from './payments/expense_voucher';
 import {
   notifyJobCreated,
   notifyJobStatusChanged,
@@ -62,7 +66,14 @@ import {
   diagnoseSuperTestRun,
 } from './test_accounts/super_test_account';
 import { createCustomerJobRequest } from './marketplace/create_customer_job_request';
+import {
+  cancelCustomerJob,
+  reconcileCustomerActiveFlow,
+} from './marketplace/customer_job_cancellation';
+import { releaseCustomerActiveFlow } from './marketplace/customer_active_flow';
+import { CUSTOMER_JOB_TERMINAL_STATUSES } from './marketplace/customer_open_jobs_policy';
 import { submitProviderOffer } from './marketplace/submit_provider_offer';
+import { updateProviderOffer } from './marketplace/update_provider_offer';
 import {
   assignStrategicFieldAdvisor,
   decideProjectDeskCase,
@@ -78,11 +89,21 @@ import {
   claimVerifiedPhone,
   auditPhoneIdentityConflicts,
 } from './identity/phone_identity_registry';
+import { sendPhoneOtp, verifyPhoneOtp } from './identity/phone_otp';
 import {
   saveCustomerPriceEstimate,
   listCustomerPriceEstimates,
   getCustomerPriceEstimateRecord,
 } from './customer/customer_price_estimate_history';
+import {
+  submitCustomerPriceResearch,
+  listCustomerPriceResearch,
+  getCustomerPriceResearch,
+  cancelCustomerPriceResearch,
+  listProviderPriceResearchFeed,
+  submitProviderPriceIndication,
+  convertPriceResearchToJob,
+} from './marketplace/customer_price_research';
 import {
   listCustomerSavedAddresses,
   upsertCustomerSavedAddress,
@@ -112,6 +133,7 @@ import {
   activateContractChangeOrderMockPayment,
   rejectContractChangeOrder,
   markJobCancellationMockState,
+  adminForceCompleteJob,
 } from './marketplace/phase10_closure';
 import {
   seedLegalTestTemplates,
@@ -121,7 +143,12 @@ import {
   createContractChangeOrder,
   createLegalDisputeCase,
 } from './legal/contract_engine';
+import {
+  recordLegalReleaseAcceptance,
+  withdrawLegalReleaseConsent,
+} from './legal/legal_release';
 import { resetPrelaunchTransactionalData } from './test_accounts/reset_prelaunch_transactional';
+import { resetSandboxCustomerJobTestState } from './test_accounts/reset_sandbox_customer_job_test_state';
 import {
   submitDiscoveryOperatorRequest,
   selectDiscoveryOperator,
@@ -179,7 +206,8 @@ import {
   sendTeamChannelMessage,
   countMyTeamMemberships,
 } from './marketplace/team_membership_network';
-import { createOrganization } from './marketplace/organization_system';
+import { createOrganization, inviteOrganizationMember } from './marketplace/organization_system';
+import { getCorporateJobInvoiceData } from './marketplace/corporate_invoice';
 import {
   createMaintenancePlan,
   setMaintenancePlanStatus,
@@ -189,7 +217,15 @@ import {
   recordCorporateServiceReport,
 } from './marketplace/corporate_recurring_system';
 import { markCorporateMockPayment } from './marketplace/corporate_payment';
+import { checkCorporateSlaBreaches } from './marketplace/corporate_sla_monitor';
 import { evaluateRegulatedProviderEligibility } from './marketplace/regulated_credentials';
+import { submitProviderCapabilityRequest } from './marketplace/regulated_work_gate';
+import { submitJobReview } from './marketplace/job_reviews';
+import {
+  setProviderCapabilityStatus,
+  listProviderCapabilityRequests,
+  setRegulatedWorkGateMode,
+} from './admin/provider_capability_admin';
 import {
   acknowledgeRegulatedReport,
   submitMaintenanceVisitReport,
@@ -202,6 +238,8 @@ import {
 } from './admin/admin_control_center';
 import {
   adminGlobalSearch,
+  listAdminApprovedProviders,
+  listAdminCustomers,
   getAdminProviderMap,
   getAdminEmergencyCandidates,
   correctAdminCustomerIdentity,
@@ -224,6 +262,7 @@ import {
   getAdminMarketLocations,
   getAdminMarketLocationDetail,
   updateMarketLocationSettings,
+  setCategoryAvailabilityOverride,
   getMarketEligibility,
   getIzmirPilotStatus,
 } from './admin/market_location_management';
@@ -254,6 +293,8 @@ import {
   getProviderCapacity,
   getBackupProviderCandidates,
   activateBackupProvider,
+  reportProviderNoShow,
+  disputeProviderNoShowReport,
   getAdminScheduleOverview,
   resolveScheduleConflict,
   getCustomerAppointment,
@@ -276,6 +317,9 @@ import {
   issueProviderCertification,
   revokeProviderCertification,
   getProviderCompetencyEligibility,
+  createAcademyCourse,
+  updateAcademyCourse,
+  listAcademyCoursesForAdmin,
 } from './marketplace/provider_academy_system';
 import {
   getJobWarrantyStatus,
@@ -301,6 +345,10 @@ import {
   getProviderDisputeProjection,
   getAdminDisputeOverview,
 } from './marketplace/dispute_system';
+import {
+  submitCustomerSupportCase,
+  listCustomerSupportCases,
+} from './support/customer_support_case';
 import {
   recordVerifiedPriceObservation,
   calculatePriceEstimate,
@@ -340,11 +388,16 @@ import {
   approvePilotLaunch,
   getPilotMonitoringOverview,
 } from './ai/ai_system';
+import { sendCleanzaRehberMessage } from './ai/cleanza_rehber_chat';
+import { sendProviderRehberMessage } from './ai/provider_rehber_chat';
+import { sendCrmRehberMessage } from './ai/crm_rehber_chat';
 
 export {
   getAdminControlCenterSnapshot,
   executeAdminControlAction,
   adminGlobalSearch,
+  listAdminApprovedProviders,
+  listAdminCustomers,
   getAdminProviderMap,
   getAdminEmergencyCandidates,
   correctAdminCustomerIdentity,
@@ -363,6 +416,7 @@ export {
   getAdminMarketLocations,
   getAdminMarketLocationDetail,
   updateMarketLocationSettings,
+  setCategoryAvailabilityOverride,
   getMarketEligibility,
   getIzmirPilotStatus,
   getAgentCrmDashboard,
@@ -389,6 +443,8 @@ export {
   getProviderCapacity,
   getBackupProviderCandidates,
   activateBackupProvider,
+  reportProviderNoShow,
+  disputeProviderNoShowReport,
   getAdminScheduleOverview,
   resolveScheduleConflict,
   getCustomerAppointment,
@@ -407,6 +463,9 @@ export {
   issueProviderCertification,
   revokeProviderCertification,
   getProviderCompetencyEligibility,
+  createAcademyCourse,
+  updateAcademyCourse,
+  listAcademyCoursesForAdmin,
   getJobWarrantyStatus,
   submitWarrantyClaim,
   submitDamageReport,
@@ -428,6 +487,8 @@ export {
   appealDisputeDecision,
   getCustomerDisputeProjection,
   getProviderDisputeProjection,
+  submitCustomerSupportCase,
+  listCustomerSupportCases,
   getAdminDisputeOverview,
   recordVerifiedPriceObservation,
   calculatePriceEstimate,
@@ -464,7 +525,11 @@ export {
   evaluatePilotReadiness,
   approvePilotLaunch,
   getPilotMonitoringOverview,
+  sendCleanzaRehberMessage,
+  sendProviderRehberMessage,
+  sendCrmRehberMessage,
   createIyzicoCheckoutSession,
+  createChangeOrderCheckoutSession,
   iyzicoPaymentCallback,
   retrieveIyzicoPaymentStatus,
   ensureIyzicoSubMerchant,
@@ -472,6 +537,7 @@ export {
   verifyIyzicoPaymentForJob,
   reverseIyzicoPayment,
   getProviderFinanceProfile,
+  listProviderFinanceReviews,
   saveProviderFinanceProfile,
   reviewProviderFinanceProfile,
   createProviderWithdrawalRequest,
@@ -480,6 +546,7 @@ export {
   createExpenseVoucher,
   advanceExpenseVoucher,
   getExpenseVoucherPrintDocument,
+  listMyExpenseVouchers,
   createInAppNotification,
   dispatchNotification,
   cancelNotificationReminders,
@@ -501,7 +568,10 @@ export {
   cleanupSuperTestData,
   diagnoseSuperTestRun,
   createCustomerJobRequest,
+  cancelCustomerJob,
+  reconcileCustomerActiveFlow,
   submitProviderOffer,
+  updateProviderOffer,
   listProjectDeskQueue,
   getProjectDeskCard,
   assignStrategicFieldAdvisor,
@@ -513,9 +583,18 @@ export {
   searchMarketplaceProviders,
   claimVerifiedPhone,
   auditPhoneIdentityConflicts,
+  sendPhoneOtp,
+  verifyPhoneOtp,
   saveCustomerPriceEstimate,
   listCustomerPriceEstimates,
   getCustomerPriceEstimateRecord,
+  submitCustomerPriceResearch,
+  listCustomerPriceResearch,
+  getCustomerPriceResearch,
+  cancelCustomerPriceResearch,
+  listProviderPriceResearchFeed,
+  submitProviderPriceIndication,
+  convertPriceResearchToJob,
   listCustomerSavedAddresses,
   upsertCustomerSavedAddress,
   archiveCustomerSavedAddress,
@@ -534,6 +613,7 @@ export {
   approveJobQualityReview,
   requestJobCorrection,
   submitJobCorrection,
+  adminForceCompleteJob,
   createJobIncident,
   resolveJobIncident,
   acceptContractChangeOrder,
@@ -546,6 +626,8 @@ export {
   generateLegalDocumentInstance,
   acceptLegalDocument,
   verifyLegalDocumentHash,
+  recordLegalReleaseAcceptance,
+  withdrawLegalReleaseConsent,
   assignTeamProjectMember,
   createTeam,
   inviteTeamMember,
@@ -583,6 +665,7 @@ export {
   sendTeamChannelMessage,
   countMyTeamMemberships,
   resetPrelaunchTransactionalData,
+  resetSandboxCustomerJobTestState,
   submitDiscoveryOperatorRequest,
   selectDiscoveryOperator,
   advanceDiscoveryWorkflow,
@@ -595,6 +678,8 @@ export {
   regenerateWorkPlanDrafts,
   repairStuckImplementationWorkplan,
   createOrganization,
+  inviteOrganizationMember,
+  getCorporateJobInvoiceData,
   createMaintenancePlan,
   setMaintenancePlanStatus,
   generateMaintenanceOccurrence,
@@ -602,7 +687,13 @@ export {
   approveCorporateRequest,
   recordCorporateServiceReport,
   markCorporateMockPayment,
+  checkCorporateSlaBreaches,
   evaluateRegulatedProviderEligibility,
+  submitProviderCapabilityRequest,
+  setProviderCapabilityStatus,
+  listProviderCapabilityRequests,
+  setRegulatedWorkGateMode,
+  submitJobReview,
   submitPestApplicationReport,
   submitMaintenanceVisitReport,
   submitReportCorrection,
@@ -1022,6 +1113,21 @@ export const onJobStatusUpdated = onDocumentUpdated(
     const newStatus = after.status;
     const customerId = after.customerId;
     const providerId = after.acceptedProviderId ?? after.providerId;
+
+    const normalizedStatus = String(newStatus ?? '').trim().toLowerCase();
+    if (
+      customerId &&
+      CUSTOMER_JOB_TERMINAL_STATUSES.has(normalizedStatus) &&
+      !CUSTOMER_JOB_TERMINAL_STATUSES.has(
+        String(before.status ?? '').trim().toLowerCase(),
+      )
+    ) {
+      await releaseCustomerActiveFlow(String(customerId), {
+        onlyIfJobId: jobId,
+      }).catch((error) =>
+        console.error('CUSTOMER_ACTIVE_JOB_CLEAR_FAILED', { jobId, error }),
+      );
+    }
 
     // Provider clicked "İşi Bitirdim": arm the OTP gate server-side so the
     // test code and audit timestamps are authoritative (not client-forgeable).

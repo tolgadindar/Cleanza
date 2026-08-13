@@ -51,7 +51,7 @@ class SuperTestPersonaSection extends ConsumerWidget {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFF252B21),
+            color: const Color(0xFF3D4F3C),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
@@ -327,7 +327,7 @@ class SuperTestPersonaSection extends ConsumerWidget {
       style: FilledButton.styleFrom(
         backgroundColor: selected
             ? AppTheme.accentMustard
-            : const Color(0xFF1B2118),
+            : const Color(0xFF25332A),
         foregroundColor: selected ? Colors.black : AppTheme.textCream,
         padding: const EdgeInsets.symmetric(vertical: 12),
       ),

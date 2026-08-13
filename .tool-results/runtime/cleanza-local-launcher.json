@@ -1,0 +1,11 @@
+﻿{
+    "url":  "http://localhost:5000",
+    "logPath":  "C:\\Cleanza\\cleanza_phase2_clean\\.tool-results\\runtime\\cleanza-local-launcher.log",
+    "dartProcessId":  21252,
+    "webHostname":  "127.0.0.1",
+    "workingDirectory":  "C:\\Cleanza\\cleanza_phase2_clean",
+    "port":  5000,
+    "startTime":  "2026-08-13T18:16:11.4992195Z",
+    "status":  "running",
+    "flutterProcessId":  12748
+}

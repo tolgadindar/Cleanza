@@ -1,0 +1,46 @@
+{
+  "at": "2026-07-30T15:30:27.876Z",
+  "email": "customer.test@cleanza.com.tr",
+  "uid": "hOcscMEUWSepn591Vk3YoXDlyyJ3",
+  "testRunId": "manual_flow_role_testing",
+  "availability": {
+    "available": true,
+    "requiresDiscovery": false,
+    "matchedProviderCount": 0,
+    "matchedDiscoveryProviderCount": 0,
+    "matchedProviderIds": [],
+    "reasonCode": "available",
+    "message": null
+  },
+  "createError": null,
+  "created": {
+    "success": true,
+    "jobId": "GHEZ2XlMMOjWtSiXwoPE",
+    "status": "open",
+    "offerStatus": "waiting_offers",
+    "requiresDiscovery": false,
+    "needsPhoneVerification": false,
+    "matchedProviderCount": 0,
+    "reasonCode": "available",
+    "projectClassification": "standard_service",
+    "projectDeskReview": false
+  },
+  "job": {
+    "status": "open",
+    "categoryId": "kapi_pencere",
+    "serviceName": "Sineklik",
+    "publicLocationText": "Alsancak, Konak, İzmir",
+    "fullAddress": null,
+    "eligibleProviderCount": null,
+    "isTestData": true,
+    "testRunId": "manual_flow_role_testing"
+  },
+  "userAfter": {
+    "testRunId": "manual_flow_role_testing",
+    "activeCustomerJobId": "GHEZ2XlMMOjWtSiXwoPE",
+    "hasActiveCustomerFlow": true
+  },
+  "addressPrivate": true,
+  "activeJobVisible": true,
+  "pass": true
+}

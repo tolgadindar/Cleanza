@@ -22,56 +22,22 @@ class CrmStaffAccessService {
     } catch (e) {
       debugPrint('[CrmStaffAccess] getIdToken failed (continuing): $e');
     }
-    final diagnostics = await runDiagnostics(authUser);
-    diagnostics.logToConsole();
 
-    final uidRead = diagnostics.uidRead;
+    final uidRead = await _readUidDoc(authUser.uid);
     if (uidRead.isValidStaff) {
       final staff = StaffModel.fromMap(authUser.uid, uidRead.data!);
       return CrmStaffAccessResult.granted(
         authUser: authUser,
         staff: staff,
-        diagnostics: diagnostics,
         reason: 'staff/{uid} server doc is active with allowed role',
       );
     }
 
-    final emailMatch = diagnostics.bestEmailMatch;
-    if (emailMatch != null && emailMatch.isValidStaff) {
-      if (emailMatch.docId != authUser.uid) {
-        final migratedStaff = await _migrateStaffToAuthUid(
-          authUser: authUser,
-          sourceDocId: emailMatch.docId,
-          sourceData: emailMatch.data!,
-        );
-        if (migratedStaff != null) {
-          return CrmStaffAccessResult.granted(
-            authUser: authUser,
-            staff: migratedStaff,
-            diagnostics: await runDiagnostics(authUser),
-            reason:
-                'migrated staff data from staff/${emailMatch.docId} to staff/${authUser.uid}',
-          );
-        }
-      }
-
-      final staff = StaffModel.fromMap(authUser.uid, emailMatch.data!);
-      if (staff.canAccessCrm) {
-        return CrmStaffAccessResult.granted(
-          authUser: authUser,
-          staff: staff,
-          diagnostics: diagnostics,
-          reason: emailMatch.docId == authUser.uid
-              ? 'staff/{uid} resolved via email query'
-              : 'staff email match at staff/${emailMatch.docId} accepted (doc id != uid)',
-        );
-      }
-    }
-
     return CrmStaffAccessResult.denied(
       authUser: authUser,
-      diagnostics: diagnostics,
-      reason: _denyReason(diagnostics),
+      reason: uidRead.errorCode == 'permission-denied'
+          ? 'Firestore denied read on staff/{uid} — check rules deploy'
+          : 'no valid staff doc at staff/{uid}',
     );
   }
 
@@ -87,6 +53,9 @@ class CrmStaffAccessService {
     }
     return 'no valid staff doc at staff/{uid} and no matching email staff doc on server';
   }
+
+  static Future<CrmUidStaffReadResult> readUidDocForAdminCheck(String uid) =>
+      _readUidDoc(uid);
 
   static Future<CrmStaffDiagnostics> runDiagnostics(User authUser) async {
     final uid = authUser.uid;
@@ -483,7 +452,7 @@ class CrmStaffAccessResult {
   factory CrmStaffAccessResult.granted({
     required User authUser,
     required StaffModel staff,
-    required CrmStaffDiagnostics diagnostics,
+    CrmStaffDiagnostics? diagnostics,
     required String reason,
   }) {
     return CrmStaffAccessResult(
@@ -497,7 +466,7 @@ class CrmStaffAccessResult {
 
   factory CrmStaffAccessResult.denied({
     required User authUser,
-    required CrmStaffDiagnostics diagnostics,
+    CrmStaffDiagnostics? diagnostics,
     required String reason,
     String? writeErrorCode,
     String? writeErrorMessage,

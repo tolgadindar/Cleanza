@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../services/dispute_service.dart';
@@ -40,6 +42,89 @@ class _ProviderDisputeScreenState extends State<ProviderDisputeScreen> {
     }
   }
 
+  Future<void> _openDisputeDetail(String disputeId) async {
+    Map<String, dynamic> projection;
+    try {
+      projection = await _service.getProviderDisputeProjection(
+        disputeId: disputeId,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Talep durumu alınamadı.')));
+      return;
+    }
+    if (!mounted) return;
+    final canRespond = projection['canRespond'] == true;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Talep'),
+        content: Text(projection['message']?.toString() ?? ''),
+        actions: [
+          if (canRespond)
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                _openResponseDialog(disputeId);
+              },
+              child: const Text('Yanıt / Kanıt Gönder'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Kapat'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openResponseDialog(String disputeId) async {
+    final controller = TextEditingController();
+    final statement = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Yanıtınız'),
+        content: TextField(
+          controller: controller,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            hintText: 'Talebe ilişkin açıklamanızı veya kanıtınızı yazın',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('İptal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Gönder'),
+          ),
+        ],
+      ),
+    );
+    if (statement == null || statement.isEmpty) return;
+    try {
+      await _service.submitDisputeStatement({
+        'disputeId': disputeId,
+        'statement': statement,
+        if (widget.testRunId != null) 'testRunId': widget.testRunId,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Yanıtınız gönderildi.')));
+      unawaited(_load());
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Yanıt gönderilemedi.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -54,24 +139,7 @@ class _ProviderDisputeScreenState extends State<ProviderDisputeScreen> {
                 return ListTile(
                   title: Text(item['issueType']?.toString() ?? 'Talep'),
                   subtitle: Text(item['status']?.toString() ?? ''),
-                  onTap: () async {
-                    final projection = await _service
-                        .getProviderDisputeProjection(disputeId: id);
-                    if (!context.mounted) return;
-                    showDialog<void>(
-                      context: context,
-                      builder: (c) => AlertDialog(
-                        title: const Text('Talep'),
-                        content: Text(projection['message']?.toString() ?? ''),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(c),
-                            child: const Text('Tamam'),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+                  onTap: () => _openDisputeDetail(id),
                 );
               },
             ),

@@ -131,6 +131,9 @@ function parseMarketLocationDoc(id, data) {
         updatedAt: data.updatedAt,
         updatedByStaffId: data.updatedByStaffId != null ? String(data.updatedByStaffId) : undefined,
         lastChangeReason: data.lastChangeReason != null ? String(data.lastChangeReason) : undefined,
+        categoryOverrides: data.categoryOverrides && typeof data.categoryOverrides === 'object'
+            ? Object.fromEntries(Object.entries(data.categoryOverrides).map(([k, v]) => [k, v === true]))
+            : undefined,
     };
 }
 function mergeMarketSettings(base, override) {
@@ -155,6 +158,9 @@ function mergeMarketSettings(base, override) {
         environment: override.environment ?? base.environment,
         isTestData: override.isTestData ?? base.isTestData,
         testRunId: override.testRunId ?? base.testRunId,
+        categoryOverrides: base.categoryOverrides || override.categoryOverrides
+            ? { ...base.categoryOverrides, ...override.categoryOverrides }
+            : undefined,
     };
 }
 function resolveEffectiveMarketSettings(params) {
@@ -243,6 +249,7 @@ function sanitizeMarketProjection(input) {
         'unresolvedQualityCases',
         'uncoveredCategories',
         'providerApplicationStatus',
+        'categoryOverrides',
         'id',
     ]);
     const out = {};

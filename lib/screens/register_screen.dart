@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,13 +9,20 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
 import '../core/routing/post_auth_navigation.dart';
+import '../core/constants/app_constants.dart';
 import '../core/auth/google_sign_in_button.dart';
 import '../core/auth/google_sign_in_lifecycle.dart';
+import '../core/auth/post_google_signin_security_gate.dart';
 import '../core/crm/staff_authority_service.dart';
 import '../core/firebase/auth_session_cleanup.dart';
 import '../core/legal/legal_acceptance_matrix.dart';
 import '../core/legal/legal_action_gate.dart';
-import '../core/legal/legal_public_policy_links.dart';
+import '../core/legal/release/legal_release_acceptance_service.dart';
+import '../core/legal/release/legal_release_document.dart';
+import '../core/legal/release/legal_release_registry.dart';
+import '../core/routing/app_routes.dart';
+import '../services/phone_otp_service.dart';
+import '../widgets/legal/registration_legal_consent_section.dart';
 import '../models/user_model.dart';
 import 'login_screen.dart';
 import '../features/auth/controller/auth_provider.dart';
@@ -51,13 +59,26 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     'yahoo.com',
     'icloud.com',
   ];
-  String? _verificationId;
-  PhoneAuthCredential? _phoneCredential;
-  bool _isVerifyingPhone = false;
-  bool _isOtpDialogOpen = false;
+  final _phoneOtpService = PhoneOtpService();
+  bool _phoneVerified = false;
+  bool _isSendingOtp = false;
   String _completePhoneNumber = ''; // E.164 formatında tam numara
   StreamSubscription<GoogleSignInAccount>? _googleAccountSubscription;
   StreamSubscription<Object>? _googleErrorSubscription;
+  var _platformTermsAccepted = false;
+  var _marketingConsent = false;
+  int _currentStep = 0;
+
+  /// Sihirbaz adımları — rol dışarıdan geldiyse ('role_selection_screen'
+  /// üzerinden) rol adımı atlanır.
+  List<String> get _stepOrder => [
+    if (widget.userType == null) 'role',
+    'method',
+    'identity',
+    'phone',
+    'password',
+    'consent',
+  ];
 
   @override
   void initState() {
@@ -93,136 +114,154 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
-  Future<bool> _startPhoneVerification(String phone) async {
-    if (_isVerifyingPhone) return false;
-    setState(() => _isVerifyingPhone = true);
-    final completer = Completer<bool>();
-
-    await FirebaseAuth.instance.verifyPhoneNumber(
-      phoneNumber: phone,
-      verificationCompleted: (credential) async {
-        _phoneCredential = credential;
-        if (!completer.isCompleted) completer.complete(true);
-        setState(() => _isVerifyingPhone = false);
-      },
-      verificationFailed: (e) {
-        showThemedSnackBar(
-          context,
-          'Telefon doğrulama başarısız: ${e.message}',
-          type: FeedbackType.error,
-        );
-        if (!completer.isCompleted) completer.complete(false);
-        setState(() => _isVerifyingPhone = false);
-      },
-      codeSent: (verificationId, _) async {
-        _verificationId = verificationId;
-        if (!_isOtpDialogOpen) {
-          _isOtpDialogOpen = true;
-          final result = await _showOtpDialog();
-          _isOtpDialogOpen = false;
-          completer.complete(result);
-        }
-        setState(() => _isVerifyingPhone = false);
-      },
-      codeAutoRetrievalTimeout: (verificationId) {
-        _verificationId = verificationId;
-        setState(() => _isVerifyingPhone = false);
-      },
-      timeout: const Duration(seconds: 60),
-    );
-
-    return completer.future;
+  // Netgsm SMS OTP — Firebase'in kendi phone-auth'u Türk operatörlerinde
+  // güvenilir şekilde iletilmiyor, bu yüzden kayıt telefon doğrulaması
+  // sunucu tarafı sendPhoneOtp/verifyPhoneOtp callable'ları üzerinden yapılır.
+  Future<void> _sendOtpAndShowDialog() async {
+    if (_isSendingOtp || _completePhoneNumber.trim().isEmpty) return;
+    setState(() => _isSendingOtp = true);
+    try {
+      await _phoneOtpService.sendOtp(_completePhoneNumber);
+      setState(() => _isSendingOtp = false);
+      if (!mounted) return;
+      final verified = await _showCustomOtpDialog();
+      if (verified && mounted) {
+        setState(() => _phoneVerified = true);
+      }
+    } catch (e) {
+      setState(() => _isSendingOtp = false);
+      if (!mounted) return;
+      showThemedSnackBar(
+        context,
+        phoneOtpUserMessage(e),
+        type: FeedbackType.error,
+      );
+    }
   }
 
-  Future<bool> _showOtpDialog() async {
+  Future<bool> _showCustomOtpDialog() async {
     final controller = TextEditingController();
+    bool verifying = false;
     final result = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (context) {
         final colorScheme = Theme.of(context).colorScheme;
-        return AlertDialog(
-          backgroundColor: colorScheme.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: Text(
-            "Telefon Doğrulama",
-            style: TextStyle(
-              color: colorScheme.onSurface,
-              fontWeight: FontWeight.bold,
+        return StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            backgroundColor: colorScheme.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
             ),
-          ),
-          content: TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            style: TextStyle(color: colorScheme.onSurface),
-            decoration: InputDecoration(
-              labelText: "SMS Kodu",
-              labelStyle: TextStyle(
-                color: colorScheme.onSurface.withOpacity(0.7),
+            title: Text(
+              "Telefon Doğrulama",
+              style: TextStyle(
+                color: colorScheme.onSurface,
+                fontWeight: FontWeight.bold,
               ),
-              filled: true,
-              fillColor: colorScheme.surface,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: colorScheme.onSurface.withOpacity(0.25),
+            ),
+            content: TextField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              autofocus: true,
+              style: TextStyle(color: colorScheme.onSurface),
+              decoration: InputDecoration(
+                labelText: "SMS Kodu",
+                labelStyle: TextStyle(
+                  color: colorScheme.onSurface.withOpacity(0.7),
+                ),
+                filled: true,
+                fillColor: colorScheme.surface,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(
+                    color: colorScheme.onSurface.withOpacity(0.25),
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: const BorderRadius.all(Radius.circular(12)),
+                  borderSide: BorderSide(
+                    color: AppTheme.accentMustard,
+                    width: 1.5,
+                  ),
                 ),
               ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: const BorderRadius.all(Radius.circular(12)),
-                borderSide: BorderSide(
-                  color: AppTheme.accentMustard,
-                  width: 1.5,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text("İptal"),
+              ),
+              ElevatedButton(
+                onPressed: verifying
+                    ? null
+                    : () async {
+                        if (controller.text.trim().isEmpty) {
+                          showThemedSnackBar(
+                            context,
+                            "Kod giriniz",
+                            type: FeedbackType.error,
+                          );
+                          return;
+                        }
+                        setDialogState(() => verifying = true);
+                        try {
+                          await _phoneOtpService.verifyOtp(
+                            phoneE164: _completePhoneNumber,
+                            code: controller.text.trim(),
+                          );
+                          if (context.mounted) Navigator.pop(context, true);
+                        } catch (e) {
+                          setDialogState(() => verifying = false);
+                          if (context.mounted) {
+                            showThemedSnackBar(
+                              context,
+                              "Kod hatalı: ${e.toString().replaceFirst('Exception: ', '')}",
+                              type: FeedbackType.error,
+                            );
+                          }
+                        }
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.accentMustard,
+                  foregroundColor: AppTheme.textCream,
                 ),
+                child: verifying
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text("Onayla"),
               ),
-            ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text("İptal"),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                if (_verificationId == null || controller.text.trim().isEmpty) {
-                  showThemedSnackBar(
-                    context,
-                    "Kod giriniz",
-                    type: FeedbackType.error,
-                  );
-                  return;
-                }
-                try {
-                  final credential = PhoneAuthProvider.credential(
-                    verificationId: _verificationId!,
-                    smsCode: controller.text.trim(),
-                  );
-                  _phoneCredential = credential;
-                  if (mounted) Navigator.pop(context, true);
-                } catch (e) {
-                  showThemedSnackBar(
-                    context,
-                    "Kod hatalı: $e",
-                    type: FeedbackType.error,
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.accentMustard,
-                foregroundColor: AppTheme.textCream,
-              ),
-              child: const Text("Onayla"),
-            ),
-          ],
         );
       },
     );
     return result ?? false;
+  }
+
+  void _goBack() {
+    if (_currentStep == 0) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() => _currentStep--);
+  }
+
+  void _goNext() {
+    // Sadece o an ekranda görünen alanları doğrular (Form yalnızca
+    // güncel adımın alanlarını sarmalıyor).
+    if (_formKey.currentState != null && !_formKey.currentState!.validate()) {
+      return;
+    }
+    final order = _stepOrder;
+    if (_currentStep >= order.length - 1) return;
+    setState(() => _currentStep++);
   }
 
   @override
@@ -239,334 +278,512 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       foregroundColor: AppTheme.textCream,
     );
 
+    final order = _stepOrder;
+    if (_currentStep >= order.length) _currentStep = order.length - 1;
+    final step = order[_currentStep];
+    final totalSteps = order.length;
+
     return Scaffold(
       backgroundColor: colorScheme.background,
       appBar: AppBar(
-        title: Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text("KAYIT OL"),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(AppConstants.logoPath, height: 24, fit: BoxFit.contain),
+            SizedBox(width: 10.w),
+            Flexible(
+              child: Text(
+                "Adım ${_currentStep + 1}/$totalSteps",
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new),
-          onPressed: () => Navigator.pop(context),
+          onPressed: _goBack,
         ),
       ),
       body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(24.w, 20.w, 24.w, 24.w),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(height: 8.h),
-
-                Text(
-                  "Aramıza Katılın",
-                  style: textTheme.headlineSmall?.copyWith(
-                    color: colorScheme.onBackground,
-                    fontWeight: FontWeight.bold,
-                  ),
+        child: Column(
+          children: [
+            LinearProgressIndicator(
+              value: (_currentStep + 1) / totalSteps,
+              backgroundColor: colorScheme.surface,
+              color: AppTheme.accentMustard,
+              minHeight: 4,
+            ),
+            Expanded(
+              child: Form(
+                key: _formKey,
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(24.w, 24.w, 24.w, 24.w),
+                  child: switch (step) {
+                    'role' => _buildStepRole(colorScheme, textTheme),
+                    'method' => _buildStepMethod(
+                      colorScheme,
+                      textTheme,
+                      socialButtonStyle,
+                    ),
+                    'identity' => _buildStepIdentity(colorScheme, textTheme),
+                    'phone' => _buildStepPhone(colorScheme, textTheme),
+                    'password' => _buildStepPassword(colorScheme, textTheme),
+                    'consent' => _buildStepConsent(colorScheme, textTheme),
+                    _ => const SizedBox.shrink(),
+                  },
                 ),
-                SizedBox(height: 8.h),
-                Text(
-                  "Platformumuz üzerinden bağımsız uzmanlarla eşleş.",
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onBackground.withOpacity(0.8),
-                  ),
-                ),
-                SizedBox(height: 24.h),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
-                // --- KULLANICI TİPİ SEÇİMİ (Eğer gelmediyse) ---
-                if (_selectedUserType == null) ...[
+  Widget _buildStepRole(ColorScheme colorScheme, TextTheme textTheme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          "Aramıza Katılın",
+          style: textTheme.headlineSmall?.copyWith(
+            color: colorScheme.onBackground,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        SizedBox(height: 8.h),
+        Text(
+          "Önce hesap türünüzü seçin.",
+          style: textTheme.bodyMedium?.copyWith(
+            color: colorScheme.onBackground.withOpacity(0.8),
+          ),
+        ),
+        SizedBox(height: 24.h),
+        Row(
+          children: [
+            Expanded(
+              child: _buildUserTypeChip(
+                label: 'Müşteri',
+                value: 'customer',
+                colorScheme: colorScheme,
+              ),
+            ),
+            SizedBox(width: 12.w),
+            Expanded(
+              child: _buildUserTypeChip(
+                label: 'Usta',
+                value: 'provider',
+                colorScheme: colorScheme,
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: 32.h),
+        ElevatedButton(
+          onPressed: _selectedUserType == null ? null : _goNext,
+          style: ElevatedButton.styleFrom(
+            padding: EdgeInsets.symmetric(vertical: 18),
+          ),
+          child: const Text("İleri"),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStepMethod(
+    ColorScheme colorScheme,
+    TextTheme textTheme,
+    ButtonStyle socialButtonStyle,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          "Nasıl kayıt olmak istersiniz?",
+          style: textTheme.headlineSmall?.copyWith(
+            color: colorScheme.onBackground,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        SizedBox(height: 24.h),
+        SizedBox(
+          height: 48,
+          child: buildGoogleSignInButton(enabled: !_isLoading),
+        ),
+        if (!kIsWeb && (Platform.isIOS || Platform.isMacOS)) ...[
+          SizedBox(height: 16.h),
+          SizedBox(
+            height: 48,
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: _isLoading ? null : _handleAppleSignIn,
+              style: socialButtonStyle,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.apple, size: 24, color: AppTheme.textCream),
+                  SizedBox(width: 8.w),
                   Text(
-                    "Hesap Türü Seçin",
-                    style: textTheme.titleMedium?.copyWith(
-                      color: colorScheme.onBackground,
+                    'Apple ile devam et',
+                    style: TextStyle(
+                      color: AppTheme.textCream,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  SizedBox(height: 12.h),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildUserTypeChip(
-                          label: 'Müşteri',
-                          value: 'customer',
-                          colorScheme: colorScheme,
-                        ),
-                      ),
-                      SizedBox(width: 12.w),
-                      Expanded(
-                        child: _buildUserTypeChip(
-                          label: 'Usta',
-                          value: 'provider',
-                          colorScheme: colorScheme,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 24.h),
                 ],
-
-                // --- FORM ALANLARI ---
-                _buildTextField(
-                  controller: _nameController,
-                  label: "Ad Soyad",
-                  icon: Icons.person_outline,
-                  colorScheme: colorScheme,
-                  validator: ValidationUtils.validateName,
+              ),
+            ),
+          ),
+        ],
+        SizedBox(height: 24.h),
+        Row(
+          children: [
+            Expanded(
+              child: Divider(color: colorScheme.primary.withOpacity(0.2)),
+            ),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                "veya",
+                style: TextStyle(
+                  color: AppTheme.textCream,
+                  fontWeight: FontWeight.w500,
                 ),
-                SizedBox(height: 16.h),
+              ),
+            ),
+            Expanded(
+              child: Divider(color: colorScheme.primary.withOpacity(0.2)),
+            ),
+          ],
+        ),
+        SizedBox(height: 24.h),
+        OutlinedButton(
+          onPressed: _isLoading ? null : _goNext,
+          style: socialButtonStyle,
+          child: const Text("E-posta ile Kayıt Ol"),
+        ),
+        SizedBox(height: 8.h),
+        _buildLoginLink(),
+      ],
+    );
+  }
 
-                _buildTextField(
-                  controller: _emailController,
-                  label: "E-posta Adresi",
-                  icon: Icons.email_outlined,
-                  keyboardType: TextInputType.emailAddress,
-                  colorScheme: colorScheme,
-                  validator: ValidationUtils.validateEmail,
+  Widget _buildStepIdentity(ColorScheme colorScheme, TextTheme textTheme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          "Sizi nasıl tanıyalım?",
+          style: textTheme.headlineSmall?.copyWith(
+            color: colorScheme.onBackground,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        SizedBox(height: 24.h),
+        _buildTextField(
+          controller: _nameController,
+          label: "Ad Soyad",
+          icon: Icons.person_outline,
+          colorScheme: colorScheme,
+          validator: ValidationUtils.validateName,
+        ),
+        SizedBox(height: 16.h),
+        _buildTextField(
+          controller: _emailController,
+          label: "E-posta Adresi",
+          icon: Icons.email_outlined,
+          keyboardType: TextInputType.emailAddress,
+          colorScheme: colorScheme,
+          validator: ValidationUtils.validateEmail,
+        ),
+        SizedBox(height: 32.h),
+        _buildNextBackRow(),
+      ],
+    );
+  }
+
+  Widget _buildStepPhone(ColorScheme colorScheme, TextTheme textTheme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          "Telefon numaranız",
+          style: textTheme.headlineSmall?.copyWith(
+            color: colorScheme.onBackground,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        SizedBox(height: 8.h),
+        Text(
+          "Kayıt tamamlanmadan önce SMS ile doğrulanacak.",
+          style: textTheme.bodyMedium?.copyWith(
+            color: colorScheme.onBackground.withOpacity(0.8),
+          ),
+        ),
+        SizedBox(height: 24.h),
+        IntlPhoneField(
+          controller: _phoneController,
+          validator: (phone) => ValidationUtils.validatePhone(phone?.number),
+          decoration: InputDecoration(
+            labelText: 'Telefon Numarası',
+            labelStyle: TextStyle(
+              color: colorScheme.onSurface.withOpacity(0.75),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderSide: BorderSide(
+                color: colorScheme.onSurface.withOpacity(0.3),
+              ),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderSide: BorderSide(color: AppTheme.accentMustard, width: 2),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            filled: true,
+            fillColor: colorScheme.surface,
+            counterText: '',
+          ),
+          style: TextStyle(color: colorScheme.onSurface),
+          dropdownTextStyle: TextStyle(color: colorScheme.onSurface),
+          initialCountryCode: 'TR',
+          languageCode: 'tr',
+          disableLengthCheck: false,
+          showCountryFlag: true,
+          showDropdownIcon: true,
+          dropdownIcon: Icon(
+            Icons.arrow_drop_down,
+            color: colorScheme.onSurface,
+          ),
+          flagsButtonPadding: const EdgeInsets.only(left: 12),
+          onChanged: (phone) {
+            if (_completePhoneNumber != phone.completeNumber) {
+              setState(() {
+                _completePhoneNumber = phone.completeNumber;
+                _phoneVerified = false;
+              });
+            }
+          },
+          onCountryChanged: (country) {
+            debugPrint('Ülke değişti: ${country.name} (+${country.dialCode})');
+          },
+        ),
+        SizedBox(height: 16.h),
+        if (_phoneVerified)
+          Row(
+            children: [
+              const Icon(Icons.check_circle, color: Colors.green, size: 20),
+              SizedBox(width: 8.w),
+              const Text(
+                'Telefon doğrulandı',
+                style: TextStyle(
+                  color: Colors.green,
+                  fontWeight: FontWeight.bold,
                 ),
-                SizedBox(height: 16.h),
+              ),
+            ],
+          )
+        else
+          OutlinedButton(
+            onPressed: _isSendingOtp ? null : _sendOtpAndShowDialog,
+            child: _isSendingOtp
+                ? const SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Doğrulama Kodu Gönder'),
+          ),
+        SizedBox(height: 32.h),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _goBack,
+                child: const Text("Geri"),
+              ),
+            ),
+            SizedBox(width: 12.w),
+            Expanded(
+              child: ElevatedButton(
+                onPressed: _phoneVerified ? _goNext : null,
+                style: ElevatedButton.styleFrom(
+                  padding: EdgeInsets.symmetric(vertical: 18),
+                ),
+                child: const Text("İleri"),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 
-                // Bayraklı Ülke Kodu Seçici Telefon Alanı
-                IntlPhoneField(
-                  controller: _phoneController,
-                  validator: (phone) =>
-                      ValidationUtils.validatePhone(phone?.number),
-                  decoration: InputDecoration(
-                    labelText: 'Telefon Numarası',
-                    labelStyle: TextStyle(
-                      color: colorScheme.onSurface.withOpacity(0.75),
+  Widget _buildStepPassword(ColorScheme colorScheme, TextTheme textTheme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          "Bir şifre belirleyin",
+          style: textTheme.headlineSmall?.copyWith(
+            color: colorScheme.onBackground,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        SizedBox(height: 24.h),
+        TextFormField(
+          controller: _passwordController,
+          obscureText: !_isPasswordVisible,
+          style: TextStyle(color: colorScheme.onSurface),
+          validator: ValidationUtils.validatePassword,
+          decoration: InputDecoration(
+            labelText: "Şifre",
+            labelStyle: TextStyle(
+              color: colorScheme.onSurface.withOpacity(0.7),
+            ),
+            prefixIcon: Icon(Icons.lock_outline, color: colorScheme.onSurface),
+            suffixIcon: IconButton(
+              icon: Icon(
+                _isPasswordVisible
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+                color: colorScheme.onSurface,
+              ),
+              onPressed: () {
+                setState(() {
+                  _isPasswordVisible = !_isPasswordVisible;
+                });
+              },
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderSide: BorderSide(
+                color: colorScheme.outline.withOpacity(0.5),
+              ),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderSide: BorderSide(color: colorScheme.primary, width: 2),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            filled: true,
+            fillColor: colorScheme.surface,
+          ),
+        ),
+        SizedBox(height: 32.h),
+        _buildNextBackRow(),
+      ],
+    );
+  }
+
+  Widget _buildStepConsent(ColorScheme colorScheme, TextTheme textTheme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          "Son adım",
+          style: textTheme.headlineSmall?.copyWith(
+            color: colorScheme.onBackground,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        SizedBox(height: 16.h),
+        RegistrationLegalConsentSection(
+          platformTermsAccepted: _platformTermsAccepted,
+          marketingConsent: _marketingConsent,
+          onPlatformTermsChanged: (v) =>
+              setState(() => _platformTermsAccepted = v),
+          onMarketingConsentChanged: (v) =>
+              setState(() => _marketingConsent = v),
+        ),
+        TextButton(
+          onPressed: () =>
+              Navigator.of(context).pushNamed(AppRoutes.legalRoute),
+          child: const Text(
+            'Hukuki Metinler',
+            style: TextStyle(color: AppTheme.accentMustard),
+          ),
+        ),
+        SizedBox(height: 16.h),
+        ElevatedButton(
+          onPressed: _isLoading || _selectedUserType == null
+              ? null
+              : _handleRegister,
+          style: ElevatedButton.styleFrom(
+            padding: EdgeInsets.symmetric(vertical: 18),
+            elevation: 4,
+            shadowColor: colorScheme.primary.withOpacity(0.4),
+          ),
+          child: _isLoading
+              ? const SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      AppTheme.textCream,
                     ),
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(
-                        color: colorScheme.onSurface.withOpacity(0.3),
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderSide: BorderSide(
-                        color: AppTheme.accentMustard,
-                        width: 2,
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    filled: true,
-                    fillColor: colorScheme.surface,
-                    counterText: '',
                   ),
-                  style: TextStyle(color: colorScheme.onSurface),
-                  dropdownTextStyle: TextStyle(color: colorScheme.onSurface),
-                  initialCountryCode: 'TR',
-                  languageCode: 'tr',
-                  disableLengthCheck: false,
-                  showCountryFlag: true,
-                  showDropdownIcon: true,
-                  dropdownIcon: Icon(
-                    Icons.arrow_drop_down,
-                    color: colorScheme.onSurface,
-                  ),
-                  flagsButtonPadding: const EdgeInsets.only(left: 12),
-                  onChanged: (phone) {
-                    _completePhoneNumber = phone.completeNumber;
-                  },
-                  onCountryChanged: (country) {
-                    debugPrint(
-                      'Ülke değişti: ${country.name} (+${country.dialCode})',
-                    );
-                  },
-                ),
-                SizedBox(height: 16.h),
+                )
+              : const Text("HESAP OLUŞTUR"),
+        ),
+        SizedBox(height: 8.h),
+        TextButton(
+          onPressed: _isLoading ? null : _goBack,
+          child: const Text("Geri"),
+        ),
+        SizedBox(height: 8.h),
+        _buildLoginLink(),
+      ],
+    );
+  }
 
-                TextFormField(
-                  controller: _passwordController,
-                  obscureText: !_isPasswordVisible,
-                  style: TextStyle(color: colorScheme.onSurface),
-                  validator: ValidationUtils.validatePassword,
-                  decoration: InputDecoration(
-                    labelText: "Şifre",
-                    labelStyle: TextStyle(
-                      color: colorScheme.onSurface.withOpacity(0.7),
-                    ),
-                    prefixIcon: Icon(
-                      Icons.lock_outline,
-                      color: colorScheme.onSurface,
-                    ),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _isPasswordVisible
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                        color: colorScheme.onSurface,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _isPasswordVisible = !_isPasswordVisible;
-                        });
-                      },
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(
-                        color: colorScheme.outline.withOpacity(0.5),
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderSide: BorderSide(
-                        color: colorScheme.primary,
-                        width: 2,
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    filled: true,
-                    fillColor: colorScheme.surface,
-                  ),
-                ),
+  Widget _buildNextBackRow() {
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton(onPressed: _goBack, child: const Text("Geri")),
+        ),
+        SizedBox(width: 12.w),
+        Expanded(
+          child: ElevatedButton(
+            onPressed: _goNext,
+            style: ElevatedButton.styleFrom(
+              padding: EdgeInsets.symmetric(vertical: 18),
+            ),
+            child: const Text("İleri"),
+          ),
+        ),
+      ],
+    );
+  }
 
-                SizedBox(height: 24.h),
-
-                // --- KAYIT OL BUTONU ---
-                ElevatedButton(
-                  onPressed: _isLoading || _selectedUserType == null
-                      ? null
-                      : _handleRegister,
-                  style: ElevatedButton.styleFrom(
-                    padding: EdgeInsets.symmetric(vertical: 18),
-                    elevation: 4,
-                    shadowColor: colorScheme.primary.withOpacity(0.4),
-                  ),
-                  child: _isLoading
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              AppTheme.textCream,
-                            ),
-                          ),
-                        )
-                      : const Text("HESAP OLUŞTUR"),
-                ),
-
-                SizedBox(height: 24.h),
-
-                // --- VEYA AYRACI ---
-                Row(
-                  children: [
-                    Expanded(
-                      child: Divider(
-                        color: colorScheme.primary.withOpacity(0.2),
-                      ),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(
-                        "veya",
-                        style: TextStyle(
-                          color: AppTheme.textCream,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Divider(
-                        color: colorScheme.primary.withOpacity(0.2),
-                      ),
-                    ),
-                  ],
-                ),
-
-                SizedBox(height: 24.h),
-
-                // --- SOSYAL GİRİŞ BUTONLARI ---
-                Row(
-                  children: [
-                    // Google Butonu
-                    Expanded(
-                      child: SizedBox(
-                        height: 48,
-                        child: Center(
-                          child: buildGoogleSignInButton(
-                            enabled: !_isLoading && _selectedUserType != null,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    SizedBox(width: 16.w),
-
-                    // Apple Butonu
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _isLoading || _selectedUserType == null
-                            ? null
-                            : _handleAppleSignIn,
-                        style: socialButtonStyle,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.apple,
-                              size: 24,
-                              color: AppTheme.textCream,
-                            ),
-                            SizedBox(width: 8.w),
-                            Text(
-                              "Apple",
-                              style: TextStyle(
-                                color: AppTheme.textCream,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                SizedBox(height: 16.h),
-                const LegalPublicPolicyLinks(),
-                SizedBox(height: 16.h),
-
-                // Giriş Yap Linki (doğrudan ilgili login ekranına gider)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text(
-                      "Zaten hesabınız var mı?",
-                      style: TextStyle(color: AppTheme.textCream),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        final userTypeForLogin =
-                            _selectedUserType ?? widget.userType ?? 'customer';
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                LoginScreen(userType: userTypeForLogin),
-                          ),
-                        );
-                      },
-                      child: const Text(
-                        "Giriş Yap",
-                        style: TextStyle(
-                          color: AppTheme.textCream,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 20.h),
-              ],
+  Widget _buildLoginLink() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Text(
+          "Zaten hesabınız var mı?",
+          style: TextStyle(color: AppTheme.textCream),
+        ),
+        TextButton(
+          onPressed: () {
+            final userTypeForLogin =
+                _selectedUserType ?? widget.userType ?? 'customer';
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => LoginScreen(userType: userTypeForLogin),
+              ),
+            );
+          },
+          child: const Text(
+            "Giriş Yap",
+            style: TextStyle(
+              color: AppTheme.textCream,
+              fontWeight: FontWeight.bold,
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -618,14 +835,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       return;
     }
 
-    if (_phoneCredential == null) {
-      final ok = await _startPhoneVerification(_completePhoneNumber);
-      if (!ok || _phoneCredential == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Telefon doğrulaması tamamlanamadı')),
-        );
-        return;
-      }
+    if (!_platformTermsAccepted) {
+      showThemedSnackBar(
+        context,
+        'Devam etmek için Platform Kullanıcı Sözleşmesi’ni kabul etmelisiniz.',
+        type: FeedbackType.error,
+      );
+      return;
+    }
+
+    if (!_phoneVerified) {
+      showThemedSnackBar(
+        context,
+        'Devam etmeden önce telefon numaranızı doğrulayın.',
+        type: FeedbackType.error,
+      );
+      return;
     }
 
     setState(() => _isLoading = true);
@@ -637,11 +862,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         password: _passwordController.text,
         userType: _selectedUserType!,
         displayName: _nameController.text.trim(),
-        phoneNumber: _phoneController.text.trim(),
-        phoneCredential: _phoneCredential!,
+        phoneNumber: _completePhoneNumber.isNotEmpty
+            ? _completePhoneNumber
+            : _phoneController.text.trim(),
       );
 
       if (userModel != null && mounted) {
+        await _recordRegistrationLegalAcceptances(userModel.uid);
         // E-posta doğrulama bekliyor - ana sayfaya gitmeden önce doğrulama gerekli
         await _showEmailVerificationPendingDialog();
       } else if (mounted) {
@@ -662,12 +889,55 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
   }
 
+  Future<void> _recordRegistrationLegalAcceptances(String uid) async {
+    final service = LegalReleaseAcceptanceService();
+    final role = _selectedUserType ?? 'customer';
+    final platform = LegalReleaseRegistry.byDocumentType(
+      LegalReleaseDocumentType.platformUserAgreement,
+    );
+    if (platform != null) {
+      try {
+        await service.recordAcceptance(
+          userId: uid,
+          role: role,
+          document: platform,
+          accepted: true,
+        );
+      } catch (_) {
+        /* kayıt tamamlandı; kabul kanıtı sunucuda yeniden denenebilir */
+      }
+    }
+    if (_marketingConsent) {
+      final marketing = LegalReleaseRegistry.byDocumentType(
+        LegalReleaseDocumentType.commercialCommunicationConsent,
+      );
+      if (marketing != null) {
+        try {
+          await service.recordAcceptance(
+            userId: uid,
+            role: role,
+            document: marketing,
+            accepted: true,
+          );
+        } catch (_) {}
+      }
+    }
+  }
+
   Future<void> _navigateAfterAuth(UserModel userModel) async {
     if (!mounted) return;
     final authUser = FirebaseAuth.instance.currentUser;
     if (authUser == null || userModel.uid != authUser.uid) {
       throw StateError('Authenticated profile could not be verified.');
     }
+
+    await ensurePostGoogleSignInSecurity(
+      context: context,
+      ref: ref,
+      userModel: userModel,
+    );
+    if (!mounted) return;
+
     final staffAuthority = await StaffAuthorityService.resolveCurrent(
       authUser: authUser,
     );

@@ -1,0 +1,45 @@
+{
+  "accounts": {
+    "Customer (simple test)": "FAIL",
+    "Standard Provider (simple test)": "FAIL",
+    "Discovery Operator (simple test)": "FAIL",
+    "Multi-persona Super Test": "PASS",
+    "Active Badged Provider": "FAIL",
+    "Suspended Badged Provider": "FAIL",
+    "Removed-Badge Provider": "FAIL",
+    "Badge Requalification Provider": "FAIL",
+    "Team Leader": "FAIL",
+    "Team Member": "FAIL",
+    "Corporate Owner/Admin": "FAIL",
+    "Corporate Creator": "FAIL",
+    "Corporate Approver": "FAIL",
+    "Corporate Finance": "FAIL",
+    "CRM Super Admin": "FAIL"
+  },
+  "gates": [
+    {
+      "label": "dart_format",
+      "result": "FAIL",
+      "snippet": "Command failed: dart format --output=none --set-exit-if-changed $(git diff --name-only -- \"*.dart\" 2>nul)"
+    },
+    {
+      "label": "flutter_analyze",
+      "result": "FAIL",
+      "snippet": "e import of 'package:cleanza/utils/turkish_neighborhoods.dart'. Try removing the import directive - test\\unit\\turkish_neighborhoods_test.dart:2:8 - unnecessary_import\nwarning - The value of the local variable 'entity' isn't used. Try removing the variable or using it - test\\unit\\web_p2_brand_legal_contract_test.dart:9:13 - unused_local_variable\n  error - '_RecordingFirestoreService.cancelCustomerJob' ('Future<void> Function({String? cancelReason, required String customerId, required String jobId})') isn't a valid override of 'FirestoreService.cancelCustomerJob' ('Future<void> Function({String? cancelReason, String? cancellationReasonCode, required String customerId, required String jobId, bool requestReview})') - test\\widget\\emergency_job_waiting_screen_test.dart:32:16 - invalid_override\n\n"
+    },
+    {
+      "label": "flutter_focused_tests",
+      "result": "FAIL",
+      "snippet": "rol price research payload validates without full address\n00:02 +49 -2: c:/Cleanza/cleanza_phase2_clean/test/unit/price_research_system_test.dart: Price research system price research service uses us-central1 region\n00:02 +50 -2: c:/Cleanza/cleanza_phase2_clean/test/unit/price_research_system_test.dart: Price research system slash category labels resolve canonical ids\n00:02 +51 -2: Some tests failed.\n\nFailing tests:\n  c:/Cleanza/cleanza_phase2_clean/test/unit/super_test_public_login_resolution_test.dart: strict Super Test public login resolution discovery operator ignores customer public entry\n  c:/Cleanza/cleanza_phase2_clean/test/unit/super_test_public_login_resolution_test.dart: strict Super Test public login resolution stale login model uses fresh discovery persona and skips alignment\n"
+    },
+    {
+      "label": "functions_tests",
+      "result": "PASS"
+    },
+    {
+      "label": "flutter_web_build",
+      "result": "PASS"
+    }
+  ],
+  "out": "c:\\Cleanza\\cleanza_phase2_clean\\.tool-results\\release-role-audit"
+}

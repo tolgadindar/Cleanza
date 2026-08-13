@@ -99,12 +99,12 @@ class _CrmDisputesWorkspaceScreenState
     await _loadQueue();
   }
 
-  Future<String?> _promptReason() async {
+  Future<String?> _promptReason({String title = 'Zorunlu neden'}) async {
     final controller = TextEditingController();
     return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Zorunlu neden'),
+        title: Text(title),
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(hintText: 'İşlem nedeni'),
@@ -123,6 +123,98 @@ class _CrmDisputesWorkspaceScreenState
     );
   }
 
+  Future<void> _requestRefund(String disputeId) async {
+    final amountController = TextEditingController();
+    String refundType = 'partial';
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('İade Talep Et'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: amountController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Tutar (TL)'),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: refundType,
+                decoration: const InputDecoration(labelText: 'İade türü'),
+                items: const [
+                  DropdownMenuItem(value: 'partial', child: Text('Kısmi iade')),
+                  DropdownMenuItem(value: 'full', child: Text('Tam iade')),
+                ],
+                onChanged: (v) => setDialogState(() => refundType = v ?? refundType),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('İptal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, {
+                'amount': amountController.text,
+                'refundType': refundType,
+              }),
+              child: const Text('Talep Oluştur'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == null) return;
+    final amountTl = double.tryParse(result['amount'] ?? '');
+    if (amountTl == null || amountTl <= 0) return;
+    await _service.requestDisputeRefund({
+      'disputeId': disputeId,
+      'amountMinor': (amountTl * 100).round(),
+      'refundType': result['refundType'],
+    });
+    await _openDetail(disputeId);
+    await _loadQueue();
+  }
+
+  Future<void> _approveRefund(String recordId, String disputeId) async {
+    final reason = await _promptReason(title: 'İade onay nedeni');
+    if (reason == null || reason.trim().isEmpty) return;
+    await _service.approveDisputeRefund({
+      'recordId': recordId,
+      'reason': reason.trim(),
+    });
+    await _openDetail(disputeId);
+    await _loadQueue();
+  }
+
+  Future<void> _createCorrectionJob(String disputeId) async {
+    final providerId = await _promptReason(title: 'Usta kullanıcı ID');
+    if (providerId == null || providerId.trim().isEmpty) return;
+    await _service.createCorrectionJob({
+      'disputeId': disputeId,
+      'providerId': providerId.trim(),
+    });
+    await _openDetail(disputeId);
+    await _loadQueue();
+  }
+
+  Future<void> _scheduleCorrectionJob(String correctionJobId, String disputeId) async {
+    final startAt = await _promptReason(
+      title: 'Randevu tarihi (ISO 8601, örn 2026-08-10T10:00:00+03:00)',
+    );
+    if (startAt == null || startAt.trim().isEmpty) return;
+    await _service.scheduleCorrectionJob({
+      'correctionJobId': correctionJobId,
+      'scheduledStartAt': startAt.trim(),
+    });
+    await _openDetail(disputeId);
+    await _loadQueue();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_error != null) {
@@ -138,6 +230,7 @@ class _CrmDisputesWorkspaceScreenState
                 padding: const EdgeInsets.all(12),
                 child: DropdownButtonFormField<String>(
                   initialValue: _queue,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Kuyruk'),
                   items: _queues.entries
                       .map(
@@ -201,13 +294,99 @@ class _CrmDisputesWorkspaceScreenState
           if (dispute['paymentId'] != null)
             Text('Ödeme: ${dispute['paymentId']}'),
           const SizedBox(height: 12),
-          if (CrmPermissionGuard.canDisputesTriage(widget.staff))
-            FilledButton(
-              onPressed: () => _moveToEvidenceReview(disputeId),
-              child: const Text('Kanıt incelemesine al'),
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (CrmPermissionGuard.canDisputesTriage(widget.staff))
+                FilledButton(
+                  onPressed: () => _moveToEvidenceReview(disputeId),
+                  child: const Text('Kanıt incelemesine al'),
+                ),
+              if (CrmPermissionGuard.canRefundReview(widget.staff))
+                OutlinedButton(
+                  onPressed: () => _requestRefund(disputeId),
+                  child: const Text('İade Talep Et'),
+                ),
+              if (CrmPermissionGuard.canCorrectionManage(widget.staff))
+                OutlinedButton(
+                  onPressed: () => _createCorrectionJob(disputeId),
+                  child: const Text('Düzeltme İşi Oluştur'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          _buildCompensationSection(disputeId),
+          const SizedBox(height: 20),
+          _buildCorrectionJobsSection(disputeId),
         ],
       ),
+    );
+  }
+
+  Widget _buildCompensationSection(String disputeId) {
+    final records = (_detail!['compensationRecords'] as List? ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    if (records.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Tazminat / İade Kayıtları', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        for (final r in records)
+          Card(
+            child: ListTile(
+              title: Text(
+                '${r['recordType'] ?? ''} — ${((r['amountMinor'] as num? ?? 0) / 100).toStringAsFixed(2)} TL',
+              ),
+              subtitle: Text('Durum: ${r['status'] ?? ''}'),
+              trailing:
+                  r['status'] == 'pending_approval' &&
+                      CrmPermissionGuard.canRefundApprove(widget.staff)
+                  ? FilledButton(
+                      onPressed: () => _approveRefund(
+                        r['recordId']?.toString() ?? r['id']?.toString() ?? '',
+                        disputeId,
+                      ),
+                      child: const Text('Onayla'),
+                    )
+                  : null,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildCorrectionJobsSection(String disputeId) {
+    final jobs = (_detail!['correctionJobs'] as List? ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    if (jobs.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Düzeltme İşleri', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        for (final c in jobs)
+          Card(
+            child: ListTile(
+              title: Text('Usta: ${c['providerId'] ?? ''}'),
+              subtitle: Text('Durum: ${c['status'] ?? ''}'),
+              trailing:
+                  c['status'] == 'proposed' &&
+                      CrmPermissionGuard.canCorrectionManage(widget.staff)
+                  ? OutlinedButton(
+                      onPressed: () => _scheduleCorrectionJob(
+                        c['correctionJobId']?.toString() ?? c['id']?.toString() ?? '',
+                        disputeId,
+                      ),
+                      child: const Text('Randevu Planla'),
+                    )
+                  : null,
+            ),
+          ),
+      ],
     );
   }
 }

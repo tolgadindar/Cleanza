@@ -1,13 +1,29 @@
-/** Canonical public site configuration (Web P2). */
-export const SITE_URL = "https://cleanza.com.tr";
-export const APP_URL = "https://app.cleanza.com.tr";
+/** Canonical public site configuration — legal entity from config/legal_company_config.json */
+import legalCompany from "../../config/legal_company_config.json";
 
-export const EMAIL_INFO = "info@cleanza.com.tr";
-export const EMAIL_SUPPORT = "destek@cleanza.com.tr";
+export const SITE_URL = legalCompany.website;
+// The public website owns cleanza.com.tr. Until a branded application
+// subdomain is commissioned, keep customer/provider flows on Firebase's
+// stable application host so landing navigation never loops back to itself.
+export const APP_URL = "https://cleanza-app-35ca2.web.app";
 
-export const REGISTERED_LEGAL_ENTITY = "Tdi Bilişim Ticaret Limited Şirketi";
-export const PUBLIC_BRAND_NAME = "Cleanza Company";
-export const PRODUCT_NAME = "Cleanza";
+export const EMAIL_INFO = legalCompany.legalEmail;
+/** Resmi iletişim ve destek — kanonik tek adres */
+export const EMAIL_SUPPORT = legalCompany.legalEmail;
+
+export const SUPPORT_PHONE_DISPLAY = legalCompany.supportPhoneDisplay;
+export const SUPPORT_PHONE_NORMALIZED = legalCompany.supportPhoneNormalized;
+
+export const REGISTERED_LEGAL_ENTITY = legalCompany.legalEntityTitle;
+export const PUBLIC_BRAND_NAME = legalCompany.brandAlt;
+export const PRODUCT_NAME = legalCompany.brandName;
+
+export const COMPANY_MERSIS = legalCompany.mersisNumber;
+export const COMPANY_TAX_OFFICE = legalCompany.taxOffice;
+export const COMPANY_TAX_NUMBER = legalCompany.taxNumber;
+export const COMPANY_REGISTERED_ADDRESS = legalCompany.registeredAddress;
+export const COMPANY_TRADE_REGISTRY_OFFICE = legalCompany.tradeRegistryOffice;
+export const COMPANY_TRADE_REGISTRY_NUMBER = legalCompany.tradeRegistryNumber;
 
 /** @deprecated Use REGISTERED_LEGAL_ENTITY */
 export const LEGAL_ENTITY_PLACEHOLDER = REGISTERED_LEGAL_ENTITY;

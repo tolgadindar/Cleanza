@@ -1,0 +1,16 @@
+{
+  "categoryCount": 0,
+  "avail": {
+    "available": true,
+    "requiresDiscovery": false,
+    "matchedProviderCount": 0,
+    "matchedDiscoveryProviderCount": 0,
+    "matchedProviderIds": [],
+    "reasonCode": "available",
+    "message": null
+  },
+  "createError": "{\"error\":{\"details\":{\"reasonCode\":\"invalid_payload\",\"message\":\"Ustanın doğru teklif verebilmesi için en az 1 fotoğraf veya video eklemelisin.\"},\"message\":\"Ustanın doğru teklif verebilmesi için en az 1 fotoğraf veya video eklemelisin.\",\"status\":\"INVALID_ARGUMENT\"}}",
+  "jobId": null,
+  "customerVisible": false,
+  "pass": false
+}

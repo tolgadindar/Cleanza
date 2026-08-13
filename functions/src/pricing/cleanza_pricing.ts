@@ -5,6 +5,7 @@ export type FinanceConfig = {
   platformCommissionRate: number;
   vatRate: number;
   iyzicoRate: number;
+  iyzicoFixedFeeTry: number;
   currency: string;
   pricingVersion: string;
 };
@@ -17,6 +18,7 @@ export type CleanzaPricingResult = {
   platformFeeVat: number;
   subtotalBeforeIyzico: number;
   iyzicoRate: number;
+  iyzicoFixedFeeTry: number;
   iyzicoFeeGross: number;
   customerTotal: number;
   providerPayoutAmount: number;
@@ -29,7 +31,15 @@ export type CleanzaPricingResult = {
 export const DEFAULT_FINANCE_CONFIG: FinanceConfig = {
   platformCommissionRate: 0.15,
   vatRate: 0.2,
-  iyzicoRate: 0,
+  // Cleanza's internal payment-processing cost (CLEANZA_PRICING_ARCHITECTURE
+  // §11/§22.17) — never passed on to the customer or deducted from the
+  // provider's payout, see calculateCleanzaPricing. Matches the real iyzico
+  // "Pazaryeri Sanal POS Kullanım Sözleşmesi" (Madde 9, GENEL ESASLAR):
+  // "iyzico, %2.29 + 0.25TRY'lik kısmını (BSMV dahil) Komisyon Ücreti olarak
+  // kendisi alır." iyzico may change this rate unilaterally with written
+  // notice (Madde 9.d) — revisit if a renewed contract changes the figure.
+  iyzicoRate: 0.0229,
+  iyzicoFixedFeeTry: 0.25,
   currency: CURRENCY,
   pricingVersion: PRICING_VERSION,
 };
@@ -50,6 +60,10 @@ export function normalizeFinanceConfig(
     ),
     vatRate: readRate(raw?.vatRate, DEFAULT_FINANCE_CONFIG.vatRate),
     iyzicoRate: readRate(raw?.iyzicoRate, DEFAULT_FINANCE_CONFIG.iyzicoRate),
+    iyzicoFixedFeeTry: readRate(
+      raw?.iyzicoFixedFeeTry,
+      DEFAULT_FINANCE_CONFIG.iyzicoFixedFeeTry,
+    ),
     currency:
       typeof raw?.currency === 'string' && raw.currency.trim().length > 0
         ? raw.currency.trim()
@@ -65,6 +79,21 @@ export function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+const TIERED_COMMISSION_THRESHOLD = 100000;
+const TIERED_COMMISSION_RATE_BELOW_OR_AT_THRESHOLD = 0.15;
+const TIERED_COMMISSION_RATE_ABOVE_THRESHOLD = 0.08;
+
+/**
+ * Sabit komisyon dilimi — providerAmount <= 100.000 TL için %15, üzeri için
+ * %8. Kategoriye, şehre, kullanıcıya, kampanyaya veya admin ayarına göre asla
+ * değişmez (CLEANZA_PRICING_ARCHITECTURE §2/§22.27-31).
+ */
+export function resolveCommissionRate(providerAmount: number): number {
+  return providerAmount <= TIERED_COMMISSION_THRESHOLD
+    ? TIERED_COMMISSION_RATE_BELOW_OR_AT_THRESHOLD
+    : TIERED_COMMISSION_RATE_ABOVE_THRESHOLD;
+}
+
 export function calculateCleanzaPricing(
   providerAmountRaw: number,
   config: FinanceConfig = DEFAULT_FINANCE_CONFIG,
@@ -74,9 +103,13 @@ export function calculateCleanzaPricing(
     throw new Error('providerAmount must be a positive number');
   }
 
-  const platformCommissionRate = config.platformCommissionRate;
+  // Commission is a fixed, amount-based tier — never taken from config (see
+  // resolveCommissionRate doc comment). config.platformCommissionRate is
+  // kept only for backward-compatible FinanceConfig shape and is ignored.
+  const platformCommissionRate = resolveCommissionRate(providerAmount);
   const vatRate = config.vatRate;
   const iyzicoRate = config.iyzicoRate;
+  const iyzicoFixedFeeTry = config.iyzicoFixedFeeTry;
 
   const platformFeeNet = roundMoney(providerAmount * platformCommissionRate);
   const platformFeeVat = roundMoney(platformFeeNet * vatRate);
@@ -88,11 +121,18 @@ export function calculateCleanzaPricing(
     throw new Error('iyzicoRate must be less than 1');
   }
 
-  const customerTotal =
-    iyzicoRate <= 0
-      ? subtotalBeforeIyzico
-      : roundMoney(subtotalBeforeIyzico / (1 - iyzicoRate));
-  const iyzicoFeeGross = roundMoney(customerTotal * iyzicoRate);
+  // iyzico's cost is Cleanza's internal payment-processing expense — it must
+  // never be passed on to the customer (CLEANZA_PRICING_ARCHITECTURE
+  // §11/§21.3: "iyzico maliyeti müşteriye ayrıca eklenmez"). customerTotal
+  // is therefore always exactly subtotalBeforeIyzico; iyzicoFeeGross is
+  // computed separately, purely to record what Cleanza pays out of its own
+  // commission revenue (see cleanzaNetAfterIyzico below). Formula matches
+  // the real iyzico contract: percentage + fixed fee per transaction, not a
+  // flat percentage (see DEFAULT_FINANCE_CONFIG doc comment).
+  const customerTotal = subtotalBeforeIyzico;
+  const iyzicoFeeGross = roundMoney(
+    subtotalBeforeIyzico * iyzicoRate + iyzicoFixedFeeTry,
+  );
   const providerPayoutAmount = providerAmount;
   const cleanzaGrossRevenue = platformFeeNet;
   const cleanzaNetAfterIyzico = roundMoney(platformFeeNet - iyzicoFeeGross);
@@ -105,6 +145,7 @@ export function calculateCleanzaPricing(
     platformFeeVat,
     subtotalBeforeIyzico,
     iyzicoRate,
+    iyzicoFixedFeeTry,
     iyzicoFeeGross,
     customerTotal,
     providerPayoutAmount,
@@ -127,10 +168,11 @@ export function calculateCleanzaPricing(
   });
 
   if (iyzicoRate > 0) {
-    console.log('IYZICO_FEE_GROSSED_UP_FROM_CUSTOMER_TOTAL', {
+    console.log('IYZICO_FEE_INTERNAL_COST_ONLY', {
       customerTotal: pricing.customerTotal,
       iyzicoFeeGross: pricing.iyzicoFeeGross,
       iyzicoRate: pricing.iyzicoRate,
+      cleanzaNetAfterIyzico: pricing.cleanzaNetAfterIyzico,
     });
   }
 
@@ -148,6 +190,7 @@ export function pricingFieldsForFirestore(
     platformFeeVat: pricing.platformFeeVat,
     subtotalBeforeIyzico: pricing.subtotalBeforeIyzico,
     iyzicoRate: pricing.iyzicoRate,
+    iyzicoFixedFeeTry: pricing.iyzicoFixedFeeTry,
     iyzicoFeeGross: pricing.iyzicoFeeGross,
     customerTotal: pricing.customerTotal,
     providerPayoutAmount: pricing.providerPayoutAmount,
@@ -161,6 +204,14 @@ export function pricingFieldsForFirestore(
 export function pricingFieldsForCustomer(
   pricing: CleanzaPricingResult,
 ): Record<string, unknown> {
+  // The offers/{offerId} doc is readable by any signed-in user (see
+  // firestore.rules) so competing providers can see each other's base
+  // providerAmount for competitive bidding — but per spec §6.3 they must
+  // never see the CUSTOMER's total. customerTotal/providerPayoutAmount are
+  // therefore intentionally omitted here; the customer's own client already
+  // recomputes them locally from providerAmount via the same canonical
+  // formula whenever the stored field is absent (CustomerOfferPricing /
+  // OfferPricingSnapshot .fromOfferMap fallbacks in lib/core/pricing/).
   return {
     providerAmount: pricing.providerAmount,
     platformCommissionRate: pricing.platformCommissionRate,
@@ -170,8 +221,6 @@ export function pricingFieldsForCustomer(
     subtotalBeforeIyzico: pricing.subtotalBeforeIyzico,
     iyzicoRate: pricing.iyzicoRate,
     iyzicoFeeGross: pricing.iyzicoFeeGross,
-    customerTotal: pricing.customerTotal,
-    providerPayoutAmount: pricing.providerPayoutAmount,
     currency: pricing.currency,
     pricingVersion: pricing.pricingVersion,
   };

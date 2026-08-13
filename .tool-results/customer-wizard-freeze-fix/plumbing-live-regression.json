@@ -1,0 +1,40 @@
+{
+  "at": "2026-07-30T18:11:21.166Z",
+  "flow": "Su Tesisatı → Musluk / Batarya Değişimi",
+  "avail": {
+    "available": true,
+    "requiresDiscovery": false,
+    "matchedProviderCount": 0,
+    "matchedDiscoveryProviderCount": 0,
+    "matchedProviderIds": [],
+    "reasonCode": "available",
+    "message": null
+  },
+  "created": {
+    "success": true,
+    "jobId": "0yUYwhmIqTP3JrKy6HVu",
+    "status": "open",
+    "offerStatus": "waiting_offers",
+    "requiresDiscovery": false,
+    "needsPhoneVerification": false,
+    "matchedProviderCount": 0,
+    "reasonCode": "available",
+    "projectClassification": "standard_service",
+    "projectDeskReview": false
+  },
+  "job": {
+    "status": "open",
+    "title": "Su Tesisatı - Musluk / Batarya Değişimi",
+    "categoryId": "su_tesisati",
+    "serviceName": "Musluk / Batarya Değişimi",
+    "fullAddress": null,
+    "publicLocationText": "Alsancak, Konak, İzmir"
+  },
+  "jobId": "0yUYwhmIqTP3JrKy6HVu",
+  "titleOk": true,
+  "customerVisible": true,
+  "addressPrivate": true,
+  "mediaUploadCount": 1,
+  "consoleApplicationErrors": [],
+  "pass": true
+}

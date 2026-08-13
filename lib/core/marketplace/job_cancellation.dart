@@ -19,7 +19,8 @@ class JobCancellation {
   static const providerOfferBlockedMessage =
       'Bu işe teklif verme yetkiniz bulunmuyor.';
 
-  static bool canCustomerCancel(JobCard job) => JobActionPolicy.canCustomerCancel(job);
+  static bool canCustomerCancel(JobCard job, {String? actorUid}) =>
+      JobActionPolicy.canCustomerCancel(job, actorUid: actorUid);
 
   static bool canProviderWithdrawOffer({
     required JobCard job,

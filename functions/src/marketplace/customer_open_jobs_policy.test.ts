@@ -5,11 +5,27 @@ import {
   isOpenCustomerJobStatus,
   maxOpenCustomerJobs,
 } from './customer_open_jobs_policy';
+import {
+  PRODUCTION_MAX_OPEN_CUSTOMER_JOBS,
+  SANDBOX_MAX_OPEN_CUSTOMER_JOBS,
+  maxOpenJobsForUser,
+} from '../test_accounts/approved_sandbox_test_policy';
 
 describe('customer open jobs policy', () => {
   it('allows up to configured sandbox max', () => {
     assert.equal(maxOpenCustomerJobs('sandbox'), MAX_OPEN_CUSTOMER_JOBS_SANDBOX);
     assert.equal(MAX_OPEN_CUSTOMER_JOBS_SANDBOX, 10);
+  });
+
+  it('elevates open-job cap for approved sandbox users only', () => {
+    const production = { isTestAccount: false, isTestData: false };
+    const sandbox = {
+      isTestAccount: true,
+      isTestData: true,
+      createdFor: 'cleanza_simple_test',
+    };
+    assert.equal(maxOpenJobsForUser(production), PRODUCTION_MAX_OPEN_CUSTOMER_JOBS);
+    assert.equal(maxOpenJobsForUser(sandbox), SANDBOX_MAX_OPEN_CUSTOMER_JOBS);
   });
 
   it('treats completed and cancelled as closed', () => {

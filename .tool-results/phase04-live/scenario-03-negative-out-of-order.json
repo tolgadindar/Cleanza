@@ -1,0 +1,31 @@
+{
+  "scenario": "phase04_negative_out_of_order",
+  "jobId": "ynpj396Yiyu1DhtxTXzM",
+  "jobStatus": "workplan_waiting_first_job_approval",
+  "blocks": [
+    {
+      "step": "on_the_way",
+      "status": 400,
+      "blocked": true,
+      "msg": "{\"error\":{\"details\":{\"code\":\"DISCOVERY_STEP_OUT_OF_ORDER\",\"currentStatus\":\"workplan_waiting_first_job_approval\",\"step\":\"on_the_way\"},\"message\":\"Bu adım henüz kullanılamıyor. Önce mevcut adımı tamamlayın.\",\"status\":\"FAILED_PRECONDITION\"}}"
+    },
+    {
+      "step": "arrived",
+      "status": 400,
+      "blocked": true,
+      "msg": "{\"error\":{\"details\":{\"code\":\"DISCOVERY_STEP_OUT_OF_ORDER\",\"currentStatus\":\"workplan_waiting_first_job_approval\",\"step\":\"arrived\"},\"message\":\"Bu adım henüz kullanılamıyor. Önce mevcut adımı tamamlayın.\",\"status\":\"FAILED_PRECONDITION\"}}"
+    },
+    {
+      "step": "started",
+      "status": 400,
+      "blocked": true,
+      "msg": "{\"error\":{\"details\":{\"code\":\"DISCOVERY_STEP_OUT_OF_ORDER\",\"currentStatus\":\"workplan_waiting_first_job_approval\",\"step\":\"started\"},\"message\":\"Bu adım henüz kullanılamıyor. Önce mevcut adımı tamamlayın.\",\"status\":\"FAILED_PRECONDITION\"}}"
+    }
+  ],
+  "result": "PASS",
+  "notes": [
+    "legal_does_not_auto_advance: verified by architecture (acceptLegalDocument side-effect free)",
+    "no_future_travel_ctas_when_past_assignment: advance blocked post-report"
+  ],
+  "writtenAt": "2026-07-19T05:17:21.347Z"
+}

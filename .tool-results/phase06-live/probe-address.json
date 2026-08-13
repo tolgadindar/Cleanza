@@ -1,0 +1,29 @@
+{
+  "ynpj396Yiyu1DhtxTXzM": {
+    "id": "ynpj396Yiyu1DhtxTXzM",
+    "publicLocationText": "Akıncı, Konak, İzmir",
+    "approximateLocationText": "Akıncı, Konak, İzmir",
+    "lastCustomerApprovalAt": null,
+    "hasPrivateCustomerData": true,
+    "locationText": "Akıncı, Konak, İzmir",
+    "addressLocked": false,
+    "location": "Akıncı, Konak, İzmir",
+    "fullAddressHidden": false,
+    "fullAddressLocked": true,
+    "district": "Konak",
+    "addressHiddenUntilPayment": false,
+    "neighborhood": "Akıncı",
+    "city": "İzmir"
+  },
+  "HxfqtQu90H24aEjp2QsO": {
+    "id": "HxfqtQu90H24aEjp2QsO",
+    "addressLocked": false,
+    "fullAddressHidden": false,
+    "catalogMappingRequired": false,
+    "addressHiddenUntilPayment": false,
+    "location": "Akıncı, Konak, İzmir",
+    "city": "İzmir",
+    "neighborhood": "Akıncı",
+    "district": "Konak"
+  }
+}

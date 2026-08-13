@@ -18,9 +18,7 @@ class ProviderOffersScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ProviderDashboardGate(
-      child: const _ProviderOffersBody(),
-    );
+    return ProviderDashboardGate(child: const _ProviderOffersBody());
   }
 }
 
@@ -44,7 +42,10 @@ class _ProviderOffersBody extends ConsumerWidget {
       appBar: AppBar(
         title: const Text(
           'Tekliflerim',
-          style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: AppTheme.textCream,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         backgroundColor: AppTheme.backgroundOlive,
         elevation: 0,
@@ -65,16 +66,26 @@ class _ProviderOffersBody extends ConsumerWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.inbox_outlined, size: 60, color: AppTheme.textCream),
+                          Icon(
+                            Icons.inbox_outlined,
+                            size: 60,
+                            color: AppTheme.textCream,
+                          ),
                           const SizedBox(height: 16),
                           const Text(
                             'Henüz teklif bulunmuyor',
-                            style: TextStyle(color: AppTheme.textCream, fontSize: 16),
+                            style: TextStyle(
+                              color: AppTheme.textCream,
+                              fontSize: 16,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           const Text(
                             'Teklifleriniz burada görünecek',
-                            style: TextStyle(color: AppTheme.textCream, fontSize: 12),
+                            style: TextStyle(
+                              color: AppTheme.textCream,
+                              fontSize: 12,
+                            ),
                             textAlign: TextAlign.center,
                           ),
                         ],
@@ -102,7 +113,9 @@ class _ProviderOffersBody extends ConsumerWidget {
                       }
 
                       final status = offer['status'] as String? ?? 'pending';
-                      final providerPricing = ProviderOfferPricing.fromOfferMap(offer);
+                      final providerPricing = ProviderOfferPricing.fromOfferMap(
+                        offer,
+                      );
                       final note = offer['note'] as String?;
                       final createdAt = offer['createdAt'] as Timestamp?;
                       final jobAsync = ref.watch(jobByIdProvider(jobId));
@@ -111,7 +124,10 @@ class _ProviderOffersBody extends ConsumerWidget {
                         data: (job) {
                           if (job == null) {
                             return const ListTile(
-                              leading: Icon(Icons.error, color: AppTheme.accentMustard),
+                              leading: Icon(
+                                Icons.error,
+                                color: AppTheme.accentMustard,
+                              ),
                               title: Text(
                                 'İş bilgisi alınamadı',
                                 style: TextStyle(color: AppTheme.textCream),
@@ -132,14 +148,19 @@ class _ProviderOffersBody extends ConsumerWidget {
                           );
                         },
                         loading: () => const ListTile(
-                          leading: CircularProgressIndicator(color: AppTheme.textCream),
+                          leading: CircularProgressIndicator(
+                            color: AppTheme.textCream,
+                          ),
                           title: Text(
                             'İş bilgisi yükleniyor...',
                             style: TextStyle(color: AppTheme.textCream),
                           ),
                         ),
                         error: (_, __) => const ListTile(
-                          leading: Icon(Icons.error, color: AppTheme.accentMustard),
+                          leading: Icon(
+                            Icons.error,
+                            color: AppTheme.accentMustard,
+                          ),
                           title: Text(
                             'İş bilgisi alınamadı',
                             style: TextStyle(color: AppTheme.textCream),
@@ -259,7 +280,10 @@ class _ProviderOffersBody extends ConsumerWidget {
                 if (dateText.isNotEmpty)
                   Text(
                     dateText,
-                    style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+                    style: const TextStyle(
+                      color: AppTheme.textCream,
+                      fontSize: 12,
+                    ),
                   ),
               ],
             ),
@@ -274,7 +298,9 @@ class _ProviderOffersBody extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: AppTheme.surfaceOlive,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
+                border: Border.all(
+                  color: AppTheme.secondaryGrey.withOpacity(0.3),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,7 +314,10 @@ class _ProviderOffersBody extends ConsumerWidget {
                   _buildDetailRow(
                     Icons.location_on,
                     'Konum',
-                    JobDisplayFormatter.formatLocationSummary(job, viewerUid: providerUid),
+                    JobDisplayFormatter.formatLocationSummary(
+                      job,
+                      viewerUid: providerUid,
+                    ),
                   ),
                   SizedBox(height: 8.h),
                   const Divider(color: AppTheme.secondaryGrey),
@@ -304,7 +333,10 @@ class _ProviderOffersBody extends ConsumerWidget {
                   SizedBox(height: 4.h),
                   Text(
                     job.description,
-                    style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+                    style: const TextStyle(
+                      color: AppTheme.textCream,
+                      fontSize: 13,
+                    ),
                   ),
                   if (note != null && note.isNotEmpty) ...[
                     SizedBox(height: 8.h),
@@ -321,10 +353,13 @@ class _ProviderOffersBody extends ConsumerWidget {
                     SizedBox(height: 4.h),
                     Text(
                       note,
-                      style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+                      style: const TextStyle(
+                        color: AppTheme.textCream,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
-                  if (cardStatus.opensActiveJob) ...[
+                  if (status == 'pending' || cardStatus.opensActiveJob) ...[
                     SizedBox(height: 16.h),
                     SizedBox(
                       width: double.infinity,
@@ -357,7 +392,10 @@ class _ProviderOffersBody extends ConsumerWidget {
       children: [
         Icon(icon, size: 16, color: AppTheme.accentMustard),
         SizedBox(width: 8.w),
-        Text('$label: ', style: const TextStyle(color: AppTheme.textCream, fontSize: 13)),
+        Text(
+          '$label: ',
+          style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+        ),
         Expanded(
           child: Text(
             value,

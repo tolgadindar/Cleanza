@@ -4,6 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const strict_1 = __importDefault(require("node:assert/strict"));
+const node_fs_1 = require("node:fs");
+const node_path_1 = require("node:path");
 const node_test_1 = __importDefault(require("node:test"));
 const payment_verification_1 = require("./payment_verification");
 const jobId = 'job-a';
@@ -75,4 +77,9 @@ function basePayment(overrides = {}) {
         }));
     }
     strict_1.default.throws(() => (0, payment_verification_1.assertJobClosureForRelease)(baseJob({ paymentStage: 'dispute' }), true, false));
+});
+(0, node_test_1.default)('P0: a real (non-test) payout release uses live finance ownership, not the sandbox-only isolation check', () => {
+    const src = (0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '..', '..', 'src', 'payments', 'iyzico_release.ts'), 'utf8');
+    strict_1.default.match(src, /if \(payment\.isTestData === true\) \{\s*assertPrivateFinanceIsolation/);
+    strict_1.default.match(src, /\} else \{\s*assertLiveFinanceOwnership\(finance\.data\(\) \?\? \{\}, actorUid\)/);
 });

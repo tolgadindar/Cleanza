@@ -1,0 +1,17 @@
+{
+  "textLen": 280,
+  "textSnippet": "Cleanza'ya Giriş\nDevam etmek istediğiniz çalışma alanını seçin.\nMüşteri Hizmet talebi oluşturun ve işlerinizi takip edin.\nUsta / Keşif Operatörü İşleri görüntüleyin, teklif verin veya saha görevlerinizi yönetin.\nKurumsal Müşteri Kurumsal talep, onay ve organizasyon çalışma alanı.",
+  "hasFlutter": 3,
+  "loggedIn": true,
+  "pageErrors": [],
+  "consoleErrors": [
+    {
+      "type": "log",
+      "text": "[AppCheck] localhost debug provider active (no production reCAPTCHA)."
+    },
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 403 ()"
+    }
+  ]
+}

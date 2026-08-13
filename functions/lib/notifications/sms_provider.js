@@ -32,6 +32,51 @@ const SMS_NOT_CONFIGURED = {
     errorMessage: 'SMS provider not configured',
     providerMessage: 'SMS provider not configured',
 };
+/** Sends a one-time password through Netgsm's current REST v2 API. */
+async function sendViaNetgsm(config, toPhone, message) {
+    const gsmno = toPhone.replace(/^\+?90/, '');
+    const authorization = Buffer.from(`${config.apiKey}:${config.apiSecret}`).toString('base64');
+    let responseText;
+    try {
+        const response = await fetch('https://api.netgsm.com.tr/sms/rest/v2/otp', {
+            method: 'POST',
+            headers: {
+                Authorization: `Basic ${authorization}`,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                msgheader: config.sender,
+                msg: message,
+                no: gsmno,
+            }),
+        });
+        responseText = (await response.text()).trim();
+    }
+    catch (error) {
+        return {
+            status: 'failed',
+            errorCode: 'netgsm_network_error',
+            errorMessage: error instanceof Error ? error.message : 'Netgsm ağ hatası',
+        };
+    }
+    let code = '';
+    try {
+        const parsed = JSON.parse(responseText);
+        code = String(parsed.code ?? '');
+    }
+    catch {
+        code = responseText.split(/\s+/)[0] ?? '';
+    }
+    if (code === '00' || code === '01' || code === '02') {
+        return { status: 'sent', providerMessage: responseText };
+    }
+    return {
+        status: 'failed',
+        errorCode: `netgsm_${code || 'unknown'}`,
+        errorMessage: `Netgsm SMS gönderimi reddedildi (kod: ${code || 'bilinmiyor'})`,
+        providerMessage: responseText,
+    };
+}
 async function sendSmsNotification(params) {
     console.log('NOTIFICATION_SMS_SEND_STARTED', {
         toPhone: params.toPhone.replace(/\d(?=\d{4})/g, '*'),
@@ -44,13 +89,17 @@ async function sendSmsNotification(params) {
         });
         return SMS_NOT_CONFIGURED;
     }
-    // Real HTTP adapters are not connected yet — treat as not configured, not failed.
-    console.log('NOTIFICATION_CONFIG_MISSING', {
-        channel: 'sms',
-        reason: 'sms_provider_not_configured',
-        provider: config.provider,
-    });
-    return SMS_NOT_CONFIGURED;
+    if (config.provider.toLowerCase() !== 'netgsm') {
+        console.log('NOTIFICATION_CONFIG_MISSING', {
+            channel: 'sms',
+            reason: 'sms_provider_unsupported',
+            provider: config.provider,
+        });
+        return SMS_NOT_CONFIGURED;
+    }
+    const result = await sendViaNetgsm(config, params.toPhone, params.message);
+    console.log(result.status === 'sent' ? 'NOTIFICATION_SMS_SEND_SUCCESS' : 'NOTIFICATION_SMS_SEND_FAILED', { toPhone: params.toPhone.replace(/\d(?=\d{4})/g, '*'), status: result.status, errorCode: result.errorCode });
+    return result;
 }
 function isSmsConfigured() {
     return readSmsConfig() != null;

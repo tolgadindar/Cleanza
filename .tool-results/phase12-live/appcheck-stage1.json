@@ -1,0 +1,10 @@
+{
+  "startedAt": "2026-07-25T18:13:26.959Z",
+  "debugTokenSeen": false,
+  "debugTokenRegistered": false,
+  "harmlessCallableOk": false,
+  "pass": false,
+  "mode": "launch",
+  "stopReason": "locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByText(/GİRİŞ YAP/i).first()\n",
+  "completedAt": "2026-07-25T18:16:36.473Z"
+}

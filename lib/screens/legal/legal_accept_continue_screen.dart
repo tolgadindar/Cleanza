@@ -1,6 +1,7 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/legal/legal_document_types.dart';
 import '../../core/legal/legal_prepared_document.dart';
 import '../../core/legal/legal_template_catalog.dart';
 import '../../core/theme/app_theme.dart';
@@ -43,13 +44,30 @@ class _LegalAcceptContinueScreenState extends State<LegalAcceptContinueScreen> {
   bool get _allChecked =>
       widget.documents.every((d) => _checked[d.documentInstanceId] == true);
 
+  /// Whether any document shown here still lacks real, lawyer-approved
+  /// content (see LegalTemplateCatalog's [LegalReviewStatus]). This is a
+  /// property of the document text itself, independent of whether the
+  /// current actor/session is a sandbox test account — a test account
+  /// accepting an already-approvedForProduction document must not see a
+  /// "draft, not for real use" warning.
+  bool get _hasUnapprovedDocument => widget.documents.any((doc) {
+    final status = LegalTemplateCatalog.byDocumentType(
+      doc.documentType,
+    )?.legalReviewStatus;
+    return status != LegalReviewStatus.approvedForProduction;
+  });
+
   Future<void> _openDocument(LegalPreparedDocument doc) async {
+    final status = LegalTemplateCatalog.byDocumentType(
+      doc.documentType,
+    )?.legalReviewStatus;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => LegalDocumentViewerScreen(
           title: doc.title,
           fullText: doc.fullText,
           isTestData: widget.isTestData,
+          isDocumentApproved: status == LegalReviewStatus.approvedForProduction,
         ),
       ),
     );
@@ -105,7 +123,7 @@ class _LegalAcceptContinueScreenState extends State<LegalAcceptContinueScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               children: [
-                if (widget.isTestData) ...[
+                if (widget.isTestData && _hasUnapprovedDocument) ...[
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(10),
@@ -127,14 +145,16 @@ class _LegalAcceptContinueScreenState extends State<LegalAcceptContinueScreen> {
                   ),
                   const SizedBox(height: 10),
                 ],
-                Text(
-                  LegalTemplateCatalog.attorneyReviewBanner,
-                  style: TextStyle(
-                    color: AppTheme.textCream.withValues(alpha: 0.85),
-                    fontSize: 12,
+                if (_hasUnapprovedDocument) ...[
+                  Text(
+                    LegalTemplateCatalog.attorneyReviewBanner,
+                    style: TextStyle(
+                      color: AppTheme.textCream.withValues(alpha: 0.85),
+                      fontSize: 12,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
+                  const SizedBox(height: 8),
+                ],
                 const Text(
                   'Devam etmek için eksik belgeleri inceleyip kabul edin.',
                   style: TextStyle(color: AppTheme.textCream, height: 1.35),

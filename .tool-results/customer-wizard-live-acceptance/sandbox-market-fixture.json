@@ -1,0 +1,9 @@
+{
+  "action": "ensure_sandbox_market_konak",
+  "docId": "district_izmir_konak",
+  "environment": "sandbox",
+  "testRunId": "manual_flow_role_testing",
+  "productionImpact": "NONE",
+  "at": "2026-07-30T18:10:44.467Z",
+  "configured": true
+}

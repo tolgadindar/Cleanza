@@ -55,9 +55,12 @@ void main() {
       expect(writes, isEmpty);
       expect(result.userType, 'provider');
       expect(result.updatedAt, stored.updatedAt);
+      // Persona/workspace is discovery_operator — routes to its dedicated
+      // home, not the generic provider home, even though userType broadly
+      // resolves to 'provider'.
       expect(
         PostLoginRouteResolver.canonicalHomeRouteForStrictSuperTest(result),
-        '/provider-home',
+        '/discovery-home',
       );
     });
 

@@ -1,0 +1,18 @@
+{
+  "testRunId": "AeZFpUZSoFhXpJxG0pWG",
+  "checks": {
+    "rankingVisible": true,
+    "threeCandidates": true,
+    "fullCapacityAbsentFromRanking": true,
+    "privateAddressExposure": true,
+    "inviteButtonCount": 3,
+    "emergencyInvitationSnack": false,
+    "invitationErrorSnack": false,
+    "invitationDocExists": true,
+    "invitationDocMissing": false,
+    "duplicateDenialSnack": false
+  },
+  "bodyBefore": "Acil sevk sıralaması Yaklaşık servis alanı konumu kullanılır; özel adres gösterilmez.\nDavet et\nDavet et\nDavet et",
+  "bodyAfterInvite": "Acil sevk sıralaması Yaklaşık servis alanı konumu kullanılır; özel adres gösterilmez.\nDavet et\nDavet et\nDavet et",
+  "bodyAfterDup": "Acil sevk sıralaması Yaklaşık servis alanı konumu kullanılır; özel adres gösterilmez.\nDavet et\nDavet et\nDavet et"
+}

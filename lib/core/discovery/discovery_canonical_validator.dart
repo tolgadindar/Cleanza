@@ -145,8 +145,7 @@ class DiscoveryCanonicalValidator {
     }
 
     if (onlyStep == null ||
-        onlyStep == DiscoveryInspectionStep.executionModelBriefing ||
-        onlyStep == DiscoveryInspectionStep.submitReport) {
+        onlyStep == DiscoveryInspectionStep.executionModelBriefing) {
       final briefingMissing = <String>[];
       if (answers['stepByStepExplained'] != true) {
         briefingMissing.add('Adım adım çalışma modeli müşteriye açıklandı');
@@ -199,8 +198,7 @@ class DiscoveryCanonicalValidator {
     final completedSteps = <int>[];
     if (onlyStep == null) {
       for (final step in DiscoveryInspectionStep.values) {
-        if (step == DiscoveryInspectionStep.submitReport ||
-            step == DiscoveryInspectionStep.taskSummary) {
+        if (step == DiscoveryInspectionStep.taskSummary) {
           continue;
         }
         final stepResult = evaluate(

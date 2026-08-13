@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
 
 import '../core/discovery/discovery_media_step_logic.dart';
 import '../core/media/workflow_media_policy.dart';
@@ -275,8 +276,9 @@ class DiscoveryMediaService {
         'uploadedBy': uid,
         if (note != null) 'note': note,
       });
-    } catch (_) {
+    } catch (e) {
       // UI local state ile devam eder.
+      debugPrint('DISCOVERY_MEDIA_SERVICE_LOG_WRITE_FAILED error=$e');
     }
     return item;
   }

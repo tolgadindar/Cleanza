@@ -19,7 +19,7 @@ void main() {
     JobMediaResolver.downloadUrlFetcher = originalFetcher;
   });
 
-  JobCard sampleJob({String? description}) {
+  JobCard sampleJob({String? description, bool requiresDiscovery = false}) {
     return JobCard(
       id: 'job-layout-1',
       customerId: 'c1',
@@ -39,6 +39,8 @@ void main() {
       ],
       hasMedia: true,
       mediaCount: 4,
+      requiresDiscovery: requiresDiscovery,
+      discoveryRequired: requiresDiscovery,
     );
   }
 
@@ -151,5 +153,31 @@ void main() {
       final buttonSize = tester.getSize(find.widgetWithText(ElevatedButton, 'Teklif Ver'));
       expect(buttonSize.width, greaterThan(120));
     });
+
+    testWidgets(
+      'discovery-only job shows "Kabul İsteği Gönder" instead of "Teklif Ver" '
+      '(discovery operators send acceptance requests, not priced offers)',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1000, 700));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          wrapCard(
+            JobListingCard(
+              job: sampleJob(requiresDiscovery: true),
+              timeAgo: 'Az önce',
+              onOpenDetail: () {},
+              onOfferTap: () {},
+            ),
+            width: 1000,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Kabul İsteği Gönder'), findsOneWidget);
+        expect(find.text('Teklif Ver'), findsNothing);
+        expect(find.text('Teklifi Güncelle'), findsNothing);
+      },
+    );
   });
 }

@@ -124,6 +124,52 @@ export async function scheduleJobCreatedReminders(params: {
   });
 }
 
+export async function scheduleWorkStartedReminder(params: {
+  providerId: string;
+  jobId: string;
+}) {
+  const groupId = `workStarted_${params.jobId}`;
+  await scheduleReminder({
+    userId: params.providerId,
+    eventKey: 'workProgressReminder',
+    relatedJobId: params.jobId,
+    reminderGroupId: groupId,
+    step: REMINDER_COPY.workStarted_step1.step,
+    delayMinutes: REMINDER_COPY.workStarted_step1.delayMinutes,
+    title: REMINDER_COPY.workStarted_step1.title,
+    body: REMINDER_COPY.workStarted_step1.body,
+  });
+}
+
+export async function scheduleJobCompletedReminders(params: {
+  customerId: string;
+  jobId: string;
+}) {
+  const groupId = `workCompleted_${params.jobId}`;
+  await scheduleReminder({
+    userId: params.customerId,
+    eventKey: 'completionReminder',
+    relatedJobId: params.jobId,
+    reminderGroupId: groupId,
+    step: REMINDER_COPY.workCompleted_step1.step,
+    delayMinutes: REMINDER_COPY.workCompleted_step1.delayMinutes,
+    title: REMINDER_COPY.workCompleted_step1.title,
+    body: REMINDER_COPY.workCompleted_step1.body,
+    smsBody: REMINDER_COPY.workCompleted_step1.smsBody,
+  });
+  await scheduleReminder({
+    userId: params.customerId,
+    eventKey: 'completionReminder',
+    relatedJobId: params.jobId,
+    reminderGroupId: groupId,
+    step: REMINDER_COPY.workCompleted_step2.step,
+    delayMinutes: REMINDER_COPY.workCompleted_step2.delayMinutes,
+    title: REMINDER_COPY.workCompleted_step2.title,
+    body: REMINDER_COPY.workCompleted_step2.body,
+    smsBody: REMINDER_COPY.workCompleted_step2.smsBody,
+  });
+}
+
 export async function cancelReminders(params: {
   reminderGroupId?: string;
   relatedJobId?: string;

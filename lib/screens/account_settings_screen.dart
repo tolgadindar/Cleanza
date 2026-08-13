@@ -6,13 +6,13 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../core/auth/app_mode.dart';
 import '../core/auth/auth_session_service.dart';
 import '../core/routing/app_mode_navigation.dart';
-import '../core/routing/staff_routing.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../utils/feedback_utils.dart';
 import '../widgets/phone_verification_gate.dart';
 import '../widgets/profile_edit_sheet.dart';
 import 'contract_screen.dart';
+import 'customer/cleanza_rehber_chat_screen.dart';
 import 'notification_settings_screen.dart';
 import 'profile_screen.dart';
 
@@ -23,14 +23,12 @@ class AccountSettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     const kRed = Color(0xFFEF4444);
     final userAsync = ref.watch(currentUserModelProvider);
-    final staffAccess = ref.watch(crmStaffAccessProvider);
     final selectedMode = ref.watch(selectedAppModeProvider);
     final user = userAsync.valueOrNull;
     final authUser = FirebaseAuth.instance.currentUser;
 
     String modeLabel = 'Müşteri';
     if (selectedMode == AppUserMode.provider) modeLabel = 'Usta';
-    if (staffAccess.valueOrNull?.canAccessCrm == true) modeLabel = 'Personel';
 
     String phoneStatus = 'Eksik';
     if (user?.isPhoneVerified == true) {
@@ -40,9 +38,9 @@ class AccountSettingsScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF1C2119),
+      backgroundColor: const Color(0xFF2F3E2E),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1C2119),
+        backgroundColor: const Color(0xFF2F3E2E),
         foregroundColor: AppTheme.textCream,
         elevation: 0,
         automaticallyImplyLeading: false,
@@ -52,8 +50,15 @@ class AccountSettingsScreen extends ConsumerWidget {
         ),
       ),
       body: userAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
-        error: (e, _) => Center(child: Text('Profil yüklenemedi: $e', style: const TextStyle(color: AppTheme.textCream))),
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppTheme.accentMustard),
+        ),
+        error: (e, _) => Center(
+          child: Text(
+            'Profil yüklenemedi: $e',
+            style: const TextStyle(color: AppTheme.textCream),
+          ),
+        ),
         data: (_) => SingleChildScrollView(
           padding: EdgeInsets.all(20.w),
           child: Column(
@@ -65,9 +70,15 @@ class AccountSettingsScreen extends ConsumerWidget {
                     CircleAvatar(
                       radius: 34,
                       backgroundColor: AppTheme.backgroundOlive,
-                      backgroundImage: user?.photoUrl != null ? NetworkImage(user!.photoUrl!) : null,
+                      backgroundImage: user?.photoUrl != null
+                          ? NetworkImage(user!.photoUrl!)
+                          : null,
                       child: user?.photoUrl == null
-                          ? Icon(Icons.person, color: AppTheme.textCream.withValues(alpha: 0.8), size: 34)
+                          ? Icon(
+                              Icons.person,
+                              color: AppTheme.textCream.withValues(alpha: 0.8),
+                              size: 34,
+                            )
                           : null,
                     ),
                     SizedBox(width: 16.w),
@@ -79,11 +90,11 @@ class AccountSettingsScreen extends ConsumerWidget {
                             user?.isProfileComplete == true
                                 ? user!.legalFullName
                                 : (user?.legalFullName.isNotEmpty == true
-                                    ? user!.legalFullName
-                                    : (user?.displayName ??
-                                        authUser?.displayName ??
-                                        authUser?.email ??
-                                        'Kullanıcı')),
+                                      ? user!.legalFullName
+                                      : (user?.displayName ??
+                                            authUser?.displayName ??
+                                            authUser?.email ??
+                                            'Kullanıcı')),
                             style: const TextStyle(
                               color: AppTheme.textCream,
                               fontSize: 18,
@@ -93,7 +104,10 @@ class AccountSettingsScreen extends ConsumerWidget {
                           const SizedBox(height: 4),
                           Text(
                             user?.email ?? authUser?.email ?? '',
-                            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.75), fontSize: 13),
+                            style: TextStyle(
+                              color: AppTheme.textCream.withValues(alpha: 0.75),
+                              fontSize: 13,
+                            ),
                           ),
                           const SizedBox(height: 10),
                           Wrap(
@@ -103,7 +117,9 @@ class AccountSettingsScreen extends ConsumerWidget {
                               _pill('Mod: $modeLabel', AppTheme.accentMustard),
                               _pill(
                                 'Telefon: $phoneStatus',
-                                phoneStatus == 'Doğrulandı' ? Colors.green : Colors.orange,
+                                phoneStatus == 'Doğrulandı'
+                                    ? Colors.green
+                                    : Colors.orange,
                               ),
                             ],
                           ),
@@ -129,15 +145,15 @@ class AccountSettingsScreen extends ConsumerWidget {
                       onTap: user == null
                           ? () {}
                           : () => showProfileEditSheet(
-                                context: context,
-                                ref: ref,
-                                user: user,
-                                title: user.hasProviderCapability
-                                    ? 'Usta Bilgilerini Düzenle'
-                                    : 'Müşteri Bilgilerini Düzenle',
-                                showBio: user.hasProviderCapability,
-                                showLocation: !user.hasProviderCapability,
-                              ),
+                              context: context,
+                              ref: ref,
+                              user: user,
+                              title: user.hasProviderCapability
+                                  ? 'Usta Bilgilerini Düzenle'
+                                  : 'Müşteri Bilgilerini Düzenle',
+                              showBio: user.hasProviderCapability,
+                              showLocation: !user.hasProviderCapability,
+                            ),
                     ),
                   ],
                 ),
@@ -151,29 +167,29 @@ class AccountSettingsScreen extends ConsumerWidget {
                       _tile(
                         icon: Icons.home_outlined,
                         title: 'Müşteri Olarak Devam Et',
-                        onTap: () => AppModeNavigation.openCustomerMode(context, ref, user: user),
+                        onTap: () => AppModeNavigation.openCustomerMode(
+                          context,
+                          ref,
+                          user: user,
+                        ),
                       ),
                     if (user != null && user.hasProviderCapability)
                       _tile(
                         icon: Icons.handyman_outlined,
                         title: 'Usta Hesabım',
-                        onTap: () => AppModeNavigation.openProviderMode(context, ref, user: user),
+                        onTap: () => AppModeNavigation.openProviderMode(
+                          context,
+                          ref,
+                          user: user,
+                        ),
                       ),
-                    staffAccess.when(
-                      data: (access) => access.canAccessCrm
-                          ? _tile(
-                              icon: Icons.dashboard_outlined,
-                              title: "CRM'ye Git",
-                              onTap: () => Navigator.pushNamed(context, '/crm/dashboard'),
-                            )
-                          : const SizedBox.shrink(),
-                      loading: () => const SizedBox.shrink(),
-                      error: (_, __) => const SizedBox.shrink(),
-                    ),
                     _tile(
                       icon: Icons.swap_horiz_rounded,
                       title: 'Hesap Değiştir',
-                      onTap: () => AuthSessionService.confirmSwitchAccount(context: context, ref: ref),
+                      onTap: () => AuthSessionService.confirmSwitchAccount(
+                        context: context,
+                        ref: ref,
+                      ),
                     ),
                   ],
                 ),
@@ -187,14 +203,20 @@ class AccountSettingsScreen extends ConsumerWidget {
                       icon: Icons.phone_android_outlined,
                       title: 'Telefon Doğrulama',
                       subtitle: phoneStatus,
-                      onTap: () => requireVerifiedPhoneBefore(context: context, ref: ref, user: user),
+                      onTap: () => requireVerifiedPhoneBefore(
+                        context: context,
+                        ref: ref,
+                        user: user,
+                      ),
                     ),
                     _tile(
                       icon: Icons.description_outlined,
                       title: 'Sözleşmeler / Haklar',
                       onTap: () => Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => const ContractScreen()),
+                        MaterialPageRoute(
+                          builder: (_) => const ContractScreen(),
+                        ),
                       ),
                     ),
                     _tile(
@@ -202,7 +224,9 @@ class AccountSettingsScreen extends ConsumerWidget {
                       title: 'Gizlilik & Güvenlik',
                       onTap: () => Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
+                        MaterialPageRoute(
+                          builder: (_) => const PrivacyPolicyScreen(),
+                        ),
                       ),
                     ),
                   ],
@@ -237,7 +261,9 @@ class AccountSettingsScreen extends ConsumerWidget {
                       title: 'Canlı Destek',
                       onTap: () => Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => const SupportScreen()),
+                        MaterialPageRoute(
+                          builder: (_) => const CleanzaRehberChatScreen(),
+                        ),
                       ),
                     ),
                     _tile(
@@ -245,7 +271,9 @@ class AccountSettingsScreen extends ConsumerWidget {
                       title: 'Yardım Merkezi',
                       onTap: () => Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => const SupportScreen()),
+                        MaterialPageRoute(
+                          builder: (_) => const SupportScreen(),
+                        ),
                       ),
                     ),
                   ],
@@ -255,14 +283,19 @@ class AccountSettingsScreen extends ConsumerWidget {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  onPressed: () => AuthSessionService.confirmSignOut(context: context, ref: ref),
+                  onPressed: () => AuthSessionService.confirmSignOut(
+                    context: context,
+                    ref: ref,
+                  ),
                   icon: const Icon(Icons.logout_rounded),
                   label: const Text('Çıkış Yap'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: kRed,
                     foregroundColor: Colors.white,
                     padding: EdgeInsets.symmetric(vertical: 16.h),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                 ),
               ),
@@ -294,7 +327,9 @@ class AccountSettingsScreen extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.25)),
+        border: Border.all(
+          color: AppTheme.secondaryGrey.withValues(alpha: 0.25),
+        ),
       ),
       child: child,
     );
@@ -308,7 +343,14 @@ class AccountSettingsScreen extends ConsumerWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
-      child: Text(text, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600)),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 
@@ -321,11 +363,26 @@ class AccountSettingsScreen extends ConsumerWidget {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(icon, color: AppTheme.accentMustard),
-      title: Text(title, style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600)),
+      title: Text(
+        title,
+        style: const TextStyle(
+          color: AppTheme.textCream,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
       subtitle: subtitle != null
-          ? Text(subtitle, style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.65), fontSize: 12))
+          ? Text(
+              subtitle,
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.65),
+                fontSize: 12,
+              ),
+            )
           : null,
-      trailing: Icon(Icons.chevron_right, color: AppTheme.textCream.withValues(alpha: 0.5)),
+      trailing: Icon(
+        Icons.chevron_right,
+        color: AppTheme.textCream.withValues(alpha: 0.5),
+      ),
       onTap: onTap,
     );
   }

@@ -116,6 +116,13 @@ final activeWorkspaceProvider = StateProvider<CanonicalWorkspace?>(
   (ref) => null,
 );
 
+/// Locally persisted workspace intent (survives a full page reload, unlike
+/// [selectedAppModeProvider]/[activeWorkspaceProvider], which reset to null
+/// whenever the Riverpod tree reinitializes).
+final persistedWorkspaceProvider = FutureProvider<CanonicalWorkspace?>((ref) {
+  return WorkspaceAccess.loadPersisted();
+});
+
 class WorkspaceAccess {
   WorkspaceAccess._();
 
