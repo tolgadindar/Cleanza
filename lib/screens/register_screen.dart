@@ -869,8 +869,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
       if (userModel != null && mounted) {
         await _recordRegistrationLegalAcceptances(userModel.uid);
-        // E-posta doğrulama bekliyor - ana sayfaya gitmeden önce doğrulama gerekli
-        await _showEmailVerificationPendingDialog();
+        // Telefon numarası bu ekranda zaten gerçek SMS OTP ile zorunlu
+        // doğrulanmadan _handleRegister devam etmiyor (bkz. _phoneVerified
+        // kontrolü yukarıda) — bizim için öncelikli doğrulama kanalı telefon
+        // olduğundan e-posta linkine tıklanmasını beklemeden uygulamaya
+        // devam ediyoruz; doğrulama e-postası zaten arka planda gönderildi.
+        await _navigateAfterAuth(userModel);
       } else if (mounted) {
         showThemedSnackBar(
           context,
@@ -1030,111 +1034,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         setState(() => _isLoading = false);
       }
     }
-  }
-
-  Future<void> _showEmailVerificationPendingDialog() async {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    await showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        backgroundColor: colorScheme.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Icon(Icons.email_outlined, color: AppTheme.accentMustard, size: 28),
-            SizedBox(width: 12.w),
-            Flexible(
-              child: Text(
-                "E-posta Doğrulama",
-                style: TextStyle(
-                  color: colorScheme.onSurface,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Hesabınızı aktifleştirmek için e-posta adresinize gönderilen doğrulama linkine tıklayın.",
-              style: TextStyle(
-                color: colorScheme.onSurface.withOpacity(0.85),
-                height: 1.5,
-              ),
-            ),
-            SizedBox(height: 16.h),
-            Container(
-              padding: EdgeInsets.all(12.w),
-              decoration: BoxDecoration(
-                color: AppTheme.accentMustard.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.info_outline,
-                    color: AppTheme.accentMustard,
-                    size: 20,
-                  ),
-                  SizedBox(width: 8.w),
-                  Expanded(
-                    child: Text(
-                      "E-postanızı doğrulamadan giriş yapamazsınız.",
-                      style: TextStyle(
-                        color: colorScheme.onSurface.withOpacity(0.9),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              // Doğrulama mailini tekrar gönder
-              final user = FirebaseAuth.instance.currentUser;
-              if (user != null && !user.emailVerified) {
-                await user.sendEmailVerification();
-                showThemedSnackBar(
-                  context,
-                  "Doğrulama e-postası tekrar gönderildi",
-                  type: FeedbackType.info,
-                );
-              }
-            },
-            child: const Text("Tekrar Gönder"),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              // Çıkış yap ve login sayfasına yönlendir
-              FirebaseAuth.instance.signOut();
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                      LoginScreen(userType: _selectedUserType ?? 'customer'),
-                ),
-                (route) => false,
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.accentMustard,
-              foregroundColor: AppTheme.textCream,
-            ),
-            child: const Text("Giriş Sayfasına Git"),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _buildTextField({

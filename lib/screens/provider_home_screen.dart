@@ -19,6 +19,8 @@ import '../core/legal/legal_acceptance_matrix.dart';
 import '../core/legal/workspace_legal_activation_gate.dart';
 import '../core/theme/app_theme.dart';
 import '../core/marketplace/provider_home_routing.dart';
+import '../core/services/provider_document_status.dart';
+import 'provider_documents_screen.dart';
 import '../core/marketplace/job_list_sorting.dart';
 import '../core/marketplace/provider_job_matcher.dart';
 import '../core/time/turkish_relative_time.dart';
@@ -36,7 +38,8 @@ import '../core/routing/staff_routing.dart';
 import '../core/roles/cleanza_roles.dart';
 import '../services/provider_trust_service.dart';
 import '../widgets/notification_bell_button.dart';
-import '../widgets/branding/cleanza_home_logo.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 
 /// Usta açık iş listesi — provider filtreli canlı feed.
 ///
@@ -63,6 +66,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
   final _trustService = ProviderTrustService();
   bool _trustProfileScheduled = false;
   bool _jobAcceptanceSuspended = false;
+  // Kapatma durumu oturum içi (kalıcı değil) — her girişte tekrar gösterilir.
+  bool _documentReminderDismissed = false;
 
   @override
   void initState() {
@@ -191,10 +196,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
     if (routeState.decision == ProviderHomeRouteDecision.missingActiveJob) {
       return Scaffold(
         backgroundColor: _panelBg,
-        appBar: AppBar(
-          backgroundColor: _cardBg,
-          foregroundColor: AppTheme.textCream,
-          title: const Text('Aktif İş'),
+        appBar: const CleanzaWorkspaceAppBar(
+          workspace: WorkspaceKind.provider,
+          title: 'Aktif İş',
+          showBack: false,
         ),
         body: Column(
           children: [
@@ -233,28 +238,12 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
 
     return Scaffold(
       backgroundColor: _panelBg,
-      appBar: AppBar(
-        backgroundColor: _cardBg,
-        foregroundColor: AppTheme.textCream,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        title: Row(
-          children: [
-            CleanzaHomeLogo(onTap: () => setState(() => _selectedIndex = 0)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                _tabTitle(_selectedIndex),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16,
-                ),
-              ),
-            ),
-          ],
-        ),
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: _tabTitle(_selectedIndex),
+        showBack: false,
+        onHome: () => setState(() => _selectedIndex = 0),
+        onOpenAccount: () => setState(() => _selectedIndex = 5),
         actions: [
           IconButton(
             tooltip: 'Cleanza Akademi',
@@ -279,12 +268,6 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
             icon: const Icon(Icons.calendar_month_outlined),
           ),
           const NotificationBellButton(),
-          TextButton.icon(
-            onPressed: () =>
-                AuthSessionService.confirmSignOut(context: context, ref: ref),
-            icon: const Icon(Icons.logout, size: 20),
-            label: const Text('Çıkış Yap'),
-          ),
         ],
       ),
       body: CleanzaAssistantOverlay(
@@ -293,6 +276,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (_showDocumentReminderBanner(userModel))
+                _documentReminderBanner(userModel!),
               if (_showBadgedBanner(userModel)) _badgedProviderBanner(),
               if (_showSuspendedBanner(userModel)) _suspendedProviderBanner(),
               Expanded(child: _buildBody(ref)),
@@ -598,14 +583,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
     final chatsAsync = ref.watch(userChatsProvider(access.userId!));
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          "Mesajlar",
-          style: TextStyle(color: AppTheme.textCream),
-        ),
-        backgroundColor: AppTheme.backgroundOlive,
-        elevation: 0,
-        automaticallyImplyLeading: false,
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: 'Mesajlar',
+        showBack: false,
       ),
       body: chatsAsync.when(
         data: (rawChats) {
@@ -765,6 +746,89 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
     return user.resolvedProviderRoleKey == CleanzaRoles.providerBadged;
   }
 
+  bool _showDocumentReminderBanner(UserModel? user) {
+    if (user == null || _documentReminderDismissed) return false;
+    return computeProviderDocumentStatus(user).hasAnyMissingDocuments;
+  }
+
+  Widget _documentReminderBanner(UserModel user) {
+    final status = computeProviderDocumentStatus(user);
+    final missingLabels = [
+      ...status.missingGeneralDocuments.map(ProviderDocumentType.label),
+      for (final entry in status.missingCategoryDocuments.entries)
+        ...entry.value.map(ProviderDocumentType.label),
+    ];
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      color: AppTheme.accentMustard.withValues(alpha: 0.18),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.badge_outlined,
+            color: AppTheme.accentMustard,
+            size: 20,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Rozetli Usta için gerekli belgeleriniz şunlardır, '
+                  'lütfen tamamlayınız:',
+                  style: TextStyle(
+                    color: AppTheme.textCream,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  missingLabels.join(', '),
+                  style: const TextStyle(
+                    color: AppTheme.textCream,
+                    fontSize: 12,
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const ProviderDocumentsScreen(),
+                        ),
+                      );
+                    },
+                    child: const Text('Belgelerim'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: const Icon(
+              Icons.close,
+              color: AppTheme.textCream,
+              size: 18,
+            ),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            onPressed: () =>
+                setState(() => _documentReminderDismissed = true),
+          ),
+        ],
+      ),
+    );
+  }
+
   bool _showBadgedBanner(UserModel? user) =>
       _isBadgedProvider(user) && !_jobAcceptanceSuspended;
 
@@ -874,19 +938,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
 
     return Scaffold(
       backgroundColor: colorScheme.background,
-      appBar: AppBar(
-        title: const Text('Usta Paneli'),
-        backgroundColor: colorScheme.background,
-        foregroundColor: colorScheme.onBackground,
-        elevation: 0,
-        actions: [
-          IconButton(
-            tooltip: 'Çıkış Yap',
-            onPressed: () =>
-                AuthSessionService.confirmSignOut(context: context, ref: ref),
-            icon: const Icon(Icons.logout),
-          ),
-        ],
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: 'Usta Paneli',
+        showBack: false,
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(24.w),
@@ -1048,6 +1103,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                 ),
             ],
             SizedBox(height: 24.h),
+            _buildPendingDocumentsCard(context, userModel),
+            SizedBox(height: 20.h),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
@@ -1106,6 +1163,78 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                 ).colorScheme.onSurface.withOpacity(0.85),
                 fontSize: 14.sp,
                 height: 1.45,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPendingDocumentsCard(BuildContext context, UserModel user) {
+    final status = computeProviderDocumentStatus(user);
+    final missingLabels = [
+      ...status.missingGeneralDocuments.map(ProviderDocumentType.label),
+      for (final entry in status.missingCategoryDocuments.entries)
+        ...entry.value.map(ProviderDocumentType.label),
+    ];
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.accentMustard.withOpacity(0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.badge_outlined,
+                color: AppTheme.accentMustard,
+                size: 22.sp,
+              ),
+              SizedBox(width: 8.w),
+              Text(
+                'Belgelerim',
+                style: TextStyle(
+                  color: AppTheme.textCream,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15.sp,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 8.h),
+          Text(
+            status.hasAnyMissingDocuments
+                ? 'Rozetli Usta için gerekli belgeleriniz şunlardır, lütfen tamamlayınız: ${missingLabels.join(', ')}'
+                : 'Belgeleriniz tamamlandı — inceleme sürecinde.',
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.85),
+              fontSize: 13.sp,
+              height: 1.4,
+            ),
+          ),
+          SizedBox(height: 12.h),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const ProviderDocumentsScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.upload_file_outlined),
+              label: const Text('Belgelerimi Yükle'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.accentMustard,
+                foregroundColor: AppTheme.backgroundOlive,
+                padding: EdgeInsets.symmetric(vertical: 12.h),
               ),
             ),
           ),

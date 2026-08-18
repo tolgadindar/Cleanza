@@ -9,7 +9,6 @@ import '../../core/users/public_display_name.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/user_model.dart';
-import '../../utils/feedback_utils.dart';
 import '../../screens/pro_profile_screen.dart';
 import 'customer_offer_total_display.dart';
 import 'provider_star_rating.dart';
@@ -23,6 +22,7 @@ class IncomingProviderOfferCard extends ConsumerWidget {
     required this.status,
     required this.onAccept,
     this.note,
+    this.isEquipped = false,
   });
 
   final String providerId;
@@ -30,6 +30,11 @@ class IncomingProviderOfferCard extends ConsumerWidget {
   final String? note;
   final String status;
   final VoidCallback onAccept;
+
+  /// Ustanın bu iş için ekipmanı olduğunu gösteren yumuşak sinyal (teklif
+  /// gönderilirken denormalize edilir — offer.providerEquipped). Katı bir
+  /// filtre değil, sadece bilgilendirici bir rozet.
+  final bool isEquipped;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -127,22 +132,47 @@ class IncomingProviderOfferCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (isBadged)
+          if (isBadged || isEquipped)
             Padding(
               padding: EdgeInsets.only(bottom: 10.h),
-              child: Row(
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 4,
                 children: [
-                  const Icon(Icons.workspace_premium, color: AppTheme.accentMustard, size: 16),
-                  SizedBox(width: 6.w),
-                  Text(
-                    'Rozetli Usta',
-                    style: TextStyle(
-                      color: AppTheme.accentMustard,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12.sp,
-                      letterSpacing: 0.3,
+                  if (isBadged)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.workspace_premium, color: AppTheme.accentMustard, size: 16),
+                        SizedBox(width: 6.w),
+                        Text(
+                          'Rozetli Usta',
+                          style: TextStyle(
+                            color: AppTheme.accentMustard,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12.sp,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                  if (isEquipped)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.build_circle_outlined, color: Colors.lightGreenAccent, size: 16),
+                        SizedBox(width: 6.w),
+                        Text(
+                          'Ekipmanlı',
+                          style: TextStyle(
+                            color: Colors.lightGreenAccent,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12.sp,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -311,42 +341,58 @@ class IncomingProviderOfferCard extends ConsumerWidget {
   }
 
   Future<void> _confirmAccept(BuildContext context) async {
-    final confirmed = await showThemedDialog<bool>(
+    // Builds the AlertDialog (including its action buttons) inside showDialog's
+    // own `builder`, so Navigator.pop uses the dialog route's own, always-valid
+    // `dialogContext` — not the offer card's context. The card sits under a live
+    // Firestore-backed ListView (offers stream) that can rebuild while this
+    // dialog is open; popping with a stale outer context after such a rebuild
+    // threw "Unexpected null value" from Navigator.of, leaving the dialog stuck
+    // and the offer never accepted.
+    final confirmed = await showDialog<bool>(
       context: context,
-      title: const Text('Sözleşme ve Onay'),
-      content: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Teklifi kabul ettiğinizde Cleanza güvenli kasasında toplam ₺${customerTotal.toStringAsFixed(2)} tutarında ödeme alınır. İş bittiğinde ödemeyi onaylayıp ustaya aktarırsınız. İtiraz durumunda fiziki keşif yapılır; gerekirse ödeme kasada blokede kalır.',
-              style: const TextStyle(height: 1.4),
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppTheme.surfaceOlive,
+        title: DefaultTextStyle.merge(
+          style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700),
+          child: const Text('Sözleşme ve Onay'),
+        ),
+        content: DefaultTextStyle.merge(
+          style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.9), fontWeight: FontWeight.w300),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Teklifi kabul ettiğinizde Cleanza güvenli kasasında toplam ₺${customerTotal.toStringAsFixed(2)} tutarında ödeme alınır. İş bittiğinde ödemeyi onaylayıp ustaya aktarırsınız. İtiraz durumunda fiziki keşif yapılır; gerekirse ödeme kasada blokede kalır.',
+                  style: const TextStyle(height: 1.4),
+                ),
+                const SizedBox(height: 12),
+                const Text('Haklar ve Yükümlülükler', style: TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                const Text('• Müşteri: İş tamamlanınca ödemeyi onaylar ya da gerekçeli itiraz açar.'),
+                const Text('• Usta: Sözleşilen işi tamamlar, ek iş/bütçe değişikliklerini yazılı bildirir.'),
+                const Text('• Cleanza: Ödemeyi saklar, itirazda fiziki keşif koordine eder.'),
+                const SizedBox(height: 12),
+                const Text('Onaylıyor musunuz?', style: TextStyle(fontWeight: FontWeight.w600)),
+              ],
             ),
-            const SizedBox(height: 12),
-            const Text('Haklar ve Yükümlülükler', style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            const Text('• Müşteri: İş tamamlanınca ödemeyi onaylar ya da gerekçeli itiraz açar.'),
-            const Text('• Usta: Sözleşilen işi tamamlar, ek iş/bütçe değişikliklerini yazılı bildirir.'),
-            const Text('• Cleanza: Ödemeyi saklar, itirazda fiziki keşif koordine eder.'),
-            const SizedBox(height: 12),
-            const Text('Onaylıyor musunuz?', style: TextStyle(fontWeight: FontWeight.w600)),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Vazgeç', style: TextStyle(color: AppTheme.textCream)),
-        ),
-        ElevatedButton(
-          onPressed: () => Navigator.pop(context, true),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppTheme.accentMustard,
-            foregroundColor: AppTheme.backgroundOlive,
           ),
-          child: const Text('Kabul Et'),
         ),
-      ],
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Vazgeç', style: TextStyle(color: AppTheme.textCream)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.accentMustard,
+              foregroundColor: AppTheme.backgroundOlive,
+            ),
+            child: const Text('Kabul Et'),
+          ),
+        ],
+      ),
     );
 
     if (confirmed == true) {

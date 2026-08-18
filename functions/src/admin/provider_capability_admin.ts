@@ -62,6 +62,24 @@ export const setProviderCapabilityStatus = onCall(
       { merge: true },
     );
 
+    // Publicly-safe summary denormalized onto the already-public users/{uid}
+    // doc — only the category label, never document files/numbers — so the
+    // customer-facing provider profile can show "onaylı belge" without
+    // opening the staff/provider-only providerCapabilities collection to
+    // wider read access (see firestore.rules match /providerCapabilities/).
+    await db()
+      .collection('users')
+      .doc(providerId)
+      .set(
+        {
+          approvedCapabilityCategories:
+            status === 'approved'
+              ? FieldValue.arrayUnion(categoryId)
+              : FieldValue.arrayRemove(categoryId),
+        },
+        { merge: true },
+      );
+
     await writeStaffAudit({
       eventType: 'provider_capability_status_changed',
       actorUid: ctx.uid,
@@ -160,5 +178,147 @@ export const listProviderCapabilityRequests = onCall(
     const gateMode = gateModeSnap.data()?.mode === 'strict' ? 'strict' : 'grandfather';
 
     return { ok: true, items, gateMode };
+  },
+);
+
+const VALID_ACCOUNT_STATUSES = new Set(['approved', 'rejected']);
+
+/**
+ * The actual account-level provider approval gate — separate from both
+ * category-specific providerCapabilities (above) and general verification
+ * documents (below). This is what flips users/{uid}.providerStatus from
+ * 'pending_review' to 'approved', the field
+ * marketplace/provider_offer_eligibility.ts checks before a provider can
+ * submit any offer. Until this callable existed, no CRM action could ever
+ * take a provider out of pending_review (usta belge sistemi genişletmesi,
+ * 2026-08-17 — operatör talebi).
+ */
+export const setProviderAccountStatus = onCall(
+  { region: 'us-central1' },
+  async (request) => {
+    const ctx = await loadStaffContext(request);
+    assertStaffPermission(ctx, 'providers.approve');
+
+    const providerId = String(request.data?.providerId ?? '').trim();
+    const status = String(request.data?.status ?? '').trim();
+    const reason = String(request.data?.reason ?? '').trim();
+
+    if (!providerId) throw new HttpsError('invalid-argument', 'providerId gerekli.');
+    if (!VALID_ACCOUNT_STATUSES.has(status)) {
+      throw new HttpsError('invalid-argument', "status 'approved' veya 'rejected' olmalı.");
+    }
+    if (status === 'rejected' && !reason) {
+      throw new HttpsError('invalid-argument', 'Ret için neden gerekli.');
+    }
+
+    const ref = db().collection('users').doc(providerId);
+    const snap = await ref.get();
+    if (!snap.exists || snap.data()?.isProvider !== true) {
+      throw new HttpsError('not-found', 'Usta hesabı bulunamadı.');
+    }
+
+    const FieldValue = adminFieldValue();
+    const common = {
+      reviewedBy: ctx.uid,
+      reviewedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+    const payload =
+      status === 'approved'
+        ? {
+            ...common,
+            providerStatus: 'approved',
+            isProviderApproved: true,
+            approvedAt: FieldValue.serverTimestamp(),
+            approvedByUid: ctx.uid,
+            approvedByEmail: ctx.email,
+            canBid: true,
+            canSubmitOffers: true,
+            canReceiveJobs: true,
+            canReceiveScheduledJobs: true,
+            canDoDiscovery: true,
+            canReceiveEmergencyJobs: true,
+          }
+        : {
+            ...common,
+            providerStatus: 'rejected',
+            isProviderApproved: false,
+            rejectedAt: FieldValue.serverTimestamp(),
+            rejectedByUid: ctx.uid,
+            rejectedByEmail: ctx.email,
+            rejectionReason: reason,
+          };
+
+    await ref.set(payload, { merge: true });
+
+    await writeStaffAudit({
+      eventType: 'provider_account_status_changed',
+      actorUid: ctx.uid,
+      providerId,
+      status,
+      reason: reason || null,
+      isTestData: snap.data()?.isTestData === true,
+    });
+
+    return { ok: true };
+  },
+);
+
+const VALID_DOCUMENT_STATUSES = new Set(['approved', 'rejected']);
+
+/**
+ * Approves/rejects one general verification document (identity, address,
+ * criminal record, company info) uploaded via the provider's "Belgelerim"
+ * screen (users/{uid}.verificationDocuments.{docType}) — separate from the
+ * category-specific providerCapabilities collection above.
+ */
+export const setVerificationDocumentStatus = onCall(
+  { region: 'us-central1' },
+  async (request) => {
+    const ctx = await loadStaffContext(request);
+    assertStaffPermission(ctx, 'providers.approve');
+
+    const providerId = String(request.data?.providerId ?? '').trim();
+    const docType = String(request.data?.docType ?? '').trim();
+    const status = String(request.data?.status ?? '').trim();
+
+    if (!providerId) throw new HttpsError('invalid-argument', 'providerId gerekli.');
+    if (!docType) throw new HttpsError('invalid-argument', 'docType gerekli.');
+    if (!VALID_DOCUMENT_STATUSES.has(status)) {
+      throw new HttpsError('invalid-argument', "status 'approved' veya 'rejected' olmalı.");
+    }
+
+    const ref = db().collection('users').doc(providerId);
+    const snap = await ref.get();
+    const existing = snap.data()?.verificationDocuments;
+    if (!snap.exists || !existing || typeof existing !== 'object' || !(docType in existing)) {
+      throw new HttpsError('not-found', 'Usta bu belgeyi henüz yüklememiş.');
+    }
+
+    const FieldValue = adminFieldValue();
+    await ref.set(
+      {
+        verificationDocuments: {
+          [docType]: {
+            status,
+            reviewedBy: ctx.uid,
+            reviewedAt: FieldValue.serverTimestamp(),
+          },
+        },
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+
+    await writeStaffAudit({
+      eventType: 'verification_document_status_changed',
+      actorUid: ctx.uid,
+      providerId,
+      docType,
+      status,
+      isTestData: snap.data()?.isTestData === true,
+    });
+
+    return { ok: true };
   },
 );

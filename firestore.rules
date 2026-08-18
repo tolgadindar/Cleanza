@@ -48,9 +48,18 @@ service cloud.firestore {
         && staffRoleAllowed(staffDoc().data.role);
     }
 
+    // Mirrors PROTECTED_SUPER_ADMIN_UID in functions/src/admin/staff_permissions.ts —
+    // the one owner account Cloud Functions already treat as having every permission
+    // scope regardless of its stored permissions map. Rules had no equivalent bypass,
+    // so direct client reads gated by staffHasPermission() denied this account even
+    // though the same account passes every callable-side check.
+    function isProtectedSuperAdminUid() {
+      return isSignedIn() && request.auth.uid == '43Dzs7UYFZSdFgLlXuq2n7CM39k1';
+    }
+
     function staffHasPermission(permission) {
       return isActiveStaff()
-        && staffDoc().data.permissions[permission] == true;
+        && (staffDoc().data.permissions[permission] == true || isProtectedSuperAdminUid());
     }
 
     function staffHasCrmAccess() {
@@ -309,9 +318,9 @@ service cloud.firestore {
     }
 
     function isApprovedProviderDocument(data) {
-      return data.isProvider == true
-        && data.providerStatus == 'approved'
-        && data.isProviderApproved == true;
+      return ('isProvider' in data) && data.isProvider == true
+        && ('providerStatus' in data) && data.providerStatus == 'approved'
+        && ('isProviderApproved' in data) && data.isProviderApproved == true;
     }
 
     function isApprovedProviderById(providerId) {
@@ -1467,6 +1476,11 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    match /broadcast_campaigns/{campaignId} {
+      allow read: if isActiveStaff() && staffHasPermission('messaging.read');
+      allow create, update, delete: if false;
+    }
+
     match /campaign_redemptions/{redemptionId} {
       allow read: if isSignedIn() && (
         resource.data.customerId == request.auth.uid
@@ -2172,7 +2186,37 @@ service cloud.firestore {
     }
 
     match /legalDocumentInstances/{instanceId} {
-      allow read: if isLegalDocumentParty(resource.data)
+      // `get` can route through the isLegalDocumentParty() function freely —
+      // a single-doc read is evaluated against real resource.data, so the
+      // function body's OR branches (party uid, customerId, providerId,
+      // discoveryOperatorId) all just work.
+      allow get: if isLegalDocumentParty(resource.data)
+        || (isActiveStaff() && staffHasPermission('jobs.read'));
+      // `list` queries need the condition inlined per query shape — the
+      // Cloud Firestore query-safety prover can't see through a function
+      // call to correlate a where() filter with the field it constrains,
+      // so wrapping this in isLegalDocumentParty() denied every list query
+      // outright (e.g. MyLegalDocumentsScreen's own-documents query),
+      // regardless of whether the caller was actually a party to any doc.
+      // Only the two query shapes actually used by the client are covered:
+      // requiredPartyUserIds array-contains (own documents) and staff
+      // full-collection access (CRM contracts tab, any projectId filter).
+      // `list` queries need the condition inlined per query shape AND each
+      // branch self-contained at the top-level `||` (not wrapped in a
+      // shared outer `isSignedIn() && (...)`) — Firestore's query-safety
+      // prover only recognizes a top-level OR of fully-qualified branches,
+      // confirmed empirically: an `isSignedIn() && (A || B)` shape denied
+      // every list query outright even though A correlates exactly with
+      // the query's own where() filter.
+      // `list` queries need the array-contains branch written as a bare,
+      // unwrapped `<value> in resource.data.<field>` — confirmed empirically
+      // that Firestore's query-safety prover rejects the list query outright
+      // the moment that branch carries ANY extra condition in the same `&&`
+      // chain (isSignedIn() guard, `is list` type check, extra parens) even
+      // though each addition is semantically a no-op. The staff branch has
+      // no resource.data reference at all, so it's independently provable
+      // for any query shape and safe to keep as written.
+      allow list: if request.auth.uid in resource.data.requiredPartyUserIds
         || (isActiveStaff() && staffHasPermission('jobs.read'));
       allow create, update, delete: if false;
     }

@@ -15,6 +15,7 @@ import '../core/test_accounts/test_account_constants.dart';
 import '../core/super_test/strict_super_test_login_write_policy.dart';
 import '../core/trust/trust_validation.dart';
 import '../models/user_model.dart';
+import 'analytics_service.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -112,6 +113,7 @@ class AuthService {
           // Tek-telefon-tek-hesap eşleşmesi en iyi çaba; kayıt tamamlandı.
         }
 
+        unawaited(AnalyticsService.instance.logSignUp('email', role: userType));
         return userModel;
       }
       return null;
@@ -141,16 +143,32 @@ class AuthService {
             existingUser?.isTestAccount == true ||
             TestAccountConstants.isMatrixEmail(normalizedEmail) ||
             TestAccountConstants.isMatrixEmail(credential.user!.email);
-        if (!credential.user!.emailVerified && !isSeededTestAccount) {
+        // Kayıt akışı (signUpWithEmail) telefonu gerçek SMS OTP ile zaten
+        // zorunlu doğruluyor (phoneOtpVerified, sunucu tarafı yazılıyor) —
+        // bizim için öncelikli doğrulama kanalı telefon, e-posta linkine
+        // tıklanması login'i bloklamamalı.
+        final isPhoneVerifiedAccount = existingUser?.isPhoneVerified == true;
+        if (!credential.user!.emailVerified &&
+            !isSeededTestAccount &&
+            !isPhoneVerifiedAccount) {
           await credential.user!.sendEmailVerification();
           throw Exception(
             'E-postanızı doğrulayın. Gelen kutusunu kontrol edin.',
           );
         }
-        return _resolvePostLoginUserModel(
+        final resolvedUser = await _resolvePostLoginUserModel(
           credential.user!,
           preferredUserType: activeUserType,
         );
+        if (resolvedUser != null) {
+          unawaited(
+            AnalyticsService.instance.logLogin(
+              'email',
+              role: resolvedUser.userType,
+            ),
+          );
+        }
+        return resolvedUser;
       }
       return null;
     } on FirebaseAuthException catch (e) {

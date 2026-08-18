@@ -123,6 +123,8 @@ export async function createNotificationForUser(
     reminderGroupId?: string;
     reminderStep?: number;
     skipReminderSchedule?: boolean;
+    /** Restricts delivery to this subset of channels, on top of the user's own prefs/consent. */
+    channelAllowlist?: Array<'inApp' | 'email' | 'sms'>;
   },
 ): Promise<string | null> {
   console.log('NOTIFICATION_ENGINE_STARTED', { userId, eventKey });
@@ -145,9 +147,13 @@ export async function createNotificationForUser(
     raw: rawSettings ?? null,
   });
 
-  const inAppEnabled = resolveChannelEnabled(rawSettings, eventKey, 'inApp');
-  const emailEnabled = resolveChannelEnabled(rawSettings, eventKey, 'email');
-  const smsEnabled = resolveChannelEnabled(rawSettings, eventKey, 'sms');
+  const allowlist = options?.channelAllowlist;
+  const inAllowlist = (channel: 'inApp' | 'email' | 'sms') =>
+    !allowlist || allowlist.includes(channel);
+
+  const inAppEnabled = resolveChannelEnabled(rawSettings, eventKey, 'inApp') && inAllowlist('inApp');
+  const emailEnabled = resolveChannelEnabled(rawSettings, eventKey, 'email') && inAllowlist('email');
+  const smsEnabled = resolveChannelEnabled(rawSettings, eventKey, 'sms') && inAllowlist('sms');
 
   console.log('INAPP_ENABLED_RESOLVED', { userId, eventKey, enabled: inAppEnabled });
   console.log('EMAIL_ENABLED_RESOLVED', { userId, eventKey, enabled: emailEnabled });

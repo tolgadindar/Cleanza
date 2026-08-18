@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/auth/auth_session_service.dart';
 import '../../core/routing/app_routes_browser.dart' as browser;
 import '../../services/staff_management_service.dart';
 import '../../core/crm/crm_permission_guard.dart';
@@ -31,12 +30,14 @@ import 'crm_staff_management_screen.dart';
 import 'crm_academy_certifications_screen.dart';
 import 'crm_academy_management_screen.dart';
 import 'crm_provider_capability_review_screen.dart';
+import 'crm_internal_team_screen.dart';
 import 'crm_test_tools_screen.dart';
 import 'crm_legal_management_screen.dart';
 import 'crm_market_locations_screen.dart';
 import 'crm_disputes_workspace_screen.dart';
 import 'crm_expense_voucher_reviews_screen.dart';
 import 'crm_pricing_growth_screen.dart';
+import 'crm_broadcast_messaging_screen.dart';
 import 'crm_rehber_chat_screen.dart';
 import 'crm_pilot_readiness_screen.dart';
 import 'crm_quality_control_screen.dart';
@@ -45,6 +46,10 @@ import 'crm_supervisor_screen.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 import '../../widgets/assistant/cleanza_assistant_role.dart';
 import '../../widgets/assistant/cleanza_assistant_launcher.dart';
+import '../../widgets/branding/cleanza_home_logo.dart';
+import '../../widgets/shell/global_account_menu.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 const double _crmRailDestinationExtent = 72;
 const double _crmRailVerticalReserve = 24;
@@ -103,7 +108,8 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
         await StaffManagementService().ensureProtectedSuperAdmin();
-      } catch (_) {
+      } catch (e) {
+        debugPrint('[CrmShell] ensureProtectedSuperAdmin bootstrap failed: $e');
         /* server bootstrap is best-effort; nav uses protected owner UID */
       }
     });
@@ -172,6 +178,8 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
               CrmSection.supervisor,
             if (CrmPermissionGuard.canViewProviderMap(widget.staff))
               CrmSection.providerMap,
+            if (CrmPermissionGuard.canMessagingRead(widget.staff))
+              CrmSection.broadcastMessaging,
             if (CrmPermissionGuard.canViewPayments(widget.staff))
               CrmSection.payments,
             if (CrmPermissionGuard.canViewAccounting(widget.staff))
@@ -188,6 +196,8 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
               CrmSection.academyCertifications,
             if (CrmPermissionGuard.canReviewProviderCapabilities(widget.staff))
               CrmSection.providerCapabilityReview,
+            if (CrmPermissionGuard.canManageInternalTeam(widget.staff))
+              CrmSection.internalTeam,
             if (widget.staff.isProtectedSuperAdmin || widget.staff.isAdminRole)
               CrmSection.systemHealth,
             if (widget.staff.isProtectedSuperAdmin || widget.staff.isAdminRole)
@@ -271,6 +281,8 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
                 icon: const Icon(Icons.menu, color: AppTheme.textCream),
               ),
             ),
+          CleanzaHomeLogo(onTap: () => _go(CrmSection.dashboard)),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -301,10 +313,9 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
                   fullscreenDialog: true,
                   builder: (_) => Scaffold(
                     backgroundColor: AppTheme.backgroundOlive,
-                    appBar: AppBar(
-                      title: const Text('Global Arama'),
-                      backgroundColor: AppTheme.surfaceOlive,
-                      foregroundColor: AppTheme.textCream,
+                    appBar: const CleanzaWorkspaceAppBar(
+                      workspace: WorkspaceKind.admin,
+                      title: 'Global Arama',
                     ),
                     body: CrmGlobalSearchScreen(staff: widget.staff),
                   ),
@@ -314,12 +325,8 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
             icon: const Icon(Icons.search, color: AppTheme.textCream),
           ),
           crmRoleBadge(widget.staff.role),
-          IconButton(
-            tooltip: 'Çıkış',
-            onPressed: () =>
-                AuthSessionService.confirmSignOut(context: context, ref: ref),
-            icon: const Icon(Icons.logout, color: AppTheme.textCream),
-          ),
+          const GlobalAccountMenu(workspace: WorkspaceKind.admin),
+          const SizedBox(width: 4),
         ],
       ),
     );
@@ -415,6 +422,9 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     ),
     CrmSection.disputes => CrmDisputesWorkspaceScreen(staff: widget.staff),
     CrmSection.pricingGrowth => CrmPricingGrowthScreen(staff: widget.staff),
+    CrmSection.broadcastMessaging => CrmBroadcastMessagingScreen(
+      staff: widget.staff,
+    ),
     CrmSection.qualityControl => CrmQualityControlScreen(staff: widget.staff),
     CrmSection.scheduling => CrmScheduleScreen(staff: widget.staff),
     CrmSection.staffManagement => CrmStaffManagementScreen(staff: widget.staff),
@@ -445,6 +455,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     CrmSection.providerCapabilityReview => CrmProviderCapabilityReviewScreen(
       staff: widget.staff,
     ),
+    CrmSection.internalTeam => CrmInternalTeamScreen(staff: widget.staff),
     CrmSection.systemHealth => const CrmPlaceholderSection(
       title: 'Sistem Sağlığı',
       subtitle: 'Functions, callback, kuyruk ve hata göstergeleri',

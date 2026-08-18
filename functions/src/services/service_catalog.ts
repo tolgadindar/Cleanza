@@ -79,6 +79,10 @@ export type ServiceTypeConfig = {
    * non-empty, overrides requiredProviderDocuments/regulatedWorkIndicators
    * above (category branches into independently-gated sub-specialties). */
   regulatedSubcategories?: RegulatedSubcategory[];
+  /** See lib/core/services/service_catalog.dart's field doc — yumuşak
+   * eşleştirme sinyali (katı filtre değil), boşsa kategori ekipman farkı
+   * gözetmez. Mirrors the Dart catalog — keep both in sync. */
+  requiredEquipment?: string[];
   intakeFormSchemaId?: string;
   discoveryFormSchemaId?: string;
   workflowTemplateId: string;
@@ -147,6 +151,7 @@ const SERVICES: ServiceTypeConfig[] = [
     requiredProviderDocuments: ['su_tesisati_mesleki_belge'],
     regulatedWorkIndicators: ['komple_tesisat', 'banyo_tesisati', 'tesisat_yenileme'],
     intakeFormSchemaId: 'intake_su_tesisati', riskLevel: 'high',
+    requiredEquipment: ['Tesisat Kamerası (Tıkanıklık Tespit)', 'Tıkanıklık Açma Makinesi (Spiral/Hidrojet)'],
     aliases: ['tesisat', 'su kacagi', 'tikaniklik', 'sihhi tesisat'],
   }),
   svc({
@@ -199,6 +204,7 @@ const SERVICES: ServiceTypeConfig[] = [
     requiredProviderDocuments: ['yuksekte_calisma_egitimi_beyani'],
     regulatedWorkIndicators: ['dis_cephe', 'iskele', 'yukseklik'],
     intakeFormSchemaId: 'intake_boya', riskLevel: 'normal',
+    requiredEquipment: ['Boya Püskürtme Makinesi', 'İskele/Yüksekte Çalışma Ekipmanı'],
     aliases: ['boya', 'badana', 'duvar tamiri', 'alci', 'siva'],
   }),
   svc({
@@ -225,6 +231,7 @@ const SERVICES: ServiceTypeConfig[] = [
     requiredProviderDocuments: ['yuksekte_calisma_egitimi_beyani'],
     discoveryFormSchemaId: 'discovery_tadilat', intakeFormSchemaId: 'intake_tadilat',
     riskLevel: 'high',
+    requiredEquipment: ['İskele/Yüksekte Çalışma Ekipmanı', 'Membran Kaynak Makinesi'],
     aliases: ['cati', 'teras', 'izolasyon', 'su yalitimi', 'membran'],
   }),
   svc({
@@ -244,7 +251,7 @@ const SERVICES: ServiceTypeConfig[] = [
     requiresDiscoveryDefault: false, requiresDiagnosticDefault: false,
     allowedProviderRoles: NORMAL, requiredProviderDocuments: [],
     intakeFormSchemaId: 'intake_yikama', workflowTemplateId: 'fixed_price_direct',
-    riskLevel: 'normal', aliases: ['hali'],
+    riskLevel: 'normal', requiredEquipment: ['Profesyonel Halı Yıkama Makinesi'], aliases: ['hali'],
   }),
   svc({
     serviceId: 'koltuk_yikama', serviceName: 'Koltuk Yıkama', family: 'washing',
@@ -252,7 +259,7 @@ const SERVICES: ServiceTypeConfig[] = [
     requiresDiscoveryDefault: false, requiresDiagnosticDefault: false,
     allowedProviderRoles: NORMAL, requiredProviderDocuments: [],
     intakeFormSchemaId: 'intake_yikama', workflowTemplateId: 'fixed_price_direct',
-    riskLevel: 'normal', aliases: ['koltuk'],
+    riskLevel: 'normal', requiredEquipment: ['Profesyonel Koltuk Yıkama Makinesi'], aliases: ['koltuk'],
   }),
   svc({
     serviceId: 'yatak_yikama', serviceName: 'Yatak Yıkama', family: 'washing',
@@ -260,7 +267,7 @@ const SERVICES: ServiceTypeConfig[] = [
     requiresDiscoveryDefault: false, requiresDiagnosticDefault: false,
     allowedProviderRoles: NORMAL, requiredProviderDocuments: [],
     intakeFormSchemaId: 'intake_yikama', workflowTemplateId: 'fixed_price_direct',
-    riskLevel: 'normal', aliases: ['yatak', 'baza'],
+    riskLevel: 'normal', requiredEquipment: ['Yatak Yıkama/UV Dezenfeksiyon Cihazı'], aliases: ['yatak', 'baza'],
   }),
   svc({
     serviceId: 'perde_yikama', serviceName: 'Perde Yıkama', family: 'washing',
@@ -268,7 +275,7 @@ const SERVICES: ServiceTypeConfig[] = [
     requiresDiscoveryDefault: false, requiresDiagnosticDefault: false,
     allowedProviderRoles: NORMAL, requiredProviderDocuments: [],
     intakeFormSchemaId: 'intake_yikama', workflowTemplateId: 'fixed_price_direct',
-    riskLevel: 'normal', aliases: ['perde'],
+    riskLevel: 'normal', requiredEquipment: ['Perde Yıkama Ekipmanı'], aliases: ['perde'],
   }),
   svc({
     serviceId: 'pest_control', serviceName: 'İlaçlama / Haşere', family: 'pest_control',
@@ -283,6 +290,7 @@ const SERVICES: ServiceTypeConfig[] = [
     intakeFormSchemaId: 'intake_pest_control', workflowTemplateId: 'fixed_price_direct',
     riskLevel: 'high',
     safetyNotes: 'Yalnızca yetkili ilaçlama işletmeleri / uygulayıcılar teklif verebilir.',
+    requiredEquipment: ['İlaçlama Pompası/Sprey Ekipmanı'],
     aliases: [
       'ilaclama', 'hasere', 'hamam bocegi', 'karinca', 'fare', 'kemirgen',
       'tahta kurusu', 'pire', 'cockroach_and_ant', 'bedbug', 'rodent_control',
@@ -320,6 +328,7 @@ const SERVICES: ServiceTypeConfig[] = [
     ],
     intakeFormSchemaId: 'intake_klima', riskLevel: 'high',
     safetyNotes: 'Gaz/elektrik güvenliği ve yükseklik riskine dikkat.',
+    requiredEquipment: ['Vakum Pompası', 'Manifold Seti'],
     aliases: ['klima bakim', 'klima temizlik', 'klima ariza', 'klima montaj', 'hvac'],
   }),
   svc({
@@ -329,6 +338,7 @@ const SERVICES: ServiceTypeConfig[] = [
     allowedProviderRoles: NORMAL, requiredProviderDocuments: [],
     intakeFormSchemaId: 'intake_beyaz_esya', workflowTemplateId: 'diagnostic_then_repair',
     riskLevel: 'normal',
+    requiredEquipment: ['Taşıma El Arabası'],
     aliases: ['camasir makinesi', 'bulasik makinesi', 'buzdolabi', 'firin', 'ocak', 'davlumbaz'],
   }),
   svc({
@@ -348,6 +358,7 @@ const SERVICES: ServiceTypeConfig[] = [
     canRequireDiscovery: true,
     allowedProviderRoles: NORMAL, requiredProviderDocuments: [],
     intakeFormSchemaId: 'intake_peyzaj', riskLevel: 'normal',
+    requiredEquipment: ['Çim Biçme Makinesi', 'Budama Ekipmanı'],
     aliases: ['bahce', 'peyzaj duzenleme', 'cim', 'sulama', 'bahce duvari', 'dis alan', 'bahce temizlik'],
   }),
   svc({
@@ -356,7 +367,7 @@ const SERVICES: ServiceTypeConfig[] = [
     requiresDiscoveryDefault: false, requiresDiagnosticDefault: false,
     canRequireDiscovery: false, teamEligible: true,
     allowedProviderRoles: NORMAL, requiredProviderDocuments: [],
-    riskLevel: 'normal', aliases: ['kirim', 'sokum', 'yikim', 'demolition'],
+    riskLevel: 'normal', requiredEquipment: ['Kırıcı (Yıkım Ekipmanı)'], aliases: ['kirim', 'sokum', 'yikim', 'demolition'],
   }),
   svc({
     serviceId: 'alci_siva', serviceName: 'Alçı / Sıva', family: 'paint_surface',
@@ -364,7 +375,7 @@ const SERVICES: ServiceTypeConfig[] = [
     requiresDiscoveryDefault: false, requiresDiagnosticDefault: false,
     canRequireDiscovery: true,
     allowedProviderRoles: NORMAL, requiredProviderDocuments: [],
-    riskLevel: 'normal', aliases: ['alci', 'siva', 'alci siva'],
+    riskLevel: 'normal', requiredEquipment: ['Sıva Makinesi'], aliases: ['alci', 'siva', 'alci siva'],
   }),
   svc({
     serviceId: 'su_yalitimi', serviceName: 'Su Yalıtımı', family: 'renovation_project',
@@ -372,7 +383,8 @@ const SERVICES: ServiceTypeConfig[] = [
     requiresDiscoveryDefault: false, requiresDiagnosticDefault: false,
     canRequireDiscovery: true,
     allowedProviderRoles: NORMAL, requiredProviderDocuments: [],
-    riskLevel: 'normal', aliases: ['izolasyon', 'su izolasyonu', 'yalitim', 'waterproofing'],
+    riskLevel: 'normal', requiredEquipment: ['Membran Kaynak Makinesi', 'İskele/Yüksekte Çalışma Ekipmanı'],
+    aliases: ['izolasyon', 'su izolasyonu', 'yalitim', 'waterproofing'],
   }),
   svc({
     serviceId: 'marangoz_dolap', serviceName: 'Marangoz / Dolap', family: 'installation',
@@ -387,7 +399,7 @@ const SERVICES: ServiceTypeConfig[] = [
     requiresDiscoveryDefault: false, requiresDiagnosticDefault: false,
     canRequireDiscovery: true,
     allowedProviderRoles: NORMAL, requiredProviderDocuments: [],
-    riskLevel: 'normal', aliases: ['sap', 'zemin hazirlik', 'screed'],
+    riskLevel: 'normal', requiredEquipment: ['Şap Makinesi'], aliases: ['sap', 'zemin hazirlik', 'screed'],
   }),
   svc({
     serviceId: 'moloz_nakliye', serviceName: 'Moloz / Nakliye Destek', family: 'moving_debris',
@@ -396,6 +408,7 @@ const SERVICES: ServiceTypeConfig[] = [
     teamEligible: true,
     allowedProviderRoles: NORMAL, requiredProviderDocuments: [],
     intakeFormSchemaId: 'intake_moloz', riskLevel: 'normal',
+    requiredEquipment: ['Nakliye Aracı'],
     aliases: ['moloz', 'nakliye', 'esya tasima', 'atik', 'hafriyat'],
   }),
   svc({
@@ -405,6 +418,7 @@ const SERVICES: ServiceTypeConfig[] = [
     canRequireDiscovery: false,
     allowedProviderRoles: NORMAL_EMERGENCY, requiredProviderDocuments: [],
     intakeFormSchemaId: 'intake_cilingir', riskLevel: 'normal',
+    requiredEquipment: ['Kilit Açma/Değiştirme Takımı'],
     aliases: ['kilit', 'anahtar', 'anahtarci', 'kapi kilidi', 'kasa acma', 'kilit degisimi', 'kapida kaldim', 'celik kapi kilidi'],
   }),
   svc({
@@ -414,6 +428,7 @@ const SERVICES: ServiceTypeConfig[] = [
     canRequireDiscovery: false,
     allowedProviderRoles: NORMAL, requiredProviderDocuments: [],
     intakeFormSchemaId: 'intake_su_aritma', riskLevel: 'normal',
+    requiredEquipment: ['Su Arıtma Montaj Seti'],
     aliases: ['su aritma cihazi', 'su filtresi', 'filtre degisimi', 'reverse osmoz', 'ro cihazi'],
   }),
   svc({
@@ -423,6 +438,7 @@ const SERVICES: ServiceTypeConfig[] = [
     canRequireDiscovery: true, discoverySizeThreshold: 15,
     allowedProviderRoles: NORMAL, requiredProviderDocuments: [],
     intakeFormSchemaId: 'intake_demir_dograma', riskLevel: 'normal',
+    requiredEquipment: ['Kaynak Makinesi'],
     aliases: ['korkuluk', 'demir kapi', 'guvenlik kapisi', 'ferforje', 'demir pencere', 'demir parmaklik'],
   }),
   svc({

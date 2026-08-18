@@ -28,6 +28,7 @@ exports.DEFAULT_WARRANTY_POLICY = {
         'property_damage',
         'missing_item',
         'wrong_material',
+        'missing_equipment',
     ],
     excludedIssues: ['overcharge_question', 'provider_behavior'],
     highValueReviewThresholdMinor: 500000,

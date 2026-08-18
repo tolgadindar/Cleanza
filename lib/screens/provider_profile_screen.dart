@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,8 @@ import 'profile_screen.dart'; // Ortak sayfalar (Address, Privacy vs.)
 import 'notification_settings_screen.dart';
 import 'provider_reviews_screen.dart'; // Yorum Sayfası
 import 'tax_settings_screen.dart'; // YENİ: Vergi Ayarları Ekranı
+import 'provider_equipment_screen.dart';
+import 'provider_documents_screen.dart';
 import 'referral_invite_screen.dart';
 import 'provider_service_areas_screen.dart'; // Hizmet Alanlarım
 import 'provider_work_areas_screen.dart'; // Çalışma Bölgeleri
@@ -44,19 +48,10 @@ class ProviderProfileScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        backgroundColor: AppTheme.backgroundOlive,
-        elevation: 0,
-        centerTitle: false,
-        automaticallyImplyLeading: false,
-        title: const Text(
-          "Profilim",
-          style: TextStyle(
-            color: kNavyBlue,
-            fontWeight: FontWeight.bold,
-            fontSize: 24,
-          ),
-        ),
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: 'Profilim',
+        showBack: false,
         actions: [
           IconButton(
             onPressed: () => Navigator.push(
@@ -465,6 +460,22 @@ class ProviderProfileScreen extends ConsumerWidget {
               subtitle: "IBAN, Vergi Levhası",
               color: AppTheme.textCream,
               destination: const TaxSettingsScreen(), // Yeni sayfaya gider
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.build_outlined,
+              title: "Ekipmanlarım",
+              subtitle: "Sahip olduğunuz ekipmanı işaretleyin",
+              color: AppTheme.textCream,
+              destination: const ProviderEquipmentScreen(),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.badge_outlined,
+              title: "Belgelerim",
+              subtitle: "Teklif ve Rozetli Usta için belgelerinizi yükleyin",
+              color: AppTheme.textCream,
+              destination: const ProviderDocumentsScreen(),
             ),
             _buildMenuItem(
               context,

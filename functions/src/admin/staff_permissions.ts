@@ -92,6 +92,9 @@ export const PERMISSION_SCOPES = [
   'campaigns.approve',
   'referrals.read',
   'growth.analytics.read',
+  'messaging.read',
+  'messaging.manage',
+  'messaging.send',
   'ai.customer_assistant.use',
   'ai.provider_assistant.use',
   'ai.copilot.use',
@@ -210,6 +213,9 @@ const ROLE_DEFAULTS: Record<RoleTemplate, PermissionScope[]> = {
     'campaigns.approve',
     'referrals.read',
     'growth.analytics.read',
+    'messaging.read',
+    'messaging.manage',
+    'messaging.send',
     'ai.copilot.use',
     'ai.moderation.review',
     'ai.risk.review',
@@ -469,6 +475,8 @@ export function staffHasPermission(ctx: StaffContext, permission: PermissionScop
   if (permission.startsWith('pricing.') && ctx.permissions['pricing.manage'] === true) return true;
   if (['campaigns.read', 'campaigns.approve', 'referrals.read', 'growth.analytics.read'].includes(permission)
     && ctx.permissions['campaigns.manage'] === true) return true;
+  if (permission === 'messaging.read'
+    && (ctx.permissions['messaging.manage'] === true || ctx.permissions['messaging.send'] === true)) return true;
   if (permission.startsWith('ai.') && ctx.permissions['ai.prompts.manage'] === true) return true;
   if (permission.startsWith('pilot_') && ctx.permissions['pilot_launch.approve'] === true) return true;
   if (permission === 'pilot_monitoring.read' && ctx.permissions['pilot_readiness.read'] === true) return true;

@@ -61,6 +61,7 @@ export type IssueType =
   | 'property_damage'
   | 'missing_item'
   | 'wrong_material'
+  | 'missing_equipment'
   | 'overcharge_question'
   | 'provider_behavior'
   | 'safety_incident'
@@ -113,6 +114,7 @@ export const DEFAULT_WARRANTY_POLICY: WarrantyPolicy = {
     'property_damage',
     'missing_item',
     'wrong_material',
+    'missing_equipment',
   ],
   excludedIssues: ['overcharge_question', 'provider_behavior'],
   highValueReviewThresholdMinor: 500_000,

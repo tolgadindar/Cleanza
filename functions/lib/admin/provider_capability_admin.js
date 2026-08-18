@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.listProviderCapabilityRequests = exports.setRegulatedWorkGateMode = exports.setProviderCapabilityStatus = void 0;
+exports.setVerificationDocumentStatus = exports.setProviderAccountStatus = exports.listProviderCapabilityRequests = exports.setRegulatedWorkGateMode = exports.setProviderCapabilityStatus = void 0;
 /**
  * Admin review for provider regulated-work capabilities (usta belge sistemi,
  * operatör onayı 2026-08-03). Companion to
@@ -53,6 +53,19 @@ exports.setProviderCapabilityStatus = (0, https_1.onCall)({ region: 'us-central1
         reviewNotes: notes || null,
         reviewedBy: ctx.uid,
         reviewedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    // Publicly-safe summary denormalized onto the already-public users/{uid}
+    // doc — only the category label, never document files/numbers — so the
+    // customer-facing provider profile can show "onaylı belge" without
+    // opening the staff/provider-only providerCapabilities collection to
+    // wider read access (see firestore.rules match /providerCapabilities/).
+    await db()
+        .collection('users')
+        .doc(providerId)
+        .set({
+        approvedCapabilityCategories: status === 'approved'
+            ? FieldValue.arrayUnion(categoryId)
+            : FieldValue.arrayRemove(categoryId),
     }, { merge: true });
     await (0, staff_permissions_1.writeStaffAudit)({
         eventType: 'provider_capability_status_changed',
@@ -132,4 +145,122 @@ exports.listProviderCapabilityRequests = (0, https_1.onCall)({ region: 'us-centr
     const gateModeSnap = await db().collection('system_settings').doc('regulatedWorkGate').get();
     const gateMode = gateModeSnap.data()?.mode === 'strict' ? 'strict' : 'grandfather';
     return { ok: true, items, gateMode };
+});
+const VALID_ACCOUNT_STATUSES = new Set(['approved', 'rejected']);
+/**
+ * The actual account-level provider approval gate — separate from both
+ * category-specific providerCapabilities (above) and general verification
+ * documents (below). This is what flips users/{uid}.providerStatus from
+ * 'pending_review' to 'approved', the field
+ * marketplace/provider_offer_eligibility.ts checks before a provider can
+ * submit any offer. Until this callable existed, no CRM action could ever
+ * take a provider out of pending_review (usta belge sistemi genişletmesi,
+ * 2026-08-17 — operatör talebi).
+ */
+exports.setProviderAccountStatus = (0, https_1.onCall)({ region: 'us-central1' }, async (request) => {
+    const ctx = await (0, staff_permissions_1.loadStaffContext)(request);
+    (0, staff_permissions_1.assertStaffPermission)(ctx, 'providers.approve');
+    const providerId = String(request.data?.providerId ?? '').trim();
+    const status = String(request.data?.status ?? '').trim();
+    const reason = String(request.data?.reason ?? '').trim();
+    if (!providerId)
+        throw new https_1.HttpsError('invalid-argument', 'providerId gerekli.');
+    if (!VALID_ACCOUNT_STATUSES.has(status)) {
+        throw new https_1.HttpsError('invalid-argument', "status 'approved' veya 'rejected' olmalı.");
+    }
+    if (status === 'rejected' && !reason) {
+        throw new https_1.HttpsError('invalid-argument', 'Ret için neden gerekli.');
+    }
+    const ref = db().collection('users').doc(providerId);
+    const snap = await ref.get();
+    if (!snap.exists || snap.data()?.isProvider !== true) {
+        throw new https_1.HttpsError('not-found', 'Usta hesabı bulunamadı.');
+    }
+    const FieldValue = (0, admin_sdk_1.adminFieldValue)();
+    const common = {
+        reviewedBy: ctx.uid,
+        reviewedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+    };
+    const payload = status === 'approved'
+        ? {
+            ...common,
+            providerStatus: 'approved',
+            isProviderApproved: true,
+            approvedAt: FieldValue.serverTimestamp(),
+            approvedByUid: ctx.uid,
+            approvedByEmail: ctx.email,
+            canBid: true,
+            canSubmitOffers: true,
+            canReceiveJobs: true,
+            canReceiveScheduledJobs: true,
+            canDoDiscovery: true,
+            canReceiveEmergencyJobs: true,
+        }
+        : {
+            ...common,
+            providerStatus: 'rejected',
+            isProviderApproved: false,
+            rejectedAt: FieldValue.serverTimestamp(),
+            rejectedByUid: ctx.uid,
+            rejectedByEmail: ctx.email,
+            rejectionReason: reason,
+        };
+    await ref.set(payload, { merge: true });
+    await (0, staff_permissions_1.writeStaffAudit)({
+        eventType: 'provider_account_status_changed',
+        actorUid: ctx.uid,
+        providerId,
+        status,
+        reason: reason || null,
+        isTestData: snap.data()?.isTestData === true,
+    });
+    return { ok: true };
+});
+const VALID_DOCUMENT_STATUSES = new Set(['approved', 'rejected']);
+/**
+ * Approves/rejects one general verification document (identity, address,
+ * criminal record, company info) uploaded via the provider's "Belgelerim"
+ * screen (users/{uid}.verificationDocuments.{docType}) — separate from the
+ * category-specific providerCapabilities collection above.
+ */
+exports.setVerificationDocumentStatus = (0, https_1.onCall)({ region: 'us-central1' }, async (request) => {
+    const ctx = await (0, staff_permissions_1.loadStaffContext)(request);
+    (0, staff_permissions_1.assertStaffPermission)(ctx, 'providers.approve');
+    const providerId = String(request.data?.providerId ?? '').trim();
+    const docType = String(request.data?.docType ?? '').trim();
+    const status = String(request.data?.status ?? '').trim();
+    if (!providerId)
+        throw new https_1.HttpsError('invalid-argument', 'providerId gerekli.');
+    if (!docType)
+        throw new https_1.HttpsError('invalid-argument', 'docType gerekli.');
+    if (!VALID_DOCUMENT_STATUSES.has(status)) {
+        throw new https_1.HttpsError('invalid-argument', "status 'approved' veya 'rejected' olmalı.");
+    }
+    const ref = db().collection('users').doc(providerId);
+    const snap = await ref.get();
+    const existing = snap.data()?.verificationDocuments;
+    if (!snap.exists || !existing || typeof existing !== 'object' || !(docType in existing)) {
+        throw new https_1.HttpsError('not-found', 'Usta bu belgeyi henüz yüklememiş.');
+    }
+    const FieldValue = (0, admin_sdk_1.adminFieldValue)();
+    await ref.set({
+        verificationDocuments: {
+            [docType]: {
+                status,
+                reviewedBy: ctx.uid,
+                reviewedAt: FieldValue.serverTimestamp(),
+            },
+        },
+        updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    await (0, staff_permissions_1.writeStaffAudit)({
+        eventType: 'verification_document_status_changed',
+        actorUid: ctx.uid,
+        providerId,
+        docType,
+        status,
+        isTestData: snap.data()?.isTestData === true,
+    });
+    return { ok: true };
 });

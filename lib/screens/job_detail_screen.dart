@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../widgets/payment/payment_success_dialog.dart';
 import '../features/auth/controller/firestore_provider.dart';
@@ -30,6 +32,7 @@ import '../widgets/customer/customer_appointment_card.dart';
 import '../widgets/customer/customer_job_review_section.dart';
 import '../widgets/customer/customer_job_status_panel.dart';
 import '../widgets/customer/customer_job_timeline.dart';
+import '../widgets/customer/customer_team_project_section.dart';
 import '../widgets/customer/incoming_provider_offer_card.dart';
 import '../widgets/customer/provider_star_rating.dart';
 import '../services/payment_service.dart';
@@ -70,7 +73,10 @@ class JobDetailScreen extends ConsumerWidget {
         data: (job) {
           if (job == null) {
             return Scaffold(
-              appBar: AppBar(title: const Text("İş Bulunamadı")),
+              appBar: const CleanzaWorkspaceAppBar(
+                workspace: WorkspaceKind.customer,
+                title: 'İş Bulunamadı',
+              ),
               body: Center(child: Text('İş bulunamadı')),
             );
           }
@@ -79,7 +85,10 @@ class JobDetailScreen extends ConsumerWidget {
         loading: () =>
             const Scaffold(body: Center(child: CircularProgressIndicator())),
         error: (err, stack) => Scaffold(
-          appBar: AppBar(title: const Text("Hata")),
+          appBar: const CleanzaWorkspaceAppBar(
+            workspace: WorkspaceKind.customer,
+            title: 'Hata',
+          ),
           body: Center(child: Text(SafeUserError.messageFor(err))),
         ),
       );
@@ -105,11 +114,9 @@ class JobDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('İş Detayı'),
-        backgroundColor: AppTheme.backgroundOlive,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textCream),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'İş Detayı',
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
@@ -189,11 +196,17 @@ class JobDetailScreen extends ConsumerWidget {
             CustomerAppointmentCard(
               appointment: {
                 'appointmentDate': job.scheduledDate?.toIso8601String(),
-                'providerAssigned': job.acceptedProviderId != null && job.acceptedProviderId!.isNotEmpty,
-                'providerStatusLabel': job.acceptedProviderId != null && job.acceptedProviderId!.isNotEmpty
+                'providerAssigned':
+                    job.acceptedProviderId != null &&
+                    job.acceptedProviderId!.isNotEmpty,
+                'providerStatusLabel':
+                    job.acceptedProviderId != null &&
+                        job.acceptedProviderId!.isNotEmpty
                     ? 'Usta atandı'
                     : 'Atama süreci devam ediyor',
-                'canReschedule': job.status != JobStatus.completed && job.status != JobStatus.cancelled,
+                'canReschedule':
+                    job.status != JobStatus.completed &&
+                    job.status != JobStatus.cancelled,
               },
             ),
 
@@ -253,6 +266,14 @@ class JobDetailScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
+              ),
+            ],
+
+            if ((job.selectedTeamProjectId ?? '').trim().isNotEmpty) ...[
+              SizedBox(height: 20.h),
+              CustomerTeamProjectSection(
+                parentJobId: job.id,
+                teamProjectId: job.selectedTeamProjectId,
               ),
             ],
 
@@ -367,14 +388,9 @@ class JobDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text(
-          "Sipariş Detayı",
-          style: TextStyle(color: AppTheme.textCream),
-        ),
-        backgroundColor: AppTheme.backgroundOlive,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textCream),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Sipariş Detayı',
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(20.w),
@@ -1001,11 +1017,9 @@ class PaymentCheckoutScreen extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final jobAsync = ref.watch(jobByIdProvider(jobId));
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("Ödeme"),
-        backgroundColor: colorScheme.background,
-        foregroundColor: colorScheme.onBackground,
-        elevation: 0,
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Ödeme',
       ),
       body: Padding(
         padding: EdgeInsets.all(24.w),
@@ -1168,7 +1182,19 @@ class _CustomerOffersSectionState
           data: (offers) {
             final visibleOffers = offers
                 .where((o) => !DiscoveryFlowService.isDiscoveryOffer(o))
-                .toList();
+                .toList()
+              // Yumuşak ekipman eşleştirme sinyali: ekipmanlı ustaların
+              // teklifleri önce gösterilir (katı filtre değil — ekipmansız
+              // ustalar da listede kalır), aynı grup içinde en eski teklif
+              // önce gelir.
+              ..sort((a, b) {
+                final aEquipped = a['providerEquipped'] == true;
+                final bEquipped = b['providerEquipped'] == true;
+                if (aEquipped != bEquipped) {
+                  return aEquipped ? -1 : 1;
+                }
+                return 0;
+              });
             return _buildOffersList(context, visibleOffers, false);
           },
           loading: () => const Center(
@@ -1233,12 +1259,14 @@ class _CustomerOffersSectionState
         final customerPricing = CustomerOfferPricing.fromOfferMap(offer);
         final note = offer['note'] as String?;
         final status = offer['status'] as String? ?? 'pending';
+        final isEquipped = offer['providerEquipped'] == true;
 
         return IncomingProviderOfferCard(
           providerId: providerId,
           customerTotal: customerPricing.customerTotal,
           note: note,
           status: status,
+          isEquipped: isEquipped,
           onAccept: () async {
             final currentUserId = widget.currentUserId;
             if (currentUserId == null ||
@@ -1263,6 +1291,7 @@ class _CustomerOffersSectionState
                   'offerId': offerId,
                   'providerId': providerId,
                 },
+                testRunId: widget.job.testRunId,
                 placeholderData: {
                   'customer.fullName':
                       ref.read(currentUserModelProvider).value?.legalFullName ??
@@ -1392,7 +1421,8 @@ class _DiscoveryFixedPaymentSectionState
       widget.job.discoveryTier ?? 'standard',
     );
     final tierLabel = pricing?.label ?? fallbackPricing.label;
-    final customerTotal = pricing?.customerTotal ?? fallbackPricing.customerTotal;
+    final customerTotal =
+        pricing?.customerTotal ?? fallbackPricing.customerTotal;
 
     return Container(
       width: double.infinity,
@@ -1564,6 +1594,7 @@ class _DiscoveryFixedPaymentSectionState
           'paymentId': widget.job.id,
           'discoveryRequestId': widget.job.id,
         },
+        testRunId: widget.job.testRunId,
         placeholderData: {
           'customer.fullName':
               ref.read(currentUserModelProvider).value?.legalFullName ??
@@ -1700,6 +1731,7 @@ class _MockPaymentSectionState extends ConsumerState<_MockPaymentSection> {
                                 if (isDiscoveryPay)
                                   'discoveryRequestId': widget.job.id,
                               },
+                              testRunId: widget.job.testRunId,
                               placeholderData: {
                                 'customer.fullName':
                                     ref
@@ -1958,7 +1990,9 @@ class _CrmAdminOfferRow extends ConsumerWidget {
     // customerTotal is intentionally not stored on the shared/public offer
     // doc (other bidding providers must not see it — spec §6.3); recompute
     // it here the same way the customer's own screen does.
-    final customerTotal = CustomerOfferPricing.fromOfferMap(offer).customerTotal;
+    final customerTotal = CustomerOfferPricing.fromOfferMap(
+      offer,
+    ).customerTotal;
     final status = offer['status'] as String? ?? 'pending';
     final createdAt = _parseOfferDate(offer['createdAt']);
     final updatedAt = _parseOfferDate(offer['updatedAt']);

@@ -13,6 +13,7 @@ enum CrmSection {
   followUps,
   disputes,
   pricingGrowth,
+  broadcastMessaging,
   qualityControl,
   scheduling,
   marketLocations,
@@ -29,6 +30,7 @@ enum CrmSection {
   academyManagement,
   academyCertifications,
   providerCapabilityReview,
+  internalTeam,
   systemHealth,
   testTools,
 }
@@ -47,6 +49,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.followUps => 'Takipler',
     CrmSection.disputes => 'Uyuşmazlıklar',
     CrmSection.pricingGrowth => 'Fiyatlandırma ve Büyüme',
+    CrmSection.broadcastMessaging => 'Toplu Mesaj',
     CrmSection.qualityControl => 'Kalite Kontrol',
     CrmSection.scheduling => 'Takvim ve Kapasite',
     CrmSection.marketLocations => 'Lokasyon Yönetimi',
@@ -63,6 +66,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.academyManagement => 'Akademi Yönetimi',
     CrmSection.academyCertifications => 'Usta Sertifikaları',
     CrmSection.providerCapabilityReview => 'Usta Belge Onayı',
+    CrmSection.internalTeam => 'Cleanza Ekibi',
     CrmSection.systemHealth => 'Sistem Sağlığı',
     CrmSection.testTools => 'Test Araçları',
   };
@@ -80,6 +84,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.followUps => Icons.schedule_outlined,
     CrmSection.disputes => Icons.gavel_outlined,
     CrmSection.pricingGrowth => Icons.trending_up_outlined,
+    CrmSection.broadcastMessaging => Icons.campaign_outlined,
     CrmSection.qualityControl => Icons.verified_outlined,
     CrmSection.scheduling => Icons.calendar_month_outlined,
     CrmSection.marketLocations => Icons.location_city_outlined,
@@ -96,6 +101,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.academyManagement => Icons.school_outlined,
     CrmSection.academyCertifications => Icons.workspace_premium_outlined,
     CrmSection.providerCapabilityReview => Icons.verified_user_outlined,
+    CrmSection.internalTeam => Icons.shield_outlined,
     CrmSection.systemHealth => Icons.monitor_heart_outlined,
     CrmSection.testTools => Icons.build_outlined,
   };

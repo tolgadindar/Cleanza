@@ -115,9 +115,11 @@ async function createNotificationForUser(userId, eventKey, payload, options) {
         hasSettings: rawSettings != null,
         raw: rawSettings ?? null,
     });
-    const inAppEnabled = (0, notification_settings_defaults_1.resolveChannelEnabled)(rawSettings, eventKey, 'inApp');
-    const emailEnabled = (0, notification_settings_defaults_1.resolveChannelEnabled)(rawSettings, eventKey, 'email');
-    const smsEnabled = (0, notification_settings_defaults_1.resolveChannelEnabled)(rawSettings, eventKey, 'sms');
+    const allowlist = options?.channelAllowlist;
+    const inAllowlist = (channel) => !allowlist || allowlist.includes(channel);
+    const inAppEnabled = (0, notification_settings_defaults_1.resolveChannelEnabled)(rawSettings, eventKey, 'inApp') && inAllowlist('inApp');
+    const emailEnabled = (0, notification_settings_defaults_1.resolveChannelEnabled)(rawSettings, eventKey, 'email') && inAllowlist('email');
+    const smsEnabled = (0, notification_settings_defaults_1.resolveChannelEnabled)(rawSettings, eventKey, 'sms') && inAllowlist('sms');
     console.log('INAPP_ENABLED_RESOLVED', { userId, eventKey, enabled: inAppEnabled });
     console.log('EMAIL_ENABLED_RESOLVED', { userId, eventKey, enabled: emailEnabled });
     console.log('SMS_ENABLED_RESOLVED', { userId, eventKey, enabled: smsEnabled });

@@ -134,7 +134,12 @@ import {
   rejectContractChangeOrder,
   markJobCancellationMockState,
   adminForceCompleteJob,
+  resendJobOtp,
 } from './marketplace/phase10_closure';
+import {
+  createBroadcastCampaign,
+  sendBroadcastCampaign,
+} from './notifications/broadcast_campaign';
 import {
   seedLegalTestTemplates,
   generateLegalDocumentInstance,
@@ -187,6 +192,7 @@ import {
   createTeamProjectEvidence,
   leaderReviewTeamAssignment,
   customerApproveTeamMilestone,
+  resendTeamMilestoneOtp,
   createTeamProjectIssue,
   finalizeTeamProject,
   submitTeamProjectRating,
@@ -225,7 +231,10 @@ import {
   setProviderCapabilityStatus,
   listProviderCapabilityRequests,
   setRegulatedWorkGateMode,
+  setProviderAccountStatus,
+  setVerificationDocumentStatus,
 } from './admin/provider_capability_admin';
+import { dispatchJobToInternalTeam, setInternalTeamMembership } from './admin/internal_team_dispatch';
 import {
   acknowledgeRegulatedReport,
   submitMaintenanceVisitReport,
@@ -608,6 +617,9 @@ export {
   markMockPaymentReceived,
   completeMockJobPayment,
   confirmJobOtp,
+  resendJobOtp,
+  createBroadcastCampaign,
+  sendBroadcastCampaign,
   advanceProviderWorkflow,
   recordJobEvidenceStage,
   approveJobQualityReview,
@@ -648,6 +660,7 @@ export {
   createTeamProjectEvidence,
   leaderReviewTeamAssignment,
   customerApproveTeamMilestone,
+  resendTeamMilestoneOtp,
   createTeamProjectIssue,
   finalizeTeamProject,
   submitTeamProjectRating,
@@ -693,6 +706,10 @@ export {
   setProviderCapabilityStatus,
   listProviderCapabilityRequests,
   setRegulatedWorkGateMode,
+  setProviderAccountStatus,
+  setVerificationDocumentStatus,
+  dispatchJobToInternalTeam,
+  setInternalTeamMembership,
   submitJobReview,
   submitPestApplicationReport,
   submitMaintenanceVisitReport,
@@ -887,83 +904,10 @@ async function sendPushNotification(
   }
 }
 
-export const sendNotificationToUser = onCall(async (request) => {
-  const { userId, title, body, data } = request.data;
-
-  if (!userId || !title || !body) {
-    throw new Error('Missing required fields: userId, title, body');
-  }
-
-  const token = await getUserFcmToken(userId);
-  if (!token) {
-    return { success: false, error: 'User has no FCM token' };
-  }
-
-  const success = await sendPushNotification(token, title, body, data);
-
-  await db.collection('notification_logs').add({
-    userId,
-    title,
-    body,
-    data,
-    success,
-    createdAt: admin.firestore.Timestamp.now(),
-  });
-
-  return { success };
-});
-
-export const sendNotificationToSegment = onCall(async (request) => {
-  const { title, body, segment, deeplink } = request.data;
-
-  if (!title || !body) {
-    throw new Error('Missing required fields: title, body');
-  }
-
-  let query: FirebaseFirestore.Query = db.collection('users').where('status', '==', 'active');
-  const role = segment?.role || 'all';
-  if (role !== 'all') {
-    query = query.where('userType', '==', role);
-  }
-  if (segment?.city) {
-    query = query.where('city', '==', segment.city);
-  }
-
-  const snap = await query.limit(500).get();
-
-  if (snap.empty) {
-    return { success: true, count: 0, message: 'No users found in segment' };
-  }
-
-  const tokens: string[] = [];
-  snap.docs.forEach(doc => {
-    const d = doc.data();
-    if (d.fcmToken) tokens.push(d.fcmToken);
-  });
-
-  if (tokens.length === 0) {
-    return { success: true, count: 0, message: 'Users found but no tokens available' };
-  }
-
-  const promises = tokens.map(token =>
-    sendPushNotification(token, title, body, { type: 'marketing', deeplink: deeplink || '' })
-  );
-
-  const results = await Promise.all(promises);
-  const successCount = results.filter(r => r === true).length;
-
-  await db.collection('admin_action_logs').add({
-    action: 'send_notification_segment',
-    segment,
-    title,
-    successCount,
-    totalTarget: tokens.length,
-    createdAt: admin.firestore.Timestamp.now(),
-    actor: request.auth?.uid || 'admin_api'
-  });
-
-  return { success: true, count: successCount, total: tokens.length };
-});
+// sendNotificationToUser / sendNotificationToSegment removed: unauthenticated
+// (no auth/App Check/permission check), queried the wrong field
+// (`status` instead of `accountStatus`), and had zero client callers.
+// Replaced by the permission-gated broadcast_campaign.ts callables.
 
 
 export const onJobCreated = onDocumentCreated(

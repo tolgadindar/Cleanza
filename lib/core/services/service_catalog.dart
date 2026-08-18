@@ -243,6 +243,7 @@ class ServiceTypeConfig {
     this.requiredProviderDocuments = const [],
     this.regulatedWorkIndicators = const [],
     this.regulatedSubcategories = const [],
+    this.requiredEquipment = const [],
     this.requiredTrainingModules = const [],
     this.intakeFormSchemaId,
     this.discoveryFormSchemaId,
@@ -310,6 +311,15 @@ class ServiceTypeConfig {
   /// belge/anahtar-kelime setini taşır (usta belge sistemi, operatör
   /// onayı 2026-08-03).
   final List<RegulatedSubcategory> regulatedSubcategories;
+
+  /// Bu kategoride ekipman farkının gerçek bir sorun olduğu durumlar için
+  /// gerekli ekipman listesi (yumuşak eşleştirme sinyali — katı filtre
+  /// değil). Boşsa bu kategori ekipman farkı gözetmez. Usta profilinde
+  /// checkbox olarak gösterilir (`user.equipmentCapabilities`), teklif
+  /// gönderildiğinde `submit_provider_offer.ts` bununla karşılaştırıp
+  /// `offer.providerEquipped` olarak denormalize eder — müşteri tarafında
+  /// sıralama artışı + "Ekipmanlı" rozeti için kullanılır.
+  final List<String> requiredEquipment;
   final List<String> requiredTrainingModules;
   final String? intakeFormSchemaId;
   final String? discoveryFormSchemaId;
@@ -356,6 +366,7 @@ class ServiceTypeConfig {
     'supportsRecurring': supportsRecurring,
     'allowedProviderRoles': allowedProviderRoles,
     'requiredProviderDocuments': requiredProviderDocuments,
+    'requiredEquipment': requiredEquipment,
     'requiredTrainingModules': requiredTrainingModules,
     'intakeFormSchemaId': intakeFormSchemaId,
     'discoveryFormSchemaId': discoveryFormSchemaId,
@@ -467,6 +478,10 @@ class ServiceCatalog {
         'nem',
       ],
       allowedProviderRoles: _normalEmergency,
+      requiredEquipment: [
+        'Tesisat Kamerası (Tıkanıklık Tespit)',
+        'Tıkanıklık Açma Makinesi (Spiral/Hidrojet)',
+      ],
       intakeFormSchemaId: 'intake_su_tesisati',
       riskLevel: 'high',
       // Usta belge sistemi (operatör onayı 2026-08-03): basit tıkanıklık/
@@ -576,6 +591,10 @@ class ServiceCatalog {
       teamEligible: true,
       supportsTeamJob: true,
       allowedProviderRoles: _normal,
+      requiredEquipment: [
+        'Boya Püskürtme Makinesi',
+        'İskele/Yüksekte Çalışma Ekipmanı',
+      ],
       intakeFormSchemaId: 'intake_boya',
       // Usta belge sistemi (operatör onayı 2026-08-03): iç mekân boya
       // mesleki belge istemez; dış cephe / yüksek alan işleri yüksekte
@@ -648,6 +667,7 @@ class ServiceCatalog {
       supportsOfferBasedPricing: false,
       requiresLiveProof: true,
       allowedProviderRoles: _normal,
+      requiredEquipment: ['Profesyonel Halı Yıkama Makinesi'],
       intakeFormSchemaId: 'intake_yikama',
       workflowTemplateId: 'fixed_price_direct',
       aliases: ['hali'],
@@ -662,6 +682,7 @@ class ServiceCatalog {
       supportsOfferBasedPricing: false,
       requiresLiveProof: true,
       allowedProviderRoles: _normal,
+      requiredEquipment: ['Profesyonel Koltuk Yıkama Makinesi'],
       intakeFormSchemaId: 'intake_yikama',
       workflowTemplateId: 'fixed_price_direct',
       aliases: ['koltuk'],
@@ -676,6 +697,7 @@ class ServiceCatalog {
       supportsOfferBasedPricing: false,
       requiresLiveProof: true,
       allowedProviderRoles: _normal,
+      requiredEquipment: ['Yatak Yıkama/UV Dezenfeksiyon Cihazı'],
       intakeFormSchemaId: 'intake_yikama',
       workflowTemplateId: 'fixed_price_direct',
       aliases: ['yatak', 'baza'],
@@ -690,6 +712,7 @@ class ServiceCatalog {
       supportsOfferBasedPricing: false,
       requiresLiveProof: true,
       allowedProviderRoles: _normal,
+      requiredEquipment: ['Perde Yıkama Ekipmanı'],
       intakeFormSchemaId: 'intake_yikama',
       workflowTemplateId: 'fixed_price_direct',
       aliases: ['perde'],
@@ -712,6 +735,7 @@ class ServiceCatalog {
         'ilaclama_yetki_belgesi',
         'biyosidal_uygulama_belgesi',
       ],
+      requiredEquipment: ['İlaçlama Pompası/Sprey Ekipmanı'],
       intakeFormSchemaId: 'intake_pest_control',
       discoveryFormSchemaId: 'discovery_pest',
       workflowTemplateId: 'fixed_price_direct',
@@ -789,6 +813,7 @@ class ServiceCatalog {
       pricingModel: PricingModel.fixedPrice,
       supportsFixedPrice: true,
       allowedProviderRoles: _normal,
+      requiredEquipment: ['Vakum Pompası', 'Manifold Seti'],
       intakeFormSchemaId: 'intake_klima',
       riskLevel: 'high',
       safetyNotes: 'Gaz/elektrik güvenliği ve yükseklik riskine dikkat.',
@@ -834,6 +859,7 @@ class ServiceCatalog {
       pricingModel: PricingModel.diagnosticFeeThenOffer,
       requiresDiagnosticDefault: true,
       allowedProviderRoles: _normal,
+      requiredEquipment: ['Taşıma El Arabası'],
       intakeFormSchemaId: 'intake_beyaz_esya',
       workflowTemplateId: 'diagnostic_then_repair',
       aliases: [
@@ -882,6 +908,7 @@ class ServiceCatalog {
       pricingModel: PricingModel.providerOffer,
       canRequireDiscovery: true,
       allowedProviderRoles: _normal,
+      requiredEquipment: ['Çim Biçme Makinesi', 'Budama Ekipmanı'],
       intakeFormSchemaId: 'intake_peyzaj',
       // Usta belge sistemi (operatör onayı 2026-08-03): normal kategori —
       // özel mesleki belge istemez, temel doğrulama (kimlik, referans vb.)
@@ -909,6 +936,7 @@ class ServiceCatalog {
       teamEligible: true,
       supportsTeamJob: true,
       allowedProviderRoles: _normal,
+      requiredEquipment: ['Kırıcı (Yıkım Ekipmanı)'],
       aliases: [
         'kirim',
         'sokum',
@@ -927,6 +955,7 @@ class ServiceCatalog {
       supportsTeamJob: true,
       teamEligible: true,
       allowedProviderRoles: _normal,
+      requiredEquipment: ['Nakliye Aracı'],
       intakeFormSchemaId: 'intake_moloz',
       aliases: [
         'moloz',
@@ -948,6 +977,7 @@ class ServiceCatalog {
       pricingModel: PricingModel.providerOffer,
       canRequireDiscovery: true,
       allowedProviderRoles: _normal,
+      requiredEquipment: ['Sıva Makinesi'],
       aliases: ['alci', 'siva', 'alci siva'],
     ),
     ServiceTypeConfig(
@@ -958,6 +988,10 @@ class ServiceCatalog {
       pricingModel: PricingModel.providerOffer,
       canRequireDiscovery: true,
       allowedProviderRoles: _normal,
+      requiredEquipment: [
+        'Membran Kaynak Makinesi',
+        'İskele/Yüksekte Çalışma Ekipmanı',
+      ],
       aliases: ['izolasyon', 'su izolasyonu', 'yalitim', 'waterproofing'],
     ),
     ServiceTypeConfig(
@@ -978,6 +1012,7 @@ class ServiceCatalog {
       pricingModel: PricingModel.providerOffer,
       canRequireDiscovery: true,
       allowedProviderRoles: _normal,
+      requiredEquipment: ['Şap Makinesi'],
       aliases: ['sap', 'zemin hazirlik', 'screed'],
     ),
 
@@ -1007,6 +1042,10 @@ class ServiceCatalog {
       // kapsamda olduğundan burada koşul yerine kategori geneline
       // uygulanır (regulatedWorkIndicators boş bırakılır).
       requiredProviderDocuments: ['yuksekte_calisma_egitimi_beyani'],
+      requiredEquipment: [
+        'İskele/Yüksekte Çalışma Ekipmanı',
+        'Membran Kaynak Makinesi',
+      ],
       aliases: ['cati', 'teras', 'izolasyon', 'su yalitimi', 'membran'],
     ),
 
@@ -1023,6 +1062,7 @@ class ServiceCatalog {
       // Kapıda/kasada kalma gibi acil durumlar sık — rozetli acil ustalar
       // da teklif verebilsin (Elektrik/Su Tesisatı ile aynı desen).
       allowedProviderRoles: _normalEmergency,
+      requiredEquipment: ['Kilit Açma/Değiştirme Takımı'],
       intakeFormSchemaId: 'intake_cilingir',
       aliases: [
         'kilit',
@@ -1043,6 +1083,7 @@ class ServiceCatalog {
       pricingModel: PricingModel.providerOffer,
       canRequireDiscovery: false,
       allowedProviderRoles: _normal,
+      requiredEquipment: ['Su Arıtma Montaj Seti'],
       intakeFormSchemaId: 'intake_su_aritma',
       aliases: [
         'su aritma cihazi',
@@ -1061,6 +1102,7 @@ class ServiceCatalog {
       canRequireDiscovery: true,
       discoverySizeThreshold: 15,
       allowedProviderRoles: _normal,
+      requiredEquipment: ['Kaynak Makinesi'],
       intakeFormSchemaId: 'intake_demir_dograma',
       aliases: [
         'korkuluk',

@@ -43,6 +43,7 @@ import '../core/payment/accept_offer_service.dart';
 import '../core/payment/mock_payment_service.dart';
 import '../core/auth/provider_phone_verification_resolver.dart';
 import 'notification_dispatch_service.dart';
+import 'analytics_service.dart';
 import 'notification_reminder_service.dart';
 import '../core/users/public_display_name.dart';
 import '../core/users/real_name_validation.dart';
@@ -1528,6 +1529,12 @@ class FirestoreService {
           offerStatus: data['offerStatus'] as String? ?? offerStatus,
           fullAddressPresent: fullAddress.isNotEmpty,
         );
+        unawaited(
+          AnalyticsService.instance.logJobCreated(
+            category: categoryId,
+            requiresDiscovery: createdRequiresDiscovery,
+          ),
+        );
 
         return JobCreateResult(
           jobId: createdJobId,
@@ -2156,6 +2163,50 @@ class FirestoreService {
     }
   }
 
+  /// Uploads a provider verification document (identity, address, criminal
+  /// record, company info, or a regulated-category document) to a
+  /// PII-locked Storage path and denormalizes its status onto the user doc.
+  Future<String> uploadVerificationDocument({
+    required String uid,
+    required String docType,
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    debugPrint(
+      'VERIFICATION_DOC_UPLOAD_STARTED uid=$uid docType=$docType size=${bytes.length}',
+    );
+    try {
+      final extension = contentType == 'application/pdf' ? 'pdf' : 'jpg';
+      final path = 'users/$uid/verificationDocuments/$docType.$extension';
+      final ref = FirebaseStorage.instance.ref().child(path);
+      final task = ref.putData(
+        bytes,
+        SettableMetadata(contentType: contentType),
+      );
+      final snapshot = await task;
+      final url = await snapshot.ref.getDownloadURL();
+
+      await _firestore.collection('users').doc(uid).set({
+        'verificationDocuments': {
+          docType: {
+            'url': url,
+            'uploadedAt': FieldValue.serverTimestamp(),
+            'status': 'pending',
+          },
+        },
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      debugPrint('VERIFICATION_DOC_UPLOAD_SUCCESS uid=$uid docType=$docType');
+      return url;
+    } catch (e, st) {
+      debugPrint(
+        'VERIFICATION_DOC_UPLOAD_FAILED uid=$uid docType=$docType error=$e\n$st',
+      );
+      rethrow;
+    }
+  }
+
   Future<void> publishJobAfterPhoneVerification(String jobId) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
@@ -2568,22 +2619,10 @@ class FirestoreService {
         .doc(uid)
         .set(payload, SetOptions(merge: true));
 
-    // Providers collection has no customer write rules; sync only for provider accounts.
-    try {
-      final userDoc = await getUserDocMap(uid);
-      final isProvider =
-          userDoc != null && UserModel.parseBool(userDoc['isProvider']) == true;
-      if (isProvider) {
-        await _firestore
-            .collection('providers')
-            .doc(uid)
-            .set(payload, SetOptions(merge: true));
-      }
-    } catch (e, st) {
-      debugPrint(
-        '[syncPhoneVerificationFields] providers sync skipped: $e\n$st',
-      );
-    }
+    // Providers collection is admin/backend-managed only — firestore.rules
+    // hard-denies every client write to it (match /providers/{providerId}:
+    // allow create, update, delete: if false), so there is no client-side
+    // sync path here.
   }
 
   Future<UserModel?> getUser(String uid) async {
@@ -3398,6 +3437,7 @@ class FirestoreService {
         providerId: providerId,
         allowed: true,
       );
+      unawaited(AnalyticsService.instance.logJobOfferSubmitted(amount: price));
       if (offerId != null) {
         await NotificationDispatchService().dispatchOfferReceived(
           jobId: jobId,
@@ -3438,13 +3478,13 @@ class FirestoreService {
     }
 
     try {
-      await FirebaseFunctions.instance.httpsCallable('updateProviderOffer').call(
-        {
-          'offerId': offerId,
-          'price': newPrice,
-          if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
-        },
-      );
+      await FirebaseFunctions.instance
+          .httpsCallable('updateProviderOffer')
+          .call({
+            'offerId': offerId,
+            'price': newPrice,
+            if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+          });
       debugPrint('PROVIDER_TEST_OFFER_UPDATE_SUCCESS offerId=$offerId');
     } on FirebaseFunctionsException catch (e) {
       debugPrint(
@@ -3691,7 +3731,11 @@ class FirestoreService {
       'JOB_COMPLETE_CLICKED jobId=$jobId via=confirmOtp',
     );
 
-    final otp = (otpCode ?? MockPaymentCompletionPolicy.testOtpCode).trim();
+    // No test-code fallback here — a null/empty otpCode means the caller
+    // never collected one from the customer, which used to silently
+    // succeed-or-fail against the fixed test code even for real jobs.
+    // Requiring a real value forces the UI to actually ask.
+    final otp = (otpCode ?? '').trim();
     if (otp.isEmpty) {
       throw Exception('Onay kodu gerekli');
     }
@@ -3710,6 +3754,54 @@ class FirestoreService {
         'JOB_COMPLETE_FAILED jobId=$jobId code=${error.code} message=${error.message}',
       );
       throw Exception(error.message ?? 'Onay kodu doğrulanamadı.');
+    }
+  }
+
+  /// Requests a fresh SMS OTP for job completion (real jobs only — test
+  /// jobs use the fixed 123456 code and have nothing to resend).
+  Future<void> resendJobOtp({required String jobId}) async {
+    try {
+      await FirebaseFunctions.instance.httpsCallable('resendJobOtp').call({
+        'jobId': jobId,
+      });
+    } on FirebaseFunctionsException catch (error) {
+      throw Exception(error.message ?? 'Kod gönderilemedi.');
+    }
+  }
+
+  /// CRM: draft a broadcast campaign and get back the resolved audience count.
+  Future<Map<String, dynamic>> createBroadcastCampaign({
+    required String title,
+    required String body,
+    required List<String> channels,
+    required String audienceType,
+  }) async {
+    try {
+      final result = await FirebaseFunctions.instance
+          .httpsCallable('createBroadcastCampaign')
+          .call({
+            'title': title,
+            'body': body,
+            'channels': channels,
+            'audienceType': audienceType,
+          });
+      return Map<String, dynamic>.from(result.data as Map);
+    } on FirebaseFunctionsException catch (error) {
+      throw Exception(error.message ?? 'Kampanya taslağı oluşturulamadı.');
+    }
+  }
+
+  /// CRM: dispatch a previously drafted broadcast campaign to its audience.
+  Future<Map<String, dynamic>> sendBroadcastCampaign({
+    required String campaignId,
+  }) async {
+    try {
+      final result = await FirebaseFunctions.instance
+          .httpsCallable('sendBroadcastCampaign')
+          .call({'campaignId': campaignId});
+      return Map<String, dynamic>.from(result.data as Map);
+    } on FirebaseFunctionsException catch (error) {
+      throw Exception(error.message ?? 'Kampanya gönderilemedi.');
     }
   }
 
@@ -4060,18 +4152,19 @@ class FirestoreService {
         .where('paymentStage', isEqualTo: 'released')
         .snapshots()
         .map(
-          (snapshot) => snapshot.docs.map((doc) {
-            final data = doc.data();
-            return {'id': doc.id, ...data};
-          }).toList()..sort((a, b) {
-            final aTime =
-                ProviderSettlementSchedule.extractReleaseTimestamp(a) ??
-                DateTime.fromMillisecondsSinceEpoch(0);
-            final bTime =
-                ProviderSettlementSchedule.extractReleaseTimestamp(b) ??
-                DateTime.fromMillisecondsSinceEpoch(0);
-            return bTime.compareTo(aTime);
-          }),
+          (snapshot) =>
+              snapshot.docs.map((doc) {
+                final data = doc.data();
+                return {'id': doc.id, ...data};
+              }).toList()..sort((a, b) {
+                final aTime =
+                    ProviderSettlementSchedule.extractReleaseTimestamp(a) ??
+                    DateTime.fromMillisecondsSinceEpoch(0);
+                final bTime =
+                    ProviderSettlementSchedule.extractReleaseTimestamp(b) ??
+                    DateTime.fromMillisecondsSinceEpoch(0);
+                return bTime.compareTo(aTime);
+              }),
         );
   }
 

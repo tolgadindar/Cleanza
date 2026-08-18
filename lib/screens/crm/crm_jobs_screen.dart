@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -221,17 +223,161 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
               ),
             );
           },
+          onDispatchToInternalTeam: () => _dispatchToInternalTeam(tabJobs[index]),
         ),
       ),
     );
   }
+
+  /// Cleanza Ekibi'ne (bkz. crm_internal_team_screen.dart) manuel fiyatla
+  /// doğrudan yönlendirme — normal teklif/pazarlık sürecini atlar
+  /// (functions/src/admin/internal_team_dispatch.ts: dispatchJobToInternalTeam).
+  Future<void> _dispatchToInternalTeam(JobCard job) async {
+    List<Map<String, dynamic>> members;
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .where('isCleanzaInternalTeam', isEqualTo: true)
+          .get();
+      members = snap.docs
+          .map(
+            (d) => {
+              'id': d.id,
+              'name': (d.data()['legalFullName'] ?? d.data()['displayName'] ?? d.id)
+                  .toString(),
+              'province': d.data()['internalTeamProvince']?.toString(),
+            },
+          )
+          .toList();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Ekip yüklenemedi: $e')));
+      return;
+    }
+
+    if (members.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Henüz Cleanza Ekibi üyesi yok — önce "Cleanza Ekibi" ekranından ekleyin.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    // İşin ili ile eşleşen üyeleri öne çıkar, diğerlerini de listede tut.
+    members.sort((a, b) {
+      final aMatch = a['province'] == job.city ? 0 : 1;
+      final bMatch = b['province'] == job.city ? 0 : 1;
+      return aMatch.compareTo(bMatch);
+    });
+
+    if (!mounted) return;
+    String? selectedId = members.first['id'] as String;
+    final priceController = TextEditingController();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Cleanza Ekibine Yönlendir'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${job.title} — ${job.customerName ?? job.id}'),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: selectedId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Ekip Üyesi'),
+                items: [
+                  for (final m in members)
+                    DropdownMenuItem(
+                      value: m['id'] as String,
+                      child: Text(
+                        '${m['name']}${m['province'] != null ? ' (${m['province']})' : ''}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (v) => setDialogState(() => selectedId = v),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: priceController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Fiyat (TL)',
+                  hintText: 'Usta net tutarı',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('İptal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Yönlendir'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || selectedId == null) return;
+    final price = double.tryParse(
+      priceController.text.trim().replaceAll(',', '.'),
+    );
+    if (price == null || price <= 0) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Geçerli bir fiyat girmelisiniz.')),
+      );
+      return;
+    }
+
+    try {
+      await FirebaseFunctions.instanceFor(region: 'us-central1')
+          .httpsCallable('dispatchJobToInternalTeam')
+          .call(<String, dynamic>{
+            'jobId': job.id,
+            'providerId': selectedId,
+            'manualPrice': price,
+          });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('İş Cleanza Ekibine yönlendirildi.')),
+      );
+      _refresh();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Yönlendirilemedi: $e')));
+    }
+  }
 }
 
 class _JobRow extends StatelessWidget {
-  const _JobRow({required this.job, required this.onTap});
+  const _JobRow({
+    required this.job,
+    required this.onTap,
+    required this.onDispatchToInternalTeam,
+  });
 
   final JobCard job;
   final VoidCallback onTap;
+  final VoidCallback onDispatchToInternalTeam;
 
   @override
   Widget build(BuildContext context) {
@@ -256,25 +402,35 @@ class _JobRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Müşteri kim + ne işi — karta bakınca ilk göz atışta anlaşılsın.
+              // Kısa iş ID'si destek/arama referansı için ikinci sırada kalır.
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '#${shortJobId(job.id)}',
-                    style: const TextStyle(
-                      color: AppTheme.accentMustard,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      job.title,
-                      style: const TextStyle(
-                        color: AppTheme.textCream,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      overflow: TextOverflow.ellipsis,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          (job.customerName?.trim().isNotEmpty ?? false)
+                              ? job.customerName!.trim()
+                              : 'Müşteri adı yok',
+                          style: const TextStyle(
+                            color: AppTheme.textCream,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          job.title,
+                          style: TextStyle(
+                            color: AppTheme.textCream.withValues(alpha: 0.8),
+                            fontSize: 12,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
                   ),
                   if (job.isUrgent) const CrmStatusChip(label: 'Acil', color: Colors.orange),
@@ -286,7 +442,35 @@ class _JobRow extends StatelessWidget {
               Wrap(
                 spacing: 8,
                 runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
+                  Text(
+                    '#${shortJobId(job.id)}',
+                    style: TextStyle(
+                      color: AppTheme.accentMustard.withValues(alpha: 0.8),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 11,
+                    ),
+                  ),
+                  if ((job.customerPhone?.trim().isNotEmpty ?? false))
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.phone_outlined,
+                          size: 12,
+                          color: AppTheme.secondaryGrey,
+                        ),
+                        const SizedBox(width: 2),
+                        Text(
+                          job.customerPhone!.trim(),
+                          style: const TextStyle(
+                            color: AppTheme.secondaryGrey,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
                   Text(
                     TurkishRelativeTime.format(job.createdAt),
                     style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
@@ -313,6 +497,23 @@ class _JobRow extends StatelessWidget {
                   ),
                 ],
               ),
+              if (JobStatusMapper.isOpenForOffers(job.firestoreStatus)) ...[
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: onDispatchToInternalTeam,
+                    icon: const Icon(Icons.shield_outlined, size: 16),
+                    label: const Text('Cleanza Ekibine Yönlendir'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.accentMustard,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

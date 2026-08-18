@@ -9,10 +9,32 @@ import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
 import { observeAppCheckToken } from '../security/app_check_policy';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { assertProviderCanSubmitOffer as assertPhoneVerifiedForOffer, text } from '../identity/phone_verification_core';
+import { resolveServiceConfigOrFallback } from '../services/service_catalog';
 import { isProjectDeskMarketplaceBlocked } from './project_desk_core';
 import { assertProviderCanSubmitOffer } from './provider_offer_eligibility';
 
 const db = () => adminFirestore();
+
+/**
+ * Yumuşak ekipman eşleştirme sinyali (katı filtre değil — ekipmansız usta
+ * da teklif verebilir). Kategorinin requiredEquipment listesi boşsa her
+ * zaman true. Teklif oluşturulduğu anda denormalize edilir (offer.providerEquipped)
+ * — müşteri tarafında sıralama artışı + "Ekipmanlı" rozeti için kullanılır.
+ */
+export function resolveOfferEquipmentMatch(
+  providerEquipment: unknown,
+  job: Record<string, unknown>,
+): boolean {
+  const required = resolveServiceConfigOrFallback({
+    categoryId: job.category,
+    categoryName: job.category,
+  }).requiredEquipment ?? [];
+  if (required.length === 0) return true;
+  const owned = Array.isArray(providerEquipment)
+    ? providerEquipment.map((v) => String(v))
+    : [];
+  return required.every((item) => owned.includes(item));
+}
 
 export async function submitProviderOfferHandler(request: CallableRequest) {
   observeAppCheckToken(request, 'submitProviderOffer');
@@ -126,6 +148,7 @@ export async function submitProviderOfferHandler(request: CallableRequest) {
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
       ...publicFields,
+      providerEquipped: resolveOfferEquipmentMatch(provider.equipmentCapabilities, jobTx),
       ...(provider.isTestAccount === true ? { isTestAccount: true } : {}),
     });
 

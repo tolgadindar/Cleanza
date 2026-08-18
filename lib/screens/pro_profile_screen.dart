@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/theme/app_theme.dart';
 import '../core/marketplace/provider_permission_resolver.dart';
+import '../core/services/service_catalog.dart';
 import '../core/users/public_display_name.dart';
 import '../models/review_model.dart';
 import '../utils/feedback_utils.dart';
@@ -27,11 +29,7 @@ class ProProfileScreen extends ConsumerWidget {
         if (provider == null) {
           return Scaffold(
             backgroundColor: AppTheme.backgroundOlive,
-            appBar: AppBar(
-              backgroundColor: AppTheme.backgroundOlive,
-              foregroundColor: AppTheme.textCream,
-              title: const Text("Usta Bulunamadı"),
-            ),
+            appBar: const CleanzaWorkspaceAppBar(title: 'Usta Bulunamadı'),
             body: Center(
               child: Text(
                 "Usta bilgisi bulunamadı",
@@ -42,28 +40,28 @@ class ProProfileScreen extends ConsumerWidget {
         }
 
         final name = PublicDisplayName.forProvider(provider);
-        final ratingText = provider.rating != null ? provider.rating!.toStringAsFixed(1) : "--";
+        final ratingText = provider.rating != null
+            ? provider.rating!.toStringAsFixed(1)
+            : "--";
         final jobsText = provider.totalJobs?.toString() ?? "--";
         final services = provider.serviceCategories ?? [];
         final bio = provider.bio ?? "";
 
         return Scaffold(
           backgroundColor: AppTheme.backgroundOlive,
+          appBar: const CleanzaWorkspaceAppBar(title: 'Usta Profili'),
           body: CustomScrollView(
             slivers: [
-              SliverAppBar(
-                expandedHeight: 200,
-                pinned: true,
-                backgroundColor: AppTheme.backgroundOlive,
-                leading: IconButton(
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppTheme.textCream),
-                  onPressed: () => Navigator.pop(context),
-                ),
-                flexibleSpace: FlexibleSpaceBar(
-                  background: Container(
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 200,
+                  child: Container(
                     decoration: const BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [AppTheme.backgroundOlive, AppTheme.surfaceOlive],
+                        colors: [
+                          AppTheme.backgroundOlive,
+                          AppTheme.surfaceOlive,
+                        ],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -76,33 +74,60 @@ class ProProfileScreen extends ConsumerWidget {
                           CircleAvatar(
                             radius: 45,
                             backgroundColor: AppTheme.surfaceOlive,
-                            backgroundImage: provider.photoUrl != null ? NetworkImage(provider.photoUrl!) : null,
+                            backgroundImage: provider.photoUrl != null
+                                ? NetworkImage(provider.photoUrl!)
+                                : null,
                             child: provider.photoUrl == null
-                                ? Icon(Icons.person, size: 45, color: AppTheme.textCream.withOpacity(0.7))
+                                ? Icon(
+                                    Icons.person,
+                                    size: 45,
+                                    color: AppTheme.textCream.withOpacity(0.7),
+                                  )
                                 : null,
                           ),
                           SizedBox(height: 12.h),
                           Text(
                             name,
-                            style: const TextStyle(color: AppTheme.textCream, fontSize: 22, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                              color: AppTheme.textCream,
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                          if (ProviderPermissionResolver.isBadged(provider)) ...[
+                          if (ProviderPermissionResolver.isBadged(
+                            provider,
+                          )) ...[
                             SizedBox(height: 6.h),
                             Container(
-                              padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 10.w,
+                                vertical: 4.h,
+                              ),
                               decoration: BoxDecoration(
                                 color: AppTheme.accentMustard.withOpacity(0.18),
                                 borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: AppTheme.accentMustard.withOpacity(0.6)),
+                                border: Border.all(
+                                  color: AppTheme.accentMustard.withOpacity(
+                                    0.6,
+                                  ),
+                                ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.verified_rounded, size: 14, color: AppTheme.accentMustard),
+                                  const Icon(
+                                    Icons.verified_rounded,
+                                    size: 14,
+                                    color: AppTheme.accentMustard,
+                                  ),
                                   SizedBox(width: 4.w),
                                   const Text(
                                     'Rozetli Usta',
-                                    style: TextStyle(color: AppTheme.accentMustard, fontSize: 12, fontWeight: FontWeight.w700),
+                                    style: TextStyle(
+                                      color: AppTheme.accentMustard,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -123,44 +148,154 @@ class ProProfileScreen extends ConsumerWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          _buildStat(ratingText, "Puan", AppTheme.accentMustard, Icons.star_rounded),
-                          _buildStat(jobsText, "İş", AppTheme.textCream, Icons.work_outline_rounded),
-                          _buildStat("-", "Deneyim", AppTheme.textCream, Icons.history_rounded),
+                          _buildStat(
+                            ratingText,
+                            "Puan",
+                            AppTheme.accentMustard,
+                            Icons.star_rounded,
+                          ),
+                          _buildStat(
+                            jobsText,
+                            "İş",
+                            AppTheme.textCream,
+                            Icons.work_outline_rounded,
+                          ),
+                          _buildStat(
+                            "-",
+                            "Deneyim",
+                            AppTheme.textCream,
+                            Icons.history_rounded,
+                          ),
                         ],
                       ),
                       SizedBox(height: 32.h),
                       Divider(color: AppTheme.secondaryGrey.withOpacity(0.25)),
                       SizedBox(height: 24.h),
-                      const Text("Hakkında", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textCream)),
+                      const Text(
+                        "Hakkında",
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.textCream,
+                        ),
+                      ),
                       SizedBox(height: 12.h),
                       Text(
                         bio.isNotEmpty ? bio : "Usta henüz kendini tanıtmadı.",
-                        style: TextStyle(color: AppTheme.textCream.withOpacity(0.75), height: 1.5, fontSize: 14),
+                        style: TextStyle(
+                          color: AppTheme.textCream.withOpacity(0.75),
+                          height: 1.5,
+                          fontSize: 14,
+                        ),
                       ),
                       SizedBox(height: 32.h),
-                      const Text("Hizmetler", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textCream)),
+                      const Text(
+                        "Hizmetler",
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.textCream,
+                        ),
+                      ),
                       SizedBox(height: 12.h),
                       services.isNotEmpty
                           ? Wrap(
                               spacing: 8,
                               runSpacing: 8,
-                              children: services.map((s) => _buildChip(s)).toList(),
+                              children: services
+                                  .map((s) => _buildChip(s))
+                                  .toList(),
                             )
-                          : Text("Hizmet alanı belirtilmedi", style: TextStyle(color: AppTheme.textCream.withOpacity(0.7))),
+                          : Text(
+                              "Hizmet alanı belirtilmedi",
+                              style: TextStyle(
+                                color: AppTheme.textCream.withOpacity(0.7),
+                              ),
+                            ),
+                      if ((provider.approvedCapabilityCategories ?? [])
+                          .isNotEmpty) ...[
+                        SizedBox(height: 32.h),
+                        const Text(
+                          "Belgeler",
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textCream,
+                          ),
+                        ),
+                        SizedBox(height: 12.h),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children:
+                              (provider.approvedCapabilityCategories ?? [])
+                                  .map(
+                                    (id) => _buildBadgeChip(
+                                      ServiceCatalog.byServiceId(
+                                            id,
+                                          )?.serviceName ??
+                                          id,
+                                      Icons.verified_outlined,
+                                    ),
+                                  )
+                                  .toList(),
+                        ),
+                      ],
+                      if ((provider.equipmentCapabilities ?? [])
+                          .isNotEmpty) ...[
+                        SizedBox(height: 32.h),
+                        const Text(
+                          "Ekipmanlar",
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textCream,
+                          ),
+                        ),
+                        SizedBox(height: 12.h),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: (provider.equipmentCapabilities ?? [])
+                              .map(
+                                (item) => _buildBadgeChip(
+                                  item,
+                                  Icons.build_circle_outlined,
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ],
                       SizedBox(height: 32.h),
-                      const Text("Öncesi / Sonrası İş Örnekleri", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textCream)),
+                      const Text(
+                        "Öncesi / Sonrası İş Örnekleri",
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.textCream,
+                        ),
+                      ),
                       SizedBox(height: 12.h),
                       _PortfolioSection(providerId: providerId),
                       SizedBox(height: 32.h),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text("Müşteri Yorumları", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textCream)),
+                          const Text(
+                            "Müşteri Yorumları",
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.textCream,
+                            ),
+                          ),
                           TextButton(
                             onPressed: () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => ProviderReviewsScreen(providerId: providerId),
+                                builder: (_) => ProviderReviewsScreen(
+                                  providerId: providerId,
+                                ),
                               ),
                             ),
                             child: const Text('Tümünü Gör'),
@@ -180,11 +315,17 @@ class ProProfileScreen extends ConsumerWidget {
           // bottomNavigationBar: Container(...),
         );
       },
-      loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (err, _) => Scaffold(
         backgroundColor: AppTheme.backgroundOlive,
-        appBar: AppBar(backgroundColor: AppTheme.backgroundOlive, foregroundColor: AppTheme.textCream, title: const Text("Usta Profili")),
-        body: Center(child: Text("Hata: $err", style: const TextStyle(color: AppTheme.textCream))),
+        appBar: const CleanzaWorkspaceAppBar(title: 'Usta Profili'),
+        body: Center(
+          child: Text(
+            "Hata: $err",
+            style: const TextStyle(color: AppTheme.textCream),
+          ),
+        ),
       ),
     );
   }
@@ -201,9 +342,48 @@ class ProProfileScreen extends ConsumerWidget {
           child: Icon(icon, color: color, size: 22),
         ),
         SizedBox(height: 8.h),
-        Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.textCream)),
-        Text(label, style: TextStyle(fontSize: 12, color: AppTheme.textCream.withOpacity(0.7))),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: AppTheme.textCream,
+          ),
+        ),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            color: AppTheme.textCream.withOpacity(0.7),
+          ),
+        ),
       ],
+    );
+  }
+
+  Widget _buildBadgeChip(String text, IconData icon) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppTheme.accentMustard.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.accentMustard.withOpacity(0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: AppTheme.accentMustard),
+          SizedBox(width: 6.w),
+          Text(
+            text,
+            style: const TextStyle(
+              color: AppTheme.textCream,
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -215,7 +395,13 @@ class ProProfileScreen extends ConsumerWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
       ),
-      child: Text(text, style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600)),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: AppTheme.textCream,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }
@@ -262,13 +448,19 @@ class _PortfolioSection extends ConsumerWidget {
                         right: 0,
                         bottom: 0,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 4,
+                          ),
                           color: Colors.black.withOpacity(0.55),
                           child: Text(
                             title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white, fontSize: 11),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                            ),
                           ),
                         ),
                       ),
@@ -304,9 +496,19 @@ class _ReviewsPreviewSection extends ConsumerWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.reviews_outlined, size: 50, color: AppTheme.textCream.withOpacity(0.7)),
+                  Icon(
+                    Icons.reviews_outlined,
+                    size: 50,
+                    color: AppTheme.textCream.withOpacity(0.7),
+                  ),
                   SizedBox(height: 12.h),
-                  Text("Henüz yorum yok", style: TextStyle(color: AppTheme.textCream.withOpacity(0.85), fontSize: 14)),
+                  Text(
+                    "Henüz yorum yok",
+                    style: TextStyle(
+                      color: AppTheme.textCream.withOpacity(0.85),
+                      fontSize: 14,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -354,7 +556,10 @@ class _ReviewPreviewTile extends ConsumerWidget {
               Expanded(
                 child: Text(
                   customerName,
-                  style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    color: AppTheme.textCream,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               Row(
@@ -373,7 +578,10 @@ class _ReviewPreviewTile extends ConsumerWidget {
             SizedBox(height: 6.h),
             Text(
               review.comment,
-              style: TextStyle(color: AppTheme.textCream.withOpacity(0.85), fontSize: 13),
+              style: TextStyle(
+                color: AppTheme.textCream.withOpacity(0.85),
+                fontSize: 13,
+              ),
             ),
           ],
         ],

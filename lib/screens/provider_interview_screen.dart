@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +19,6 @@ import '../features/auth/controller/auth_provider.dart';
 import 'provider_home_screen.dart';
 import '../widgets/phone_verification_gate.dart';
 import '../core/routing/app_mode_navigation.dart';
-import '../core/auth/auth_session_service.dart';
 import '../core/routing/staff_routing.dart';
 
 @visibleForTesting
@@ -43,7 +44,6 @@ class ProviderInterviewScreen extends ConsumerStatefulWidget {
 class _ProviderInterviewScreenState
     extends ConsumerState<ProviderInterviewScreen> {
   static const int _maxCategories = 3;
-  static const int _minBioLength = 30;
   static const int _maxDistricts = 5;
   static const String _defaultCity = 'İzmir';
   static const List<String> _izmirDistricts = [
@@ -60,13 +60,7 @@ class _ProviderInterviewScreenState
     'Gaziemir',
   ];
 
-  static const List<String> _stepTitles = [
-    'Uzmanlık Seçimi',
-    'Deneyim ve Tanıtım',
-    'Belge ve Referans',
-    'Hizmet Bölgesi',
-    'Yetkili İnceleme',
-  ];
+  static const List<String> _stepTitles = ['Uzmanlık ve Bölge', 'Onay'];
 
   final List<String> _categories = const [
     'Temizlik',
@@ -94,24 +88,13 @@ class _ProviderInterviewScreenState
   // (ör. Kombi ve Klima -> Klima / Kombi-Doğalgaz) bağımsız belge
   // gerektiren alt uzmanlıklara ayrılır. Key: resolved serviceId.
   final Map<String, Set<String>> _selectedSubcategoryIds = {};
-  final TextEditingController _experienceController = TextEditingController();
-  final TextEditingController _bioController = TextEditingController();
-  final TextEditingController _referenceNameController =
-      TextEditingController();
-  final TextEditingController _referencePhoneController =
-      TextEditingController();
-  final TextEditingController _phoneController = TextEditingController();
 
-  bool _hasQualificationDoc = false;
-  bool _hasIdentityDoc = false;
-  bool _hasPortfolioPhotos = false;
-  bool _hasCriminalRecordDoc = false;
-  bool _hasTaxPlate = false;
-  bool _hasChamberRegistration = false;
-
-  bool _ackOfficialInterview = false;
-  bool _ackDocumentCheck = false;
-  bool _ackReferenceCheck = false;
+  // Kayıt sonrası ustayı bloke eden uzun form kaldırıldı (operatör talebi
+  // 2026-08-14): teklif verebilmek/Rozetli Usta için gereken kimlik, adres,
+  // adli sicil ve kategoriye özel belgeler artık usta profilindeki
+  // "Belgelerim" ekranından (bkz. provider_documents_screen.dart) kendi
+  // hızında yüklenir — burada tek bir onay yeterli.
+  bool _ackConfirmed = false;
 
   String _serviceCity = _defaultCity;
   final List<String> _selectedDistricts = [];
@@ -155,28 +138,8 @@ class _ProviderInterviewScreenState
       _primaryCategory = existing.first;
       _additionalCategories.addAll(existing.skip(1).take(_maxCategories - 1));
     }
-    if (user.experienceYears != null) {
-      _experienceController.text = user.experienceYears.toString();
-    }
-    if (user.bio != null && user.bio!.trim().isNotEmpty) {
-      _bioController.text = user.bio!.trim();
-    }
-    if (user.phoneNumber != null && user.phoneNumber!.trim().isNotEmpty) {
-      _phoneController.text = user.phoneNumber!.trim();
-    }
-    final docs = user.providerDocuments ?? {};
-    _hasQualificationDoc = docs['qualificationCertificateConfirmed'] == true;
-    _hasIdentityDoc = docs['identityDocumentConfirmed'] == true;
-    _hasPortfolioPhotos = docs['portfolioPhotosConfirmed'] == true;
-    _hasCriminalRecordDoc = docs['criminalRecordConfirmed'] == true;
-    _hasTaxPlate = docs['taxPlateProvided'] == true;
-    _hasChamberRegistration = docs['chamberRegistrationProvided'] == true;
-    _referenceNameController.text = docs['referenceName']?.toString() ?? '';
-    _referencePhoneController.text = docs['referencePhone']?.toString() ?? '';
     final verification = user.providerVerification ?? {};
-    _ackOfficialInterview = verification['officialInterviewRequired'] == true;
-    _ackDocumentCheck = verification['documentCheckRequired'] == true;
-    _ackReferenceCheck = verification['referenceCheckRequired'] == true;
+    _ackConfirmed = verification['officialInterviewRequired'] == true;
 
     _serviceCity =
         TurkishCities.normalizeCity(user.serviceCity) ?? _defaultCity;
@@ -204,11 +167,6 @@ class _ProviderInterviewScreenState
   @override
   void dispose() {
     _pageController.dispose();
-    _experienceController.dispose();
-    _bioController.dispose();
-    _referenceNameController.dispose();
-    _referencePhoneController.dispose();
-    _phoneController.dispose();
     _neighborhoodController.dispose();
     super.dispose();
   }
@@ -235,11 +193,9 @@ class _ProviderInterviewScreenState
 
     return Scaffold(
       backgroundColor: colorScheme.background,
-      appBar: AppBar(
-        title: const Text('Kısa Mülakat'),
-        backgroundColor: colorScheme.background,
-        foregroundColor: colorScheme.onBackground,
-        elevation: 0,
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: 'Kısa Mülakat',
         actions: [
           IconButton(
             tooltip: 'Müşteri modu',
@@ -249,12 +205,6 @@ class _ProviderInterviewScreenState
               user: widget.user,
             ),
             icon: const Icon(Icons.home_outlined),
-          ),
-          IconButton(
-            tooltip: 'Çıkış Yap',
-            onPressed: () =>
-                AuthSessionService.confirmSignOut(context: context, ref: ref),
-            icon: const Icon(Icons.logout),
           ),
         ],
       ),
@@ -287,11 +237,8 @@ class _ProviderInterviewScreenState
             physics: const NeverScrollableScrollPhysics(),
             onPageChanged: (index) => setState(() => _currentStep = index),
             children: [
-              _buildStep1Categories(colorScheme, categories, loadError),
-              _buildStep2Experience(colorScheme),
-              _buildStep3Documents(colorScheme),
-              _buildStep4ServiceArea(colorScheme),
-              _buildStep5Review(colorScheme),
+              _buildStepOne(colorScheme, categories, loadError),
+              _buildStepTwoConfirm(colorScheme),
             ],
           ),
         ),
@@ -314,7 +261,7 @@ class _ProviderInterviewScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Adım ${_currentStep + 1}/5',
+            'Adım ${_currentStep + 1}/2',
             style: TextStyle(
               color: AppTheme.accentMustard,
               fontWeight: FontWeight.w700,
@@ -333,12 +280,12 @@ class _ProviderInterviewScreenState
           ),
           SizedBox(height: 12.h),
           Row(
-            children: List.generate(5, (index) {
+            children: List.generate(2, (index) {
               final active = index <= _currentStep;
               return Expanded(
                 child: Container(
                   height: 4.h,
-                  margin: EdgeInsets.only(right: index < 4 ? 6.w : 0),
+                  margin: EdgeInsets.only(right: index < 1 ? 6.w : 0),
                   decoration: BoxDecoration(
                     color: active
                         ? AppTheme.accentMustard
@@ -387,7 +334,7 @@ class _ProviderInterviewScreenState
     );
   }
 
-  Widget _buildStep1Categories(
+  Widget _buildStepOne(
     ColorScheme colorScheme,
     List<String> categories,
     String? loadError,
@@ -563,12 +510,19 @@ class _ProviderInterviewScreenState
               (cat) => _buildCategoryDocumentPanel(colorScheme, cat),
             ),
           ],
+          SizedBox(height: 28.h),
+          Divider(color: AppTheme.secondaryGrey.withOpacity(0.3)),
+          SizedBox(height: 20.h),
+          ..._buildServiceAreaChildren(colorScheme),
         ],
       ),
     );
   }
 
-  Widget _buildCategoryDocumentPanel(ColorScheme colorScheme, String categoryName) {
+  Widget _buildCategoryDocumentPanel(
+    ColorScheme colorScheme,
+    String categoryName,
+  ) {
     final config = ServiceCatalog.resolve(serviceName: categoryName);
     if (config == null) {
       return const SizedBox.shrink();
@@ -596,7 +550,8 @@ class _ProviderInterviewScreenState
     );
 
     if (subcategories.isNotEmpty) {
-      final selected = _selectedSubcategoryIds[config.serviceId] ?? const <String>{};
+      final selected =
+          _selectedSubcategoryIds[config.serviceId] ?? const <String>{};
       return panel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -643,7 +598,9 @@ class _ProviderInterviewScreenState
               }).toList(),
             ),
             for (final sub in subcategories.where(
-              (s) => selected.contains(s.id) && s.requiredProviderDocuments.isNotEmpty,
+              (s) =>
+                  selected.contains(s.id) &&
+                  s.requiredProviderDocuments.isNotEmpty,
             )) ...[
               SizedBox(height: 8.h),
               Text(
@@ -717,229 +674,8 @@ class _ProviderInterviewScreenState
     });
   }
 
-  Widget _buildStep2Experience(ColorScheme colorScheme) {
-    final bioLength = _bioController.text.trim().length;
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(20.w),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Deneyim ve Tanıtım',
-            style: TextStyle(
-              color: colorScheme.onBackground,
-              fontWeight: FontWeight.bold,
-              fontSize: 18.sp,
-            ),
-          ),
-          SizedBox(height: 8.h),
-          Text(
-            'Profesyonel geçmişini net ve güven verici şekilde paylaş.',
-            style: TextStyle(
-              color: colorScheme.onSurface.withOpacity(0.75),
-              fontSize: 13.sp,
-            ),
-          ),
-          SizedBox(height: 20.h),
-          TextField(
-            controller: _experienceController,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            style: TextStyle(color: colorScheme.onSurface),
-            decoration: _inputDecoration(
-              colorScheme,
-              label: 'Deneyim yılı *',
-              hint: 'Örn: 8',
-            ),
-          ),
-          SizedBox(height: 16.h),
-          TextField(
-            controller: _phoneController,
-            keyboardType: TextInputType.phone,
-            style: TextStyle(color: colorScheme.onSurface),
-            decoration: _inputDecoration(
-              colorScheme,
-              label: 'Cep telefonu *',
-              hint: '05xx xxx xx xx',
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.only(top: 6.h),
-            child: Text(
-              'Telefon doğrulaması yakında / doğrulama bekliyor',
-              style: TextStyle(
-                color: colorScheme.onSurface.withOpacity(0.65),
-                fontSize: 11.sp,
-              ),
-            ),
-          ),
-          SizedBox(height: 16.h),
-          TextField(
-            controller: _bioController,
-            maxLines: 5,
-            onChanged: (_) => setState(() {}),
-            style: TextStyle(color: colorScheme.onSurface),
-            decoration: _inputDecoration(
-              colorScheme,
-              label: 'Kısa profesyonel tanıtım *',
-              hint:
-                  'Uzmanlık alanın, çalışma tarzın ve deneyiminden bahset (en az 30 karakter).',
-            ),
-          ),
-          SizedBox(height: 6.h),
-          Text(
-            '$bioLength / $_minBioLength karakter (minimum)',
-            style: TextStyle(
-              color: bioLength >= _minBioLength
-                  ? AppTheme.accentMustard
-                  : colorScheme.onSurface.withOpacity(0.6),
-              fontSize: 12.sp,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStep3Documents(ColorScheme colorScheme) {
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(20.w),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Zorunlu Belgeler',
-            style: TextStyle(
-              color: colorScheme.onBackground,
-              fontWeight: FontWeight.bold,
-              fontSize: 16.sp,
-            ),
-          ),
-          SizedBox(height: 8.h),
-          Text(
-            'Belge yükleme altyapısı hazırlanıyor. Şimdilik belgelerin elinde olduğunu onaylaman yeterli.',
-            style: TextStyle(
-              color: colorScheme.onSurface.withOpacity(0.75),
-              fontSize: 13.sp,
-            ),
-          ),
-          SizedBox(height: 12.h),
-          _buildDocCheckbox(
-            colorScheme,
-            title: 'Mesleki yeterlilik / ustalık belgesi / sertifika',
-            subtitle: 'Zorunlu — başvuru için gerekli',
-            helperText:
-                'MYK belgesi, ustalık/kalfalık belgesi, halk eğitim/mesleki eğitim sertifikası veya bağlı olduğun meslek odasından alınan belge kabul edilir.',
-            isRequired: true,
-            value: _hasQualificationDoc,
-            onChanged: (v) => setState(() => _hasQualificationDoc = v ?? false),
-          ),
-          _buildDocCheckbox(
-            colorScheme,
-            title: 'Kimlik doğrulama belgesi',
-            subtitle: 'Zorunlu — başvuru için gerekli',
-            helperText:
-                'T.C. kimlik kartı, ehliyet veya e-Devlet üzerinden alınmış barkodlu kimlik/doğrulama belgesi kullanılabilir. Belgeler yalnızca yetkili incelemesi için istenir.',
-            isRequired: true,
-            value: _hasIdentityDoc,
-            onChanged: (v) => setState(() => _hasIdentityDoc = v ?? false),
-          ),
-          _buildDocCheckbox(
-            colorScheme,
-            title: 'Önceki iş fotoğrafları veya portföy',
-            subtitle: 'Zorunlu — başvuru için gerekli',
-            helperText:
-                'Daha önce tamamladığın işlerin önce/sonra fotoğraflarını, portföy görsellerini veya müşteriye teslim edilmiş iş örneklerini ekle.',
-            isRequired: true,
-            value: _hasPortfolioPhotos,
-            onChanged: (v) => setState(() => _hasPortfolioPhotos = v ?? false),
-          ),
-          _buildDocCheckbox(
-            colorScheme,
-            title: 'Adli sicil kaydı',
-            subtitle: 'Zorunlu — başvuru için gerekli',
-            helperText:
-                'e-Devlet üzerinden alınan adli sicil kaydı belgesi (arşiv kaydı dahil) her usta için zorunludur.',
-            isRequired: true,
-            value: _hasCriminalRecordDoc,
-            onChanged: (v) =>
-                setState(() => _hasCriminalRecordDoc = v ?? false),
-          ),
-          SizedBox(height: 24.h),
-          Text(
-            'Referans Bilgileri',
-            style: TextStyle(
-              color: colorScheme.onBackground,
-              fontWeight: FontWeight.bold,
-              fontSize: 16.sp,
-            ),
-          ),
-          SizedBox(height: 8.h),
-          Text(
-            'Opsiyonel — ek güven için referans bilgisi paylaşabilirsin.',
-            style: TextStyle(
-              color: colorScheme.onSurface.withOpacity(0.75),
-              fontSize: 13.sp,
-            ),
-          ),
-          SizedBox(height: 12.h),
-          _buildDocCheckbox(
-            colorScheme,
-            title: 'Vergi levhası',
-            subtitle: 'Opsiyonel',
-            helperText:
-                'Şirketin veya şahıs işletmen varsa vergi levhanı Gelir İdaresi/e-Devlet üzerinden temin edebilirsin.',
-            value: _hasTaxPlate,
-            onChanged: (v) => setState(() => _hasTaxPlate = v ?? false),
-          ),
-          _buildDocCheckbox(
-            colorScheme,
-            title: 'Oda kaydı',
-            subtitle: 'Opsiyonel',
-            helperText:
-                'Esnaf odası, sanatkârlar odası veya bağlı olduğun meslek odasından alınan kayıt belgesi kullanılabilir.',
-            value: _hasChamberRegistration,
-            onChanged: (v) =>
-                setState(() => _hasChamberRegistration = v ?? false),
-          ),
-          SizedBox(height: 12.h),
-          TextField(
-            controller: _referenceNameController,
-            style: TextStyle(color: colorScheme.onSurface),
-            decoration: _inputDecoration(
-              colorScheme,
-              label: 'Referans kişi adı (opsiyonel)',
-            ),
-          ),
-          _buildFieldHelper(
-            colorScheme,
-            'Daha önce iş yaptığın müşteri, müteahhit, site yöneticisi, işletme sahibi veya birlikte çalıştığın usta referans olabilir.',
-          ),
-          SizedBox(height: 12.h),
-          TextField(
-            controller: _referencePhoneController,
-            keyboardType: TextInputType.phone,
-            style: TextStyle(color: colorScheme.onSurface),
-            decoration: _inputDecoration(
-              colorScheme,
-              label: 'Referans kişi telefon numarası (opsiyonel)',
-            ),
-          ),
-          _buildFieldHelper(
-            colorScheme,
-            'Referans kişinin aranabilir aktif telefon numarasını yaz. Cleanza yetkilisi gerekli görürse doğrulama yapar.',
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStep4ServiceArea(ColorScheme colorScheme) {
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(20.w),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+  List<Widget> _buildServiceAreaChildren(ColorScheme colorScheme) {
+    return [
           _buildInfoPanel(
             colorScheme,
             'Ustalar yalnızca seçtikleri hizmet bölgelerinde ve onaylı uzmanlıklarında iş alabilir.',
@@ -1129,9 +865,7 @@ class _ProviderInterviewScreenState
             value: _acceptsScheduledJobs,
             onChanged: (v) => setState(() => _acceptsScheduledJobs = v),
           ),
-        ],
-      ),
-    );
+    ];
   }
 
   void _toggleDistrict(String district, bool select) {
@@ -1207,14 +941,14 @@ class _ProviderInterviewScreenState
     );
   }
 
-  Widget _buildStep5Review(ColorScheme colorScheme) {
+  Widget _buildStepTwoConfirm(ColorScheme colorScheme) {
     return SingleChildScrollView(
       padding: EdgeInsets.all(20.w),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Yetkili İncelemesi',
+            'Son Adım',
             style: TextStyle(
               color: colorScheme.onBackground,
               fontWeight: FontWeight.bold,
@@ -1222,40 +956,20 @@ class _ProviderInterviewScreenState
             ),
           ),
           SizedBox(height: 8.h),
-          Text(
-            'Başvurun Cleanza yetkilisi tarafından incelenecektir. Aşağıdaki kontroller zorunludur.',
-            style: TextStyle(
-              color: colorScheme.onSurface.withOpacity(0.75),
-              fontSize: 13.sp,
-            ),
-          ),
-          SizedBox(height: 16.h),
-          _buildDocCheckbox(
-            colorScheme,
-            title: 'Yetkili görüşmesi zorunlu',
-            subtitle: 'Onay sürecinde Cleanza yetkilisi seninle görüşecek',
-            value: _ackOfficialInterview,
-            onChanged: (v) =>
-                setState(() => _ackOfficialInterview = v ?? false),
-          ),
-          _buildDocCheckbox(
-            colorScheme,
-            title: 'Belge kontrolü zorunlu',
-            subtitle: 'Yüklediğin / onayladığın belgeler doğrulanacak',
-            value: _ackDocumentCheck,
-            onChanged: (v) => setState(() => _ackDocumentCheck = v ?? false),
-          ),
-          _buildDocCheckbox(
-            colorScheme,
-            title: 'Referans kontrolü zorunlu',
-            subtitle: 'Referans bilgilerin doğrulanabilir',
-            value: _ackReferenceCheck,
-            onChanged: (v) => setState(() => _ackReferenceCheck = v ?? false),
-          ),
-          SizedBox(height: 20.h),
           _buildInfoPanel(
             colorScheme,
-            'Başvurun ön incelemeye alınır. Cleanza yetkilisi belge, referans ve hizmet kalitesi kontrolünden sonra hesabını onaylar.',
+            'Başvurun ön incelemeye alınır. Cleanza yetkilisi seninle iletişime geçip hesabını onaylar. '
+            'Teklif verebilmek ve Rozetli Usta olabilmek için gereken belgeleri (kimlik, adres, adli sicil ve varsa kategoriye özel belgeler) '
+            'istediğin zaman profilindeki "Belgelerim" bölümünden yükleyebilirsin.',
+          ),
+          SizedBox(height: 20.h),
+          _buildDocCheckbox(
+            colorScheme,
+            title: 'Bilgilerimin doğru olduğunu onaylıyorum',
+            subtitle: 'Cleanza yetkilisi onay için seninle iletişime geçecek.',
+            value: _ackConfirmed,
+            onChanged: (v) => setState(() => _ackConfirmed = v ?? false),
+            isRequired: true,
           ),
           SizedBox(height: 20.h),
           _buildSummaryCard(colorScheme),
@@ -1291,12 +1005,6 @@ class _ProviderInterviewScreenState
                 ? '—'
                 : _additionalCategories.join(', '),
           ),
-          _summaryRow(
-            'Deneyim',
-            _experienceController.text.trim().isEmpty
-                ? '—'
-                : '${_experienceController.text.trim()} yıl',
-          ),
           _summaryRow('Hizmet ili', _serviceCity),
           _summaryRow(
             'Hizmet ilçeleri',
@@ -1307,10 +1015,6 @@ class _ProviderInterviewScreenState
             _parsedNeighborhoods().isEmpty
                 ? '—'
                 : _parsedNeighborhoods().join(', '),
-          ),
-          _summaryRow(
-            'Zorunlu belgeler',
-            _requiredDocsComplete ? 'Tamamlandı' : 'Eksik',
           ),
         ],
       ),
@@ -1344,12 +1048,6 @@ class _ProviderInterviewScreenState
       ),
     );
   }
-
-  bool get _requiredDocsComplete =>
-      _hasQualificationDoc &&
-      _hasIdentityDoc &&
-      _hasPortfolioPhotos &&
-      _hasCriminalRecordDoc;
 
   Widget _buildFieldHelper(
     ColorScheme colorScheme,
@@ -1500,7 +1198,7 @@ class _ProviderInterviewScreenState
             child: ElevatedButton(
               onPressed: _isSaving
                   ? null
-                  : (_currentStep == 4 ? _saveSurvey : _goNext),
+                  : (_currentStep == 1 ? _saveSurvey : _goNext),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.accentMustard,
                 foregroundColor: AppTheme.backgroundOlive,
@@ -1521,7 +1219,7 @@ class _ProviderInterviewScreenState
                       ),
                     )
                   : Text(
-                      _currentStep == 4
+                      _currentStep == 1
                           ? 'Başvuruyu Ön İncelemeye Gönder'
                           : 'Devam Et',
                       textAlign: TextAlign.center,
@@ -1566,46 +1264,6 @@ class _ProviderInterviewScreenState
         if (_selectedCount > _maxCategories) {
           return 'En fazla 3 uzmanlık seçebilirsin. Cleanza kalite için her işi yapan usta kabul etmez.';
         }
-        return null;
-      case 1:
-        final phoneError = TrustValidation.validateTurkishPhone(
-          _phoneController.text.trim(),
-        );
-        if (phoneError != null) return phoneError;
-        final expText = _experienceController.text.trim();
-        if (expText.isEmpty) {
-          return 'Deneyim yılı zorunludur.';
-        }
-        final exp = int.tryParse(expText);
-        if (exp == null) {
-          return 'Deneyim yılı sayısal olmalıdır.';
-        }
-        if (exp < 0 || exp > 50) {
-          return 'Deneyim yılı 0 ile 50 arasında olmalıdır.';
-        }
-        final bio = _bioController.text.trim();
-        if (bio.isEmpty) {
-          return 'Kısa profesyonel tanıtım zorunludur.';
-        }
-        if (bio.length < _minBioLength) {
-          return 'Tanıtım en az $_minBioLength karakter olmalıdır.';
-        }
-        return null;
-      case 2:
-        if (!_hasQualificationDoc) {
-          return 'Mesleki yeterlilik / ustalık belgesi onayı zorunludur.';
-        }
-        if (!_hasIdentityDoc) {
-          return 'Kimlik doğrulama belgesi onayı zorunludur.';
-        }
-        if (!_hasPortfolioPhotos) {
-          return 'Önceki iş fotoğrafları veya portföy onayı zorunludur.';
-        }
-        if (!_hasCriminalRecordDoc) {
-          return 'Adli sicil kaydı onayı zorunludur.';
-        }
-        return null;
-      case 3:
         if (_selectedDistricts.isEmpty) {
           return 'En az 1 hizmet ilçesi seçmelisin.';
         }
@@ -1616,15 +1274,9 @@ class _ProviderInterviewScreenState
           return 'En az 1 mahalle veya hizmet bölgesi girmelisin.';
         }
         return null;
-      case 4:
-        if (!_ackOfficialInterview) {
-          return 'Yetkili görüşmesi onayı zorunludur.';
-        }
-        if (!_ackDocumentCheck) {
-          return 'Belge kontrolü onayı zorunludur.';
-        }
-        if (!_ackReferenceCheck) {
-          return 'Referans kontrolü onayı zorunludur.';
+      case 1:
+        if (!_ackConfirmed) {
+          return 'Devam etmek için onay kutusunu işaretlemelisin.';
         }
         return null;
       default:
@@ -1633,7 +1285,7 @@ class _ProviderInterviewScreenState
   }
 
   Future<void> _saveSurvey() async {
-    for (var step = 0; step <= 4; step++) {
+    for (var step = 0; step <= 1; step++) {
       final error = _validateStep(step);
       if (error != null) {
         showThemedSnackBar(context, error, type: FeedbackType.error);
@@ -1648,11 +1300,14 @@ class _ProviderInterviewScreenState
       }
     }
 
+    // Telefon numarası zaten kayıt sırasında gerçek SMS OTP ile doğrulandı
+    // (bkz. AuthService.signUpWithEmail) — burada tekrar toplamıyoruz,
+    // sadece halihazırda doğrulanmış olduğunu teyit ediyoruz.
     final verified = await requireVerifiedPhoneBefore(
       context: context,
       ref: ref,
       user: widget.user,
-      candidatePhone: _phoneController.text.trim(),
+      candidatePhone: widget.user.phoneNumber,
     );
     if (!verified || !mounted) return;
 
@@ -1660,26 +1315,9 @@ class _ProviderInterviewScreenState
     try {
       final firestore = ref.read(firestoreServiceProvider);
       final selectedCategories = _allSelectedCategories;
-      final experienceYears = int.parse(_experienceController.text.trim());
-      final bio = _bioController.text.trim();
-
-      final providerDocuments = <String, dynamic>{
-        'qualificationCertificateConfirmed': _hasQualificationDoc,
-        'identityDocumentConfirmed': _hasIdentityDoc,
-        'portfolioPhotosConfirmed': _hasPortfolioPhotos,
-        'criminalRecordConfirmed': _hasCriminalRecordDoc,
-        'taxPlateProvided': _hasTaxPlate,
-        'chamberRegistrationProvided': _hasChamberRegistration,
-        if (_referenceNameController.text.trim().isNotEmpty)
-          'referenceName': _referenceNameController.text.trim(),
-        if (_referencePhoneController.text.trim().isNotEmpty)
-          'referencePhone': _referencePhoneController.text.trim(),
-      };
 
       final providerVerification = <String, dynamic>{
-        'officialInterviewRequired': _ackOfficialInterview,
-        'documentCheckRequired': _ackDocumentCheck,
-        'referenceCheckRequired': _ackReferenceCheck,
+        'officialInterviewRequired': _ackConfirmed,
         'submittedAt': FieldValue.serverTimestamp(),
       };
 
@@ -1687,30 +1325,11 @@ class _ProviderInterviewScreenState
       final serviceAreas = _selectedDistricts
           .map((d) => '$_serviceCity/$d')
           .toList();
-      final refreshedUser =
-          ref.read(currentUserModelProvider).valueOrNull ?? widget.user;
-      final normalizedPhone = TrustValidation.normalizeTurkishPhone(
-        _phoneController.text.trim(),
-      );
-      final storedPhone = TrustValidation.normalizeTurkishPhone(
-        refreshedUser.phoneNumber,
-      );
-      final phoneChanged =
-          normalizedPhone != null &&
-          storedPhone != null &&
-          normalizedPhone != storedPhone;
 
       final updated = widget.user.copyWith(
-        phoneNumber: normalizedPhone ?? refreshedUser.phoneNumber,
-        phoneVerified: phoneChanged ? false : true,
-        phoneVerifiedAt: phoneChanged
-            ? null
-            : (refreshedUser.phoneVerifiedAt ?? DateTime.now()),
         serviceCategories: selectedCategories,
         profession: _primaryCategory,
         primaryCategory: _primaryCategory,
-        bio: bio,
-        experienceYears: experienceYears,
         serviceCity: _serviceCity,
         serviceDistricts: List<String>.from(_selectedDistricts),
         serviceNeighborhoods: neighborhoods,
@@ -1729,7 +1348,6 @@ class _ProviderInterviewScreenState
         canReceiveScheduledJobs: false,
         documentsRequired: true,
         interviewCompleted: true,
-        providerDocuments: providerDocuments,
         providerVerification: providerVerification,
         updatedAt: DateTime.now(),
       );
@@ -1761,16 +1379,6 @@ class _ProviderInterviewScreenState
             'interviewCompleted': true,
           }, SetOptions(merge: true));
 
-      // Usta belge sistemi (operatör onayı 2026-08-03): seçilen
-      // kategorilerden herhangi biri mesleki belge zorunlu tutuyorsa
-      // (bkz. ServiceCatalog.requiredProviderDocuments) ve usta "belgem
-      // var" onay kutusunu işaretlediyse, admin incelemesine düşecek bir
-      // "pending" yeterlilik kaydı oluştur. Onaylanana kadar bu kategoride
-      // riskli işlere teklif veremez — bkz. regulated_work_gate.ts.
-      if (_hasQualificationDoc) {
-        await _submitRegulatedCapabilityRequests(selectedCategories);
-      }
-
       if (mounted) {
         showThemedSnackBar(
           context,
@@ -1793,58 +1401,6 @@ class _ProviderInterviewScreenState
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
-    }
-  }
-
-  /// Selected categories that require a professional document (per
-  /// ServiceCatalog matrix) each get a 'pending' providerCapabilities
-  /// record submitted for admin review. Best-effort: a failure here must
-  /// not block the provider application itself, which already succeeded.
-  Future<void> _submitRegulatedCapabilityRequests(
-    List<String> selectedCategoryNames,
-  ) async {
-    final callable = FirebaseFunctions.instanceFor(
-      region: 'us-central1',
-    ).httpsCallable('submitProviderCapabilityRequest');
-    final requestedKeys = <String>{};
-    for (final categoryName in selectedCategoryNames) {
-      // Selected categories are display names ('Elektrik', 'Kombi ve
-      // Klima') — resolve to the catalog serviceId ('elektrik', 'klima')
-      // before checking requiredProviderDocuments.
-      final config = ServiceCatalog.resolve(serviceName: categoryName);
-      if (config == null) continue;
-
-      if (config.regulatedSubcategories.isNotEmpty) {
-        final selectedSubIds =
-            _selectedSubcategoryIds[config.serviceId] ?? const <String>{};
-        for (final sub in config.regulatedSubcategories) {
-          if (!selectedSubIds.contains(sub.id)) continue;
-          if (sub.requiredProviderDocuments.isEmpty) continue;
-          final key = '${config.serviceId}_${sub.id}';
-          if (!requestedKeys.add(key)) continue;
-          try {
-            await callable.call(<String, dynamic>{
-              'categoryId': config.serviceId,
-              'subcategoryId': sub.id,
-            });
-          } catch (_) {
-            // Best-effort — provider can resubmit later from their
-            // profile; don't block the application flow on this.
-          }
-        }
-        continue;
-      }
-
-      if (config.requiredProviderDocuments.isEmpty) continue;
-      if (!requestedKeys.add(config.serviceId)) continue;
-      try {
-        await callable.call(<String, dynamic>{
-          'categoryId': config.serviceId,
-        });
-      } catch (_) {
-        // Best-effort — provider can resubmit later from their profile;
-        // don't block the application flow on this.
-      }
     }
   }
 }

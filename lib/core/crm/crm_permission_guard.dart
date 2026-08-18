@@ -116,6 +116,13 @@ class CrmPermissionGuard {
   static bool canReviewProviderCapabilities(StaffModel staff) =>
       _has(staff, 'providers.approve') || staff.isAdminRole;
 
+  /// Cleanza Ekibi (il bazlı güvenilir iç ekip) üyelik yönetimi + işleri
+  /// manuel fiyatla doğrudan yönlendirme. Backend'de aynı, önceden
+  /// tanımlı-ama-kullanılmayan 'emergency.reassign' izniyle korunur
+  /// (setInternalTeamMembership / dispatchJobToInternalTeam).
+  static bool canManageInternalTeam(StaffModel staff) =>
+      _has(staff, 'emergency.reassign') || staff.isAdminRole;
+
   static bool canDisputes(StaffModel staff) =>
       _has(staff, 'disputes.manage') ||
       canDisputesRead(staff) ||
@@ -156,6 +163,15 @@ class CrmPermissionGuard {
 
   static bool canCampaignsApprove(StaffModel staff) =>
       _has(staff, 'campaigns.approve') || staff.isAdminRole;
+
+  static bool canMessagingRead(StaffModel staff) =>
+      _has(staff, 'messaging.read') ||
+      _has(staff, 'messaging.manage') ||
+      _has(staff, 'messaging.send') ||
+      staff.isAdminRole;
+
+  static bool canMessagingSend(StaffModel staff) =>
+      _has(staff, 'messaging.send') || staff.isAdminRole;
 
   static bool canCampaignsManage(StaffModel staff) =>
       _has(staff, 'campaigns.manage') || staff.isAdminRole;
@@ -236,6 +252,7 @@ class CrmPermissionGuard {
       'followUps' => canFollowUps(staff),
       'disputes' => canDisputes(staff) || canReadCases(staff),
       'pricingGrowth' => canPricingRead(staff),
+      'broadcastMessaging' => canMessagingRead(staff),
       'qualityControl' => canQualityControl(staff),
       'scheduling' => canViewSchedule(staff),
       'marketLocations' => _has(staff, 'market_locations.read'),
@@ -252,6 +269,7 @@ class CrmPermissionGuard {
       'academyManagement' => canAcademyContentManage(staff),
       'academyCertifications' => canAcademyCertificationsManage(staff),
       'providerCapabilityReview' => canReviewProviderCapabilities(staff),
+      'internalTeam' => canManageInternalTeam(staff),
       'systemHealth' => staff.isAdminRole || staff.isProtectedSuperAdmin,
       'testTools' => staff.isAdminRole || staff.isProtectedSuperAdmin,
       _ => canViewJobs(staff),

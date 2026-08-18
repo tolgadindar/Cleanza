@@ -55,6 +55,14 @@ class UserModel {
   final double? rating;
   final int? totalJobs;
   final List<String>? serviceCategories;
+  /// Ustanın sahip olduğu ekipman listesi (self-declared, yumuşak
+  /// eşleştirme sinyali — bkz. ServiceTypeConfig.requiredEquipment).
+  final List<String>? equipmentCapabilities;
+  /// Admin onaylı kategori belgeleri — functions/src/admin/
+  /// provider_capability_admin.ts setProviderCapabilityStatus tarafından
+  /// denormalize edilir (yalnızca kategori adı, hiçbir belge dosyası/numarası
+  /// yok — müşteri profilinde güvenle gösterilebilir).
+  final List<String>? approvedCapabilityCategories;
   final List<String>? serviceIds;
   final List<String>? categoryIds;
   final List<String>? tradeIds;
@@ -120,6 +128,8 @@ class UserModel {
   final bool? interviewCompleted;
   final Map<String, dynamic>? providerDocuments;
   final Map<String, dynamic>? providerVerification;
+  /// Real uploaded verification files: {docType: {url, uploadedAt, status}}.
+  final Map<String, dynamic>? verificationDocuments;
   final bool? isTestAccount;
   final bool? isSuperTestAccount;
   final bool? isTestData;
@@ -193,6 +203,8 @@ class UserModel {
     this.rating,
     this.totalJobs,
     this.serviceCategories,
+    this.equipmentCapabilities,
+    this.approvedCapabilityCategories,
     this.serviceIds,
     this.categoryIds,
     this.tradeIds,
@@ -254,6 +266,7 @@ class UserModel {
     this.interviewCompleted,
     this.providerDocuments,
     this.providerVerification,
+    this.verificationDocuments,
     this.isTestAccount,
     this.isSuperTestAccount,
     this.isTestData,
@@ -801,6 +814,10 @@ class UserModel {
       rating: map['rating']?.toDouble(),
       totalJobs: map['totalJobs']?.toInt(),
       serviceCategories: _mergedServiceCategories(map),
+      equipmentCapabilities: _stringListFrom(map['equipmentCapabilities']),
+      approvedCapabilityCategories: _stringListFrom(
+        map['approvedCapabilityCategories'],
+      ),
       serviceIds: _stringListFrom(map['serviceIds']),
       categoryIds: _mergeStringLists(
         _stringListFrom(map['categoryIds']),
@@ -905,6 +922,9 @@ class UserModel {
       providerVerification: map['providerVerification'] != null
           ? Map<String, dynamic>.from(map['providerVerification'] as Map)
           : null,
+      verificationDocuments: map['verificationDocuments'] != null
+          ? Map<String, dynamic>.from(map['verificationDocuments'] as Map)
+          : null,
       isTestAccount: parseBool(map['isTestAccount']),
       isSuperTestAccount: parseBool(map['isSuperTestAccount']),
       isTestData: parseBool(map['isTestData']),
@@ -984,6 +1004,8 @@ class UserModel {
       'rating': rating,
       'totalJobs': totalJobs,
       'serviceCategories': serviceCategories,
+      'equipmentCapabilities': equipmentCapabilities,
+      'approvedCapabilityCategories': approvedCapabilityCategories,
       'subSkills': subSkills,
       'serviceAreas': serviceAreas,
       if (serviceCity != null) 'serviceCity': serviceCity,
@@ -1045,6 +1067,8 @@ class UserModel {
       if (providerDocuments != null) 'providerDocuments': providerDocuments,
       if (providerVerification != null)
         'providerVerification': providerVerification,
+      if (verificationDocuments != null)
+        'verificationDocuments': verificationDocuments,
       if (isTestAccount != null) 'isTestAccount': isTestAccount,
       if (isSuperTestAccount != null) 'isSuperTestAccount': isSuperTestAccount,
       if (isTestData != null) 'isTestData': isTestData,
@@ -1106,6 +1130,8 @@ class UserModel {
     double? rating,
     int? totalJobs,
     List<String>? serviceCategories,
+    List<String>? equipmentCapabilities,
+    List<String>? approvedCapabilityCategories,
     List<String>? serviceIds,
     List<String>? categoryIds,
     List<String>? tradeIds,
@@ -1165,6 +1191,7 @@ class UserModel {
     bool? interviewCompleted,
     Map<String, dynamic>? providerDocuments,
     Map<String, dynamic>? providerVerification,
+    Map<String, dynamic>? verificationDocuments,
     bool? isTestAccount,
     bool? isSuperTestAccount,
     bool? isTestData,
@@ -1230,6 +1257,9 @@ class UserModel {
       rating: rating ?? this.rating,
       totalJobs: totalJobs ?? this.totalJobs,
       serviceCategories: serviceCategories ?? this.serviceCategories,
+      equipmentCapabilities: equipmentCapabilities ?? this.equipmentCapabilities,
+      approvedCapabilityCategories:
+          approvedCapabilityCategories ?? this.approvedCapabilityCategories,
       serviceIds: serviceIds ?? this.serviceIds,
       categoryIds: categoryIds ?? this.categoryIds,
       tradeIds: tradeIds ?? this.tradeIds,
@@ -1295,6 +1325,7 @@ class UserModel {
       interviewCompleted: interviewCompleted ?? this.interviewCompleted,
       providerDocuments: providerDocuments ?? this.providerDocuments,
       providerVerification: providerVerification ?? this.providerVerification,
+      verificationDocuments: verificationDocuments ?? this.verificationDocuments,
       isTestAccount: isTestAccount ?? this.isTestAccount,
       isSuperTestAccount: isSuperTestAccount ?? this.isSuperTestAccount,
       isTestData: isTestData ?? this.isTestData,

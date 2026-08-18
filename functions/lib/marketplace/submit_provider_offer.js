@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.submitProviderOffer = void 0;
+exports.resolveOfferEquipmentMatch = resolveOfferEquipmentMatch;
 exports.submitProviderOfferHandler = submitProviderOfferHandler;
 /**
  * Phase 20 P1 — Server-authoritative provider offer submit with phone gate.
@@ -13,9 +14,28 @@ const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const app_check_policy_1 = require("../security/app_check_policy");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
+const service_catalog_1 = require("../services/service_catalog");
 const project_desk_core_1 = require("./project_desk_core");
 const provider_offer_eligibility_1 = require("./provider_offer_eligibility");
 const db = () => (0, admin_sdk_1.adminFirestore)();
+/**
+ * Yumuşak ekipman eşleştirme sinyali (katı filtre değil — ekipmansız usta
+ * da teklif verebilir). Kategorinin requiredEquipment listesi boşsa her
+ * zaman true. Teklif oluşturulduğu anda denormalize edilir (offer.providerEquipped)
+ * — müşteri tarafında sıralama artışı + "Ekipmanlı" rozeti için kullanılır.
+ */
+function resolveOfferEquipmentMatch(providerEquipment, job) {
+    const required = (0, service_catalog_1.resolveServiceConfigOrFallback)({
+        categoryId: job.category,
+        categoryName: job.category,
+    }).requiredEquipment ?? [];
+    if (required.length === 0)
+        return true;
+    const owned = Array.isArray(providerEquipment)
+        ? providerEquipment.map((v) => String(v))
+        : [];
+    return required.every((item) => owned.includes(item));
+}
 async function submitProviderOfferHandler(request) {
     (0, app_check_policy_1.observeAppCheckToken)(request, 'submitProviderOffer');
     const providerId = (0, phone_verification_core_1.text)(request.auth?.uid);
@@ -111,6 +131,7 @@ async function submitProviderOfferHandler(request) {
             createdAt: firestore_1.FieldValue.serverTimestamp(),
             updatedAt: firestore_1.FieldValue.serverTimestamp(),
             ...publicFields,
+            providerEquipped: resolveOfferEquipmentMatch(provider.equipmentCapabilities, jobTx),
             ...(provider.isTestAccount === true ? { isTestAccount: true } : {}),
         });
         const jobUpdate = {
