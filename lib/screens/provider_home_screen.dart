@@ -28,6 +28,7 @@ import '../widgets/provider/job_listing_card.dart';
 import '../widgets/provider/provider_empty_state_card.dart';
 import 'provider/provider_schedule_screen.dart';
 import 'provider/provider_academy_screen.dart';
+import 'provider/provider_leaderboard_screen.dart';
 import '../widgets/assistant/cleanza_assistant_launcher.dart';
 import '../widgets/assistant/cleanza_assistant_role.dart';
 import '../widgets/provider/provider_permission_grid.dart';
@@ -245,6 +246,17 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
         onHome: () => setState(() => _selectedIndex = 0),
         onOpenAccount: () => setState(() => _selectedIndex = 5),
         actions: [
+          IconButton(
+            tooltip: 'Cleanza Ligi',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ProviderLeaderboardScreen(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.emoji_events_outlined),
+          ),
           IconButton(
             tooltip: 'Cleanza Akademi',
             onPressed: () {
@@ -582,13 +594,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
 
     final chatsAsync = ref.watch(userChatsProvider(access.userId!));
 
-    return Scaffold(
-      appBar: const CleanzaWorkspaceAppBar(
-        workspace: WorkspaceKind.provider,
-        title: 'Mesajlar',
-        showBack: false,
-      ),
-      body: chatsAsync.when(
+    return chatsAsync.when(
         data: (rawChats) {
           // 'Call Center' mesajlarını gizle
           final chats = rawChats.where((chat) {
@@ -735,7 +741,6 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
             ),
           ),
         ),
-      ),
     );
   }
 

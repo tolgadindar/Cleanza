@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/dashboard_access.dart';
@@ -243,10 +245,9 @@ class _ProviderEkiplerHubScreenState
     if (widget.embedded) return body;
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Ekipler'),
-        backgroundColor: AppTheme.surfaceOlive,
-        foregroundColor: AppTheme.textCream,
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: 'Ekipler',
       ),
       body: body,
     );

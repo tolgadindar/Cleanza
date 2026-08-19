@@ -7,7 +7,6 @@ import CtaButton from "@/components/CtaButton";
 import { SERVICE_CATEGORIES } from "@/lib/services";
 import { buildPageMetadata } from "@/lib/seo";
 import { APP_LINKS, canonicalUrl } from "@/lib/site";
-import { SERVICE_SEO_PAGES } from "@/lib/service-pages";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Hizmetler",
@@ -40,29 +39,37 @@ export default function HizmetlerPage() {
         lead="Aşağıdaki kategoriler Cleanza uygulamasında talep oluşturabileceğiniz hizmet alanlarıdır. Uygunluk konum ve pilot kapsama göre değişebilir."
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {SERVICE_CATEGORIES.map((cat, index) => {
-          const detail = SERVICE_SEO_PAGES[index];
+        {SERVICE_CATEGORIES.map((cat) => {
           return (
             <article key={cat.id} className="backdrop-card rounded-2xl p-5">
               <h2 className="text-lg font-semibold text-white">
-                <Link href={`/hizmetler/${detail.slug}`} className="hover:text-[var(--accent)] hover:underline">
-                  {cat.name}
-                </Link>
+                {cat.slug ? (
+                  <Link href={`/hizmetler/${cat.slug}`} className="hover:text-[var(--accent)] hover:underline">
+                    {cat.name}
+                  </Link>
+                ) : cat.name}
               </h2>
               <p className="mt-2 text-sm text-white/75">{cat.summary}</p>
-              <Link href={`/hizmetler/${detail.slug}`} className="mt-3 inline-block text-sm font-semibold text-[var(--accent)] hover:underline">
-                Kapsam ve hazırlık bilgileri →
-              </Link>
+              {cat.slug ? (
+                <Link href={`/hizmetler/${cat.slug}`} className="mt-3 inline-block text-sm font-semibold text-[var(--accent)] hover:underline">
+                  Kapsam ve hazırlık bilgileri →
+                </Link>
+              ) : (
+                <p className="mt-3 text-sm font-semibold text-[var(--accent)]">Kademeli pilot kapsamı · Uygunluk uygulamada kontrol edilir</p>
+              )}
             </article>
           );
         })}
       </div>
+      <p className="mt-4 text-sm text-white/70">
+        Kategori listesi platform kapsamını gösterir; her kategori veya bölgenin aynı anda talebe açık olduğu anlamına gelmez.
+      </p>
       <Section title="Hizmet talebi oluşturma">
         <p>
           Kategori seçimi ve talep detayları uygulama içinde tamamlanır. Hizmeti bizzat ifa eden taraf
           bağımsız ustalardır; Cleanza eşleştirme ve süreç yönetimi sağlar.
         </p>
-        <CtaButton href={APP_LINKS.customerLogin}>Uygulamada Hizmet Al</CtaButton>
+        <CtaButton href={APP_LINKS.customerLogin} trackingRole="customer">Uygulamada Hizmet Al</CtaButton>
       </Section>
     </PageShell>
   );

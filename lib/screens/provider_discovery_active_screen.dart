@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/discovery/discovery_answer_utils.dart';
@@ -399,13 +401,9 @@ class _ProviderDiscoveryActiveScreenState
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        backgroundColor: AppTheme.surfaceOlive,
-        title: const Text(
-          'Saha Keşif Görevi',
-          style: TextStyle(color: AppTheme.textCream),
-        ),
-        iconTheme: const IconThemeData(color: AppTheme.textCream),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.discoveryOperator,
+        title: 'Saha Keşif Görevi',
       ),
       body: !_initialized
           ? const Center(
@@ -513,7 +511,8 @@ class _ProviderDiscoveryActiveScreenState
                     const SizedBox(height: 12),
                   ],
                   if (_stepBlockedWarning &&
-                      step != DiscoveryInspectionStep.executionModelBriefing) ...[
+                      step !=
+                          DiscoveryInspectionStep.executionModelBriefing) ...[
                     _buildStepBlockedBanner(),
                     const SizedBox(height: 12),
                   ],

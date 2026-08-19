@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 import '../../core/corporate/organization_roles.dart';
 import '../../core/theme/app_theme.dart';
@@ -170,11 +173,10 @@ class _CorporateOnboardingScreenState
       Navigator.of(context).maybePop(result);
     } catch (e) {
       if (!mounted) return;
-      showThemedSnackBar(
-        context,
-        e.toString().replaceFirst('Exception: ', ''),
-        type: FeedbackType.error,
-      );
+      final message = e is FirebaseException
+          ? (e.message ?? 'Kurum oluşturulamadı. Lütfen tekrar deneyin.')
+          : e.toString().replaceFirst('Exception: ', '');
+      showThemedSnackBar(context, message, type: FeedbackType.error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -189,9 +191,9 @@ class _CorporateOnboardingScreenState
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        backgroundColor: AppTheme.surfaceOlive,
-        title: Text(_titles[_step]),
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.corporate,
+        title: _titles[_step],
       ),
       body: Column(
         children: [
@@ -217,11 +219,7 @@ class _CorporateOnboardingScreenState
                     _field(_taxNumber, 'Vergi no'),
                     _field(_taxOffice, 'Vergi dairesi'),
                     _field(_invoiceEmail, 'Fatura e-posta'),
-                    _field(
-                      _invoiceAddress,
-                      'Fatura adresi',
-                      maxLines: 2,
-                    ),
+                    _field(_invoiceAddress, 'Fatura adresi', maxLines: 2),
                     Text(
                       'Resmi e-Fatura entegrasyonu yakında; şimdilik Cleanza tarafından düzenlenen dahili fatura kaydı kullanılır.',
                       style: TextStyle(

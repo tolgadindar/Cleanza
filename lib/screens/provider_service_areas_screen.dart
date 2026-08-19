@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,10 +14,12 @@ class ProviderServiceAreasScreen extends ConsumerStatefulWidget {
   const ProviderServiceAreasScreen({super.key});
 
   @override
-  ConsumerState<ProviderServiceAreasScreen> createState() => _ProviderServiceAreasScreenState();
+  ConsumerState<ProviderServiceAreasScreen> createState() =>
+      _ProviderServiceAreasScreenState();
 }
 
-class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceAreasScreen> {
+class _ProviderServiceAreasScreenState
+    extends ConsumerState<ProviderServiceAreasScreen> {
   Set<String> _selectedCategories = {};
   bool _isSaving = false;
   bool _isRequestingChange = false;
@@ -37,31 +41,42 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
 
     return Scaffold(
       backgroundColor: colorScheme.background,
-      appBar: AppBar(
-        title: Text("Hizmet Alanlarım", style: TextStyle(color: colorScheme.onBackground, fontWeight: FontWeight.bold)),
-        backgroundColor: colorScheme.background,
-        elevation: 0,
-        iconTheme: IconThemeData(color: colorScheme.onBackground),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: 'Hizmet Alanlarım',
       ),
       body: currentUserAsync.when(
         data: (user) {
           if (user == null) {
-            return Center(child: Text("Giriş yapmalısınız", style: TextStyle(color: colorScheme.onBackground)));
+            return Center(
+              child: Text(
+                "Giriş yapmalısınız",
+                style: TextStyle(color: colorScheme.onBackground),
+              ),
+            );
           }
 
           final isApproved = user.isApprovedProvider;
           final approvedCategories = user.serviceCategories ?? const <String>[];
 
-          if (isApproved && _selectedCategories.isEmpty && approvedCategories.isNotEmpty) {
+          if (isApproved &&
+              _selectedCategories.isEmpty &&
+              approvedCategories.isNotEmpty) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) {
-                setState(() => _selectedCategories = approvedCategories.toSet());
+                setState(
+                  () => _selectedCategories = approvedCategories.toSet(),
+                );
               }
             });
-          } else if (!isApproved && user.serviceCategories != null && _selectedCategories.isEmpty) {
+          } else if (!isApproved &&
+              user.serviceCategories != null &&
+              _selectedCategories.isEmpty) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) {
-                setState(() => _selectedCategories = user.serviceCategories!.toSet());
+                setState(
+                  () => _selectedCategories = user.serviceCategories!.toSet(),
+                );
               }
             });
           }
@@ -75,7 +90,9 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isApproved ? "Onaylı Hizmet Alanlarınız" : "Uzmanlık Alanlarınızı Seçin",
+                        isApproved
+                            ? "Onaylı Hizmet Alanlarınız"
+                            : "Uzmanlık Alanlarınızı Seçin",
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -101,7 +118,9 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
                             return Chip(
                               label: Text(category),
                               backgroundColor: AppTheme.surfaceOlive,
-                              labelStyle: const TextStyle(color: AppTheme.textCream),
+                              labelStyle: const TextStyle(
+                                color: AppTheme.textCream,
+                              ),
                             );
                           }).toList(),
                         ),
@@ -111,23 +130,40 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
                           child: OutlinedButton.icon(
                             onPressed: _isRequestingChange
                                 ? null
-                                : () => _showChangeRequestDialog(context, ref, user.uid, approvedCategories, categoriesAsync.value ?? []),
+                                : () => _showChangeRequestDialog(
+                                    context,
+                                    ref,
+                                    user.uid,
+                                    approvedCategories,
+                                    categoriesAsync.value ?? [],
+                                  ),
                             icon: const Icon(Icons.edit_outlined),
-                            label: const Text('Hizmet alanı değişikliği talep et'),
+                            label: const Text(
+                              'Hizmet alanı değişikliği talep et',
+                            ),
                           ),
                         ),
                       ] else ...[
                         SizedBox(height: 24.h),
                         categoriesAsync.when(
-                          data: (categories) => _buildCategoryPicker(categories, colorScheme, editable: true),
+                          data: (categories) => _buildCategoryPicker(
+                            categories,
+                            colorScheme,
+                            editable: true,
+                          ),
                           loading: () => Center(
                             child: Padding(
                               padding: EdgeInsets.all(40.w),
-                              child: CircularProgressIndicator(color: AppTheme.textCream),
+                              child: CircularProgressIndicator(
+                                color: AppTheme.textCream,
+                              ),
                             ),
                           ),
                           error: (err, stack) => Center(
-                            child: Text('Kategoriler yüklenemedi: $err', style: TextStyle(color: colorScheme.error)),
+                            child: Text(
+                              'Kategoriler yüklenemedi: $err',
+                              style: TextStyle(color: colorScheme.error),
+                            ),
                           ),
                         ),
                       ],
@@ -153,7 +189,9 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
                     child: SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: _isSaving ? null : () => _saveCategories(context, ref, user.uid),
+                        onPressed: _isSaving
+                            ? null
+                            : () => _saveCategories(context, ref, user.uid),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: colorScheme.primary,
                           foregroundColor: colorScheme.onPrimary,
@@ -168,7 +206,9 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
                                 width: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(AppTheme.textCream),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    AppTheme.textCream,
+                                  ),
                                 ),
                               )
                             : Text(
@@ -186,7 +226,8 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
             ],
           );
         },
-        loading: () => Center(child: CircularProgressIndicator(color: AppTheme.textCream)),
+        loading: () =>
+            Center(child: CircularProgressIndicator(color: AppTheme.textCream)),
         error: (_, __) => Center(child: Text("Hata oluştu")),
       ),
     );
@@ -203,7 +244,10 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
           padding: EdgeInsets.all(40.w),
           child: Text(
             "Henüz kategori bulunmuyor",
-            style: TextStyle(color: colorScheme.onBackground.withOpacity(0.8), fontSize: 16),
+            style: TextStyle(
+              color: colorScheme.onBackground.withOpacity(0.8),
+              fontSize: 16,
+            ),
           ),
         ),
       );
@@ -223,7 +267,8 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
                   setState(() {
                     if (isSelected) {
                       _selectedCategories.remove(categoryName);
-                    } else if (_selectedCategories.length >= ProviderServiceLimits.maxServiceCategories) {
+                    } else if (_selectedCategories.length >=
+                        ProviderServiceLimits.maxServiceCategories) {
                       showThemedSnackBar(
                         context,
                         ProviderServiceLimits.limitMessage,
@@ -253,21 +298,29 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
               children: [
                 Icon(
                   _getIconFromString(categoryIcon),
-                  color: isSelected ? AppTheme.textCream : AppTheme.accentMustard,
+                  color: isSelected
+                      ? AppTheme.textCream
+                      : AppTheme.accentMustard,
                   size: 20,
                 ),
                 SizedBox(width: 8.w),
                 Text(
                   categoryName,
                   style: TextStyle(
-                    color: isSelected ? AppTheme.textCream : colorScheme.onSurface,
+                    color: isSelected
+                        ? AppTheme.textCream
+                        : colorScheme.onSurface,
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
                   ),
                 ),
                 if (isSelected) ...[
                   SizedBox(width: 8.w),
-                  const Icon(Icons.check_circle, color: AppTheme.textCream, size: 18),
+                  const Icon(
+                    Icons.check_circle,
+                    color: AppTheme.textCream,
+                    size: 18,
+                  ),
                 ],
               ],
             ),
@@ -318,7 +371,9 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
                             onSelected: (value) {
                               setDialogState(() {
                                 if (value) {
-                                  if (requested.length >= ProviderServiceLimits.maxServiceCategories) {
+                                  if (requested.length >=
+                                      ProviderServiceLimits
+                                          .maxServiceCategories) {
                                     showThemedSnackBar(
                                       dialogContext,
                                       ProviderServiceLimits.limitMessage,
@@ -356,7 +411,8 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
                             );
                             return;
                           }
-                          if (requested.length > ProviderServiceLimits.maxServiceCategories) {
+                          if (requested.length >
+                              ProviderServiceLimits.maxServiceCategories) {
                             showThemedSnackBar(
                               dialogContext,
                               ProviderServiceLimits.limitMessage,
@@ -367,7 +423,9 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
 
                           setState(() => _isRequestingChange = true);
                           try {
-                            await ref.read(firestoreServiceProvider).createProviderServiceChangeRequest(
+                            await ref
+                                .read(firestoreServiceProvider)
+                                .createProviderServiceChangeRequest(
                                   providerId: uid,
                                   currentServiceIds: currentCategories,
                                   requestedServiceIds: requested.toList(),
@@ -382,10 +440,15 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
                             }
                           } catch (e) {
                             if (dialogContext.mounted) {
-                              showThemedSnackBar(dialogContext, '$e', type: FeedbackType.error);
+                              showThemedSnackBar(
+                                dialogContext,
+                                '$e',
+                                type: FeedbackType.error,
+                              );
                             }
                           } finally {
-                            if (mounted) setState(() => _isRequestingChange = false);
+                            if (mounted)
+                              setState(() => _isRequestingChange = false);
                           }
                         },
                   child: const Text('Talep Gönder'),
@@ -398,9 +461,18 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
     );
   }
 
-  Future<void> _saveCategories(BuildContext context, WidgetRef ref, String uid) async {
-    if (_selectedCategories.length > ProviderServiceLimits.maxServiceCategories) {
-      showThemedSnackBar(context, ProviderServiceLimits.limitMessage, type: FeedbackType.warning);
+  Future<void> _saveCategories(
+    BuildContext context,
+    WidgetRef ref,
+    String uid,
+  ) async {
+    if (_selectedCategories.length >
+        ProviderServiceLimits.maxServiceCategories) {
+      showThemedSnackBar(
+        context,
+        ProviderServiceLimits.limitMessage,
+        type: FeedbackType.warning,
+      );
       return;
     }
 
@@ -411,7 +483,9 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
       final user = ref.read(currentUserModelProvider).value;
       if (user == null) throw Exception("Kullanıcı bulunamadı");
       if (user.isApprovedProvider) {
-        throw Exception('Onaylı ustalar hizmet alanlarını doğrudan değiştiremez.');
+        throw Exception(
+          'Onaylı ustalar hizmet alanlarını doğrudan değiştiremez.',
+        );
       }
 
       final updatedUser = user.copyWith(
@@ -423,11 +497,16 @@ class _ProviderServiceAreasScreenState extends ConsumerState<ProviderServiceArea
       ref.invalidate(currentUserModelProvider);
 
       if (mounted) {
-        showThemedSnackBar(context, "${_selectedCategories.length} hizmet alanı kaydedildi!", type: FeedbackType.success);
+        showThemedSnackBar(
+          context,
+          "${_selectedCategories.length} hizmet alanı kaydedildi!",
+          type: FeedbackType.success,
+        );
         Navigator.pop(context);
       }
     } catch (e) {
-      if (mounted) showThemedSnackBar(context, "Hata: $e", type: FeedbackType.error);
+      if (mounted)
+        showThemedSnackBar(context, "Hata: $e", type: FeedbackType.error);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }

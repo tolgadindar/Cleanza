@@ -34,7 +34,7 @@ export default function NasilCalisirPage() {
               <strong>İşi güvenli tamamla</strong> — Onay, mesajlaşma ve tamamlama adımları takip edilir.
             </li>
           </ol>
-          <CtaButton href={APP_LINKS.customerLogin}>Hizmet Al</CtaButton>
+          <CtaButton href={APP_LINKS.customerLogin} trackingRole="customer">Hizmet Al</CtaButton>
         </Section>
         <Section title="Usta akışı" id="usta">
           <ol className="list-decimal space-y-3 pl-5">
@@ -51,7 +51,7 @@ export default function NasilCalisirPage() {
               <strong>İşi tamamla ve ödeme</strong> — Kanıt, onay ve ödeme süreci platformda yürütülür.
             </li>
           </ol>
-          <CtaButton href={APP_LINKS.providerEntry} variant="secondary">
+          <CtaButton href={APP_LINKS.providerEntry} variant="secondary" trackingRole="provider">
             Usta Olarak Katıl
           </CtaButton>
         </Section>

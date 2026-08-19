@@ -5,6 +5,7 @@ import '../../core/crm/crm_permission_guard.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/staff_model.dart';
 import '../../services/ai_service.dart';
+import 'crm_job_detail_screen.dart';
 
 class CrmPilotReadinessScreen extends StatefulWidget {
   const CrmPilotReadinessScreen({super.key, required this.staff});
@@ -129,6 +130,13 @@ class _CrmPilotReadinessScreenState extends State<CrmPilotReadinessScreen> {
       return Center(child: Text(_error!));
     }
     final overview = _overview!;
+    final monitoringSummary = Map<String, dynamic>.from(
+      (_monitoring?['summary'] as Map?) ?? const {},
+    );
+    final offerRiskJobs = ((_monitoring?['offerRiskJobs'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -186,11 +194,98 @@ class _CrmPilotReadinessScreenState extends State<CrmPilotReadinessScreen> {
             'Pilot izleme',
             style: TextStyle(color: AppTheme.accentMustard),
           ),
-          Text(
-            'İşler: ${(_monitoring!['summary'] as Map?)?['jobsRequested'] ?? 0} • '
-            'AI: ${(_monitoring!['summary'] as Map?)?['aiUsage'] ?? 0}',
-            style: const TextStyle(color: AppTheme.textCream),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _funnelMetric('Talep', monitoringSummary['jobsRequested']),
+              _funnelMetric('Teklif alan', monitoringSummary['jobsWithOffer']),
+              _funnelMetric('Kabul', monitoringSummary['jobsAccepted']),
+              _funnelMetric('Ödeme', monitoringSummary['jobsPaid']),
+              _funnelMetric('Tamamlanan', monitoringSummary['jobsCompleted']),
+              _funnelMetric(
+                'Teklifsiz aktif',
+                monitoringSummary['activeWithoutOffer'],
+                warning:
+                    (monitoringSummary['activeWithoutOffer'] as num? ?? 0) > 0,
+              ),
+              _funnelMetric(
+                'İlk teklif ölçülen',
+                monitoringSummary['firstOfferMeasuredJobs'],
+              ),
+              _funnelMetric(
+                'İlk teklif medyan',
+                '${monitoringSummary['firstOfferMedianMinutes'] ?? 0} dk',
+              ),
+              _funnelMetric(
+                'İlk teklif P90',
+                '${monitoringSummary['firstOfferP90Minutes'] ?? 0} dk',
+              ),
+              _funnelMetric(
+                'En eski teklifsiz',
+                '${monitoringSummary['oldestActiveWithoutOfferMinutes'] ?? 0} dk',
+                warning:
+                    (monitoringSummary['activeWithoutOffer'] as num? ?? 0) > 0,
+              ),
+            ],
           ),
+          const SizedBox(height: 8),
+          Text(
+            'Teklif kapsaması %${monitoringSummary['offerCoveragePercent'] ?? 0} • '
+            'Kabul %${monitoringSummary['acceptancePercent'] ?? 0} • '
+            'Ödeme %${monitoringSummary['paymentPercent'] ?? 0} • '
+            'Tamamlama %${monitoringSummary['completionPercent'] ?? 0}',
+            style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+          ),
+          if (offerRiskJobs.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text(
+              'Concierge — teklifsiz talepler',
+              style: TextStyle(color: AppTheme.accentMustard),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'En uzun süredir bekleyen talepler önce gösterilir. Müdahale ve kayıt için iş detayını açın.',
+              style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            for (final risk in offerRiskJobs)
+              Card(
+                color: AppTheme.surfaceOlive,
+                child: ListTile(
+                  leading: const Icon(
+                    Icons.notification_important_outlined,
+                    color: Colors.orange,
+                  ),
+                  title: Text(
+                    [risk['category']?.toString(), risk['district']?.toString()]
+                        .where((value) => value != null && value.isNotEmpty)
+                        .join(' • '),
+                    style: const TextStyle(color: AppTheme.textCream),
+                  ),
+                  subtitle: Text(
+                    risk['ageMinutes'] == null
+                        ? 'Bekleme süresi ölçülemedi'
+                        : '${risk['ageMinutes']} dakikadır teklif yok',
+                    style: const TextStyle(color: AppTheme.secondaryGrey),
+                  ),
+                  trailing: const Icon(
+                    Icons.chevron_right,
+                    color: AppTheme.secondaryGrey,
+                  ),
+                  onTap: () {
+                    final jobId = risk['jobId']?.toString() ?? '';
+                    if (jobId.isEmpty) return;
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => CrmJobDetailScreen(jobId: jobId),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
         ],
         if (CrmPermissionGuard.canApprovePilotLaunch(widget.staff)) ...[
           const SizedBox(height: 16),
@@ -217,6 +312,29 @@ class _CrmPilotReadinessScreenState extends State<CrmPilotReadinessScreen> {
             child: Text(_error!, style: const TextStyle(color: Colors.orange)),
           ),
       ],
+    );
+  }
+
+  Widget _funnelMetric(String label, Object? value, {bool warning = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: warning
+              ? Colors.orange
+              : AppTheme.secondaryGrey.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Text(
+        '$label: ${value ?? 0}',
+        style: TextStyle(
+          color: warning ? Colors.orange : AppTheme.textCream,
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
+        ),
+      ),
     );
   }
 }

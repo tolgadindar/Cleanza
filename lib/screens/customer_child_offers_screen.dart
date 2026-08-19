@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -40,10 +42,9 @@ class CustomerChildOffersScreen extends ConsumerWidget {
       ),
       error: (e, _) => Scaffold(
         backgroundColor: AppTheme.backgroundOlive,
-        appBar: AppBar(
-          title: const Text('Teklifler'),
-          backgroundColor: AppTheme.surfaceOlive,
-          foregroundColor: AppTheme.textCream,
+        appBar: const CleanzaWorkspaceAppBar(
+          workspace: WorkspaceKind.customer,
+          title: 'Teklifler',
         ),
         body: Center(
           child: Text('$e', style: const TextStyle(color: AppTheme.textCream)),
@@ -53,10 +54,9 @@ class CustomerChildOffersScreen extends ConsumerWidget {
         if (child == null) {
           return Scaffold(
             backgroundColor: AppTheme.backgroundOlive,
-            appBar: AppBar(
-              title: const Text('Teklifler'),
-              backgroundColor: AppTheme.surfaceOlive,
-              foregroundColor: AppTheme.textCream,
+            appBar: const CleanzaWorkspaceAppBar(
+              workspace: WorkspaceKind.customer,
+              title: 'Teklifler',
             ),
             body: const Center(
               child: Text(
@@ -83,10 +83,9 @@ class CustomerChildOffersScreen extends ConsumerWidget {
 
             return Scaffold(
               backgroundColor: AppTheme.backgroundOlive,
-              appBar: AppBar(
-                title: Text('$title Teklifleri'),
-                backgroundColor: AppTheme.surfaceOlive,
-                foregroundColor: AppTheme.textCream,
+              appBar: CleanzaWorkspaceAppBar(
+                workspace: WorkspaceKind.customer,
+                title: '$title Teklifleri',
               ),
               body: offersAsync.when(
                 loading: () => const Center(

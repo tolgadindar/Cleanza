@@ -322,43 +322,104 @@ class _CustomerJobActionsBarState extends ConsumerState<CustomerJobActionsBar> {
 
     final isOtp = action == JobCustomerAction.confirmOtp;
     String? otpInput;
-    if (isOtp && MockPaymentPolicy.isLocalhostOrDebug()) {
+    if (isOtp) {
+      // Previously gated on isLocalhostOrDebug() — production customers
+      // never saw this dialog at all, so confirmJobOtp was always called
+      // with no code and failed outright. Now shown unconditionally; only
+      // the pre-filled test convenience value stays debug-only.
+      final isDebug = MockPaymentPolicy.isLocalhostOrDebug();
       otpInput = await showDialog<String>(
         context: context,
         builder: (dialogContext) {
           final controller = TextEditingController(
-            text: MockPaymentCompletionPolicy.testOtpCode,
+            text: isDebug ? MockPaymentCompletionPolicy.testOtpCode : '',
           );
-          return AlertDialog(
-            backgroundColor: AppTheme.surfaceOlive,
-            title: const Text(
-              'OTP Onayı',
-              style: TextStyle(color: AppTheme.textCream),
-            ),
-            content: TextField(
-              controller: controller,
-              keyboardType: TextInputType.number,
-              style: const TextStyle(color: AppTheme.textCream),
-              decoration: const InputDecoration(
-                labelText: 'Test OTP (123456)',
-                labelStyle: TextStyle(color: AppTheme.secondaryGrey),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Vazgeç'),
-              ),
-              ElevatedButton(
-                onPressed: () =>
-                    Navigator.pop(dialogContext, controller.text.trim()),
-                child: const Text('Onayla'),
-              ),
-            ],
+          var resending = false;
+          return StatefulBuilder(
+            builder: (dialogContext, setDialogState) {
+              return AlertDialog(
+                backgroundColor: AppTheme.surfaceOlive,
+                title: const Text(
+                  'Onay Kodu',
+                  style: TextStyle(color: AppTheme.textCream),
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Telefonunuza gönderilen 6 haneli onay kodunu girin.',
+                      style: TextStyle(
+                        color: AppTheme.textCream.withValues(alpha: 0.8),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: controller,
+                      keyboardType: TextInputType.number,
+                      style: const TextStyle(color: AppTheme.textCream),
+                      decoration: InputDecoration(
+                        labelText: isDebug ? 'Test OTP (123456)' : 'Onay kodu',
+                        labelStyle: const TextStyle(
+                          color: AppTheme.secondaryGrey,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: resending
+                            ? null
+                            : () async {
+                                setDialogState(() => resending = true);
+                                try {
+                                  await ref
+                                      .read(firestoreServiceProvider)
+                                      .resendJobOtp(jobId: widget.job.id);
+                                  if (dialogContext.mounted) {
+                                    showThemedSnackBar(
+                                      dialogContext,
+                                      'Kod tekrar gönderildi.',
+                                      type: FeedbackType.info,
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (dialogContext.mounted) {
+                                    showThemedSnackBar(
+                                      dialogContext,
+                                      'Kod gönderilemedi: $e',
+                                      type: FeedbackType.error,
+                                    );
+                                  }
+                                } finally {
+                                  setDialogState(() => resending = false);
+                                }
+                              },
+                        child: Text(
+                          resending ? 'Gönderiliyor…' : 'Kodu Tekrar Gönder',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('Vazgeç'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () =>
+                        Navigator.pop(dialogContext, controller.text.trim()),
+                    child: const Text('Onayla'),
+                  ),
+                ],
+              );
+            },
           );
         },
       );
-      if (otpInput == null || !context.mounted) return;
+      if (otpInput == null || otpInput.isEmpty || !context.mounted) return;
     }
 
     final confirmed = await showDialog<bool>(

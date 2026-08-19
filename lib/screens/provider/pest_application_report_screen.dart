@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 import '../../core/errors/safe_user_error.dart';
 import '../../core/theme/app_theme.dart';
@@ -61,7 +63,9 @@ class _PestApplicationReportScreenState
 
   Future<void> _submit() async {
     if (_beforeEvidence.isEmpty || _afterEvidence.isEmpty) {
-      setState(() => _error = 'Başlangıç ve bitiş kanıt fotoğrafları zorunludur.');
+      setState(
+        () => _error = 'Başlangıç ve bitiş kanıt fotoğrafları zorunludur.',
+      );
       return;
     }
     for (final entry in {
@@ -99,7 +103,11 @@ class _PestApplicationReportScreenState
         if (widget.testRunId != null) 'testRunId': widget.testRunId,
       });
       if (mounted) {
-        showThemedSnackBar(context, 'Uygulama raporu gönderildi.', type: FeedbackType.success);
+        showThemedSnackBar(
+          context,
+          'Uygulama raporu gönderildi.',
+          type: FeedbackType.success,
+        );
         Navigator.of(context).pop(true);
       }
     } catch (e) {
@@ -113,10 +121,9 @@ class _PestApplicationReportScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        backgroundColor: AppTheme.surfaceOlive,
-        title: const Text('İlaçlama Uygulama Raporu', style: TextStyle(color: AppTheme.textCream)),
-        iconTheme: const IconThemeData(color: AppTheme.textCream),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: 'İlaçlama Uygulama Raporu',
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -127,7 +134,11 @@ class _PestApplicationReportScreenState
           _field('Uygulama yöntemi', _applicationMethod, maxLines: 2),
           _field('Yeniden giriş talimatı', _reentryInstructions),
           _field('Güvenlik önlemleri', _safetyPrecautions, maxLines: 2),
-          _field('Sakinler/evcil hayvan/bitki uyarıları (varsa)', _occupantsWarnings, maxLines: 2),
+          _field(
+            'Sakinler/evcil hayvan/bitki uyarıları (varsa)',
+            _occupantsWarnings,
+            maxLines: 2,
+          ),
           _field('Havalandırma talimatı (varsa)', _ventilationInstructions),
           _field('Takip önerisi (varsa)', _followUp, maxLines: 2),
           const SizedBox(height: 12),
@@ -160,7 +171,11 @@ class _PestApplicationReportScreenState
     );
   }
 
-  Widget _field(String label, TextEditingController controller, {int maxLines = 1}) {
+  Widget _field(
+    String label,
+    TextEditingController controller, {
+    int maxLines = 1,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(

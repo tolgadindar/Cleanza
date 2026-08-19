@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 import '../../core/crm/crm_permission_guard.dart';
 import '../../core/theme/app_theme.dart';
@@ -40,7 +42,10 @@ class CrmRehberChatScreen extends StatelessWidget {
       if (embedded) return body;
       return Scaffold(
         backgroundColor: AppTheme.backgroundOlive,
-        appBar: AppBar(title: const Text('CRM Rehber')),
+        appBar: const CleanzaWorkspaceAppBar(
+          workspace: WorkspaceKind.admin,
+          title: 'CRM Rehber',
+        ),
         body: body,
       );
     }
@@ -51,12 +56,13 @@ class CrmRehberChatScreen extends StatelessWidget {
       title: 'CRM Rehber',
       greeting:
           'Merhaba${(staff.displayName?.isNotEmpty ?? false) ? ' ${staff.displayName}' : ''}. Bugünkü açık anlaşmazlıkları, SLA riskli işleri ve bekleyen usta onaylarını takip ediyorum. Ne üzerinde çalışmak istersin?',
-      sendMessage: ({required message, conversationId}) => service.sendCrmRehberMessage(
-        message: message,
-        conversationId: conversationId,
-        caseId: caseId,
-        testRunId: testRunId,
-      ),
+      sendMessage: ({required message, conversationId}) =>
+          service.sendCrmRehberMessage(
+            message: message,
+            conversationId: conversationId,
+            caseId: caseId,
+            testRunId: testRunId,
+          ),
       inputHint: 'Bir vaka ya da öncelik sor...',
     );
   }

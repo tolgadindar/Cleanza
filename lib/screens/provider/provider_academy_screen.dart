@@ -1,4 +1,7 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/dashboard_access.dart';
@@ -161,11 +164,25 @@ class _ProviderAcademyScreenState extends ConsumerState<ProviderAcademyScreen> {
         ),
       );
       await _load();
+    } on FirebaseFunctionsException catch (e) {
+      setState(() => _loading = false);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.message?.trim().isNotEmpty == true
+                ? e.message!
+                : 'Sınav gönderilemedi. Lütfen tekrar deneyin.',
+          ),
+        ),
+      );
     } catch (_) {
       setState(() => _loading = false);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sınav gönderilemedi. Lütfen tekrar deneyin.')),
+        const SnackBar(
+          content: Text('Sınav gönderilemedi. Lütfen tekrar deneyin.'),
+        ),
       );
     }
   }
@@ -194,8 +211,9 @@ class _ProviderAcademyScreenState extends ConsumerState<ProviderAcademyScreen> {
     return DefaultTabController(
       length: 6,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Cleanza Akademi'),
+        appBar: const CleanzaWorkspaceAppBar(
+          workspace: WorkspaceKind.provider,
+          title: 'Cleanza Akademi',
           bottom: const TabBar(
             isScrollable: true,
             tabs: [
@@ -379,7 +397,9 @@ class _ProviderAcademyScreenState extends ConsumerState<ProviderAcademyScreen> {
         final title = titleByCourse[courseId] ?? courseId;
         return ListTile(
           title: Text(title),
-          subtitle: Text('Durum: ${_statusLabel(c['status'])} • Puan: ${c['score'] ?? '-'}'),
+          subtitle: Text(
+            'Durum: ${_statusLabel(c['status'])} • Puan: ${c['score'] ?? '-'}',
+          ),
         );
       },
     );
@@ -387,7 +407,10 @@ class _ProviderAcademyScreenState extends ConsumerState<ProviderAcademyScreen> {
 
   Widget _buildAssessment() {
     return Scaffold(
-      appBar: AppBar(title: Text('${_activeCourse?['title'] ?? 'Sınav'}')),
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: '${_activeCourse?['title'] ?? 'Sınav'}',
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

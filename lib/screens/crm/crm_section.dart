@@ -31,6 +31,7 @@ enum CrmSection {
   academyCertifications,
   providerCapabilityReview,
   internalTeam,
+  leaderboardRewards,
   systemHealth,
   testTools,
 }
@@ -67,6 +68,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.academyCertifications => 'Usta Sertifikaları',
     CrmSection.providerCapabilityReview => 'Usta Belge Onayı',
     CrmSection.internalTeam => 'Cleanza Ekibi',
+    CrmSection.leaderboardRewards => 'Cleanza Ligi Ödülleri',
     CrmSection.systemHealth => 'Sistem Sağlığı',
     CrmSection.testTools => 'Test Araçları',
   };
@@ -102,6 +104,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.academyCertifications => Icons.workspace_premium_outlined,
     CrmSection.providerCapabilityReview => Icons.verified_user_outlined,
     CrmSection.internalTeam => Icons.shield_outlined,
+    CrmSection.leaderboardRewards => Icons.emoji_events_outlined,
     CrmSection.systemHealth => Icons.monitor_heart_outlined,
     CrmSection.testTools => Icons.build_outlined,
   };

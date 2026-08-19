@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'package:geolocator/geolocator.dart';
 import '../core/jobs/job_display_formatter.dart';
 import '../core/conduct/contextual_conduct_warning_banner.dart';
@@ -602,7 +604,10 @@ class _ProviderJobDetailScreenState
       data: (job) {
         if (job == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text("İş Bulunamadı")),
+            appBar: const CleanzaWorkspaceAppBar(
+              workspace: WorkspaceKind.provider,
+              title: 'İş Bulunamadı',
+            ),
             body: Center(child: Text('İş bulunamadı')),
           );
         }
@@ -614,7 +619,10 @@ class _ProviderJobDetailScreenState
         ),
       ),
       error: (err, stack) => Scaffold(
-        appBar: AppBar(title: const Text("Hata")),
+        appBar: const CleanzaWorkspaceAppBar(
+          workspace: WorkspaceKind.provider,
+          title: 'Hata',
+        ),
         body: Center(child: Text('Hata: $err')),
       ),
     );
@@ -671,37 +679,10 @@ class _ProviderJobDetailScreenState
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: Text(
-          widget.activeJobMode ? 'Aktif İş' : 'İş Detayı',
-          style: const TextStyle(
-            color: AppTheme.textCream,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        backgroundColor: AppTheme.backgroundOlive,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textCream),
-        automaticallyImplyLeading: !widget.activeJobMode,
-        actions: [
-          if (widget.activeJobMode)
-            TextButton.icon(
-              onPressed: () =>
-                  AuthSessionService.confirmSignOut(context: context, ref: ref),
-              icon: const Icon(
-                Icons.logout,
-                color: AppTheme.textCream,
-                size: 20,
-              ),
-              label: const Text(
-                'Çıkış Yap',
-                style: TextStyle(
-                  color: AppTheme.textCream,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-        ],
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: widget.activeJobMode ? 'Aktif İş' : 'İş Detayı',
+        showBack: !widget.activeJobMode,
       ),
       body: CleanzaAssistantOverlay(
         role: CleanzaAssistantRole.provider,
@@ -882,7 +863,10 @@ class _ProviderJobDetailScreenState
                         providerId: providerUid ?? '',
                       ),
                       ProposeChangeOrderButton(job: job),
-                      CorrectionJobBanner(jobId: job.id, providerId: providerUid ?? ''),
+                      CorrectionJobBanner(
+                        jobId: job.id,
+                        providerId: providerUid ?? '',
+                      ),
                       CustomerCorrectionRequestBanner(jobId: job.id),
                       RegulatedReportEntryButton(job: job),
                     ],
@@ -1008,7 +992,10 @@ class _ProviderJobDetailScreenState
     if (requiredLabels.isEmpty) {
       return completed || media.isNotEmpty;
     }
-    final present = media.map((e) => e.label as String?).whereType<String>().toSet();
+    final present = media
+        .map((e) => e.label as String?)
+        .whereType<String>()
+        .toSet();
     return requiredLabels.every(present.contains);
   }
 

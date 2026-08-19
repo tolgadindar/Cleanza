@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -41,17 +43,9 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        backgroundColor: AppTheme.backgroundOlive,
-        elevation: 0,
-        title: const Text(
-          'İşlerim',
-          style: TextStyle(
-            color: AppTheme.textCream,
-            fontWeight: FontWeight.bold,
-            fontSize: 22,
-          ),
-        ),
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'İşlerim',
         bottom: TabBar(
           controller: _tabController,
           labelColor: AppTheme.accentMustard,
@@ -66,10 +60,7 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
       ),
       body: TabBarView(
         controller: _tabController,
-        children: [
-          _JobsTab(expired: false),
-          _JobsTab(expired: true),
-        ],
+        children: [_JobsTab(expired: false), _JobsTab(expired: true)],
       ),
     );
   }
@@ -89,12 +80,16 @@ class _JobsTab extends ConsumerWidget {
       data: (user) {
         if (user == null) {
           if (authUser != null) {
-            return const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
+            return const Center(
+              child: CircularProgressIndicator(color: AppTheme.accentMustard),
+            );
           }
           return Center(
             child: Text(
               'Giriş yapmalısınız',
-              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85)),
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.85),
+              ),
             ),
           );
         }
@@ -153,14 +148,23 @@ class _JobsTab extends ConsumerWidget {
               child: Text(
                 'İşler yüklenemedi: $err',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.8)),
+                style: TextStyle(
+                  color: AppTheme.textCream.withValues(alpha: 0.8),
+                ),
               ),
             ),
           ),
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
-      error: (err, _) => Center(child: Text('Hata: $err', style: const TextStyle(color: AppTheme.textCream))),
+      loading: () => const Center(
+        child: CircularProgressIndicator(color: AppTheme.accentMustard),
+      ),
+      error: (err, _) => Center(
+        child: Text(
+          'Hata: $err',
+          style: const TextStyle(color: AppTheme.textCream),
+        ),
+      ),
     );
   }
 }
@@ -185,9 +189,15 @@ class _EmptyJobsState extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              expired ? 'Geçmiş iş bulunmuyor' : 'Son 7 günde aktif iş bulunmuyor',
+              expired
+                  ? 'Geçmiş iş bulunmuyor'
+                  : 'Son 7 günde aktif iş bulunmuyor',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.textCream, fontSize: 16, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                color: AppTheme.textCream,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
@@ -195,7 +205,10 @@ class _EmptyJobsState extends StatelessWidget {
                   ? 'Tamamlanan, iptal edilen ve süresi dolmuş işler burada listelenir.'
                   : 'Yeni işleriniz burada görünür.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.65), fontSize: 13),
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.65),
+                fontSize: 13,
+              ),
             ),
           ],
         ),

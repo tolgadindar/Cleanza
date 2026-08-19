@@ -14,6 +14,15 @@ export const EMAIL_SUPPORT = legalCompany.legalEmail;
 export const SUPPORT_PHONE_DISPLAY = legalCompany.supportPhoneDisplay;
 export const SUPPORT_PHONE_NORMALIZED = legalCompany.supportPhoneNormalized;
 
+/** Kamuya açık sosyal medya ve web WhatsApp hattı. 0850 destek hattı yalnızca
+ * uygulama içindeki yetkili destek akışlarında gösterilir. */
+export const PUBLIC_WHATSAPP_DISPLAY = "0544 199 50 35";
+export const PUBLIC_WHATSAPP_NORMALIZED = "905441995035";
+export const PUBLIC_WHATSAPP_URL =
+  `https://wa.me/${PUBLIC_WHATSAPP_NORMALIZED}?text=${encodeURIComponent(
+    "Merhaba Cleanza, 25 Ağustos kontrollü soft launch hakkında bilgi almak istiyorum.",
+  )}`;
+
 export const REGISTERED_LEGAL_ENTITY = legalCompany.legalEntityTitle;
 export const PUBLIC_BRAND_NAME = legalCompany.brandAlt;
 export const PRODUCT_NAME = legalCompany.brandName;

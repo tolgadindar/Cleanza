@@ -68,6 +68,13 @@ class LegalActionGate {
     bool throwOnBlock = false,
     LegalActionContext? actionContext,
     bool retainContextOnSuccess = false,
+    // Explicit testRunId for the object being acted on (e.g. a job's own
+    // stamped testRunId). Takes priority over the ambient Super Test session
+    // run — an isTestData job created outside (or after) an active Super
+    // Test session still needs its acceptances written under its own
+    // testRunId, or the server's exact-match testRunMatches check rejects
+    // them even though the client sees them as already accepted.
+    String? testRunId,
   }) async {
     final authenticatedUid =
         FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
@@ -139,6 +146,7 @@ class LegalActionGate {
           serviceId: mergedScope['serviceId'],
           isTestData: isTestData,
           testRunId:
+              testRunId ??
               SuperTestSession.activeSuperTestRunId ??
               ref.read(superTestActiveRunIdProvider),
         );
@@ -155,6 +163,8 @@ class LegalActionGate {
         authenticatedUid,
         mergedScope,
         minAttempts: attempt > 0 ? 2 : 1,
+        isTestData: isTestData,
+        testRunId: ctx.testRunId,
       );
       final acceptedTypes = LegalAcceptanceLookup.effectiveAcceptedTypes(
         snapshot,
@@ -270,6 +280,8 @@ class LegalActionGate {
     String authenticatedUserId,
     Map<String, String?> scope, {
     int minAttempts = 1,
+    bool isTestData = false,
+    String? testRunId,
   }) async {
     LegalAcceptanceSnapshot last = LegalAcceptanceSnapshot.empty;
     final attempts = minAttempts.clamp(1, 5);
@@ -278,6 +290,8 @@ class LegalActionGate {
         userId,
         authenticatedUserId: authenticatedUserId,
         scope: scope,
+        isTestData: isTestData,
+        testRunId: testRunId,
       );
       if (i < attempts - 1) {
         await Future<void>.delayed(Duration(milliseconds: 250 * (i + 1)));

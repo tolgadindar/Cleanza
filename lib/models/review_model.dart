@@ -5,9 +5,13 @@ class ReviewModel {
   final String providerId; // Yorum yapılan usta ID'si
   final String customerId; // Yorum yapan müşteri ID'si
   final String jobId; // İlgili iş ID'si
-  final int rating; // 1-5 arası puan
+  final int rating; // 1-5 arası genel puan (dimensionRatings varsa ortalaması)
   final String comment; // Yorum metni
   final DateTime createdAt;
+  /// Boyut bazlı puanlar: quality/punctuality/communication/tidiness.
+  /// Bu alan eklenmeden önce gönderilmiş eski yorumlarda null olur — UI
+  /// bu durumda sadece [rating]'i tek yıldız satırı olarak göstermeli.
+  final Map<String, int>? dimensionRatings;
 
   ReviewModel({
     required this.id,
@@ -17,10 +21,12 @@ class ReviewModel {
     required this.rating,
     required this.comment,
     required this.createdAt,
+    this.dimensionRatings,
   });
 
   // Firestore'dan veri okurken kullanılır
   factory ReviewModel.fromMap(Map<String, dynamic> map, String docId) {
+    final rawDimensions = map['dimensionRatings'];
     return ReviewModel(
       id: docId,
       providerId: map['providerId'] ?? '',
@@ -29,6 +35,11 @@ class ReviewModel {
       rating: map['rating'] ?? 0,
       comment: map['comment'] ?? '',
       createdAt: map['createdAt']?.toDate() ?? DateTime.now(),
+      dimensionRatings: rawDimensions is Map
+          ? rawDimensions.map(
+              (key, value) => MapEntry(key.toString(), (value as num).toInt()),
+            )
+          : null,
     );
   }
 
@@ -39,6 +50,7 @@ class ReviewModel {
       'customerId': customerId,
       'jobId': jobId,
       'rating': rating,
+      'dimensionRatings': dimensionRatings,
       'comment': comment,
       'createdAt': Timestamp.fromDate(createdAt),
     };

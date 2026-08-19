@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // Riverpod eklendi
 import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
@@ -173,21 +175,9 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
       backgroundColor: bg,
 
       // --- APP BAR ---
-      appBar: AppBar(
-        backgroundColor: bg,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: AppTheme.textCream,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          widget.serviceName,
-          style: TextStyle(color: text, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: widget.serviceName,
       ),
 
       // --- İÇERİK ---
@@ -391,15 +381,13 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
-                  children: AppConstants.dateOptions.map((option) => 
-                    _buildDateOption(option, primary, text)
-                  ).toList(),
+                  children: AppConstants.dateOptions
+                      .map((option) => _buildDateOption(option, primary, text))
+                      .toList(),
                 ),
               ),
               SizedBox(height: 32.h),
             ],
-
-
 
             // --- ESKİ STATİK ALANLAR (Sadece Keşif Modülü Yoksa Göster) ---
             if (!_isDiscoveryEnabled) ...[
@@ -527,7 +515,6 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                 ),
               ),
             ],
-
           ],
         ),
       ),
@@ -555,10 +542,7 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                     );
                     return;
                   }
-                  _goToNextQuestionOrStep(
-                    discoveryState,
-                    discoveryNotifier,
-                  );
+                  _goToNextQuestionOrStep(discoveryState, discoveryNotifier);
                 },
               )
             : SizedBox(
@@ -607,7 +591,9 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                     backgroundColor: primary,
                     foregroundColor: AppTheme.backgroundOlive,
                     padding: EdgeInsets.symmetric(
-                      vertical: CustomerFlowLayout.buttonVerticalPadding(context),
+                      vertical: CustomerFlowLayout.buttonVerticalPadding(
+                        context,
+                      ),
                     ),
                     minimumSize: const Size(double.infinity, 44),
                     shape: RoundedRectangleBorder(
@@ -646,7 +632,8 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
   }
 
   Widget _buildDebugBanner(DiscoveryState discoveryState) {
-    final currentStep = discoveryState.form!.steps[discoveryState.currentStepIndex];
+    final currentStep =
+        discoveryState.form!.steps[discoveryState.currentStepIndex];
     final question = currentStep.questions.isNotEmpty
         ? currentStep.questions[_currentQuestionIndex.clamp(
             0,
@@ -665,7 +652,10 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
         'category=${widget.serviceName} '
         'options=$optionCount '
         'selected=$_selectedServiceType',
-        style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.55), fontSize: 11),
+        style: TextStyle(
+          color: AppTheme.textCream.withValues(alpha: 0.55),
+          fontSize: 11,
+        ),
       ),
     );
   }
@@ -678,7 +668,10 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
     if (value is List && value.isNotEmpty) {
       final match = options.firstWhere(
         (opt) => opt.id == value.first,
-        orElse: () => QuestionOption(id: value.first.toString(), label: value.first.toString()),
+        orElse: () => QuestionOption(
+          id: value.first.toString(),
+          label: value.first.toString(),
+        ),
       );
       return match.label;
     }

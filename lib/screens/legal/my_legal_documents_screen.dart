@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 
 import '../../core/legal/legal_document_types.dart';
 import '../../core/theme/app_theme.dart';
@@ -17,7 +18,9 @@ class MyLegalDocumentsScreen extends StatelessWidget {
     if (uid == null) {
       return Scaffold(
         backgroundColor: AppTheme.backgroundOlive,
-        appBar: AppBar(title: const Text('Sözleşmelerim ve Belgelerim')),
+        appBar: const CleanzaWorkspaceAppBar(
+          title: 'Sözleşmelerim ve Belgelerim',
+        ),
         body: const Center(
           child: Text(
             'Oturum gerekli.',
@@ -29,9 +32,8 @@ class MyLegalDocumentsScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Sözleşmelerim ve Belgelerim'),
-        backgroundColor: AppTheme.backgroundOlive,
+      appBar: const CleanzaWorkspaceAppBar(
+        title: 'Sözleşmelerim ve Belgelerim',
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance
@@ -151,9 +153,8 @@ class LegalInstanceDetailScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: Text(data['title']?.toString() ?? 'Belge'),
-        backgroundColor: AppTheme.backgroundOlive,
+      appBar: CleanzaWorkspaceAppBar(
+        title: data['title']?.toString() ?? 'Belge',
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

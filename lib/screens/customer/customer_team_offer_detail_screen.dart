@@ -6,7 +6,7 @@ import '../../core/shell/workspace_destinations.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/job_card.dart';
 import '../../models/team_project_offer_model.dart';
-import '../../widgets/shell/global_account_menu.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 
 /// Customer-facing structured team offer detail (Turkish labels only).
 class CustomerTeamOfferDetailScreen extends StatelessWidget {
@@ -54,13 +54,9 @@ class CustomerTeamOfferDetailScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Teklif Detayı'),
-        backgroundColor: AppTheme.surfaceOlive,
-        foregroundColor: AppTheme.textCream,
-        actions: const [
-          GlobalAccountMenu(workspace: WorkspaceKind.customer),
-        ],
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Teklif Detayı',
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -78,9 +74,7 @@ class CustomerTeamOfferDetailScreen extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             offer.teamNameSnapshot ?? 'Ekip',
-            style: TextStyle(
-              color: AppTheme.textCream.withValues(alpha: 0.8),
-            ),
+            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.8)),
           ),
           const SizedBox(height: 16),
           _block(
@@ -198,10 +192,7 @@ class CustomerTeamOfferDetailScreen extends StatelessWidget {
               title: 'Ekip notu',
               child: Text(
                 offer.generalNote!,
-                style: const TextStyle(
-                  color: AppTheme.textCream,
-                  height: 1.4,
-                ),
+                style: const TextStyle(color: AppTheme.textCream, height: 1.4),
               ),
             ),
           ],

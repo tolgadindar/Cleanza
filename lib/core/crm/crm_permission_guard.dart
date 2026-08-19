@@ -270,6 +270,7 @@ class CrmPermissionGuard {
       'academyCertifications' => canAcademyCertificationsManage(staff),
       'providerCapabilityReview' => canReviewProviderCapabilities(staff),
       'internalTeam' => canManageInternalTeam(staff),
+      'leaderboardRewards' => canGrowthAnalytics(staff),
       'systemHealth' => staff.isAdminRole || staff.isProtectedSuperAdmin,
       'testTools' => staff.isAdminRole || staff.isProtectedSuperAdmin,
       _ => canViewJobs(staff),

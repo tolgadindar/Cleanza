@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import '../widgets/shell/cleanza_workspace_app_bar.dart';
-import '../core/shell/workspace_destinations.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,29 +44,9 @@ class ProviderProfileScreen extends ConsumerWidget {
 
     final currentUserAsync = ref.watch(currentUserModelProvider);
 
-    return Scaffold(
-      backgroundColor: AppTheme.backgroundOlive,
-      appBar: CleanzaWorkspaceAppBar(
-        workspace: WorkspaceKind.provider,
-        title: 'Profilim',
-        showBack: false,
-        actions: [
-          IconButton(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const NotificationSettingsScreen(),
-              ),
-            ),
-            icon: const Icon(
-              Icons.settings_outlined,
-              color: AppTheme.textCream,
-            ),
-          ),
-        ],
-      ),
-
-      body: SingleChildScrollView(
+    return Container(
+      color: AppTheme.backgroundOlive,
+      child: SingleChildScrollView(
         padding: EdgeInsets.all(24.w),
         child: Column(
           children: [

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../services/customer_integrity_service.dart';
@@ -70,7 +72,10 @@ class _CustomerPriceEstimatesHistoryScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(title: const Text('Fiyat Araştırmalarım')),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Fiyat Araştırmalarım',
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null

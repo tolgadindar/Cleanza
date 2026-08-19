@@ -233,6 +233,28 @@ export async function buildIzmirPilotStatus(params: {
   };
 }
 
+/**
+ * Read-only Phase 18 readiness metric. Counts districts whose effective
+ * configuration really allows consumer onboarding; it does not mutate or
+ * activate a market.
+ */
+export async function countEnabledIzmirConsumerDistricts(params: {
+  environment: 'sandbox' | 'live';
+  testRunId?: string;
+}): Promise<number> {
+  let enabled = 0;
+  for (const district of IZMIR_DISTRICTS) {
+    const ctx = await resolveMarketContext({
+      city: 'İzmir',
+      district,
+      environment: params.environment,
+      testRunId: params.testRunId,
+    });
+    if (ctx.effective.consumerOnboarding) enabled += 1;
+  }
+  return enabled;
+}
+
 async function summarizeCity(city: string, environment: 'sandbox' | 'live', testRunId?: string) {
   const cityLabel = normalizeCityLabel(city);
   const cityId = marketDocId('city', { city: cityLabel });

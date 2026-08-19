@@ -45,7 +45,7 @@ export default function ProviderLayout({ children }: ProviderLayoutProps) {
                     <div className="flex items-center justify-between">
                         {/* Logo */}
                         <Link href="/provider/dashboard" className="flex items-center gap-4">
-                            <Image src="/logo.png" alt="Cleanza" width={48} height={48} className="rounded-xl" />
+                            <Image src="/cleanza-logo.png" alt="Cleanza" width={48} height={48} />
                             <div className="hidden sm:block">
                                 <span className="text-lg font-bold text-[var(--text-cream)]">Cleanza</span>
                                 <span className="badge badge-mustard ml-2 text-xs">Usta</span>

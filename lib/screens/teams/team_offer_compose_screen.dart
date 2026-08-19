@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -33,7 +35,8 @@ class TeamOfferComposeScreen extends ConsumerStatefulWidget {
       _TeamOfferComposeScreenState();
 }
 
-class _TeamOfferComposeScreenState extends ConsumerState<TeamOfferComposeScreen> {
+class _TeamOfferComposeScreenState
+    extends ConsumerState<TeamOfferComposeScreen> {
   late final TeamOfferBreakdownBuildResult _built;
   late final List<_OfferRowState> _rows;
   final _durationCtrl = TextEditingController();
@@ -61,8 +64,9 @@ class _TeamOfferComposeScreenState extends ConsumerState<TeamOfferComposeScreen>
           ),
         )
         .toList();
-    final suggested =
-        TeamOfferBreakdownBuilder.estimateParallelAwareDuration(_built.rows);
+    final suggested = TeamOfferBreakdownBuilder.estimateParallelAwareDuration(
+      _built.rows,
+    );
     _durationCtrl.text = '${suggested > 0 ? suggested : 14}';
   }
 
@@ -143,9 +147,7 @@ class _TeamOfferComposeScreenState extends ConsumerState<TeamOfferComposeScreen>
       if (row.selectedMemberIds.isEmpty && !includedElsewhere) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              '${row.meta.titleTr}: sorumlu ekip üyesi seçin',
-            ),
+            content: Text('${row.meta.titleTr}: sorumlu ekip üyesi seçin'),
           ),
         );
         return;
@@ -192,20 +194,20 @@ class _TeamOfferComposeScreenState extends ConsumerState<TeamOfferComposeScreen>
 
     final minSequential =
         TeamOfferBreakdownBuilder.estimateParallelAwareDuration(
-      _rows.map((r) {
-        final d = int.tryParse(r.daysCtrl.text) ?? 1;
-        return TeamOfferWorkPackageRow(
-          workPackageId: r.meta.workPackageId,
-          titleTr: r.meta.titleTr,
-          categoryId: r.meta.categoryId,
-          serviceId: r.meta.serviceId,
-          phaseIndex: r.meta.phaseIndex,
-          sequenceIndex: r.meta.sequenceIndex,
-          canStartInParallel: r.meta.canStartInParallel,
-          estimatedDurationHint: d,
+          _rows.map((r) {
+            final d = int.tryParse(r.daysCtrl.text) ?? 1;
+            return TeamOfferWorkPackageRow(
+              workPackageId: r.meta.workPackageId,
+              titleTr: r.meta.titleTr,
+              categoryId: r.meta.categoryId,
+              serviceId: r.meta.serviceId,
+              phaseIndex: r.meta.phaseIndex,
+              sequenceIndex: r.meta.sequenceIndex,
+              canStartInParallel: r.meta.canStartInParallel,
+              estimatedDurationHint: d,
+            );
+          }).toList(),
         );
-      }).toList(),
-    );
     if (duration < minSequential) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -226,7 +228,9 @@ class _TeamOfferComposeScreenState extends ConsumerState<TeamOfferComposeScreen>
 
     setState(() => _busy = true);
     try {
-      await ref.read(teamServiceProvider).submitTeamProjectOffer(
+      await ref
+          .read(teamServiceProvider)
+          .submitTeamProjectOffer(
             packageId: widget.package.packageId,
             teamId: widget.teamId,
             providerProjectPrice: _sum,
@@ -242,17 +246,19 @@ class _TeamOfferComposeScreenState extends ConsumerState<TeamOfferComposeScreen>
             candidateRoster: roster,
           );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ekip teklifi gönderildi.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Ekip teklifi gönderildi.')));
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
       final msg = e.toString();
       final friendly =
           RegExp(r'message:\s*([^,\]]+)').firstMatch(msg)?.group(1)?.trim() ??
-              msg.replaceFirst('Exception: ', '');
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendly)));
+          msg.replaceFirst('Exception: ', '');
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(friendly)));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -264,7 +270,8 @@ class _TeamOfferComposeScreenState extends ConsumerState<TeamOfferComposeScreen>
   ) {
     final sid = meta.serviceId;
     final pkg = widget.package;
-    final superTestBoundary = pkg.isTestData &&
+    final superTestBoundary =
+        pkg.isTestData &&
         (pkg.testRunId?.isNotEmpty ?? false) &&
         pkg.testRunId == SuperTestSession.activeSuperTestRunId;
 
@@ -280,8 +287,7 @@ class _TeamOfferComposeScreenState extends ConsumerState<TeamOfferComposeScreen>
       return canonical.contains(sid) ||
           caps.any(
             (c) =>
-                ServiceCatalogIdResolver.resolveServiceId(c) == sid ||
-                c == sid,
+                ServiceCatalogIdResolver.resolveServiceId(c) == sid || c == sid,
           );
     }).toList();
   }
@@ -342,7 +348,9 @@ class _TeamOfferComposeScreenState extends ConsumerState<TeamOfferComposeScreen>
                 row: row,
                 candidates: cands,
                 otherPackages: _rows
-                    .where((r) => r.meta.workPackageId != row.meta.workPackageId)
+                    .where(
+                      (r) => r.meta.workPackageId != row.meta.workPackageId,
+                    )
                     .map((r) => r.meta)
                     .toList(),
                 onChanged: () {
@@ -463,7 +471,7 @@ class _TeamOfferComposeScreenState extends ConsumerState<TeamOfferComposeScreen>
                         SuperTestSession.activeSuperTestRunId,
                     'testRunIdMatch':
                         widget.package.testRunId ==
-                            SuperTestSession.activeSuperTestRunId,
+                        SuperTestSession.activeSuperTestRunId,
                     'rowCount': _rows.length,
                   }.entries.map((e) => '${e.key}: ${e.value}').join('\n'),
                   style: TextStyle(
@@ -475,9 +483,7 @@ class _TeamOfferComposeScreenState extends ConsumerState<TeamOfferComposeScreen>
             ],
             const SizedBox(height: 20),
             FilledButton(
-              onPressed: _busy || _rows.isEmpty
-                  ? null
-                  : () => _submit(members),
+              onPressed: _busy || _rows.isEmpty ? null : () => _submit(members),
               style: FilledButton.styleFrom(
                 backgroundColor: AppTheme.accentMustard,
                 foregroundColor: Colors.black,
@@ -502,10 +508,9 @@ class _TeamOfferComposeScreenState extends ConsumerState<TeamOfferComposeScreen>
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Ekip Teklifi Hazırla'),
-        backgroundColor: AppTheme.surfaceOlive,
-        foregroundColor: AppTheme.textCream,
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.teamLeader,
+        title: 'Ekip Teklifi Hazırla',
       ),
       body: content,
     );
@@ -530,8 +535,7 @@ class _OfferRowState {
   bool includedInAnother = false;
   String? includedInId;
 
-  double get price =>
-      double.tryParse(priceCtrl.text.replaceAll(',', '.')) ?? 0;
+  double get price => double.tryParse(priceCtrl.text.replaceAll(',', '.')) ?? 0;
 
   void dispose() {
     priceCtrl.dispose();

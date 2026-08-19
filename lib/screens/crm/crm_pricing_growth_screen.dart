@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 import '../../core/crm/crm_permission_guard.dart';
 import '../../models/staff_model.dart';
@@ -72,7 +74,9 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
             .collection('campaign_definitions')
             .limit(50)
             .get();
-        campaigns = campSnap.docs.map((d) => {...d.data(), 'campaignId': d.id}).toList();
+        campaigns = campSnap.docs
+            .map((d) => {...d.data(), 'campaignId': d.id})
+            .toList();
       }
       final obsSnap = await FirebaseFirestore.instance
           .collection('price_observations')
@@ -89,7 +93,9 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
             .where('status', isEqualTo: 'active')
             .limit(50)
             .get();
-        packages = pkgSnap.docs.map((d) => {...d.data(), 'packageId': d.id}).toList();
+        packages = pkgSnap.docs
+            .map((d) => {...d.data(), 'packageId': d.id})
+            .toList();
       }
       setState(() {
         _overview = overview;
@@ -105,6 +111,7 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
         _loading = false;
       });
     } catch (e) {
+      debugPrint('[CrmPricingGrowth] load error: $e');
       setState(() {
         _error = 'Veriler yüklenemedi.';
         _loading = false;
@@ -140,7 +147,10 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('İptal'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Oluştur (taslak)'),
@@ -179,7 +189,10 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
         title: const Text('Onay nedeni'),
         content: TextField(controller: reasonController),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('İptal'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, reasonController.text),
             child: const Text('Onayla'),
@@ -189,13 +202,16 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
     );
     if (reason == null || reason.trim().isEmpty) return;
     try {
-      await _service.approveCampaign(campaignId: campaignId, reason: reason.trim());
+      await _service.approveCampaign(
+        campaignId: campaignId,
+        reason: reason.trim(),
+      );
       await _load();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Kampanya onaylanamadı.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Kampanya onaylanamadı.')));
       }
     }
   }
@@ -205,13 +221,18 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
     final reason = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(action == 'exclude' ? 'Gözlemi Hariç Tut' : 'Gözlemi Onayla'),
+        title: Text(
+          action == 'exclude' ? 'Gözlemi Hariç Tut' : 'Gözlemi Onayla',
+        ),
         content: TextField(
           controller: reasonController,
           decoration: const InputDecoration(labelText: 'Neden'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('İptal'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, reasonController.text),
             child: const Text('Onayla'),
@@ -229,9 +250,9 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
       await _load();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('İşlem başarısız.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('İşlem başarısız.')));
       }
     }
   }
@@ -250,12 +271,16 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
             TextField(
               controller: customerController,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Müşteri fiyatı (TL)'),
+              decoration: const InputDecoration(
+                labelText: 'Müşteri fiyatı (TL)',
+              ),
             ),
             TextField(
               controller: providerController,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Usta net kazancı (TL)'),
+              decoration: const InputDecoration(
+                labelText: 'Usta net kazancı (TL)',
+              ),
             ),
             TextField(
               controller: reasonController,
@@ -264,7 +289,10 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('İptal'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Onayla'),
@@ -287,9 +315,9 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
       await _load();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pilot onaylanamadı.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Pilot onaylanamadı.')));
       }
     }
   }
@@ -305,7 +333,10 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
           decoration: const InputDecoration(labelText: 'Neden'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('İptal'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, reasonController.text),
             child: const Text('Duraklat'),
@@ -315,13 +346,16 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
     );
     if (reason == null || reason.trim().isEmpty) return;
     try {
-      await _service.pauseFixedPricePackage(packageId: packageId, reason: reason.trim());
+      await _service.pauseFixedPricePackage(
+        packageId: packageId,
+        reason: reason.trim(),
+      );
       await _load();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Paket duraklatılamadı.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Paket duraklatılamadı.')));
       }
     }
   }
@@ -350,7 +384,10 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('İptal'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Kaydet'),
@@ -381,10 +418,12 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Fiyatlandırma ve Büyüme'),
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.admin,
+        title: 'Fiyatlandırma ve Büyüme',
         actions: [
-          if (_view == 'campaigns' && CrmPermissionGuard.canCampaignsManage(widget.staff))
+          if (_view == 'campaigns' &&
+              CrmPermissionGuard.canCampaignsManage(widget.staff))
             IconButton(
               onPressed: _createCampaignDialog,
               icon: const Icon(Icons.add),
@@ -463,16 +502,18 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
                   '${c['category'] ?? 'Hizmet'} — ${c['city'] ?? ''}',
                 ),
                 subtitle: Text('Durum: ${c['status'] ?? 'collecting_data'}'),
-                trailing: c['status'] == 'active' || c['status'] == 'approved_for_pilot'
+                trailing:
+                    c['status'] == 'active' ||
+                        c['status'] == 'approved_for_pilot'
                     ? const Icon(Icons.lock_outline)
                     : (CrmPermissionGuard.canFixedPackagesManage(widget.staff)
-                        ? FilledButton(
-                            onPressed: () => _approveFixedPricePilotDialog(
-                              c['candidateId']?.toString() ?? '',
-                            ),
-                            child: const Text('Pilotu Onayla'),
-                          )
-                        : null),
+                          ? FilledButton(
+                              onPressed: () => _approveFixedPricePilotDialog(
+                                c['candidateId']?.toString() ?? '',
+                              ),
+                              child: const Text('Pilotu Onayla'),
+                            )
+                          : null),
               ),
             ),
           ),
@@ -486,15 +527,19 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
             ..._packages.map(
               (p) => Card(
                 child: ListTile(
-                  title: Text('${p['category'] ?? 'Hizmet'} — ${p['city'] ?? ''}'),
+                  title: Text(
+                    '${p['category'] ?? 'Hizmet'} — ${p['city'] ?? ''}',
+                  ),
                   subtitle: Text(
                     'Müşteri: ${((p['customerPriceMinor'] as num? ?? 0) / 100).toStringAsFixed(2)} TL · '
                     'Usta: ${((p['providerNetMinor'] as num? ?? 0) / 100).toStringAsFixed(2)} TL',
                   ),
-                  trailing: CrmPermissionGuard.canFixedPackagesManage(widget.staff)
+                  trailing:
+                      CrmPermissionGuard.canFixedPackagesManage(widget.staff)
                       ? OutlinedButton(
-                          onPressed: () =>
-                              _pausePackageDialog(p['packageId']?.toString() ?? ''),
+                          onPressed: () => _pausePackageDialog(
+                            p['packageId']?.toString() ?? '',
+                          ),
                           child: const Text('Duraklat'),
                         )
                       : null,
@@ -511,11 +556,14 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
             ..._outliers.map(
               (o) => Card(
                 child: ListTile(
-                  title: Text('${o['category'] ?? 'Hizmet'} — ${o['city'] ?? ''}'),
+                  title: Text(
+                    '${o['category'] ?? 'Hizmet'} — ${o['city'] ?? ''}',
+                  ),
                   subtitle: Text(
                     'Müşteri toplamı: ${((o['customerTotalMinor'] as num? ?? 0) / 100).toStringAsFixed(2)} TL',
                   ),
-                  trailing: CrmPermissionGuard.canPricingOutliersReview(widget.staff)
+                  trailing:
+                      CrmPermissionGuard.canPricingOutliersReview(widget.staff)
                       ? Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -565,7 +613,9 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
                               icon: const Icon(Icons.edit_outlined),
                             ),
                             if (c['approvalStatus'] == 'pending' &&
-                                CrmPermissionGuard.canCampaignsApprove(widget.staff))
+                                CrmPermissionGuard.canCampaignsApprove(
+                                  widget.staff,
+                                ))
                               FilledButton(
                                 onPressed: () => _approveCampaign(
                                   c['campaignId']?.toString() ?? '',

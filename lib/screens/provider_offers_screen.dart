@@ -37,22 +37,9 @@ class _ProviderOffersBody extends ConsumerWidget {
     final providerUid = access.userId!;
     final lockedToJobId = access.profile?.activeJobId;
 
-    return Scaffold(
-      backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text(
-          'Tekliflerim',
-          style: TextStyle(
-            color: AppTheme.textCream,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        backgroundColor: AppTheme.backgroundOlive,
-        elevation: 0,
-        centerTitle: false,
-        automaticallyImplyLeading: false,
-      ),
-      body: Column(
+    return Container(
+      color: AppTheme.backgroundOlive,
+      child: Column(
         children: [
           if (routeState.decision == ProviderHomeRouteDecision.missingActiveJob)
             ProviderHomeRoutingDebugPanel(routeState: routeState),

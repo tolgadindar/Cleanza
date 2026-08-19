@@ -4,7 +4,11 @@
 import { randomUUID } from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
-import { assertMarketLocationAllowed, buildIzmirPilotStatus } from '../admin/market_location_management';
+import {
+  assertMarketLocationAllowed,
+  buildIzmirPilotStatus,
+  countEnabledIzmirConsumerDistricts,
+} from '../admin/market_location_management';
 import { assertStaffPermission, loadStaffContext } from '../admin/staff_permissions';
 import { handleCreateCustomerJobRequest } from '../marketplace/create_customer_job_request';
 import { adminFirestore } from '../test_accounts/admin_sdk';
@@ -27,6 +31,8 @@ import {
   type Environment,
 } from './ai_core';
 import {
+  buildPilotFunnelSummary,
+  buildPilotOfferRiskQueue,
   canAutoActivatePilot,
   evaluatePilotReadinessChecks,
   type ReadinessStatus,
@@ -46,6 +52,12 @@ function requestEnvironment(request: CallableRequest, ctxEnvironment?: Environme
   if (fromRequest === 'live' || fromRequest === 'sandbox') return fromRequest;
   if (text(request.data?.testRunId)) return 'sandbox';
   return ctxEnvironment === 'live' ? 'live' : 'sandbox';
+}
+
+function matchesEnvironment(row: Json, environment: Environment, testRunId?: string): boolean {
+  if (environment === 'live') return row.isTestData !== true;
+  if (row.isTestData !== true) return false;
+  return !testRunId || text(row.testRunId ?? row.activeSuperTestRunId) === testRunId;
 }
 
 async function writeAiAudit(entry: Json): Promise<string> {
@@ -562,22 +574,70 @@ export async function evaluatePilotReadinessHandler(request: CallableRequest) {
 
 async function evaluatePilotReadinessInternal(environment: Environment, testRunId?: string) {
   const providersSnap = await db().collection('providers').limit(100).get();
-  const providers = providersSnap.docs.map((d) => d.data() as Json);
-  const activeProviders = providers.filter((p) => text(p.status) === 'approved' || p.isActive === true).length;
-  const pilotStatus = await buildIzmirPilotStatus({ environment, testRunId });
+  const providers = providersSnap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Json) } as Json))
+    .filter((p) => matchesEnvironment(p, environment, testRunId));
+  const approvedProviders = providers.filter(
+    (p) => text(p.status) === 'approved' || text(p.providerStatus) === 'approved' || p.isActive === true,
+  );
+  const activeProviders = approvedProviders.length;
+  const categoryIds = new Set<string>();
+  for (const provider of approvedProviders) {
+    const rawCategories = [
+      provider.primaryCategory,
+      provider.category,
+      ...(Array.isArray(provider.serviceCategories) ? provider.serviceCategories : []),
+      ...(Array.isArray(provider.categories) ? provider.categories : []),
+    ];
+    for (const raw of rawCategories) {
+      const id = text(raw).toLocaleLowerCase('tr-TR');
+      if (id) categoryIds.add(id);
+    }
+  }
+  const certificationsSnap = await db().collection('provider_certifications').limit(500).get();
+  const academyProviderIds = new Set(
+    certificationsSnap.docs
+      .map((d) => d.data() as Json)
+      .filter((c) => {
+        if (environment === 'live' && c.isTestData === true) return false;
+        if (environment === 'sandbox') {
+          if (c.isTestData !== true) return false;
+          if (testRunId && text(c.testRunId) !== testRunId) return false;
+        }
+        return text(c.courseId) === 'academy_cleanza_system' && text(c.status) === 'active';
+      })
+      .map((c) => text(c.providerId))
+      .filter(Boolean),
+  );
+  const academyCompliantProviders = approvedProviders.filter((p) => academyProviderIds.has(text(p.id))).length;
+  const schedulingReady = activeProviders > 0 && approvedProviders.every((p) => {
+    const districts = Array.isArray(p.serviceDistricts) ? p.serviceDistricts : [];
+    const areas = Array.isArray(p.serviceAreas) ? p.serviceAreas : [];
+    return districts.length > 0 || areas.length > 0;
+  });
+  const [pilotStatus, enabledDistricts] = await Promise.all([
+    buildIzmirPilotStatus({ environment, testRunId }),
+    countEnabledIzmirConsumerDistricts({ environment, testRunId }),
+  ]);
+  const criticalOpenIssues = Number(pilotStatus.correctionRequiredJobs ?? 0)
+    + Number(pilotStatus.complaints ?? 0)
+    + Number(pilotStatus.disputes ?? 0)
+    + Number(pilotStatus.paymentFailures ?? 0);
   const evaluation = evaluatePilotReadinessChecks({
-    enabledDistricts: 3,
+    enabledDistricts,
     activeProviders,
-    categoryCoverage: 4,
-    academyCompliantProviders: Math.max(0, activeProviders - 1),
-    schedulingReady: true,
-    paymentSandboxReady: environment === 'sandbox',
-    disputeReady: true,
-    pricingReady: true,
-    aiReady: !circuitBreakerOpen(aiFailureCount),
-    moderationReady: true,
+    categoryCoverage: categoryIds.size,
+    academyCompliantProviders,
+    schedulingReady,
+    // These require explicit acceptance evidence. Environment selection or a
+    // closed circuit breaker alone is not proof that the workflow passed.
+    paymentSandboxReady: null,
+    disputeReady: null,
+    pricingReady: null,
+    aiReady: null,
+    moderationReady: null,
     cleanJobsCompleted: Number(pilotStatus.cleanJobsCompleted ?? 0) || 0,
-    criticalOpenIssues: 0,
+    criticalOpenIssues,
   });
   return {
     city: 'İzmir',
@@ -636,22 +696,31 @@ export async function getPilotMonitoringOverviewHandler(request: CallableRequest
   assertStaffPermission(ctx, 'pilot_monitoring.read');
   const environment = requestEnvironment(request, ctx.environment);
   const testRunId = text(request.data?.testRunId) || ctx.testRunId;
-  let jobsQuery = db().collection('jobs').limit(200);
-  if (environment === 'sandbox' && testRunId) {
-    jobsQuery = jobsQuery.where('testRunId', '==', testRunId);
-  }
-  const jobs = await jobsQuery.get();
-  const aiRuns = await db().collection('ai_assistance_runs').limit(100).get();
-  const moderation = await db().collection('ai_moderation_events').limit(100).get();
-  const completed = jobs.docs.filter((d) => text((d.data() as Json).status) === 'completed').length;
+  const [jobsSnap, offersSnap, paymentsSnap, aiRunsSnap, moderationSnap] = await Promise.all([
+    db().collection('jobs').limit(250).get(),
+    db().collection('offers').limit(500).get(),
+    db().collection('payments').limit(250).get(),
+    db().collection('ai_assistance_runs').limit(100).get(),
+    db().collection('ai_moderation_events').limit(100).get(),
+  ]);
+  const project = (snap: typeof jobsSnap) => snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Json) } as Json))
+    .filter((row) => matchesEnvironment(row, environment, testRunId));
+  const jobs = project(jobsSnap);
+  const offers = project(offersSnap);
+  const payments = project(paymentsSnap);
+  const aiRuns = project(aiRunsSnap);
+  const moderation = project(moderationSnap);
+  const funnel = buildPilotFunnelSummary({ jobs, offers, payments });
+  const offerRiskJobs = buildPilotOfferRiskQueue({ jobs, offers, limit: 20 });
   return {
     summary: {
-      jobsRequested: jobs.size,
-      jobsCompleted: completed,
-      aiUsage: aiRuns.size,
-      moderationEvents: moderation.size,
+      ...funnel,
+      aiUsage: aiRuns.length,
+      moderationEvents: moderation.length,
       aiFailureRate: aiFailureCount,
     },
+    offerRiskJobs,
     environment,
     testRunId: testRunId ?? null,
   };

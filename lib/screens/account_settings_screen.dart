@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -17,7 +18,13 @@ import 'notification_settings_screen.dart';
 import 'profile_screen.dart';
 
 class AccountSettingsScreen extends ConsumerWidget {
-  const AccountSettingsScreen({super.key});
+  const AccountSettingsScreen({super.key, this.embedded = false});
+
+  /// When true, this screen is rendered as tab content inside a shell that
+  /// already provides its own Scaffold/AppBar (e.g. the customer home
+  /// bottom-nav "Hesap" tab) — skip our own Scaffold/AppBar to avoid a
+  /// second, duplicate app bar stacking under the shell's own.
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -37,19 +44,7 @@ class AccountSettingsScreen extends ConsumerWidget {
       phoneStatus = 'Doğrulanmadı';
     }
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF2F3E2E),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF2F3E2E),
-        foregroundColor: AppTheme.textCream,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        title: const Text(
-          'Hesap',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24),
-        ),
-      ),
-      body: userAsync.when(
+    final body = userAsync.when(
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppTheme.accentMustard),
         ),
@@ -302,7 +297,13 @@ class AccountSettingsScreen extends ConsumerWidget {
             ],
           ),
         ),
-      ),
+      );
+
+    if (embedded) return body;
+    return Scaffold(
+      backgroundColor: const Color(0xFF2F3E2E),
+      appBar: const CleanzaWorkspaceAppBar(title: 'Hesap', showBack: false),
+      body: body,
     );
   }
 

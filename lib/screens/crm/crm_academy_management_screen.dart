@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 import '../../core/crm/crm_permission_guard.dart';
 import '../../core/theme/app_theme.dart';
@@ -103,16 +105,18 @@ class _CrmAcademyManagementScreenState
     if (!_authorized) {
       return const Scaffold(
         body: Center(
-          child: Text('Bu alan yalnızca akademi içerik yetkisine sahip personel içindir.'),
+          child: Text(
+            'Bu alan yalnızca akademi içerik yetkisine sahip personel içindir.',
+          ),
         ),
       );
     }
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Akademi Yönetimi'),
-        backgroundColor: AppTheme.backgroundOlive,
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.admin,
+        title: 'Akademi Yönetimi',
         actions: [
           IconButton(
             tooltip: 'Yenile',
@@ -247,13 +251,9 @@ class _CourseFormScreenState extends State<_CourseFormScreen> {
     final c = widget.course;
     _title = TextEditingController(text: '${c?['title'] ?? ''}');
     _description = TextEditingController(text: '${c?['description'] ?? ''}');
-    _passingScore = TextEditingController(
-      text: '${c?['passingScore'] ?? 70}',
-    );
+    _passingScore = TextEditingController(text: '${c?['passingScore'] ?? 70}');
     _attemptLimit = TextEditingController(text: '${c?['attemptLimit'] ?? 3}');
-    _validityDays = TextEditingController(
-      text: '${c?['validityDays'] ?? 365}',
-    );
+    _validityDays = TextEditingController(text: '${c?['validityDays'] ?? 365}');
     _mandatory = c?['mandatory'] == true || c == null;
 
     final modules = List<Map<String, dynamic>>.from(
@@ -286,9 +286,7 @@ class _CourseFormScreenState extends State<_CourseFormScreen> {
             type: type,
             options: type == 'multiple_choice'
                 ? List<String>.from(
-                    (q['options'] as List? ?? const ['', '']).map(
-                      (o) => '$o',
-                    ),
+                    (q['options'] as List? ?? const ['', '']).map((o) => '$o'),
                   )
                 : null,
             correctIndex: (q['correctIndex'] as num?)?.toInt() ?? 0,
@@ -406,9 +404,9 @@ class _CourseFormScreenState extends State<_CourseFormScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: Text(_isEdit ? 'Eğitimi Düzenle' : 'Yeni Eğitim Ekle'),
-        backgroundColor: AppTheme.backgroundOlive,
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.admin,
+        title: _isEdit ? 'Eğitimi Düzenle' : 'Yeni Eğitim Ekle',
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -436,7 +434,9 @@ class _CourseFormScreenState extends State<_CourseFormScreen> {
                 child: TextField(
                   controller: _passingScore,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Geçme notu (%)'),
+                  decoration: const InputDecoration(
+                    labelText: 'Geçme notu (%)',
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -527,7 +527,9 @@ class _CourseFormScreenState extends State<_CourseFormScreen> {
               ),
             ],
           ),
-          ..._questions.asMap().entries.map((e) => _buildQuestionCard(e.key, e.value)),
+          ..._questions.asMap().entries.map(
+            (e) => _buildQuestionCard(e.key, e.value),
+          ),
           const SizedBox(height: 32),
           SizedBox(
             width: double.infinity,
@@ -560,9 +562,7 @@ class _CourseFormScreenState extends State<_CourseFormScreen> {
                 Expanded(
                   child: TextField(
                     controller: q.promptController,
-                    decoration: const InputDecoration(
-                      labelText: 'Soru metni',
-                    ),
+                    decoration: const InputDecoration(labelText: 'Soru metni'),
                   ),
                 ),
                 if (_questions.length > 1)
@@ -630,7 +630,8 @@ class _CourseFormScreenState extends State<_CourseFormScreen> {
                             icon: const Icon(Icons.close, size: 18),
                             onPressed: () => setState(() {
                               q.optionControllers.removeAt(oe.key);
-                              if (q.correctIndex >= q.optionControllers.length) {
+                              if (q.correctIndex >=
+                                  q.optionControllers.length) {
                                 q.correctIndex = 0;
                               }
                             }),

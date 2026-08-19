@@ -574,6 +574,24 @@ class _ReviewPreviewTile extends ConsumerWidget {
               ),
             ],
           ),
+          if (review.dimensionRatings != null) ...[
+            SizedBox(height: 6.h),
+            Wrap(
+              spacing: 10,
+              runSpacing: 2,
+              children: _reviewDimensionLabels.entries.map((entry) {
+                final value = review.dimensionRatings![entry.key];
+                if (value == null) return const SizedBox.shrink();
+                return Text(
+                  '${entry.value}: $value★',
+                  style: TextStyle(
+                    color: AppTheme.textCream.withOpacity(0.6),
+                    fontSize: 11,
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
           if (review.comment.isNotEmpty) ...[
             SizedBox(height: 6.h),
             Text(
@@ -589,3 +607,10 @@ class _ReviewPreviewTile extends ConsumerWidget {
     );
   }
 }
+
+const _reviewDimensionLabels = <String, String>{
+  'quality': 'Kalite',
+  'punctuality': 'Zamanlama',
+  'communication': 'İletişim',
+  'tidiness': 'Temizlik',
+};

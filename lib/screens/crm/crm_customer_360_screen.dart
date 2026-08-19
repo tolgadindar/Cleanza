@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../models/staff_model.dart';
@@ -44,62 +46,135 @@ class _CrmCustomer360ScreenState extends State<CrmCustomer360Screen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        backgroundColor: AppTheme.surfaceOlive,
-        title: Text(widget.initialName ?? 'Müşteri 360'),
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.admin,
+        title: widget.initialName ?? 'Müşteri 360',
       ),
       body: FutureBuilder<Map<String, dynamic>>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
+            return const Center(
+              child: CircularProgressIndicator(color: AppTheme.accentMustard),
+            );
           }
           if (snapshot.hasError) {
-            return CrmQueryErrorCard(queryName: 'Müşteri 360', error: snapshot.error!, onRetry: _reload);
+            return CrmQueryErrorCard(
+              queryName: 'Müşteri 360',
+              error: snapshot.error!,
+              onRetry: _reload,
+            );
           }
           final data = snapshot.data ?? {};
-          final identity = Map<String, dynamic>.from(data['identity'] as Map? ?? {});
-          final warnings = (data['identityWarnings'] as List? ?? []).map((e) => e.toString()).toList();
+          final identity = Map<String, dynamic>.from(
+            data['identity'] as Map? ?? {},
+          );
+          final warnings = (data['identityWarnings'] as List? ?? [])
+              .map((e) => e.toString())
+              .toList();
           final activeJobs = (data['activeJobs'] as List? ?? []).cast<Map>();
-          final supportCases = (data['supportCases'] as List? ?? []).cast<Map>();
-          final payment = Map<String, dynamic>.from(data['paymentSummary'] as Map? ?? {});
+          final supportCases = (data['supportCases'] as List? ?? [])
+              .cast<Map>();
+          final payment = Map<String, dynamic>.from(
+            data['paymentSummary'] as Map? ?? {},
+          );
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
               Text(
                 identity['fullName']?.toString() ?? '—',
-                style: const TextStyle(color: AppTheme.textCream, fontSize: 20, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  color: AppTheme.textCream,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-              Text('${identity['firstName'] ?? ''} ${identity['lastName'] ?? ''}'.trim(),
-                  style: const TextStyle(color: AppTheme.secondaryGrey)),
+              Text(
+                '${identity['firstName'] ?? ''} ${identity['lastName'] ?? ''}'
+                    .trim(),
+                style: const TextStyle(color: AppTheme.secondaryGrey),
+              ),
               const SizedBox(height: 8),
-              Text('Telefon: ${identity['phoneNumber'] ?? '—'}', style: const TextStyle(color: AppTheme.textCream)),
-              Text('E-posta: ${identity['email'] ?? '—'}', style: const TextStyle(color: AppTheme.textCream)),
-              Text('Hesap: ${data['accountStatus'] ?? '—'}', style: const TextStyle(color: AppTheme.textCream)),
+              Text(
+                'Telefon: ${identity['phoneNumber'] ?? '—'}',
+                style: const TextStyle(color: AppTheme.textCream),
+              ),
+              Text(
+                'E-posta: ${identity['email'] ?? '—'}',
+                style: const TextStyle(color: AppTheme.textCream),
+              ),
+              Text(
+                'Hesap: ${data['accountStatus'] ?? '—'}',
+                style: const TextStyle(color: AppTheme.textCream),
+              ),
               if (warnings.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                const Text('Kimlik uyarıları', style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.bold)),
+                const Text(
+                  'Kimlik uyarıları',
+                  style: TextStyle(
+                    color: AppTheme.accentMustard,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 for (final w in warnings)
-                  Text('• $w', style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12)),
+                  Text(
+                    '• $w',
+                    style: const TextStyle(
+                      color: AppTheme.secondaryGrey,
+                      fontSize: 12,
+                    ),
+                  ),
               ],
               const SizedBox(height: 16),
-              Text('Ödeme özeti: emanette ${payment['paidHeld'] ?? 0}, serbest ${payment['released'] ?? 0}',
-                  style: const TextStyle(color: AppTheme.textCream)),
+              Text(
+                'Ödeme özeti: emanette ${payment['paidHeld'] ?? 0}, serbest ${payment['released'] ?? 0}',
+                style: const TextStyle(color: AppTheme.textCream),
+              ),
               const SizedBox(height: 16),
-              Text('Aktif işler (${activeJobs.length})', style: const TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.bold)),
+              Text(
+                'Aktif işler (${activeJobs.length})',
+                style: const TextStyle(
+                  color: AppTheme.accentMustard,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               for (final job in activeJobs)
                 ListTile(
                   dense: true,
-                  title: Text(job['title']?.toString() ?? job['id']?.toString() ?? 'İş', style: const TextStyle(color: AppTheme.textCream)),
-                  subtitle: Text('${job['status'] ?? ''} • ${job['paymentState'] ?? ''}', style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11)),
+                  title: Text(
+                    job['title']?.toString() ?? job['id']?.toString() ?? 'İş',
+                    style: const TextStyle(color: AppTheme.textCream),
+                  ),
+                  subtitle: Text(
+                    '${job['status'] ?? ''} • ${job['paymentState'] ?? ''}',
+                    style: const TextStyle(
+                      color: AppTheme.secondaryGrey,
+                      fontSize: 11,
+                    ),
+                  ),
                 ),
               const SizedBox(height: 16),
-              Text('Destek kayıtları (${supportCases.length})', style: const TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.bold)),
+              Text(
+                'Destek kayıtları (${supportCases.length})',
+                style: const TextStyle(
+                  color: AppTheme.accentMustard,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               for (final c in supportCases)
                 ListTile(
                   dense: true,
-                  title: Text(c['subject']?.toString() ?? 'Kayıt', style: const TextStyle(color: AppTheme.textCream)),
-                  subtitle: Text(c['status']?.toString() ?? '', style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11)),
+                  title: Text(
+                    c['subject']?.toString() ?? 'Kayıt',
+                    style: const TextStyle(color: AppTheme.textCream),
+                  ),
+                  subtitle: Text(
+                    c['status']?.toString() ?? '',
+                    style: const TextStyle(
+                      color: AppTheme.secondaryGrey,
+                      fontSize: 11,
+                    ),
+                  ),
                 ),
             ],
           );

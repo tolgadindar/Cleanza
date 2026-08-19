@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/errors/safe_user_error.dart';
@@ -36,10 +38,9 @@ class CustomerChildDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('İş Detayı'),
-        backgroundColor: AppTheme.surfaceOlive,
-        foregroundColor: AppTheme.textCream,
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'İş Detayı',
       ),
       body: childAsync.when(
         loading: () => const Center(

@@ -8,6 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/address_model.dart';
 import '../screens/address_screen.dart';
 // Detay sayfası importu
+import 'customer/best_providers_screen.dart';
 import 'customer/customer_price_research_screen.dart';
 import '../features/job_create/job_intake_wizard_screen.dart';
 import '../features/job_create/job_intake_registry.dart';
@@ -36,6 +37,7 @@ import '../core/legal/workspace_legal_activation_gate.dart';
 import '../core/shell/adaptive_workspace_shell.dart';
 import '../core/shell/shell_navigation.dart';
 import '../core/shell/workspace_destinations.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../core/users/public_display_name.dart';
 import '../utils/feedback_utils.dart';
 import '../core/marketplace/emergency_job_ux.dart';
@@ -378,7 +380,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         showBack: _isDetailDestination,
         canPopNested: _isDetailDestination,
         onBack: _onShellBack,
-        actions: const [NotificationBellButton()],
+        actions: [
+          IconButton(
+            tooltip: 'İzmir\'in En İyi Ustaları',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const BestProvidersScreen(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.emoji_events_outlined),
+          ),
+          const NotificationBellButton(),
+        ],
         onOpenAccount: () {
           final accountIdx = destinations.indexWhere((d) => d.id == 'account');
           if (accountIdx >= 0) _onItemTapped(accountIdx);
@@ -2482,10 +2497,9 @@ class CampaignDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        backgroundColor: AppTheme.backgroundOlive,
-        foregroundColor: AppTheme.textCream,
-        title: const Text("Kampanya Detayı"),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Kampanya Detayı',
       ),
       body: Padding(
         padding: EdgeInsets.all(24.w),
@@ -2620,13 +2634,10 @@ class ChatListScreen extends ConsumerWidget {
     if (currentUser == null) {
       return Scaffold(
         backgroundColor: AppTheme.backgroundOlive,
-        appBar: AppBar(
-          title: const Text("Mesajlar"),
-          backgroundColor: AppTheme.backgroundOlive,
-          foregroundColor: AppTheme.textCream,
-          elevation: 0,
-          automaticallyImplyLeading: false,
-          iconTheme: const IconThemeData(color: AppTheme.textCream),
+        appBar: const CleanzaWorkspaceAppBar(
+          workspace: WorkspaceKind.customer,
+          title: 'Mesajlar',
+          showBack: false,
         ),
         body: Center(
           child: Text(
@@ -2642,15 +2653,10 @@ class ChatListScreen extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: colorScheme.background,
-      appBar: AppBar(
-        title: Text(
-          "Mesajlar",
-          style: TextStyle(color: colorScheme.onBackground),
-        ),
-        backgroundColor: colorScheme.background,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        iconTheme: IconThemeData(color: colorScheme.onBackground),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Mesajlar',
+        showBack: false,
       ),
       body: chatsAsync.when(
         data: (chats) {

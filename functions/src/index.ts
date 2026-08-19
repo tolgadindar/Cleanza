@@ -236,6 +236,15 @@ import {
 } from './admin/provider_capability_admin';
 import { dispatchJobToInternalTeam, setInternalTeamMembership } from './admin/internal_team_dispatch';
 import {
+  applyLeaderboardRewardsCron,
+  getProviderLeaderboard,
+  listPendingLeaderboardRewards,
+  markLeaderboardRebateSettled,
+  markLeaderboardRewardPaid,
+  providerLeaderboardCron,
+  settleLeaderboardRebatesCron,
+} from './growth/provider_leaderboard';
+import {
   acknowledgeRegulatedReport,
   submitMaintenanceVisitReport,
   submitPestApplicationReport,
@@ -710,6 +719,13 @@ export {
   setVerificationDocumentStatus,
   dispatchJobToInternalTeam,
   setInternalTeamMembership,
+  providerLeaderboardCron,
+  getProviderLeaderboard,
+  applyLeaderboardRewardsCron,
+  settleLeaderboardRebatesCron,
+  listPendingLeaderboardRewards,
+  markLeaderboardRewardPaid,
+  markLeaderboardRebateSettled,
   submitJobReview,
   submitPestApplicationReport,
   submitMaintenanceVisitReport,

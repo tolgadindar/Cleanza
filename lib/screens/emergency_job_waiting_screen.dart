@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -17,10 +19,7 @@ import '../widgets/marketplace/job_status_chip.dart';
 import 'payment_pending_screen.dart';
 
 class EmergencyJobWaitingScreen extends ConsumerWidget {
-  const EmergencyJobWaitingScreen({
-    super.key,
-    required this.jobId,
-  });
+  const EmergencyJobWaitingScreen({super.key, required this.jobId});
 
   final String jobId;
 
@@ -32,24 +31,18 @@ class EmergencyJobWaitingScreen extends ConsumerWidget {
       canPop: true,
       child: Scaffold(
         backgroundColor: AppTheme.backgroundOlive,
-        appBar: AppBar(
-          backgroundColor: AppTheme.backgroundOlive,
-          elevation: 0,
-          iconTheme: const IconThemeData(color: AppTheme.textCream),
-          title: Text(
-            EmergencyJobUx.waitingTitle,
-            style: const TextStyle(
-              color: AppTheme.textCream,
-              fontWeight: FontWeight.bold,
-              fontSize: 17,
-            ),
-          ),
+        appBar: CleanzaWorkspaceAppBar(
+          workspace: WorkspaceKind.customer,
+          title: EmergencyJobUx.waitingTitle,
         ),
         body: jobAsync.when(
           data: (job) {
             if (job == null) {
               return const Center(
-                child: Text('Talep bulunamadı', style: TextStyle(color: AppTheme.textCream)),
+                child: Text(
+                  'Talep bulunamadı',
+                  style: TextStyle(color: AppTheme.textCream),
+                ),
               );
             }
             if (job.firestoreStatus == JobLifecycleStatus.cancelled) {
@@ -61,7 +54,10 @@ class EmergencyJobWaitingScreen extends ConsumerWidget {
             child: CircularProgressIndicator(color: AppTheme.accentMustard),
           ),
           error: (_, __) => const Center(
-            child: Text('Talep yüklenemedi', style: TextStyle(color: AppTheme.textCream)),
+            child: Text(
+              'Talep yüklenemedi',
+              style: TextStyle(color: AppTheme.textCream),
+            ),
           ),
         ),
       ),
@@ -89,7 +85,9 @@ class _WaitingBody extends ConsumerWidget {
             decoration: BoxDecoration(
               color: AppTheme.surfaceOlive,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.45)),
+              border: Border.all(
+                color: AppTheme.accentMustard.withValues(alpha: 0.45),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -108,11 +106,16 @@ class _WaitingBody extends ConsumerWidget {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: AppTheme.accentMustard.withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.5)),
+                        border: Border.all(
+                          color: AppTheme.accentMustard.withValues(alpha: 0.5),
+                        ),
                       ),
                       child: Text(
                         JobStatusMapper.turkishLabelForJob(job),
@@ -166,11 +169,15 @@ class _WaitingBody extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: AppTheme.surfaceOlive,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+                    border: Border.all(
+                      color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+                    ),
                   ),
                   child: Text(
                     EmergencyJobUx.noOffersYetText,
-                    style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85)),
+                    style: TextStyle(
+                      color: AppTheme.textCream.withValues(alpha: 0.85),
+                    ),
                   ),
                 );
               }
@@ -185,17 +192,21 @@ class _WaitingBody extends ConsumerWidget {
                   final status = offer['status'] as String? ?? 'pending';
                   return IncomingProviderOfferCard(
                     providerId: offer['providerId'] as String? ?? '',
-                    customerTotal:
-                        CustomerOfferPricing.fromOfferMap(offer).customerTotal,
+                    customerTotal: CustomerOfferPricing.fromOfferMap(
+                      offer,
+                    ).customerTotal,
                     note: offer['note'] as String?,
                     status: status,
                     onAccept: status == 'pending'
                         ? () async {
                             final offerId = offer['id'] as String? ?? '';
-                            final providerId = offer['providerId'] as String? ?? '';
+                            final providerId =
+                                offer['providerId'] as String? ?? '';
                             if (offerId.isEmpty || providerId.isEmpty) return;
                             try {
-                              await ref.read(firestoreServiceProvider).acceptOffer(
+                              await ref
+                                  .read(firestoreServiceProvider)
+                                  .acceptOffer(
                                     offerId: offerId,
                                     jobId: job.id,
                                     providerId: providerId,
@@ -210,7 +221,9 @@ class _WaitingBody extends ConsumerWidget {
                                     acceptedOfferId: offerId,
                                     acceptedProviderId: providerId,
                                     customerTotal:
-                                        CustomerOfferPricing.fromOfferMap(offer).customerTotal,
+                                        CustomerOfferPricing.fromOfferMap(
+                                          offer,
+                                        ).customerTotal,
                                   ),
                                 ),
                               );
@@ -236,15 +249,13 @@ class _WaitingBody extends ConsumerWidget {
             ),
             error: (_, __) => Text(
               'Teklifler yüklenemedi',
-              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.8)),
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.8),
+              ),
             ),
           ),
           SizedBox(height: 32.h),
-          CustomerJobActionsBar(
-            job: job,
-            compact: true,
-            onViewOffers: () {},
-          ),
+          CustomerJobActionsBar(job: job, compact: true, onViewOffers: () {}),
         ],
       ),
     );
@@ -264,7 +275,11 @@ class _CancelledState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.cancel_outlined, color: AppTheme.textCream, size: 48),
+            const Icon(
+              Icons.cancel_outlined,
+              color: AppTheme.textCream,
+              size: 48,
+            ),
             const SizedBox(height: 16),
             const Text(
               'Bu acil talep iptal edildi.',
@@ -274,8 +289,13 @@ class _CancelledState extends StatelessWidget {
             const SizedBox(height: 20),
             ElevatedButton(
               onPressed: onClose,
-              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentMustard),
-              child: const Text('Kapat', style: TextStyle(color: AppTheme.backgroundOlive)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.accentMustard,
+              ),
+              child: const Text(
+                'Kapat',
+                style: TextStyle(color: AppTheme.backgroundOlive),
+              ),
             ),
           ],
         ),

@@ -2,7 +2,7 @@
 ====================
 Exact name (EN): Dört AI Sistemi ve Pilot Hazırlığı
 Exact name (TR): Dört AI Sistemi ve Pilot Hazırlığı
-Status: NOT STARTED
+Status: LIVE-VERIFIED (PARTIAL — see verification block at end of file)
 
 Authority
 ---------
@@ -35,3 +35,34 @@ LegalReturnContext restores navigation/form only — never executes business CTA
 
 Before coding this phase, state: phase number/name, object, actor, state,
 next action, backend owner, files, risks, tests, live acceptance.
+
+PHASE 18 VERIFICATION (2026-08-13, super_admin live session)
+--------------------------------------------------------------------------------
+Pilot Hazırlığı screen (crm_pilot_readiness_screen.dart) loaded live with a full,
+real checklist for İzmir: genel durum WARNING; Etkin ilçeler 3, Onaylı usta 9,
+Kategori kapsamı 4, Akademi uyumu 8/9, Takvim hazırlığı OK, iyzico Sandbox PASS,
+Uyuşmazlık akışı OK, Fiyat tahmini OK, AI asistan OK, Moderasyon OK, İlk 20 temiz
+iş 0/20, Kritik açık sorun visible. This confirms getPilotReadinessOverview
+(functions/src/ai/ai_system.ts:672, no App Check enforcement) works end-to-end.
+
+AI Copilot (CRM Rehber) chat: initial proactive greeting rendered correctly
+("Merhaba Cleanza Owner. Bugünkü açık anlaşmazlıkları, SLA riskli işleri ve
+bekleyen usta onaylarını takip ediyorum..."). Sending a live message ("Açık
+şikayet var mı?") failed — UI showed its graceful fallback ("Şu anda sana
+bağlanamıyorum...") and console showed 401, same local App Check pattern as
+Phase 13. Interactive round-trip of the AI assistant was NOT confirmed this pass.
+
+NOT VISITED this pass: the other three AI surfaces (customer/provider/team
+rehber chat screens) and Moderasyon detail. Do not read "AI asistan OK" above as
+proof the interactive chat itself works — it reflects the pilot-readiness
+checklist's own internal status, not this pass's failed live round-trip test.
+Re-verify AI chat round-trip once local App Check is fixed, or against
+staging/prod. Browser-only spot check, not saved to .tool-results.
+
+UPDATE (same session, later): the local App Check debug-token gap was fixed (see
+PHASE_13.txt verification block). Attempted to re-test the AI Copilot round-trip
+after the fix but hit an unrelated browser-automation input-focus issue in this
+tab (typed text did not land in the chat textbox) — could not confirm the chat
+round-trip itself this pass. Given Çalışanlar/Müşteriler (same App Check gate)
+now work cleanly post-fix, the AI chat callable is expected to work too, but this
+was NOT directly confirmed — re-test before relying on it for launch.

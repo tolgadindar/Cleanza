@@ -14,6 +14,7 @@ import {
   loadOtpGateContext,
   revokeOperationalAddressAccess,
 } from '../marketplace/phase10_closure';
+import { hashOtpCode } from '../marketplace/job_otp_delivery';
 
 const db = () => adminFirestore();
 
@@ -129,8 +130,13 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
   if (storedOtp) acceptedCodes.add(storedOtp);
   if (strictSuperTest) acceptedCodes.add(FIXED_TEST_OTP);
 
+  // Real (non-test) jobs verify against the SMS-delivered code's hash —
+  // never a plaintext comparison, since the plaintext is never stored.
+  const storedHash = String(workflow.otpCodeHash ?? '').trim();
+  const otpMatchesHash = storedHash.length > 0 && hashOtpCode(jobId, otp) === storedHash;
+
   // Wrong OTP increments attempt counter even when other gates would pass.
-  if (acceptedCodes.size === 0 || !acceptedCodes.has(otp)) {
+  if (!otpMatchesHash && (acceptedCodes.size === 0 || !acceptedCodes.has(otp))) {
     const attempts = Number(workflow.otpAttemptCount ?? 0) + 1;
     await jobRef.set(
       {

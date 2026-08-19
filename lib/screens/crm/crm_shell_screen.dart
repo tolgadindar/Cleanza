@@ -31,6 +31,7 @@ import 'crm_academy_certifications_screen.dart';
 import 'crm_academy_management_screen.dart';
 import 'crm_provider_capability_review_screen.dart';
 import 'crm_internal_team_screen.dart';
+import 'crm_leaderboard_rewards_screen.dart';
 import 'crm_test_tools_screen.dart';
 import 'crm_legal_management_screen.dart';
 import 'crm_market_locations_screen.dart';
@@ -198,6 +199,8 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
               CrmSection.providerCapabilityReview,
             if (CrmPermissionGuard.canManageInternalTeam(widget.staff))
               CrmSection.internalTeam,
+            if (CrmPermissionGuard.canGrowthAnalytics(widget.staff))
+              CrmSection.leaderboardRewards,
             if (widget.staff.isProtectedSuperAdmin || widget.staff.isAdminRole)
               CrmSection.systemHealth,
             if (widget.staff.isProtectedSuperAdmin || widget.staff.isAdminRole)
@@ -289,6 +292,8 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
               children: [
                 Text(
                   _section.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w800,
@@ -297,6 +302,8 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
                 ),
                 Text(
                   email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: AppTheme.secondaryGrey,
                     fontSize: 11,
@@ -456,6 +463,9 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       staff: widget.staff,
     ),
     CrmSection.internalTeam => CrmInternalTeamScreen(staff: widget.staff),
+    CrmSection.leaderboardRewards => CrmLeaderboardRewardsScreen(
+      staff: widget.staff,
+    ),
     CrmSection.systemHealth => const CrmPlaceholderSection(
       title: 'Sistem Sağlığı',
       subtitle: 'Functions, callback, kuyruk ve hata göstergeleri',

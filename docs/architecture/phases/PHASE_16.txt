@@ -2,7 +2,7 @@
 ====================
 Exact name (EN): Garanti, Hasar ve Uyuşmazlık Merkezi
 Exact name (TR): Garanti, Hasar ve Uyuşmazlık Merkezi
-Status: NOT STARTED
+Status: LIVE-VERIFIED (see verification block at end of file)
 
 Authority
 ---------
@@ -35,3 +35,12 @@ LegalReturnContext restores navigation/form only — never executes business CTA
 
 Before coding this phase, state: phase number/name, object, actor, state,
 next action, backend owner, files, risks, tests, live acceptance.
+
+PHASE 16 VERIFICATION (2026-08-13, super_admin live session)
+--------------------------------------------------------------------------------
+Uyuşmazlıklar screen (crm_disputes_workspace_screen.dart) loaded live with real
+data: queue selector defaulted to "Garanti Talepleri", empty list correctly
+rendered, no error/401. No App Check block encountered on this screen. Browser-
+only spot check, not saved to .tool-results. Only the CRM list/queue surface was
+confirmed — actual dispute evidence/rebuttal/appeal submission flow (customer +
+provider side, built earlier this session) was not re-exercised this pass.

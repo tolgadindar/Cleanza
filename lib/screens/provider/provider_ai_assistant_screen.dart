@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 import '../../core/crm/ai_assistance_data.dart';
 import '../../core/theme/app_theme.dart';
@@ -123,7 +125,10 @@ class _ProviderAiAssistantScreenState extends State<ProviderAiAssistantScreen> {
     if (widget.embedded) return content;
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(title: const Text('Usta Asistanı')),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: 'Usta Asistanı',
+      ),
       body: content,
     );
   }

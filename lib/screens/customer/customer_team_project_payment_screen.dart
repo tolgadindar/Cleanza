@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/legal/legal_acceptance_matrix.dart';
@@ -291,13 +293,9 @@ class _CustomerTeamProjectPaymentScreenState
     }
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text(
-          'Proje Ödemesi',
-          style: TextStyle(color: AppTheme.textCream),
-        ),
-        backgroundColor: AppTheme.backgroundOlive,
-        foregroundColor: AppTheme.textCream,
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Proje Ödemesi',
       ),
       body: body,
     );

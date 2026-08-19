@@ -7,6 +7,12 @@ async function main() {
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
   const page = browser.contexts().flatMap((context) => context.pages())[0];
   if (!page) throw new Error('Managed Chrome page not found');
+  if (process.env.CLEANZA_GOTO_URL) {
+    await page.goto(process.env.CLEANZA_GOTO_URL, {
+      waitUntil: 'networkidle',
+      timeout: 30000,
+    });
+  }
   const click = process.env.CLEANZA_CLICK_TEXT;
   if (click) {
     const target = page.getByText(click, { exact: false }).last();

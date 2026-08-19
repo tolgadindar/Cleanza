@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 import '../../core/crm/crm_permission_guard.dart';
 import '../../models/staff_model.dart';
@@ -17,8 +19,8 @@ class CrmExpenseVoucherReviewsScreen extends StatefulWidget {
 class _CrmExpenseVoucherReviewsScreenState
     extends State<CrmExpenseVoucherReviewsScreen> {
   final _service = ProviderFinanceService();
-  late Future<List<Map<String, dynamic>>> _future =
-      _service.listPendingReviews();
+  late Future<List<Map<String, dynamic>>> _future = _service
+      .listPendingReviews();
   String? _busyProvider;
 
   void _reload() => setState(() => _future = _service.listPendingReviews());
@@ -55,8 +57,9 @@ class _CrmExpenseVoucherReviewsScreenState
       return const Center(child: Text('Muhasebe inceleme yetkisi gerekli.'));
     }
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Gider Pusulası Başvuruları'),
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.admin,
+        title: 'Gider Pusulası Başvuruları',
         actions: [
           IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
         ],

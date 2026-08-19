@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -59,7 +60,8 @@ class _NotificationSettingsScreenState
   }
 
   bool get _isPhoneVerified {
-    return ref.read(currentUserModelProvider).valueOrNull?.isPhoneVerified == true;
+    return ref.read(currentUserModelProvider).valueOrNull?.isPhoneVerified ==
+        true;
   }
 
   Future<void> _onChannelChanged({
@@ -177,7 +179,8 @@ class _NotificationSettingsScreenState
     if (_isSendingTestEmail) return;
     setState(() => _isSendingTestEmail = true);
     try {
-      final result = await NotificationDispatchService().sendTestEmailNotification();
+      final result = await NotificationDispatchService()
+          .sendTestEmailNotification();
       if (!mounted) return;
       final status = result['status'] as String? ?? 'unknown';
       if (status == 'sent') {
@@ -216,8 +219,9 @@ class _NotificationSettingsScreenState
 
     setState(() => _isRepairingAll = true);
     try {
-      final result =
-          await FirebaseFunctions.instance.httpsCallable('repairAllUserNotificationSettings').call();
+      final result = await FirebaseFunctions.instance
+          .httpsCallable('repairAllUserNotificationSettings')
+          .call();
       if (!mounted) return;
       final data = result.data;
       final processed = data is Map ? data['processed'] : null;
@@ -243,15 +247,7 @@ class _NotificationSettingsScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text(
-          'Bildirim Ayarları',
-          style: TextStyle(color: AppTheme.textCream),
-        ),
-        backgroundColor: AppTheme.backgroundOlive,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textCream),
-      ),
+      appBar: const CleanzaWorkspaceAppBar(title: 'Bildirim Ayarları'),
       body: _isLoading
           ? const Center(
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
@@ -274,10 +270,14 @@ class _NotificationSettingsScreenState
                 if (kDebugMode) ...[
                   SizedBox(height: 24.h),
                   OutlinedButton(
-                    onPressed: _isSendingTestEmail ? null : _sendTestEmailNotification,
+                    onPressed: _isSendingTestEmail
+                        ? null
+                        : _sendTestEmailNotification,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppTheme.accentMustard,
-                      side: BorderSide(color: AppTheme.accentMustard.withValues(alpha: 0.6)),
+                      side: BorderSide(
+                        color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                      ),
                     ),
                     child: _isSendingTestEmail
                         ? const SizedBox(
@@ -291,10 +291,14 @@ class _NotificationSettingsScreenState
                 if (_isAdmin && kDebugMode) ...[
                   SizedBox(height: 12.h),
                   OutlinedButton(
-                    onPressed: _isRepairingAll ? null : _repairAllUserNotificationSettings,
+                    onPressed: _isRepairingAll
+                        ? null
+                        : _repairAllUserNotificationSettings,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppTheme.accentMustard,
-                      side: BorderSide(color: AppTheme.accentMustard.withValues(alpha: 0.6)),
+                      side: BorderSide(
+                        color: AppTheme.accentMustard.withValues(alpha: 0.6),
+                      ),
                     ),
                     child: _isRepairingAll
                         ? const SizedBox(
@@ -315,7 +319,9 @@ class _NotificationSettingsScreenState
       decoration: BoxDecoration(
         color: AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.25)),
+        border: Border.all(
+          color: AppTheme.secondaryGrey.withValues(alpha: 0.25),
+        ),
       ),
       padding: EdgeInsets.all(16.w),
       child: Column(
@@ -397,7 +403,9 @@ class _NotificationSettingsScreenState
       decoration: BoxDecoration(
         color: AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.25)),
+        border: Border.all(
+          color: AppTheme.secondaryGrey.withValues(alpha: 0.25),
+        ),
       ),
       child: Column(
         children: [
@@ -426,21 +434,36 @@ class _NotificationSettingsScreenState
       padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 12.h),
       child: Row(
         children: [
+          Expanded(flex: 5, child: Text('Olay', style: headerStyle)),
           Expanded(
-            flex: 5,
-            child: Text('Olay', style: headerStyle),
+            flex: 2,
+            child: Center(
+              child: Text(
+                'E-posta',
+                style: headerStyle,
+                textAlign: TextAlign.center,
+              ),
+            ),
           ),
           Expanded(
             flex: 2,
-            child: Center(child: Text('E-posta', style: headerStyle, textAlign: TextAlign.center)),
+            child: Center(
+              child: Text(
+                'SMS',
+                style: headerStyle,
+                textAlign: TextAlign.center,
+              ),
+            ),
           ),
           Expanded(
             flex: 2,
-            child: Center(child: Text('SMS', style: headerStyle, textAlign: TextAlign.center)),
-          ),
-          Expanded(
-            flex: 2,
-            child: Center(child: Text('Uygulama', style: headerStyle, textAlign: TextAlign.center)),
+            child: Center(
+              child: Text(
+                'Uygulama',
+                style: headerStyle,
+                textAlign: TextAlign.center,
+              ),
+            ),
           ),
         ],
       ),

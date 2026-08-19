@@ -11,7 +11,12 @@ import {
   sanitizeForAi,
   validateRecommendationExecution,
 } from './ai_core';
-import { canAutoActivatePilot, evaluatePilotReadinessChecks } from './pilot_core';
+import {
+  buildPilotFunnelSummary,
+  buildPilotOfferRiskQueue,
+  canAutoActivatePilot,
+  evaluatePilotReadinessChecks,
+} from './pilot_core';
 
 describe('ai core', () => {
   it('customer AI cannot directly create unconfirmed job', () => {
@@ -145,5 +150,109 @@ describe('pilot core', () => {
     });
     assert.equal(r.overall, 'blocked');
     assert.ok(r.checks.some((c) => c.checkId === 'payment' && c.status === 'blocked'));
+  });
+
+  it('unverified workflow evidence cannot produce a ready pilot', () => {
+    const r = evaluatePilotReadinessChecks({
+      enabledDistricts: 2,
+      activeProviders: 5,
+      categoryCoverage: 4,
+      academyCompliantProviders: 5,
+      schedulingReady: true,
+      paymentSandboxReady: null,
+      disputeReady: null,
+      pricingReady: null,
+      aiReady: null,
+      moderationReady: null,
+      cleanJobsCompleted: 20,
+      criticalOpenIssues: 0,
+    });
+    assert.equal(r.overall, 'warning');
+    assert.equal(r.warningCount, 5);
+    assert.ok(r.checks.some((c) => c.checkId === 'payment' && c.status === 'not_tested'));
+  });
+
+  it('builds the pilot money funnel without counting cancelled jobs as leakage', () => {
+    const summary = buildPilotFunnelSummary({
+      jobs: [
+        { id: 'j1', status: 'open' },
+        { id: 'j2', status: 'completed', selectedOfferId: 'o2' },
+        { id: 'j3', status: 'cancelled' },
+      ],
+      offers: [
+        { id: 'o1', jobId: 'j1', status: 'pending' },
+        { id: 'o2', jobId: 'j2', status: 'accepted' },
+      ],
+      payments: [{ id: 'p2', jobId: 'j2', status: 'released' }],
+    });
+    assert.equal(summary.jobsRequested, 3);
+    assert.equal(summary.jobsWithOffer, 2);
+    assert.equal(summary.jobsAccepted, 1);
+    assert.equal(summary.jobsPaid, 1);
+    assert.equal(summary.jobsCompleted, 1);
+    assert.equal(summary.activeWithoutOffer, 0);
+    assert.equal(summary.completionPercent, 100);
+  });
+
+  it('measures first-offer latency and the oldest active job without an offer', () => {
+    const minute = 60_000;
+    const summary = buildPilotFunnelSummary({
+      nowMs: 200 * minute,
+      jobs: [
+        { id: 'j1', status: 'open', createdAt: 10 * minute },
+        { id: 'j2', status: 'open', createdAt: 20 * minute },
+        { id: 'j3', status: 'open', createdAt: 30 * minute },
+        { id: 'j4', status: 'cancelled', createdAt: 1 * minute },
+      ],
+      offers: [
+        { id: 'o1-late', jobId: 'j1', createdAt: 50 * minute },
+        { id: 'o1-first', jobId: 'j1', createdAt: 25 * minute },
+        { id: 'o2', jobId: 'j2', createdAt: 80 * minute },
+      ],
+      payments: [],
+    });
+    assert.equal(summary.firstOfferMeasuredJobs, 2);
+    assert.equal(summary.firstOfferMedianMinutes, 15);
+    assert.equal(summary.firstOfferP90Minutes, 60);
+    assert.equal(summary.activeWithoutOffer, 1);
+    assert.equal(summary.oldestActiveWithoutOfferMinutes, 170);
+  });
+
+  it('accepts Firestore-like timestamps and never invents latency without evidence', () => {
+    const summary = buildPilotFunnelSummary({
+      nowMs: 500_000,
+      jobs: [
+        { id: 'j1', status: 'open', createdAt: { seconds: 100, nanoseconds: 0 } },
+        { id: 'j2', status: 'open' },
+      ],
+      offers: [
+        { id: 'o1', jobId: 'j1', createdAt: { _seconds: 160, _nanoseconds: 0 } },
+      ],
+      payments: [],
+    });
+    assert.equal(summary.firstOfferMeasuredJobs, 1);
+    assert.equal(summary.firstOfferMedianMinutes, 1);
+    assert.equal(summary.firstOfferP90Minutes, 1);
+    assert.equal(summary.oldestActiveWithoutOfferMinutes, 0);
+  });
+
+  it('orders the pilot concierge queue by oldest offerless job and caps it', () => {
+    const minute = 60_000;
+    const queue = buildPilotOfferRiskQueue({
+      nowMs: 100 * minute,
+      limit: 2,
+      jobs: [
+        { id: 'newer', status: 'open', createdAt: 80 * minute, category: 'Elektrik', district: 'Bornova' },
+        { id: 'oldest', status: 'open', createdAt: 10 * minute, categoryName: 'Temizlik', district: 'Konak' },
+        { id: 'unknown-age', status: 'open', category: 'Tesisat', district: 'Karşıyaka' },
+        { id: 'has-offer', status: 'open', createdAt: 1 * minute },
+        { id: 'cancelled', status: 'cancelled', createdAt: 1 * minute },
+      ],
+      offers: [{ id: 'offer', jobId: 'has-offer' }],
+    });
+    assert.deepEqual(queue, [
+      { jobId: 'oldest', ageMinutes: 90, category: 'Temizlik', district: 'Konak' },
+      { jobId: 'newer', ageMinutes: 20, category: 'Elektrik', district: 'Bornova' },
+    ]);
   });
 });

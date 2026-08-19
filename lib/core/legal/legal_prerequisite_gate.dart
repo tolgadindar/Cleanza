@@ -57,6 +57,11 @@ class LegalPrerequisiteGate {
     LegalActionContext? actionContext,
     bool requiresEarlyPerformance = false,
     bool teamLegalPartyApproved = true,
+    // Pass the acted-on object's own testRunId (e.g. job.testRunId) when it
+    // may differ from the ambient Super Test session run — otherwise the
+    // acceptance gets written under a synthetic per-user testRunId that the
+    // server's exact-match check on an isTestData object will reject.
+    String? testRunId,
   }) async {
     final user = ref.read(currentUserModelProvider).valueOrNull;
     if (user == null) return LegalGateOutcome.blocked;
@@ -90,10 +95,16 @@ class LegalPrerequisiteGate {
       extra: scope,
     );
 
+    final resolvedTestRunId =
+        testRunId ??
+        SuperTestSession.activeSuperTestRunId ??
+        ref.read(superTestActiveRunIdProvider);
     final snapshot = await LegalAcceptanceLookup.forUser(
       user.uid,
       authenticatedUserId: FirebaseAuth.instance.currentUser?.uid ?? '',
       scope: mergedScope,
+      isTestData: isTestData,
+      testRunId: resolvedTestRunId,
     );
     final before = TransactionContractGate.evaluateAction(
       userId: user.uid,
@@ -127,6 +138,7 @@ class LegalPrerequisiteGate {
         teamLegalPartyApproved: teamLegalPartyApproved,
         actionContext: actionContext,
         retainContextOnSuccess: true,
+        testRunId: testRunId,
       );
       return ok ? LegalGateOutcome.alreadySatisfied : LegalGateOutcome.blocked;
     }
@@ -145,6 +157,7 @@ class LegalPrerequisiteGate {
       teamLegalPartyApproved: teamLegalPartyApproved,
       actionContext: actionContext,
       retainContextOnSuccess: true,
+      testRunId: testRunId,
     );
 
     if (!accepted) return LegalGateOutcome.cancelled;

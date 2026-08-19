@@ -643,15 +643,15 @@ class _ProjectsTab extends ConsumerWidget {
                                         bottom: 12,
                                       ),
                                       child: SelectableText(
-                                        pair.$2.diagnostics.entries
-                                            .map((e) => '${e.key}: ${e.value}')
+                                        pair.$2.reasons
+                                            .map((r) => '• $r')
                                             .join('\n'),
                                         style: TextStyle(
                                           color: AppTheme.textCream.withValues(
-                                            alpha: 0.55,
+                                            alpha: 0.75,
                                           ),
-                                          fontSize: 11,
-                                          height: 1.35,
+                                          fontSize: 12,
+                                          height: 1.4,
                                         ),
                                       ),
                                     ),

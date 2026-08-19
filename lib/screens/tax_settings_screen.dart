@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../core/theme/app_theme.dart';
@@ -197,7 +199,10 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(title: const Text('Vergi ve Ödeme Bilgileri')),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: 'Vergi ve Ödeme Bilgileri',
+      ),
       body: _busy
           ? const Center(child: CircularProgressIndicator())
           : Form(
@@ -221,9 +226,7 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
                         color: AppTheme.surfaceOlive,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: AppTheme.secondaryGrey.withValues(
-                            alpha: 0.3,
-                          ),
+                          color: AppTheme.secondaryGrey.withValues(alpha: 0.3),
                         ),
                       ),
                       child: Column(

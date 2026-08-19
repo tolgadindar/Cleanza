@@ -3,7 +3,13 @@ import CtaButton from "@/components/CtaButton";
 import { PageTitle, Section } from "@/components/ContentBlocks";
 import PageShell from "@/components/PageShell";
 import { buildPageMetadata } from "@/lib/seo";
-import { APP_LINKS, EMAIL_INFO, EMAIL_SUPPORT } from "@/lib/site";
+import {
+  APP_LINKS,
+  EMAIL_INFO,
+  EMAIL_SUPPORT,
+  PUBLIC_WHATSAPP_DISPLAY,
+  PUBLIC_WHATSAPP_URL,
+} from "@/lib/site";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "İletişim",
@@ -39,10 +45,16 @@ export default function IletisimPage() {
             </div>
           </dl>
         </Section>
-        <Section title="Telefon" id="phone">
+        <Section title="WhatsApp" id="whatsapp">
           <p>
-            Telefon destek hattı Netgsm aktivasyonu tamamlandığında bu sayfada duyurulacaktır. Şu anda
-            sahte veya kişisel telefon numarası gösterilmemektedir.
+            Soft launch, hizmet talebi ve usta başvurusu hakkında doğrudan WhatsApp hattımıza yazabilirsiniz.
+          </p>
+          <a href={PUBLIC_WHATSAPP_URL} className="font-semibold text-[var(--accent)] hover:underline" rel="noopener noreferrer">
+            WhatsApp: {PUBLIC_WHATSAPP_DISPLAY}
+          </a>
+          <p className="mt-3 text-sm text-white/70">
+            Müşteri temsilcisi telefon hattı kamuya açık değildir; gerekli destek numarası yalnızca
+            uygulama içindeki yetkili destek akışında gösterilir.
           </p>
         </Section>
       </div>
@@ -56,7 +68,7 @@ export default function IletisimPage() {
           Planlanan: hız sınırlı (rate-limit) ve spam korumalı bir iletişim API’si; dağıtım onayı
           gerektirir.
         </p>
-        <CtaButton href={APP_LINKS.customerLogin} variant="secondary">
+        <CtaButton href={APP_LINKS.customerLogin} variant="secondary" trackingRole="customer">
           Uygulamaya Git
         </CtaButton>
       </Section>

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 import '../../services/dispute_service.dart';
 
@@ -99,7 +101,8 @@ class _ProviderDisputeScreenState extends State<ProviderDisputeScreen> {
             child: const Text('İptal'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
             child: const Text('Gönder'),
           ),
         ],
@@ -128,7 +131,10 @@ class _ProviderDisputeScreenState extends State<ProviderDisputeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Açık Talepler')),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: 'Açık Talepler',
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView.builder(

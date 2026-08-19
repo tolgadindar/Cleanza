@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -22,14 +24,9 @@ class FavoriteProvidersScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text(
-          'Favori Ustalar',
-          style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: AppTheme.backgroundOlive,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textCream),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Favori Ustalar',
       ),
       body: userAsync.when(
         data: (user) {
@@ -42,7 +39,11 @@ class FavoriteProvidersScreen extends ConsumerWidget {
             future: ref.read(firestoreServiceProvider).getUsersByIds(favorites),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
+                return const Center(
+                  child: CircularProgressIndicator(
+                    color: AppTheme.accentMustard,
+                  ),
+                );
               }
               final providers = snapshot.data ?? const <UserModel>[];
               if (providers.isEmpty) {
@@ -61,9 +62,14 @@ class FavoriteProvidersScreen extends ConsumerWidget {
             },
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppTheme.accentMustard),
+        ),
         error: (err, _) => Center(
-          child: Text('Favoriler yüklenemedi: $err', style: const TextStyle(color: AppTheme.textCream)),
+          child: Text(
+            'Favoriler yüklenemedi: $err',
+            style: const TextStyle(color: AppTheme.textCream),
+          ),
         ),
       ),
     );
@@ -79,17 +85,28 @@ class _EmptyFavorites extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.favorite_border, size: 56, color: AppTheme.accentMustard.withValues(alpha: 0.8)),
+            Icon(
+              Icons.favorite_border,
+              size: 56,
+              color: AppTheme.accentMustard.withValues(alpha: 0.8),
+            ),
             SizedBox(height: 16.h),
             const Text(
               'Henüz favori ustanız yok',
-              style: TextStyle(color: AppTheme.textCream, fontSize: 16, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                color: AppTheme.textCream,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             SizedBox(height: 8.h),
             Text(
               'Beğendiğiniz ustaları teklif kartlarından favorilere ekleyebilirsiniz.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.65), fontSize: 13),
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.65),
+                fontSize: 13,
+              ),
             ),
           ],
         ),
@@ -114,7 +131,9 @@ class _FavoriteProviderCard extends StatelessWidget {
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => ProProfileScreen(providerId: provider.uid)),
+            MaterialPageRoute(
+              builder: (_) => ProProfileScreen(providerId: provider.uid),
+            ),
           );
         },
         borderRadius: BorderRadius.circular(14),
@@ -123,7 +142,9 @@ class _FavoriteProviderCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppTheme.surfaceOlive,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+            border: Border.all(
+              color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+            ),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,15 +152,21 @@ class _FavoriteProviderCard extends StatelessWidget {
               CircleAvatar(
                 radius: 28,
                 backgroundColor: AppTheme.primaryOlive,
-                backgroundImage: provider.photoUrl != null && provider.photoUrl!.isNotEmpty
+                backgroundImage:
+                    provider.photoUrl != null && provider.photoUrl!.isNotEmpty
                     ? NetworkImage(provider.photoUrl!)
                     : null,
                 child: provider.photoUrl == null || provider.photoUrl!.isEmpty
                     ? Text(
                         PublicDisplayName.forProvider(provider).isNotEmpty
-                            ? PublicDisplayName.forProvider(provider)[0].toUpperCase()
+                            ? PublicDisplayName.forProvider(
+                                provider,
+                              )[0].toUpperCase()
                             : 'U',
-                        style: const TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: AppTheme.accentMustard,
+                          fontWeight: FontWeight.bold,
+                        ),
                       )
                     : null,
               ),
@@ -160,7 +187,10 @@ class _FavoriteProviderCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        ProviderFavoriteButton(providerId: provider.uid, compact: true),
+                        ProviderFavoriteButton(
+                          providerId: provider.uid,
+                          compact: true,
+                        ),
                       ],
                     ),
                     Text(

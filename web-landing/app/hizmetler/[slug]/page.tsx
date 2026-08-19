@@ -99,7 +99,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
             Cleanza bağımsız hizmet sağlayıcılarla müşterileri buluşturan teknoloji platformudur.
             Hizmet uygunluğu konuma, kapsama ve sağlayıcı müsaitliğine göre değişebilir.
           </p>
-          <CtaButton href={APP_LINKS.customerLogin}>{service.shortName} Talebi Oluştur</CtaButton>
+          <CtaButton href={APP_LINKS.customerLogin} trackingRole="customer">{service.shortName} Talebi Oluştur</CtaButton>
         </Section>
       </div>
     </PageShell>

@@ -1,6 +1,7 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 
 import '../../core/legal/legal_document_types.dart';
 import '../../core/legal/legal_template_catalog.dart';
@@ -105,10 +106,7 @@ class _ContractReviewScreenState extends State<ContractReviewScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: Text(widget.title),
-        backgroundColor: AppTheme.backgroundOlive,
-      ),
+      appBar: CleanzaWorkspaceAppBar(title: widget.title),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

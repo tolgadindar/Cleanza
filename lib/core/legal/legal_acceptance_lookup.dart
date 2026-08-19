@@ -54,6 +54,14 @@ class LegalAcceptanceLookup {
     required String authenticatedUserId,
     Map<String, String?> scope = const {},
     FirebaseFirestore? firestore,
+    // Mirrors the server's testRunMatches: only enforced when isTestData is
+    // true. Without this, an isTestData object (e.g. a job stamped with an
+    // older/different testRunId than the caller's current session) reads as
+    // "already accepted" here — because scope matching alone is permissive —
+    // while the server's exact-match testRunId check still rejects it,
+    // leaving the business action permanently blocked.
+    bool isTestData = false,
+    String? testRunId,
   }) async {
     final uid = userId.trim();
     if (uid.isEmpty) return LegalAcceptanceSnapshot.empty;
@@ -87,6 +95,13 @@ class LegalAcceptanceLookup {
       final data = doc.data();
       final type = (data['documentType'] as String?)?.trim() ?? '';
       if (type.isEmpty) continue;
+      if (!_testRunMatches(
+        data,
+        isTestData: isTestData,
+        expectedTestRunId: testRunId,
+      )) {
+        continue;
+      }
 
       final isWorkspaceOnly = _isWorkspaceLevelAcceptance(data);
       if (isWorkspaceOnly) {
@@ -119,6 +134,21 @@ class LegalAcceptanceLookup {
       workspaceAcceptedDocumentTypes: workspaceTypes,
       acceptedDocumentInstanceIdsByType: instanceIds,
     );
+  }
+
+  /// Mirrors the server's testRunMatches exactly: only enforced when
+  /// [isTestData] is true, and only when both sides have a non-empty value.
+  static bool _testRunMatches(
+    Map<String, dynamic> acceptance, {
+    required bool isTestData,
+    String? expectedTestRunId,
+  }) {
+    if (!isTestData) return true;
+    final expected = (expectedTestRunId ?? '').trim();
+    if (expected.isEmpty) return true;
+    final actual = (acceptance['testRunId']?.toString() ?? '').trim();
+    if (actual.isEmpty) return true;
+    return actual == expected;
   }
 
   static bool _isWorkspaceLevelAcceptance(Map<String, dynamic> acceptance) {

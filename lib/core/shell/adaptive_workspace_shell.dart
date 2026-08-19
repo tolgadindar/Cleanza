@@ -97,7 +97,7 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
         ],
       ),
       actions: [
-        if (width >= 420)
+        if (width >= 700)
           Padding(
             padding: const EdgeInsets.only(right: 4),
             child: Chip(
@@ -171,7 +171,12 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
           indicatorColor: AppTheme.accentMustard.withValues(alpha: 0.28),
           selectedIndex: safeIndex,
           onDestinationSelected: onDestinationSelected,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          // >5 destinations (e.g. corporate workspace's 7 tabs) wrap/overlap
+          // each other's labels at phone widths under alwaysShow — only the
+          // active tab's label is worth the space at that count.
+          labelBehavior: destinations.length > 5
+              ? NavigationDestinationLabelBehavior.onlyShowSelected
+              : NavigationDestinationLabelBehavior.alwaysShow,
           destinations: destinations.map((d) => d.toNavDestination()).toList(),
         ),
       );

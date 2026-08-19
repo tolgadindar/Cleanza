@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../core/theme/app_theme.dart';
@@ -88,18 +90,9 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
       backgroundColor: bg,
 
       // --- APP BAR ---
-      appBar: AppBar(
-        backgroundColor: bg,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.close_rounded, color: AppTheme.textCream),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          "Teklifiniz Hazır",
-          style: TextStyle(color: text, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Teklifiniz Hazır',
       ),
 
       // --- İÇERİK ---
@@ -227,7 +220,9 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
                 setState(() {
                   _selectedCity = city;
                   final districts = TurkishCities.districtsForCity(city);
-                  _selectedDistrict = districts.isNotEmpty ? districts.first : null;
+                  _selectedDistrict = districts.isNotEmpty
+                      ? districts.first
+                      : null;
                 });
               },
             ),
@@ -327,241 +322,250 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-              onPressed: _isSubmitting
-                  ? null
-                  : () async {
-                      if (_isSubmitting) return;
-                      setState(() => _isSubmitting = true);
-                      try {
-                        final user = ref.read(currentUserModelProvider).value;
-                        if (user == null) {
-                          showThemedSnackBar(
-                            context,
-                            "Bu işlem için müşteri hesabı gerekir.",
-                            type: FeedbackType.error,
+                onPressed: _isSubmitting
+                    ? null
+                    : () async {
+                        if (_isSubmitting) return;
+                        setState(() => _isSubmitting = true);
+                        try {
+                          final user = ref.read(currentUserModelProvider).value;
+                          if (user == null) {
+                            showThemedSnackBar(
+                              context,
+                              "Bu işlem için müşteri hesabı gerekir.",
+                              type: FeedbackType.error,
+                            );
+                            setState(() => _isSubmitting = false);
+                            return;
+                          }
+
+                          final phoneOk = await requireVerifiedPhoneBefore(
+                            context: context,
+                            ref: ref,
+                            user: user,
                           );
-                          setState(() => _isSubmitting = false);
-                          return;
-                        }
+                          if (!phoneOk || !mounted) {
+                            setState(() => _isSubmitting = false);
+                            return;
+                          }
 
-                        final phoneOk = await requireVerifiedPhoneBefore(
-                          context: context,
-                          ref: ref,
-                          user: user,
-                        );
-                        if (!phoneOk || !mounted) {
-                          setState(() => _isSubmitting = false);
-                          return;
-                        }
+                          final refreshedUser =
+                              ref.read(currentUserModelProvider).valueOrNull ??
+                              user;
+                          final fullAddress = _addressController.text.trim();
+                          String description =
+                              widget.formattedDescription ??
+                              "Hizmet talebi - ${widget.serviceName}";
 
-                        final refreshedUser =
-                            ref.read(currentUserModelProvider).valueOrNull ?? user;
-                        final fullAddress = _addressController.text.trim();
-                        String description =
-                            widget.formattedDescription ??
-                            "Hizmet talebi - ${widget.serviceName}";
+                          final payloadError =
+                              TrustValidation.validateJobCreatePayload(
+                                customerId: refreshedUser.uid,
+                                category: widget.serviceName,
+                                city: _selectedCity,
+                                district: _selectedDistrict,
+                                fullAddress: fullAddress,
+                                description: description,
+                              );
+                          if (payloadError != null) {
+                            showThemedSnackBar(
+                              context,
+                              payloadError,
+                              type: FeedbackType.error,
+                            );
+                            setState(() => _isSubmitting = false);
+                            return;
+                          }
 
-                        final payloadError = TrustValidation.validateJobCreatePayload(
-                          customerId: refreshedUser.uid,
-                          category: widget.serviceName,
-                          city: _selectedCity,
-                          district: _selectedDistrict,
-                          fullAddress: fullAddress,
-                          description: description,
-                        );
-                        if (payloadError != null) {
-                          showThemedSnackBar(
-                            context,
-                            payloadError,
-                            type: FeedbackType.error,
-                          );
-                          setState(() => _isSubmitting = false);
-                          return;
-                        }
+                          final trustError =
+                              TrustValidation.validateCustomerCanCreateJob(
+                                email: refreshedUser.email,
+                                phoneNumber: refreshedUser.phoneNumber,
+                                phoneVerified: refreshedUser.isPhoneVerified,
+                                city: _selectedCity,
+                                district: _selectedDistrict,
+                                fullAddress: fullAddress,
+                                category: widget.serviceName,
+                                description: description,
+                              );
+                          if (trustError != null) {
+                            showThemedSnackBar(
+                              context,
+                              trustError,
+                              type: FeedbackType.error,
+                            );
+                            setState(() => _isSubmitting = false);
+                            return;
+                          }
 
-                        final trustError = TrustValidation.validateCustomerCanCreateJob(
-                          email: refreshedUser.email,
-                          phoneNumber: refreshedUser.phoneNumber,
-                          phoneVerified: refreshedUser.isPhoneVerified,
-                          city: _selectedCity,
-                          district: _selectedDistrict,
-                          fullAddress: fullAddress,
-                          category: widget.serviceName,
-                          description: description,
-                        );
-                        if (trustError != null) {
-                          showThemedSnackBar(
-                            context,
-                            trustError,
-                            type: FeedbackType.error,
-                          );
-                          setState(() => _isSubmitting = false);
-                          return;
-                        }
+                          final normalizedPhone =
+                              TrustValidation.normalizeTurkishPhone(
+                                refreshedUser.phoneNumber,
+                              );
+                          List<String> imageUrls = [];
 
-                        final normalizedPhone =
-                            TrustValidation.normalizeTurkishPhone(refreshedUser.phoneNumber);
-                        List<String> imageUrls = [];
-
-                        if (widget.discoveryAnswers != null) {
-                          // Resimleri ayıkla
-                          widget.discoveryAnswers!.forEach((key, value) {
-                            if (value is List) {
-                              for (var item in value) {
-                                if (item is String &&
-                                    (item.endsWith('.jpg') ||
-                                        item.endsWith('.png') ||
-                                        item.startsWith('/'))) {
-                                  imageUrls.add(item);
-                                }
-                              }
-                            } else if (value is String &&
-                                (value.endsWith('.jpg') ||
-                                    value.startsWith('/'))) {
-                              imageUrls.add(value);
-                            }
-                          });
-
-                          // Eğer description gelmediyse eski mantık (fallback)
-                          // NOT: Bu fallback artık teknik key isimlerini (q_main_type gibi) göstermiyor
-                          // Sadece okunabilir cevapları listeler
-                          if (widget.formattedDescription == null) {
-                            StringBuffer sb = StringBuffer();
-                            sb.writeln("Hizmet Detayları:");
+                          if (widget.discoveryAnswers != null) {
+                            // Resimleri ayıkla
                             widget.discoveryAnswers!.forEach((key, value) {
-                              // Fotoğraf ve image içeren key'leri atla
-                              if (!key.contains("foto") &&
-                                  !key.contains("image") &&
-                                  !key.contains("photo") &&
-                                  !(value is List &&
-                                      value.any(
-                                        (v) => v.toString().endsWith('.jpg'),
-                                      ))) {
-                                // Sadece cevapları göster, teknik key isimlerini (q_ ile başlayanlar) gizle
-                                final displayValue = value is List
-                                    ? value.join(", ")
-                                    : value.toString();
-                                if (displayValue.isNotEmpty) {
-                                  sb.writeln("• $displayValue");
+                              if (value is List) {
+                                for (var item in value) {
+                                  if (item is String &&
+                                      (item.endsWith('.jpg') ||
+                                          item.endsWith('.png') ||
+                                          item.startsWith('/'))) {
+                                    imageUrls.add(item);
+                                  }
                                 }
+                              } else if (value is String &&
+                                  (value.endsWith('.jpg') ||
+                                      value.startsWith('/'))) {
+                                imageUrls.add(value);
                               }
                             });
-                            description = sb.toString();
-                          }
-                        }
 
-                        // Tarih hesapla
-                        DateTime? scheduledDate;
-                        if (widget.selectedDate != null) {
-                          final now = DateTime.now();
-                          if (widget.selectedDate == 'Bugün') {
-                            scheduledDate = now;
-                          } else if (widget.selectedDate == 'Yarın') {
-                            scheduledDate = now.add(const Duration(days: 1));
-                          } else {
-                            final parsed = DateTime.tryParse(
-                              widget.selectedDate!,
-                            );
-                            if (parsed != null) {
-                              scheduledDate = DateTime(
-                                parsed.year,
-                                parsed.month,
-                                parsed.day,
-                              );
-                            } else {
-                              scheduledDate = now.add(const Duration(days: 2));
+                            // Eğer description gelmediyse eski mantık (fallback)
+                            // NOT: Bu fallback artık teknik key isimlerini (q_main_type gibi) göstermiyor
+                            // Sadece okunabilir cevapları listeler
+                            if (widget.formattedDescription == null) {
+                              StringBuffer sb = StringBuffer();
+                              sb.writeln("Hizmet Detayları:");
+                              widget.discoveryAnswers!.forEach((key, value) {
+                                // Fotoğraf ve image içeren key'leri atla
+                                if (!key.contains("foto") &&
+                                    !key.contains("image") &&
+                                    !key.contains("photo") &&
+                                    !(value is List &&
+                                        value.any(
+                                          (v) => v.toString().endsWith('.jpg'),
+                                        ))) {
+                                  // Sadece cevapları göster, teknik key isimlerini (q_ ile başlayanlar) gizle
+                                  final displayValue = value is List
+                                      ? value.join(", ")
+                                      : value.toString();
+                                  if (displayValue.isNotEmpty) {
+                                    sb.writeln("• $displayValue");
+                                  }
+                                }
+                              });
+                              description = sb.toString();
                             }
                           }
-                        }
 
-                        final job = JobCard(
-                          id: const Uuid().v4(),
-                          customerId: user.uid,
-                          customerName: refreshedUser.abbreviatedPublicName,
-                          title: widget.serviceName,
-                          description: description,
-                          category: widget.serviceName,
-                          subCategory: null,
-                          status: JobStatus.pending,
-                          priority: JobPriority.normal,
-                          jobType: JobType.onarim,
-                          urgency: JobUrgency.planli,
-                          materialStatus: MaterialStatus.malzemesiz,
-                          equipmentNeed: EquipmentNeed.gereksiz,
-                          paymentStatus: PaymentStatus.odemeAlinmadi,
-                          riskTags: const [],
-                          location: fullAddress,
-                          fullAddress: fullAddress,
-                          customerPhone: normalizedPhone,
-                          city: _selectedCity,
-                          district: _selectedDistrict,
-                          neighborhood: null,
-                          coordinates: null,
-                          budgetMin: null,
-                          budgetMax: null,
-                          agreedPrice: price,
-                          createdAt: DateTime.now(),
-                          updatedAt: DateTime.now(),
-                          scheduledDate: scheduledDate,
-                          completedDate: null,
-                          imageUrls: imageUrls.isNotEmpty
-                              ? imageUrls
-                              : const [],
-                          customerNote: null,
-                          providerNote: null,
-                          rating: null,
-                        );
+                          // Tarih hesapla
+                          DateTime? scheduledDate;
+                          if (widget.selectedDate != null) {
+                            final now = DateTime.now();
+                            if (widget.selectedDate == 'Bugün') {
+                              scheduledDate = now;
+                            } else if (widget.selectedDate == 'Yarın') {
+                              scheduledDate = now.add(const Duration(days: 1));
+                            } else {
+                              final parsed = DateTime.tryParse(
+                                widget.selectedDate!,
+                              );
+                              if (parsed != null) {
+                                scheduledDate = DateTime(
+                                  parsed.year,
+                                  parsed.month,
+                                  parsed.day,
+                                );
+                              } else {
+                                scheduledDate = now.add(
+                                  const Duration(days: 2),
+                                );
+                              }
+                            }
+                          }
 
-                        final jobId = await ref.read(firestoreServiceProvider).createJob(job);
-                        ref.invalidate(customerJobsProvider(user.uid));
-                        ref.invalidate(pendingJobsProvider);
+                          final job = JobCard(
+                            id: const Uuid().v4(),
+                            customerId: user.uid,
+                            customerName: refreshedUser.abbreviatedPublicName,
+                            title: widget.serviceName,
+                            description: description,
+                            category: widget.serviceName,
+                            subCategory: null,
+                            status: JobStatus.pending,
+                            priority: JobPriority.normal,
+                            jobType: JobType.onarim,
+                            urgency: JobUrgency.planli,
+                            materialStatus: MaterialStatus.malzemesiz,
+                            equipmentNeed: EquipmentNeed.gereksiz,
+                            paymentStatus: PaymentStatus.odemeAlinmadi,
+                            riskTags: const [],
+                            location: fullAddress,
+                            fullAddress: fullAddress,
+                            customerPhone: normalizedPhone,
+                            city: _selectedCity,
+                            district: _selectedDistrict,
+                            neighborhood: null,
+                            coordinates: null,
+                            budgetMin: null,
+                            budgetMax: null,
+                            agreedPrice: price,
+                            createdAt: DateTime.now(),
+                            updatedAt: DateTime.now(),
+                            scheduledDate: scheduledDate,
+                            completedDate: null,
+                            imageUrls: imageUrls.isNotEmpty
+                                ? imageUrls
+                                : const [],
+                            customerNote: null,
+                            providerNote: null,
+                            rating: null,
+                          );
 
-                        if (mounted) {
-                          showThemedSnackBar(
-                            context,
-                            "Talep oluşturuldu, ustalara iletildi.",
-                            type: FeedbackType.success,
-                          );
-                          Navigator.pushAndRemoveUntil(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => JobDetailScreen(jobId: jobId),
-                            ),
-                            (_) => false,
-                          );
+                          final jobId = await ref
+                              .read(firestoreServiceProvider)
+                              .createJob(job);
+                          ref.invalidate(customerJobsProvider(user.uid));
+                          ref.invalidate(pendingJobsProvider);
+
+                          if (mounted) {
+                            showThemedSnackBar(
+                              context,
+                              "Talep oluşturuldu, ustalara iletildi.",
+                              type: FeedbackType.success,
+                            );
+                            Navigator.pushAndRemoveUntil(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => JobDetailScreen(jobId: jobId),
+                              ),
+                              (_) => false,
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            showThemedSnackBar(
+                              context,
+                              "Hata: $e",
+                              type: FeedbackType.error,
+                            );
+                          }
+                        } finally {
+                          if (mounted) setState(() => _isSubmitting = false);
                         }
-                      } catch (e) {
-                        if (mounted) {
-                          showThemedSnackBar(
-                            context,
-                            "Hata: $e",
-                            type: FeedbackType.error,
-                          );
-                        }
-                      } finally {
-                        if (mounted) setState(() => _isSubmitting = false);
-                      }
-                    },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primary,
-                foregroundColor: AppTheme.backgroundOlive,
-                padding: EdgeInsets.symmetric(
-                  vertical: CustomerFlowLayout.buttonVerticalPadding(context),
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primary,
+                  foregroundColor: AppTheme.backgroundOlive,
+                  padding: EdgeInsets.symmetric(
+                    vertical: CustomerFlowLayout.buttonVerticalPadding(context),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: CustomerFlowLayout.buttonRadius(context),
+                  ),
+                  elevation: 0,
+                  minimumSize: const Size(double.infinity, 44),
                 ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: CustomerFlowLayout.buttonRadius(context),
+                child: Text(
+                  "Ustayı Çağır",
+                  style: TextStyle(
+                    fontSize: CustomerFlowLayout.buttonFontSize(context),
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                elevation: 0,
-                minimumSize: const Size(double.infinity, 44),
               ),
-              child: Text(
-                "Ustayı Çağır",
-                style: TextStyle(
-                  fontSize: CustomerFlowLayout.buttonFontSize(context),
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
             ),
             SizedBox(height: CustomerFlowLayout.isWide(context) ? 6 : 8.h),
             Text(
@@ -575,14 +579,21 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
               onPressed: () => Navigator.pop(context),
               style: TextButton.styleFrom(
                 foregroundColor: text.withValues(alpha: 0.8),
-                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 4,
+                  horizontal: 12,
+                ),
                 minimumSize: const Size(0, 36),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.arrow_back_ios, size: 12, color: text.withValues(alpha: 0.8)),
+                  Icon(
+                    Icons.arrow_back_ios,
+                    size: 12,
+                    color: text.withValues(alpha: 0.8),
+                  ),
                   SizedBox(width: 4.w),
                   Text(
                     "Geri Dön",

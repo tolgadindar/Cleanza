@@ -125,4 +125,103 @@ const pilot_core_1 = require("./pilot_core");
         strict_1.default.equal(r.overall, 'blocked');
         strict_1.default.ok(r.checks.some((c) => c.checkId === 'payment' && c.status === 'blocked'));
     });
+    (0, node_test_1.it)('unverified workflow evidence cannot produce a ready pilot', () => {
+        const r = (0, pilot_core_1.evaluatePilotReadinessChecks)({
+            enabledDistricts: 2,
+            activeProviders: 5,
+            categoryCoverage: 4,
+            academyCompliantProviders: 5,
+            schedulingReady: true,
+            paymentSandboxReady: null,
+            disputeReady: null,
+            pricingReady: null,
+            aiReady: null,
+            moderationReady: null,
+            cleanJobsCompleted: 20,
+            criticalOpenIssues: 0,
+        });
+        strict_1.default.equal(r.overall, 'warning');
+        strict_1.default.equal(r.warningCount, 5);
+        strict_1.default.ok(r.checks.some((c) => c.checkId === 'payment' && c.status === 'not_tested'));
+    });
+    (0, node_test_1.it)('builds the pilot money funnel without counting cancelled jobs as leakage', () => {
+        const summary = (0, pilot_core_1.buildPilotFunnelSummary)({
+            jobs: [
+                { id: 'j1', status: 'open' },
+                { id: 'j2', status: 'completed', selectedOfferId: 'o2' },
+                { id: 'j3', status: 'cancelled' },
+            ],
+            offers: [
+                { id: 'o1', jobId: 'j1', status: 'pending' },
+                { id: 'o2', jobId: 'j2', status: 'accepted' },
+            ],
+            payments: [{ id: 'p2', jobId: 'j2', status: 'released' }],
+        });
+        strict_1.default.equal(summary.jobsRequested, 3);
+        strict_1.default.equal(summary.jobsWithOffer, 2);
+        strict_1.default.equal(summary.jobsAccepted, 1);
+        strict_1.default.equal(summary.jobsPaid, 1);
+        strict_1.default.equal(summary.jobsCompleted, 1);
+        strict_1.default.equal(summary.activeWithoutOffer, 0);
+        strict_1.default.equal(summary.completionPercent, 100);
+    });
+    (0, node_test_1.it)('measures first-offer latency and the oldest active job without an offer', () => {
+        const minute = 60000;
+        const summary = (0, pilot_core_1.buildPilotFunnelSummary)({
+            nowMs: 200 * minute,
+            jobs: [
+                { id: 'j1', status: 'open', createdAt: 10 * minute },
+                { id: 'j2', status: 'open', createdAt: 20 * minute },
+                { id: 'j3', status: 'open', createdAt: 30 * minute },
+                { id: 'j4', status: 'cancelled', createdAt: 1 * minute },
+            ],
+            offers: [
+                { id: 'o1-late', jobId: 'j1', createdAt: 50 * minute },
+                { id: 'o1-first', jobId: 'j1', createdAt: 25 * minute },
+                { id: 'o2', jobId: 'j2', createdAt: 80 * minute },
+            ],
+            payments: [],
+        });
+        strict_1.default.equal(summary.firstOfferMeasuredJobs, 2);
+        strict_1.default.equal(summary.firstOfferMedianMinutes, 15);
+        strict_1.default.equal(summary.firstOfferP90Minutes, 60);
+        strict_1.default.equal(summary.activeWithoutOffer, 1);
+        strict_1.default.equal(summary.oldestActiveWithoutOfferMinutes, 170);
+    });
+    (0, node_test_1.it)('accepts Firestore-like timestamps and never invents latency without evidence', () => {
+        const summary = (0, pilot_core_1.buildPilotFunnelSummary)({
+            nowMs: 500000,
+            jobs: [
+                { id: 'j1', status: 'open', createdAt: { seconds: 100, nanoseconds: 0 } },
+                { id: 'j2', status: 'open' },
+            ],
+            offers: [
+                { id: 'o1', jobId: 'j1', createdAt: { _seconds: 160, _nanoseconds: 0 } },
+            ],
+            payments: [],
+        });
+        strict_1.default.equal(summary.firstOfferMeasuredJobs, 1);
+        strict_1.default.equal(summary.firstOfferMedianMinutes, 1);
+        strict_1.default.equal(summary.firstOfferP90Minutes, 1);
+        strict_1.default.equal(summary.oldestActiveWithoutOfferMinutes, 0);
+    });
+    (0, node_test_1.it)('orders the pilot concierge queue by oldest offerless job and caps it', () => {
+        const minute = 60000;
+        const queue = (0, pilot_core_1.buildPilotOfferRiskQueue)({
+            nowMs: 100 * minute,
+            limit: 2,
+            jobs: [
+                { id: 'newer', status: 'open', createdAt: 80 * minute, category: 'Elektrik', district: 'Bornova' },
+                { id: 'oldest', status: 'open', createdAt: 10 * minute, categoryName: 'Temizlik', district: 'Konak' },
+                { id: 'unknown-age', status: 'open', category: 'Tesisat', district: 'Karşıyaka' },
+                { id: 'has-offer', status: 'open', createdAt: 1 * minute },
+                { id: 'cancelled', status: 'cancelled', createdAt: 1 * minute },
+            ],
+            offers: [{ id: 'offer', jobId: 'has-offer' }],
+        });
+        strict_1.default.deepEqual(queue, [
+            { jobId: 'oldest', ageMinutes: 90, category: 'Temizlik', district: 'Konak' },
+            { jobId: 'newer', ageMinutes: 20, category: 'Elektrik', district: 'Bornova' },
+        ]);
+    });
 });

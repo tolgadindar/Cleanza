@@ -1,11 +1,11 @@
 ﻿{
     "url":  "http://localhost:5000",
     "logPath":  "C:\\Cleanza\\cleanza_phase2_clean\\.tool-results\\runtime\\cleanza-web.log",
-    "childDartProcessId":  21500,
+    "childDartProcessId":  null,
     "workingDirectory":  "C:\\Cleanza\\cleanza_phase2_clean",
     "port":  5000,
-    "startTime":  "2026-08-11T20:16:18.4417417Z",
-    "status":  "running",
+    "startTime":  "2026-08-14T17:15:52.5043049Z",
+    "status":  "failed",
     "reused":  false,
-    "flutterProcessId":  2004
+    "flutterProcessId":  25204
 }

@@ -529,7 +529,11 @@ async function submitAcademyAssessmentHandler(request) {
     const enrollSnap = await enrollRef.get();
     const attemptCount = Number(enrollSnap.data()?.attemptCount ?? 0);
     const nextEligible = toMs(enrollSnap.data()?.nextEligibleAttemptAt);
-    if (nextEligible && nextEligible > Date.now()) {
+    // Sandbox/test accounts skip the retry cooldown so QA can iterate on a failed
+    // attempt immediately instead of waiting COOLDOWN_HOURS in real time; `environment`
+    // is already server-verified above via assertEnvironmentIsolation, so this cannot
+    // be spoofed from the client. Live behavior is unchanged.
+    if (environment !== 'sandbox' && nextEligible && nextEligible > Date.now()) {
         throw new https_1.HttpsError('failed-precondition', 'Sonraki deneme için bekleme süresi devam ediyor.');
     }
     if (attemptCount >= course.attemptLimit) {

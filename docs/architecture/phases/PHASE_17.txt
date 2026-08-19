@@ -2,7 +2,7 @@
 ====================
 Exact name (EN): Sabit Fiyatlı İşler ve Büyüme Motoru
 Exact name (TR): Sabit Fiyatlı İşler ve Büyüme Motoru
-Status: NOT STARTED
+Status: LIVE-VERIFIED (data-read path confirmed; write actions not exercised — see verification block at end of file)
 
 Authority
 ---------
@@ -35,3 +35,45 @@ LegalReturnContext restores navigation/form only — never executes business CTA
 
 Before coding this phase, state: phase number/name, object, actor, state,
 next action, backend owner, files, risks, tests, live acceptance.
+
+PHASE 17 VERIFICATION (2026-08-13, super_admin live session)
+--------------------------------------------------------------------------------
+Fiyatlandırma ve Büyüme screen (crm_pricing_growth_screen.dart) renders: all tabs
+present (Tahmini Fiyat Aralıkları, Veri Yetersiz Hizmetler, Olağandışı Teklifler,
+Sabit Fiyat Adayları, Aktif Paketler, Kampanyalar). BUT the screen's overview data
+load fails with "Veriler yüklenmedi" (401 in console) on every tab tried — same
+local App Check pattern as Phase 13's Çalışanlar/Müşteriler. The "Özet" counters
+render with placeholder zeros and a generic "henüz segment verisi yok" fallback,
+so the UI degrades gracefully but no real pricing/campaign data was confirmed
+end-to-end this pass. The outlier-review, fixed-price pilot approval, and package-
+pause actions added earlier this session were NOT re-exercised. Re-verify once
+local App Check is fixed, or against staging/prod, before treating as launch-
+ready. Browser-only spot check, not saved to .tool-results.
+
+UPDATE (same session, later): the local App Check debug-token gap was fixed (see
+PHASE_13.txt verification block). Re-tested this screen and the "Veriler
+yüklenmedi" error PERSISTED even with App Check working — root cause was a
+SEPARATE bug: `firestore.rules`' `staffHasPermission()` had no bypass for the
+protected super admin UID (unlike the Cloud Functions-side `staff_permissions.ts`,
+which already treats `PROTECTED_SUPER_ADMIN_UID` as having every scope). The
+screen reads `price_observations` (unconditionally) and, for this account,
+`campaign_definitions`/`fixed_price_packages` directly from the client SDK, all
+gated by `staffHasPermission('pricing.read' | 'campaigns.read' |
+'pricing.fixed_packages.manage')` in rules — denied because the account's stored
+`permissions` map (33 explicit keys) doesn't include those specific scopes, even
+though `ensureProtectedSuperAdmin` had already run successfully many times (per
+its own change-history log) and the Cloud Functions side already grants the
+account everything via the `isProtectedSuperAdmin` bypass.
+
+FIX APPLIED (2026-08-14): added `isProtectedSuperAdminUid()` to `firestore.rules`
+and OR'd it into `staffHasPermission()`, mirroring the existing
+`PROTECTED_SUPER_ADMIN_UID` bypass in `functions/src/admin/staff_permissions.ts`
+exactly (same hardcoded UID, `43Dzs7UYFZSdFgLlXuq2n7CM39k1`). Deployed
+`firestore:rules` only to `cleanza-d4662` (rules compiled clean, one pre-existing
+unrelated unused-variable warning at line 569). Re-verified live on a separate
+port-5001 instance: "Veriler yüklenmedi" is gone, real data loads — "Tahmin
+görüntüleme: 41 · Aktif kampanya: 3 · Referans: 2". Outlier-review/pilot-
+approval/package-pause action buttons were NOT exercised this pass (only the
+read path was confirmed) — do that before a full launch sign-off. This same
+firestore.rules fix likely also resolves the analogous Faz 13 gaps if any staff-
+permission-gated direct Firestore read was still failing for this account.

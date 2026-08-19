@@ -16,12 +16,17 @@ function addressesCol(uid: string) {
   return db().collection('customer_saved_addresses').doc(uid).collection('addresses');
 }
 
-function normalizeAddressKey(input: Record<string, unknown>): string {
+export function normalizeAddressKey(input: Record<string, unknown>): string {
+  // Duplicate detection must key off the actual address text (fullAddress),
+  // not `street` — the client never populates that field, so keying on it
+  // collapsed every address in the same city/district/neighborhood onto the
+  // same key and falsely rejected genuinely different addresses as
+  // already-exists (e.g. home + workplace in the same mahalle).
   const parts = [
     text(input.city).toLowerCase(),
     text(input.district).toLowerCase(),
     text(input.neighborhood).toLowerCase(),
-    text(input.street).toLowerCase(),
+    text(input.fullAddress ?? input.line1).toLowerCase(),
     text(input.buildingNo).toLowerCase(),
   ];
   return parts.join('|');

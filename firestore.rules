@@ -1481,6 +1481,16 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Cleanza Ligi (usta liderlik tablosu) — sadece Admin SDK okur/yazar;
+    // istemciler getProviderLeaderboard / listPendingLeaderboardRewards
+    // callable'ları üzerinden erişir (bkz. functions/src/growth/provider_leaderboard.ts).
+    match /provider_leaderboard_periods/{periodId} {
+      allow read, write: if false;
+    }
+    match /provider_rewards/{rewardId} {
+      allow read, write: if false;
+    }
+
     match /campaign_redemptions/{redemptionId} {
       allow read: if isSignedIn() && (
         resource.data.customerId == request.auth.uid

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/crm/ai_assistance_data.dart';
@@ -109,11 +111,11 @@ class _CustomerAiAssistantScreenState
         });
         return;
       }
-      final jobs = await ref.read(
-        customerJobsProvider(uid).future,
-      );
+      final jobs = await ref.read(customerJobsProvider(uid).future);
       final active = jobs
-          .where((job) => !JobStatusMapper.isTerminal(job.firestoreStatus, job: job))
+          .where(
+            (job) => !JobStatusMapper.isTerminal(job.firestoreStatus, job: job),
+          )
           .toList();
       if (!mounted) return;
       setState(() {
@@ -312,8 +314,9 @@ class _CustomerAiAssistantScreenState
     if (widget.embedded) return content;
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Akıllı Asistan'),
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Akıllı Asistan',
         actions: [
           TextButton(
             onPressed: () => _openCategoryWizard(

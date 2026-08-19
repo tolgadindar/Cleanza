@@ -31,7 +31,7 @@ export default function FiyatArastirPage() {
           Gösterilen aralıklar bağlayıcı teklif değildir. Ustaların vereceği teklifler, yerinde
           değerlendirme sonrası güncellenebilir. Cleanza fiyat garantisi vermez.
         </p>
-        <CtaButton href={APP_LINKS.priceResearch}>Uygulamada Fiyat Araştır</CtaButton>
+        <CtaButton href={APP_LINKS.priceResearch} trackingRole="pricing">Uygulamada Fiyat Araştır</CtaButton>
       </Section>
     </PageShell>
   );

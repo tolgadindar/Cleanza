@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 
 import '../../core/routing/app_routes.dart';
 import '../../core/theme/app_theme.dart';
@@ -18,11 +19,7 @@ class LegalCenterScreen extends StatelessWidget {
     final docs = LegalReleaseRegistry.activeDocuments();
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Hukuki Metinler'),
-        backgroundColor: AppTheme.backgroundOlive,
-        iconTheme: const IconThemeData(color: AppTheme.textCream),
-      ),
+      appBar: const CleanzaWorkspaceAppBar(title: 'Hukuki Metinler'),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

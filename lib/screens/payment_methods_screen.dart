@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 
 class PaymentMethodsScreen extends StatelessWidget {
   const PaymentMethodsScreen({super.key});
@@ -7,11 +9,9 @@ class PaymentMethodsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text("Ödeme Yöntemleri", style: TextStyle(color: Colors.black)),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Ödeme Yöntemleri',
       ),
       body: Padding(
         padding: const EdgeInsets.all(24),
@@ -29,7 +29,11 @@ class PaymentMethodsScreen extends StatelessWidget {
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Icon(Icons.credit_card_off_rounded, size: 48, color: Colors.grey),
+                  Icon(
+                    Icons.credit_card_off_rounded,
+                    size: 48,
+                    color: Colors.grey,
+                  ),
                   SizedBox(height: 12),
                   Text(
                     "Kayıtlı kart bulunmuyor",
@@ -52,7 +56,9 @@ class PaymentMethodsScreen extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                 foregroundColor: const Color(0xFF2F3E2E),
                 minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ],
@@ -66,7 +72,9 @@ class PaymentMethodsScreen extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (context) => Padding(
         padding: EdgeInsets.only(
           bottom: MediaQuery.of(context).viewInsets.bottom + 20,
@@ -78,7 +86,10 @@ class PaymentMethodsScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text("Yeni Kart Ekle", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const Text(
+              "Yeni Kart Ekle",
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 20),
             const TextField(
               decoration: InputDecoration(
@@ -133,7 +144,10 @@ class PaymentMethodsScreen extends StatelessWidget {
                   backgroundColor: const Color(0xFF2F3E2E),
                   padding: EdgeInsets.symmetric(vertical: 16),
                 ),
-                child: const Text("Kartı Kaydet", style: TextStyle(color: Colors.white)),
+                child: const Text(
+                  "Kartı Kaydet",
+                  style: TextStyle(color: Colors.white),
+                ),
               ),
             ),
           ],

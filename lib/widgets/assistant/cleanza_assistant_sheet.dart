@@ -33,8 +33,16 @@ class CleanzaAssistantSheet {
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (ctx) {
-        final height = MediaQuery.sizeOf(ctx).height * 0.88;
-        return SafeArea(
+        // showModalBottomSheet does not shrink/reposition its content for the
+        // keyboard on its own — without this, the fixed-height sheet below
+        // stays anchored to the top of the screen and the input row at its
+        // bottom ends up hidden behind the keyboard while typing.
+        final viewInsets = MediaQuery.viewInsetsOf(ctx);
+        final maxHeight = MediaQuery.sizeOf(ctx).height * 0.88;
+        final height = (maxHeight - viewInsets.bottom).clamp(280.0, maxHeight);
+        return Padding(
+          padding: EdgeInsets.only(bottom: viewInsets.bottom),
+          child: SafeArea(
           child: SizedBox(
             height: height,
             child: Column(
@@ -117,6 +125,7 @@ class CleanzaAssistantSheet {
                 ),
               ],
             ),
+          ),
           ),
         );
       },

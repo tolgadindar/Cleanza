@@ -7,6 +7,7 @@ const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
 const notification_engine_1 = require("../notifications/notification_engine");
 const discovery_workplan_1 = require("../marketplace/discovery_workplan");
 const phase10_closure_1 = require("../marketplace/phase10_closure");
+const job_otp_delivery_1 = require("../marketplace/job_otp_delivery");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const FIXED_TEST_OTP = '123456';
 /**
@@ -101,8 +102,12 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
         acceptedCodes.add(storedOtp);
     if (strictSuperTest)
         acceptedCodes.add(FIXED_TEST_OTP);
+    // Real (non-test) jobs verify against the SMS-delivered code's hash —
+    // never a plaintext comparison, since the plaintext is never stored.
+    const storedHash = String(workflow.otpCodeHash ?? '').trim();
+    const otpMatchesHash = storedHash.length > 0 && (0, job_otp_delivery_1.hashOtpCode)(jobId, otp) === storedHash;
     // Wrong OTP increments attempt counter even when other gates would pass.
-    if (acceptedCodes.size === 0 || !acceptedCodes.has(otp)) {
+    if (!otpMatchesHash && (acceptedCodes.size === 0 || !acceptedCodes.has(otp))) {
         const attempts = Number(workflow.otpAttemptCount ?? 0) + 1;
         await jobRef.set({
             workflow: {

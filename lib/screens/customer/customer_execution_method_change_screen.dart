@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 import '../../core/shell/workspace_destinations.dart';
-import '../../widgets/shell/global_account_menu.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 
 /// Controlled request to change team → step_by_step (no silent switch).
 class CustomerExecutionMethodChangeScreen extends ConsumerStatefulWidget {
@@ -80,13 +80,9 @@ class _CustomerExecutionMethodChangeScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Çalışma Yöntemini Değiştir'),
-        backgroundColor: AppTheme.surfaceOlive,
-        foregroundColor: AppTheme.textCream,
-        actions: const [
-          GlobalAccountMenu(workspace: WorkspaceKind.customer),
-        ],
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Çalışma Yöntemini Değiştir',
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
@@ -138,10 +134,7 @@ class _CustomerExecutionMethodChangeScreenState
           ),
           if (_error != null) ...[
             const SizedBox(height: 8),
-            Text(
-              _error!,
-              style: const TextStyle(color: Colors.orangeAccent),
-            ),
+            Text(_error!, style: const TextStyle(color: Colors.orangeAccent)),
           ],
           const SizedBox(height: 16),
           Text(

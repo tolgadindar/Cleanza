@@ -5,9 +5,8 @@ import { Section } from "@/components/ContentBlocks";
 import JsonLd from "@/components/JsonLd";
 import PageShell from "@/components/PageShell";
 import { FAQ_ITEMS } from "@/lib/faq";
-import { PILOT_CITY, PILOT_DISCLAIMER, PILOT_DISTRICTS } from "@/lib/pilot-locations";
+import { PILOT_CITY, PILOT_DISCLAIMER } from "@/lib/pilot-locations";
 import { SERVICE_CATEGORIES } from "@/lib/services";
-import { SERVICE_SEO_PAGES } from "@/lib/service-pages";
 import { APP_LINKS, SITE_URL } from "@/lib/site";
 
 const customerSteps = [
@@ -45,8 +44,8 @@ export default function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-r from-[var(--accent)]/15 via-transparent to-white/5" />
         <div className="relative flex flex-col gap-6">
           <div className="flex items-center gap-4">
-            <div className="rounded-2xl border border-white/15 bg-white/95 p-2 shadow-xl shadow-black/20">
-              <Image src="/cleanza-logo.png" alt="Cleanza" width={104} height={104} priority />
+            <div className="drop-shadow-xl">
+              <Image src="/cleanza-logo.png" alt="Cleanza" width={120} height={120} priority />
             </div>
             <div>
               <p className="text-xl font-bold text-white">Cleanza</p>
@@ -61,11 +60,11 @@ export default function HomePage() {
             Hizmeti ustalar sunar; platform talep, teklif, mesajlaşma ve güven süreçlerini yönetir.
           </p>
           <div className="flex flex-wrap gap-3">
-            <CtaButton href={APP_LINKS.customerLogin}>Hizmet Al</CtaButton>
-            <CtaButton href={APP_LINKS.providerEntry} variant="secondary">
+            <CtaButton href={APP_LINKS.customerLogin} trackingRole="customer">Hizmet Al</CtaButton>
+            <CtaButton href={APP_LINKS.providerEntry} variant="secondary" trackingRole="provider">
               Usta Olarak Katıl
             </CtaButton>
-            <CtaButton href={APP_LINKS.priceResearch} variant="ghost">
+            <CtaButton href={APP_LINKS.priceResearch} variant="ghost" trackingRole="pricing">
               Fiyat Araştır
             </CtaButton>
           </div>
@@ -123,17 +122,23 @@ export default function HomePage() {
       <div className="mt-8">
         <Section title="Hizmet kategorileri" id="services">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {SERVICE_CATEGORIES.map((cat, index) => (
+            {SERVICE_CATEGORIES.map((cat) => (
               <article key={cat.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
                 <h3 className="font-semibold text-white">
-                  <Link href={`/hizmetler/${SERVICE_SEO_PAGES[index].slug}`} className="hover:text-[var(--accent)] hover:underline">
-                    {cat.name}
-                  </Link>
+                  {cat.slug ? (
+                    <Link href={`/hizmetler/${cat.slug}`} className="hover:text-[var(--accent)] hover:underline">
+                      {cat.name}
+                    </Link>
+                  ) : cat.name}
                 </h3>
                 <p className="mt-1 text-sm text-white/75">{cat.summary}</p>
+                {!cat.slug && <p className="mt-2 text-xs font-semibold text-[var(--accent)]">Kademeli pilot kapsamı</p>}
               </article>
             ))}
           </div>
+          <p className="mt-4 text-sm text-white/70">
+            15 kategori platform kapsamındadır. Talep açılabilirliği adres, kategori belgesi ve anlık onaylı usta kapasitesine göre uygulamada doğrulanır.
+          </p>
           <Link href="/hizmetler" className="mt-4 inline-block font-semibold text-[var(--accent)] hover:underline">
             Tüm hizmetler →
           </Link>
@@ -152,7 +157,7 @@ export default function HomePage() {
             <li>Academy eğitimleri ve platform kuralları</li>
             <li>Onay sonrası teklif ve program disiplini</li>
           </ul>
-          <CtaButton href={APP_LINKS.providerEntry} variant="secondary">
+          <CtaButton href={APP_LINKS.providerEntry} variant="secondary" trackingRole="provider">
             Usta Başvurusuna Başla
           </CtaButton>
           <Link href="/ustalar-icin" className="ml-4 inline-block font-semibold text-[var(--accent)] hover:underline">
@@ -167,12 +172,10 @@ export default function HomePage() {
             Müşteriler uygulamada bağlayıcı olmayan tahmini fiyat aralığı öğrenebilir. Bu adım otomatik
             iş talebi oluşturmaz.
           </p>
-          <CtaButton href={APP_LINKS.priceResearch}>Uygulamada Fiyat Araştır</CtaButton>
+          <CtaButton href={APP_LINKS.priceResearch} trackingRole="pricing">Uygulamada Fiyat Araştır</CtaButton>
         </Section>
         <Section title="Pilot hizmet bölgeleri" id="pilot">
-          <p>
-            <strong>{PILOT_CITY} pilot</strong> kapsamında öncelikli ilçeler: {PILOT_DISTRICTS.join(", ")}.
-          </p>
+          <p><strong>{PILOT_CITY} kontrollü pilot</strong> kapsamında kapasitesi doğrulanan kategori–ilçe eşleşmeleri kademeli açılır.</p>
           <p className="text-sm text-white/70">{PILOT_DISCLAIMER}</p>
           <Link href="/hizmet-bolgeleri" className="inline-block font-semibold text-[var(--accent)] hover:underline">
             Bölge detayları →

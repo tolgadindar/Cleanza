@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -39,7 +40,7 @@ class ProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return const AccountSettingsScreen();
+    return const AccountSettingsScreen(embedded: true);
   }
 }
 
@@ -121,20 +122,9 @@ class ProfileScreenLegacy extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        backgroundColor: AppTheme.backgroundOlive,
-        foregroundColor: AppTheme.textCream,
-        elevation: 0,
-        centerTitle: false,
-        automaticallyImplyLeading: false,
-        title: const Text(
-          "Profilim",
-          style: TextStyle(
-            color: AppTheme.textCream,
-            fontWeight: FontWeight.bold,
-            fontSize: 24,
-          ),
-        ),
+      appBar: CleanzaWorkspaceAppBar(
+        title: 'Profilim',
+        showBack: false,
         actions: [
           IconButton(
             onPressed: () {
@@ -913,18 +903,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
 
     return Scaffold(
       backgroundColor: colorScheme.background,
-      appBar: AppBar(
-        title: Text(
-          "Canlı Destek",
-          style: TextStyle(
-            color: colorScheme.onBackground,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        backgroundColor: colorScheme.background,
-        elevation: 0,
-        iconTheme: IconThemeData(color: colorScheme.onBackground),
-      ),
+      appBar: const CleanzaWorkspaceAppBar(title: 'Canlı Destek'),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(24.w),
         child: Column(

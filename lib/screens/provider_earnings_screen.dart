@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,16 +42,9 @@ class _ProviderEarningsScreenState
     final userAsync = ref.watch(currentUserModelProvider);
 
     if (currentUser == null) {
-      return Scaffold(
-        backgroundColor: AppTheme.backgroundOlive,
-        appBar: AppBar(
-          title: const Text(
-            "Kazanç & Bakiye",
-            style: TextStyle(color: AppTheme.textCream),
-          ),
-          backgroundColor: AppTheme.backgroundOlive,
-        ),
-        body: Center(
+      return Container(
+        color: AppTheme.backgroundOlive,
+        child: Center(
           child: Text(
             "Giriş yapmalısınız",
             style: TextStyle(color: AppTheme.textCream),
@@ -74,22 +69,9 @@ class _ProviderEarningsScreenState
       providerReleasedJobsProvider(currentUser.uid),
     );
 
-    return Scaffold(
-      backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text(
-          "Kazanç & Bakiye",
-          style: TextStyle(
-            color: AppTheme.textCream,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        backgroundColor: AppTheme.backgroundOlive,
-        elevation: 0,
-        centerTitle: false,
-        automaticallyImplyLeading: false,
-      ),
-      body: SingleChildScrollView(
+    return Container(
+      color: AppTheme.backgroundOlive,
+      child: SingleChildScrollView(
         padding: EdgeInsets.all(20.w),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,9 +332,7 @@ class _ProviderEarningsScreenState
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return Center(
-                    child: CircularProgressIndicator(
-                      color: AppTheme.textCream,
-                    ),
+                    child: CircularProgressIndicator(color: AppTheme.textCream),
                   );
                 }
                 if (snapshot.hasError) {
@@ -554,8 +534,7 @@ class _ProviderEarningsScreenState
     final dateFormatter = DateFormat('dd.MM.yyyy');
     final displayDate = voucher.issuedAt ?? voucher.createdAt;
     final netLira = voucher.netPayableMinor / 100;
-    final stateLabel =
-        _voucherStateLabels[voucher.state] ?? voucher.state;
+    final stateLabel = _voucherStateLabels[voucher.state] ?? voucher.state;
 
     return Container(
       padding: EdgeInsets.all(16.w),
@@ -811,17 +790,9 @@ class _WithdrawalRequestScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text(
-          "Para Çek",
-          style: TextStyle(
-            color: AppTheme.textCream,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        backgroundColor: AppTheme.backgroundOlive,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textCream),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: 'Para Çek',
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(24.w),

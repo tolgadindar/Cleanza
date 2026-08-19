@@ -1,5 +1,6 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 
 import '../../core/legal/legal_document_types.dart';
 import '../../core/legal/legal_prepared_document.dart';
@@ -113,10 +114,7 @@ class _LegalAcceptContinueScreenState extends State<LegalAcceptContinueScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Sözleşme onayı'),
-        backgroundColor: AppTheme.backgroundOlive,
-      ),
+      appBar: const CleanzaWorkspaceAppBar(title: 'Sözleşme onayı'),
       body: Column(
         children: [
           Expanded(

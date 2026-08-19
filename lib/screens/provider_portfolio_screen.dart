@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'dart:io';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -15,22 +17,31 @@ class ProviderPortfolioScreen extends ConsumerStatefulWidget {
   const ProviderPortfolioScreen({super.key});
 
   @override
-  ConsumerState<ProviderPortfolioScreen> createState() => _ProviderPortfolioScreenState();
+  ConsumerState<ProviderPortfolioScreen> createState() =>
+      _ProviderPortfolioScreenState();
 }
 
-class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScreen> {
+class _ProviderPortfolioScreenState
+    extends ConsumerState<ProviderPortfolioScreen> {
   bool _isUploading = false;
 
   Future<void> _addPortfolioItem() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      showThemedSnackBar(context, "Giriş yapmalısınız", type: FeedbackType.error);
+      showThemedSnackBar(
+        context,
+        "Giriş yapmalısınız",
+        type: FeedbackType.error,
+      );
       return;
     }
 
     // Fotoğraf seç
     final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
     if (picked == null) return;
 
     // Başlık ve açıklama için dialog göster
@@ -43,10 +54,10 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
       // Fotoğrafı yükle
       final file = File(picked.path);
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final storageRef = FirebaseStorage.instance
-          .ref()
-          .child('users/${user.uid}/portfolio/$timestamp.jpg');
-      
+      final storageRef = FirebaseStorage.instance.ref().child(
+        'users/${user.uid}/portfolio/$timestamp.jpg',
+      );
+
       final bytes = await file.readAsBytes();
       final uploadTask = storageRef.putData(
         bytes,
@@ -65,11 +76,19 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
       );
 
       if (mounted) {
-        showThemedSnackBar(context, "Portfolyo eklendi!", type: FeedbackType.success);
+        showThemedSnackBar(
+          context,
+          "Portfolyo eklendi!",
+          type: FeedbackType.success,
+        );
       }
     } on FirebaseException catch (e) {
       if (mounted) {
-        showThemedSnackBar(context, "Yükleme hatası: ${e.message}", type: FeedbackType.error);
+        showThemedSnackBar(
+          context,
+          "Yükleme hatası: ${e.message}",
+          type: FeedbackType.error,
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -90,7 +109,10 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text("Portfolyo Ekle", style: TextStyle(color: AppTheme.textCream)),
+        title: const Text(
+          "Portfolyo Ekle",
+          style: TextStyle(color: AppTheme.textCream),
+        ),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -101,11 +123,17 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
                 decoration: InputDecoration(
                   labelText: "İş Başlığı *",
                   hintText: "Örn: Mutfak Tadilat",
-                  labelStyle: TextStyle(color: AppTheme.textCream.withOpacity(0.8)),
-                  hintStyle: TextStyle(color: AppTheme.textCream.withOpacity(0.5)),
+                  labelStyle: TextStyle(
+                    color: AppTheme.textCream.withOpacity(0.8),
+                  ),
+                  hintStyle: TextStyle(
+                    color: AppTheme.textCream.withOpacity(0.5),
+                  ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.4)),
+                    borderSide: BorderSide(
+                      color: AppTheme.secondaryGrey.withOpacity(0.4),
+                    ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -121,11 +149,17 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
                 decoration: InputDecoration(
                   labelText: "Açıklama",
                   hintText: "Yapılan işin detayları...",
-                  labelStyle: TextStyle(color: AppTheme.textCream.withOpacity(0.8)),
-                  hintStyle: TextStyle(color: AppTheme.textCream.withOpacity(0.5)),
+                  labelStyle: TextStyle(
+                    color: AppTheme.textCream.withOpacity(0.8),
+                  ),
+                  hintStyle: TextStyle(
+                    color: AppTheme.textCream.withOpacity(0.5),
+                  ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: AppTheme.secondaryGrey.withOpacity(0.4)),
+                    borderSide: BorderSide(
+                      color: AppTheme.secondaryGrey.withOpacity(0.4),
+                    ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -139,17 +173,26 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text("İptal", style: TextStyle(color: AppTheme.textCream.withOpacity(0.7))),
+            child: Text(
+              "İptal",
+              style: TextStyle(color: AppTheme.textCream.withOpacity(0.7)),
+            ),
           ),
           ElevatedButton(
             onPressed: () {
               if (titleController.text.trim().isEmpty) {
-                showThemedSnackBar(context, "Başlık zorunludur", type: FeedbackType.warning);
+                showThemedSnackBar(
+                  context,
+                  "Başlık zorunludur",
+                  type: FeedbackType.warning,
+                );
                 return;
               }
               Navigator.pop(context, {
                 'title': titleController.text.trim(),
-                'description': descController.text.trim().isNotEmpty ? descController.text.trim() : null,
+                'description': descController.text.trim().isNotEmpty
+                    ? descController.text.trim()
+                    : null,
               });
             },
             style: ElevatedButton.styleFrom(
@@ -168,12 +211,21 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text("Silmek istediğinize emin misiniz?", style: TextStyle(color: AppTheme.textCream)),
-        content: const Text("Bu işlem geri alınamaz.", style: TextStyle(color: AppTheme.textCream)),
+        title: const Text(
+          "Silmek istediğinize emin misiniz?",
+          style: TextStyle(color: AppTheme.textCream),
+        ),
+        content: const Text(
+          "Bu işlem geri alınamaz.",
+          style: TextStyle(color: AppTheme.textCream),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text("İptal", style: TextStyle(color: AppTheme.textCream)),
+            child: const Text(
+              "İptal",
+              style: TextStyle(color: AppTheme.textCream),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
@@ -215,23 +267,28 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
     if (currentUser == null) {
       return Scaffold(
         backgroundColor: colorScheme.background,
-        appBar: AppBar(
-          title: const Text("Portfolyo", style: TextStyle(color: AppTheme.textCream)),
-          backgroundColor: colorScheme.background,
+        appBar: const CleanzaWorkspaceAppBar(
+          workspace: WorkspaceKind.provider,
+          title: 'Portfolyo',
         ),
-        body: Center(child: Text("Giriş yapmalısınız", style: TextStyle(color: AppTheme.textCream))),
+        body: Center(
+          child: Text(
+            "Giriş yapmalısınız",
+            style: TextStyle(color: AppTheme.textCream),
+          ),
+        ),
       );
     }
 
-    final portfolioAsync = ref.watch(providerPortfolioProvider(currentUser.uid));
+    final portfolioAsync = ref.watch(
+      providerPortfolioProvider(currentUser.uid),
+    );
 
     return Scaffold(
       backgroundColor: colorScheme.background,
-      appBar: AppBar(
-        title: Text("Portfolyo Yönetimi", style: TextStyle(color: colorScheme.onBackground, fontWeight: FontWeight.bold)),
-        backgroundColor: colorScheme.background,
-        elevation: 0,
-        iconTheme: IconThemeData(color: colorScheme.onBackground),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: 'Portfolyo Yönetimi',
       ),
       body: portfolioAsync.when(
         data: (items) {
@@ -240,8 +297,14 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
           }
           return _buildPortfolioGrid(items);
         },
-        loading: () => Center(child: CircularProgressIndicator(color: AppTheme.textCream)),
-        error: (err, _) => Center(child: Text("Hata: $err", style: const TextStyle(color: AppTheme.textCream))),
+        loading: () =>
+            Center(child: CircularProgressIndicator(color: AppTheme.textCream)),
+        error: (err, _) => Center(
+          child: Text(
+            "Hata: $err",
+            style: const TextStyle(color: AppTheme.textCream),
+          ),
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _isUploading ? null : _addPortfolioItem,
@@ -250,10 +313,16 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
             ? const SizedBox(
                 width: 20,
                 height: 20,
-                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 2,
+                ),
               )
             : const Icon(Icons.add_photo_alternate, color: AppTheme.textCream),
-        label: Text(_isUploading ? "Yükleniyor..." : "Fotoğraf Ekle", style: const TextStyle(color: AppTheme.textCream)),
+        label: Text(
+          _isUploading ? "Yükleniyor..." : "Fotoğraf Ekle",
+          style: const TextStyle(color: AppTheme.textCream),
+        ),
       ),
     );
   }
@@ -266,12 +335,19 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
         children: [
           Text(
             "Tamamladığınız İşler",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: colorScheme.onBackground),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: colorScheme.onBackground,
+            ),
           ),
           SizedBox(height: 8.h),
           Text(
             "Müşteriler çalışmalarınızı görebilir ve size güvenebilir",
-            style: TextStyle(color: colorScheme.onBackground.withOpacity(0.75), fontSize: 13),
+            style: TextStyle(
+              color: colorScheme.onBackground.withOpacity(0.75),
+              fontSize: 13,
+            ),
           ),
           SizedBox(height: 24.h),
           Container(
@@ -279,21 +355,34 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
             decoration: BoxDecoration(
               color: AppTheme.surfaceOlive,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
+              border: Border.all(
+                color: AppTheme.secondaryGrey.withOpacity(0.3),
+              ),
             ),
             child: Column(
               children: [
-                Icon(Icons.photo_library_outlined, size: 64, color: AppTheme.secondaryGrey),
+                Icon(
+                  Icons.photo_library_outlined,
+                  size: 64,
+                  color: AppTheme.secondaryGrey,
+                ),
                 SizedBox(height: 16.h),
                 Text(
                   "Henüz portfolyo fotoğrafı yok",
-                  style: TextStyle(color: colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    color: colorScheme.onSurface,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 SizedBox(height: 8.h),
                 Text(
                   "Tamamladığınız işlerin fotoğraflarını ekleyerek\nmüşterilere yeteneğinizi gösterin",
-                  style: TextStyle(color: colorScheme.onSurface.withOpacity(0.8), fontSize: 13),
+                  style: TextStyle(
+                    color: colorScheme.onSurface.withOpacity(0.8),
+                    fontSize: 13,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -345,14 +434,18 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
               child: Stack(
                 children: [
                   ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(12),
+                    ),
                     child: Image.network(
                       imageUrl,
                       width: double.infinity,
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => Container(
                         color: Colors.grey.shade800,
-                        child: Center(child: Icon(Icons.broken_image, color: Colors.grey)),
+                        child: Center(
+                          child: Icon(Icons.broken_image, color: Colors.grey),
+                        ),
                       ),
                     ),
                   ),
@@ -367,7 +460,11 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
                           color: Colors.red,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.delete, color: Colors.white, size: 16),
+                        child: const Icon(
+                          Icons.delete,
+                          color: Colors.white,
+                          size: 16,
+                        ),
                       ),
                     ),
                   ),
@@ -382,7 +479,11 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppTheme.textCream),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: AppTheme.textCream,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -390,7 +491,10 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
                     SizedBox(height: 2.h),
                     Text(
                       description,
-                      style: TextStyle(fontSize: 11, color: AppTheme.textCream.withOpacity(0.7)),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppTheme.textCream.withOpacity(0.7),
+                      ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -417,7 +521,9 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
           mainAxisSize: MainAxisSize.min,
           children: [
             ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(12),
+              ),
               child: Image.network(
                 imageUrl,
                 width: double.infinity,
@@ -426,7 +532,13 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
                 errorBuilder: (_, __, ___) => Container(
                   height: 200,
                   color: Colors.grey.shade800,
-                  child: Center(child: Icon(Icons.broken_image, color: Colors.grey, size: 50)),
+                  child: Center(
+                    child: Icon(
+                      Icons.broken_image,
+                      color: Colors.grey,
+                      size: 50,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -435,17 +547,32 @@ class _ProviderPortfolioScreenState extends ConsumerState<ProviderPortfolioScree
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textCream)),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textCream,
+                    ),
+                  ),
                   if (description != null && description.isNotEmpty) ...[
                     SizedBox(height: 8.h),
-                    Text(description, style: TextStyle(color: AppTheme.textCream.withOpacity(0.8))),
+                    Text(
+                      description,
+                      style: TextStyle(
+                        color: AppTheme.textCream.withOpacity(0.8),
+                      ),
+                    ),
                   ],
                   SizedBox(height: 16.h),
                   SizedBox(
                     width: double.infinity,
                     child: TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text("Kapat", style: TextStyle(color: AppTheme.textCream)),
+                      child: const Text(
+                        "Kapat",
+                        style: TextStyle(color: AppTheme.textCream),
+                      ),
                     ),
                   ),
                 ],

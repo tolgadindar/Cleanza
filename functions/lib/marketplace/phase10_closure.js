@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.__phase10TestHooks = exports.markJobCancellationMockState = exports.rejectContractChangeOrder = exports.activateContractChangeOrderMockPayment = exports.acceptContractChangeOrder = exports.resolveJobIncident = exports.createJobIncident = exports.adminForceCompleteJob = exports.submitJobCorrection = exports.requestJobCorrection = exports.approveJobQualityReview = exports.recordJobEvidenceStage = void 0;
+exports.__phase10TestHooks = exports.markJobCancellationMockState = exports.rejectContractChangeOrder = exports.activateContractChangeOrderMockPayment = exports.acceptContractChangeOrder = exports.resolveJobIncident = exports.createJobIncident = exports.adminForceCompleteJob = exports.submitJobCorrection = exports.requestJobCorrection = exports.resendJobOtp = exports.approveJobQualityReview = exports.recordJobEvidenceStage = void 0;
 exports.isMockPaymentJob = isMockPaymentJob;
 exports.evaluateEvidenceComplete = evaluateEvidenceComplete;
 exports.evaluateOtpEligibilityPure = evaluateOtpEligibilityPure;
@@ -18,6 +18,8 @@ const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const firestore_1 = require("firebase-admin/firestore");
 const category_evidence_checklist_1 = require("./category_evidence_checklist");
 const staff_permissions_1 = require("../admin/staff_permissions");
+const job_otp_delivery_1 = require("./job_otp_delivery");
+const notification_secrets_1 = require("../notifications/notification_secrets");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const MAX_OTP_ATTEMPTS = 5;
 const MAX_CORRECTION_CYCLES = 2;
@@ -454,7 +456,7 @@ exports.recordJobEvidenceStage = (0, https_1.onCall)(async (request) => {
     return { ok: true, evidenceId, idempotent: false };
 });
 /** Customer (or authorized reviewer) approves quality → otp_pending. */
-exports.approveJobQualityReview = (0, https_1.onCall)(async (request) => {
+exports.approveJobQualityReview = (0, https_1.onCall)({ secrets: [...notification_secrets_1.NOTIFICATION_SMS_SECRETS] }, async (request) => {
     const uid = requireAuth(request);
     const jobId = String(request.data?.jobId ?? '').trim();
     if (!jobId)
@@ -516,6 +518,23 @@ exports.approveJobQualityReview = (0, https_1.onCall)(async (request) => {
         testRunId: job.testRunId ?? null,
     });
     const workflow = workflowOf(job);
+    // Real jobs get a real SMS-delivered code (hash only, never plaintext);
+    // test jobs keep the existing fixed 123456 so Super Test flows are
+    // unaffected. Reuses the `customerId` resolved above for the auth check.
+    let otpDeliveryFields = {};
+    if (job.isTestData !== true) {
+        const otp = await (0, job_otp_delivery_1.generateAndSendJobOtp)({
+            scopeId: jobId,
+            customerId,
+            message: (code) => `Cleanza is onay kodunuz: ${code}. Isi tamamlamak icin bu kodu girin.`,
+        });
+        otpDeliveryFields = {
+            otpCodeHash: otp.codeHash,
+            otpSendStatus: otp.sendStatus,
+            otpSentAt: ts,
+            otpLastSentAt: ts,
+        };
+    }
     await jobRef.set({
         status: 'otp_pending',
         qualityApproved: true,
@@ -530,11 +549,61 @@ exports.approveJobQualityReview = (0, https_1.onCall)(async (request) => {
             ...(job.isTestData === true && !workflow.testOtp
                 ? { testOtp: '123456' }
                 : {}),
+            ...otpDeliveryFields,
         },
         updatedAt: ts,
         lastStatusAt: ts,
     }, { merge: true });
     return { ok: true, jobId, status: 'otp_pending', reviewId, idempotent: false };
+});
+const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
+/**
+ * Re-sends the job completion OTP. Real (non-test) jobs only — test jobs
+ * already use the fixed 123456 code and never had one to resend.
+ */
+exports.resendJobOtp = (0, https_1.onCall)({ secrets: [...notification_secrets_1.NOTIFICATION_SMS_SECRETS] }, async (request) => {
+    const uid = requireAuth(request);
+    const jobId = String(request.data?.jobId ?? '').trim();
+    if (!jobId)
+        throw new https_1.HttpsError('invalid-argument', 'jobId gerekli');
+    const jobRef = db().collection('jobs').doc(jobId);
+    const jobSnap = await jobRef.get();
+    if (!jobSnap.exists)
+        throw new https_1.HttpsError('not-found', 'İş bulunamadı');
+    const job = jobSnap.data();
+    const customerId = String(job.customerId ?? job.userId ?? '').trim();
+    const providerId = String(job.acceptedProviderId ?? job.providerId ?? '').trim();
+    if (uid !== customerId && uid !== providerId) {
+        throw new https_1.HttpsError('permission-denied', trMessage('UNAUTHORIZED'));
+    }
+    const status = String(job.status ?? '');
+    if (status !== 'otp_pending' && status !== 'work_completed_waiting_otp') {
+        throw new https_1.HttpsError('failed-precondition', 'Onay kodu bu aşamada gönderilemez.');
+    }
+    if (job.isTestData === true) {
+        throw new https_1.HttpsError('failed-precondition', 'Test işlerinde sabit kod kullanılır.');
+    }
+    const workflow = workflowOf(job);
+    const lastSentAtMs = workflow.otpLastSentAt?.toMillis?.() ?? 0;
+    if (Date.now() - lastSentAtMs < OTP_RESEND_COOLDOWN_MS) {
+        throw new https_1.HttpsError('resource-exhausted', 'Lütfen tekrar göndermeden önce biraz bekleyin.');
+    }
+    const ts = (0, admin_sdk_1.adminFieldValue)().serverTimestamp();
+    const otp = await (0, job_otp_delivery_1.generateAndSendJobOtp)({
+        scopeId: jobId,
+        customerId,
+        message: (code) => `Cleanza is onay kodunuz: ${code}. Isi tamamlamak icin bu kodu girin.`,
+    });
+    await jobRef.set({
+        workflow: {
+            ...workflow,
+            otpCodeHash: otp.codeHash,
+            otpSendStatus: otp.sendStatus,
+            otpLastSentAt: ts,
+        },
+        updatedAt: ts,
+    }, { merge: true });
+    return { ok: true, sendStatus: otp.sendStatus };
 });
 /** Request correction — returns job to correction_required. */
 exports.requestJobCorrection = (0, https_1.onCall)(async (request) => {

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../features/job_create/job_intake_wizard_screen.dart';
@@ -209,8 +211,9 @@ class _CustomerPriceResearchScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Fiyat Araştırması'),
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Fiyat Araştırması',
         actions: [
           IconButton(
             tooltip: 'Fiyat Araştırmalarım',

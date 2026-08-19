@@ -1,7 +1,13 @@
 import Link from "next/link";
 import Image from "next/image";
 import CtaButton from "./CtaButton";
-import { APP_LINKS, EMAIL_INFO, REGISTERED_LEGAL_ENTITY, SUPPORT_PHONE_DISPLAY } from "@/lib/site";
+import {
+  APP_LINKS,
+  EMAIL_INFO,
+  PUBLIC_WHATSAPP_DISPLAY,
+  PUBLIC_WHATSAPP_URL,
+  REGISTERED_LEGAL_ENTITY,
+} from "@/lib/site";
 
 export default function SiteFooter() {
   const year = new Date().getFullYear();
@@ -20,8 +26,8 @@ export default function SiteFooter() {
               Hizmet talebi oluşturmak, teklif almak veya usta olarak başvurmak için web uygulamasını kullanın.
             </p>
             <div className="flex flex-wrap gap-3">
-              <CtaButton href={APP_LINKS.customerLogin}>Hizmet Al</CtaButton>
-              <CtaButton href={APP_LINKS.providerEntry} variant="secondary">
+              <CtaButton href={APP_LINKS.customerLogin} trackingRole="customer">Hizmet Al</CtaButton>
+              <CtaButton href={APP_LINKS.providerEntry} variant="secondary" trackingRole="provider">
                 Usta Olarak Katıl
               </CtaButton>
             </div>
@@ -59,8 +65,8 @@ export default function SiteFooter() {
               <h3 className="mb-3 text-lg font-semibold">İletişim</h3>
               <div className="flex flex-col gap-1 text-sm text-white/75">
                 <a href={`mailto:${EMAIL_INFO}`}>{EMAIL_INFO}</a>
-                <a href={`tel:${SUPPORT_PHONE_DISPLAY.replace(/\s/g, "")}`}>
-                  {SUPPORT_PHONE_DISPLAY}
+                <a href={PUBLIC_WHATSAPP_URL} rel="noopener noreferrer">
+                  WhatsApp: {PUBLIC_WHATSAPP_DISPLAY}
                 </a>
               </div>
             </div>
@@ -72,8 +78,8 @@ export default function SiteFooter() {
               ustalar ile müşterileri buluşturan teknoloji platformudur.
             </p>
             <p className="mt-2">
-              Bu sitede yalnızca oturum için gerekli teknik çerezler kullanılabilir; üçüncü taraf
-              analitik veya pazarlama çerezi aktif değildir.
+              Zorunlu teknik çerezler dışında analitik yalnızca açık tercihinizle etkinleştirilir;
+              tercih verilmeden veya reddedildiğinde analitik veri toplanmaz.
             </p>
             <p className="mt-4">© {year} Cleanza. Tüm hakları saklıdır.</p>
           </div>

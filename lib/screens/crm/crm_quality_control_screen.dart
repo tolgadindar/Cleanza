@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 import '../../core/crm/crm_permission_guard.dart';
 import '../../models/staff_model.dart';
@@ -127,7 +129,10 @@ class _CrmQualityControlScreenState extends State<CrmQualityControlScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Kalite Kontrol')),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.admin,
+        title: 'Kalite Kontrol',
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null

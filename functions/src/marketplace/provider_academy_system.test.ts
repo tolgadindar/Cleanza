@@ -96,6 +96,23 @@ describe('academy Firestore-backed course source (admin CRUD support)', () => {
   });
 });
 
+describe('academy assessment retry cooldown', () => {
+  const src = readFileSync(
+    join(__dirname, '..', '..', 'src', 'marketplace', 'provider_academy_system.ts'),
+    'utf8',
+  );
+
+  it('sandbox/test accounts skip the 24h retry cooldown, live accounts still enforce it', () => {
+    // Regression: environment is server-verified via assertEnvironmentIsolation
+    // before this check runs, so gating on it here cannot be spoofed from the
+    // client and cannot weaken the 'live' cooldown enforcement.
+    assert.match(
+      src,
+      /if \(environment !== 'sandbox' && nextEligible && nextEligible > Date\.now\(\)\)/,
+    );
+  });
+});
+
 describe('academy course payload validation (parseModulesPayload / parseQuestionsPayload)', () => {
   it('rejects a module missing content', () => {
     assert.throws(() => parseModulesPayload([{ title: 'Konu', lessonCount: 1 }]));

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../models/staff_model.dart';
@@ -44,28 +46,44 @@ class _CrmProvider360ScreenState extends State<CrmProvider360Screen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        backgroundColor: AppTheme.surfaceOlive,
-        title: Text(widget.initialName ?? 'Usta 360'),
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.admin,
+        title: widget.initialName ?? 'Usta 360',
       ),
       body: FutureBuilder<Map<String, dynamic>>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
+            return const Center(
+              child: CircularProgressIndicator(color: AppTheme.accentMustard),
+            );
           }
           if (snapshot.hasError) {
-            return CrmQueryErrorCard(queryName: 'Usta 360', error: snapshot.error!, onRetry: _reload);
+            return CrmQueryErrorCard(
+              queryName: 'Usta 360',
+              error: snapshot.error!,
+              onRetry: _reload,
+            );
           }
           final data = snapshot.data ?? {};
-          final districts = (data['serviceDistricts'] as List? ?? []).map((e) => e.toString()).join(', ');
+          final districts = (data['serviceDistricts'] as List? ?? [])
+              .map((e) => e.toString())
+              .join(', ');
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Text(data['displayName']?.toString() ?? '—',
-                  style: const TextStyle(color: AppTheme.textCream, fontSize: 20, fontWeight: FontWeight.bold)),
-              Text('${data['maskedPhone'] ?? ''} • ${data['maskedEmail'] ?? ''}',
-                  style: const TextStyle(color: AppTheme.secondaryGrey)),
+              Text(
+                data['displayName']?.toString() ?? '—',
+                style: const TextStyle(
+                  color: AppTheme.textCream,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                '${data['maskedPhone'] ?? ''} • ${data['maskedEmail'] ?? ''}',
+                style: const TextStyle(color: AppTheme.secondaryGrey),
+              ),
               const SizedBox(height: 12),
               _row('Onay', data['approvalStatus']),
               _row('Askı', data['suspensionStatus']),
@@ -74,14 +92,26 @@ class _CrmProvider360ScreenState extends State<CrmProvider360Screen> {
               _row('İlçeler', districts),
               _row('Seviye', data['providerTier']),
               _row('Puan', data['rating']),
-              _row('Müsaitlik', data['availableNow'] == true ? 'Müsait' : 'Meşgul'),
-              _row('Acil yetkin', data['emergencyCapable'] == true ? 'Evet' : 'Hayır'),
+              _row(
+                'Müsaitlik',
+                data['availableNow'] == true ? 'Müsait' : 'Meşgul',
+              ),
+              _row(
+                'Acil yetkin',
+                data['emergencyCapable'] == true ? 'Evet' : 'Hayır',
+              ),
               _row('Aktif iş', data['activeJobCount']),
               _row('Kapasite', data['capacityRemaining']),
               _row('Belge durumu', data['documentReviewStatus']),
               _row('Finans uygunluğu', data['financeEligibilityStatus']),
-              _row('Fatura', data['invoiceCapability'] == true ? 'Evet' : 'Hayır'),
-              _row('Gider pusulası', data['expenseVoucherEligible'] == true ? 'Evet' : 'Hayır'),
+              _row(
+                'Fatura',
+                data['invoiceCapability'] == true ? 'Evet' : 'Hayır',
+              ),
+              _row(
+                'Gider pusulası',
+                data['expenseVoucherEligible'] == true ? 'Evet' : 'Hayır',
+              ),
             ],
           );
         },
@@ -94,8 +124,19 @@ class _CrmProvider360ScreenState extends State<CrmProvider360Screen> {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          SizedBox(width: 140, child: Text(label, style: const TextStyle(color: AppTheme.secondaryGrey))),
-          Expanded(child: Text('$value', style: const TextStyle(color: AppTheme.textCream))),
+          SizedBox(
+            width: 140,
+            child: Text(
+              label,
+              style: const TextStyle(color: AppTheme.secondaryGrey),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              '$value',
+              style: const TextStyle(color: AppTheme.textCream),
+            ),
+          ),
         ],
       ),
     );

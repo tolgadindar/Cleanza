@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../features/job_create/job_intake_config.dart';
@@ -108,10 +110,9 @@ class _CustomerAiAssistantChatScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Cleanza Rehber'),
-        backgroundColor: AppTheme.backgroundOlive,
-        foregroundColor: AppTheme.textCream,
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Cleanza Rehber',
       ),
       body: Column(
         children: [
@@ -255,8 +256,9 @@ class _CustomerAiAssistantChatScreenState
       );
     }
     if (_controller.isReadyForHandoff) {
-      final hasMultiPending =
-          _controller.state!.answers.values.any((v) => v is List && v.isEmpty);
+      final hasMultiPending = _controller.state!.answers.values.any(
+        (v) => v is List && v.isEmpty,
+      );
       return FilledButton(
         onPressed: hasMultiPending
             ? null

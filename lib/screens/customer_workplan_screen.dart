@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/discovery/discovery_measurement_labels.dart';
@@ -49,7 +51,11 @@ class _CustomerWorkPlanScreenState
       }
     } catch (e) {
       if (mounted) {
-        showThemedSnackBar(context, SafeUserError.messageFor(e), type: FeedbackType.error);
+        showThemedSnackBar(
+          context,
+          SafeUserError.messageFor(e),
+          type: FeedbackType.error,
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -128,7 +134,11 @@ class _CustomerWorkPlanScreenState
       }
     } catch (e) {
       if (mounted) {
-        showThemedSnackBar(context, SafeUserError.messageFor(e), type: FeedbackType.error);
+        showThemedSnackBar(
+          context,
+          SafeUserError.messageFor(e),
+          type: FeedbackType.error,
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -402,10 +412,9 @@ class _CustomerWorkPlanScreenState
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Keşif Raporu ve İş Planı'),
-        backgroundColor: AppTheme.surfaceOlive,
-        foregroundColor: AppTheme.textCream,
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Keşif Raporu ve İş Planı',
       ),
       body: parentAsync.when(
         loading: () => const Center(

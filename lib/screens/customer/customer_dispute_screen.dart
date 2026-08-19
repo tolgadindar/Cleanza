@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 import '../../services/dispute_service.dart';
 
@@ -147,7 +149,8 @@ class _CustomerDisputeScreenState extends State<CustomerDisputeScreen> {
             child: const Text('İptal'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
             child: const Text('Gönder'),
           ),
         ],
@@ -181,7 +184,9 @@ class _CustomerDisputeScreenState extends State<CustomerDisputeScreen> {
         content: TextField(
           controller: controller,
           maxLines: 4,
-          decoration: const InputDecoration(hintText: 'İtiraz nedeninizi yazın'),
+          decoration: const InputDecoration(
+            hintText: 'İtiraz nedeninizi yazın',
+          ),
         ),
         actions: [
           TextButton(
@@ -189,7 +194,8 @@ class _CustomerDisputeScreenState extends State<CustomerDisputeScreen> {
             child: const Text('İptal'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
             child: const Text('İtiraz Et'),
           ),
         ],
@@ -217,7 +223,10 @@ class _CustomerDisputeScreenState extends State<CustomerDisputeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sorun Bildir')),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Sorun Bildir',
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

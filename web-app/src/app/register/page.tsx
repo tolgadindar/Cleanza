@@ -169,7 +169,7 @@ export default function RegisterPage() {
         <div className="min-h-screen flex flex-col">
             <header className="container py-6">
                 <Link href="/welcome" className="flex items-center gap-3">
-                    <Image src="/logo.png" alt="Cleanza" width={40} height={40} className="rounded-xl" />
+                    <Image src="/cleanza-logo.png" alt="Cleanza" width={40} height={40} />
                     <span className="font-semibold text-[var(--text-cream)]">Cleanza</span>
                 </Link>
             </header>

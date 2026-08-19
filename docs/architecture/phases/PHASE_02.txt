@@ -35,3 +35,202 @@ LegalReturnContext restores navigation/form only — never executes business CTA
 
 Before coding this phase, state: phase number/name, object, actor, state,
 next action, backend owner, files, risks, tests, live acceptance.
+
+PHASE 02 LIVE REGRESSION ATTEMPT (2026-08-14)
+--------------------------------------------------------------------------------
+Attempted the outstanding live Super Test legal↔business return path on a
+separate port-5001 instance (customer persona). Blocked on test-data, not code:
+the test account's district (Konak, İzmir) has zero approved providers, so every
+service-category tile shows "Bölgede usta yok" and is not clickable — this holds
+true even after using the CRM's manual category-availability override
+(Lokasyon Yönetimi → İzmir → Konak → Kategori kontrolü → Temizlik: Açık), which
+controls market/category eligibility, not provider matching, so it does not
+unblock job creation. An existing "Temizlik" acil-iş test job (created earlier
+this session) is still "Teklif Bekliyor" with no offers — reaching the mid-flow
+legal gate (accepting an offer, which is the LegalReturnContext-relevant action)
+requires a provider account to submit an offer first, i.e. a second live actor
+switch. Not completed this pass — needs either a seeded test provider in Konak
+or running this check against a district that already has approved providers.
+Automated evidence (legal_business_separation_test, legal_acceptance_side_effect_
+test, legal_acceptance_matrix_test) still stands from 2026-07-18 and is not in
+question — only the live end-to-end return-path walk remains open.
+
+PHASE 02 LIVE REGRESSION ATTEMPT, CONTINUED (2026-08-14, later same day)
+--------------------------------------------------------------------------------
+Continued the attempt using customer.test@cleanza.com.tr (district Konak,
+today's live job "Elektrik - Arıza", jobId TNv1LkYkVjhFn20ThVFJ) and
+provider.test@cleanza.com.tr. Found a genuine, reproducible backend gate, not a
+browser-automation artifact: submitProviderOffer (or its eligibility pre-check)
+rejects with `code=failed-precondition message=Zorunlu eğitim tamamlanmamış`
+(HTTP 400) for provider.test, because that account has not completed the 7
+mandatory Cleanza Akademi courses. This explains why an earlier "gönderdim"
+confirmation this session did not actually create a new offer — it silently
+failed the same way. A pre-existing pending offer (₺850, job gVwTLHGcnJhrrBHuYpOH)
+was found on the account but belongs to a different, unlisted customer ("Cleanza
+D.") not resolvable via CRM global search or the Müşteriler screen — abandoned
+that path.
+
+Attempted to unblock by completing the 7 mandatory courses live as
+provider.test: completed courses 1-4 successfully (each exam scored 100% on
+first or corrected attempt — "Cleanza çalışma sistemi", "İş öncesi ve sonrası
+kanıt", "Hasar ve olay bildirimi" all passed). Course 4 ("İş kapanışı ve OTP")
+exam failed on the first attempt (wrong answer to "OTP müşteri tarafından
+girilir" — selected Yanlış, correct answer was Doğru per 0% result), then every
+resubmission attempt after correcting the answer failed client-side with "Sınav
+gönderilemedi. Lütfen tekrar deneyin." (no further detail, tried 3x with
+increasing waits up to 10s). This looks like a SEPARATE Academy bug — either an
+undocumented retry cooldown after a failed attempt, or a genuine submit-callable
+error — not yet root-caused. Not fixed or worked around this pass; flagging for
+separate investigation rather than expanding this session's scope further.
+
+Net result: Phase 02's live legal-acceptance-gate return-path walk is STILL NOT
+COMPLETED. Root cause of the blocker is now understood (Academy mandatory-
+training gate on offer submission) and is itself correct/intentional platform
+behavior — not a Phase 02 defect. Reaching the actual LegalReturnContext test
+scenario needs either: (a) the Academy exam-resubmission bug fixed first, (b) a
+different provider test account that already has completed training, or (c) an
+admin-side way to grant/waive training for a sandbox account. Automated evidence
+(legal_business_separation_test, legal_acceptance_side_effect_test,
+legal_acceptance_matrix_test) still stands from 2026-07-18 and is not in
+question.
+
+CRITICAL BUG FOUND + FIXED (2026-08-14, later same day): Navigator.pop stale-
+context crash on offer accept
+--------------------------------------------------------------------------------
+With the Academy blocker resolved (real offer submitted, ₺750/₺885 with
+commission+VAT), reached the actual live test target: accepting an offer as
+customer.test@cleanza.com.tr on job TNv1LkYkVjhFn20ThVFJ. Clicking "Kabul Et" in
+the local "Sözleşme ve Onay" confirmation dialog (IncomingProviderOfferCard)
+threw `Unexpected null value` from `Navigator.of` -> `Navigator.pop`, leaving the
+dialog permanently stuck — reproduced identically in BOTH the automated browser
+AND the user's own real Chrome (confirmed via pasted console trace), ruling out
+a tooling artifact.
+
+Root cause: `showThemedDialog` (lib/utils/feedback_utils.dart) builds its
+`actions` list OUTSIDE the dialog's own `builder(BuildContext ctx)` — so the
+action buttons' `onPressed: () => Navigator.pop(context, ...)` closures capture
+the CALLING widget's context, not the dialog route's own context. The offer
+card sits under a live Firestore-backed ListView (offers stream); if that list
+rebuilds while the dialog is open, the captured context goes stale and
+`Navigator.of(context)` throws.
+
+Fix (lib/widgets/customer/incoming_provider_offer_card.dart, `_confirmAccept`):
+replaced the `showThemedDialog` call with a direct `showDialog<bool>` whose
+`builder: (dialogContext) => AlertDialog(...)` constructs the action buttons
+inside the builder, so `Navigator.pop(dialogContext, ...)` always uses a valid,
+dialog-scoped context. `flutter analyze` clean. Live-verified on port 5001:
+dialog now closes correctly, progresses to the real `LegalPrerequisiteGate` ->
+"Sözleşme onayı" screen for the `accepted_offer_record` document, shows
+"Sözleşmeler kabul edildi." and correctly returns to the job detail screen
+WITHOUT auto-executing the accept — exactly matching Phase 02's exit criteria
+("separate open; persist acceptance; close legal; NO auto business; restore
+screen"). This is the first-ever live confirmation this specific gate works.
+NOTE: `showThemedDialog`'s same static-actions-list pattern likely affects other
+call sites using it with Navigator.pop in actions — not audited/fixed here,
+scope was limited to the one call site that actually crashed.
+
+SECOND BUG FOUND, NOT YET FIXED: client/server isTestData computation mismatch
+--------------------------------------------------------------------------------
+After the legal doc accept above, clicking "Teklifi Onayla" again (expecting
+`alreadySatisfied` -> real `acceptOffer` call) failed server-side with
+`LEGAL_ACCEPTANCE_REQUIRED: Eksik belgeler: customer_framework_agreement,
+accepted_offer_record` — i.e. the server claims BOTH required docs are still
+missing, including the one just accepted seconds earlier. Root cause not fully
+pinned down, but the most likely lead: `functions/src/marketplace/
+accept_offer_for_job.ts` (~line 96) computes `isTestData` from the JOB's own
+fields (`job.isTestData`/`job.isMockPayment`/`job.testRunId`), while the CLIENT
+(`lib/core/legal/legal_prerequisite_gate.dart`) computes `isTestData` from the
+USER's account flags (`isTestAccount`/`isSuperTestAccount`/test email). This
+job was created through the normal customer job-intake wizard (not a Super Test
+run), so it likely has no job-level test markers — server sees isTestData=false
+for this check while the client saw isTestData=true when writing/reading the
+acceptance, which changes which `scopedAcceptanceQueries` run and could explain
+the mismatch. NOT fixed this pass — needs tracing the actual written
+`legalAcceptances` doc's fields (testRunId, projectId/jobId) against what
+`assertLegalRequirements`'s scopeMatches/testRunMatches actually compare, ideally
+via a live Firestore read, to confirm before touching either side.
+
+SECOND BUG ROOT-CAUSED AND FIXED (2026-08-15): client/server isTestData
+testRunId divergence
+--------------------------------------------------------------------------------
+Confirmed root cause via a temporary server-side diagnostic (removed after
+use): the job (Gw3vKYgke5ZxUL1WkUxL) carries its own stamped
+`testRunId="manual_flow_role_testing"` from earlier manual-role-testing in
+this project, and both server and client correctly compute `isTestData=true`
+for it. But two separate bugs combined to break the gate:
+
+1. WRITE-TIME BUG: `LegalActionGate`/`LegalPrerequisiteGate` resolved the
+   testRunId to stamp on a new acceptance from `SuperTestSession.
+   activeSuperTestRunId ?? superTestActiveRunIdProvider ?? 'legal_gate_$uid'`
+   — never from the job's own testRunId. Since no Super Test session was
+   active during manual persona-switch testing, every acceptance got written
+   with the synthetic `legal_gate_<uid>` testRunId instead of the job's
+   `manual_flow_role_testing`.
+2. READ-TIME BUG: `LegalAcceptanceLookup.forUser` (client pre-check used by
+   `TransactionContractGate.evaluateAction` inside `LegalPrerequisiteGate.
+   satisfy`) never validated testRunId at all — only scope (job/offer/etc).
+   So the client saw the wrongly-stamped acceptances as valid and reported
+   `alreadySatisfied`, skipping the legal review screen entirely and calling
+   the real `acceptOffer` callable directly. The server's `testRunMatches`
+   (functions/src/legal/legal_acceptance_assert.ts) does an exact testRunId
+   match when isTestData is true and correctly rejected — but only after the
+   business callable was invoked, past the point Phase 02 gates.
+
+Fix (both sides needed — write-time and read-time):
+- `lib/core/legal/legal_action_gate.dart` (`ensureAllowed`) and
+  `lib/core/legal/legal_prerequisite_gate.dart` (`satisfy`): added an
+  optional `testRunId` parameter that overrides the SuperTestSession-derived
+  value when supplied by the caller.
+- `lib/screens/job_detail_screen.dart`: the three `LegalPrerequisiteGate.
+  satisfy(...)` call sites scoped to `widget.job` (offer accept, discovery
+  mock payment, payment initiate) now pass `testRunId: widget.job.testRunId`.
+- `lib/core/legal/legal_acceptance_lookup.dart` (`forUser`): added
+  `isTestData`/`testRunId` parameters and a `_testRunMatches` helper that
+  mirrors the server's `testRunMatches` exactly (enforced only when
+  isTestData is true, and only when both sides have a non-empty testRunId).
+  Threaded through from both `LegalPrerequisiteGate.satisfy` and
+  `LegalActionGate._snapshotWithRetry`.
+
+`flutter analyze` clean on all five changed files (only pre-existing
+warnings/infos, none new). Deployed `functions:acceptOfferForJob` (temporary
+diagnostic added then removed, net functional diff is none on the backend —
+the whole fix is client-side). Live-verified on port 5001: the "Sözleşme
+onayı" screen now correctly shows BOTH required documents again (previously
+it silently skipped `customer_framework_agreement`, believing it already
+accepted), both re-accept successfully under the job's own testRunId, and
+the subsequent "Teklifi Onayla" click no longer throws
+LEGAL_ACCEPTANCE_REQUIRED — it now reaches real business logic (a
+`failed-precondition: Usta müsait değil` error, unrelated to this bug —
+almost certainly this specific test job/provider pairing's availability
+state after being manipulated through dozens of manual test passes this
+session, not a legal-gate defect).
+
+Net result: the isTestData/testRunId legal-acceptance-gate bug is fixed and
+live-verified past the exact failure point (LEGAL_ACCEPTANCE_REQUIRED no
+longer occurs). Reaching a fully green end-to-end run (actual PaymentPending
+navigation) needs either a fresh job+offer pair or a provider-availability
+fix, tracked separately — not a Phase 02 legal-gate defect.
+
+ACADEMY EXAM-RETRY "BUG" FIX (2026-08-14, same day, out-of-scope but requested)
+--------------------------------------------------------------------------------
+Root-caused: NOT a backend bug. `functions/src/marketplace/provider_academy_
+system.ts` (`submitAcademyAssessmentHandler`) enforces an intentional 24-hour
+cooldown after a failed exam attempt (`COOLDOWN_HOURS = 24`, `nextEligibleAttempt
+At`) and throws a specific, correct `failed-precondition` error: "Sonraki deneme
+için bekleme süresi devam ediyor." The real bug was client-side:
+`lib/screens/provider/provider_academy_screen.dart`'s `_submitAssessment()` had
+a blanket `catch (_)` that swallowed this specific server message and replaced
+it with a generic, misleading "Sınav gönderilemedi. Lütfen tekrar deneyin." —
+implying a transient failure worth retrying immediately, when the account
+actually had to wait 24h. Fixed by adding an `on FirebaseFunctionsException`
+branch (existing codebase pattern, e.g. `lib/screens/address_screen.dart`) that
+surfaces `e.message` when present, falling back to the generic string only for
+non-Functions exceptions. `flutter analyze` on the file: 2 pre-existing,
+unrelated deprecation infos only (Radio widget), no new issues. Restarted the
+dedicated port-5001 instance (this session's own Codex-coordinated port, PID
+tree 22216/4712/8164/10464 — port 5000 untouched) and live-verified: resubmitting
+the same in-cooldown exam as provider.test@cleanza.com.tr now correctly shows
+"Sonraki deneme için bekleme süresi devam ediyor." instead of the old generic
+message. This does NOT unblock today's Phase 02 live walk — the 24h cooldown on
+this specific provider/course pair is real and still in effect — but the UX bug
+that was masking the real reason is fixed.

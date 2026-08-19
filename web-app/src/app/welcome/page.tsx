@@ -51,7 +51,7 @@ export default function WelcomePage() {
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-4">
                             <div className="relative w-14 h-14 bg-white/10 rounded-xl p-1 overflow-hidden backdrop-blur-sm shadow-sm border border-white/10">
-                                <Image src="/logo.png" alt="Cleanza" fill className="object-cover" />
+                                <Image src="/cleanza-logo.png" alt="Cleanza" fill className="object-contain" />
                             </div>
                             <div className="flex flex-col">
                                 <span className="text-xl font-bold text-[var(--text-cream)] tracking-tight">Cleanza</span>
@@ -187,7 +187,7 @@ export default function WelcomePage() {
                             <div className="relative">
                                 <div className="w-64 h-[500px] bg-[var(--surface-olive)] rounded-[3rem] border-4 border-[var(--secondary-grey)]/30 flex items-center justify-center">
                                     <div className="text-center">
-                                        <Image src="/logo.png" alt="Cleanza App" width={80} height={80} className="mx-auto mb-4 rounded-2xl" />
+                                        <Image src="/cleanza-logo.png" alt="Cleanza App" width={80} height={80} className="mx-auto mb-4" />
                                         <p className="text-[var(--text-cream)] font-semibold">Cleanza</p>
                                         <p className="text-[var(--text-cream)]/50 text-sm">Mobil Uygulama</p>
                                     </div>
@@ -261,7 +261,7 @@ export default function WelcomePage() {
                         {/* Brand */}
                         <div>
                             <div className="flex items-center gap-3 mb-6">
-                                <Image src="/logo.png" alt="Cleanza" width={48} height={48} className="rounded-xl border border-white/10" />
+                                <Image src="/cleanza-logo.png" alt="Cleanza" width={48} height={48} />
                                 <span className="text-xl font-bold text-[var(--text-cream)] tracking-tight">Cleanza</span>
                             </div>
                             <p className="text-[var(--text-cream)]/60 text-sm leading-relaxed">

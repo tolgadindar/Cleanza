@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/execution/current_step.dart';
@@ -321,9 +323,9 @@ class _TeamLeaderReviewScreenState
     }
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Çalışmayı İncele'),
-        backgroundColor: AppTheme.backgroundOlive,
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.teamLeader,
+        title: 'Çalışmayı İncele',
       ),
       body: content,
     );

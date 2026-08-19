@@ -45,7 +45,7 @@ export default function CustomerLayout({ children }: CustomerLayoutProps) {
                     <div className="flex items-center justify-between">
                         {/* Logo */}
                         <Link href="/customer" className="flex items-center gap-4">
-                            <Image src="/logo.png" alt="Cleanza" width={48} height={48} className="rounded-xl" />
+                            <Image src="/cleanza-logo.png" alt="Cleanza" width={48} height={48} />
                             <span className="text-lg font-bold text-[var(--text-cream)] hidden sm:block">Cleanza</span>
                         </Link>
 

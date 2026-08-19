@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -33,17 +35,9 @@ class CrmJobDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        backgroundColor: AppTheme.surfaceOlive,
-        title: jobAsync.when(
-          data: (job) => Text(
-            job?.title ?? 'İş Detayı',
-            style: const TextStyle(color: AppTheme.textCream, fontSize: 16),
-          ),
-          loading: () => const Text('İş Detayı', style: TextStyle(color: AppTheme.textCream)),
-          error: (_, __) => const Text('İş Detayı', style: TextStyle(color: AppTheme.textCream)),
-        ),
-        iconTheme: const IconThemeData(color: AppTheme.textCream),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.admin,
+        title: 'İş Detayı',
       ),
       body: jobAsync.when(
         loading: () => const Center(
@@ -58,7 +52,9 @@ class CrmJobDetailScreen extends ConsumerWidget {
         ),
         data: (job) {
           if (job == null) {
-            return const Center(child: CrmEmptyState(message: 'Kayıt bulunamadı.'));
+            return const Center(
+              child: CrmEmptyState(message: 'Kayıt bulunamadı.'),
+            );
           }
           return _CrmJobDetailBody(job: job, staff: staff);
         },
@@ -100,7 +96,8 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
     final job = widget.job;
     final offersAsync = ref.watch(jobOffersProvider(job.id));
     final customerAsync = ref.watch(userByIdProvider(job.customerId));
-    final allJobs = ref.watch(adminLiveJobsProvider).valueOrNull ?? const <JobCard>[];
+    final allJobs =
+        ref.watch(adminLiveJobsProvider).valueOrNull ?? const <JobCard>[];
     final auditAsync = ref.watch(jobAuditLogsProvider(job.id));
     final taskLogsAsync = ref.watch(jobTaskLogsProvider(job.id));
 
@@ -172,16 +169,29 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
                 const SnackBar(content: Text('İş ID panoya kopyalandı.')),
               );
             },
-            icon: const Icon(Icons.copy, color: AppTheme.accentMustard, size: 18),
+            icon: const Icon(
+              Icons.copy,
+              color: AppTheme.accentMustard,
+              size: 18,
+            ),
           ),
         ],
       ),
-      _row('Durum', JobStatusMapper.turkishLabel(job.firestoreStatus, job: job)),
-      _row('Teklif durumu', JobDisplayFormatter.formatOfferStatus(job.offerStatus)),
+      _row(
+        'Durum',
+        JobStatusMapper.turkishLabel(job.firestoreStatus, job: job),
+      ),
+      _row(
+        'Teklif durumu',
+        JobDisplayFormatter.formatOfferStatus(job.offerStatus),
+      ),
       _row('Ödeme', _paymentStatusLabel(job.paymentStatus)),
       _row('Kategori', job.category),
       _row('Hizmet', job.serviceName ?? '—'),
-      _row('Konum', '${job.city ?? "—"} / ${job.district ?? "—"} / ${job.neighborhood ?? "—"}'),
+      _row(
+        'Konum',
+        '${job.city ?? "—"} / ${job.district ?? "—"} / ${job.neighborhood ?? "—"}',
+      ),
       _row('Aciliyet', job.isUrgent ? 'Acil' : 'Planlı'),
       _row('Kaynak', jobSourceLabel(job)),
       _row('Oluşturulma', formatDateTime(job.createdAt)),
@@ -191,13 +201,19 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
       const SizedBox(height: 12),
       Text(
         job.description,
-        style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.9), height: 1.4),
+        style: TextStyle(
+          color: AppTheme.textCream.withValues(alpha: 0.9),
+          height: 1.4,
+        ),
       ),
       if (answers != null && answers.isNotEmpty) ...[
         const SizedBox(height: 16),
         const Text(
           'İş açılış cevapları',
-          style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            color: AppTheme.accentMustard,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         const SizedBox(height: 8),
         for (final entry in answers.entries)
@@ -214,20 +230,33 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
     AsyncValue<UserModel?> customerAsync,
     List<JobCard> allJobs,
   ) {
-    final customerJobs = allJobs.where((j) => j.customerId == job.customerId).toList();
+    final customerJobs = allJobs
+        .where((j) => j.customerId == job.customerId)
+        .toList();
     final active = customerJobs
         .where((j) => !JobStatusMapper.isTerminal(j.firestoreStatus, job: j))
         .length;
     final completed = customerJobs
-        .where((j) => JobStatusMapper.normalize(j.firestoreStatus) == JobStatusValue.completed)
+        .where(
+          (j) =>
+              JobStatusMapper.normalize(j.firestoreStatus) ==
+              JobStatusValue.completed,
+        )
         .length;
     final complaints = customerJobs
-        .where((j) => JobStatusMapper.normalize(j.firestoreStatus) == JobStatusValue.disputed)
+        .where(
+          (j) =>
+              JobStatusMapper.normalize(j.firestoreStatus) ==
+              JobStatusValue.disputed,
+        )
         .length;
 
     return customerAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
-      error: (_, __) => const CrmEmptyState(message: 'Müşteri bilgisi yüklenemedi.'),
+      loading: () => const Center(
+        child: CircularProgressIndicator(color: AppTheme.accentMustard),
+      ),
+      error: (_, __) =>
+          const CrmEmptyState(message: 'Müşteri bilgisi yüklenemedi.'),
       data: (customer) => _scroll([
         _row('Ad', customer?.displayName ?? '—'),
         _row('E-posta', customer?.email ?? '—'),
@@ -245,9 +274,14 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
     );
   }
 
-  Widget _offersTab(AsyncValue<List<Map<String, dynamic>>> offersAsync, {required bool acceptedOnly}) {
+  Widget _offersTab(
+    AsyncValue<List<Map<String, dynamic>>> offersAsync, {
+    required bool acceptedOnly,
+  }) {
     return offersAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
+      loading: () => const Center(
+        child: CircularProgressIndicator(color: AppTheme.accentMustard),
+      ),
       error: (_, __) => const CrmEmptyState(message: 'Teklifler yüklenemedi.'),
       data: (offers) {
         final list = acceptedOnly
@@ -274,20 +308,30 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
       decoration: BoxDecoration(
         color: AppTheme.surfaceOlive,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.3)),
+        border: Border.all(
+          color: AppTheme.secondaryGrey.withValues(alpha: 0.3),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            offer['providerName']?.toString() ?? offer['providerId']?.toString() ?? 'Usta',
-            style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700),
+            offer['providerName']?.toString() ??
+                offer['providerId']?.toString() ??
+                'Usta',
+            style: const TextStyle(
+              color: AppTheme.textCream,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           Text(
             offer['providerEmail']?.toString() ?? '',
             style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
           ),
-          Text('Durum: ${offer['status'] ?? '—'}', style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12)),
+          Text(
+            'Durum: ${offer['status'] ?? '—'}',
+            style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+          ),
           Text(
             'Oluşturulma: ${formatDateTime(_parseDate(offer['createdAt']))}',
             style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
@@ -295,19 +339,31 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
           if (hasFinance) ...[
             Text(
               'Usta: ${formatMoneyTry(snap.providerAmount)} • Müşteri: ${formatMoneyTry(snap.customerTotal)}',
-              style: const TextStyle(color: AppTheme.accentMustard, fontSize: 12),
+              style: const TextStyle(
+                color: AppTheme.accentMustard,
+                fontSize: 12,
+              ),
             ),
           ] else
-            const CrmStatusChip(label: 'Eksik finans verisi', color: Colors.orange),
+            const CrmStatusChip(
+              label: 'Eksik finans verisi',
+              color: Colors.orange,
+            ),
         ],
       ),
     );
   }
 
-  Widget _acceptedOfferTab(JobCard job, AsyncValue<List<Map<String, dynamic>>> offersAsync) {
+  Widget _acceptedOfferTab(
+    JobCard job,
+    AsyncValue<List<Map<String, dynamic>>> offersAsync,
+  ) {
     return offersAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
-      error: (_, __) => const CrmEmptyState(message: 'Teklif bilgisi yüklenemedi.'),
+      loading: () => const Center(
+        child: CircularProgressIndicator(color: AppTheme.accentMustard),
+      ),
+      error: (_, __) =>
+          const CrmEmptyState(message: 'Teklif bilgisi yüklenemedi.'),
       data: (offers) {
         Map<String, dynamic>? accepted;
         for (final o in offers) {
@@ -329,13 +385,22 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
         }
         final snap = OfferPricingSnapshot.fromOfferMap(accepted);
         return _scroll([
-          _row('Kabul teklif ID', accepted['id']?.toString() ?? job.acceptedOfferId ?? '—'),
-          _row('Kabul usta ID', job.acceptedProviderId ?? accepted['providerId']?.toString() ?? '—'),
+          _row(
+            'Kabul teklif ID',
+            accepted['id']?.toString() ?? job.acceptedOfferId ?? '—',
+          ),
+          _row(
+            'Kabul usta ID',
+            job.acceptedProviderId ?? accepted['providerId']?.toString() ?? '—',
+          ),
           _row('Usta', accepted['providerName']?.toString() ?? '—'),
           _row('Usta tutarı', formatMoneyTry(snap.providerAmount)),
           _row('Müşteri toplam', formatMoneyTry(snap.customerTotal)),
           _row('Ödeme durumu', _paymentStatusLabel(job.paymentStatus)),
-          _row('Usta kilidi', job.acceptedProviderId != null ? 'Kontrol edin' : '—'),
+          _row(
+            'Usta kilidi',
+            job.acceptedProviderId != null ? 'Kontrol edin' : '—',
+          ),
           const SizedBox(height: 12),
           _offerCard(accepted),
         ]);
@@ -343,7 +408,10 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
     );
   }
 
-  Widget _workflowTab(JobCard job, AsyncValue<List<Map<String, dynamic>>> offersAsync) {
+  Widget _workflowTab(
+    JobCard job,
+    AsyncValue<List<Map<String, dynamic>>> offersAsync,
+  ) {
     final offers = offersAsync.valueOrNull ?? [];
     final events = buildJobTimeline(job: job, offers: offers);
     if (events.isEmpty) {
@@ -359,7 +427,10 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
           leading: Icon(e.icon, color: e.color, size: 20),
           tileColor: AppTheme.surfaceOlive,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          title: Text(e.title, style: const TextStyle(color: AppTheme.textCream)),
+          title: Text(
+            e.title,
+            style: const TextStyle(color: AppTheme.textCream),
+          ),
           subtitle: Text(
             [
               if (e.timestamp != null) formatDateTime(e.timestamp),
@@ -390,7 +461,10 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
       const SizedBox(height: 12),
       const Text(
         'Müşteri iş açılış medyası',
-        style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w700),
+        style: TextStyle(
+          color: AppTheme.accentMustard,
+          fontWeight: FontWeight.w700,
+        ),
       ),
       if (creationMedia.isEmpty)
         const Padding(
@@ -400,7 +474,13 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
       else
         for (final item in creationMedia) _creationMediaTile(item),
       for (final entry in sections.entries) ...[
-        Text(entry.key, style: const TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w700)),
+        Text(
+          entry.key,
+          style: const TextStyle(
+            color: AppTheme.accentMustard,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         if (entry.value.isEmpty)
           const Padding(
             padding: EdgeInsets.only(bottom: 8),
@@ -430,8 +510,10 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
                 width: 64,
                 height: 64,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) =>
-                    const Icon(Icons.broken_image, color: AppTheme.secondaryGrey),
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.broken_image,
+                  color: AppTheme.secondaryGrey,
+                ),
               ),
             )
           else
@@ -457,10 +539,14 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
           .snapshots(),
       builder: (context, snap) {
         if (snap.hasError) {
-          return CrmEmptyState(message: 'Sözleşmeler yüklenemedi: ${snap.error}');
+          return CrmEmptyState(
+            message: 'Sözleşmeler yüklenemedi: ${snap.error}',
+          );
         }
         if (!snap.hasData) {
-          return const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
+          return const Center(
+            child: CircularProgressIndicator(color: AppTheme.accentMustard),
+          );
         }
         final docs = snap.data!.docs;
         if (docs.isEmpty) {
@@ -475,22 +561,35 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
           itemBuilder: (context, i) {
             final d = docs[i].data();
             final title = d['title']?.toString() ?? 'Belge';
-            final status = LegalDocumentStatus.labelTr(d['documentStatus']?.toString());
+            final status = LegalDocumentStatus.labelTr(
+              d['documentStatus']?.toString(),
+            );
             final hash = d['documentHash']?.toString() ?? '';
-            final short = hash.length >= 12 ? hash.substring(0, 12).toUpperCase() : hash;
+            final short = hash.length >= 12
+                ? hash.substring(0, 12).toUpperCase()
+                : hash;
             return Card(
               color: AppTheme.surfaceOlive,
               margin: const EdgeInsets.only(bottom: 10),
               child: ListTile(
                 title: Text(
                   title,
-                  style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    color: AppTheme.textCream,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 subtitle: Text(
                   [status, if (short.isNotEmpty) 'Hash: $short'].join(' · '),
-                  style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7), fontSize: 12),
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.7),
+                    fontSize: 12,
+                  ),
                 ),
-                trailing: const Icon(Icons.visibility_outlined, color: AppTheme.accentMustard),
+                trailing: const Icon(
+                  Icons.visibility_outlined,
+                  color: AppTheme.accentMustard,
+                ),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => LegalInstanceDetailScreen(
@@ -521,7 +620,10 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
                 width: 64,
                 height: 64,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: AppTheme.secondaryGrey),
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.broken_image,
+                  color: AppTheme.secondaryGrey,
+                ),
               ),
             )
           else
@@ -531,16 +633,32 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(media.type, style: const TextStyle(color: AppTheme.textCream, fontSize: 12)),
+                Text(
+                  media.type,
+                  style: const TextStyle(
+                    color: AppTheme.textCream,
+                    fontSize: 12,
+                  ),
+                ),
                 Text(
                   'Yakalama: ${formatDateTime(media.capturedAt)} • Yükleme: ${formatDateTime(media.uploadedAt)}',
-                  style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 10),
+                  style: const TextStyle(
+                    color: AppTheme.secondaryGrey,
+                    fontSize: 10,
+                  ),
                 ),
                 Text(
                   'Yükleyen: ${media.uploadedBy ?? "—"} • Aşama: ${media.step}',
-                  style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 10),
+                  style: const TextStyle(
+                    color: AppTheme.secondaryGrey,
+                    fontSize: 10,
+                  ),
                 ),
-                if (media.isMockMedia) const CrmStatusChip(label: 'Mock medya', color: Colors.orange),
+                if (media.isMockMedia)
+                  const CrmStatusChip(
+                    label: 'Mock medya',
+                    color: Colors.orange,
+                  ),
               ],
             ),
           ),
@@ -549,10 +667,16 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
     );
   }
 
-  Widget _paymentTab(JobCard job, AsyncValue<List<Map<String, dynamic>>> offersAsync) {
+  Widget _paymentTab(
+    JobCard job,
+    AsyncValue<List<Map<String, dynamic>>> offersAsync,
+  ) {
     return offersAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
-      error: (_, __) => const CrmEmptyState(message: 'Ödeme bilgisi yüklenemedi.'),
+      loading: () => const Center(
+        child: CircularProgressIndicator(color: AppTheme.accentMustard),
+      ),
+      error: (_, __) =>
+          const CrmEmptyState(message: 'Ödeme bilgisi yüklenemedi.'),
       data: (offers) {
         Map<String, dynamic>? accepted;
         for (final o in offers) {
@@ -562,11 +686,14 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
           }
         }
         accepted ??= offers.isNotEmpty ? offers.first : null;
-        final snap = accepted != null ? OfferPricingSnapshot.fromOfferMap(accepted) : null;
+        final snap = accepted != null
+            ? OfferPricingSnapshot.fromOfferMap(accepted)
+            : null;
         final mock = isTestJob(job);
 
         return _scroll([
-          if (mock) const CrmStatusChip(label: 'Test Ödemesi', color: Colors.orange),
+          if (mock)
+            const CrmStatusChip(label: 'Test Ödemesi', color: Colors.orange),
           _row('Ödeme durumu', _paymentStatusLabel(job.paymentStatus)),
           _row('Ödeme sağlayıcı', job.paymentProvider ?? '—'),
           _row('Mock ödeme', job.isMockPayment == true ? 'Evet' : 'Hayır'),
@@ -574,12 +701,18 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
           _row('Hakediş', payoutStatusLabel(job.payoutStatus)),
           const SizedBox(height: 12),
           if (snap == null || snap.providerAmount <= 0)
-            const CrmStatusChip(label: 'Eksik finans verisi', color: Colors.orange)
+            const CrmStatusChip(
+              label: 'Eksik finans verisi',
+              color: Colors.orange,
+            )
           else ...[
             _row('Usta tutarı (X)', formatMoneyTry(snap.providerAmount)),
             _row('Cleanza net komisyon', formatMoneyTry(snap.platformFeeNet)),
             _row('Komisyon KDV', formatMoneyTry(snap.platformFeeVat)),
-            _row('İyzico öncesi alt toplam', formatMoneyTry(snap.subtotalBeforeIyzico)),
+            _row(
+              'İyzico öncesi alt toplam',
+              formatMoneyTry(snap.subtotalBeforeIyzico),
+            ),
             _row('İyzico kesintisi', formatMoneyTry(snap.iyzicoFeeGross)),
             _row('Müşteri toplam', formatMoneyTry(snap.customerTotal)),
             _row('Usta hakedişi', formatMoneyTry(snap.providerPayoutAmount)),
@@ -596,13 +729,18 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
     AsyncValue<List<Map<String, dynamic>>> taskLogsAsync,
   ) {
     if (auditAsync.isLoading || taskLogsAsync.isLoading) {
-      return const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
+      return const Center(
+        child: CircularProgressIndicator(color: AppTheme.accentMustard),
+      );
     }
 
     final lines = <Widget>[
       _logLine('İş oluşturuldu', formatDateTime(job.createdAt)),
       _logLine('Son güncelleme', formatDateTime(job.updatedAt)),
-      _logLine('Durum', JobStatusMapper.turkishLabel(job.firestoreStatus, job: job)),
+      _logLine(
+        'Durum',
+        JobStatusMapper.turkishLabel(job.firestoreStatus, job: job),
+      ),
     ];
 
     final offers = offersAsync.valueOrNull ?? [];
@@ -624,7 +762,8 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
       );
     }
 
-    for (final log in taskLogsAsync.valueOrNull ?? const <Map<String, dynamic>>[]) {
+    for (final log
+        in taskLogsAsync.valueOrNull ?? const <Map<String, dynamic>>[]) {
       lines.add(
         _logLine(
           log['action']?.toString() ?? 'İş akışı',
@@ -647,8 +786,14 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
         text: TextSpan(
           style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
           children: [
-            TextSpan(text: '$title: ', style: const TextStyle(fontWeight: FontWeight.w600)),
-            TextSpan(text: detail, style: const TextStyle(color: AppTheme.secondaryGrey)),
+            TextSpan(
+              text: '$title: ',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            TextSpan(
+              text: detail,
+              style: const TextStyle(color: AppTheme.secondaryGrey),
+            ),
           ],
         ),
       ),
@@ -664,9 +809,15 @@ class _CrmJobDetailBodyState extends ConsumerState<_CrmJobDetailBody>
       padding: const EdgeInsets.only(bottom: 8),
       child: RichText(
         text: TextSpan(
-          style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.9), fontSize: 13),
+          style: TextStyle(
+            color: AppTheme.textCream.withValues(alpha: 0.9),
+            fontSize: 13,
+          ),
           children: [
-            TextSpan(text: '$label: ', style: const TextStyle(fontWeight: FontWeight.w600)),
+            TextSpan(
+              text: '$label: ',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
             TextSpan(text: value),
           ],
         ),

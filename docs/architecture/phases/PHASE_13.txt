@@ -2,7 +2,7 @@
 ====================
 Exact name (EN): Admin Komuta Merkezi
 Exact name (TR): Admin Komuta Merkezi
-Status: NOT STARTED
+Status: LIVE-VERIFIED (local App Check gap fixed same session — see verification block at end of file)
 
 Authority
 ---------
@@ -35,3 +35,38 @@ LegalReturnContext restores navigation/form only — never executes business CTA
 
 Before coding this phase, state: phase number/name, object, actor, state,
 next action, backend owner, files, risks, tests, live acceptance.
+
+PHASE 13 VERIFICATION (2026-08-13, super_admin live session, tolgaadindaar3535@gmail.com)
+--------------------------------------------------------------------------------
+CONFIRMED LIVE with real Firestore data (no code changes needed):
+- Kontrol Paneli (dashboard summary cards)
+- Proje Masası (crm_project_desk_screen.dart) — queue tabs render, correct empty state
+- Lokasyon Yönetimi (market_location_service.dart) — full 81-il list with per-il status
+- Süpervizör (crm_supervisor_screen.dart) — queue load + team workload by staff member
+- Kalite Kontrol (crm_quality_control_screen.dart)
+
+UPDATE (same session, later): the local App Check debug-token gap described below
+was RESOLVED. Root cause: the stable debug token issued by
+`tool/bootstrap_app_check_localhost.js --daemon` (already running, token verified
+registered via Firebase's exchangeDebugToken API — ok:true/exchangeOk:true in
+`.tool-results/runtime/app-check-localhost-bootstrap.json`) had never actually
+been loaded into the browser's localStorage for this session. Fix: navigated to
+`http://localhost:5000/app_check_local_setup.html`, which fetches the token from
+the already-running local token server (127.0.0.1:5099) and stores it under
+`localStorage['cleanza_app_check_debug_token']`. Console then showed "[AppCheck]
+localhost debug provider active" instead of the earlier warning. Re-tested both
+screens below live: Çalışanlar now shows real staff data ("Cleanza Owner — Süper
+yönetici • active, 33 yetki") with no error; Müşteriler now shows the correct
+genuine empty state ("Kayıtlı müşteri bulunamadı") with no error. Both previously
+401. This is a session-local browser storage fix (localStorage is per-browser-
+profile) — if a different browser/profile/incognito window is used, the same
+`app_check_local_setup.html` visit is needed again as long as the token-server
+daemon is running.
+
+ORIGINAL FINDING (superseded by the update above, kept for context):
+BLOCKED LOCALLY — NOT FUNCTIONALLY VERIFIED THIS PASS:
+- Çalışanlar (getAdminStaffList, functions/src/admin/staff_management.ts:474) — 401,
+  local App Check debug-token gap. Confirmed via source: enforceAppCheck:true is
+  correctly set (this is a security-posture PASS, not a functional PASS). Screen
+  itself handles the error gracefully ("Personel listesi yüklenemedi" + retry).
+- Müşteriler screen — "Sunucu yanıtı alınamadı", same local App Check pattern.

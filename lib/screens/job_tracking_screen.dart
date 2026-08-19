@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -64,7 +66,9 @@ class _JobTrackingScreenState extends ConsumerState<JobTrackingScreen> {
           markerId: const MarkerId('customer'),
           position: customerLatLng,
           infoWindow: const InfoWindow(title: 'Müşteri'),
-          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+          icon: BitmapDescriptor.defaultMarkerWithHue(
+            BitmapDescriptor.hueAzure,
+          ),
         ),
       );
     }
@@ -74,7 +78,9 @@ class _JobTrackingScreenState extends ConsumerState<JobTrackingScreen> {
           markerId: const MarkerId('provider'),
           position: providerLatLng,
           infoWindow: const InfoWindow(title: 'Usta'),
-          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
+          icon: BitmapDescriptor.defaultMarkerWithHue(
+            BitmapDescriptor.hueOrange,
+          ),
         ),
       );
     }
@@ -92,11 +98,9 @@ class _JobTrackingScreenState extends ConsumerState<JobTrackingScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text("Usta Takibi", style: TextStyle(color: Colors.black)),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Usta Takibi',
       ),
       body: jobAsync.when(
         data: (job) {
@@ -115,7 +119,8 @@ class _JobTrackingScreenState extends ConsumerState<JobTrackingScreen> {
                 providerLatLng: providerLatLng,
               );
 
-              final initialTarget = providerLatLng ?? customerLatLng ?? _fallbackCenter();
+              final initialTarget =
+                  providerLatLng ?? customerLatLng ?? _fallbackCenter();
 
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (!mounted) return;
@@ -129,7 +134,10 @@ class _JobTrackingScreenState extends ConsumerState<JobTrackingScreen> {
               return Stack(
                 children: [
                   GoogleMap(
-                    initialCameraPosition: CameraPosition(target: initialTarget, zoom: 14),
+                    initialCameraPosition: CameraPosition(
+                      target: initialTarget,
+                      zoom: 14,
+                    ),
                     markers: markers,
                     onMapCreated: (controller) => _mapController = controller,
                     myLocationEnabled: false,
@@ -144,7 +152,9 @@ class _JobTrackingScreenState extends ConsumerState<JobTrackingScreen> {
                       padding: EdgeInsets.all(24.w),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(30),
+                        ),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withOpacity(0.1),
@@ -165,13 +175,16 @@ class _JobTrackingScreenState extends ConsumerState<JobTrackingScreen> {
                                 children: [
                                   Text(
                                     "Konum Durumu",
-                                    style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                                    style: TextStyle(
+                                      color: Colors.grey[500],
+                                      fontSize: 12,
+                                    ),
                                   ),
                                   Text(
                                     providerLatLng != null
                                         ? (updatedAt != null
-                                            ? "Son güncelleme: ${_timeAgo(updatedAt)}"
-                                            : "Canlı takip aktif")
+                                              ? "Son güncelleme: ${_timeAgo(updatedAt)}"
+                                              : "Canlı takip aktif")
                                         : "Usta konumu bekleniyor",
                                     style: const TextStyle(
                                       fontSize: 16,
@@ -187,7 +200,10 @@ class _JobTrackingScreenState extends ConsumerState<JobTrackingScreen> {
                                   color: kNavyBlue.withOpacity(0.1),
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(Icons.phone, color: kNavyBlue),
+                                child: const Icon(
+                                  Icons.phone,
+                                  color: kNavyBlue,
+                                ),
                               ),
                             ],
                           ),
@@ -207,11 +223,19 @@ class _JobTrackingScreenState extends ConsumerState<JobTrackingScreen> {
                                 children: [
                                   const Text(
                                     "Usta",
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                    ),
                                   ),
                                   Text(
-                                    providerLatLng != null ? "Konum paylaşıyor" : "Konum bekleniyor...",
-                                    style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                                    providerLatLng != null
+                                        ? "Konum paylaşıyor"
+                                        : "Konum bekleniyor...",
+                                    style: TextStyle(
+                                      color: Colors.grey[500],
+                                      fontSize: 12,
+                                    ),
                                   ),
                                 ],
                               ),

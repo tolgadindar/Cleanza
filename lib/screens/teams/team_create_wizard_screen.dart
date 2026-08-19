@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/legal/legal_acceptance_matrix.dart';
+import '../../core/legal/legal_prerequisite_gate.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/teams/team_constants.dart';
 import '../../services/team_service.dart';
@@ -66,6 +68,35 @@ class _TeamCreateWizardScreenState
       if (_teamId == null) {
         setState(() => _busy = true);
         try {
+          // createTeam enforces team_owner_framework_agreement server-side
+          // and throws LEGAL_ACCEPTANCE_REQUIRED with no recovery UI of its
+          // own. The workspace-level gate that would normally catch this
+          // (team_workspace_screen.dart's _scheduleTeamLegalGate) only runs
+          // once the user already owns a team, so the very first team a
+          // leader creates has to satisfy it here instead.
+          final legalOutcome = await LegalPrerequisiteGate.satisfy(
+            context,
+            ref,
+            actionKey: LegalProtectedAction.teamLeaderActivate,
+            personaRole: 'team_owner',
+            workspace: 'team_owner',
+            // team_owner_framework_agreement's only non-auto-filled
+            // placeholder (user.fullName/contractDate are supplied by
+            // LegalActionGate itself) — the team doesn't exist yet at this
+            // step, so the just-entered name is what the leader is signing
+            // the framework agreement as.
+            placeholderData: {'team.legalPartyName': _nameCtrl.text.trim()},
+          );
+          if (!mounted) return;
+          if (legalOutcome == LegalGateOutcome.justAccepted) {
+            LegalPrerequisiteGate.showAcceptedSnackBar(context);
+            setState(() => _busy = false);
+            return;
+          }
+          if (legalOutcome != LegalGateOutcome.alreadySatisfied) {
+            setState(() => _busy = false);
+            return;
+          }
           final res = await ref
               .read(teamServiceProvider)
               .createTeam(

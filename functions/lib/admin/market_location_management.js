@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.getIzmirPilotStatus = exports.getMarketEligibility = exports.setCategoryAvailabilityOverride = exports.updateMarketLocationSettings = exports.getAdminMarketLocationDetail = exports.getAdminMarketLocations = void 0;
 exports.assertMarketLocationAllowed = assertMarketLocationAllowed;
 exports.buildIzmirPilotStatus = buildIzmirPilotStatus;
+exports.countEnabledIzmirConsumerDistricts = countEnabledIzmirConsumerDistricts;
 exports.getAdminMarketLocationsHandler = getAdminMarketLocationsHandler;
 exports.getAdminMarketLocationDetailHandler = getAdminMarketLocationDetailHandler;
 exports.updateMarketLocationSettingsHandler = updateMarketLocationSettingsHandler;
@@ -183,6 +184,25 @@ async function buildIzmirPilotStatus(params) {
         pilotReviewMessage: (0, market_location_policy_1.pilotReviewRequired)(cleanCount) ? market_location_policy_1.IZMIR_PILOT_REVIEW_MESSAGE : null,
         automaticExpansionBlocked: true,
     };
+}
+/**
+ * Read-only Phase 18 readiness metric. Counts districts whose effective
+ * configuration really allows consumer onboarding; it does not mutate or
+ * activate a market.
+ */
+async function countEnabledIzmirConsumerDistricts(params) {
+    let enabled = 0;
+    for (const district of IZMIR_DISTRICTS) {
+        const ctx = await resolveMarketContext({
+            city: 'İzmir',
+            district,
+            environment: params.environment,
+            testRunId: params.testRunId,
+        });
+        if (ctx.effective.consumerOnboarding)
+            enabled += 1;
+    }
+    return enabled;
 }
 async function summarizeCity(city, environment, testRunId) {
     const cityLabel = (0, market_location_policy_1.normalizeCityLabel)(city);

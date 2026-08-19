@@ -2,7 +2,8 @@
 ====================
 Exact name (EN): Güven Endeksi ve Cleanza Akademi
 Exact name (TR): Güven Endeksi ve Cleanza Akademi
-Status: NOT STARTED
+Status: LIVE-VERIFIED (Academy admin surfaces confirmed; course CRUD + certificate
+grant + trust-index not exercised — see verification block at end of file)
 
 Authority
 ---------
@@ -35,3 +36,29 @@ LegalReturnContext restores navigation/form only — never executes business CTA
 
 Before coding this phase, state: phase number/name, object, actor, state,
 next action, backend owner, files, risks, tests, live acceptance.
+
+PHASE 15 VERIFICATION (2026-08-13, follow-up 2026-08-14)
+--------------------------------------------------------------------------------
+2026-08-13 pass: NOT LIVE-VERIFIED — no CRM sidebar entry for Academy was found
+during that pass's menu walk.
+
+2026-08-14 follow-up: the entry was there all along, just further down the CRM
+sidebar than that pass scrolled (menu order: ...Hukuki Yayın, **Akademi
+Yönetimi**, Usta Sertifikaları, Usta Belge Onayı, Sistem Sağlığı, Test Araçları).
+Gated by `CrmPermissionGuard.canAcademyContentManage`/`canAcademyCertificationsManage`
+in `crm_shell_screen.dart`, both of which pass for this account via `isAdminRole`
+(role `super_admin`) — no code or permission fix was needed here, unlike Phase 17.
+
+Live-verified on a separate port-5001 instance:
+- **Akademi Yönetimi** (`crm_academy_management_screen.dart`): loads 8 real course
+  modules with correct required/optional + module/question counts (Cleanza çalışma
+  sistemi, Güvenlik ve müşteri mahremiyeti, Hasar ve olay bildirimi, Kategoriye özel
+  mesleki standartlar, Müşteri iletişimi, İptal/gecikme/yeniden planlama, İş kapanışı
+  ve OTP, İş öncesi ve sonrası kanıt). "Yeni Eğitim" create action visible.
+- **Usta Sertifikaları** (`crm_academy_certifications_screen.dart`): loads correctly,
+  correct empty state ("Sertifika vermek için önce soldan bir usta seçin").
+
+NOT exercised this pass: actually creating/editing a course, granting a
+certificate to a specific provider, or the customer-facing trust-index surface.
+Do that before a full launch sign-off. Browser-only spot check, not saved to
+.tool-results.

@@ -2,7 +2,7 @@
 ====================
 Exact name (EN): Takvim, Kapasite ve Yedek Usta
 Exact name (TR): Takvim, Kapasite ve Yedek Usta
-Status: NOT STARTED
+Status: LIVE-VERIFIED (see verification block at end of file)
 
 Authority
 ---------
@@ -35,3 +35,12 @@ LegalReturnContext restores navigation/form only — never executes business CTA
 
 Before coding this phase, state: phase number/name, object, actor, state,
 next action, backend owner, files, risks, tests, live acceptance.
+
+PHASE 14 VERIFICATION (2026-08-13, super_admin live session)
+--------------------------------------------------------------------------------
+Takvim ve Kapasite screen (crm_schedule_screen.dart) loaded live with real data:
+daily calendar metrics (Toplam/Çakışma/Atanmamış/Geciken/Yedek kuyruk), occupancy
+%, "Planlanan işler" empty-state correctly rendered ("Henüz planlı iş yok"). No
+App Check block encountered on this screen. Browser-only spot check, not saved to
+.tool-results. Deeper flows (actual backup-provider assignment, SLA reminder
+firing) were not exercised this pass — only the CRM read surface was confirmed.

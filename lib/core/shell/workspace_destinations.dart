@@ -349,8 +349,10 @@ class WorkspaceDestinationCatalog {
 
 /// Breakpoints for adaptive primary navigation.
 class ShellBreakpoints {
-  static const double compactMax = 600;
-  static const double mediumMax = 1024;
+  /// Keep the five primary actions thumb-reachable on phones, tablets and
+  /// compact browser windows. A rail is reserved for genuinely wide layouts.
+  static const double compactMax = 1200;
+  static const double mediumMax = 1440;
 
   static ShellNavMode modeForWidth(double width) {
     if (width < compactMax) return ShellNavMode.bottomBar;

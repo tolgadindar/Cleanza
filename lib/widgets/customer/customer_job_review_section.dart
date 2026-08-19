@@ -104,8 +104,9 @@ class CustomerJobReviewSection extends ConsumerWidget {
           .read(firestoreServiceProvider)
           .createReview(
             jobId: jobId,
-            rating: result.rating,
+            rating: result.overallRating,
             comment: result.comment,
+            dimensionRatings: result.dimensionRatings,
           );
       ref.invalidate(jobReviewsProvider(jobId));
       if (context.mounted) {
@@ -128,10 +129,22 @@ class CustomerJobReviewSection extends ConsumerWidget {
 }
 
 class _ReviewSubmission {
-  const _ReviewSubmission({required this.rating, required this.comment});
-  final int rating;
+  const _ReviewSubmission({
+    required this.overallRating,
+    required this.dimensionRatings,
+    required this.comment,
+  });
+  final int overallRating;
+  final Map<String, int> dimensionRatings;
   final String comment;
 }
+
+const _reviewDimensions = <String, String>{
+  'quality': 'İş Kalitesi',
+  'punctuality': 'Zamanlama',
+  'communication': 'İletişim',
+  'tidiness': 'Temizlik/Düzen',
+};
 
 class _ReviewSheetContent extends StatefulWidget {
   const _ReviewSheetContent();
@@ -141,13 +154,48 @@ class _ReviewSheetContent extends StatefulWidget {
 }
 
 class _ReviewSheetContentState extends State<_ReviewSheetContent> {
-  int _rating = 0;
+  final Map<String, int> _ratings = {
+    for (final key in _reviewDimensions.keys) key: 0,
+  };
   final _commentController = TextEditingController();
+
+  bool get _allRated => _ratings.values.every((v) => v > 0);
 
   @override
   void dispose() {
     _commentController.dispose();
     super.dispose();
+  }
+
+  Widget _dimensionRow(String key, String label) {
+    final value = _ratings[key]!;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              label,
+              style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+            ),
+          ),
+          ...List.generate(5, (i) {
+            final starIndex = i + 1;
+            return IconButton(
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              onPressed: () => setState(() => _ratings[key] = starIndex),
+              icon: Icon(
+                starIndex <= value ? Icons.star : Icons.star_border,
+                color: Colors.amber,
+                size: 22,
+              ),
+            );
+          }),
+        ],
+      ),
+    );
   }
 
   @override
@@ -172,21 +220,9 @@ class _ReviewSheetContentState extends State<_ReviewSheetContent> {
             ),
           ),
           const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(5, (i) {
-              final starIndex = i + 1;
-              return IconButton(
-                onPressed: () => setState(() => _rating = starIndex),
-                icon: Icon(
-                  starIndex <= _rating ? Icons.star : Icons.star_border,
-                  color: Colors.amber,
-                  size: 32,
-                ),
-              );
-            }),
-          ),
-          const SizedBox(height: 12),
+          for (final entry in _reviewDimensions.entries)
+            _dimensionRow(entry.key, entry.value),
+          const SizedBox(height: 8),
           TextField(
             controller: _commentController,
             maxLines: 4,
@@ -208,12 +244,16 @@ class _ReviewSheetContentState extends State<_ReviewSheetContent> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: _rating == 0
+              onPressed: !_allRated
                   ? null
                   : () => Navigator.pop(
                       context,
                       _ReviewSubmission(
-                        rating: _rating,
+                        overallRating:
+                            (_ratings.values.reduce((a, b) => a + b) /
+                                    _ratings.length)
+                                .round(),
+                        dimensionRatings: Map.of(_ratings),
                         comment: _commentController.text.trim(),
                       ),
                     ),

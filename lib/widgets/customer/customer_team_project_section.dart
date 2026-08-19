@@ -45,11 +45,14 @@ class CustomerTeamProjectSection extends ConsumerStatefulWidget {
 class _CustomerTeamProjectSectionState
     extends ConsumerState<CustomerTeamProjectSection> {
   final _otpCtrl = TextEditingController();
+  final _reviewCtrl = TextEditingController();
+  int _ratingStars = 0;
   bool _busy = false;
 
   @override
   void dispose() {
     _otpCtrl.dispose();
+    _reviewCtrl.dispose();
     super.dispose();
   }
 
@@ -357,25 +360,47 @@ class _CustomerTeamProjectSectionState
                       ),
                     ),
                     const SizedBox(height: 8),
-                    FilledButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _run(() async {
-                              await ref
-                                  .read(teamServiceProvider)
-                                  .submitTeamProjectRating(
-                                    teamProjectId: project.teamProjectId,
-                                    overall: 5,
-                                    writtenReview: 'Süper Test değerlendirmesi',
-                                  );
-                              if (!mounted) return;
-                              ScaffoldMessenger.of(this.context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Değerlendirme kaydedildi.'),
-                                ),
-                              );
-                            }),
-                      child: const Text('Ekibi Değerlendir (5)'),
+                    StreamBuilder<bool>(
+                      stream: ref
+                          .read(teamServiceProvider)
+                          .watchTeamProjectRatingSubmitted(
+                            project.teamProjectId,
+                            customerId,
+                          ),
+                      builder: (context, ratedSnap) {
+                        if (ratedSnap.data == true) {
+                          return const Text(
+                            'Değerlendirmeniz için teşekkürler.',
+                            style: TextStyle(color: AppTheme.textCream),
+                          );
+                        }
+                        return TeamRatingForm(
+                          busy: _busy,
+                          ratingStars: _ratingStars,
+                          reviewCtrl: _reviewCtrl,
+                          onRatingChanged: (stars) =>
+                              setState(() => _ratingStars = stars),
+                          onSubmit: () => _run(() async {
+                            await ref
+                                .read(teamServiceProvider)
+                                .submitTeamProjectRating(
+                                  teamProjectId: project.teamProjectId,
+                                  overall: _ratingStars.toDouble(),
+                                  writtenReview: _reviewCtrl.text.trim().isEmpty
+                                      ? null
+                                      : _reviewCtrl.text.trim(),
+                                );
+                            _reviewCtrl.clear();
+                            if (!mounted) return;
+                            setState(() => _ratingStars = 0);
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Değerlendirme kaydedildi.'),
+                              ),
+                            );
+                          }),
+                        );
+                      },
                     ),
                   ],
                   if (project.status != TeamProjectStatus.completed &&
@@ -530,15 +555,34 @@ class _MilestoneApprovalBlock extends ConsumerWidget {
               'Onay bekleyen: ${m.title}',
               style: const TextStyle(color: AppTheme.textCream),
             ),
+            const SizedBox(height: 4),
+            Text(
+              project.isTestData
+                  ? 'Test projesi — sabit kod: 123456'
+                  : 'Telefonunuza gönderilen 6 haneli onay kodunu girin.',
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.75),
+                fontSize: 12,
+              ),
+            ),
             const SizedBox(height: 8),
             TextField(
               controller: otpCtrl,
               keyboardType: TextInputType.number,
               style: const TextStyle(color: AppTheme.textCream),
-              decoration: const InputDecoration(
-                labelText: 'OTP (test: 123456)',
-              ),
+              decoration: const InputDecoration(labelText: 'Onay kodu'),
             ),
+            if (!project.isTestData) ...[
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _ResendMilestoneOtpButton(
+                  teamProjectId: project.teamProjectId,
+                  milestoneId: m.milestoneId,
+                  busy: busy,
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             FilledButton(
               onPressed: busy ? null : () => onApprove(m.milestoneId),
@@ -551,6 +595,134 @@ class _MilestoneApprovalBlock extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _ResendMilestoneOtpButton extends ConsumerStatefulWidget {
+  const _ResendMilestoneOtpButton({
+    required this.teamProjectId,
+    required this.milestoneId,
+    required this.busy,
+  });
+
+  final String teamProjectId;
+  final String milestoneId;
+  final bool busy;
+
+  @override
+  ConsumerState<_ResendMilestoneOtpButton> createState() =>
+      _ResendMilestoneOtpButtonState();
+}
+
+class _ResendMilestoneOtpButtonState
+    extends ConsumerState<_ResendMilestoneOtpButton> {
+  bool _resending = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: (widget.busy || _resending)
+          ? null
+          : () async {
+              setState(() => _resending = true);
+              try {
+                await ref
+                    .read(teamServiceProvider)
+                    .resendTeamMilestoneOtp(
+                      teamProjectId: widget.teamProjectId,
+                      milestoneId: widget.milestoneId,
+                    );
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Kod tekrar gönderildi.')),
+                );
+              } catch (e) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text('Kod gönderilemedi: $e')));
+              } finally {
+                if (mounted) setState(() => _resending = false);
+              }
+            },
+      child: Text(_resending ? 'Gönderiliyor…' : 'Kodu Tekrar Gönder'),
+    );
+  }
+}
+
+/// Interactive 1-5 star + free-text review, mirroring the single-provider
+/// job review pattern (customer_job_review_section.dart) so team and
+/// non-team ratings feel like the same product surface.
+@visibleForTesting
+class TeamRatingForm extends StatelessWidget {
+  const TeamRatingForm({
+    super.key,
+    required this.busy,
+    required this.ratingStars,
+    required this.reviewCtrl,
+    required this.onRatingChanged,
+    required this.onSubmit,
+  });
+
+  final bool busy;
+  final int ratingStars;
+  final TextEditingController reviewCtrl;
+  final ValueChanged<int> onRatingChanged;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Ekibi değerlendirin',
+          style: TextStyle(color: AppTheme.textCream),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(5, (i) {
+            final starIndex = i + 1;
+            return IconButton(
+              onPressed: busy ? null : () => onRatingChanged(starIndex),
+              icon: Icon(
+                starIndex <= ratingStars ? Icons.star : Icons.star_border,
+                color: AppTheme.accentMustard,
+                size: 32,
+              ),
+            );
+          }),
+        ),
+        TextField(
+          controller: reviewCtrl,
+          maxLines: 3,
+          enabled: !busy,
+          style: const TextStyle(color: AppTheme.textCream),
+          decoration: InputDecoration(
+            hintText: 'Deneyiminizi kısaca anlatın (opsiyonel)',
+            hintStyle: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.5),
+            ),
+            filled: true,
+            fillColor: AppTheme.backgroundOlive,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide.none,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        FilledButton(
+          onPressed: (busy || ratingStars == 0) ? null : onSubmit,
+          style: FilledButton.styleFrom(
+            backgroundColor: AppTheme.accentMustard,
+            foregroundColor: Colors.black,
+          ),
+          child: const Text('Değerlendirmeyi Gönder'),
+        ),
+      ],
     );
   }
 }

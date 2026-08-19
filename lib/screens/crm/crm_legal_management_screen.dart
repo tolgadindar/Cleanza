@@ -1,5 +1,7 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 import '../../config/legal_company_config.dart';
 import '../../core/legal/release/legal_release_readiness.dart';
@@ -78,9 +80,9 @@ class _CrmLegalManagementScreenState extends State<CrmLegalManagementScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Hukuki Yayın Yönetimi'),
-        backgroundColor: AppTheme.backgroundOlive,
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.admin,
+        title: 'Hukuki Yayın Yönetimi',
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

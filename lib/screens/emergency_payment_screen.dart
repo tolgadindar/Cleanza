@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -62,20 +64,9 @@ class _EmergencyPaymentScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        backgroundColor: AppTheme.backgroundOlive,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: AppTheme.textCream),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          'Güvenli Ödeme',
-          style: TextStyle(
-            color: AppTheme.textCream,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Güvenli Ödeme',
       ),
       body: Column(
         children: [

@@ -351,6 +351,17 @@ class TeamService {
     });
   }
 
+  /// Requests a fresh SMS OTP for a milestone approval (real projects only).
+  Future<Map<String, dynamic>> resendTeamMilestoneOtp({
+    required String teamProjectId,
+    required String milestoneId,
+  }) {
+    return _call('resendTeamMilestoneOtp', {
+      'teamProjectId': teamProjectId,
+      'milestoneId': milestoneId,
+    });
+  }
+
   Future<Map<String, dynamic>> createTeamProjectIssue({
     required String teamProjectId,
     required String description,
@@ -532,6 +543,24 @@ class TeamService {
     return docs.any(
       (d) => (d.data()['evidenceStage']?.toString() ?? '') == stage,
     );
+  }
+
+  /// Whether the given customer already rated this team project — the
+  /// rating doc id is deterministic (`{teamProjectId}_{customerId}`), so a
+  /// single-doc get avoids the server's `already-exists` round trip just to
+  /// find out the form should be hidden.
+  Stream<bool> watchTeamProjectRatingSubmitted(
+    String teamProjectId,
+    String customerId,
+  ) {
+    if (teamProjectId.trim().isEmpty || customerId.trim().isEmpty) {
+      return Stream.value(false);
+    }
+    return _db
+        .collection('teamProjectRatings')
+        .doc('${teamProjectId}_$customerId')
+        .snapshots()
+        .map((snap) => snap.exists);
   }
 
   Stream<List<TeamMilestoneModel>> watchMilestones(String teamProjectId) {

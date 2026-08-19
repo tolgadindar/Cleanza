@@ -23,6 +23,29 @@ function isValidRating(rating) {
     const n = Number(rating);
     return Number.isInteger(n) && n >= 1 && n <= 5;
 }
+const REVIEW_DIMENSIONS = ['quality', 'punctuality', 'communication', 'tidiness'];
+/** Parses the optional per-dimension ratings (İş Kalitesi/Zamanlama/İletişim/
+ * Temizlik). Returns null if the field is entirely absent, so older cached
+ * clients that only send an overall `rating` keep working unchanged. Throws
+ * if the field is present but any dimension is missing/out of range — a
+ * partial submission is rejected rather than silently averaged over fewer
+ * stars than the customer actually saw on screen. */
+function parseDimensionRatings(raw) {
+    if (raw === undefined || raw === null)
+        return null;
+    if (typeof raw !== 'object') {
+        throw new https_1.HttpsError('invalid-argument', 'dimensionRatings geçersiz.');
+    }
+    const source = raw;
+    const parsed = {};
+    for (const dim of REVIEW_DIMENSIONS) {
+        if (!isValidRating(source[dim])) {
+            throw new https_1.HttpsError('invalid-argument', `${dim} puanı 1 ile 5 arasında olmalı.`);
+        }
+        parsed[dim] = Number(source[dim]);
+    }
+    return parsed;
+}
 function resolveReviewedProviderId(job) {
     return String(job.acceptedProviderId ?? job.assignedProviderId ?? job.providerId ?? '').trim();
 }
@@ -44,10 +67,20 @@ exports.submitJobReview = (0, https_1.onCall)({ region: 'us-central1' }, async (
     const jobId = String(request.data?.jobId ?? '').trim();
     if (!jobId)
         throw new https_1.HttpsError('invalid-argument', 'jobId gerekli.');
-    if (!isValidRating(request.data?.rating)) {
-        throw new https_1.HttpsError('invalid-argument', 'Puan 1 ile 5 arasında tam sayı olmalı.');
+    const dimensionRatings = parseDimensionRatings(request.data?.dimensionRatings);
+    let rating;
+    if (dimensionRatings) {
+        // Server computes the overall from the dimensions — never trusts a
+        // client-sent overall alongside dimensions, so the two can't drift.
+        const sum = REVIEW_DIMENSIONS.reduce((acc, dim) => acc + dimensionRatings[dim], 0);
+        rating = Math.round(sum / REVIEW_DIMENSIONS.length);
     }
-    const rating = Number(request.data?.rating);
+    else {
+        if (!isValidRating(request.data?.rating)) {
+            throw new https_1.HttpsError('invalid-argument', 'Puan 1 ile 5 arasında tam sayı olmalı.');
+        }
+        rating = Number(request.data?.rating);
+    }
     const comment = String(request.data?.comment ?? '').trim();
     if (comment.length > 1000) {
         throw new https_1.HttpsError('invalid-argument', 'Yorum en fazla 1000 karakter olabilir.');
@@ -82,6 +115,7 @@ exports.submitJobReview = (0, https_1.onCall)({ region: 'us-central1' }, async (
         providerId,
         customerId: uid,
         rating,
+        dimensionRatings: dimensionRatings ?? null,
         comment,
         createdAt: FieldValue.serverTimestamp(),
         isTestData,

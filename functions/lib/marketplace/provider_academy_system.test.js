@@ -79,6 +79,15 @@ const provider_academy_system_1 = require("./provider_academy_system");
         }
     });
 });
+(0, node_test_1.describe)('academy assessment retry cooldown', () => {
+    const src = (0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '..', '..', 'src', 'marketplace', 'provider_academy_system.ts'), 'utf8');
+    (0, node_test_1.it)('sandbox/test accounts skip the 24h retry cooldown, live accounts still enforce it', () => {
+        // Regression: environment is server-verified via assertEnvironmentIsolation
+        // before this check runs, so gating on it here cannot be spoofed from the
+        // client and cannot weaken the 'live' cooldown enforcement.
+        strict_1.default.match(src, /if \(environment !== 'sandbox' && nextEligible && nextEligible > Date\.now\(\)\)/);
+    });
+});
 (0, node_test_1.describe)('academy course payload validation (parseModulesPayload / parseQuestionsPayload)', () => {
     (0, node_test_1.it)('rejects a module missing content', () => {
         strict_1.default.throws(() => (0, provider_academy_system_1.parseModulesPayload)([{ title: 'Konu', lessonCount: 1 }]));

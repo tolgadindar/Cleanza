@@ -42,6 +42,13 @@ function requestEnvironment(request, ctxEnvironment) {
         return 'sandbox';
     return ctxEnvironment === 'live' ? 'live' : 'sandbox';
 }
+function matchesEnvironment(row, environment, testRunId) {
+    if (environment === 'live')
+        return row.isTestData !== true;
+    if (row.isTestData !== true)
+        return false;
+    return !testRunId || (0, ai_core_1.text)(row.testRunId ?? row.activeSuperTestRunId) === testRunId;
+}
 async function writeAiAudit(entry) {
     const ref = db().collection('ai_audit_events').doc();
     await ref.set({
@@ -541,22 +548,70 @@ async function evaluatePilotReadinessHandler(request) {
 }
 async function evaluatePilotReadinessInternal(environment, testRunId) {
     const providersSnap = await db().collection('providers').limit(100).get();
-    const providers = providersSnap.docs.map((d) => d.data());
-    const activeProviders = providers.filter((p) => (0, ai_core_1.text)(p.status) === 'approved' || p.isActive === true).length;
-    const pilotStatus = await (0, market_location_management_1.buildIzmirPilotStatus)({ environment, testRunId });
+    const providers = providersSnap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter((p) => matchesEnvironment(p, environment, testRunId));
+    const approvedProviders = providers.filter((p) => (0, ai_core_1.text)(p.status) === 'approved' || (0, ai_core_1.text)(p.providerStatus) === 'approved' || p.isActive === true);
+    const activeProviders = approvedProviders.length;
+    const categoryIds = new Set();
+    for (const provider of approvedProviders) {
+        const rawCategories = [
+            provider.primaryCategory,
+            provider.category,
+            ...(Array.isArray(provider.serviceCategories) ? provider.serviceCategories : []),
+            ...(Array.isArray(provider.categories) ? provider.categories : []),
+        ];
+        for (const raw of rawCategories) {
+            const id = (0, ai_core_1.text)(raw).toLocaleLowerCase('tr-TR');
+            if (id)
+                categoryIds.add(id);
+        }
+    }
+    const certificationsSnap = await db().collection('provider_certifications').limit(500).get();
+    const academyProviderIds = new Set(certificationsSnap.docs
+        .map((d) => d.data())
+        .filter((c) => {
+        if (environment === 'live' && c.isTestData === true)
+            return false;
+        if (environment === 'sandbox') {
+            if (c.isTestData !== true)
+                return false;
+            if (testRunId && (0, ai_core_1.text)(c.testRunId) !== testRunId)
+                return false;
+        }
+        return (0, ai_core_1.text)(c.courseId) === 'academy_cleanza_system' && (0, ai_core_1.text)(c.status) === 'active';
+    })
+        .map((c) => (0, ai_core_1.text)(c.providerId))
+        .filter(Boolean));
+    const academyCompliantProviders = approvedProviders.filter((p) => academyProviderIds.has((0, ai_core_1.text)(p.id))).length;
+    const schedulingReady = activeProviders > 0 && approvedProviders.every((p) => {
+        const districts = Array.isArray(p.serviceDistricts) ? p.serviceDistricts : [];
+        const areas = Array.isArray(p.serviceAreas) ? p.serviceAreas : [];
+        return districts.length > 0 || areas.length > 0;
+    });
+    const [pilotStatus, enabledDistricts] = await Promise.all([
+        (0, market_location_management_1.buildIzmirPilotStatus)({ environment, testRunId }),
+        (0, market_location_management_1.countEnabledIzmirConsumerDistricts)({ environment, testRunId }),
+    ]);
+    const criticalOpenIssues = Number(pilotStatus.correctionRequiredJobs ?? 0)
+        + Number(pilotStatus.complaints ?? 0)
+        + Number(pilotStatus.disputes ?? 0)
+        + Number(pilotStatus.paymentFailures ?? 0);
     const evaluation = (0, pilot_core_1.evaluatePilotReadinessChecks)({
-        enabledDistricts: 3,
+        enabledDistricts,
         activeProviders,
-        categoryCoverage: 4,
-        academyCompliantProviders: Math.max(0, activeProviders - 1),
-        schedulingReady: true,
-        paymentSandboxReady: environment === 'sandbox',
-        disputeReady: true,
-        pricingReady: true,
-        aiReady: !(0, ai_core_1.circuitBreakerOpen)(aiFailureCount),
-        moderationReady: true,
+        categoryCoverage: categoryIds.size,
+        academyCompliantProviders,
+        schedulingReady,
+        // These require explicit acceptance evidence. Environment selection or a
+        // closed circuit breaker alone is not proof that the workflow passed.
+        paymentSandboxReady: null,
+        disputeReady: null,
+        pricingReady: null,
+        aiReady: null,
+        moderationReady: null,
         cleanJobsCompleted: Number(pilotStatus.cleanJobsCompleted ?? 0) || 0,
-        criticalOpenIssues: 0,
+        criticalOpenIssues,
     });
     return {
         city: 'İzmir',
@@ -614,22 +669,31 @@ async function getPilotMonitoringOverviewHandler(request) {
     (0, staff_permissions_1.assertStaffPermission)(ctx, 'pilot_monitoring.read');
     const environment = requestEnvironment(request, ctx.environment);
     const testRunId = (0, ai_core_1.text)(request.data?.testRunId) || ctx.testRunId;
-    let jobsQuery = db().collection('jobs').limit(200);
-    if (environment === 'sandbox' && testRunId) {
-        jobsQuery = jobsQuery.where('testRunId', '==', testRunId);
-    }
-    const jobs = await jobsQuery.get();
-    const aiRuns = await db().collection('ai_assistance_runs').limit(100).get();
-    const moderation = await db().collection('ai_moderation_events').limit(100).get();
-    const completed = jobs.docs.filter((d) => (0, ai_core_1.text)(d.data().status) === 'completed').length;
+    const [jobsSnap, offersSnap, paymentsSnap, aiRunsSnap, moderationSnap] = await Promise.all([
+        db().collection('jobs').limit(250).get(),
+        db().collection('offers').limit(500).get(),
+        db().collection('payments').limit(250).get(),
+        db().collection('ai_assistance_runs').limit(100).get(),
+        db().collection('ai_moderation_events').limit(100).get(),
+    ]);
+    const project = (snap) => snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter((row) => matchesEnvironment(row, environment, testRunId));
+    const jobs = project(jobsSnap);
+    const offers = project(offersSnap);
+    const payments = project(paymentsSnap);
+    const aiRuns = project(aiRunsSnap);
+    const moderation = project(moderationSnap);
+    const funnel = (0, pilot_core_1.buildPilotFunnelSummary)({ jobs, offers, payments });
+    const offerRiskJobs = (0, pilot_core_1.buildPilotOfferRiskQueue)({ jobs, offers, limit: 20 });
     return {
         summary: {
-            jobsRequested: jobs.size,
-            jobsCompleted: completed,
-            aiUsage: aiRuns.size,
-            moderationEvents: moderation.size,
+            ...funnel,
+            aiUsage: aiRuns.length,
+            moderationEvents: moderation.length,
             aiFailureRate: aiFailureCount,
         },
+        offerRiskJobs,
         environment,
         testRunId: testRunId ?? null,
     };

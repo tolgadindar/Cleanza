@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { ReactNode } from "react";
 
@@ -6,6 +8,7 @@ type CtaProps = {
   children: ReactNode;
   variant?: "primary" | "secondary" | "ghost";
   external?: boolean;
+  trackingRole?: "customer" | "provider" | "pricing";
 };
 
 const base =
@@ -22,11 +25,30 @@ export default function CtaButton({
   children,
   variant = "primary",
   external = true,
+  trackingRole,
 }: CtaProps) {
   const className = variants[variant];
   if (external) {
+    const carryCampaign = () => {
+      const target = new URL(href);
+      const source = new URLSearchParams(window.location.search);
+      for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
+        const value = source.get(key);
+        if (value) target.searchParams.set(key, value);
+      }
+      target.searchParams.set("utm_landing_role", trackingRole ?? "unknown");
+      window.location.assign(target.toString());
+    };
     return (
-      <a href={href} className={className} rel="noopener noreferrer">
+      <a
+        href={href}
+        className={className}
+        rel="noopener noreferrer"
+        onClick={(event) => {
+          event.preventDefault();
+          carryCampaign();
+        }}
+      >
         {children}
       </a>
     );

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../core/layout/customer_flow_layout.dart';
@@ -65,18 +67,16 @@ class _DiscoveryWizardScreenState extends ConsumerState<DiscoveryWizardScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text("Hizmet Detayları"),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios),
-          onPressed: () {
-            if (state.currentStepIndex > 0) {
-              notifier.previousStep();
-            } else {
-              Navigator.pop(context);
-            }
-          },
-        ),
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Hizmet Detayları',
+        onBack: () {
+          if (state.currentStepIndex > 0) {
+            notifier.previousStep();
+          } else {
+            Navigator.pop(context);
+          }
+        },
       ),
       body: state.isLoading || state.form == null
           ? const Center(child: CircularProgressIndicator())
@@ -111,20 +111,30 @@ class _DiscoveryWizardScreenState extends ConsumerState<DiscoveryWizardScreen> {
                                 .steps[state.currentStepIndex]
                                 .description !=
                             null) ...[
-                          SizedBox(height: CustomerFlowLayout.isWide(context) ? 8 : 8.h),
+                          SizedBox(
+                            height: CustomerFlowLayout.isWide(context)
+                                ? 8
+                                : 8.h,
+                          ),
                           Text(
                             state
                                 .form!
                                 .steps[state.currentStepIndex]
                                 .description!,
                             style: TextStyle(
-                              fontSize: CustomerFlowLayout.subtitleFontSize(context),
+                              fontSize: CustomerFlowLayout.subtitleFontSize(
+                                context,
+                              ),
                               color: Colors.grey.shade600,
                             ),
                           ),
                         ],
 
-                        SizedBox(height: CustomerFlowLayout.isWide(context) ? 24 : 24.h),
+                        SizedBox(
+                          height: CustomerFlowLayout.isWide(context)
+                              ? 24
+                              : 24.h,
+                        ),
 
                         Builder(
                           builder: (context) {
@@ -183,24 +193,24 @@ class _DiscoveryWizardScreenState extends ConsumerState<DiscoveryWizardScreen> {
       currentStep.questions.length - 1,
     );
     final question = currentStep.questions[questionIndex];
-    
+
     // TÜM SORULAR ZORUNLU - Cevap verilmeden adım geçilemez
     final answer = state.answers[question.id];
-    
+
     // Çoklu seçim kontrolü (multipleChoice)
     if (question.type == QuestionType.multipleChoice) {
       if (answer == null) return false;
       if (answer is List) return answer.isNotEmpty;
       return answer.toString().isNotEmpty;
     }
-    
+
     // Fotoğraf kontrolü
     if (question.type == QuestionType.photo) {
       if (answer == null) return false;
       if (answer is List) return answer.isNotEmpty;
       return answer.toString().isNotEmpty;
     }
-    
+
     // Text kontrolü - boş string de geçersiz
     if (question.type == QuestionType.text) {
       if (answer == null) return false;
@@ -217,7 +227,7 @@ class _DiscoveryWizardScreenState extends ConsumerState<DiscoveryWizardScreen> {
   ) {
     if (state.form == null) return;
     final currentStep = state.form!.steps[state.currentStepIndex];
-    
+
     // Mevcut adımda önceki soru varsa, ona geç
     if (currentStep.questions.isNotEmpty && _currentQuestionIndex > 0) {
       setState(() {
@@ -230,16 +240,16 @@ class _DiscoveryWizardScreenState extends ConsumerState<DiscoveryWizardScreen> {
     if (state.currentStepIndex > 0) {
       final currentStepIndex = state.currentStepIndex;
       notifier.previousStep();
-      
+
       // previousStep() senkron çalışır, hemen yeni state'i okuyabiliriz
       final newState = ref.read(discoveryProvider);
-      
+
       if (newState.currentStepIndex == currentStepIndex) {
         // Önceki adım bulunamadı, ekrandan çık
         Navigator.pop(context);
         return;
       }
-      
+
       // Önceki adıma geçildi, o adımın son sorusuna git
       final prevStep = newState.form!.steps[newState.currentStepIndex];
       final lastQuestionIndex = (prevStep.questions.length - 1).clamp(
@@ -263,7 +273,7 @@ class _DiscoveryWizardScreenState extends ConsumerState<DiscoveryWizardScreen> {
   ) {
     if (state.form == null) return;
     final currentStep = state.form!.steps[state.currentStepIndex];
-    
+
     // Mevcut adımda daha fazla soru varsa, bir sonraki soruya geç
     if (currentStep.questions.isNotEmpty &&
         _currentQuestionIndex < currentStep.questions.length - 1) {
@@ -276,19 +286,16 @@ class _DiscoveryWizardScreenState extends ConsumerState<DiscoveryWizardScreen> {
     // Mevcut adımın son sorusunu tamamladık, bir sonraki adıma geçmeye çalış
     final currentStepIndex = state.currentStepIndex;
     notifier.nextStep();
-    
+
     // nextStep() senkron çalışır, hemen yeni state'i okuyabiliriz
     final newState = ref.read(discoveryProvider);
-    
+
     // Eğer nextStep() bir sonraki adımı bulamadıysa (currentStepIndex değişmediyse)
     // form tamamlandı demektir. Ancak önce tüm soruların cevaplandığından emin ol.
     if (newState.currentStepIndex == currentStepIndex) {
       final form = newState.form;
       if (form != null) {
-        final missing = _findFirstUnansweredQuestion(
-          form,
-          newState.answers,
-        );
+        final missing = _findFirstUnansweredQuestion(form, newState.answers);
         if (missing != null) {
           // Eksik soru varsa o adıma geri dön
           notifier.goToStep(missing.stepIndex);
@@ -301,7 +308,8 @@ class _DiscoveryWizardScreenState extends ConsumerState<DiscoveryWizardScreen> {
       }
 
       // Form başlığından servis adını al (örn: "Su Tesisatı Keşif Formu" -> "Su Tesisatı")
-      final serviceName = newState.form?.title
+      final serviceName =
+          newState.form?.title
               .replaceAll(' Keşif Formu', '')
               .replaceAll(' Formu', '') ??
           widget.categoryId;
@@ -331,9 +339,11 @@ class _DiscoveryWizardScreenState extends ConsumerState<DiscoveryWizardScreen> {
     for (var stepIndex = 0; stepIndex < form.steps.length; stepIndex++) {
       final step = form.steps[stepIndex];
       if (!_isStepVisible(step, answers)) continue;
-      for (var questionIndex = 0;
-          questionIndex < step.questions.length;
-          questionIndex++) {
+      for (
+        var questionIndex = 0;
+        questionIndex < step.questions.length;
+        questionIndex++
+      ) {
         final question = step.questions[questionIndex];
         final answer = answers[question.id];
         if (!_hasValidAnswer(question, answer)) {

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 import 'dart:async';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -27,7 +29,8 @@ class EmergencyScreen extends ConsumerStatefulWidget {
   ConsumerState<EmergencyScreen> createState() => _EmergencyScreenState();
 }
 
-class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerProviderStateMixin {
+class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
+    with TickerProviderStateMixin {
   int _currentPhase = 0;
 
   final _formKey = GlobalKey<FormState>();
@@ -35,7 +38,8 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
   final _notesController = TextEditingController();
   String? _selectedCategory;
   List<PendingJobMedia> _pendingMedia = [];
-  StructuredAddressSelection _addressSelection = const StructuredAddressSelection();
+  StructuredAddressSelection _addressSelection =
+      const StructuredAddressSelection();
 
   Position? _currentPosition;
   bool _isLoadingLocation = true;
@@ -75,7 +79,9 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
         setState(() {
           _currentPosition = position;
           _isLoadingLocation = false;
-          _locationError = position == null ? (_locationError ?? 'Konum alınamadı') : null;
+          _locationError = position == null
+              ? (_locationError ?? 'Konum alınamadı')
+              : null;
         });
       }
     } catch (_) {
@@ -126,7 +132,11 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
     if (_isSubmitting || _jobId != null) return;
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCategory == null) {
-      showThemedSnackBar(context, 'Lütfen kategori seçin', type: FeedbackType.error);
+      showThemedSnackBar(
+        context,
+        'Lütfen kategori seçin',
+        type: FeedbackType.error,
+      );
       return;
     }
     final addressError = _addressSelection.validate(requireFullAddress: true);
@@ -241,7 +251,10 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Tamam', style: TextStyle(color: AppTheme.textCream)),
+          child: const Text(
+            'Tamam',
+            style: TextStyle(color: AppTheme.textCream),
+          ),
         ),
       ],
     );
@@ -251,18 +264,17 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        backgroundColor: AppTheme.backgroundOlive,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.close_rounded, color: AppTheme.textCream),
-          onPressed: _handleClose,
-        ),
-        title: Text(
-          _currentPhase == 0 ? 'Acil Usta Çağır' : 'Usta Aranıyor',
-          style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: _currentPhase == 0 ? 'Acil Usta Çağır' : 'Usta Aranıyor',
+        showBack: false,
+        actions: [
+          IconButton(
+            tooltip: 'Kapat',
+            icon: const Icon(Icons.close_rounded),
+            onPressed: _handleClose,
+          ),
+        ],
       ),
       body: _currentPhase == 0 ? _buildFormPhase() : _buildSearchPhase(),
     );
@@ -291,19 +303,26 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                             color: AppTheme.surfaceOlive,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: AppTheme.accentMustard.withValues(alpha: 0.35),
+                              color: AppTheme.accentMustard.withValues(
+                                alpha: 0.35,
+                              ),
                             ),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.flash_on_rounded, color: AppTheme.accentMustard),
+                              const Icon(
+                                Icons.flash_on_rounded,
+                                color: AppTheme.accentMustard,
+                              ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
                                   EmergencyJobCategories.explanation,
                                   style: TextStyle(
-                                    color: AppTheme.textCream.withValues(alpha: 0.88),
+                                    color: AppTheme.textCream.withValues(
+                                      alpha: 0.88,
+                                    ),
                                     height: 1.45,
                                     fontSize: 13,
                                   ),
@@ -315,14 +334,17 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                         const SizedBox(height: 24),
                         JobFormSection(
                           title: 'Hizmet Kategorisi',
-                          helperText: 'Acil müdahale için uygun kategoriler listelenir.',
+                          helperText:
+                              'Acil müdahale için uygun kategoriler listelenir.',
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                             decoration: BoxDecoration(
                               color: AppTheme.surfaceOlive,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+                                color: AppTheme.secondaryGrey.withValues(
+                                  alpha: 0.35,
+                                ),
                               ),
                             ),
                             child: DropdownButtonHideUnderline(
@@ -331,7 +353,9 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                                 hint: Text(
                                   'Kategori seçin',
                                   style: TextStyle(
-                                    color: AppTheme.textCream.withValues(alpha: 0.5),
+                                    color: AppTheme.textCream.withValues(
+                                      alpha: 0.5,
+                                    ),
                                   ),
                                 ),
                                 isExpanded: true,
@@ -346,12 +370,15 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                                         value: category,
                                         child: Text(
                                           category,
-                                          style: const TextStyle(color: AppTheme.textCream),
+                                          style: const TextStyle(
+                                            color: AppTheme.textCream,
+                                          ),
                                         ),
                                       ),
                                     )
                                     .toList(),
-                                onChanged: (value) => setState(() => _selectedCategory = value),
+                                onChanged: (value) =>
+                                    setState(() => _selectedCategory = value),
                               ),
                             ),
                           ),
@@ -359,7 +386,8 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                         const SizedBox(height: 20),
                         JobFormSection(
                           title: 'Açıklama',
-                          helperText: 'Sorunu kısaca anlatın; usta doğru teklif verebilsin.',
+                          helperText:
+                              'Sorunu kısaca anlatın; usta doğru teklif verebilsin.',
                           child: TextFormField(
                             controller: _descriptionController,
                             maxLines: 4,
@@ -367,7 +395,9 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                             decoration: InputDecoration(
                               hintText: 'Örn: Sigorta attı, priz yanıyor',
                               hintStyle: TextStyle(
-                                color: AppTheme.textCream.withValues(alpha: 0.5),
+                                color: AppTheme.textCream.withValues(
+                                  alpha: 0.5,
+                                ),
                               ),
                               filled: true,
                               fillColor: AppTheme.surfaceOlive,
@@ -378,12 +408,16 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
                                 borderSide: BorderSide(
-                                  color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+                                  color: AppTheme.secondaryGrey.withValues(
+                                    alpha: 0.35,
+                                  ),
                                 ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: AppTheme.accentMustard),
+                                borderSide: const BorderSide(
+                                  color: AppTheme.accentMustard,
+                                ),
                               ),
                             ),
                             validator: (value) {
@@ -397,48 +431,64 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                         const SizedBox(height: 20),
                         JobFormSection(
                           title: 'Fotoğraf / Video',
-                          helperText: 'Ustanın durumu görmesi için fotoğraf veya video ekleyebilirsiniz.',
+                          helperText:
+                              'Ustanın durumu görmesi için fotoğraf veya video ekleyebilirsiniz.',
                           child: IntakeMediaStep(
                             media: _pendingMedia,
-                            onChanged: (items) => setState(() => _pendingMedia = items),
+                            onChanged: (items) =>
+                                setState(() => _pendingMedia = items),
                           ),
                         ),
                         const SizedBox(height: 20),
                         StructuredAddressFields(
-                          initialCity: ref.read(currentUserModelProvider).value?.city,
-                          initialDistrict: ref.read(currentUserModelProvider).value?.district,
-                          initialFullAddress: ref.read(currentUserModelProvider).value?.address,
-                          onChanged: (selection) => _addressSelection = selection,
+                          initialCity: ref
+                              .read(currentUserModelProvider)
+                              .value
+                              ?.city,
+                          initialDistrict: ref
+                              .read(currentUserModelProvider)
+                              .value
+                              ?.district,
+                          initialFullAddress: ref
+                              .read(currentUserModelProvider)
+                              .value
+                              ?.address,
+                          onChanged: (selection) =>
+                              _addressSelection = selection,
                         ),
                         const SizedBox(height: 20),
                         JobFormSection(
                           title: 'Konum Doğrulama',
-                          helperText: 'Tam adres ödeme sonrası paylaşılır. Harita yalnızca konum doğrulama içindir.',
+                          helperText:
+                              'Tam adres ödeme sonrası paylaşılır. Harita yalnızca konum doğrulama içindir.',
                           child: _isLoadingLocation
                               ? const SafeLocationMapPlaceholder(
                                   height: 180,
                                   message: 'Konum alınıyor...',
                                 )
                               : _currentPosition != null
-                                  ? SafeLocationMapPreview(
-                                      latitude: _currentPosition!.latitude,
-                                      longitude: _currentPosition!.longitude,
-                                      height: 180,
-                                      locationLabel: _lastLocationText,
-                                      onRetry: _getCurrentLocation,
-                                    )
-                                  : SafeLocationMapPlaceholder(
-                                      height: 180,
-                                      message: _locationError ??
-                                          EmergencyRequestBuilder.mapUnavailableUserMessage,
-                                      onRetry: _getCurrentLocation,
-                                      onOpenSettings: Geolocator.openAppSettings,
-                                    ),
+                              ? SafeLocationMapPreview(
+                                  latitude: _currentPosition!.latitude,
+                                  longitude: _currentPosition!.longitude,
+                                  height: 180,
+                                  locationLabel: _lastLocationText,
+                                  onRetry: _getCurrentLocation,
+                                )
+                              : SafeLocationMapPlaceholder(
+                                  height: 180,
+                                  message:
+                                      _locationError ??
+                                      EmergencyRequestBuilder
+                                          .mapUnavailableUserMessage,
+                                  onRetry: _getCurrentLocation,
+                                  onOpenSettings: Geolocator.openAppSettings,
+                                ),
                         ),
                         const SizedBox(height: 20),
                         JobFormSection(
                           title: 'Ek Notlar',
-                          helperText: 'İsteğe bağlı: kapı kodu, erişim bilgisi vb.',
+                          helperText:
+                              'İsteğe bağlı: kapı kodu, erişim bilgisi vb.',
                           child: TextFormField(
                             controller: _notesController,
                             maxLines: 2,
@@ -446,7 +496,9 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                             decoration: InputDecoration(
                               hintText: 'Ek bilgi (isteğe bağlı)',
                               hintStyle: TextStyle(
-                                color: AppTheme.textCream.withValues(alpha: 0.5),
+                                color: AppTheme.textCream.withValues(
+                                  alpha: 0.5,
+                                ),
                               ),
                               filled: true,
                               fillColor: AppTheme.surfaceOlive,
@@ -479,7 +531,10 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: _isSubmitting ? null : _startSearch,
-                icon: const Icon(Icons.flash_on_rounded, color: AppTheme.backgroundOlive),
+                icon: const Icon(
+                  Icons.flash_on_rounded,
+                  color: AppTheme.backgroundOlive,
+                ),
                 label: Text(
                   _isSubmitting ? 'Gönderiliyor...' : 'Acil Usta Çağır',
                   style: const TextStyle(
@@ -490,7 +545,9 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.accentMustard,
                   minimumSize: const Size(double.infinity, 48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),
@@ -518,7 +575,10 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
           children: [
             ScaleTransition(
               scale: Tween(begin: 1.0, end: 1.1).animate(
-                CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
+                CurvedAnimation(
+                  parent: _pulseController,
+                  curve: Curves.easeInOut,
+                ),
               ),
               child: Container(
                 height: 100,
@@ -534,7 +594,11 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
                     ),
                   ],
                 ),
-                child: const Icon(Icons.flash_on_rounded, color: AppTheme.backgroundOlive, size: 50),
+                child: const Icon(
+                  Icons.flash_on_rounded,
+                  color: AppTheme.backgroundOlive,
+                  size: 50,
+                ),
               ),
             ),
             SizedBox(height: 24.h),
@@ -546,7 +610,10 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
               ),
               child: Text(
                 _selectedCategory ?? 'Acil talep',
-                style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w500),
+                style: const TextStyle(
+                  color: AppTheme.textCream,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
             SizedBox(height: 16.h),
@@ -573,7 +640,9 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
             decoration: BoxDecoration(
               color: AppTheme.surfaceOlive.withValues(alpha: 0.9),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.35)),
+              border: Border.all(
+                color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
+              ),
             ),
             child: Text(
               'Talebiniz oluşturuldu. Kısa süre içinde teklif bekleme ekranına yönlendirileceksiniz.',
@@ -610,7 +679,10 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> with TickerPr
       width: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: AppTheme.textCream.withValues(alpha: opacity), width: 1),
+        border: Border.all(
+          color: AppTheme.textCream.withValues(alpha: opacity),
+          width: 1,
+        ),
       ),
     );
   }

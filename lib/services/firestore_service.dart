@@ -4016,6 +4016,7 @@ class FirestoreService {
     required String jobId,
     required int rating,
     required String comment,
+    Map<String, int>? dimensionRatings,
   }) async {
     try {
       await FirebaseFunctions.instanceFor(
@@ -4024,10 +4025,28 @@ class FirestoreService {
         'jobId': jobId,
         'rating': rating,
         'comment': comment,
+        if (dimensionRatings != null) 'dimensionRatings': dimensionRatings,
       });
     } catch (e) {
       throw Exception('Yorum oluşturulamadı: $e');
     }
+  }
+
+  /// Cleanza Ligi — haftalık/aylık/yıllık/tüm-zamanlar usta sıralaması.
+  /// `view: 'provider'` sadece ustalar için tam liste (kazanç dahil) döner;
+  /// `view: 'customer'` (varsayılan) kazancı gizleyen kamuya açık listedir.
+  /// Bkz. functions/src/growth/provider_leaderboard.ts.
+  Future<Map<String, dynamic>> getProviderLeaderboard({
+    required String periodType,
+    String view = 'customer',
+  }) async {
+    final result = await FirebaseFunctions.instanceFor(
+      region: 'us-central1',
+    ).httpsCallable('getProviderLeaderboard').call(<String, dynamic>{
+      'periodType': periodType,
+      'view': view,
+    });
+    return Map<String, dynamic>.from(result.data as Map);
   }
 
   Stream<List<ReviewModel>> getProviderReviews(String providerId) {

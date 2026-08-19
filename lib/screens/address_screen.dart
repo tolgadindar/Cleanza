@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+
 import '../core/customer/customer_saved_address_mapper.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/auth_provider.dart';
@@ -553,10 +555,8 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Adreslerim'),
-        backgroundColor: AppTheme.backgroundOlive,
-        foregroundColor: AppTheme.textCream,
+      appBar: CleanzaWorkspaceAppBar(
+        title: 'Adreslerim',
         actions: [
           IconButton(
             icon: Icon(

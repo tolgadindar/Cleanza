@@ -11,7 +11,8 @@ class RoleSelectionScreen extends ConsumerStatefulWidget {
   const RoleSelectionScreen({super.key});
 
   @override
-  ConsumerState<RoleSelectionScreen> createState() => _RoleSelectionScreenState();
+  ConsumerState<RoleSelectionScreen> createState() =>
+      _RoleSelectionScreenState();
 }
 
 class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
@@ -40,6 +41,10 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
+              final logoSize = (constraints.maxHeight * 0.20).clamp(
+                120.0,
+                168.0,
+              );
               return SingleChildScrollView(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: constraints.maxHeight),
@@ -59,11 +64,10 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                             children: [
                               Image.asset(
                                 AppConstants.logoPath,
-                                width:
-                                    constraints.maxHeight *
-                                    0.15, // Ekran yüksekliğinin %15'i
-                                height: constraints.maxHeight * 0.15,
+                                width: logoSize,
+                                height: logoSize,
                                 fit: BoxFit.contain,
+                                filterQuality: FilterQuality.high,
                               ),
                               SizedBox(height: 12.h),
                               const Text(

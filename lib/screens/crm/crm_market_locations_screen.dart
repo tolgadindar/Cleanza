@@ -137,23 +137,115 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
           : 'Bölge müşteri erişimi kapat',
     );
     if (reason == null) return;
-    await _service.updateDistrictSettings(
-      city: district.city,
-      district: district.district,
-      reason: reason,
-      consumerOnboarding: enableCustomers,
-      corporateOnboarding: enableCustomers,
-      providerOnboarding: true,
-      normalJobs: enableCustomers,
-      emergencyJobs: enableCustomers,
-      marketState: enableCustomers ? 'customer_pilot' : 'provider_only',
-      environment: _environment,
-      testRunId: _testRunId,
-    );
-    if (_selectedCity != null) {
-      await _openCity(_selectedCity!);
+    setState(() => _loading = true);
+    try {
+      await _service.updateDistrictSettings(
+        city: district.city,
+        district: district.district,
+        reason: reason,
+        consumerOnboarding: enableCustomers,
+        corporateOnboarding: enableCustomers,
+        providerOnboarding: true,
+        normalJobs: enableCustomers,
+        emergencyJobs: enableCustomers,
+        marketState: enableCustomers ? 'customer_pilot' : 'provider_only',
+        environment: _environment,
+        testRunId: _testRunId,
+      );
+      if (_selectedCity != null) {
+        await _openCity(_selectedCity!);
+      }
+      await _loadCities();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('İlçe güncellenemedi: $e')));
     }
-    await _loadCities();
+  }
+
+  Future<void> _bulkOpenAllDistricts(MarketCitySummary city) async {
+    if (!CrmPermissionGuard.canManageLocations(widget.staff)) return;
+    if (_environment == 'sandbox' &&
+        (_testRunId == null || _testRunId!.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Sandbox bölge değişikliği için testRun bağlamı gerekli.',
+          ),
+        ),
+      );
+      return;
+    }
+    final targets = _districts
+        .where((d) => !(d.consumerOnboarding && d.corporateOnboarding))
+        .toList();
+    if (targets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tüm ilçeler zaten açık.')),
+      );
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surfaceOlive,
+        title: const Text(
+          'Tüm ilçelerde müşteri/kurumsal erişimi aç',
+          style: TextStyle(color: AppTheme.textCream),
+        ),
+        content: Text(
+          '${city.city} iline bağlı ${targets.length} ilçede müşteri ve '
+          'kurumsal erişim açılacak. Bu işlem geri alınamaz bir onay '
+          'gerektirmez, her ilçe ayrı ayrı yine kapatılabilir. Devam '
+          'edilsin mi?',
+          style: const TextStyle(color: AppTheme.secondaryGrey),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Tümünü Aç'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final reason = await _promptReason(
+      'Tüm ilçelerde müşteri erişimi aç (${targets.length} ilçe)',
+    );
+    if (reason == null) return;
+    if (!mounted) return;
+    setState(() => _loading = true);
+    try {
+      for (final district in targets) {
+        await _service.updateDistrictSettings(
+          city: district.city,
+          district: district.district,
+          reason: reason,
+          consumerOnboarding: true,
+          corporateOnboarding: true,
+          providerOnboarding: true,
+          normalJobs: true,
+          emergencyJobs: true,
+          marketState: 'customer_pilot',
+          environment: _environment,
+          testRunId: _testRunId,
+        );
+      }
+      await _openCity(city);
+      await _loadCities();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Tümünü aç işlemi başarısız oldu: $e')),
+      );
+    }
   }
 
   Future<void> _setCategoryOverride({
@@ -454,6 +546,12 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
                   ),
                 ),
               ),
+              if (CrmPermissionGuard.canManageLocations(widget.staff))
+                TextButton.icon(
+                  onPressed: _loading ? null : () => _bulkOpenAllDistricts(city),
+                  icon: const Icon(Icons.public, size: 18),
+                  label: const Text('Tümünü Aç'),
+                ),
             ],
           ),
         ),

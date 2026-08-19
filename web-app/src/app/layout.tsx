@@ -85,7 +85,7 @@ export default function RootLayout({
               "@type": "Organization",
               name: "Cleanza",
               url: "https://cleanza.com.tr",
-              logo: "https://cleanza.com.tr/logo.png",
+              logo: "https://cleanza.com.tr/cleanza-logo.png",
               description: "Bağımsız hizmet sağlayıcılarla müşterileri buluşturan güvenilir platform",
               contactPoint: {
                 "@type": "ContactPoint",

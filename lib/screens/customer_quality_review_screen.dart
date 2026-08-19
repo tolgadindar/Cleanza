@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 
 import '../core/errors/safe_user_error.dart';
 import '../core/theme/app_theme.dart';
@@ -39,7 +41,11 @@ class _CustomerQualityReviewScreenState
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
-      showThemedSnackBar(context, SafeUserError.messageFor(e), type: FeedbackType.error);
+      showThemedSnackBar(
+        context,
+        SafeUserError.messageFor(e),
+        type: FeedbackType.error,
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -71,7 +77,8 @@ class _CustomerQualityReviewScreenState
             child: const Text('Vazgeç'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(reasonController.text.trim()),
+            onPressed: () =>
+                Navigator.of(ctx).pop(reasonController.text.trim()),
             child: const Text('Düzeltme Talebini Gönder'),
           ),
         ],
@@ -91,7 +98,11 @@ class _CustomerQualityReviewScreenState
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
-      showThemedSnackBar(context, SafeUserError.messageFor(e), type: FeedbackType.error);
+      showThemedSnackBar(
+        context,
+        SafeUserError.messageFor(e),
+        type: FeedbackType.error,
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -101,9 +112,9 @@ class _CustomerQualityReviewScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('İşi Değerlendir'),
-        backgroundColor: AppTheme.backgroundOlive,
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'İşi Değerlendir',
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),

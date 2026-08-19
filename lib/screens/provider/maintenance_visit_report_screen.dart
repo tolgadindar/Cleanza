@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 
 import '../../core/errors/safe_user_error.dart';
 import '../../core/theme/app_theme.dart';
@@ -55,7 +57,9 @@ class _MaintenanceVisitReportScreenState
 
   Future<void> _submit() async {
     if (_beforeEvidence.isEmpty || _afterEvidence.isEmpty) {
-      setState(() => _error = 'Başlangıç ve bitiş kanıt fotoğrafları zorunludur.');
+      setState(
+        () => _error = 'Başlangıç ve bitiş kanıt fotoğrafları zorunludur.',
+      );
       return;
     }
     if (_workPerformed.text.trim().isEmpty) {
@@ -85,7 +89,11 @@ class _MaintenanceVisitReportScreenState
         if (widget.testRunId != null) 'testRunId': widget.testRunId,
       });
       if (mounted) {
-        showThemedSnackBar(context, 'Bakım raporu gönderildi.', type: FeedbackType.success);
+        showThemedSnackBar(
+          context,
+          'Bakım raporu gönderildi.',
+          type: FeedbackType.success,
+        );
         Navigator.of(context).pop(true);
       }
     } catch (e) {
@@ -99,10 +107,9 @@ class _MaintenanceVisitReportScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        backgroundColor: AppTheme.surfaceOlive,
-        title: const Text('Bakım Ziyaret Raporu', style: TextStyle(color: AppTheme.textCream)),
-        iconTheme: const IconThemeData(color: AppTheme.textCream),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: 'Bakım Ziyaret Raporu',
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -111,7 +118,11 @@ class _MaintenanceVisitReportScreenState
           _field('Bulgular', _findings, maxLines: 3),
           _field('Öneriler (varsa)', _recommendations, maxLines: 2),
           _field('Tespit edilen riskler (varsa)', _detectedRisks, maxLines: 2),
-          _field('Takip gereksinimleri (varsa)', _followUpRequirements, maxLines: 2),
+          _field(
+            'Takip gereksinimleri (varsa)',
+            _followUpRequirements,
+            maxLines: 2,
+          ),
           const SizedBox(height: 12),
           RegulatedReportEvidencePicker(
             jobId: widget.jobId,
@@ -142,7 +153,11 @@ class _MaintenanceVisitReportScreenState
     );
   }
 
-  Widget _field(String label, TextEditingController controller, {int maxLines = 1}) {
+  Widget _field(
+    String label,
+    TextEditingController controller, {
+    int maxLines = 1,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(

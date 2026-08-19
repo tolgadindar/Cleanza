@@ -10,10 +10,13 @@ import '../../core/super_test/super_test_persona_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../../widgets/shell/global_account_menu.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../../widgets/shell/workspace_switcher_sheet.dart';
 import '../account_settings_screen.dart';
 import '../legal/my_legal_documents_screen.dart';
 import '../legal/prohibited_conduct_policy_screen.dart';
+import '../notification_settings_screen.dart';
+import '../profile_screen.dart' show SupportScreen;
 import '../teams/team_system_test_center_screen.dart';
 
 /// Shared "Hesap" destination for every adaptive workspace.
@@ -110,9 +113,9 @@ class WorkspaceAccountScreen extends ConsumerWidget {
           icon: Icons.notifications_outlined,
           title: 'Bildirimler',
           onTap: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Bildirim tercihleri hesap ayarlarında.'),
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const NotificationSettingsScreen(),
               ),
             );
           },
@@ -122,12 +125,8 @@ class WorkspaceAccountScreen extends ConsumerWidget {
           icon: Icons.help_outline,
           title: 'Yardım ve Destek',
           onTap: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Destek için Cleanza yardım kanallarını kullanın.',
-                ),
-              ),
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SupportScreen()),
             );
           },
         ),
@@ -208,11 +207,7 @@ class WorkspaceAccountScreen extends ConsumerWidget {
     if (embedded) return content;
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Hesap'),
-        backgroundColor: AppTheme.surfaceOlive,
-        foregroundColor: AppTheme.textCream,
-      ),
+      appBar: CleanzaWorkspaceAppBar(workspace: workspace, title: 'Hesap'),
       body: content,
     );
   }

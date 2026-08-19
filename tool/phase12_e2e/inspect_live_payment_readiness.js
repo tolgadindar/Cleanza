@@ -43,6 +43,14 @@ function pick(doc, keys) {
 
 function stringValue(doc, key) { return String(value(doc.fields?.[key]) || '').trim(); }
 
+function countsBy(items, key) {
+  return items.reduce((counts, item) => {
+    const value = String(item[key] ?? 'missing');
+    counts[value] = (counts[value] || 0) + 1;
+    return counts;
+  }, {});
+}
+
 async function query(accessToken, collectionId, filters = []) {
   const where = filters.length === 0 ? undefined : filters.length === 1 ? filters[0] : {
     compositeFilter: { op: 'AND', filters },
@@ -73,40 +81,56 @@ async function main() {
     request(accessToken, `${ROOT}/providerFinancePrivate/${uid}/iyzicoSubmerchantFailures?pageSize=20`),
   ]);
   const usersById = new Map(users.map((doc) => [doc.name.split('/').pop(), doc]));
+  const liveJobSummary = jobs.filter((doc) => doc.fields?.isTestData?.booleanValue !== true).map((doc) => ({
+    status: value(doc.fields?.status),
+    paymentStatus: value(doc.fields?.paymentStatus),
+    hasAcceptedOffer: Boolean(stringValue(doc, 'acceptedOfferId') || stringValue(doc, 'selectedOfferId')),
+    hasProvider: Boolean(stringValue(doc, 'providerId')),
+    category: value(doc.fields?.category) || value(doc.fields?.serviceId),
+  }));
+  const liveOffersForCustomerJobs = offers.filter((offer) => {
+    const jobId = stringValue(offer, 'jobId');
+    return jobs.some((job) => job.name.endsWith(`/jobs/${jobId}`) && job.fields?.isTestData?.booleanValue !== true);
+  }).map((offer) => ({ status: value(offer.fields?.status), isTestData: value(offer.fields?.isTestData) }));
   console.log(JSON.stringify({
-    customer: { uid, ...pick(user, ['fullName', 'phoneNumber', 'phoneNumberE164', 'phoneVerified', 'identityNumber', 'verifiedAddress', 'city', 'district']) },
-    customerFieldNames: Object.keys(user.fields || {}).sort(),
+    customer: {
+      hasFullName: Boolean(stringValue(user, 'fullName')),
+      hasPhone: Boolean(stringValue(user, 'phoneNumberE164') || stringValue(user, 'phoneNumber')),
+      phoneVerified: value(user.fields?.phoneVerified),
+      hasIdentityNumber: Boolean(user.fields?.identityNumber),
+      hasVerifiedAddress: Boolean(user.fields?.verifiedAddress),
+      hasCity: Boolean(stringValue(user, 'city')),
+      hasDistrict: Boolean(stringValue(user, 'district')),
+    },
     customerIdentityShape: user.fields?.identityNumber?.mapValue
       ? {type: 'map', keys: Object.keys(user.fields.identityNumber.mapValue.fields || {}).sort()}
       : {type: Object.keys(user.fields?.identityNumber || {})[0] || 'missing'},
-    liveJobs: jobs.filter((doc) => doc.fields?.isTestData?.booleanValue !== true).map((doc) => ({
-      id: doc.name.split('/').pop(),
-      ...pick(doc, ['status', 'paymentStatus', 'acceptedOfferId', 'selectedOfferId', 'providerId', 'title', 'category', 'subcategory', 'serviceId', 'description', 'city', 'district']),
-    })),
-    liveOffersForCustomerJobs: offers.filter((offer) => {
-      const jobId = stringValue(offer, 'jobId');
-      return jobs.some((job) => job.name.endsWith(`/jobs/${jobId}`) && job.fields?.isTestData?.booleanValue !== true);
-    }).map((offer) => ({
-      id: offer.name.split('/').pop(),
-      ...pick(offer, ['jobId', 'providerId', 'status', 'amount', 'price', 'offerAmount', 'isTestData']),
-    })),
+    liveJobs: {
+      total: liveJobSummary.length,
+      byStatus: countsBy(liveJobSummary, 'status'),
+      byPaymentStatus: countsBy(liveJobSummary, 'paymentStatus'),
+      withAcceptedOffer: liveJobSummary.filter((job) => job.hasAcceptedOffer).length,
+      withProvider: liveJobSummary.filter((job) => job.hasProvider).length,
+      byCategory: countsBy(liveJobSummary, 'category'),
+    },
+    liveOffersForCustomerJobs: {
+      total: liveOffersForCustomerJobs.length,
+      byStatus: countsBy(liveOffersForCustomerJobs, 'status'),
+    },
     approvedLiveFinance: finance.filter((doc) => {
       const f = doc.fields || {};
       return f.isTestData?.booleanValue !== true && Boolean(f.subMerchantKey?.stringValue) &&
         ['approved', 'active', 'verified'].includes(String(f.status?.stringValue || f.verificationStatus?.stringValue || '').toLowerCase());
     }).map((doc) => ({
-      providerId: doc.name.split('/').pop(),
       ...pick(doc, ['status', 'verificationStatus', 'environment', 'isTestData']),
     })),
     financeProfiles: finance.map((doc) => ({
-      providerId: doc.name.split('/').pop(),
-      accountEmail: value(usersById.get(doc.name.split('/').pop())?.fields?.email),
+      hasAccountEmail: Boolean(value(usersById.get(doc.name.split('/').pop())?.fields?.email)),
       hasSubMerchantKey: Boolean(doc.fields?.subMerchantKey?.stringValue),
       ...pick(doc, ['reviewStatus', 'paymentEligible', 'legalStatus', 'status', 'verificationStatus', 'environment', 'isTestData', 'onboardingState']),
     })),
     submerchantFailures: (submerchantFailures.documents || []).map((doc) => ({
-      id: doc.name.split('/').pop(),
-      ...pick(doc, ['requestStage', 'errorCode', 'errorMessage', 'iyzicoStatus', 'httpStatus', 'environment', 'createdAt']),
+      ...pick(doc, ['requestStage', 'errorCode', 'iyzicoStatus', 'httpStatus', 'environment', 'createdAt']),
     })),
   }, null, 2));
 }

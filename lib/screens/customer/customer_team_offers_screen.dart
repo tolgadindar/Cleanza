@@ -13,7 +13,7 @@ import '../../models/job_card.dart';
 import '../../models/team_project_offer_model.dart';
 import '../../models/user_model.dart';
 import '../../services/team_service.dart';
-import '../../widgets/shell/global_account_menu.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import 'customer_team_offer_detail_screen.dart';
 import 'customer_team_project_payment_screen.dart';
 
@@ -156,11 +156,9 @@ class _CustomerTeamOffersScreenState
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Ekip Teklifleri'),
-        backgroundColor: AppTheme.surfaceOlive,
-        foregroundColor: AppTheme.textCream,
-        actions: const [GlobalAccountMenu(workspace: WorkspaceKind.customer)],
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: 'Ekip Teklifleri',
       ),
       body: body,
     );

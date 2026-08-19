@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/legal_company_config.dart';
@@ -84,10 +85,7 @@ class _CancellationCaymaRequestScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('İptal / Cayma Talebi'),
-        backgroundColor: AppTheme.backgroundOlive,
-      ),
+      appBar: const CleanzaWorkspaceAppBar(title: 'İptal / Cayma Talebi'),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

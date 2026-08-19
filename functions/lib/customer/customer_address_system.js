@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.archiveCustomerSavedAddress = exports.upsertCustomerSavedAddress = exports.listCustomerSavedAddresses = exports.DEFAULT_CORPORATE_ADDRESS_LIMIT = exports.DEFAULT_INDIVIDUAL_ADDRESS_LIMIT = void 0;
+exports.normalizeAddressKey = normalizeAddressKey;
 exports.listCustomerSavedAddressesHandler = listCustomerSavedAddressesHandler;
 exports.upsertCustomerSavedAddressHandler = upsertCustomerSavedAddressHandler;
 exports.archiveCustomerSavedAddressHandler = archiveCustomerSavedAddressHandler;
@@ -19,11 +20,16 @@ function addressesCol(uid) {
     return db().collection('customer_saved_addresses').doc(uid).collection('addresses');
 }
 function normalizeAddressKey(input) {
+    // Duplicate detection must key off the actual address text (fullAddress),
+    // not `street` — the client never populates that field, so keying on it
+    // collapsed every address in the same city/district/neighborhood onto the
+    // same key and falsely rejected genuinely different addresses as
+    // already-exists (e.g. home + workplace in the same mahalle).
     const parts = [
         (0, phone_verification_core_1.text)(input.city).toLowerCase(),
         (0, phone_verification_core_1.text)(input.district).toLowerCase(),
         (0, phone_verification_core_1.text)(input.neighborhood).toLowerCase(),
-        (0, phone_verification_core_1.text)(input.street).toLowerCase(),
+        (0, phone_verification_core_1.text)(input.fullAddress ?? input.line1).toLowerCase(),
         (0, phone_verification_core_1.text)(input.buildingNo).toLowerCase(),
     ];
     return parts.join('|');

@@ -10,7 +10,7 @@ export default function Hakkimizda() {
                     <div className="flex items-center justify-between">
                         <Link href="/welcome" className="flex items-center gap-4 group">
                             <div className="relative w-10 h-10 bg-white/10 rounded-xl p-1 overflow-hidden backdrop-blur-sm border border-white/10 group-hover:border-[var(--accent-mustard)]/50 transition-colors">
-                                <Image src="/logo.png" alt="Cleanza" fill className="object-cover" />
+                                <Image src="/cleanza-logo.png" alt="Cleanza" fill className="object-contain" />
                             </div>
                             <span className="text-xl font-bold text-[var(--text-cream)] tracking-tight">Cleanza</span>
                         </Link>

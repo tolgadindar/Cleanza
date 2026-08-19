@@ -141,6 +141,9 @@ class LoginEntryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final viewportWidth = MediaQuery.sizeOf(context).width;
+    final logoSize = (viewportWidth * 0.22).clamp(156.0, 220.0);
+
     return Scaffold(
       backgroundColor: CleanzaColors.background,
       body: SafeArea(
@@ -153,12 +156,13 @@ class LoginEntryScreen extends StatelessWidget {
               Center(
                 child: Image.asset(
                   AppConstants.logoPath,
-                  width: 120,
-                  height: 120,
+                  width: logoSize,
+                  height: logoSize,
                   fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 18),
               const Text(
                 "Cleanza'ya Giriş",
                 textAlign: TextAlign.center,

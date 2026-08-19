@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../core/shell/workspace_destinations.dart';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,19 +15,22 @@ class ProviderWorkAreasScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final currentUserAsync = ref.watch(currentUserModelProvider);
-    
+
     return Scaffold(
       backgroundColor: colorScheme.background,
-      appBar: AppBar(
-        title: Text("Çalışma Bölgeleri", style: TextStyle(color: colorScheme.onBackground, fontWeight: FontWeight.bold)),
-        backgroundColor: colorScheme.background,
-        elevation: 0,
-        iconTheme: IconThemeData(color: colorScheme.onBackground),
+      appBar: const CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.provider,
+        title: 'Çalışma Bölgeleri',
       ),
       body: currentUserAsync.when(
         data: (user) {
           if (user == null) {
-            return Center(child: Text("Giriş yapmalısınız", style: TextStyle(color: colorScheme.onBackground)));
+            return Center(
+              child: Text(
+                "Giriş yapmalısınız",
+                style: TextStyle(color: colorScheme.onBackground),
+              ),
+            );
           }
 
           final city = user.city ?? "";
@@ -62,14 +67,20 @@ class ProviderWorkAreasScreen extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: AppTheme.surfaceOlive,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
+                    border: Border.all(
+                      color: AppTheme.secondaryGrey.withOpacity(0.3),
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.home, color: AppTheme.accentMustard, size: 20),
+                          Icon(
+                            Icons.home,
+                            color: AppTheme.accentMustard,
+                            size: 20,
+                          ),
                           SizedBox(width: 8.w),
                           Text(
                             "Ana Adres",
@@ -126,12 +137,24 @@ class ProviderWorkAreasScreen extends ConsumerWidget {
                         ),
                       );
                     },
-                    icon: Icon(Icons.edit_location_alt, color: colorScheme.onPrimary),
-                    label: Text("Adres Güncelle", style: TextStyle(color: colorScheme.onPrimary, fontWeight: FontWeight.w700)),
+                    icon: Icon(
+                      Icons.edit_location_alt,
+                      color: colorScheme.onPrimary,
+                    ),
+                    label: Text(
+                      "Adres Güncelle",
+                      style: TextStyle(
+                        color: colorScheme.onPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: colorScheme.primary,
                       padding: EdgeInsets.symmetric(vertical: 14),
-                      side: BorderSide(color: colorScheme.primary.withOpacity(0.6), width: 1.5),
+                      side: BorderSide(
+                        color: colorScheme.primary.withOpacity(0.6),
+                        width: 1.5,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -150,18 +173,24 @@ class ProviderWorkAreasScreen extends ConsumerWidget {
                   ),
                 ),
                 SizedBox(height: 12.h),
-                
+
                 if (serviceAreas.isEmpty)
                   Container(
                     padding: EdgeInsets.all(24.w),
                     decoration: BoxDecoration(
                       color: AppTheme.surfaceOlive,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
+                      border: Border.all(
+                        color: AppTheme.secondaryGrey.withOpacity(0.3),
+                      ),
                     ),
                     child: Column(
                       children: [
-                        Icon(Icons.location_off, size: 48, color: AppTheme.secondaryGrey),
+                        Icon(
+                          Icons.location_off,
+                          size: 48,
+                          color: AppTheme.secondaryGrey,
+                        ),
                         SizedBox(height: 12.h),
                         Text(
                           "Henüz çalışma bölgesi eklenmemiş",
@@ -190,16 +219,23 @@ class ProviderWorkAreasScreen extends ConsumerWidget {
                     children: serviceAreas.map((area) {
                       return Chip(
                         label: Text(area),
-                        backgroundColor: AppTheme.primaryOlive.withOpacity(0.18),
+                        backgroundColor: AppTheme.primaryOlive.withOpacity(
+                          0.18,
+                        ),
                         labelStyle: TextStyle(
                           color: colorScheme.onSurface,
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
                         ),
-                        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
-                          side: BorderSide(color: AppTheme.accentMustard.withOpacity(0.5)),
+                          side: BorderSide(
+                            color: AppTheme.accentMustard.withOpacity(0.5),
+                          ),
                         ),
                       );
                     }).toList(),
@@ -214,4 +250,3 @@ class ProviderWorkAreasScreen extends ConsumerWidget {
     );
   }
 }
-

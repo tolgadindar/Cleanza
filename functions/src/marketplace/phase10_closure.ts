@@ -9,6 +9,8 @@ import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import { FieldValue } from 'firebase-admin/firestore';
 import { requiredAfterLabels, requiredBeforeLabels } from './category_evidence_checklist';
 import { assertStaffPermission, loadStaffContext } from '../admin/staff_permissions';
+import { generateAndSendJobOtp } from './job_otp_delivery';
+import { NOTIFICATION_SMS_SECRETS } from '../notifications/notification_secrets';
 
 const db = () => adminFirestore();
 
@@ -575,7 +577,9 @@ export const recordJobEvidenceStage = onCall(async (request) => {
 });
 
 /** Customer (or authorized reviewer) approves quality → otp_pending. */
-export const approveJobQualityReview = onCall(async (request) => {
+export const approveJobQualityReview = onCall(
+  { secrets: [...NOTIFICATION_SMS_SECRETS] },
+  async (request) => {
   const uid = requireAuth(request);
   const jobId = String(request.data?.jobId ?? '').trim();
   if (!jobId) throw new HttpsError('invalid-argument', 'jobId gerekli');
@@ -659,6 +663,23 @@ export const approveJobQualityReview = onCall(async (request) => {
   });
 
   const workflow = workflowOf(job);
+  // Real jobs get a real SMS-delivered code (hash only, never plaintext);
+  // test jobs keep the existing fixed 123456 so Super Test flows are
+  // unaffected. Reuses the `customerId` resolved above for the auth check.
+  let otpDeliveryFields: Record<string, unknown> = {};
+  if (job.isTestData !== true) {
+    const otp = await generateAndSendJobOtp({
+      scopeId: jobId,
+      customerId,
+      message: (code) => `Cleanza is onay kodunuz: ${code}. Isi tamamlamak icin bu kodu girin.`,
+    });
+    otpDeliveryFields = {
+      otpCodeHash: otp.codeHash,
+      otpSendStatus: otp.sendStatus,
+      otpSentAt: ts,
+      otpLastSentAt: ts,
+    };
+  }
   await jobRef.set(
     {
       status: 'otp_pending',
@@ -674,6 +695,7 @@ export const approveJobQualityReview = onCall(async (request) => {
         ...(job.isTestData === true && !workflow.testOtp
           ? { testOtp: '123456' }
           : {}),
+        ...otpDeliveryFields,
       },
       updatedAt: ts,
       lastStatusAt: ts,
@@ -682,7 +704,69 @@ export const approveJobQualityReview = onCall(async (request) => {
   );
 
   return { ok: true, jobId, status: 'otp_pending', reviewId, idempotent: false };
-});
+  },
+);
+
+const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
+
+/**
+ * Re-sends the job completion OTP. Real (non-test) jobs only — test jobs
+ * already use the fixed 123456 code and never had one to resend.
+ */
+export const resendJobOtp = onCall(
+  { secrets: [...NOTIFICATION_SMS_SECRETS] },
+  async (request) => {
+    const uid = requireAuth(request);
+    const jobId = String(request.data?.jobId ?? '').trim();
+    if (!jobId) throw new HttpsError('invalid-argument', 'jobId gerekli');
+
+    const jobRef = db().collection('jobs').doc(jobId);
+    const jobSnap = await jobRef.get();
+    if (!jobSnap.exists) throw new HttpsError('not-found', 'İş bulunamadı');
+    const job = jobSnap.data() as Record<string, unknown>;
+
+    const customerId = String(job.customerId ?? job.userId ?? '').trim();
+    const providerId = String(job.acceptedProviderId ?? job.providerId ?? '').trim();
+    if (uid !== customerId && uid !== providerId) {
+      throw new HttpsError('permission-denied', trMessage('UNAUTHORIZED'));
+    }
+
+    const status = String(job.status ?? '');
+    if (status !== 'otp_pending' && status !== 'work_completed_waiting_otp') {
+      throw new HttpsError('failed-precondition', 'Onay kodu bu aşamada gönderilemez.');
+    }
+    if (job.isTestData === true) {
+      throw new HttpsError('failed-precondition', 'Test işlerinde sabit kod kullanılır.');
+    }
+
+    const workflow = workflowOf(job);
+    const lastSentAtMs = (workflow.otpLastSentAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+    if (Date.now() - lastSentAtMs < OTP_RESEND_COOLDOWN_MS) {
+      throw new HttpsError('resource-exhausted', 'Lütfen tekrar göndermeden önce biraz bekleyin.');
+    }
+
+    const ts = adminFieldValue().serverTimestamp();
+    const otp = await generateAndSendJobOtp({
+      scopeId: jobId,
+      customerId,
+      message: (code) => `Cleanza is onay kodunuz: ${code}. Isi tamamlamak icin bu kodu girin.`,
+    });
+    await jobRef.set(
+      {
+        workflow: {
+          ...workflow,
+          otpCodeHash: otp.codeHash,
+          otpSendStatus: otp.sendStatus,
+          otpLastSentAt: ts,
+        },
+        updatedAt: ts,
+      },
+      { merge: true },
+    );
+
+    return { ok: true, sendStatus: otp.sendStatus };
+  },
+);
 
 /** Request correction — returns job to correction_required. */
 export const requestJobCorrection = onCall(async (request) => {

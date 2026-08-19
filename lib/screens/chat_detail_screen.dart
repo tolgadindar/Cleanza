@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
 import 'package:uuid/uuid.dart'; // Job ID için
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -472,10 +473,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        backgroundColor: AppTheme.backgroundOlive,
-        elevation: 1,
-        iconTheme: const IconThemeData(color: AppTheme.textCream),
+      appBar: CleanzaWorkspaceAppBar(
         actions: [
           // FAVORİ BUTONU
           IconButton(
@@ -568,7 +566,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
             ],
           ),
         ],
-        title: receiverAsync.when(
+        titleWidget: receiverAsync.when(
           data: (receiver) {
             final receiverPublicName = PublicDisplayName.forUser(
               receiver,

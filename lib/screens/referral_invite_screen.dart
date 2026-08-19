@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/shell/cleanza_workspace_app_bar.dart';
 import 'package:flutter/services.dart';
 
 import '../core/errors/safe_user_error.dart';
@@ -60,10 +61,7 @@ class _ReferralInviteScreenState extends State<ReferralInviteScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        title: const Text('Arkadaşını Davet Et'),
-        backgroundColor: AppTheme.backgroundOlive,
-      ),
+      appBar: const CleanzaWorkspaceAppBar(title: 'Arkadaşını Davet Et'),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
@@ -110,7 +108,10 @@ class _ReferralInviteScreenState extends State<ReferralInviteScreen> {
                     children: [
                       const Text(
                         'Referans Kodunuz',
-                        style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+                        style: TextStyle(
+                          color: AppTheme.secondaryGrey,
+                          fontSize: 12,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -131,7 +132,9 @@ class _ReferralInviteScreenState extends State<ReferralInviteScreen> {
                           label: const Text('Kodu Kopyala'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppTheme.accentMustard,
-                            side: const BorderSide(color: AppTheme.accentMustard),
+                            side: const BorderSide(
+                              color: AppTheme.accentMustard,
+                            ),
                           ),
                         ),
                       ),

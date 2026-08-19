@@ -6,6 +6,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/layout/customer_flow_layout.dart';
@@ -255,10 +257,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     if (_checkingEntry) {
       return Scaffold(
         backgroundColor: AppTheme.backgroundOlive,
-        appBar: AppBar(
-          backgroundColor: AppTheme.backgroundOlive,
-          foregroundColor: AppTheme.textCream,
-          title: Text(widget.categoryName),
+        appBar: CleanzaWorkspaceAppBar(
+          workspace: WorkspaceKind.customer,
+          title: widget.categoryName,
         ),
         body: const Center(child: CircularProgressIndicator()),
       );
@@ -267,10 +268,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     if (_entryBlocked) {
       return Scaffold(
         backgroundColor: AppTheme.backgroundOlive,
-        appBar: AppBar(
-          backgroundColor: AppTheme.backgroundOlive,
-          foregroundColor: AppTheme.textCream,
-          title: Text(widget.categoryName),
+        appBar: CleanzaWorkspaceAppBar(
+          workspace: WorkspaceKind.customer,
+          title: widget.categoryName,
         ),
         body: Padding(
           padding: const EdgeInsets.all(24),
@@ -309,14 +309,10 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     final step = _state.currentStep;
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: AppBar(
-        backgroundColor: AppTheme.backgroundOlive,
-        foregroundColor: AppTheme.textCream,
-        title: Text(_state.categoryConfig.label),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded),
-          onPressed: _goBack,
-        ),
+      appBar: CleanzaWorkspaceAppBar(
+        workspace: WorkspaceKind.customer,
+        title: _state.categoryConfig.label,
+        onBack: _goBack,
       ),
       body: SafeArea(
         child: Column(
