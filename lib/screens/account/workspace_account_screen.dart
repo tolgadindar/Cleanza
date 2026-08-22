@@ -1,7 +1,9 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/auth_session_service.dart';
+import '../../models/staff_model.dart';
 import '../../core/shell/workspace_destinations.dart';
 import '../../core/super_test/super_test_gate.dart';
 import '../../core/super_test/super_test_persona.dart';
@@ -181,6 +183,13 @@ class WorkspaceAccountScreen extends ConsumerWidget {
             },
           ),
         ],
+        if (user?.uid == StaffModel.protectedSuperAdminUid)
+          _tile(
+            context,
+            icon: Icons.verified_user_outlined,
+            title: 'Bu Hesabı Kalıcı Olarak Canlıya Geçir',
+            onTap: () => _confirmClearOwnTestFlag(context),
+          ),
         const SizedBox(height: 24),
         FilledButton.icon(
           style: FilledButton.styleFrom(
@@ -210,6 +219,53 @@ class WorkspaceAccountScreen extends ConsumerWidget {
       appBar: CleanzaWorkspaceAppBar(workspace: workspace, title: 'Hesap'),
       body: content,
     );
+  }
+
+  Future<void> _confirmClearOwnTestFlag(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surfaceOlive,
+        title: const Text(
+          'Bu hesabı kalıcı olarak canlıya geçir',
+          style: TextStyle(color: AppTheme.textCream),
+        ),
+        content: const Text(
+          'Bu işlem geri alınamaz: bu hesap müşteri tarafında artık her '
+          'zaman canlı (live) ortamda davranacak. Süper Test özelliklerini '
+          '(Test Rolünü Değiştir, Test Araçları vb.) bu hesapla bir daha '
+          'kullanamazsınız. Devam edilsin mi?',
+          style: TextStyle(color: AppTheme.secondaryGrey),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Canlıya Geçir'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await FirebaseFunctions.instanceFor(
+        region: 'us-central1',
+      ).httpsCallable('clearOwnTestAccountFlag').call();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Hesap canlıya geçirildi. Test işareti kaldırıldı.'),
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('İşlem başarısız oldu: $e')),
+      );
+    }
   }
 
   Widget _tile(

@@ -87,6 +87,7 @@ class _ProviderJobDetailScreenState
   bool _isSubmitting = false;
   bool _isUpdatingOffer = false;
   bool _isWithdrawingOffer = false;
+  bool _isEditingOwnOffer = false;
   bool _isStageUpdating = false;
   bool _isReleaseRequesting = false;
   bool _isRequestingDiscovery = false;
@@ -540,6 +541,7 @@ class _ProviderJobDetailScreenState
         ),
       );
       if (mounted) {
+        setState(() => _isEditingOwnOffer = false);
         showThemedSnackBar(
           context,
           'Teklifiniz güncellendi',
@@ -668,6 +670,19 @@ class _ProviderJobDetailScreenState
       job,
       provider,
     );
+    final hasOwnPendingOffer = provider == null
+        ? false
+        : ref
+                  .watch(
+                    providerPendingOfferProvider(
+                      ProviderJobOfferKey(
+                        jobId: job.id,
+                        providerId: provider.uid,
+                      ),
+                    ),
+                  )
+                  .valueOrNull !=
+              null;
     final assignedToCurrentProvider =
         provider != null &&
         JobAddressPrivacy.isAcceptedProvider(job, provider.uid);
@@ -729,14 +744,23 @@ class _ProviderJobDetailScreenState
                   alignment: Alignment.topCenter,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1100),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: mainContent),
-                        const SizedBox(width: 16),
-                        SizedBox(width: 360, child: offerPanel),
-                      ],
-                    ),
+                    child: hasOwnPendingOffer
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              mainContent,
+                              const SizedBox(height: 20),
+                              offerPanel,
+                            ],
+                          )
+                        : Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: mainContent),
+                              const SizedBox(width: 16),
+                              SizedBox(width: 360, child: offerPanel),
+                            ],
+                          ),
                   ),
                 ),
               );
@@ -1349,6 +1373,100 @@ class _ProviderJobDetailScreenState
           });
         }
 
+        if (ownPendingOffer != null && !_isEditingOwnOffer) {
+          final price = ownPendingOffer['price'];
+          final note = ownPendingOffer['note']?.toString().trim() ?? '';
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceOlive,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: AppTheme.accentMustard.withValues(alpha: 0.55),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(
+                      Icons.check_circle_outline,
+                      color: AppTheme.accentMustard,
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Verdiğiniz Teklif',
+                        style: TextStyle(
+                          color: AppTheme.textCream,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '$price TL',
+                  style: const TextStyle(
+                    color: AppTheme.accentMustard,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (note.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    note,
+                    style: TextStyle(
+                      color: AppTheme.textCream.withValues(alpha: 0.85),
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Text(
+                  'Müşteri yanıtı bekleniyor',
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.72),
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: enabled
+                            ? () => setState(() => _isEditingOwnOffer = true)
+                            : null,
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Teklifi Düzenle'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: enabled && !_isWithdrawingOffer
+                            ? () => _withdrawOffer(
+                                ownPendingOffer['id'] as String,
+                                job.id,
+                              )
+                            : null,
+                        icon: const Icon(Icons.undo_outlined, size: 18),
+                        label: const Text('Geri Çek'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }
+
         final otherOffers = offers.where((offer) {
           if (offer['status'] == 'withdrawn') return false;
           if (providerId != null && offer['providerId'] == providerId)
@@ -1392,7 +1510,7 @@ class _ProviderJobDetailScreenState
                 ),
               Text(
                 ownPendingOffer != null
-                    ? 'Teklifiniz Gönderildi'
+                    ? 'Teklifinizi Düzenleyin'
                     : 'Teklif Ver',
                 style: const TextStyle(
                   color: AppTheme.textCream,
@@ -1498,6 +1616,13 @@ class _ProviderJobDetailScreenState
                           'Teklifi Güncelle',
                           style: TextStyle(fontWeight: FontWeight.w700),
                         ),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _isUpdatingOffer
+                      ? null
+                      : () => setState(() => _isEditingOwnOffer = false),
+                  child: const Text('Vazgeç'),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(

@@ -165,6 +165,54 @@ const pilot_core_1 = require("./pilot_core");
         strict_1.default.equal(summary.activeWithoutOffer, 0);
         strict_1.default.equal(summary.completionPercent, 100);
     });
+    (0, node_test_1.it)('counts mock-paid jobs even without a matching payments collection row', () => {
+        const summary = (0, pilot_core_1.buildPilotFunnelSummary)({
+            jobs: [
+                {
+                    id: 'j1',
+                    status: 'completed',
+                    selectedOfferId: 'o1',
+                    isMockPayment: true,
+                },
+                {
+                    id: 'j2',
+                    status: 'completed',
+                    selectedOfferId: 'o2',
+                    paymentStatus: 'mock_paid',
+                },
+                { id: 'j3', status: 'completed', selectedOfferId: 'o3' },
+            ],
+            offers: [
+                { id: 'o1', jobId: 'j1', status: 'accepted' },
+                { id: 'o2', jobId: 'j2', status: 'accepted' },
+                { id: 'o3', jobId: 'j3', status: 'accepted' },
+            ],
+            payments: [],
+        });
+        strict_1.default.equal(summary.jobsAccepted, 3);
+        strict_1.default.equal(summary.jobsPaid, 2);
+        strict_1.default.equal(summary.paymentPercent, 67);
+    });
+    (0, node_test_1.it)('scopes pilot funnel rows to one city so other cities cannot leak into the panel', () => {
+        const scoped = (0, pilot_core_1.scopePilotRowsToCity)({
+            jobs: [
+                { id: 'j1', city: 'İzmir', status: 'open' },
+                { id: 'j2', serviceCity: 'izmir', status: 'completed' },
+                { id: 'j3', city: 'İstanbul', status: 'completed' },
+            ],
+            offers: [
+                { id: 'o1', jobId: 'j1', status: 'pending' },
+                { id: 'o3', jobId: 'j3', status: 'accepted' },
+            ],
+            payments: [
+                { id: 'p2', jobId: 'j2', status: 'paid' },
+                { id: 'p3', jobId: 'j3', status: 'paid' },
+            ],
+        }, 'izmir');
+        strict_1.default.deepEqual(scoped.jobs.map((j) => j.id), ['j1', 'j2']);
+        strict_1.default.deepEqual(scoped.offers.map((o) => o.id), ['o1']);
+        strict_1.default.deepEqual(scoped.payments.map((p) => p.id), ['p2']);
+    });
     (0, node_test_1.it)('measures first-offer latency and the oldest active job without an offer', () => {
         const minute = 60000;
         const summary = (0, pilot_core_1.buildPilotFunnelSummary)({

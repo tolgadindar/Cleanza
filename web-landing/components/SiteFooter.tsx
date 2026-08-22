@@ -57,6 +57,7 @@ export default function SiteFooter() {
               <nav className="flex flex-col gap-2 text-sm text-white/75">
                 <Link href="/hakkimizda">Hakkımızda</Link>
                 <Link href="/gizlilik">Gizlilik</Link>
+                <Link href="/hesap-silme">Hesap Silme</Link>
                 <Link href="/mesafeli-satis">Mesafeli Satış</Link>
                 <Link href="/teslimat-iade">Teslimat ve İade</Link>
               </nav>

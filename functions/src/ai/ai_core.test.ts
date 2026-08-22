@@ -16,6 +16,7 @@ import {
   buildPilotOfferRiskQueue,
   canAutoActivatePilot,
   evaluatePilotReadinessChecks,
+  scopePilotRowsToCity,
 } from './pilot_core';
 
 describe('ai core', () => {
@@ -192,6 +193,59 @@ describe('pilot core', () => {
     assert.equal(summary.jobsCompleted, 1);
     assert.equal(summary.activeWithoutOffer, 0);
     assert.equal(summary.completionPercent, 100);
+  });
+
+  it('counts mock-paid jobs even without a matching payments collection row', () => {
+    const summary = buildPilotFunnelSummary({
+      jobs: [
+        {
+          id: 'j1',
+          status: 'completed',
+          selectedOfferId: 'o1',
+          isMockPayment: true,
+        },
+        {
+          id: 'j2',
+          status: 'completed',
+          selectedOfferId: 'o2',
+          paymentStatus: 'mock_paid',
+        },
+        { id: 'j3', status: 'completed', selectedOfferId: 'o3' },
+      ],
+      offers: [
+        { id: 'o1', jobId: 'j1', status: 'accepted' },
+        { id: 'o2', jobId: 'j2', status: 'accepted' },
+        { id: 'o3', jobId: 'j3', status: 'accepted' },
+      ],
+      payments: [],
+    });
+    assert.equal(summary.jobsAccepted, 3);
+    assert.equal(summary.jobsPaid, 2);
+    assert.equal(summary.paymentPercent, 67);
+  });
+
+  it('scopes pilot funnel rows to one city so other cities cannot leak into the panel', () => {
+    const scoped = scopePilotRowsToCity(
+      {
+        jobs: [
+          { id: 'j1', city: 'İzmir', status: 'open' },
+          { id: 'j2', serviceCity: 'izmir', status: 'completed' },
+          { id: 'j3', city: 'İstanbul', status: 'completed' },
+        ],
+        offers: [
+          { id: 'o1', jobId: 'j1', status: 'pending' },
+          { id: 'o3', jobId: 'j3', status: 'accepted' },
+        ],
+        payments: [
+          { id: 'p2', jobId: 'j2', status: 'paid' },
+          { id: 'p3', jobId: 'j3', status: 'paid' },
+        ],
+      },
+      'izmir',
+    );
+    assert.deepEqual(scoped.jobs.map((j) => j.id), ['j1', 'j2']);
+    assert.deepEqual(scoped.offers.map((o) => o.id), ['o1']);
+    assert.deepEqual(scoped.payments.map((p) => p.id), ['p2']);
   });
 
   it('measures first-offer latency and the oldest active job without an offer', () => {

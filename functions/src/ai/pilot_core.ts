@@ -1,7 +1,7 @@
 /**
  * Phase 18 — İzmir pilot readiness evaluation (advisory only).
  */
-import { IZMIR_PILOT_TARGET } from '../admin/market_location_policy';
+import { IZMIR_PILOT_TARGET, normalizeMarketKey } from '../admin/market_location_policy';
 
 export type ReadinessStatus = 'ready' | 'warning' | 'blocked' | 'not_tested';
 
@@ -58,6 +58,28 @@ export function buildPilotOfferRiskQueue(ctx: {
     .slice(0, Math.max(1, ctx.limit ?? 20));
 }
 
+/**
+ * Restricts jobs/offers/payments rows to a single pilot city before they feed
+ * the funnel/risk metrics below. Without this, `getPilotMonitoringOverview`
+ * silently mixed jobs from every city into the "İzmir Pilot İzleme" panel
+ * (offers/payments carry no city field of their own, so they are scoped by
+ * membership in the city-filtered job set).
+ */
+export function scopePilotRowsToCity(
+  ctx: { jobs: PilotRow[]; offers: PilotRow[]; payments: PilotRow[] },
+  cityKey: string,
+): { jobs: PilotRow[]; offers: PilotRow[]; payments: PilotRow[] } {
+  const jobs = ctx.jobs.filter(
+    (row) => normalizeMarketKey(String(row.city ?? row.serviceCity ?? '')) === cityKey,
+  );
+  const jobIds = new Set(jobs.map((row) => String(row.id ?? row.jobId ?? '')));
+  return {
+    jobs,
+    offers: ctx.offers.filter((row) => jobIds.has(String(row.jobId ?? ''))),
+    payments: ctx.payments.filter((row) => jobIds.has(String(row.jobId ?? ''))),
+  };
+}
+
 export function buildPilotFunnelSummary(ctx: {
   jobs: PilotRow[];
   offers: PilotRow[];
@@ -86,6 +108,20 @@ export function buildPilotFunnelSummary(ctx: {
       .map((row) => String(row.jobId ?? '').trim())
       .filter(Boolean),
   );
+  // Mock-paid jobs (sandbox pilot testing) record payment on the job document
+  // itself via completeMockJobPayment — they never create a `payments`
+  // collection row, so the check above alone always misses them.
+  for (const job of ctx.jobs) {
+    const jobId = String(job.id ?? job.jobId ?? '').trim();
+    if (!jobId) continue;
+    const jobPaymentStatus = String(job.paymentStatus ?? '').toLowerCase();
+    if (
+      job.isMockPayment === true ||
+      ['mock_paid', 'paid', 'paid_held', 'completed', 'provider_release_approved'].includes(jobPaymentStatus)
+    ) {
+      paidJobIds.add(jobId);
+    }
+  }
   const completed = ctx.jobs.filter((row) => ['completed', 'closed'].includes(
     String(row.status ?? '').toLowerCase(),
   )).length;

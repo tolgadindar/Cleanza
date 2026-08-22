@@ -787,7 +787,10 @@ class FirestoreService {
       if (job.customerId != uid) {
         throw Exception('Bu işlem için müşteri hesabı gerekir.');
       }
-      if (await isActiveStaff(uid)) {
+      // Korumalı sahip hesabı hem staff hem de kalıcı canlı müşteri olarak
+      // kullanılabildiği için (bkz. clearOwnTestAccountFlag) bu tek hesap
+      // için istisna — diğer tüm personel hesapları için engel aynen sürer.
+      if (uid != StaffModel.protectedSuperAdminUid && await isActiveStaff(uid)) {
         throw Exception('Bu işlem için müşteri hesabı gerekir.');
       }
 
@@ -899,7 +902,7 @@ class FirestoreService {
     if (payload['customerId'] != uid) {
       throw Exception('Bu işlem için müşteri hesabı gerekir.');
     }
-    if (await isActiveStaff(uid)) {
+    if (uid != StaffModel.protectedSuperAdminUid && await isActiveStaff(uid)) {
       throw Exception('Bu işlem için müşteri hesabı gerekir.');
     }
 
@@ -1090,7 +1093,7 @@ class FirestoreService {
       if (uid == null || uid != customerId) {
         throw Exception('Bu işlem için müşteri hesabı gerekir.');
       }
-      if (await isActiveStaff(uid)) {
+      if (uid != StaffModel.protectedSuperAdminUid && await isActiveStaff(uid)) {
         throw Exception('Bu işlem için müşteri hesabı gerekir.');
       }
 

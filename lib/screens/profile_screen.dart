@@ -23,6 +23,7 @@ import 'legal/public_legal_documents_screen.dart';
 import 'legal/my_legal_documents_screen.dart';
 import 'legal/prohibited_conduct_policy_screen.dart';
 import '../features/auth/controller/auth_provider.dart';
+import '../core/errors/safe_user_error.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../utils/turkish_cities.dart';
 import '../core/auth/app_mode.dart';
@@ -103,7 +104,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
         if (context.mounted) {
           showThemedSnackBar(
             context,
-            "Yükleme hatası: ${e.code} ${e.message}",
+            SafeUserError.messageFor(e),
             type: FeedbackType.error,
           );
         }
@@ -111,7 +112,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
         if (context.mounted) {
           showThemedSnackBar(
             context,
-            "Yükleme hatası: $e",
+            SafeUserError.messageFor(e),
             type: FeedbackType.error,
           );
         }
@@ -1051,7 +1052,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                           if (context.mounted) {
                             showThemedSnackBar(
                               context,
-                              'Hata: $e',
+                              SafeUserError.messageFor(e),
                               type: FeedbackType.error,
                             );
                           }
@@ -1103,7 +1104,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                     if (context.mounted) {
                       showThemedSnackBar(
                         context,
-                        'Hata: $e',
+                        SafeUserError.messageFor(e),
                         type: FeedbackType.error,
                       );
                     }
@@ -1156,7 +1157,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                     if (context.mounted) {
                       showThemedSnackBar(
                         context,
-                        'Hata: $e',
+                        SafeUserError.messageFor(e),
                         type: FeedbackType.error,
                       );
                     }

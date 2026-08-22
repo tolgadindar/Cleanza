@@ -156,6 +156,14 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
         await _openCity(_selectedCity!);
       }
       await _loadCities();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${district.district} güncellendi: ${enableCustomers ? 'açıldı' : 'kapatıldı'}',
+          ),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -239,11 +247,90 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
       }
       await _openCity(city);
       await _loadCities();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${targets.length} ilçe açıldı.')),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Tümünü aç işlemi başarısız oldu: $e')),
+      );
+    }
+  }
+
+  Future<void> _bulkOpenAllCategories(MarketCitySummary city) async {
+    if (!CrmPermissionGuard.canManageLocations(widget.staff)) return;
+    if (_environment == 'sandbox' &&
+        (_testRunId == null || _testRunId!.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Sandbox bölge değişikliği için testRun bağlamı gerekli.',
+          ),
+        ),
+      );
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surfaceOlive,
+        title: const Text(
+          'Tüm kategorileri kendi ekibimle kapsa',
+          style: TextStyle(color: AppTheme.textCream),
+        ),
+        content: Text(
+          '${city.city} iline bağlı tüm ilçelerde, tüm hizmet kategorileri '
+          '"usta var" olarak işaretlenecek — kayıtlı usta olmasa bile '
+          'müşteriler iş talebi oluşturabilecek. Bu talepler otomatik hiçbir '
+          'ustaya gitmez; siz veya CRM ekibi bu işleri kendi ekibinize '
+          '(Cleanza İç Ekip) manuel yönlendirmelisiniz. Devam edilsin mi?',
+          style: const TextStyle(color: AppTheme.secondaryGrey),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Kapsa'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final reason = await _promptReason(
+      'Tüm kategorileri iç ekiple kapsa (${city.city})',
+    );
+    if (reason == null) return;
+    if (!mounted) return;
+    setState(() => _loading = true);
+    try {
+      final result = await _service.bulkOpenCityAllCategories(
+        city: city.city,
+        reason: reason,
+        environment: _environment,
+        testRunId: _testRunId,
+      );
+      await _openCity(city);
+      await _loadCities();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${result['districtCount']} ilçe, ${result['categoryCount']} '
+            'kategori kapsandı.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('İşlem başarısız oldu: $e')),
       );
     }
   }
@@ -393,30 +480,45 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
 
   Future<String?> _promptReason(String title) async {
     final ctrl = TextEditingController();
+    String? errorText;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.surfaceOlive,
-        title: Text(title, style: const TextStyle(color: AppTheme.textCream)),
-        content: TextField(
-          controller: ctrl,
-          maxLines: 2,
-          style: const TextStyle(color: AppTheme.textCream),
-          decoration: const InputDecoration(labelText: 'Gerekçe / not'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: AppTheme.surfaceOlive,
+          title: Text(title, style: const TextStyle(color: AppTheme.textCream)),
+          content: TextField(
+            controller: ctrl,
+            maxLines: 2,
+            autofocus: true,
+            style: const TextStyle(color: AppTheme.textCream),
+            decoration: InputDecoration(
+              labelText: 'Gerekçe / not',
+              errorText: errorText,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Vazgeç'),
+            ),
+            TextButton(
+              onPressed: () {
+                if (ctrl.text.trim().length < 3) {
+                  setDialogState(
+                    () => errorText = 'En az 3 karakter girin',
+                  );
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Onayla'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Vazgeç'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Onayla'),
-          ),
-        ],
       ),
     );
-    if (ok != true || ctrl.text.trim().length < 3) return null;
+    if (ok != true) return null;
     return ctrl.text.trim();
   }
 
@@ -551,6 +653,12 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
                   onPressed: _loading ? null : () => _bulkOpenAllDistricts(city),
                   icon: const Icon(Icons.public, size: 18),
                   label: const Text('Tümünü Aç'),
+                ),
+              if (CrmPermissionGuard.canManageLocations(widget.staff))
+                TextButton.icon(
+                  onPressed: _loading ? null : () => _bulkOpenAllCategories(city),
+                  icon: const Icon(Icons.groups_outlined, size: 18),
+                  label: const Text('Ekibimle Kapsa'),
                 ),
             ],
           ),

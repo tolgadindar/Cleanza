@@ -12,6 +12,7 @@ import '../../core/conduct/contextual_conduct_warning_banner.dart';
 import '../../core/conduct/contextual_warning_catalog.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/team_service.dart';
+import '../../core/errors/safe_user_error.dart';
 
 /// Team Leader quality-control review for a completed assignment.
 class TeamLeaderReviewScreen extends ConsumerStatefulWidget {
@@ -124,7 +125,9 @@ class _TeamLeaderReviewScreenState
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(SafeUserError.messageFor(e))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -156,7 +159,9 @@ class _TeamLeaderReviewScreenState
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(SafeUserError.messageFor(e))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

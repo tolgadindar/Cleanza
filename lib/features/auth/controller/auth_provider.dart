@@ -108,6 +108,28 @@ class AuthController {
     );
   }
 
+  Future<UserModel?> completeFirebaseGoogleSignIn({
+    required UserCredential userCredential,
+    required String userType,
+    String? registrationPhone,
+  }) {
+    return _authService.completeFirebaseGoogleSignIn(
+      userCredential: userCredential,
+      userType: userType,
+      registrationPhone: registrationPhone,
+    );
+  }
+
+  Future<UserModel?> completeAuthenticatedGoogleUser({
+    required User firebaseUser,
+    required String userType,
+  }) {
+    return _authService.completeAuthenticatedGoogleUser(
+      firebaseUser: firebaseUser,
+      userType: userType,
+    );
+  }
+
   // Apple ile giriş
   Future<UserModel?> signInWithApple({required String userType}) async {
     try {

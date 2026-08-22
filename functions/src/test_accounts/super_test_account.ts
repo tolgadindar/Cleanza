@@ -13,6 +13,7 @@ import {
   ensureAdminApp,
 } from './admin_sdk';
 import { setCustomerActiveFlow, releaseCustomerActiveFlow } from '../marketplace/customer_active_flow';
+import { PROTECTED_SUPER_ADMIN_UID } from '../admin/staff_permissions';
 
 const SUPER_EMAIL = 'cleanza.supertest@cleanza.com.tr';
 const SUPER_PASSWORD = 'CleanzaTest123!';
@@ -1741,6 +1742,36 @@ export const removeLegacyTestAccounts = onCall(async (request) => {
     removed,
     skipped,
   };
+});
+
+/**
+ * Sahibinin kendi hesabını (yalnızca PROTECTED_SUPER_ADMIN_UID) müşteri
+ * tarafında kalıcı olarak canlı (live) davranacak şekilde test işaretlerinden
+ * çıkarır. Bu, staff/{uid}.environment'ı (CRM login ortamı, zaten 'live')
+ * ETKİLEMEZ — sadece users/{uid} üzerindeki isTestAccount/isSuperTestAccount/
+ * testRunId/activeSuperTestRunId alanlarını temizler, ki
+ * resolveCustomerJobCreateSandboxContext bu hesabı artık sandbox'a değil
+ * canlıya yönlendirsin. Kasıtlı olarak dar kapsamlı: hedef uid parametresi
+ * YOK, yalnızca çağıranın kendi hesabını değiştirebilir — bu bir genel
+ * "kullanıcı düzenle" aracı değildir.
+ */
+export const clearOwnTestAccountFlag = onCall(async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
+  if (uid !== PROTECTED_SUPER_ADMIN_UID) {
+    throw new HttpsError('permission-denied', 'Bu işlem yalnızca korumalı sahip hesabı için kullanılabilir.');
+  }
+  const FieldValue = adminFieldValue();
+  await db().collection('users').doc(uid).set(
+    {
+      isTestAccount: FieldValue.delete(),
+      isSuperTestAccount: FieldValue.delete(),
+      testRunId: FieldValue.delete(),
+      activeSuperTestRunId: FieldValue.delete(),
+    },
+    { merge: true },
+  );
+  return { ok: true };
 });
 
 const PLAIN_REASONS: Record<string, string> = {

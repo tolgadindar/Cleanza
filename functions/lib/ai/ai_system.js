@@ -679,9 +679,7 @@ async function getPilotMonitoringOverviewHandler(request) {
     const project = (snap) => snap.docs
         .map((d) => ({ id: d.id, ...d.data() }))
         .filter((row) => matchesEnvironment(row, environment, testRunId));
-    const jobs = project(jobsSnap);
-    const offers = project(offersSnap);
-    const payments = project(paymentsSnap);
+    const { jobs, offers, payments } = (0, pilot_core_1.scopePilotRowsToCity)({ jobs: project(jobsSnap), offers: project(offersSnap), payments: project(paymentsSnap) }, 'izmir');
     const aiRuns = project(aiRunsSnap);
     const moderation = project(moderationSnap);
     const funnel = (0, pilot_core_1.buildPilotFunnelSummary)({ jobs, offers, payments });

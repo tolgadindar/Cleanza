@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 
 import 'google_sign_in_lifecycle.dart';
 
-Widget buildGoogleSignInButton({required bool enabled}) {
+Widget buildGoogleSignInButton({
+  required bool enabled,
+  Future<void> Function()? onWebPressed,
+}) {
   return SizedBox(
     width: double.infinity,
     height: 48,

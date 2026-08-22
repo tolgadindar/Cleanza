@@ -27,6 +27,7 @@ import {
   sanitizeMarketProjection,
 } from './market_location_policy';
 import { assertStaffPermission, loadStaffContext } from './staff_permissions';
+import { allServices } from '../services/service_catalog';
 
 type Json = Record<string, unknown>;
 const db = () => adminFirestore();
@@ -404,6 +405,11 @@ export async function updateMarketLocationSettingsHandler(request: CallableReque
   const correlationId = randomUUID();
   await db().collection('market_locations').doc(docId).set({
     ...patch,
+    // Firestore's set() rejects `undefined` values outright (patch.testRunId
+    // is `undefined` for live/non-sandbox writes) — FieldValue.delete() is
+    // the correct sentinel to clear/omit a field, mirroring the working
+    // pattern already used a few lines below in setCategoryAvailabilityOverrideHandler.
+    testRunId: environment === 'sandbox' ? testRunId : FieldValue.delete(),
     updatedAt: FieldValue.serverTimestamp(),
   }, { merge: true });
   await db().collection('adminAuditEvents').add({
@@ -517,6 +523,88 @@ export async function setCategoryAvailabilityOverrideHandler(request: CallableRe
   return { ok: true, id: docId, categoryId, available: clear ? null : available, correlationId };
 }
 
+/**
+ * "Kayıtlı usta yok ama kendi (sisteme kayıtlı olmayan) ekibim işi
+ * halledebilir" senaryosu için: bir ilin TÜM ilçelerinde TÜM katalog
+ * kategorilerini manuel "usta var" (categoryOverrides[categoryId]=true)
+ * olarak işaretler — normal otomatik usta-eşleşmesini (resolveServiceAvailability
+ * içindeki providerCoversLocation/providerServesCategory) tamamen atlar, tıpkı
+ * setCategoryAvailabilityOverrideHandler'ın tek kategori için yaptığı gibi.
+ * Sonuç: müşteri iş talebi oluşturabilir (create_customer_job_request.ts artık
+ * bloklamaz) ama işi hiçbir kayıtlı usta otomatik görmez — personel bu işleri
+ * CRM'den görüp dispatchJobToInternalTeam ile kendi ekibine manuel yönlendirmelidir.
+ * Bilinçli olarak sadece consumerOnboarding/normalJobs vb. ile aynı yerde,
+ * tek bir set() çağrısıyla birlikte yazılır (ilçe başına 15+ ayrı çağrı yerine).
+ */
+export async function bulkOpenCityAllCategoriesHandler(request: CallableRequest<Json>) {
+  const actor = await assertMarketManage(request);
+  const data = request.data ?? {};
+  const reason = requireReason(data);
+  const environment = resolveEnvironment(data);
+  const testRunId = resolveTestRunId(data);
+  if (environment === 'sandbox' && !testRunId) {
+    throw new HttpsError('invalid-argument', 'Sandbox işlemlerinde testRunId zorunludur.');
+  }
+  assertSandboxWriteIsolation(actor, environment, testRunId);
+  const city = normalizeCityLabel(data.city ?? '');
+  if (!city) throw new HttpsError('invalid-argument', 'Şehir bilgisi gerekli.');
+  const districts = districtsForProvince(city);
+  if (districts.length === 0) {
+    throw new HttpsError('invalid-argument', 'Bu il için ilçe listesi bulunamadı.');
+  }
+
+  const categoryIds = allServices().map((s) => s.serviceId);
+  const categoryOverrides: Record<string, boolean> = {};
+  for (const id of categoryIds) categoryOverrides[id] = true;
+
+  await Promise.all(
+    districts.map(async (district) => {
+      const districtLabel = normalizeDistrictLabel(district);
+      const docId = marketDocId('district', { city, district: districtLabel });
+      const base = defaultDistrictSettings(city, districtLabel, environment);
+      await db()
+        .collection('market_locations')
+        .doc(docId)
+        .set(
+          {
+            ...base,
+            marketState: 'customer_pilot',
+            consumerOnboarding: true,
+            corporateOnboarding: true,
+            providerOnboarding: true,
+            normalJobs: true,
+            emergencyJobs: true,
+            environment,
+            isTestData: environment === 'sandbox',
+            testRunId: environment === 'sandbox' ? testRunId : FieldValue.delete(),
+            updatedByStaffId: actor.staffId,
+            lastChangeReason: reason,
+            updatedAt: FieldValue.serverTimestamp(),
+            categoryOverrides,
+          },
+          { merge: true },
+        );
+    }),
+  );
+
+  await db()
+    .collection('adminAuditEvents')
+    .add({
+      actorUid: actor.staffId,
+      action: 'market_location_bulk_open_all_categories',
+      targetType: 'market_location',
+      targetId: `city:${city}`,
+      reason,
+      environment,
+      testRunId: testRunId ?? null,
+      districtCount: districts.length,
+      categoryCount: categoryIds.length,
+      serverTimestamp: FieldValue.serverTimestamp(),
+    });
+
+  return { ok: true, districtCount: districts.length, categoryCount: categoryIds.length };
+}
+
 export async function resolveMarketEligibilityForAddress(params: {
   city: string;
   district: string;
@@ -576,3 +664,4 @@ export const updateMarketLocationSettings = onCall({ cors: true }, updateMarketL
 export const setCategoryAvailabilityOverride = onCall({ cors: true }, setCategoryAvailabilityOverrideHandler);
 export const getMarketEligibility = onCall({ cors: true }, getMarketEligibilityHandler);
 export const getIzmirPilotStatus = onCall({ cors: true }, getIzmirPilotStatusHandler);
+export const bulkOpenCityAllCategories = onCall({ cors: true }, bulkOpenCityAllCategoriesHandler);

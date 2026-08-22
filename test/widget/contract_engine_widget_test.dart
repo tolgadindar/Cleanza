@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cleanza/core/legal/legal_document_types.dart';
@@ -49,18 +50,20 @@ void main() {
 
   testWidgets('contract review has separate checkboxes', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: ContractReviewScreen(
-          documentInstanceId: 'test',
-          title: 'İş Paketi Hizmet Sözleşmesi',
-          summary: 'Özet metin',
-          fullText:
-              LegalTemplateCatalog.byDocumentType(
-                LegalDocumentType.workPackageServiceAgreement,
-              )?.contentTemplate ??
-              'tam',
-          documentHash: 'abc123',
-          requireEarlyPerformance: true,
+      ProviderScope(
+        child: MaterialApp(
+          home: ContractReviewScreen(
+            documentInstanceId: 'test',
+            title: 'İş Paketi Hizmet Sözleşmesi',
+            summary: 'Özet metin',
+            fullText:
+                LegalTemplateCatalog.byDocumentType(
+                  LegalDocumentType.workPackageServiceAgreement,
+                )?.contentTemplate ??
+                'tam',
+            documentHash: 'abc123',
+            requireEarlyPerformance: true,
+          ),
         ),
       ),
     );

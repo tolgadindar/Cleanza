@@ -9,6 +9,7 @@ import '../../core/orchestration/corporate_current_action.dart';
 import '../../core/services/master_category_catalog.dart';
 import '../../core/services/periodic_maintenance_catalog.dart';
 import '../../services/corporate_recurring_service.dart';
+import '../../core/errors/safe_user_error.dart';
 
 /// Corporate home dashboard: open / approval / projects / maintenance / reports.
 class CorporateDashboardBody extends StatelessWidget {
@@ -295,7 +296,7 @@ class _CorporateRequestsBodyState extends State<CorporateRequestsBody> {
       );
       setState(() => _message = 'Talep oluşturuldu: $jobId');
     } catch (e) {
-      setState(() => _message = 'Hata: $e');
+      setState(() => _message = SafeUserError.messageFor(e));
     } finally {
       setState(() => _busy = false);
     }

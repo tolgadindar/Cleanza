@@ -32,7 +32,9 @@ void main() {
         rules,
         contains(
           RegExp(
-            r'match /legalDocumentInstances/\{instanceId\}\s*\{\s*allow read: if isLegalDocumentParty\(resource\.data\)\s*'
+            r'match /legalDocumentInstances/\{instanceId\}[\s\S]*?allow get: if isLegalDocumentParty\(resource\.data\)\s*'
+            r"\|\| \(isActiveStaff\(\) && staffHasPermission\('jobs\.read'\)\);"
+            r'[\s\S]*?allow list: if request\.auth\.uid in resource\.data\.requiredPartyUserIds\s*'
             r"\|\| \(isActiveStaff\(\) && staffHasPermission\('jobs\.read'\)\);"
             r'\s*allow create, update, delete: if false;',
             multiLine: true,

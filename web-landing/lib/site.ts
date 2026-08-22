@@ -51,9 +51,19 @@ export const APP_LINKS = {
 export const PUBLIC_ROUTES: { path: string; title: string; description: string }[] = [
   {
     path: "/",
-    title: "Cleanza | Hizmet Platformu",
+    title: "İzmir Usta ve Hizmet Platformu | Cleanza",
     description:
-      "Temizlik, tadilat, tesisat ve daha fazlası için güvenilir hizmet talebi oluşturun; ustalardan teklif alın.",
+      "İzmir'de elektrik ve tadilat başta olmak üzere hizmet talebi oluşturun; uygunluğu doğrulanan ustalardan teklif alın.",
+  },
+  {
+    path: "/izmir/konak-elektrik-ustasi",
+    title: "Konak Elektrik Ustası",
+    description: "İzmir Konak'ta elektrik arızası, priz, aydınlatma ve tesisat işleri için kontrollü pilot talebi oluşturun.",
+  },
+  {
+    path: "/izmir/konak-tadilat-ustasi",
+    title: "Konak Tadilat Ustası",
+    description: "İzmir Konak'ta küçük tadilat ve ev onarım işleri için kontrollü pilot talebi oluşturun.",
   },
   {
     path: "/hizmetler",
@@ -109,6 +119,11 @@ export const PUBLIC_ROUTES: { path: string; title: string; description: string }
     path: "/gizlilik",
     title: "Gizlilik",
     description: "Gizlilik ve KVKK bilgilendirmesi.",
+  },
+  {
+    path: "/hesap-silme",
+    title: "Hesap Silme",
+    description: "Hesap ve kişisel veri silme talebi.",
   },
   {
     path: "/mesafeli-satis",

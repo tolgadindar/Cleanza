@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getIzmirPilotStatus = exports.getMarketEligibility = exports.setCategoryAvailabilityOverride = exports.updateMarketLocationSettings = exports.getAdminMarketLocationDetail = exports.getAdminMarketLocations = void 0;
+exports.bulkOpenCityAllCategories = exports.getIzmirPilotStatus = exports.getMarketEligibility = exports.setCategoryAvailabilityOverride = exports.updateMarketLocationSettings = exports.getAdminMarketLocationDetail = exports.getAdminMarketLocations = void 0;
 exports.assertMarketLocationAllowed = assertMarketLocationAllowed;
 exports.buildIzmirPilotStatus = buildIzmirPilotStatus;
 exports.countEnabledIzmirConsumerDistricts = countEnabledIzmirConsumerDistricts;
@@ -8,6 +8,7 @@ exports.getAdminMarketLocationsHandler = getAdminMarketLocationsHandler;
 exports.getAdminMarketLocationDetailHandler = getAdminMarketLocationDetailHandler;
 exports.updateMarketLocationSettingsHandler = updateMarketLocationSettingsHandler;
 exports.setCategoryAvailabilityOverrideHandler = setCategoryAvailabilityOverrideHandler;
+exports.bulkOpenCityAllCategoriesHandler = bulkOpenCityAllCategoriesHandler;
 exports.resolveMarketEligibilityForAddress = resolveMarketEligibilityForAddress;
 exports.getMarketEligibilityHandler = getMarketEligibilityHandler;
 exports.getIzmirPilotStatusHandler = getIzmirPilotStatusHandler;
@@ -19,6 +20,7 @@ const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const market_location_policy_1 = require("./market_location_policy");
 const staff_permissions_1 = require("./staff_permissions");
+const service_catalog_1 = require("../services/service_catalog");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const TR_PROVINCES_DISTRICTS = JSON.parse((0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '../../data/tr_provinces_districts.json'), 'utf8'));
 function allProvinceNames() {
@@ -350,6 +352,11 @@ async function updateMarketLocationSettingsHandler(request) {
     const correlationId = (0, crypto_1.randomUUID)();
     await db().collection('market_locations').doc(docId).set({
         ...patch,
+        // Firestore's set() rejects `undefined` values outright (patch.testRunId
+        // is `undefined` for live/non-sandbox writes) — FieldValue.delete() is
+        // the correct sentinel to clear/omit a field, mirroring the working
+        // pattern already used a few lines below in setCategoryAvailabilityOverrideHandler.
+        testRunId: environment === 'sandbox' ? testRunId : firestore_1.FieldValue.delete(),
         updatedAt: firestore_1.FieldValue.serverTimestamp(),
     }, { merge: true });
     await db().collection('adminAuditEvents').add({
@@ -455,6 +462,80 @@ async function setCategoryAvailabilityOverrideHandler(request) {
     });
     return { ok: true, id: docId, categoryId, available: clear ? null : available, correlationId };
 }
+/**
+ * "Kayıtlı usta yok ama kendi (sisteme kayıtlı olmayan) ekibim işi
+ * halledebilir" senaryosu için: bir ilin TÜM ilçelerinde TÜM katalog
+ * kategorilerini manuel "usta var" (categoryOverrides[categoryId]=true)
+ * olarak işaretler — normal otomatik usta-eşleşmesini (resolveServiceAvailability
+ * içindeki providerCoversLocation/providerServesCategory) tamamen atlar, tıpkı
+ * setCategoryAvailabilityOverrideHandler'ın tek kategori için yaptığı gibi.
+ * Sonuç: müşteri iş talebi oluşturabilir (create_customer_job_request.ts artık
+ * bloklamaz) ama işi hiçbir kayıtlı usta otomatik görmez — personel bu işleri
+ * CRM'den görüp dispatchJobToInternalTeam ile kendi ekibine manuel yönlendirmelidir.
+ * Bilinçli olarak sadece consumerOnboarding/normalJobs vb. ile aynı yerde,
+ * tek bir set() çağrısıyla birlikte yazılır (ilçe başına 15+ ayrı çağrı yerine).
+ */
+async function bulkOpenCityAllCategoriesHandler(request) {
+    const actor = await assertMarketManage(request);
+    const data = request.data ?? {};
+    const reason = requireReason(data);
+    const environment = resolveEnvironment(data);
+    const testRunId = resolveTestRunId(data);
+    if (environment === 'sandbox' && !testRunId) {
+        throw new https_1.HttpsError('invalid-argument', 'Sandbox işlemlerinde testRunId zorunludur.');
+    }
+    assertSandboxWriteIsolation(actor, environment, testRunId);
+    const city = (0, market_location_policy_1.normalizeCityLabel)(data.city ?? '');
+    if (!city)
+        throw new https_1.HttpsError('invalid-argument', 'Şehir bilgisi gerekli.');
+    const districts = districtsForProvince(city);
+    if (districts.length === 0) {
+        throw new https_1.HttpsError('invalid-argument', 'Bu il için ilçe listesi bulunamadı.');
+    }
+    const categoryIds = (0, service_catalog_1.allServices)().map((s) => s.serviceId);
+    const categoryOverrides = {};
+    for (const id of categoryIds)
+        categoryOverrides[id] = true;
+    await Promise.all(districts.map(async (district) => {
+        const districtLabel = (0, market_location_policy_1.normalizeDistrictLabel)(district);
+        const docId = (0, market_location_policy_1.marketDocId)('district', { city, district: districtLabel });
+        const base = (0, market_location_policy_1.defaultDistrictSettings)(city, districtLabel, environment);
+        await db()
+            .collection('market_locations')
+            .doc(docId)
+            .set({
+            ...base,
+            marketState: 'customer_pilot',
+            consumerOnboarding: true,
+            corporateOnboarding: true,
+            providerOnboarding: true,
+            normalJobs: true,
+            emergencyJobs: true,
+            environment,
+            isTestData: environment === 'sandbox',
+            testRunId: environment === 'sandbox' ? testRunId : firestore_1.FieldValue.delete(),
+            updatedByStaffId: actor.staffId,
+            lastChangeReason: reason,
+            updatedAt: firestore_1.FieldValue.serverTimestamp(),
+            categoryOverrides,
+        }, { merge: true });
+    }));
+    await db()
+        .collection('adminAuditEvents')
+        .add({
+        actorUid: actor.staffId,
+        action: 'market_location_bulk_open_all_categories',
+        targetType: 'market_location',
+        targetId: `city:${city}`,
+        reason,
+        environment,
+        testRunId: testRunId ?? null,
+        districtCount: districts.length,
+        categoryCount: categoryIds.length,
+        serverTimestamp: firestore_1.FieldValue.serverTimestamp(),
+    });
+    return { ok: true, districtCount: districts.length, categoryCount: categoryIds.length };
+}
 async function resolveMarketEligibilityForAddress(params) {
     const city = (0, market_location_policy_1.normalizeCityLabel)(params.city);
     const district = (0, market_location_policy_1.normalizeDistrictLabel)(params.district);
@@ -505,3 +586,4 @@ exports.updateMarketLocationSettings = (0, https_1.onCall)({ cors: true }, updat
 exports.setCategoryAvailabilityOverride = (0, https_1.onCall)({ cors: true }, setCategoryAvailabilityOverrideHandler);
 exports.getMarketEligibility = (0, https_1.onCall)({ cors: true }, getMarketEligibilityHandler);
 exports.getIzmirPilotStatus = (0, https_1.onCall)({ cors: true }, getIzmirPilotStatusHandler);
+exports.bulkOpenCityAllCategories = (0, https_1.onCall)({ cors: true }, bulkOpenCityAllCategoriesHandler);

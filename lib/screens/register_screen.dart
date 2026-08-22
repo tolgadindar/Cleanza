@@ -408,7 +408,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         SizedBox(height: 24.h),
         SizedBox(
           height: 48,
-          child: buildGoogleSignInButton(enabled: !_isLoading),
+          child: buildGoogleSignInButton(
+            enabled: !_isLoading,
+          ),
         ),
         if (!kIsWeb && (Platform.isIOS || Platform.isMacOS)) ...[
           SizedBox(height: 16.h),

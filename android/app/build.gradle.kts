@@ -1,6 +1,14 @@
 import java.util.Properties
 import java.io.FileInputStream
 
+val cleanzaLocalProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) load(FileInputStream(file))
+}
+val cleanzaMapsApiKey = System.getenv("CLEANZA_GOOGLE_MAPS_API_KEY")
+    ?: cleanzaLocalProperties.getProperty("maps.apiKey")
+    ?: ""
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -14,8 +22,7 @@ android {
     namespace = "com.birtakimyazilim.cleanza"
     compileSdk = flutter.compileSdkVersion
     
-    // GÜNCELLEME 1: NDK versiyonu sabitlendi
-    ndkVersion = "27.0.12077973"
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
@@ -28,7 +35,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.birtakimyazilim.cleanza"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -39,6 +45,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = cleanzaMapsApiKey
     }
 
     // Release signing configuration
@@ -47,7 +54,6 @@ android {
             val keystorePropertiesFile = rootProject.file("key.properties")
             val keystoreProperties = Properties()
             
-            // Eğer key.properties dosyası varsa kullan
             if (keystorePropertiesFile.exists()) {
                 keystoreProperties.load(FileInputStream(keystorePropertiesFile))
                 keyAlias = keystoreProperties["keyAlias"] as String?
@@ -55,18 +61,20 @@ android {
                 storeFile = keystoreProperties["storeFile"]?.let { file(it) }
                 storePassword = keystoreProperties["storePassword"] as String?
             } else {
-                // key.properties yoksa debug key kullan (development için)
-                // Production'da mutlaka release keystore oluşturun!
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
-                storeFile = file("${System.getProperty("user.home")}/.android/debug.keystore")
-                storePassword = "android"
+                throw GradleException(
+                    "Release signing requires android/key.properties; debug signing is forbidden."
+                )
             }
         }
     }
 
     buildTypes {
         release {
+            if (cleanzaMapsApiKey.isBlank()) {
+                throw GradleException(
+                    "Release build requires CLEANZA_GOOGLE_MAPS_API_KEY or maps.apiKey in android/local.properties."
+                )
+            }
             // Release build için signing config kullan
             signingConfig = signingConfigs.getByName("release")
             

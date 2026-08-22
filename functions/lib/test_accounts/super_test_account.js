@@ -3,13 +3,14 @@
  * Süper test hesabı — tek UID, çoklu persona (Auth switch yok).
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.diagnoseSuperTestRun = exports.removeLegacyTestAccounts = exports.cleanAllTestData = exports.cleanupSuperTestData = exports.resetSuperTestRun = exports.startSuperTestRun = exports.repairSuperTestRun = exports.repairSuperTestPrimaryCategory = exports.ensureSuperTestAccount = exports.createOrRepairSuperTestAccount = exports.SUPER_TEST_PRIMARY_CATEGORY_REPAIR_TARGET_UID = exports.SUPER_TEST_CANONICAL_PRIMARY_CATEGORY = void 0;
+exports.diagnoseSuperTestRun = exports.clearOwnTestAccountFlag = exports.removeLegacyTestAccounts = exports.cleanAllTestData = exports.cleanupSuperTestData = exports.resetSuperTestRun = exports.startSuperTestRun = exports.repairSuperTestRun = exports.repairSuperTestPrimaryCategory = exports.ensureSuperTestAccount = exports.createOrRepairSuperTestAccount = exports.SUPER_TEST_PRIMARY_CATEGORY_REPAIR_TARGET_UID = exports.SUPER_TEST_CANONICAL_PRIMARY_CATEGORY = void 0;
 exports.planSuperTestPrimaryCategoryRepair = planSuperTestPrimaryCategoryRepair;
 exports.seedSuperTestAccountCore = seedSuperTestAccountCore;
 const https_1 = require("firebase-functions/v2/https");
 const panel_admin_auth_1 = require("./panel_admin_auth");
 const admin_sdk_1 = require("./admin_sdk");
 const customer_active_flow_1 = require("../marketplace/customer_active_flow");
+const staff_permissions_1 = require("../admin/staff_permissions");
 const SUPER_EMAIL = 'cleanza.supertest@cleanza.com.tr';
 const SUPER_PASSWORD = 'CleanzaTest123!';
 const SUPER_PHONE = '+905550000199';
@@ -1547,6 +1548,33 @@ exports.removeLegacyTestAccounts = (0, https_1.onCall)(async (request) => {
         removed,
         skipped,
     };
+});
+/**
+ * Sahibinin kendi hesabını (yalnızca PROTECTED_SUPER_ADMIN_UID) müşteri
+ * tarafında kalıcı olarak canlı (live) davranacak şekilde test işaretlerinden
+ * çıkarır. Bu, staff/{uid}.environment'ı (CRM login ortamı, zaten 'live')
+ * ETKİLEMEZ — sadece users/{uid} üzerindeki isTestAccount/isSuperTestAccount/
+ * testRunId/activeSuperTestRunId alanlarını temizler, ki
+ * resolveCustomerJobCreateSandboxContext bu hesabı artık sandbox'a değil
+ * canlıya yönlendirsin. Kasıtlı olarak dar kapsamlı: hedef uid parametresi
+ * YOK, yalnızca çağıranın kendi hesabını değiştirebilir — bu bir genel
+ * "kullanıcı düzenle" aracı değildir.
+ */
+exports.clearOwnTestAccountFlag = (0, https_1.onCall)(async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid)
+        throw new https_1.HttpsError('unauthenticated', 'Giriş gerekli.');
+    if (uid !== staff_permissions_1.PROTECTED_SUPER_ADMIN_UID) {
+        throw new https_1.HttpsError('permission-denied', 'Bu işlem yalnızca korumalı sahip hesabı için kullanılabilir.');
+    }
+    const FieldValue = (0, admin_sdk_1.adminFieldValue)();
+    await db().collection('users').doc(uid).set({
+        isTestAccount: FieldValue.delete(),
+        isSuperTestAccount: FieldValue.delete(),
+        testRunId: FieldValue.delete(),
+        activeSuperTestRunId: FieldValue.delete(),
+    }, { merge: true });
+    return { ok: true };
 });
 const PLAIN_REASONS = {
     customer_job_created: 'Keşif operatörü henüz kabul isteği göndermedi.',

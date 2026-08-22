@@ -674,7 +674,7 @@ class _ActiveJobBody extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('$e')));
+        ).showSnackBar(SnackBar(content: Text(SafeUserError.messageFor(e))));
       }
     }
   }
@@ -748,7 +748,7 @@ class _ActiveJobBody extends ConsumerWidget {
           if (context.mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(SnackBar(content: Text('$e')));
+            ).showSnackBar(SnackBar(content: Text(SafeUserError.messageFor(e))));
           }
         }
         return;

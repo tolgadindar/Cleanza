@@ -47,6 +47,7 @@ import '../core/search/marketplace_provider_search_result.dart';
 import '../core/customer/customer_saved_address_mapper.dart';
 import '../services/customer_integrity_service.dart';
 import '../core/marketplace/category_availability_service.dart';
+import '../core/presentation/category_image_assets.dart';
 import '../features/customer/category_availability_provider.dart';
 import '../widgets/customer/customer_home_sections.dart';
 import '../widgets/notification_bell_button.dart';
@@ -385,9 +386,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             tooltip: 'İzmir\'in En İyi Ustaları',
             onPressed: () {
               Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const BestProvidersScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const BestProvidersScreen()),
               );
             },
             icon: const Icon(Icons.emoji_events_outlined),
@@ -429,10 +428,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   Widget _buildHomeContent(WidgetRef ref) {
     final isSearching = _searchKeyword.trim().length >= 2;
+    final usesBottomBar =
+        ShellBreakpoints.modeForWidth(MediaQuery.sizeOf(context).width) ==
+        ShellNavMode.bottomBar;
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        padding: EdgeInsets.fromLTRB(24, 20, 24, usesBottomBar ? 112 : 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1380,6 +1382,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             cat['icon']?.toString() ??
             _getIconNameForCategory(cat['name']?.toString() ?? '');
         final iconData = _getIconFromString(iconName);
+        final imageAsset = CategoryImageAssets.resolve(cat);
         final availability = availabilityService.lookupAvailability(
           availabilityMap,
           cat,
@@ -1407,67 +1410,104 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 color: AppTheme.surfaceOlive,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: AppTheme.secondaryGrey.withOpacity(0.2),
+                  color: AppTheme.secondaryGrey.withValues(alpha: 0.2),
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: AppTheme.backgroundOlive.withOpacity(0.18),
+                    color: AppTheme.backgroundOlive.withValues(alpha: 0.18),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
                 ],
               ),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    height: 48,
-                    width: 48,
-                    decoration: BoxDecoration(
-                      color: AppTheme.accentMustard.withOpacity(0.16),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppTheme.accentMustard.withOpacity(0.35),
-                        width: 1,
-                      ),
-                    ),
-                    child: Icon(iconData, color: AppTheme.textCream, size: 24),
-                  ),
-                  SizedBox(height: 8.h),
-                  if (availability.badge !=
-                      CategoryAvailabilityBadge.locationMissing)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _badgeColor(
-                          availability.badge,
-                        ).withOpacity(0.18),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        availability.badgeLabel,
-                        style: TextStyle(
-                          color: _badgeColor(availability.badge),
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ClipRRect(
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(15),
+                          ),
+                          child: imageAsset == null
+                              ? ColoredBox(
+                                  color: AppTheme.accentMustard.withValues(
+                                    alpha: 0.16,
+                                  ),
+                                  child: Icon(
+                                    iconData,
+                                    color: AppTheme.textCream,
+                                    size: 30,
+                                  ),
+                                )
+                              : Image.asset(
+                                  imageAsset,
+                                  fit: BoxFit.cover,
+                                  filterQuality: FilterQuality.medium,
+                                  errorBuilder: (_, __, ___) => ColoredBox(
+                                    color: AppTheme.accentMustard.withValues(
+                                      alpha: 0.16,
+                                    ),
+                                    child: Icon(
+                                      iconData,
+                                      color: AppTheme.textCream,
+                                      size: 30,
+                                    ),
+                                  ),
+                                ),
                         ),
-                      ),
+                        if (availability.badge !=
+                            CategoryAvailabilityBadge.locationMissing)
+                          Positioned(
+                            top: 6,
+                            right: 6,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTheme.backgroundOlive.withValues(
+                                  alpha: 0.88,
+                                ),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: _badgeColor(availability.badge),
+                                ),
+                              ),
+                              child: Text(
+                                availability.badgeLabel,
+                                style: TextStyle(
+                                  color: _badgeColor(availability.badge),
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                  SizedBox(height: 6.h),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4),
-                    child: Text(
-                      cat['name']?.toString() ?? '',
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppTheme.textCream.withOpacity(0.9),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                  ),
+                  SizedBox(
+                    height: 58.h,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6.w),
+                      child: Center(
+                        child: Text(
+                          cat['name']?.toString() ?? '',
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppTheme.textCream,
+                            fontSize: 13.sp,
+                            height: 1.12,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.1,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -2632,14 +2672,9 @@ class ChatListScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) {
-      return Scaffold(
-        backgroundColor: AppTheme.backgroundOlive,
-        appBar: const CleanzaWorkspaceAppBar(
-          workspace: WorkspaceKind.customer,
-          title: 'Mesajlar',
-          showBack: false,
-        ),
-        body: Center(
+      return Container(
+        color: AppTheme.backgroundOlive,
+        child: Center(
           child: Text(
             'Giriş yapmalısınız',
             style: TextStyle(color: AppTheme.textCream),
@@ -2651,14 +2686,14 @@ class ChatListScreen extends ConsumerWidget {
     final chatsAsync = ref.watch(userChatsProvider(currentUser.uid));
 
     final colorScheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      backgroundColor: colorScheme.background,
-      appBar: const CleanzaWorkspaceAppBar(
-        workspace: WorkspaceKind.customer,
-        title: 'Mesajlar',
-        showBack: false,
-      ),
-      body: chatsAsync.when(
+    // embedded (no own Scaffold/AppBar): this screen is always rendered as
+    // the 'messages' tab body inside AdaptiveWorkspaceShell, which already
+    // provides its own AppBar — an inner Scaffold+CleanzaWorkspaceAppBar here
+    // duplicated the header (same bug already fixed for the provider
+    // workspace's messages tab).
+    return Container(
+      color: colorScheme.background,
+      child: chatsAsync.when(
         data: (chats) {
           if (chats.isEmpty) {
             return Center(

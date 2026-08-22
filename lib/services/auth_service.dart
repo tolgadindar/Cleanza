@@ -313,59 +313,11 @@ class AuthService {
         throw Exception('Google ile giriş başarısız');
       }
 
-      await _auth
-          .authStateChanges()
-          .firstWhere((user) => user?.uid == firebaseUser.uid)
-          .timeout(const Duration(seconds: 10));
-
-      // Firestore'da kullanıcı var mı kontrol et
-      final existingUser = await getUserById(firebaseUser.uid);
-
-      if (existingUser != null) {
-        return _resolveSignInWithRole(
-          existingUser: existingUser,
-          requestedUserType: userType,
-        );
-      }
-
-      final staffUser = await _resolvePostLoginUserModel(
-        firebaseUser,
-        preferredUserType: userType,
-      );
-      if (staffUser != null) {
-        return staffUser;
-      }
-
-      // Yeni kullanıcı - Firestore'a kaydet (telefon aksiyon anında doğrulanır)
-      final normalizedPhone = registrationPhone != null
-          ? TrustValidation.normalizeTurkishPhone(registrationPhone)
-          : null;
-
-      final newUser = UserModel(
-        uid: firebaseUser.uid,
-        email: firebaseUser.email ?? '',
-        phoneNumber: normalizedPhone,
-        phoneVerified:
-            normalizedPhone != null && firebaseUser.phoneNumber != null,
-        phoneVerificationRequired: normalizedPhone == null,
-        displayName:
-            firebaseUser.displayName ??
-            firebaseUser.email?.split('@').first ??
-            'Kullanıcı',
-        photoUrl: firebaseUser.photoURL,
+      return _completeAuthenticatedGoogleUser(
+        firebaseUser: firebaseUser,
         userType: userType,
-        roles: [userType],
-        isCustomer: userType == 'customer',
-        isProvider: userType == 'provider',
-        createdAt: DateTime.now(),
+        registrationPhone: registrationPhone,
       );
-
-      await _firestore
-          .collection('users')
-          .doc(firebaseUser.uid)
-          .set(newUser.toMap());
-
-      return newUser;
     } on FirebaseAuthException catch (e) {
       throw _handleAuthException(e);
     } catch (e) {
@@ -375,6 +327,93 @@ class AuthService {
       }
       throw Exception('Google ile giriş başarısız: $e');
     }
+  }
+
+  /// Completes the same canonical profile flow after Firebase Web redirect.
+  Future<UserModel?> completeFirebaseGoogleSignIn({
+    required UserCredential userCredential,
+    required String userType,
+    String? registrationPhone,
+  }) async {
+    try {
+      final firebaseUser = userCredential.user;
+      if (firebaseUser == null) {
+        throw Exception('Google ile giriş başarısız');
+      }
+      return _completeAuthenticatedGoogleUser(
+        firebaseUser: firebaseUser,
+        userType: userType,
+        registrationPhone: registrationPhone,
+      );
+    } on FirebaseAuthException catch (error) {
+      throw _handleAuthException(error);
+    }
+  }
+
+  Future<UserModel?> completeAuthenticatedGoogleUser({
+    required User firebaseUser,
+    required String userType,
+  }) async {
+    try {
+      return _completeAuthenticatedGoogleUser(
+        firebaseUser: firebaseUser,
+        userType: userType,
+      );
+    } on FirebaseAuthException catch (error) {
+      throw _handleAuthException(error);
+    }
+  }
+
+  Future<UserModel?> _completeAuthenticatedGoogleUser({
+    required User firebaseUser,
+    required String userType,
+    String? registrationPhone,
+  }) async {
+    await _auth
+        .authStateChanges()
+        .firstWhere((user) => user?.uid == firebaseUser.uid)
+        .timeout(const Duration(seconds: 10));
+
+    final existingUser = await getUserById(firebaseUser.uid);
+    if (existingUser != null) {
+      return _resolveSignInWithRole(
+        existingUser: existingUser,
+        requestedUserType: userType,
+      );
+    }
+
+    final staffUser = await _resolvePostLoginUserModel(
+      firebaseUser,
+      preferredUserType: userType,
+    );
+    if (staffUser != null) return staffUser;
+
+    final normalizedPhone = registrationPhone != null
+        ? TrustValidation.normalizeTurkishPhone(registrationPhone)
+        : null;
+    final newUser = UserModel(
+      uid: firebaseUser.uid,
+      email: firebaseUser.email ?? '',
+      phoneNumber: normalizedPhone,
+      phoneVerified:
+          normalizedPhone != null && firebaseUser.phoneNumber != null,
+      phoneVerificationRequired: normalizedPhone == null,
+      displayName:
+          firebaseUser.displayName ??
+          firebaseUser.email?.split('@').first ??
+          'Kullanıcı',
+      photoUrl: firebaseUser.photoURL,
+      userType: userType,
+      roles: [userType],
+      isCustomer: userType == 'customer',
+      isProvider: userType == 'provider',
+      createdAt: DateTime.now(),
+    );
+    await _firestore
+        .collection('users')
+        .doc(firebaseUser.uid)
+        .set(newUser.toMap());
+    return newUser;
   }
 
   bool _isGoogleSignInCancelled(Object error) {

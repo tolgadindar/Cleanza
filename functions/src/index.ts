@@ -64,6 +64,7 @@ import {
   resetSuperTestRun,
   cleanupSuperTestData,
   diagnoseSuperTestRun,
+  clearOwnTestAccountFlag,
 } from './test_accounts/super_test_account';
 import { createCustomerJobRequest } from './marketplace/create_customer_job_request';
 import {
@@ -283,6 +284,7 @@ import {
   setCategoryAvailabilityOverride,
   getMarketEligibility,
   getIzmirPilotStatus,
+  bulkOpenCityAllCategories,
 } from './admin/market_location_management';
 import {
   getAgentCrmDashboard,
@@ -409,8 +411,10 @@ import {
 import { sendCleanzaRehberMessage } from './ai/cleanza_rehber_chat';
 import { sendProviderRehberMessage } from './ai/provider_rehber_chat';
 import { sendCrmRehberMessage } from './ai/crm_rehber_chat';
+import { requestAccountDeletion } from './account/account_deletion';
 
 export {
+  requestAccountDeletion,
   getAdminControlCenterSnapshot,
   executeAdminControlAction,
   adminGlobalSearch,
@@ -437,6 +441,7 @@ export {
   setCategoryAvailabilityOverride,
   getMarketEligibility,
   getIzmirPilotStatus,
+  bulkOpenCityAllCategories,
   getAgentCrmDashboard,
   getAdminCustomer360,
   getAdminProvider360,
@@ -585,6 +590,7 @@ export {
   resetSuperTestRun,
   cleanupSuperTestData,
   diagnoseSuperTestRun,
+  clearOwnTestAccountFlag,
   createCustomerJobRequest,
   cancelCustomerJob,
   reconcileCustomerActiveFlow,

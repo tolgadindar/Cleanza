@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/teams/team_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/team_service.dart';
+import '../../core/errors/safe_user_error.dart';
 
 /// Safe public team profile — no phone/address/customer private fields.
 class TeamPublicProfileScreen extends ConsumerStatefulWidget {
@@ -54,7 +55,7 @@ class _TeamPublicProfileScreenState
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = SafeUserError.messageFor(e);
         _loading = false;
       });
     }
@@ -75,7 +76,9 @@ class _TeamPublicProfileScreenState
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(SafeUserError.messageFor(e))));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

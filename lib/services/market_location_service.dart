@@ -235,6 +235,27 @@ class MarketLocationService {
     });
   }
 
+  /// Bir ilin tüm ilçelerini açar VE tüm katalog kategorilerini manuel
+  /// "usta var" (categoryOverrides) olarak işaretler — kayıtlı usta
+  /// olmasa bile müşteri iş talebi oluşturabilsin, personel bu işleri
+  /// kendi ekibine (Cleanza İç Ekip) manuel yönlendirsin diye.
+  Future<Map<String, dynamic>> bulkOpenCityAllCategories({
+    required String city,
+    required String reason,
+    String environment = 'sandbox',
+    String? testRunId,
+  }) async {
+    final result = await _functions
+        .httpsCallable('bulkOpenCityAllCategories')
+        .call<Map<String, dynamic>>({
+          'city': city,
+          'reason': reason,
+          'environment': environment,
+          if (testRunId != null && testRunId.isNotEmpty) 'testRunId': testRunId,
+        });
+    return Map<String, dynamic>.from(result.data);
+  }
+
   /// Admin manuel kategori aç/kapa. `available: null` -> override'ı temizler
   /// (otomatik usta-eşleşmesi davranışına döner).
   Future<void> setCategoryAvailabilityOverride({

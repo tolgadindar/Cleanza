@@ -35,6 +35,7 @@ import {
   buildPilotOfferRiskQueue,
   canAutoActivatePilot,
   evaluatePilotReadinessChecks,
+  scopePilotRowsToCity,
   type ReadinessStatus,
 } from './pilot_core';
 
@@ -706,9 +707,10 @@ export async function getPilotMonitoringOverviewHandler(request: CallableRequest
   const project = (snap: typeof jobsSnap) => snap.docs
     .map((d) => ({ id: d.id, ...(d.data() as Json) } as Json))
     .filter((row) => matchesEnvironment(row, environment, testRunId));
-  const jobs = project(jobsSnap);
-  const offers = project(offersSnap);
-  const payments = project(paymentsSnap);
+  const { jobs, offers, payments } = scopePilotRowsToCity(
+    { jobs: project(jobsSnap), offers: project(offersSnap), payments: project(paymentsSnap) },
+    'izmir',
+  );
   const aiRuns = project(aiRunsSnap);
   const moderation = project(moderationSnap);
   const funnel = buildPilotFunnelSummary({ jobs, offers, payments });

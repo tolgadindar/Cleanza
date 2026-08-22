@@ -419,7 +419,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 24),
 
                   // --- Sosyal Giriş ---
-                  buildGoogleSignInButton(enabled: !_isLoading),
+                  buildGoogleSignInButton(
+                    enabled: !_isLoading,
+                  ),
                   if (!kIsWeb && (Platform.isIOS || Platform.isMacOS)) ...[
                     const SizedBox(height: 16),
                     SizedBox(

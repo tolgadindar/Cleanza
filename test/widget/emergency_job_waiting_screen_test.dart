@@ -145,7 +145,7 @@ void main() {
     await tester.tap(find.text('Acil talebi aç'));
     await tester.pumpAndSettle();
 
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Geri'));
     await tester.pumpAndSettle();
 
     expect(firestoreService.cancelCalled, isFalse);

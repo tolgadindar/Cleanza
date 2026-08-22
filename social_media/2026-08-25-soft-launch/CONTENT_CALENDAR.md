@@ -6,7 +6,7 @@ Bu dosya kampanyanın tek yayın otoritesidir. `COUNTDOWN_SCHEDULE.csv` içindek
 |---|---:|---|---|---|
 | 14 Ağustos | — | Kampanya hazırlığı; yeni geri sayım görseli yayımlanmaz | Profil, bağlantı ve WhatsApp kontrolleri | Yayın hazırlığı |
 | 15 Ağustos | 11:00 | 10 gün: Kontrollü usta ağı | Story: Cleanza nedir? | Güven |
-| 16 Ağustos | 20:00 | 9 gün: 15 hizmet kategorisi | Story: Kategori listesi | Hizmet kapsamı |
+| 16 Ağustos | 20:00 | 9 gün: 15 kategori platform kapsamı | Story: Kategori ve kapasite açıklaması | Hizmet kapsamı |
 | 17 Ağustos | 19:30 | 8 gün: Talebini oluştur | Reel/Story: Müşteri için 4 adım | Talep oluşturma |
 | 18 Ağustos | 19:30 | 7 gün: İşini sen seç | Reel/LinkedIn: Usta için 4 adım | Usta başvurusu |
 | 19 Ağustos | 19:30 | 6 gün: Ön değerlendirme | Story: Kabul kriterleri | Güven |
@@ -15,7 +15,7 @@ Bu dosya kampanyanın tek yayın otoritesidir. `COUNTDOWN_SCHEDULE.csv` içindek
 | 22 Ağustos | 11:00 | 3 gün: İzmir'de kontrollü başlangıç | Story: Bölge ve kapasite açıklaması | Yerel güven |
 | 23 Ağustos | 20:00 | 2 gün: WhatsApp hattı | Story: Müşteri ve usta SSS | İtirazları giderme |
 | 24 Ağustos | 19:30 | 1 gün: Yarın başlıyoruz | Geri sayım etiketi + kısa Reel | Hatırlatma |
-| 25 Ağustos | 09:00 | Bugün: Cleanza yayında | Sabit gönderi + Reel/Short + LinkedIn | Dönüşüm |
+| 25 Ağustos | 09:00 | Bugün: Kontrollü pilot başladı | Sabit gönderi + Reel/Short + LinkedIn | Dönüşüm |
 
 ## Yayın kuralları
 
@@ -67,7 +67,7 @@ Başvurular otomatik olarak kabul edilmez. Kimlik, iletişim, uzmanlık, hizmet 
 
 Görünen ad: `Cleanza | Temizlik ve Usta`
 
-Kısa bio: `İzmir'de 15 kategoride hizmet talepleri ve kontrollü usta başvuruları. 25 Ağustos 2026 soft launch.`
+Kısa bio: `25 Ağustos'ta İzmir'de kontrollü soft launch. İlk kapasite Konak'ta elektrik ve tadilat; diğer hizmetler kademeli açılır.`
 
 Bağlantı sırası:
 

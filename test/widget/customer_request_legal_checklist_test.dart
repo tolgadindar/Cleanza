@@ -3,7 +3,10 @@ import 'package:cleanza/core/legal/legal_prepared_document.dart';
 import 'package:cleanza/screens/legal/legal_accept_continue_screen.dart';
 import 'package:cleanza/screens/legal/legal_document_viewer_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+Widget _app(Widget home) => ProviderScope(child: MaterialApp(home: home));
 
 LegalPreparedDocument _doc({
   required String id,
@@ -32,8 +35,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: LegalAcceptContinueScreen(
+      _app(
+        LegalAcceptContinueScreen(
           documents: [
             _doc(id: 'a', title: 'Müşteri Çerçeve Sözleşmesi'),
             _doc(id: 'b', title: 'Hizmet Talebi Özeti'),
@@ -56,8 +59,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: LegalAcceptContinueScreen(
+      _app(
+        LegalAcceptContinueScreen(
           documents: [
             _doc(id: 'a', title: 'Belge A'),
             _doc(id: 'b', title: 'Belge B'),
@@ -98,8 +101,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: LegalAcceptContinueScreen(
+      _app(
+        LegalAcceptContinueScreen(
           documents: [_doc(id: 'a', title: 'Belge A')],
           isTestData: true,
         ),
@@ -131,8 +134,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: LegalAcceptContinueScreen(
+      _app(
+        LegalAcceptContinueScreen(
           documents: [_doc(id: 'only', title: 'Yalnızca eksik belge')],
         ),
       ),
@@ -149,8 +152,8 @@ void main() {
       // Titles mirror intake-linked legal titles; draft itself stays in wizard.
     ];
     await tester.pumpWidget(
-      MaterialApp(
-        home: LegalAcceptContinueScreen(
+      _app(
+        LegalAcceptContinueScreen(
           documents: [
             _doc(id: 'fw', title: 'Müşteri Çerçeve Sözleşmesi'),
             _doc(id: 'sum', title: 'Hizmet Talebi Özeti'),
@@ -163,42 +166,40 @@ void main() {
     expect(docs, isEmpty);
   });
 
-  testWidgets(
-    'lawyer-approved production documents (e.g. discovery operator '
-    'framework agreement) never show the draft/test-only warning banner, '
-    'even for a sandbox test account',
-    (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: LegalAcceptContinueScreen(
-            documents: [
-              _doc(
-                id: 'a',
-                title: 'Keşif Operatörü Çerçeve Sözleşmesi',
-                documentType: LegalDocumentType.discoveryOperatorFrameworkAgreement,
-              ),
-            ],
-            isTestData: true,
-          ),
+  testWidgets('lawyer-approved production documents (e.g. discovery operator '
+      'framework agreement) never show the draft/test-only warning banner, '
+      'even for a sandbox test account', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        LegalAcceptContinueScreen(
+          documents: [
+            _doc(
+              id: 'a',
+              title: 'Keşif Operatörü Çerçeve Sözleşmesi',
+              documentType:
+                  LegalDocumentType.discoveryOperatorFrameworkAgreement,
+            ),
+          ],
+          isTestData: true,
         ),
-      );
+      ),
+    );
 
-      expect(find.textContaining('TEST TASLAĞI'), findsNothing);
-      expect(find.textContaining('HUKUKÇU ONAYI BEKLENİYOR'), findsNothing);
-      expect(
-        find.textContaining('hukukçu incelemesinden geçmemiştir'),
-        findsNothing,
-      );
-    },
-  );
+    expect(find.textContaining('TEST TASLAĞI'), findsNothing);
+    expect(find.textContaining('HUKUKÇU ONAYI BEKLENİYOR'), findsNothing);
+    expect(
+      find.textContaining('hukukçu incelemesinden geçmemiştir'),
+      findsNothing,
+    );
+  });
 
   testWidgets(
     'a document without real production content still shows the warning, '
     'even outside a test account (draft status is what matters, not the actor)',
     (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          home: LegalAcceptContinueScreen(
+        _app(
+          LegalAcceptContinueScreen(
             documents: [_doc(id: 'a', title: 'Belge A')],
             isTestData: false,
           ),
@@ -214,8 +215,8 @@ void main() {
 
   testWidgets('already accepted docs start checked', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: LegalAcceptContinueScreen(
+      _app(
+        LegalAcceptContinueScreen(
           documents: [
             _doc(id: 'a', title: 'Belge A', alreadyAccepted: true),
             _doc(id: 'b', title: 'Belge B'),

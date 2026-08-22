@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../../services/team_service.dart';
+import '../../core/errors/safe_user_error.dart';
 
 /// Davetli kullanıcının "Ekip Davetlerim" ekranı.
 class TeamInvitationsScreen extends ConsumerWidget {
@@ -81,9 +82,11 @@ class TeamInvitationsScreen extends ConsumerWidget {
                                   );
                             } catch (e) {
                               if (context.mounted) {
-                                ScaffoldMessenger.of(
-                                  context,
-                                ).showSnackBar(SnackBar(content: Text('$e')));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(SafeUserError.messageFor(e)),
+                                  ),
+                                );
                               }
                             }
                           },
@@ -110,9 +113,11 @@ class TeamInvitationsScreen extends ConsumerWidget {
                               }
                             } catch (e) {
                               if (context.mounted) {
-                                ScaffoldMessenger.of(
-                                  context,
-                                ).showSnackBar(SnackBar(content: Text('$e')));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(SafeUserError.messageFor(e)),
+                                  ),
+                                );
                               }
                             }
                           },

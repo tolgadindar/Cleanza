@@ -4,6 +4,7 @@ import '../../core/corporate/recurrence_schedule.dart';
 import '../../core/services/periodic_maintenance_catalog.dart';
 import '../../models/corporate_maintenance_plan.dart';
 import '../../services/corporate_recurring_service.dart';
+import '../../core/errors/safe_user_error.dart';
 
 /// Corporate maintenance plans — create, pause/cancel, generate occurrence.
 class CorporateMaintenancePlansBody extends StatefulWidget {
@@ -86,7 +87,7 @@ class _CorporateMaintenancePlansBodyState
       );
       setState(() => _message = 'Plan oluşturuldu: $planId');
     } catch (e) {
-      setState(() => _message = 'Hata: $e');
+      setState(() => _message = SafeUserError.messageFor(e));
     } finally {
       setState(() => _busy = false);
     }
@@ -111,7 +112,7 @@ class _CorporateMaintenancePlansBodyState
             : 'Ziyaret oluşturuldu: $occId · proje=${result['projectId']}';
       });
     } catch (e) {
-      setState(() => _message = 'Üretim hatası: $e');
+      setState(() => _message = SafeUserError.messageFor(e));
     } finally {
       setState(() => _busy = false);
     }

@@ -13,6 +13,7 @@ import '../../models/job_card.dart';
 import '../../models/team_project_offer_model.dart';
 import '../../models/user_model.dart';
 import '../../services/team_service.dart';
+import '../../core/errors/safe_user_error.dart';
 import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import 'customer_team_offer_detail_screen.dart';
 import 'customer_team_project_payment_screen.dart';
@@ -109,11 +110,11 @@ class _CustomerTeamOffersScreenState
 
     final body = userAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('$e')),
+      error: (e, _) => Center(child: Text(SafeUserError.messageFor(e))),
       data: (user) {
         return jobAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Text('$e')),
+          error: (e, _) => Center(child: Text(SafeUserError.messageFor(e))),
           data: (job) {
             if (job == null) {
               return const Center(
@@ -349,7 +350,7 @@ class _OffersList extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('$e')));
+        ).showSnackBar(SnackBar(content: Text(SafeUserError.messageFor(e))));
       }
     }
   }

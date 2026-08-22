@@ -53,11 +53,12 @@ export default function HomePage() {
             </div>
           </div>
           <h1 className="max-w-3xl text-3xl font-bold leading-tight text-white sm:text-5xl">
-            İhtiyacın olan hizmete güvenle ulaş; teklifleri karşılaştır, işini takip et.
+            İzmir&apos;de ihtiyacın olan hizmeti bul; teklifleri karşılaştır, işini takip et.
           </h1>
           <p className="max-w-2xl text-base text-white/85 sm:text-lg">
-            Cleanza, bağımsız ustalar ile müşterileri buluşturan bir teknoloji platformudur.
-            Hizmeti ustalar sunar; platform talep, teklif, mesajlaşma ve güven süreçlerini yönetir.
+            Cleanza, kontrollü İzmir pilotunda bağımsız ustalar ile müşterileri buluşturan bir
+            teknoloji platformudur. İlk kapasite Konak&apos;ta elektrik ve tadilat odağında açılır;
+            diğer kategori–ilçe eşleşmeleri uygunluk doğrulandıkça kademeli olarak eklenir.
           </p>
           <div className="flex flex-wrap gap-3">
             <CtaButton href={APP_LINKS.customerLogin} trackingRole="customer">Hizmet Al</CtaButton>
@@ -123,16 +124,27 @@ export default function HomePage() {
         <Section title="Hizmet kategorileri" id="services">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {SERVICE_CATEGORIES.map((cat) => (
-              <article key={cat.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                <h3 className="font-semibold text-white">
-                  {cat.slug ? (
-                    <Link href={`/hizmetler/${cat.slug}`} className="hover:text-[var(--accent)] hover:underline">
-                      {cat.name}
-                    </Link>
-                  ) : cat.name}
-                </h3>
-                <p className="mt-1 text-sm text-white/75">{cat.summary}</p>
-                {!cat.slug && <p className="mt-2 text-xs font-semibold text-[var(--accent)]">Kademeli pilot kapsamı</p>}
+              <article key={cat.id} className="group overflow-hidden rounded-2xl border border-white/10 bg-white/5">
+                <div className="relative aspect-[10/7] overflow-hidden bg-[var(--card)]">
+                  <Image
+                    src={cat.image}
+                    alt={`${cat.name} hizmeti`}
+                    fill
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    className="object-cover transition duration-300 group-hover:scale-[1.03]"
+                  />
+                </div>
+                <div className="p-4">
+                  <h3 className="font-semibold text-white">
+                    {cat.slug ? (
+                      <Link href={`/hizmetler/${cat.slug}`} className="hover:text-[var(--accent)] hover:underline">
+                        {cat.name}
+                      </Link>
+                    ) : cat.name}
+                  </h3>
+                  <p className="mt-1 text-sm text-white/75">{cat.summary}</p>
+                  {!cat.slug && <p className="mt-2 text-xs font-semibold text-[var(--accent)]">Kademeli pilot kapsamı</p>}
+                </div>
               </article>
             ))}
           </div>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import JsonLd from "@/components/JsonLd";
 import { PageTitle, Section } from "@/components/ContentBlocks";
 import PageShell from "@/components/PageShell";
@@ -9,8 +10,8 @@ import { buildPageMetadata } from "@/lib/seo";
 import { APP_LINKS, canonicalUrl } from "@/lib/site";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Hizmetler",
-  description: "Cleanza üzerinden talep edebileceğiniz hizmet kategorileri.",
+  title: "İzmir Usta ve Hizmet Kategorileri",
+  description: "İzmir'de elektrik, tadilat, tesisat, temizlik ve diğer Cleanza hizmet kategorilerini inceleyin; güncel uygunluğu adresinizle kontrol edin.",
   path: "/hizmetler",
 });
 
@@ -41,22 +42,33 @@ export default function HizmetlerPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {SERVICE_CATEGORIES.map((cat) => {
           return (
-            <article key={cat.id} className="backdrop-card rounded-2xl p-5">
-              <h2 className="text-lg font-semibold text-white">
+            <article key={cat.id} className="backdrop-card group overflow-hidden rounded-2xl">
+              <div className="relative aspect-[10/7] overflow-hidden bg-[var(--card)]">
+                <Image
+                  src={cat.image}
+                  alt={`${cat.name} hizmeti`}
+                  fill
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                  className="object-cover transition duration-300 group-hover:scale-[1.03]"
+                />
+              </div>
+              <div className="p-5">
+                <h2 className="text-lg font-semibold text-white">
+                  {cat.slug ? (
+                    <Link href={`/hizmetler/${cat.slug}`} className="hover:text-[var(--accent)] hover:underline">
+                      {cat.name}
+                    </Link>
+                  ) : cat.name}
+                </h2>
+                <p className="mt-2 text-sm text-white/75">{cat.summary}</p>
                 {cat.slug ? (
-                  <Link href={`/hizmetler/${cat.slug}`} className="hover:text-[var(--accent)] hover:underline">
-                    {cat.name}
+                  <Link href={`/hizmetler/${cat.slug}`} className="mt-3 inline-block text-sm font-semibold text-[var(--accent)] hover:underline">
+                    Kapsam ve hazırlık bilgileri →
                   </Link>
-                ) : cat.name}
-              </h2>
-              <p className="mt-2 text-sm text-white/75">{cat.summary}</p>
-              {cat.slug ? (
-                <Link href={`/hizmetler/${cat.slug}`} className="mt-3 inline-block text-sm font-semibold text-[var(--accent)] hover:underline">
-                  Kapsam ve hazırlık bilgileri →
-                </Link>
-              ) : (
-                <p className="mt-3 text-sm font-semibold text-[var(--accent)]">Kademeli pilot kapsamı · Uygunluk uygulamada kontrol edilir</p>
-              )}
+                ) : (
+                  <p className="mt-3 text-sm font-semibold text-[var(--accent)]">Kademeli pilot kapsamı · Uygunluk uygulamada kontrol edilir</p>
+                )}
+              </div>
             </article>
           );
         })}

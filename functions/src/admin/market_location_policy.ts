@@ -334,7 +334,12 @@ export function sanitizeMarketProjection(input: Json): Json {
   ]);
   const out: Json = {};
   for (const [key, value] of Object.entries(input)) {
-    if (!allowed.has(key)) continue;
+    // Firestore rejects `undefined` field values outright, and this
+    // projection's output is written directly into adminAuditEvents
+    // (before/after) as well as returned to the client — skip undefined
+    // rather than let a live-environment write (testRunId is `undefined`
+    // for non-sandbox) crash the whole handler.
+    if (!allowed.has(key) || value === undefined) continue;
     out[key] = value;
   }
   return out;

@@ -33,9 +33,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Canonical registry alignment', () {
-    test('all 12 canonical categories resolve intake config', () {
+    test('12 canonical domains and 15 launch categories resolve intake', () {
       expect(CanonicalCategoryRegistry.categoryCount, 12);
-      expect(JobIntakeRegistry.categoryCount, 12);
+      expect(JobIntakeRegistry.categoryCount, 15);
       for (final category in CanonicalCategoryRegistry.all) {
         final config = JobIntakeRegistry.resolve(category.id);
         expect(

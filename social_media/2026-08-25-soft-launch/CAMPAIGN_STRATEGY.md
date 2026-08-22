@@ -2,12 +2,12 @@
 
 ## Tek cümlelik konumlandırma
 
-Cleanza, İzmir'de 15 hizmet kategorisinde müşterinin ihtiyacını doğru tanımlamasını, uygun ustaların teklif vermesini ve iş sürecinin tek yerde takip edilmesini sağlayan kontrollü hizmet platformudur.
+Cleanza, İzmir'de müşterinin ihtiyacını doğru tanımlamasını, uygun ustaların teklif vermesini ve iş sürecinin tek yerde takip edilmesini sağlayan kontrollü hizmet platformudur. Platform kapsamı 15 kategoridir; ilk doğrulanmış kapasite Konak'ta elektrik ve tadilat odağındadır.
 
 ## Rakiplerden ayrışan gerçek değerler
 
 1. **Kontrollü yerel açılış:** Türkiye geneline dağılmış, kontrolü zor bir pazar yerine önce İzmir'de ölçülü ve denetlenebilir hizmet ağı.
-2. **15 net kategori:** Temizlik, su tesisatı, boya/badana, elektrik, montaj, beyaz eşya, tadilat, kombi-klima, kapı/pencere, peyzaj, haşere ilaçlama, çilingir, periyodik bakım, demir doğrama ve su arıtma.
+2. **15 net kategori kapsamı:** Temizlik, su tesisatı, boya/badana, elektrik, montaj, beyaz eşya, tadilat, kombi-klima, kapı/pencere, peyzaj, haşere ilaçlama, çilingir, periyodik bakım, demir doğrama ve su arıtma. Her kategori veya ilçe aynı anda açık değildir.
 3. **Kategoriye özel talep akışı:** Müşteri yalnızca “usta arıyorum” yazmaz; işin kapsamını, görsellerini, bölgesini ve zamanlamasını yapılandırılmış biçimde belirtir.
 4. **Kontrollü usta kabulü:** Kimlik, iletişim, uzmanlık, hizmet bölgesi ve kategoriye göre gerekli belge/sertifika kontrolleri.
 5. **Kayıtlı süreç:** Talep, teklif, mesajlaşma, program ve tamamlanma adımları tek çalışma alanında izlenir.
@@ -42,5 +42,4 @@ Cleanza, İzmir'de 15 hizmet kategorisinde müşterinin ihtiyacını doğru tan�
 
 **25 Ağustos'ta İzmir'de başlıyoruz.**
 
-Alt mesaj: `15 hizmet kategorisi. Kontrollü usta ağı. Tekliften tamamlanmaya kayıtlı süreç.`
-
+Alt mesaj: `İlk kapasite: Konak'ta elektrik ve tadilat. Kontrollü usta ağı. Tekliften tamamlanmaya kayıtlı süreç.`

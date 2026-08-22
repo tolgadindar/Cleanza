@@ -66,7 +66,10 @@ void main() {
 
     testWidgets('corporate card opens corporate login', (tester) async {
       await tester.pumpWidget(_app(const LoginEntryScreen()));
-      await tester.tap(find.text('Kurumsal Müşteri'));
+      final corporateEntry = find.text('Kurumsal Müşteri');
+      await tester.ensureVisible(corporateEntry);
+      await tester.pumpAndSettle();
+      await tester.tap(corporateEntry);
       await tester.pumpAndSettle();
       expect(find.text('KURUMSAL MÜŞTERİ GİRİŞİ'), findsOneWidget);
     });

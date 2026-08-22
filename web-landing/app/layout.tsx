@@ -6,16 +6,16 @@ import { EMAIL_INFO, EMAIL_SUPPORT, PRODUCT_NAME, REGISTERED_LEGAL_ENTITY, SITE_
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Cleanza | Hizmet Platformu",
+    default: "İzmir Usta ve Hizmet Platformu | Cleanza",
     template: "%s | Cleanza",
   },
   description:
-    "Cleanza ile temizlik, tadilat, tesisat ve daha fazlası için hizmet talebi oluşturun; doğrulanmış ustalardan teklif alın.",
+    "İzmir'de elektrik ve tadilat başta olmak üzere hizmet ihtiyacınızı oluşturun; uygunluğu doğrulanan bağımsız ustalardan teklif alın.",
   alternates: { canonical: SITE_URL },
   openGraph: {
-    title: "Cleanza | Hizmet Platformu",
+    title: "İzmir Usta ve Hizmet Platformu | Cleanza",
     description:
-      "Temizlik, tadilat, tesisat ve daha fazlası için güvenilir hizmet talebi oluşturun.",
+      "İzmir'de kontrollü pilot kapsamında hizmet talebi oluşturun, uygun ustalardan teklif alın.",
     url: SITE_URL,
     siteName: "Cleanza",
     locale: "tr_TR",
@@ -24,8 +24,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Cleanza | Hizmet Platformu",
-    description: "Güvenilir hizmet talebi ve teklif platformu.",
+    title: "İzmir Usta ve Hizmet Platformu | Cleanza",
+    description: "İzmir'de kontrollü pilot hizmet talebi ve teklif platformu.",
     images: ["/og-image.png"],
   },
   robots: { index: true, follow: true },
@@ -53,6 +53,13 @@ const organizationJsonLd = {
   description:
     "Bağımsız hizmet sağlayıcılar ile müşterileri buluşturan teknoloji platformu.",
   legalName: REGISTERED_LEGAL_ENTITY,
+  sameAs: [
+    "https://www.instagram.com/cleanza.com.tr/",
+    "https://www.facebook.com/cleanza.com.tr",
+    "https://www.linkedin.com/company/140513956/",
+    "https://www.youtube.com/channel/UCQYMIbS5rl_QIW-szXhqt2g",
+    "https://www.tiktok.com/@cleanzaturkiye",
+  ],
 };
 
 const websiteJsonLd = {

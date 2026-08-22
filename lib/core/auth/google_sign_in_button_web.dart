@@ -13,7 +13,10 @@ import 'package:google_sign_in_web/web_only.dart' as web_only;
 /// completion still flows through the existing
 /// `GoogleSignInLifecycle.instance.signedInAccounts` stream that
 /// `login_screen.dart`/`register_screen.dart` already listen to.
-Widget buildGoogleSignInButton({required bool enabled}) {
+Widget buildGoogleSignInButton({
+  required bool enabled,
+  Future<void> Function()? onWebPressed,
+}) {
   return SizedBox(
     width: double.infinity,
     height: 48,

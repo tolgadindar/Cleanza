@@ -23,14 +23,16 @@ void main() {
     },
   );
 
-  test('client model contains masked status only', () {
+  test('client model never contains unmasked legal identifiers', () {
     final service = File(
       'lib/services/provider_finance_service.dart',
     ).readAsStringSync();
     expect(service, contains('ibanMasked'));
     expect(service, isNot(contains('taxNumber;')));
     expect(service, isNot(contains('identityNumber;')));
-    expect(service, isNot(contains('verifiedAddress;')));
+    expect(service, isNot(contains('final String? taxNumber;')));
+    expect(service, isNot(contains('final String? identityNumber;')));
+    expect(service, isNot(contains('final String? iban;')));
   });
 
   test('legacy user model no longer serializes private finance fields', () {
