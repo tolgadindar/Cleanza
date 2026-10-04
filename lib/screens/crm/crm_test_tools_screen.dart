@@ -21,6 +21,7 @@ import '../contract_engine_test_center_screen.dart';
 import '../provider_auth_test_center_screen.dart';
 import 'crm_access_gate.dart';
 import 'crm_project_trades_section.dart';
+import 'widgets/crm_email_test_card.dart';
 import 'widgets/crm_test_account_purge_card.dart';
 
 bool canManageCrmTestAccounts(StaffModel staff) {
@@ -646,8 +647,11 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const CrmProjectTradesSection(),
+          // Staff operations first: the project-trades list below is very long and
+          // used to push these cards far off-screen.
+          const CrmEmailTestCard(),
           const CrmTestAccountPurgeCard(),
+          const CrmProjectTradesSection(),
           _sectionCard(
             title: 'Test Hesapları',
             child: Column(
