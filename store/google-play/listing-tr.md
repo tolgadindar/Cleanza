@@ -2,11 +2,11 @@
 
 ## Uygulama adı
 
-Cleanza
+Cleanza Company
 
 ## Kısa açıklama (80 karakter sınırı)
 
-İhtiyacını anlat, uygun ustalardan teklif al, işi kanıtlarla takip et.
+Cleanzala, hallolsun. Doğrulanmış usta, kayıtlı iş, iş bitince ödeme.
 
 ## Tam açıklama
 

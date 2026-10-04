@@ -375,7 +375,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
         children: [
           ListTile(
             title: Text(
-              'Cleanza Admin',
+              'Cleanza Company Admin',
               style: TextStyle(
                 color: AppTheme.textCream,
                 fontWeight: FontWeight.bold,

@@ -70,7 +70,7 @@ class MarketplaceLandingScreen extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     Text(
-                      'Cleanza',
+                      'Cleanza Company',
                       style: TextStyle(
                         color: CleanzaColors.textPrimary,
                         fontWeight: FontWeight.w800,
@@ -118,7 +118,9 @@ class MarketplaceLandingScreen extends StatelessWidget {
                                 JobIntakeWizardScreen(categoryName: category),
                           ),
                         ),
-                        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.cardRadius,
+                        ),
                         child: Padding(
                           padding: const EdgeInsets.all(16),
                           child: Row(
@@ -177,12 +179,22 @@ class MarketplaceLandingScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Evinizin ve işyerinizin tüm hizmetleri\ntek yerde',
+                        'Cleanzala, hallolsun.',
                         style: TextStyle(
                           color: CleanzaColors.textPrimary,
                           fontWeight: FontWeight.w800,
                           fontSize: 21,
                           height: 1.25,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Doğrulanmış usta. Kayıtlı iş. İş bitince ödeme.',
+                        style: TextStyle(
+                          color: CleanzaColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                          height: 1.35,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -222,8 +234,10 @@ class MarketplaceLandingScreen extends StatelessWidget {
                   childAspectRatio: 0.85,
                 ),
                 delegate: SliverChildBuilderDelegate(
-                  (context, index) =>
-                      _CategoryTile(label: _categories[index], onTap: _openCategory),
+                  (context, index) => _CategoryTile(
+                    label: _categories[index],
+                    onTap: _openCategory,
+                  ),
                   childCount: _categories.length,
                 ),
               ),
@@ -234,9 +248,18 @@ class MarketplaceLandingScreen extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: const [
-                    _TrustBadge(icon: Icons.verified_user_outlined, label: 'Doğrulanmış Ustalar'),
-                    _TrustBadge(icon: Icons.lock_outline, label: 'Güvenli Ödeme'),
-                    _TrustBadge(icon: Icons.support_agent_outlined, label: '7/24 Destek'),
+                    _TrustBadge(
+                      icon: Icons.verified_user_outlined,
+                      label: 'Doğrulanmış Ustalar',
+                    ),
+                    _TrustBadge(
+                      icon: Icons.lock_outline,
+                      label: 'Güvenli Ödeme',
+                    ),
+                    _TrustBadge(
+                      icon: Icons.support_agent_outlined,
+                      label: '7/24 Destek',
+                    ),
                   ],
                 ),
               ),

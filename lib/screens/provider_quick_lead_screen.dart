@@ -178,7 +178,7 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          'İzmir’de ustalığınızı Cleanza’da değerlendirin',
+          'Hallet, kazan.',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: AppTheme.textCream,
@@ -189,6 +189,7 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
         ),
         const SizedBox(height: 12),
         Text(
+          'İzmir’de işin kayıtlı, ödemen güvende, puanın rozete dönüşür. '
           'Formu doldurun ya da WhatsApp\'tan yazın, ekibimiz sizi hemen arasın.',
           textAlign: TextAlign.center,
           style: TextStyle(

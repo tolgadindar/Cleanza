@@ -1,12 +1,7 @@
 import '../../models/job_card.dart';
 import '../payment/payment_messages.dart';
 
-enum CustomerJobStatusTone {
-  neutral,
-  success,
-  warning,
-  error,
-}
+enum CustomerJobStatusTone { neutral, success, warning, error }
 
 class CustomerJobStatusMessage {
   const CustomerJobStatusMessage({
@@ -37,7 +32,7 @@ class CustomerJobStatusBanner {
     if (job.status == JobStatus.completed &&
         job.paymentStage == PaymentStage.releaseable) {
       return const CustomerJobStatusMessage(
-        title: 'İş Tamamlandı',
+        title: 'Halloldu!',
         body: 'İş tamamlandı. Ödemeyi onaylayarak ustaya aktarabilirsiniz.',
         tone: CustomerJobStatusTone.success,
       );
@@ -55,7 +50,8 @@ class CustomerJobStatusBanner {
     if (job.paymentStage == PaymentStage.inProgress) {
       return const CustomerJobStatusMessage(
         title: 'Ödeme Alındı',
-        body: 'Ödemeniz güvenli kasada tutuluyor. İş tamamlandığında onaylayabilirsiniz.',
+        body:
+            'Ödemeniz güvenli kasada tutuluyor. İş tamamlandığında onaylayabilirsiniz.',
         tone: CustomerJobStatusTone.success,
       );
     }

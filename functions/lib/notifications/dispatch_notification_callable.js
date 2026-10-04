@@ -206,7 +206,7 @@ exports.sendTestEmailNotification = (0, https_1.onCall)(callableOptions, async (
     }
     const result = await (0, email_provider_1.sendEmailNotification)({
         toEmail,
-        subject: 'Cleanza | E-posta bildirim testi',
+        subject: 'Cleanza Company | E-posta bildirim testi',
         body: 'Cleanza e-posta bildirim sistemi çalışıyor.',
     });
     return {

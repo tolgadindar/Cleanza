@@ -152,10 +152,12 @@ void main() async {
   if (!kIsWeb) {
     versionGate = await AppVersionGateService.check();
     if (versionGate.status == AppVersionGateStatus.forceUpdate) {
-      runApp(ForceUpdateScreen(
-        message: versionGate.message!,
-        playStoreUrl: versionGate.playStoreUrl!,
-      ));
+      runApp(
+        ForceUpdateScreen(
+          message: versionGate.message!,
+          playStoreUrl: versionGate.playStoreUrl!,
+        ),
+      );
       return;
     }
   }
@@ -189,7 +191,9 @@ void main() async {
       final messenger = ScaffoldMessenger.of(ctx);
       messenger.showMaterialBanner(
         MaterialBanner(
-          content: Text(versionGate!.message ?? 'Yeni bir Cleanza güncellemesi mevcut.'),
+          content: Text(
+            versionGate!.message ?? 'Yeni bir Cleanza güncellemesi mevcut.',
+          ),
           actions: [
             TextButton(
               onPressed: () {
@@ -387,7 +391,7 @@ class _CleanzaAppState extends State<CleanzaApp> {
               // switch. A plain route-refresh rebuild keeps the same key,
               // so normal navigation state is unaffected.
               key: ValueKey(AppThemeMode.brightness.value),
-              title: 'Cleanza',
+              title: 'Cleanza Company',
               debugShowCheckedModeBanner: false,
               localizationsDelegates: const [
                 AppLocalizations.delegate,

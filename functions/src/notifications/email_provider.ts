@@ -5,7 +5,7 @@ export type EmailSendResult = {
   providerMessage?: string;
 };
 
-const DEFAULT_FROM = 'Cleanza <info@cleanza.com.tr>';
+const DEFAULT_FROM = 'Cleanza Company <info@cleanza.com.tr>';
 
 type EmailConfig = {
   provider: string;

@@ -296,27 +296,31 @@ class _AdaptiveWorkspaceShellState
                                 },
                               ),
                               const SizedBox(width: 10),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Cleanza',
-                                    style: TextStyle(
-                                      color: AppTheme.accentMustard,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 18,
-                                    ),
-                                  ),
-                                  Text(
-                                    widget.workspace.chipLabelTr,
-                                    style: TextStyle(
-                                      color: AppTheme.textCream.withValues(
-                                        alpha: 0.8,
+                              Flexible(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Cleanza Company',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: AppTheme.accentMustard,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 18,
                                       ),
-                                      fontSize: 12,
                                     ),
-                                  ),
-                                ],
+                                    Text(
+                                      widget.workspace.chipLabelTr,
+                                      style: TextStyle(
+                                        color: AppTheme.textCream.withValues(
+                                          alpha: 0.8,
+                                        ),
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),

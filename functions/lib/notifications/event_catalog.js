@@ -5,20 +5,20 @@ exports.EVENT_COPY = {
     jobCreated: {
         title: 'İş talebiniz oluşturuldu',
         body: 'İş talebiniz başarıyla oluşturuldu. Uygun ustalara iletilecek.',
-        emailSubject: 'Cleanza | İş talebiniz oluşturuldu',
+        emailSubject: 'Cleanza Company | İş talebiniz oluşturuldu',
         actionRoute: '/job_detail',
     },
     offerReceived: {
         title: 'Yeni teklif aldınız',
         body: 'İş talebinize yeni teklif geldi. Teklifleri inceleyip ustanızı seçin.',
-        emailSubject: 'Cleanza | Yeni teklif aldınız',
+        emailSubject: 'Cleanza Company | Yeni teklif aldınız',
         smsBody: 'Cleanza: İş talebinize yeni teklif geldi. Uygun ustayı kaçırmadan teklifinizi inceleyin.',
         actionRoute: '/job_detail',
     },
     offerAccepted: {
         title: 'Teklifiniz kabul edildi',
         body: 'Müşteri teklifinizi kabul etti. İş detaylarını kontrol edin.',
-        emailSubject: 'Cleanza | Teklifiniz kabul edildi',
+        emailSubject: 'Cleanza Company | Teklifiniz kabul edildi',
         smsBody: 'Cleanza: Teklifiniz kabul edildi. İş detaylarını kontrol ederek müşteriye zamanında dönüş yapın.',
         actionRoute: '/provider_job_detail',
     },
@@ -30,7 +30,7 @@ exports.EVENT_COPY = {
     paymentStatus: {
         title: 'Ödeme alındı',
         body: 'Ödeme tamamlandı. İş akışına devam edebilirsiniz.',
-        emailSubject: 'Cleanza | Ödeme alındı',
+        emailSubject: 'Cleanza Company | Ödeme alındı',
         actionRoute: '/job_detail',
     },
     providerApplicationReceived: {
@@ -41,13 +41,13 @@ exports.EVENT_COPY = {
     providerApplicationStatus: {
         title: 'Usta başvuru durumunuz güncellendi',
         body: 'Cleanza usta başvurunuzun durumu güncellendi.',
-        emailSubject: 'Cleanza | Başvuru durumunuz güncellendi',
+        emailSubject: 'Cleanza Company | Başvuru durumunuz güncellendi',
         actionRoute: '/provider_home',
     },
     jobStatusChanged: {
         title: 'İş durumu güncellendi',
         body: 'İşinizin durumu güncellendi.',
-        emailSubject: 'Cleanza | İş durumu güncellendi',
+        emailSubject: 'Cleanza Company | İş durumu güncellendi',
         actionRoute: '/job_detail',
     },
     workProgressReminder: {
@@ -58,7 +58,7 @@ exports.EVENT_COPY = {
     completionReminder: {
         title: 'İşiniz onayınızı bekliyor',
         body: 'Ustanız işi tamamladı. Onay kodunu girerek işi kapatabilirsiniz.',
-        emailSubject: 'Cleanza | İşiniz onayınızı bekliyor',
+        emailSubject: 'Cleanza Company | İşiniz onayınızı bekliyor',
         smsBody: 'Cleanza: İşiniz tamamlandı, onay kodunu girerek kapatmayı unutmayın.',
         actionRoute: '/job_detail',
     },
@@ -75,7 +75,7 @@ exports.EVENT_COPY = {
         body: 'Bir müşteri size ödeme yapmaya çalıştı ama vergi/IBAN bilginiz eksik ' +
             'olduğu için ödeme alınamadı. Kazancınızı almak için Vergi Ayarları ' +
             'ekranını tamamlayın.',
-        emailSubject: 'Cleanza | Ödeme bilgilerinizi tamamlayın',
+        emailSubject: 'Cleanza Company | Ödeme bilgilerinizi tamamlayın',
         smsBody: 'Cleanza: Bir müşteri size ödeme yapmaya çalıştı ama vergi/IBAN '
             + 'bilginiz eksik. Kazancınızı alabilmek için uygulamadan Vergi '
             + 'Ayarları\'nı tamamlayın.',

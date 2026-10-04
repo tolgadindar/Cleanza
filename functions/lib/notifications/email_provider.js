@@ -38,7 +38,7 @@ exports.sendEmailNotification = sendEmailNotification;
 exports.isEmailConfigured = isEmailConfigured;
 exports.getDefaultFromEmail = getDefaultFromEmail;
 exports.getDefaultFromHeader = getDefaultFromHeader;
-const DEFAULT_FROM = 'Cleanza <info@cleanza.com.tr>';
+const DEFAULT_FROM = 'Cleanza Company <info@cleanza.com.tr>';
 function sanitizeError(error) {
     const err = error;
     const rawMessage = err?.message ?? (error instanceof Error ? error.message : String(error));

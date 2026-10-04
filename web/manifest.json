@@ -1,11 +1,11 @@
 {
-    "name": "Cleanza",
+    "name": "Cleanza Company",
     "short_name": "Cleanza",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#2F3E2E",
     "theme_color": "#2F3E2E",
-    "description": "Temizlik, tadilat ve hizmet talepleriniz için Cleanza müşteri ve usta uygulaması.",
+    "description": "Cleanzala, hallolsun. Doğrulanmış usta, kayıtlı iş, iş bitince ödeme.",
     "prefer_related_applications": false,
     "icons": [
         {

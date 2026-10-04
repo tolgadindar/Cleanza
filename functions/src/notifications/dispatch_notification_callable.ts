@@ -191,7 +191,7 @@ export const sendTestEmailNotification = onCall(callableOptions, async (request)
 
   const result = await sendEmailNotification({
     toEmail,
-    subject: 'Cleanza | E-posta bildirim testi',
+    subject: 'Cleanza Company | E-posta bildirim testi',
     body: 'Cleanza e-posta bildirim sistemi çalışıyor.',
   });
 
