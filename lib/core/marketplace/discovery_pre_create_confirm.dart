@@ -81,7 +81,7 @@ class DiscoveryPreCreateConfirm {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
@@ -91,7 +91,7 @@ class DiscoveryPreCreateConfirm {
                     const SizedBox(height: 8),
                     Text(
                       decision.suggestedProjectTitle!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.accentMustard,
                         fontWeight: FontWeight.w600,
                         fontSize: 15,
@@ -101,7 +101,7 @@ class DiscoveryPreCreateConfirm {
                   const SizedBox(height: 12),
                   Text(
                     lead,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       height: 1.45,
                     ),
@@ -121,7 +121,7 @@ class DiscoveryPreCreateConfirm {
                         'Keşif istemediğinizi belirttiniz, ancak verdiğiniz '
                         'diğer bilgiler nedeniyle saha keşfi zorunlu: '
                         '${reasons.join(', ')}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.textCream,
                           height: 1.4,
                           fontWeight: FontWeight.w600,
@@ -132,7 +132,7 @@ class DiscoveryPreCreateConfirm {
                   const SizedBox(height: 16),
                   Text(
                     isProject ? 'Neden proje?' : 'Neden keşif gerekiyor?',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.accentMustard,
                       fontWeight: FontWeight.w600,
                     ),
@@ -144,14 +144,14 @@ class DiscoveryPreCreateConfirm {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             '• ',
                             style: TextStyle(color: AppTheme.textCream),
                           ),
                           Expanded(
                             child: Text(
                               r,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppTheme.textCream,
                                 height: 1.35,
                               ),
@@ -164,7 +164,7 @@ class DiscoveryPreCreateConfirm {
                   const SizedBox(height: 16),
                   Text(
                     processTitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.accentMustard,
                       fontWeight: FontWeight.w600,
                     ),
@@ -175,7 +175,7 @@ class DiscoveryPreCreateConfirm {
                       padding: const EdgeInsets.only(bottom: 4),
                       child: Text(
                         line,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.textCream,
                           height: 1.35,
                           fontSize: 13,
@@ -195,7 +195,7 @@ class DiscoveryPreCreateConfirm {
                         'Keşif seviyesi: ${pricing.label}\n'
                         'Sabit keşif ücreti: ${pricing.customerTotal.toStringAsFixed(0)} TL\n'
                         '(Ücret operatör seçiminden sonra ödenir.)',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.textCream,
                           height: 1.4,
                         ),

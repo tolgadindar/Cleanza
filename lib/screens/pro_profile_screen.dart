@@ -56,7 +56,7 @@ class ProProfileScreen extends ConsumerWidget {
                 child: SizedBox(
                   height: 200,
                   child: Container(
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
                           AppTheme.backgroundOlive,
@@ -88,7 +88,7 @@ class ProProfileScreen extends ConsumerWidget {
                           SizedBox(height: 12.h),
                           Text(
                             name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppTheme.textCream,
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
@@ -115,13 +115,13 @@ class ProProfileScreen extends ConsumerWidget {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.verified_rounded,
                                     size: 14,
                                     color: AppTheme.accentMustard,
                                   ),
                                   SizedBox(width: 4.w),
-                                  const Text(
+                                  Text(
                                     'Rozetli Usta',
                                     style: TextStyle(
                                       color: AppTheme.accentMustard,
@@ -171,7 +171,7 @@ class ProProfileScreen extends ConsumerWidget {
                       SizedBox(height: 32.h),
                       Divider(color: AppTheme.secondaryGrey.withOpacity(0.25)),
                       SizedBox(height: 24.h),
-                      const Text(
+                      Text(
                         "Hakkında",
                         style: TextStyle(
                           fontSize: 18,
@@ -189,7 +189,7 @@ class ProProfileScreen extends ConsumerWidget {
                         ),
                       ),
                       SizedBox(height: 32.h),
-                      const Text(
+                      Text(
                         "Hizmetler",
                         style: TextStyle(
                           fontSize: 18,
@@ -215,7 +215,7 @@ class ProProfileScreen extends ConsumerWidget {
                       if ((provider.approvedCapabilityCategories ?? [])
                           .isNotEmpty) ...[
                         SizedBox(height: 32.h),
-                        const Text(
+                        Text(
                           "Belgeler",
                           style: TextStyle(
                             fontSize: 18,
@@ -244,7 +244,7 @@ class ProProfileScreen extends ConsumerWidget {
                       if ((provider.equipmentCapabilities ?? [])
                           .isNotEmpty) ...[
                         SizedBox(height: 32.h),
-                        const Text(
+                        Text(
                           "Ekipmanlar",
                           style: TextStyle(
                             fontSize: 18,
@@ -267,7 +267,7 @@ class ProProfileScreen extends ConsumerWidget {
                         ),
                       ],
                       SizedBox(height: 32.h),
-                      const Text(
+                      Text(
                         "Öncesi / Sonrası İş Örnekleri",
                         style: TextStyle(
                           fontSize: 18,
@@ -281,7 +281,7 @@ class ProProfileScreen extends ConsumerWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
+                          Text(
                             "Müşteri Yorumları",
                             style: TextStyle(
                               fontSize: 18,
@@ -323,7 +323,7 @@ class ProProfileScreen extends ConsumerWidget {
         body: Center(
           child: Text(
             "Hata: $err",
-            style: const TextStyle(color: AppTheme.textCream),
+            style: TextStyle(color: AppTheme.textCream),
           ),
         ),
       ),
@@ -344,7 +344,7 @@ class ProProfileScreen extends ConsumerWidget {
         SizedBox(height: 8.h),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.bold,
             color: AppTheme.textCream,
@@ -376,7 +376,7 @@ class ProProfileScreen extends ConsumerWidget {
           SizedBox(width: 6.w),
           Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w600,
               fontSize: 13,
@@ -397,7 +397,7 @@ class ProProfileScreen extends ConsumerWidget {
       ),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           color: AppTheme.textCream,
           fontWeight: FontWeight.w600,
         ),
@@ -556,7 +556,7 @@ class _ReviewPreviewTile extends ConsumerWidget {
               Expanded(
                 child: Text(
                   customerName,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w600,
                   ),

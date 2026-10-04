@@ -12,6 +12,7 @@ import '../features/auth/controller/firestore_provider.dart';
 import '../models/user_model.dart';
 import '../utils/feedback_utils.dart';
 import '../widgets/common/media_source_sheet.dart';
+import '../widgets/provider/privacy_assurance_card.dart';
 import '../widgets/shell/cleanza_workspace_app_bar.dart';
 
 /// Ustanın teklif verebilmek (genel belgeler) ve Rozetli Usta olabilmek
@@ -144,7 +145,7 @@ class _ProviderDocumentsScreenState
               children: [
                 Text(
                   ProviderDocumentType.label(docType),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w600,
                   ),
@@ -161,7 +162,9 @@ class _ProviderDocumentsScreenState
           ),
           SizedBox(width: 8.w),
           ElevatedButton(
-            onPressed: isUploading ? null : () => _uploadDocument(user, docType),
+            onPressed: isUploading
+                ? null
+                : () => _uploadDocument(user, docType),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.accentMustard,
               foregroundColor: AppTheme.backgroundOlive,
@@ -188,18 +191,18 @@ class _ProviderDocumentsScreenState
       backgroundColor: AppTheme.backgroundOlive,
       appBar: const CleanzaWorkspaceAppBar(title: 'Belgelerim'),
       body: userAsync.when(
-        loading: () => const Center(
+        loading: () => Center(
           child: CircularProgressIndicator(color: AppTheme.accentMustard),
         ),
         error: (e, _) => Center(
           child: Text(
             'Profil yüklenemedi: $e',
-            style: const TextStyle(color: AppTheme.textCream),
+            style: TextStyle(color: AppTheme.textCream),
           ),
         ),
         data: (user) {
           if (user == null) {
-            return const Center(
+            return Center(
               child: Text(
                 'Giriş yapmalısınız',
                 style: TextStyle(color: AppTheme.textCream),
@@ -234,6 +237,8 @@ class _ProviderDocumentsScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const PrivacyAssuranceCard(),
+                SizedBox(height: 14.h),
                 Text(
                   'Teklif verebilmek için genel belgelerinizi, Rozetli Usta '
                   'olabilmek için de kategoriye özel belgelerinizi buradan '
@@ -248,7 +253,7 @@ class _ProviderDocumentsScreenState
                 SizedBox(height: 20.h),
                 Text(
                   'Genel Belgeler',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w700,
                     fontSize: 15,
@@ -270,7 +275,7 @@ class _ProviderDocumentsScreenState
                   SizedBox(height: 24.h),
                   Text(
                     'Kategoriye Özel Belgeler (Rozetli Usta)',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.w700,
                       fontSize: 15,
@@ -291,7 +296,7 @@ class _ProviderDocumentsScreenState
                             SizedBox(width: 6.w),
                             Text(
                               '${config.serviceName} — Rozetli',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppTheme.textCream,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -302,7 +307,7 @@ class _ProviderDocumentsScreenState
                     else ...[
                       Text(
                         config.serviceName,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.textCream,
                           fontWeight: FontWeight.w600,
                         ),

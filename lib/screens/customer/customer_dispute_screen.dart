@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/errors/safe_user_error.dart';
 import '../../core/shell/workspace_destinations.dart';
 
 import '../../services/dispute_service.dart';
@@ -75,9 +76,12 @@ class _CustomerDisputeScreenState extends State<CustomerDisputeScreen> {
         _message = 'Talebiniz alındı.';
         _submitting = false;
       });
-    } catch (_) {
+    } catch (e) {
       setState(() {
-        _message = 'Talep gönderilemedi.';
+        _message = SafeUserError.messageFor(
+          e,
+          fallback: SafeUserError.generalRequestFailure,
+        );
         _submitting = false;
       });
     }
@@ -89,11 +93,18 @@ class _CustomerDisputeScreenState extends State<CustomerDisputeScreen> {
       projection = await _service.getCustomerDisputeProjection(
         disputeId: disputeId,
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Talep durumu alınamadı.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            SafeUserError.messageFor(
+              e,
+              fallback: SafeUserError.generalActionFailure,
+            ),
+          ),
+        ),
+      );
       return;
     }
     if (!mounted) return;
@@ -167,11 +178,18 @@ class _CustomerDisputeScreenState extends State<CustomerDisputeScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Beyanınız gönderildi.')));
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Beyan gönderilemedi.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            SafeUserError.messageFor(
+              e,
+              fallback: SafeUserError.generalActionFailure,
+            ),
+          ),
+        ),
+      );
     }
   }
 
@@ -212,11 +230,18 @@ class _CustomerDisputeScreenState extends State<CustomerDisputeScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('İtirazınız kaydedildi.')));
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('İtiraz gönderilemedi.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            SafeUserError.messageFor(
+              e,
+              fallback: SafeUserError.generalActionFailure,
+            ),
+          ),
+        ),
+      );
     }
   }
 

@@ -193,6 +193,7 @@ class AiService {
     required String message,
     String? conversationId,
     String? testRunId,
+    String? guestSessionId,
   }) async {
     final result = await _functions
         .httpsCallable('sendCleanzaRehberMessage')
@@ -200,6 +201,7 @@ class AiService {
           'message': message,
           if (conversationId != null) 'conversationId': conversationId,
           if (testRunId != null && testRunId.isNotEmpty) 'testRunId': testRunId,
+          if (guestSessionId != null) 'guestSessionId': guestSessionId,
         });
     return Map<String, dynamic>.from(result.data);
   }

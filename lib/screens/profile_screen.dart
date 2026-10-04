@@ -10,6 +10,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'account_settings_screen.dart';
+import 'appearance_settings_screen.dart';
 import 'customer/cleanza_rehber_chat_screen.dart';
 import 'favorite_providers_screen.dart';
 import 'chat_detail_screen.dart';
@@ -28,7 +29,9 @@ import '../features/auth/controller/firestore_provider.dart';
 import '../utils/turkish_cities.dart';
 import '../core/auth/app_mode.dart';
 import '../core/auth/auth_session_service.dart';
+import '../core/routing/app_host_context.dart';
 import '../core/routing/app_mode_navigation.dart';
+import '../core/routing/auth_route_guard.dart' show LoginEntryScreen;
 import '../core/routing/staff_routing.dart';
 import '../core/theme/app_theme.dart';
 import '../widgets/phone_verification_gate.dart';
@@ -41,7 +44,164 @@ class ProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Misafir (oturum açılmamış) kullanıcı gerçek AccountSettingsScreen'i
+    // GÖRMEMELİ — "Şifre Belirle", "Hesap Değiştir" gibi seçenekler
+    // login olmamış biri için anlamsız/kırık olur (2026-09-28, HomeScreen
+    // artık misafirde de kullanıldığı için bu ayrım burada şart oldu).
+    if (FirebaseAuth.instance.currentUser == null) {
+      return const GuestAccountContent();
+    }
     return const AccountSettingsScreen(embedded: true);
+  }
+}
+
+/// Hesap sekmesinin misafir hâli — Scaffold'suz (HomeScreen zaten kendi
+/// AppBar/Scaffold'unu sağlıyor, embedded kullanım). "Sahte kullanıcı
+/// oluşturma/UID verme" yok — salt bir UI durumu.
+class GuestAccountContent extends StatelessWidget {
+  const GuestAccountContent({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            const SizedBox(height: 40),
+            Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceOlive,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.person_outline,
+                color: AppTheme.accentMustard,
+                size: 40,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Misafir Kullanıcı',
+              style: TextStyle(
+                color: AppTheme.textCream,
+                fontWeight: FontWeight.w800,
+                fontSize: 20,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Henüz üye değilsiniz. Üye olduğunuzda taleplerinizi ve '
+              'hesap bilgilerinizi burada görebilirsiniz.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.75),
+                fontSize: 13,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => LoginEntryScreen(
+                      showProviderCard: !AppHostContext.isCustomerOnlyHost,
+                    ),
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.accentMustard,
+                  foregroundColor: AppTheme.backgroundOlive,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                  ),
+                ),
+                child: const Text(
+                  'Üye Ol / Üye Girişi',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+            // cleanza.com.tr'de ASLA gösterilmez (o domain sadece müşteri) —
+            // Android ve diğer host'larda (localhost dahil) ustaların kendi
+            // giriş/başvuru noktasını burada bulabilmesi için, 2026-09-29.
+            if (!AppHostContext.isCustomerOnlyHost) ...[
+              const SizedBox(height: 28),
+              Row(
+                children: [
+                  Expanded(
+                    child: Divider(
+                      color: AppTheme.textCream.withValues(alpha: 0.15),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(
+                      'veya',
+                      style: TextStyle(
+                        color: AppTheme.textCream.withValues(alpha: 0.55),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Divider(
+                      color: AppTheme.textCream.withValues(alpha: 0.15),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Usta mısınız?',
+                style: TextStyle(
+                  color: AppTheme.textCream,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Hizmet vermek istiyorsanız başvurun veya giriş yapın.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppTheme.textCream.withValues(alpha: 0.7),
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const LoginScreen(userType: 'provider'),
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.accentMustard,
+                    side: BorderSide(color: AppTheme.accentMustard),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                    ),
+                  ),
+                  child: const Text(
+                    'Usta Ol / Usta Girişi',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -136,7 +296,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                 ),
               );
             },
-            icon: const Icon(
+            icon: Icon(
               Icons.settings_outlined,
               color: AppTheme.textCream,
             ),
@@ -238,7 +398,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                               return authUser!.email!;
                             return "Kullanıcı";
                           })(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                             color: AppTheme.textCream,
@@ -324,7 +484,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     "Hakkımda",
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
@@ -385,6 +545,14 @@ class ProfileScreenLegacy extends ConsumerWidget {
               subtitle: "Açık",
               color: AppTheme.textCream,
               destination: const NotificationSettingsScreen(),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.brightness_6_outlined,
+              title: "Görünüm",
+              subtitle: "Gündüz / Gece / Otomatik",
+              color: AppTheme.textCream,
+              destination: const AppearanceSettingsScreen(),
             ),
             _buildMenuItem(
               context,
@@ -577,7 +745,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               "Profili Düzenle",
               style: TextStyle(
                 fontSize: 20,
@@ -588,7 +756,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
             SizedBox(height: 20.h),
             TextField(
               controller: displayNameController,
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
               decoration: InputDecoration(
                 labelText: "Ad Soyad",
                 labelStyle: TextStyle(
@@ -605,7 +773,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                     color: AppTheme.secondaryGrey.withOpacity(0.25),
                   ),
                 ),
-                focusedBorder: const OutlineInputBorder(
+                focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.all(Radius.circular(12)),
                   borderSide: BorderSide(
                     color: AppTheme.accentMustard,
@@ -616,7 +784,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
             ),
             SizedBox(height: 16.h),
             TextField(
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
               decoration: InputDecoration(
                 labelText: "E-posta",
                 hintText: user.email,
@@ -655,7 +823,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                     color: colorScheme.onSurface.withOpacity(0.25),
                   ),
                 ),
-                focusedBorder: const OutlineInputBorder(
+                focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.all(Radius.circular(12)),
                   borderSide: BorderSide(
                     color: AppTheme.accentMustard,
@@ -690,7 +858,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                     color: colorScheme.onSurface.withOpacity(0.25),
                   ),
                 ),
-                focusedBorder: const OutlineInputBorder(
+                focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.all(Radius.circular(12)),
                   borderSide: BorderSide(
                     color: AppTheme.accentMustard,
@@ -828,7 +996,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 16,
                       color: AppTheme.textCream,

@@ -3,6 +3,8 @@ import 'legal_document_models.dart';
 import 'legal_document_types.dart';
 import 'release/content/kvkk_notice_v1_content.dart';
 import 'release/content/platform_terms_v2_content.dart';
+import 'release/legal_release_document.dart';
+import 'release/legal_release_registry.dart';
 
 /// Seed / catalog of legal templates.
 ///
@@ -19,16 +21,17 @@ class LegalTemplateCatalog {
   static List<LegalTemplateDefinition> approvedForTestTemplates() {
     return [
       _constitution(),
-      _public(
-        LegalDocumentType.termsOfUse,
-        'Kullanım Koşulları',
-        'Platform kullanım koşulları ve hesap kuralları.',
-        // Real content lives in the release-track system
-        // (legal_release_registry.dart / platform_terms_v2_content.dart),
-        // already approvedForProduction and used at registration. This
-        // catalog entry stays test-only — locked by
-        // legal_acceptance_matrix_test.dart's "new Step 3 types" assertion.
-        approved: false,
+      // 2026-10-03: this entry used to be a test-only placeholder ("Bu metin
+      // test amaçlı yer tutucu içeriktir") even though the lawyer-approved text
+      // lives in the release track. Because termsOfUse is part of the usta /
+      // customer workspace gate, every real user saw the placeholder plus the
+      // "hukukçu incelemesinden geçmemiştir" banner. It now carries the
+      // approved release text (platform_terms_v2) and its approval status.
+      _releaseBacked(
+        type: LegalDocumentType.termsOfUse,
+        releaseType: LegalReleaseDocumentType.platformUserAgreement,
+        title: 'Kullanım Koşulları',
+        summary: 'Platform kullanım koşulları ve hesap kuralları.',
       ),
       _public(
         LegalDocumentType.prohibitedConductPolicy,
@@ -57,10 +60,13 @@ class LegalTemplateCatalog {
         'Ekip üyeliği, kadro ve görev kabul kuralları.',
       ),
       _complaintAndAppealPolicy(),
-      _public(
-        LegalDocumentType.privacyPolicy,
-        'Gizlilik Politikası',
-        'Kişisel verilerin işlenmesi hakkında bilgilendirme.',
+      // Same reasoning as termsOfUse: the approved text is the release-track
+      // "Gizlilik ve Çerez Politikası" (privacy_cookie_v1).
+      _releaseBacked(
+        type: LegalDocumentType.privacyPolicy,
+        releaseType: LegalReleaseDocumentType.privacyCookiePolicy,
+        title: 'Gizlilik Politikası',
+        summary: 'Kişisel verilerin işlenmesi hakkında bilgilendirme.',
       ),
       _public(
         LegalDocumentType.cookiePolicy,
@@ -227,8 +233,7 @@ class LegalTemplateCatalog {
   }
 
   static LegalTemplateDefinition _constitution() {
-    final articles =
-        '''
+    final articles = '''
 # Cleanza İlkeleri (v1.0)
 
 1. Kapsam belirlenmeden iş başlamaz.
@@ -270,6 +275,37 @@ Bu belge işlem sözleşmelerinin yerine geçmez; operasyonel ilkeleri açıklar
       requiredDataFields: const ['contractDate'],
       requiredAcceptanceParties: const [],
       audienceRoles: const ['public', 'customer', 'provider', 'team', 'admin'],
+      isTestTemplate: false,
+    );
+  }
+
+  /// A catalog entry whose text is the release-track document [releaseType].
+  /// It is approvedForProduction only when that document's recorded lawyer
+  /// approval is `approved`; otherwise it falls back to the test-only
+  /// placeholder, so the banner can never be hidden by a hand-flipped flag.
+  static LegalTemplateDefinition _releaseBacked({
+    required String type,
+    required String releaseType,
+    required String title,
+    required String summary,
+  }) {
+    final release = LegalReleaseRegistry.byDocumentType(releaseType);
+    final approved =
+        release != null &&
+        release.lawyerApprovalStatus ==
+            LegalReleaseLawyerApprovalStatus.approved;
+    if (!approved) return _public(type, title, summary);
+    return LegalTemplateDefinition(
+      templateId: 'tpl_${type}_v2',
+      documentType: type,
+      title: title,
+      version: '2.0.0',
+      legalReviewStatus: LegalReviewStatus.approvedForProduction,
+      contentTemplate: release.content,
+      summaryTemplate: summary,
+      requiredDataFields: const ['contractDate'],
+      requiredAcceptanceParties: const [],
+      audienceRoles: const ['public'],
       isTestTemplate: false,
     );
   }
@@ -494,7 +530,8 @@ Güvenlik veya kaliteyle ilgili bir olay yaşandığında kullanıcı, uygulama 
 
 İletişim: ${LegalCompanyConfig.legalEmail} | Telefon: ${LegalCompanyConfig.supportPhoneDisplay}
 ''',
-      summaryTemplate: 'Platform güvenliği, yasaklı kullanım ve yaptırım ilkeleri.',
+      summaryTemplate:
+          'Platform güvenliği, yasaklı kullanım ve yaptırım ilkeleri.',
       requiredDataFields: const ['contractDate'],
       requiredAcceptanceParties: const [],
       audienceRoles: const ['public'],
@@ -540,7 +577,8 @@ Bu politika kapsamındaki inceleme, tüketicinin yürürlükteki mevzuattan doğ
 
 İletişim: ${LegalCompanyConfig.legalEmail} | Telefon: ${LegalCompanyConfig.supportPhoneDisplay}
 ''',
-      summaryTemplate: 'Şikâyet bildirim kanalları, inceleme süreci ve itiraz hakkı.',
+      summaryTemplate:
+          'Şikâyet bildirim kanalları, inceleme süreci ve itiraz hakkı.',
       requiredDataFields: const ['contractDate'],
       requiredAcceptanceParties: const [],
       audienceRoles: const ['public'],
@@ -842,8 +880,7 @@ Bu belgeyi kabul eden kullanıcı, kurumun kendisine tanımladığı yetki ve li
       title: 'Keşif İşlem Belgesi',
       version: '2.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # Keşif İşlem Belgesi
 
 **Müşteri:** {{customer.fullName}} | **Keşif operatörü:** {{provider.fullName}}
@@ -1053,8 +1090,7 @@ Kart bilgileri platform tarafından saklanmaz; ödeme işlemi yetkili ödeme kur
       title: 'Ekip Teklif Kaydı',
       version: '2.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # Ekip Teklif Kaydı
 
 **Ekip:** {{team.legalPartyName}}
@@ -1083,8 +1119,7 @@ Bu teklifte yer alan kapsam, fiyat, süre, malzeme ve hariç tutulan işler hakk
       title: 'İş Paketi Hizmet Sözleşmesi',
       version: '2.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # İş Paketi Hizmet Sözleşmesi
 
 **Müşteri:** {{customer.fullName}} | **Hizmet sağlayıcı:** {{provider.fullName}}
@@ -1136,8 +1171,7 @@ Müşterinin cayma ve iptal hakları, hizmetin niteliği ve yürürlükteki mevz
       title: 'Ekip Proje Sözleşmesi',
       version: '2.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # Ekip Proje Sözleşmesi
 
 **Müşteri:** {{customer.fullName}} | **Ekip:** {{provider.fullName}}
@@ -1183,8 +1217,7 @@ Müşterinin cayma ve iptal hakları, hizmetin niteliği ve yürürlükteki mevz
       title: 'Kesin Kadro Kabulü',
       version: '2.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # Kesin Kadro Kabulü
 
 **Ekip üyesi:** {{provider.fullName}} | **Ekip:** {{team.legalPartyName}}
@@ -1215,8 +1248,7 @@ Ekip liderinin bana atadığı iş paketini incelediğimi, göreve uygunluğumu 
       title: 'Kurumsal Onay Kaydı',
       version: '2.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # Kurumsal Onay Kaydı
 
 **Onaylayan:** {{customer.fullName}}
@@ -1245,8 +1277,7 @@ Bu kaydı onaylayan kullanıcı, kurumun kendisine tanımladığı yetki ve limi
       title: 'Kurumsal Periyodik Plan',
       version: '2.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # Kurumsal Periyodik Plan
 
 **Onaylayan:** {{customer.fullName}}
@@ -1305,8 +1336,7 @@ Bu sözleşme, Usta Platform Sözleşmesi'nin bir eki niteliğindedir; çelişki
       title: 'Haşere Uygulaması Müşteri Güvenlik Bilgilendirmesi',
       version: '2.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # Haşere Uygulaması Müşteri Güvenlik Bilgilendirmesi
 
 **Müşteri:** {{customer.fullName}}
@@ -1333,8 +1363,7 @@ Müşteri, uygulanacak yöntem ve güvenlik önerileri hakkında bilgilendirildi
       title: 'Haşere Uygulama Raporu',
       version: '2.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # Haşere Uygulama Raporu
 
 **Uygulayan:** {{provider.fullName}} | **İş no:** {{project.projectId}}
@@ -1362,8 +1391,7 @@ Bu rapor; uygulanan ürün, miktar, uygulama alanı, tespit edilen zararlı tür
       title: 'Periyodik Bakım Planı',
       version: '2.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # Periyodik Bakım Planı
 
 **Müşteri:** {{customer.fullName}}
@@ -1389,8 +1417,7 @@ Müşteri, planı uygulama içindeki ilgili ekrandan iptal edebilir; iptal, yaln
       title: 'Periyodik Ziyaret Raporu',
       version: '2.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # Periyodik Ziyaret Raporu
 
 **Hizmet sağlayıcı:** {{provider.fullName}} | **İş no:** {{project.projectId}}
@@ -1418,8 +1445,7 @@ Bu rapor; periyodik bakım planı kapsamında gerçekleştirilen ziyarette yapı
       title: 'Teklif Belgesi',
       version: '2.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # Teklif Belgesi
 
 **Hizmet sağlayıcı:** {{provider.fullName}}
@@ -1448,8 +1474,7 @@ Bu teklifte yer alan kapsam, fiyat, süre, malzeme ve hariç tutulan işler hakk
       title: 'İş Emri',
       version: '2.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # İş Emri
 
 **Müşteri:** {{customer.fullName}} | **Hizmet sağlayıcı:** {{provider.fullName}}
@@ -1462,8 +1487,7 @@ Onaylanan kapsam, zorunlu kanıtlar, kalite kontrol şartları ve teslim şartla
 ## Yetki
 Bu iş emri yalnızca kendisine atanmış hizmet sağlayıcı veya ekip tarafından yürütülebilir.
 ''',
-      summaryTemplate:
-          'İş Emri — {{workPackage.title}} / {{contractDate}}.',
+      summaryTemplate: 'İş Emri — {{workPackage.title}} / {{contractDate}}.',
       requiredDataFields: const [
         'customer.fullName',
         'provider.fullName',
@@ -1482,8 +1506,7 @@ Bu iş emri yalnızca kendisine atanmış hizmet sağlayıcı veya ekip tarafın
       title: 'Değişiklik Emri',
       version: '2.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # Değişiklik Emri
 
 **Proje/iş no:** {{project.projectId}} | **İş paketi:** {{workPackage.title}}
@@ -1516,8 +1539,7 @@ Bu değişiklik, müşteri ve gerekli hizmet sağlayıcı veya ekip yetkilisi ta
       title: 'OTP Kabul Kaydı',
       version: '2.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # OTP Kabul Kaydı
 
 **Müşteri:** {{customer.fullName}} | **İş no:** {{project.projectId}} | **İş paketi:** {{workPackage.title}}
@@ -1548,8 +1570,7 @@ Onaylanan kapsam dahilinde yapılan işi ve uygulama kayıtlarını inceleme imk
       title: 'Teslim ve OTP Tutanağı',
       version: '2.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # Teslim ve OTP Tutanağı
 
 **Müşteri:** {{customer.fullName}} | **İş no:** {{project.projectId}} | **Toplam bedel:** {{offer.customerTotal}}
@@ -1624,8 +1645,7 @@ Hizmetin temel nitelikleri, taraf bilgileri, toplam fiyat, ek maliyetler, ödeme
       title: 'Düzeltme Talebi',
       version: '1.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # Düzeltme Talebi
 
 **İş no:** {{project.projectId}} | **İlgili paket:** {{workPackage.title}}
@@ -1655,8 +1675,7 @@ Tespit edilen eksiklik, ilgili kanıtlar (fotoğraf/video) ve talep edilen düze
       title: 'Garanti ve Düzeltme Belgesi',
       version: '1.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # Garanti ve Düzeltme Belgesi
 
 **İş no:** {{project.projectId}} | **Hizmet sağlayıcı:** {{provider.fullName}}
@@ -1687,8 +1706,7 @@ Bu belge kanundan doğan tüketici haklarını sınırlamaz; garanti süresi ve 
       title: 'İptal ve İade Belgesi',
       version: '1.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # İptal ve İade Belgesi
 
 **İş no:** {{project.projectId}} | **Müşteri:** {{customer.fullName}}
@@ -1718,8 +1736,7 @@ Bu kayıt; iptal talep eden tarafı, iptal nedenini, gerçekleşmiş işlemleri 
       title: 'Olay ve Hasar Bildirimi',
       version: '1.0.0',
       legalReviewStatus: LegalReviewStatus.approvedForProduction,
-      contentTemplate:
-          '''
+      contentTemplate: '''
 # Olay ve Hasar Bildirimi
 
 **İş no:** {{project.projectId}} | **Bildiren:** {{customer.fullName}}

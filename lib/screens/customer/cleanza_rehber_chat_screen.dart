@@ -1,8 +1,10 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/legal_company_config.dart';
 import '../../config/support_config.dart';
+import '../../core/auth/guest_session_id.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/ai_service.dart';
 import '../../utils/feedback_utils.dart';
@@ -68,7 +70,7 @@ class CleanzaRehberChatScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'İnsan desteğe geç',
                 style: TextStyle(
                   color: AppTheme.accentMustard,
@@ -100,13 +102,36 @@ class CleanzaRehberChatScreen extends StatelessWidget {
                 label: Text('Bizi Arayın (${LegalCompanyConfig.supportPhoneDisplay})'),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  side: const BorderSide(color: AppTheme.primaryOlive),
+                  side: BorderSide(color: AppTheme.primaryOlive),
                 ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Future<Map<String, dynamic>> _sendMessage(
+    BuildContext context,
+    AiService service, {
+    required String message,
+    String? conversationId,
+  }) async {
+    // Misafir (giriş yapmamış) ziyaretçiler de Cleanza Rehber'i hiçbir
+    // hesap/giriş zorunluluğu olmadan kullanabilsin diye — cihaza özel,
+    // kalıcı bir guest session id ile kimliklendirilirler (Firebase Auth'a
+    // dokunmadan, bkz. guest_session_id.dart). Gerçek hesapla giriş
+    // yapmışsa her zaman onun uid'si kullanılır.
+    String? guestSessionId;
+    if (FirebaseAuth.instance.currentUser == null) {
+      guestSessionId = await GuestSessionId.get();
+    }
+    return service.sendCleanzaRehberMessage(
+      message: message,
+      conversationId: conversationId,
+      testRunId: testRunId,
+      guestSessionId: guestSessionId,
     );
   }
 
@@ -118,10 +143,11 @@ class CleanzaRehberChatScreen extends StatelessWidget {
       title: 'Cleanza Rehber',
       greeting:
           'Merhaba! Ben Cleanza Rehber. Aklına takılan bir şey mi var, yoksa bir işle mi ilgili yardım istiyorsun? Bana yazman yeterli.',
-      sendMessage: ({required message, conversationId}) => service.sendCleanzaRehberMessage(
+      sendMessage: ({required message, conversationId}) => _sendMessage(
+        context,
+        service,
         message: message,
         conversationId: conversationId,
-        testRunId: testRunId,
       ),
       onHumanSupport: () => _showHumanSupportSheet(context),
     );

@@ -23,11 +23,7 @@ class NotificationChannelPreference {
   }
 
   Map<String, dynamic> toMap() {
-    return {
-      'email': email,
-      'sms': sms,
-      'inApp': inApp,
-    };
+    return {'email': email, 'sms': sms, 'inApp': inApp};
   }
 
   NotificationChannelPreference copyWith({
@@ -68,6 +64,7 @@ class NotificationEventKeys {
   static const offerAccepted = 'offerAccepted';
   static const jobStatusChanged = 'jobStatusChanged';
   static const messageReceived = 'messageReceived';
+  static const providerApplicationReceived = 'providerApplicationReceived';
   static const providerApplicationStatus = 'providerApplicationStatus';
   static const paymentStatus = 'paymentStatus';
   static const marketing = 'marketing';
@@ -78,6 +75,7 @@ class NotificationEventKeys {
     offerAccepted,
     jobStatusChanged,
     messageReceived,
+    providerApplicationReceived,
     providerApplicationStatus,
     paymentStatus,
     marketing,
@@ -122,6 +120,11 @@ class NotificationSettings {
       sms: false,
       inApp: true,
     ),
+    this.providerApplicationReceived = const NotificationChannelPreference(
+      email: false,
+      sms: false,
+      inApp: true,
+    ),
     this.providerApplicationStatus = const NotificationChannelPreference(
       email: true,
       sms: true,
@@ -144,6 +147,7 @@ class NotificationSettings {
   final NotificationChannelPreference offerAccepted;
   final NotificationChannelPreference jobStatusChanged;
   final NotificationChannelPreference messageReceived;
+  final NotificationChannelPreference providerApplicationReceived;
   final NotificationChannelPreference providerApplicationStatus;
   final NotificationChannelPreference paymentStatus;
   final NotificationChannelPreference marketing;
@@ -157,22 +161,42 @@ class NotificationSettings {
     }
 
     return NotificationSettings(
-      jobCreated: _parseEvent(map[NotificationEventKeys.jobCreated], defaults.jobCreated),
-      offerReceived:
-          _parseEvent(map[NotificationEventKeys.offerReceived], defaults.offerReceived),
-      offerAccepted:
-          _parseEvent(map[NotificationEventKeys.offerAccepted], defaults.offerAccepted),
-      jobStatusChanged:
-          _parseEvent(map[NotificationEventKeys.jobStatusChanged], defaults.jobStatusChanged),
-      messageReceived:
-          _parseEvent(map[NotificationEventKeys.messageReceived], defaults.messageReceived),
+      jobCreated: _parseEvent(
+        map[NotificationEventKeys.jobCreated],
+        defaults.jobCreated,
+      ),
+      offerReceived: _parseEvent(
+        map[NotificationEventKeys.offerReceived],
+        defaults.offerReceived,
+      ),
+      offerAccepted: _parseEvent(
+        map[NotificationEventKeys.offerAccepted],
+        defaults.offerAccepted,
+      ),
+      jobStatusChanged: _parseEvent(
+        map[NotificationEventKeys.jobStatusChanged],
+        defaults.jobStatusChanged,
+      ),
+      messageReceived: _parseEvent(
+        map[NotificationEventKeys.messageReceived],
+        defaults.messageReceived,
+      ),
+      providerApplicationReceived: _parseEvent(
+        map[NotificationEventKeys.providerApplicationReceived],
+        defaults.providerApplicationReceived,
+      ),
       providerApplicationStatus: _parseEvent(
         map[NotificationEventKeys.providerApplicationStatus],
         defaults.providerApplicationStatus,
       ),
-      paymentStatus:
-          _parseEvent(map[NotificationEventKeys.paymentStatus], defaults.paymentStatus),
-      marketing: _parseEvent(map[NotificationEventKeys.marketing], defaults.marketing),
+      paymentStatus: _parseEvent(
+        map[NotificationEventKeys.paymentStatus],
+        defaults.paymentStatus,
+      ),
+      marketing: _parseEvent(
+        map[NotificationEventKeys.marketing],
+        defaults.marketing,
+      ),
     );
   }
 
@@ -183,7 +207,10 @@ class NotificationSettings {
       NotificationEventKeys.offerAccepted: offerAccepted.toMap(),
       NotificationEventKeys.jobStatusChanged: jobStatusChanged.toMap(),
       NotificationEventKeys.messageReceived: messageReceived.toMap(),
-      NotificationEventKeys.providerApplicationStatus: providerApplicationStatus.toMap(),
+      NotificationEventKeys.providerApplicationReceived:
+          providerApplicationReceived.toMap(),
+      NotificationEventKeys.providerApplicationStatus: providerApplicationStatus
+          .toMap(),
       NotificationEventKeys.paymentStatus: paymentStatus.toMap(),
       NotificationEventKeys.marketing: marketing.toMap(),
     };
@@ -201,6 +228,8 @@ class NotificationSettings {
         return jobStatusChanged;
       case NotificationEventKeys.messageReceived:
         return messageReceived;
+      case NotificationEventKeys.providerApplicationReceived:
+        return providerApplicationReceived;
       case NotificationEventKeys.providerApplicationStatus:
         return providerApplicationStatus;
       case NotificationEventKeys.paymentStatus:
@@ -230,6 +259,8 @@ class NotificationSettings {
         return copyWith(jobStatusChanged: preference);
       case NotificationEventKeys.messageReceived:
         return copyWith(messageReceived: preference);
+      case NotificationEventKeys.providerApplicationReceived:
+        return copyWith(providerApplicationReceived: preference);
       case NotificationEventKeys.providerApplicationStatus:
         return copyWith(providerApplicationStatus: preference);
       case NotificationEventKeys.paymentStatus:
@@ -258,7 +289,9 @@ class NotificationSettings {
   }
 
   /// Merges missing event/channel keys with defaults while preserving existing choices.
-  static NotificationSettingsEnsureResult mergeFromRaw(Map<String, dynamic>? raw) {
+  static NotificationSettingsEnsureResult mergeFromRaw(
+    Map<String, dynamic>? raw,
+  ) {
     if (raw == null || raw.isEmpty) {
       return NotificationSettingsEnsureResult(
         settings: NotificationSettings.defaults(),
@@ -305,22 +338,42 @@ class NotificationSettings {
     }
 
     final settings = NotificationSettings(
-      jobCreated: mergeEvent(NotificationEventKeys.jobCreated, defaults.jobCreated),
-      offerReceived:
-          mergeEvent(NotificationEventKeys.offerReceived, defaults.offerReceived),
-      offerAccepted:
-          mergeEvent(NotificationEventKeys.offerAccepted, defaults.offerAccepted),
-      jobStatusChanged:
-          mergeEvent(NotificationEventKeys.jobStatusChanged, defaults.jobStatusChanged),
-      messageReceived:
-          mergeEvent(NotificationEventKeys.messageReceived, defaults.messageReceived),
+      jobCreated: mergeEvent(
+        NotificationEventKeys.jobCreated,
+        defaults.jobCreated,
+      ),
+      offerReceived: mergeEvent(
+        NotificationEventKeys.offerReceived,
+        defaults.offerReceived,
+      ),
+      offerAccepted: mergeEvent(
+        NotificationEventKeys.offerAccepted,
+        defaults.offerAccepted,
+      ),
+      jobStatusChanged: mergeEvent(
+        NotificationEventKeys.jobStatusChanged,
+        defaults.jobStatusChanged,
+      ),
+      messageReceived: mergeEvent(
+        NotificationEventKeys.messageReceived,
+        defaults.messageReceived,
+      ),
+      providerApplicationReceived: mergeEvent(
+        NotificationEventKeys.providerApplicationReceived,
+        defaults.providerApplicationReceived,
+      ),
       providerApplicationStatus: mergeEvent(
         NotificationEventKeys.providerApplicationStatus,
         defaults.providerApplicationStatus,
       ),
-      paymentStatus:
-          mergeEvent(NotificationEventKeys.paymentStatus, defaults.paymentStatus),
-      marketing: mergeEvent(NotificationEventKeys.marketing, defaults.marketing),
+      paymentStatus: mergeEvent(
+        NotificationEventKeys.paymentStatus,
+        defaults.paymentStatus,
+      ),
+      marketing: mergeEvent(
+        NotificationEventKeys.marketing,
+        defaults.marketing,
+      ),
     );
 
     if (!writeNeeded) {
@@ -346,6 +399,7 @@ class NotificationSettings {
     NotificationChannelPreference? offerAccepted,
     NotificationChannelPreference? jobStatusChanged,
     NotificationChannelPreference? messageReceived,
+    NotificationChannelPreference? providerApplicationReceived,
     NotificationChannelPreference? providerApplicationStatus,
     NotificationChannelPreference? paymentStatus,
     NotificationChannelPreference? marketing,
@@ -356,6 +410,8 @@ class NotificationSettings {
       offerAccepted: offerAccepted ?? this.offerAccepted,
       jobStatusChanged: jobStatusChanged ?? this.jobStatusChanged,
       messageReceived: messageReceived ?? this.messageReceived,
+      providerApplicationReceived:
+          providerApplicationReceived ?? this.providerApplicationReceived,
       providerApplicationStatus:
           providerApplicationStatus ?? this.providerApplicationStatus,
       paymentStatus: paymentStatus ?? this.paymentStatus,
@@ -382,10 +438,7 @@ class NotificationSettings {
 
 /// UI metadata for notification settings table rows.
 class NotificationSettingsRow {
-  const NotificationSettingsRow({
-    required this.eventKey,
-    required this.label,
-  });
+  const NotificationSettingsRow({required this.eventKey, required this.label});
 
   final String eventKey;
   final String label;

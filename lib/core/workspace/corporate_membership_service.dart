@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 /// Organization membership for the corporate workspace.
 ///
@@ -74,7 +75,8 @@ class CorporateMembershipService {
     } on FirebaseException {
       // Collection may not exist yet — treat as no memberships.
       return const [];
-    } catch (_) {
+    } catch (e) {
+      debugPrint('CORPORATE_MEMBERSHIP_LOOKUP_FAILED uid=$uid error=$e');
       return const [];
     }
   }

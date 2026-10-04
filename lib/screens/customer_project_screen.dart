@@ -80,13 +80,13 @@ class CustomerProjectScreen extends ConsumerWidget {
 
     return userAsync.when(
       loading: () => _wrap(
-        const Center(
+        Center(
           child: CircularProgressIndicator(color: AppTheme.accentMustard),
         ),
       ),
       error: (e, _) => _wrap(
         Center(
-          child: Text('$e', style: const TextStyle(color: AppTheme.textCream)),
+          child: Text('$e', style: TextStyle(color: AppTheme.textCream)),
         ),
       ),
       data: (user) {
@@ -106,7 +106,7 @@ class CustomerProjectScreen extends ConsumerWidget {
         );
         if (jobId == null || jobId.isEmpty) {
           return _wrap(
-            const Center(
+            Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
@@ -121,7 +121,7 @@ class CustomerProjectScreen extends ConsumerWidget {
         final jobAsync = ref.watch(jobByIdProvider(jobId));
         return jobAsync.when(
           loading: () => _wrap(
-            const Center(
+            Center(
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
             ),
           ),
@@ -129,14 +129,14 @@ class CustomerProjectScreen extends ConsumerWidget {
             Center(
               child: Text(
                 '$e',
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
               ),
             ),
           ),
           data: (job) {
             if (job == null) {
               return _wrap(
-                const Center(
+                Center(
                   child: Text(
                     'Proje bulunamadı.',
                     style: TextStyle(color: AppTheme.textCream),
@@ -152,7 +152,7 @@ class CustomerProjectScreen extends ConsumerWidget {
               final parentAsync = ref.watch(jobByIdProvider(parentId));
               return parentAsync.when(
                 loading: () => _wrap(
-                  const Center(
+                  Center(
                     child: CircularProgressIndicator(
                       color: AppTheme.accentMustard,
                     ),
@@ -162,14 +162,14 @@ class CustomerProjectScreen extends ConsumerWidget {
                   Center(
                     child: Text(
                       '$e',
-                      style: const TextStyle(color: AppTheme.textCream),
+                      style: TextStyle(color: AppTheme.textCream),
                     ),
                   ),
                 ),
                 data: (parentJob) {
                   if (parentJob == null) {
                     return _wrap(
-                      const Center(
+                      Center(
                         child: Text(
                           'Proje bulunamadı.',
                           style: TextStyle(color: AppTheme.textCream),
@@ -247,7 +247,7 @@ class _ProjectBodyState extends ConsumerState<_ProjectBody> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           children: [
-            const Text(
+            Text(
               'Projem',
               style: TextStyle(
                 color: AppTheme.textCream,
@@ -264,7 +264,7 @@ class _ProjectBodyState extends ConsumerState<_ProjectBody> {
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Ekip ile İlerle',
                             style: TextStyle(
                               color: AppTheme.accentMustard,
@@ -330,7 +330,7 @@ class _ProjectBodyState extends ConsumerState<_ProjectBody> {
                     job.serviceName?.isNotEmpty == true
                         ? job.serviceName!
                         : (job.title.isNotEmpty ? job.title : job.category),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
@@ -371,7 +371,7 @@ class _ProjectBodyState extends ConsumerState<_ProjectBody> {
                     for (final c in orch.orderedChildren)
                       _planRow(context, c, orch),
                     if (orch.orderedChildren.isEmpty)
-                      const Text(
+                      Text(
                         'İş planı adımları henüz oluşmadı.',
                         style: TextStyle(color: AppTheme.textCream),
                       ),
@@ -415,7 +415,7 @@ class _ProjectBodyState extends ConsumerState<_ProjectBody> {
                 _card(
                   title: 'Keşif Raporu',
                   child: job.discoveryReport == null
-                      ? const Text(
+                      ? Text(
                           'Keşif raporu henüz yok.',
                           style: TextStyle(color: AppTheme.textCream),
                         )
@@ -431,7 +431,7 @@ class _ProjectBodyState extends ConsumerState<_ProjectBody> {
                       for (final c in orch.orderedChildren)
                         _planRow(context, c, orch),
                       if (orch.orderedChildren.isEmpty)
-                        const Text(
+                        Text(
                           'İş planı adımları henüz oluşmadı.',
                           style: TextStyle(color: AppTheme.textCream),
                         ),
@@ -475,7 +475,7 @@ class _ProjectBodyState extends ConsumerState<_ProjectBody> {
                           child: Text(
                             '${WorkPlanChildOrdering.displayName(c, discoveryReport: job.discoveryReport)} — '
                             '${JobStatusMapper.turkishLabelForJob(c)}',
-                            style: const TextStyle(color: AppTheme.textCream),
+                            style: TextStyle(color: AppTheme.textCream),
                           ),
                         ),
                       if (orch.orderedChildren.every(
@@ -485,7 +485,7 @@ class _ProjectBodyState extends ConsumerState<_ProjectBody> {
                             JobStatusMapper.normalize(c.firestoreStatus) !=
                                 JobStatusValue.paymentPending,
                       ))
-                        const Text(
+                        Text(
                           'Henüz ödeme kaydı yok.',
                           style: TextStyle(color: AppTheme.textCream),
                         ),
@@ -498,7 +498,7 @@ class _ProjectBodyState extends ConsumerState<_ProjectBody> {
                     (job.mediaCount ?? job.imageUrls?.length ?? 0) > 0
                         ? '${job.mediaCount ?? job.imageUrls?.length} medya kaydı'
                         : 'Henüz medya yok.',
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                   ),
                 ),
                 _card(
@@ -524,7 +524,7 @@ class _ProjectBodyState extends ConsumerState<_ProjectBody> {
                 ),
                 _card(
                   title: 'Sorun / Destek',
-                  child: const Text(
+                  child: Text(
                     'Sorun yaşarsanız Profil → Destek üzerinden bize yazın.',
                     style: TextStyle(color: AppTheme.textCream, height: 1.4),
                   ),
@@ -571,7 +571,7 @@ class _ProjectBodyState extends ConsumerState<_ProjectBody> {
           fontSize: 12,
         ),
       ),
-      trailing: const Icon(Icons.chevron_right, color: AppTheme.textCream),
+      trailing: Icon(Icons.chevron_right, color: AppTheme.textCream),
       onTap: () {
         Navigator.push(
           context,
@@ -603,7 +603,7 @@ class _ProjectBodyState extends ConsumerState<_ProjectBody> {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w800,
               fontSize: 16,
@@ -635,7 +635,7 @@ class _ProjectBodyState extends ConsumerState<_ProjectBody> {
           Expanded(
             child: Text(
               v,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
@@ -658,7 +658,7 @@ class _ProjectOffersSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final withOffers = children.where((c) => c.offerCount > 0).toList();
     if (withOffers.isEmpty) {
-      return const Text(
+      return Text(
         'Henüz proje teklifi yok.',
         style: TextStyle(color: AppTheme.textCream),
       );
@@ -673,7 +673,7 @@ class _ProjectOffersSection extends ConsumerWidget {
                 c,
                 discoveryReport: parent.discoveryReport,
               ),
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
             ),
             subtitle: Text(
               ProjectOrchestration.isOfferDependencyBlocked(c, children)
@@ -684,7 +684,7 @@ class _ProjectOffersSection extends ConsumerWidget {
                 fontSize: 12,
               ),
             ),
-            trailing: const Icon(
+            trailing: Icon(
               Icons.chevron_right,
               color: AppTheme.textCream,
             ),
@@ -762,7 +762,7 @@ class _TeamPaymentPendingCard extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Ekip seçildi',
               style: TextStyle(
                 color: AppTheme.accentMustard,
@@ -791,7 +791,7 @@ class _TeamPaymentPendingCard extends ConsumerWidget {
               const SizedBox(height: 6),
               Text(
                 'Ödenecek tutar: ${amount.toStringAsFixed(0)} TL',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w700,
                 ),

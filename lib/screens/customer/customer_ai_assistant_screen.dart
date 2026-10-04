@@ -352,12 +352,12 @@ class _CustomerAiAssistantScreenState
             ),
           ),
         if (_result == null) ...[
-          const Text(
+          Text(
             'Hizmet ihtiyacınızı kısaca yazın.',
             style: TextStyle(color: AppTheme.textCream),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Kategori, aciliyet ve keşif ihtiyacı için yönlendirme alırsınız.',
             style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
           ),
@@ -412,7 +412,7 @@ class _CustomerAiAssistantScreenState
               '${draft['priceRangeReference']} (tahmini)',
             ),
           if (_result?.isBindingPrice == false)
-            const Text(
+            Text(
               'Gösterilen fiyat bağlayıcı değildir.',
               style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
             ),
@@ -452,7 +452,7 @@ class _CustomerAiAssistantScreenState
       padding: const EdgeInsets.all(16),
       children: [
         if (jobs.isEmpty) ...[
-          const Text(
+          Text(
             'Şu anda aktif bir iş talebiniz görünmüyor.',
             style: TextStyle(color: AppTheme.textCream),
           ),
@@ -466,7 +466,7 @@ class _CustomerAiAssistantScreenState
             jobs.length == 1
                 ? 'Aktif işiniz:'
                 : 'Aktif işleriniz (${jobs.length}):',
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.accentMustard,
               fontWeight: FontWeight.bold,
             ),
@@ -480,11 +480,11 @@ class _CustomerAiAssistantScreenState
                   job.serviceType?.trim().isNotEmpty == true
                       ? job.serviceType!
                       : job.category,
-                  style: const TextStyle(color: AppTheme.textCream),
+                  style: TextStyle(color: AppTheme.textCream),
                 ),
                 subtitle: Text(
                   JobStatusMapper.turkishLabelForJob(job),
-                  style: const TextStyle(color: AppTheme.secondaryGrey),
+                  style: TextStyle(color: AppTheme.secondaryGrey),
                 ),
               ),
             ),
@@ -500,13 +500,13 @@ class _CustomerAiAssistantScreenState
       children: [
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.bold,
             color: AppTheme.accentMustard,
           ),
         ),
         const SizedBox(height: 4),
-        Text(body, style: const TextStyle(color: AppTheme.textCream)),
+        Text(body, style: TextStyle(color: AppTheme.textCream)),
       ],
     ),
   );

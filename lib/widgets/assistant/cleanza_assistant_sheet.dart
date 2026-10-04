@@ -71,7 +71,7 @@ class CleanzaAssistantSheet {
                           children: [
                             Text(
                               role.sheetTitleTr,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppTheme.textCream,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 17,
@@ -79,7 +79,7 @@ class CleanzaAssistantSheet {
                             ),
                             Text(
                               role.sheetSubtitleTr,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppTheme.secondaryGrey,
                                 fontSize: 11,
                               ),
@@ -90,7 +90,7 @@ class CleanzaAssistantSheet {
                       IconButton(
                         tooltip: 'Kapat',
                         onPressed: () => Navigator.pop(ctx),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.close,
                           color: AppTheme.textCream,
                         ),
@@ -102,7 +102,7 @@ class CleanzaAssistantSheet {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
                     role.safetyNoteTr,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.secondaryGrey,
                       fontSize: 12,
                       height: 1.35,
@@ -111,7 +111,7 @@ class CleanzaAssistantSheet {
                 ),
                 const SizedBox(height: 8),
                 _quickActions(ctx, role, customerAction, providerAction),
-                const Divider(height: 1, color: AppTheme.secondaryGrey),
+                Divider(height: 1, color: AppTheme.secondaryGrey),
                 Expanded(
                   child: _panelBody(
                     role,
@@ -234,7 +234,7 @@ class CleanzaAssistantSheet {
       CleanzaAssistantRole.crm || CleanzaAssistantRole.admin =>
         staff != null
             ? CrmRehberChatScreen(staff: staff, caseId: caseId, testRunId: testRunId, embedded: true)
-            : const Center(
+            : Center(
                 child: Text(
                   'CRM asistanı için oturum gerekli.',
                   style: TextStyle(color: AppTheme.secondaryGrey),

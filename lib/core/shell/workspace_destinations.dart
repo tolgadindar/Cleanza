@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../super_test/super_test_persona.dart';
@@ -355,6 +356,12 @@ class ShellBreakpoints {
   static const double mediumMax = 1440;
 
   static ShellNavMode modeForWidth(double width) {
+    // Web is the "hepsiburada.com" style mobile-first product now (see
+    // cleanza.com.tr work, 2026-09-29) — the unstyled side rail at desktop
+    // browser widths looked broken/off-brand, not a deliberate alternate
+    // layout. Always use the same polished bottom bar on web, regardless of
+    // window width; only native (Android/tablet) still adapts by width.
+    if (kIsWeb) return ShellNavMode.bottomBar;
     if (width < compactMax) return ShellNavMode.bottomBar;
     if (width < mediumMax) return ShellNavMode.rail;
     return ShellNavMode.extendedRail;

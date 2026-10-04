@@ -68,7 +68,7 @@ class ProviderRehberChatScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'İnsan desteğe geç',
                 style: TextStyle(
                   color: AppTheme.accentMustard,
@@ -100,7 +100,7 @@ class ProviderRehberChatScreen extends StatelessWidget {
                 label: Text('Bizi Arayın (${LegalCompanyConfig.supportPhoneDisplay})'),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  side: const BorderSide(color: AppTheme.primaryOlive),
+                  side: BorderSide(color: AppTheme.primaryOlive),
                 ),
               ),
             ],

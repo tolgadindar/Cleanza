@@ -19,21 +19,30 @@ void main() {
   );
 
   test('active staff bypass is before the public account legal gate', () {
-    for (final path in [
-      'lib/screens/login_screen.dart',
-      'lib/screens/register_screen.dart',
-    ]) {
-      final source = File(path).readAsStringSync();
-      final staffCheck = source.indexOf('staffAuthority?.canAccessCrm == true');
-      final legalGate = source.indexOf('LegalActionGate.ensureAllowed(');
-      expect(staffCheck, greaterThanOrEqualTo(0), reason: path);
-      expect(legalGate, greaterThan(staffCheck), reason: path);
-      expect(
-        source.substring(staffCheck, legalGate),
-        contains('PostAuthNavigation.navigateAfterAuth'),
-        reason: path,
-      );
-    }
+    // Login: staff are sent straight to the CRM (deliberately not through
+    // navigateAfterAuth, which would re-route staff to /customer-home) and only
+    // then does the public account legal gate run for everyone else.
+    final login = File('lib/screens/login_screen.dart').readAsStringSync();
+    final loginStaff = login.indexOf('staffAuthority?.canAccessCrm == true');
+    final loginGate = login.indexOf('LegalActionGate.ensureAllowed(');
+    expect(loginStaff, greaterThanOrEqualTo(0));
+    expect(loginGate, greaterThan(loginStaff));
+    expect(
+      login.substring(loginStaff, loginGate),
+      contains('AppRoutes.crmDashboardRoute'),
+    );
+
+    // Register: the separate public gate was folded into workspace activation,
+    // so there is no public legal gate left that staff could be caught by; the
+    // staff branch still hands off to navigateAfterAuth first.
+    final register = File('lib/screens/register_screen.dart').readAsStringSync();
+    final registerStaff = register.indexOf('staffAuthority?.canAccessCrm == true');
+    expect(registerStaff, greaterThanOrEqualTo(0));
+    expect(register, isNot(contains('LegalActionGate.ensureAllowed(')));
+    expect(
+      register.substring(registerStaff, registerStaff + 200),
+      contains('PostAuthNavigation.navigateAfterAuth'),
+    );
   });
 
   test('customer and provider flows retain the public account legal gate', () {

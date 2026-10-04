@@ -223,3 +223,17 @@ const admin_operations_1 = require("./admin_operations");
     strict_1.default.equal((0, admin_operations_1.matchesRequestedTestRun)({ testRunId: 'run-b' }, 'run-a'), false);
     strict_1.default.equal((0, admin_operations_1.matchesRequestedTestRun)({ isTestData: true }, 'run-a'), false);
 });
+// Regression: listAdminCustomersHandler used to query
+// `.where('isTestData', '==', isTest)` directly against Firestore, which
+// excludes documents where the field was never written at all — real
+// customer accounts created before isTestData existed silently vanished
+// from the "Müşteriler" CRM list. matchesEnvironmentScope treats a
+// missing/false isTestData as live, matching the fallback convention used
+// everywhere else (customerIdentityProjection, providerMapProjection).
+(0, node_test_1.default)('matchesEnvironmentScope treats missing isTestData as live, not excluded', () => {
+    strict_1.default.equal((0, admin_operations_1.matchesEnvironmentScope)({}, false), true);
+    strict_1.default.equal((0, admin_operations_1.matchesEnvironmentScope)({ isTestData: false }, false), true);
+    strict_1.default.equal((0, admin_operations_1.matchesEnvironmentScope)({ isTestData: true }, false), false);
+    strict_1.default.equal((0, admin_operations_1.matchesEnvironmentScope)({}, true), false);
+    strict_1.default.equal((0, admin_operations_1.matchesEnvironmentScope)({ isTestData: true }, true), true);
+});

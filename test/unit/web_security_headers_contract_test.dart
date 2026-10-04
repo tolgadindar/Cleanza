@@ -50,8 +50,12 @@ void main() {
     test('firebase hosting does not reference legacy web-app or web-admin', () {
       expect(firebaseJson, isNot(contains('web-app')));
       expect(firebaseJson, isNot(contains('web-admin')));
+      // All three hosting targets serve the same build/web output (the old
+      // per-site web-landing/web-app/web-admin folders no longer exist).
       expect(firebaseJson, contains('build/web'));
-      expect(firebaseJson, contains('web-landing'));
+      for (final target in ['landing', 'app', 'admin']) {
+        expect(firebaseJson, contains('"target": "$target"'), reason: target);
+      }
     });
   });
 }

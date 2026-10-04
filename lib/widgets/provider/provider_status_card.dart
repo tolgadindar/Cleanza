@@ -101,7 +101,7 @@ class ProviderStatusCard extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          color: active ? Colors.greenAccent.shade100 : Colors.white54,
+          color: active ? Colors.greenAccent.shade100 : AppTheme.textCream.withValues(alpha: 0.54),
           fontSize: 10.sp,
           fontWeight: FontWeight.w600,
         ),

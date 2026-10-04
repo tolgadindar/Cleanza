@@ -36,7 +36,7 @@ class CustomerJobStatusPanel extends StatelessWidget {
               children: [
                 Text(
                   message.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w700,
                     fontSize: 14,

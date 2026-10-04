@@ -8,9 +8,12 @@ const src = readFileSync(join(root, 'src', 'ai', 'cleanza_rehber_chat.ts'), 'utf
 const sharedSrc = readFileSync(join(root, 'src', 'ai', 'llm_chat_shared.ts'), 'utf8');
 
 describe('Cleanza Rehber chat (the only real-LLM callable — the rest of ai/ is deterministic)', () => {
-  it('requires an authenticated user and observes App Check before touching Claude', () => {
+  it('identifies the caller (signed-in uid or a validated guest session) and observes App Check before touching Claude', () => {
     assert.match(src, /observeAppCheckToken\(request, 'sendCleanzaRehberMessage'\)/);
-    assert.match(src, /if \(!uid\) throw new HttpsError\('unauthenticated'/);
+    // Guests may chat (2026-10-01), but only with a well-formed session id;
+    // anything else is rejected before rate limiting or the Claude call.
+    assert.match(src, /GUEST_SESSION_ID_PATTERN\.test\(guestSessionId\)/);
+    assert.match(src, /throw new HttpsError\('invalid-argument', 'Oturum tanımlanamadı\.'\)/);
   });
 
   it('rate-limits per user before calling the paid Claude API', () => {
@@ -18,9 +21,24 @@ describe('Cleanza Rehber chat (the only real-LLM callable — the rest of ai/ is
     assert.match(src, /action: 'cleanza_rehber_chat'/);
   });
 
-  it('moderates the incoming message before sending it to the model', () => {
+  it('moderates the incoming message and always records a moderation event', () => {
     assert.match(src, /moderatePlatformText\(message\)/);
-    assert.match(src, /block_message/);
+    assert.match(src, /writeModerationEvent\(\{/);
+  });
+
+  it('escalates a genuine threat to a real CRM case instead of silently continuing', () => {
+    assert.match(src, /moderation\.requiresUrgentCase/);
+    assert.match(src, /writeUrgentWorkflow\(\{/);
+  });
+
+  it('does not hard-block on the peer-to-peer bypass pattern (no human counterparty in an AI chat)', () => {
+    assert.doesNotMatch(src, /moderation\.action === 'block_message'/);
+  });
+
+  it('sends the redacted text (not raw PII) to Claude when phone/email/IBAN is detected', () => {
+    assert.match(src, /moderation\.action === 'redact_sensitive_part' \|\| moderation\.action === 'hold_for_review'/);
+    assert.match(src, /moderation\.redactedText/);
+    assert.match(src, /text: safeMessage/);
   });
 
   it('a user can never read or write another user\'s conversation', () => {
@@ -35,7 +53,7 @@ describe('Cleanza Rehber chat (the only real-LLM callable — the rest of ai/ is
     const handlerCheck = src.slice(
       src.indexOf('export async function sendCleanzaRehberMessageHandler'),
     );
-    assert.match(handlerCheck, /existing\.userId !== uid/);
+    assert.match(handlerCheck, /existing\.userId !== subjectId/);
   });
 
   it('the Anthropic API key is only referenced as a declared secret, never inlined', () => {

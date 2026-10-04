@@ -134,6 +134,17 @@ final pendingProviderApplicationsProvider = StreamProvider<List<UserModel>>((
   return firestoreService.getPendingProviderApplications();
 });
 
+final providerQuickLeadsProvider = StreamProvider<List<Map<String, dynamic>>>((
+  ref,
+) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (staff == null || !staff.canAccessCrm) {
+    return const Stream.empty();
+  }
+  final firestoreService = ref.watch(firestoreServiceProvider);
+  return firestoreService.getProviderQuickLeads();
+});
+
 // Admin CRM — canlı iş akışı (personel paneli)
 final adminLiveJobsProvider = StreamProvider<List<JobCard>>((ref) {
   final staff = ref.watch(currentStaffProvider).valueOrNull;

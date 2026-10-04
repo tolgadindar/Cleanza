@@ -5,6 +5,17 @@ import { EMAIL_INFO, EMAIL_SUPPORT, PRODUCT_NAME, REGISTERED_LEGAL_ENTITY, SITE_
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  applicationName: "Cleanza",
+  authors: [{ name: REGISTERED_LEGAL_ENTITY, url: SITE_URL }],
+  creator: REGISTERED_LEGAL_ENTITY,
+  publisher: REGISTERED_LEGAL_ENTITY,
+  category: "home services",
+  referrer: "origin-when-cross-origin",
+  formatDetection: {
+    address: false,
+    email: false,
+    telephone: false,
+  },
   title: {
     default: "İzmir Usta ve Hizmet Platformu | Cleanza",
     template: "%s | Cleanza",
@@ -29,6 +40,7 @@ export const metadata: Metadata = {
     images: ["/og-image.png"],
   },
   robots: { index: true, follow: true },
+  manifest: "/manifest.webmanifest",
   icons: {
     icon: "/favicon.png",
     apple: "/apple-touch-icon.png",
@@ -38,6 +50,7 @@ export const metadata: Metadata = {
 const organizationJsonLd = {
   "@context": "https://schema.org",
   "@type": "Organization",
+  "@id": `${SITE_URL}/#organization`,
   name: PRODUCT_NAME,
   url: SITE_URL,
   logo: `${SITE_URL}/cleanza-logo.png`,
@@ -65,10 +78,11 @@ const organizationJsonLd = {
 const websiteJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
+  "@id": `${SITE_URL}/#website`,
   name: PRODUCT_NAME,
   url: SITE_URL,
   inLanguage: "tr-TR",
-  publisher: { "@type": "Organization", name: "Cleanza", url: SITE_URL },
+  publisher: { "@id": `${SITE_URL}/#organization` },
 };
 
 export default function RootLayout({

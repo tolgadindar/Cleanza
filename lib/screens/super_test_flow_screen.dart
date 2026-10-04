@@ -73,11 +73,11 @@ class _SuperTestFlowScreenState extends ConsumerState<SuperTestFlowScreen> {
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: AppTheme.surfaceOlive,
-          title: const Text(
+          title: Text(
             'Devam eden bir test var.',
             style: TextStyle(color: AppTheme.textCream),
           ),
-          content: const Text(
+          content: Text(
             'Yeni parent job oluşturmadan mevcut teste devam edebilirsiniz. '
             'Yeni test yalnızca mevcut testi sildikten sonra başlar.',
             style: TextStyle(color: AppTheme.textCream),
@@ -318,11 +318,11 @@ class _SuperTestFlowScreenState extends ConsumerState<SuperTestFlowScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text(
+        title: Text(
           'Tüm Test Verilerini Temizle',
           style: TextStyle(color: AppTheme.textCream),
         ),
-        content: const Text(
+        content: Text(
           'Yalnızca test verileri silinecek. Gerçek kayıtlar etkilenmeyecek.',
           style: TextStyle(color: AppTheme.textCream),
         ),
@@ -492,14 +492,14 @@ class _SuperTestFlowScreenState extends ConsumerState<SuperTestFlowScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text(
+        title: Text(
           'Bu Aşamadaki Test Verisini Temizle',
           style: TextStyle(color: AppTheme.textCream),
         ),
         content: Text(
           '${stage.labelTr} aşamasına ait test verileri silinir. '
           'Parent proje ve önceki aşamalar korunur.',
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
         ),
         actions: [
           TextButton(
@@ -551,7 +551,7 @@ class _SuperTestFlowScreenState extends ConsumerState<SuperTestFlowScreen> {
           backgroundColor: AppTheme.surfaceOlive,
           foregroundColor: AppTheme.textCream,
         ),
-        body: const Center(
+        body: Center(
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
@@ -595,12 +595,12 @@ class _SuperTestFlowScreenState extends ConsumerState<SuperTestFlowScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           if (_busy)
-            const LinearProgressIndicator(color: AppTheme.accentMustard),
+            LinearProgressIndicator(color: AppTheme.accentMustard),
           _liveBanner(live),
           const SizedBox(height: 8),
           Text(
             persona.badgeLabel,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.accentMustard,
               fontWeight: FontWeight.w700,
             ),
@@ -906,7 +906,7 @@ class _SuperTestFlowScreenState extends ConsumerState<SuperTestFlowScreen> {
                         ),
                       ),
                       trailing: snap.status == SuperTestStageStatus.active
-                          ? const Icon(
+                          ? Icon(
                               Icons.arrow_forward_ios,
                               size: 14,
                               color: AppTheme.accentMustard,
@@ -1100,7 +1100,7 @@ class _SuperTestFlowScreenState extends ConsumerState<SuperTestFlowScreen> {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w700,
               fontSize: 15,

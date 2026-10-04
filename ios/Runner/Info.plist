@@ -51,6 +51,8 @@
 	<string>Fotoğraf eklemek için galeri erişimine ihtiyaç var.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Fotoğraf kaydetmek için izin gerekiyor.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>İş kanıtı için video çekerken ses kaydı için mikrofon erişimi gerekir.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Yakınınızdaki ustaları göstermek ve hizmet talebinizi eşleştirmek için konumunuza erişim gerekir.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
@@ -60,7 +62,10 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
+		<string>remote-notification</string>
 	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

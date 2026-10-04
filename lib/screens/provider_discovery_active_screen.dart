@@ -277,7 +277,7 @@ class _ProviderDiscoveryActiveScreenState
         activeColor: AppTheme.accentMustard,
         title: Text(
           title,
-          style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+          style: TextStyle(color: AppTheme.textCream, fontSize: 13),
         ),
         controlAffinity: ListTileControlAffinity.leading,
         onChanged: (v) {
@@ -289,7 +289,7 @@ class _ProviderDiscoveryActiveScreenState
     }
 
     return [
-      const Text(
+      Text(
         'Çalışma Modeli Bilgilendirmesi',
         style: TextStyle(
           color: AppTheme.textCream,
@@ -298,7 +298,7 @@ class _ProviderDiscoveryActiveScreenState
         ),
       ),
       const SizedBox(height: 8),
-      const Text(
+      Text(
         'Operatör modeli müşteri adına seçemez. Aşağıdaki açıklamaları '
         'müşteriye yaptığınızı onaylayın.',
         style: TextStyle(color: AppTheme.textCream, height: 1.4, fontSize: 13),
@@ -331,8 +331,8 @@ class _ProviderDiscoveryActiveScreenState
           _state.executionModelOperatorNote,
         ),
         maxLines: 4,
-        style: const TextStyle(color: AppTheme.textCream),
-        decoration: const InputDecoration(
+        style: TextStyle(color: AppTheme.textCream),
+        decoration: InputDecoration(
           labelText: 'Müşteriye yapılan açıklama',
           labelStyle: TextStyle(color: AppTheme.secondaryGrey),
           alignLabelWithHint: true,
@@ -406,12 +406,12 @@ class _ProviderDiscoveryActiveScreenState
         title: 'Saha Keşif Görevi',
       ),
       body: !_initialized
-          ? const Center(
+          ? Center(
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
             )
           : jobAsync.when(
               loading: () => _cachedJob == null
-                  ? const Center(
+                  ? Center(
                       child: CircularProgressIndicator(
                         color: AppTheme.accentMustard,
                       ),
@@ -450,7 +450,7 @@ class _ProviderDiscoveryActiveScreenState
                       ),
                     );
                   });
-                  return const Center(
+                  return Center(
                     child: CircularProgressIndicator(
                       color: AppTheme.accentMustard,
                     ),
@@ -502,7 +502,7 @@ class _ProviderDiscoveryActiveScreenState
                       ),
                       child: Text(
                         _schema.legalWarning!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.textCream,
                           fontSize: 12.5,
                         ),
@@ -536,7 +536,7 @@ class _ProviderDiscoveryActiveScreenState
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.orangeAccent.withValues(alpha: 0.45)),
       ),
-      child: const Text(
+      child: Text(
         DiscoveryInspectionValidator.stepBlockedMessage,
         style: TextStyle(
           color: AppTheme.textCream,
@@ -563,7 +563,7 @@ class _ProviderDiscoveryActiveScreenState
             children: [
               Text(
                 'Adım ${step.stepIndex + 1}/${DiscoveryInspectionStep.totalSteps}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.accentMustard,
                   fontWeight: FontWeight.w700,
                 ),
@@ -572,7 +572,7 @@ class _ProviderDiscoveryActiveScreenState
               Expanded(
                 child: Text(
                   step.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w600,
                   ),
@@ -673,7 +673,7 @@ class _ProviderDiscoveryActiveScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Eksik medya alanları:',
                     style: TextStyle(
                       color: AppTheme.textCream,
@@ -686,7 +686,7 @@ class _ProviderDiscoveryActiveScreenState
                       padding: const EdgeInsets.only(bottom: 4),
                       child: Text(
                         '• $m',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.textCream,
                           fontSize: 12.5,
                         ),
@@ -744,7 +744,7 @@ class _ProviderDiscoveryActiveScreenState
         ];
       case DiscoveryInspectionStep.requiredTrades:
         return [
-          const Text(
+          Text(
             'Gerekli Usta Kategorileri',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -780,7 +780,7 @@ class _ProviderDiscoveryActiveScreenState
                     activeColor: AppTheme.accentMustard,
                     title: Text(
                       opt.label,
-                      style: const TextStyle(color: AppTheme.textCream),
+                      style: TextStyle(color: AppTheme.textCream),
                     ),
                     onChanged: (v) {
                       setState(() {
@@ -844,7 +844,7 @@ class _ProviderDiscoveryActiveScreenState
         return [
           ..._buildExecutionModelBriefingStep(),
           const SizedBox(height: 16),
-          const Divider(color: AppTheme.secondaryGrey),
+          Divider(color: AppTheme.secondaryGrey),
           const SizedBox(height: 8),
           Text(
             validation.isValid
@@ -898,7 +898,7 @@ class _ProviderDiscoveryActiveScreenState
             validation.turkishExplanation.isNotEmpty
                 ? validation.turkishExplanation
                 : 'Eksik zorunlu alanlar',
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w700,
             ),
@@ -907,7 +907,7 @@ class _ProviderDiscoveryActiveScreenState
           for (final entry in grouped.entries) ...[
             Text(
               entry.key,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.accentMustard,
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
@@ -919,7 +919,7 @@ class _ProviderDiscoveryActiveScreenState
                 padding: const EdgeInsets.only(left: 8, bottom: 4),
                 child: Text(
                   '• Eksik: $label',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontSize: 12.5,
                   ),
@@ -1002,7 +1002,7 @@ class _ProviderDiscoveryActiveScreenState
           mainAxisSize: MainAxisSize.min,
           children: [
             if (_busy)
-              const LinearProgressIndicator(color: AppTheme.accentMustard),
+              LinearProgressIndicator(color: AppTheme.accentMustard),
             Row(
               children: [
                 if (step.stepIndex > 0)
@@ -1091,7 +1091,7 @@ class _ProviderDiscoveryActiveScreenState
     padding: const EdgeInsets.only(bottom: 8),
     child: RichText(
       text: TextSpan(
-        style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+        style: TextStyle(color: AppTheme.textCream, fontSize: 13),
         children: [
           TextSpan(
             text: '$label: ',

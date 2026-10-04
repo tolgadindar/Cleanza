@@ -76,7 +76,7 @@ class _CustomerWorkPlanApprovalSectionState
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text(
+        title: Text(
           'Düzeltme Talep Et',
           style: TextStyle(color: AppTheme.textCream),
         ),
@@ -87,7 +87,7 @@ class _CustomerWorkPlanApprovalSectionState
               DropdownButtonFormField<String>(
                 initialValue: selectedReason,
                 dropdownColor: AppTheme.surfaceOlive,
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
                 items: reasons
                     .map((r) => DropdownMenuItem(value: r, child: Text(r)))
                     .toList(),
@@ -98,8 +98,8 @@ class _CustomerWorkPlanApprovalSectionState
               TextField(
                 controller: noteCtrl,
                 maxLines: 3,
-                style: const TextStyle(color: AppTheme.textCream),
-                decoration: const InputDecoration(
+                style: TextStyle(color: AppTheme.textCream),
+                decoration: InputDecoration(
                   labelText: 'Not (opsiyonel)',
                   labelStyle: TextStyle(color: AppTheme.secondaryGrey),
                 ),
@@ -195,7 +195,7 @@ class _CustomerWorkPlanApprovalSectionState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Keşif Raporuna Göre İş Planınız Hazır',
                 style: TextStyle(
                   color: AppTheme.textCream,
@@ -235,7 +235,7 @@ class _CustomerWorkPlanApprovalSectionState
                 childJobs: children,
               ),
               if (children.isNotEmpty) ...[
-                const Text(
+                Text(
                   'Oluşturulan iş adımları',
                   style: TextStyle(
                     color: AppTheme.accentMustard,
@@ -251,7 +251,7 @@ class _CustomerWorkPlanApprovalSectionState
                   showParallel
                       ? 'Aynı Anda Başlayabilecek İşler'
                       : 'İlk İş Adımı Hazır',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w700,
                   ),
@@ -276,7 +276,7 @@ class _CustomerWorkPlanApprovalSectionState
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text(
                       phase != null ? '• $name — $phase' : '• $name',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.textCream,
                         fontSize: 13,
                       ),
@@ -285,7 +285,7 @@ class _CustomerWorkPlanApprovalSectionState
                 }),
                 const SizedBox(height: 12),
                 if (_busy)
-                  const LinearProgressIndicator(color: AppTheme.accentMustard),
+                  LinearProgressIndicator(color: AppTheme.accentMustard),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
@@ -384,7 +384,7 @@ class _CustomerWorkPlanApprovalSectionState
               ],
               if (waiting.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'Sırayla açılacak / bekleyen işler',
                   style: TextStyle(
                     color: AppTheme.secondaryGrey,
@@ -449,7 +449,7 @@ class _CustomerWorkPlanApprovalSectionState
         children: [
           Text(
             name,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w700,
             ),
@@ -496,12 +496,12 @@ class _CustomerWorkPlanApprovalSectionState
           const SizedBox(height: 4),
           Text(
             JobTimestampFormatter.createdLine(c.createdAt),
-            style: const TextStyle(color: Colors.white38, fontSize: 11),
+            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.38), fontSize: 11),
           ),
           if (c.publishedAt != null)
             Text(
               JobTimestampFormatter.publishedLine(c.publishedAt),
-              style: const TextStyle(color: Colors.white38, fontSize: 11),
+              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.38), fontSize: 11),
             ),
         ],
       ),
@@ -533,7 +533,7 @@ class _CustomerWorkPlanApprovalSectionState
       ),
       child: Text(
         text,
-        style: const TextStyle(color: AppTheme.accentMustard, fontSize: 11),
+        style: TextStyle(color: AppTheme.accentMustard, fontSize: 11),
       ),
     );
   }

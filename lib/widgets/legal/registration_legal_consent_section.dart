@@ -73,7 +73,7 @@ class _RegistrationLegalConsentSectionState
                 ),
                 TextSpan(
                   text: 'kabul ediyorum',
-                  style: const TextStyle(
+                  style: TextStyle(
                     decoration: TextDecoration.underline,
                     color: AppTheme.accentMustard,
                     fontWeight: FontWeight.w600,
@@ -101,7 +101,7 @@ class _RegistrationLegalConsentSectionState
                 const TextSpan(text: 'KVKK Aydınlatma Metni’ni '),
                 TextSpan(
                   text: 'inceleyebilirsiniz',
-                  style: const TextStyle(
+                  style: TextStyle(
                     decoration: TextDecoration.underline,
                     color: AppTheme.accentMustard,
                   ),
@@ -138,7 +138,7 @@ class _RegistrationLegalConsentSectionState
           alignment: Alignment.centerLeft,
           child: TextButton(
             onPressed: () => _openLegalRoute(AppRoutes.legalRoute),
-            child: const Text(
+            child: Text(
               'Tüm hukuki metinler',
               style: TextStyle(color: AppTheme.accentMustard),
             ),

@@ -221,8 +221,12 @@ export function providerCoversLocation(
       if (!jobCity || !areaCity || jobCity === areaCity) return true;
     }
 
+    // Early-stage marketplace: usta coverage is too thin to gate visibility
+    // by district/neighborhood — a provider approved for a city must see
+    // every job in that city, regardless of which district(s) they picked
+    // during onboarding. Revisit once usta density supports narrower routing.
     if (jobCity && areaCity && jobCity === areaCity) {
-      if (!jobDistrict || !areaDistrict) return true;
+      return true;
     }
 
     if (areaLabel) {

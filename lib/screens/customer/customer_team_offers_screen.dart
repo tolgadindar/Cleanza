@@ -117,7 +117,7 @@ class _CustomerTeamOffersScreenState
           error: (e, _) => Center(child: Text(SafeUserError.messageFor(e))),
           data: (job) {
             if (job == null) {
-              return const Center(
+              return Center(
                 child: Text(
                   'Proje bulunamadı',
                   style: TextStyle(color: AppTheme.textCream),
@@ -221,7 +221,7 @@ class _OffersList extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Henüz incelenebilir ekip teklifi yok.',
                   style: TextStyle(color: AppTheme.textCream, height: 1.4),
                 ),
@@ -247,7 +247,7 @@ class _OffersList extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
-            const Text(
+            Text(
               'Ekip Teklifleri',
               style: TextStyle(
                 color: AppTheme.textCream,
@@ -306,13 +306,13 @@ class _OffersList extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text(
+        title: Text(
           'Bu ekibi seç',
           style: TextStyle(color: AppTheme.textCream),
         ),
         content: Text(
           '${offer.teamNameSnapshot ?? 'Ekip'} teklifini kabul etmek istiyor musunuz?',
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
         ),
         actions: [
           TextButton(
@@ -401,7 +401,7 @@ class _OfferCard extends StatelessWidget {
                     ? NetworkImage(offer.teamLogoSnapshot!)
                     : null,
                 child: (offer.teamLogoSnapshot ?? '').isEmpty
-                    ? const Icon(Icons.groups, color: AppTheme.textCream)
+                    ? Icon(Icons.groups, color: AppTheme.textCream)
                     : null,
               ),
               const SizedBox(width: 10),
@@ -411,7 +411,7 @@ class _OfferCard extends StatelessWidget {
                   children: [
                     Text(
                       offer.teamNameSnapshot ?? 'Ekip',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.textCream,
                         fontWeight: FontWeight.w700,
                         fontSize: 16,
@@ -427,7 +427,7 @@ class _OfferCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.verified,
                 color: AppTheme.accentMustard,
                 size: 20,
@@ -463,7 +463,7 @@ class _OfferCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             '${offer.customerTotal.toStringAsFixed(0)} TL',
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.accentMustard,
               fontWeight: FontWeight.w800,
               fontSize: 20,
@@ -472,7 +472,7 @@ class _OfferCard extends StatelessWidget {
           if (offer.createdAt != null)
             Text(
               'Gönderim: ${df.format(offer.createdAt!)}',
-              style: const TextStyle(color: Colors.white38, fontSize: 11),
+              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.38), fontSize: 11),
             ),
           const SizedBox(height: 10),
           Wrap(

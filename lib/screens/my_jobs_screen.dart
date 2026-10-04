@@ -80,7 +80,7 @@ class _JobsTab extends ConsumerWidget {
       data: (user) {
         if (user == null) {
           if (authUser != null) {
-            return const Center(
+            return Center(
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
             );
           }
@@ -139,7 +139,7 @@ class _JobsTab extends ConsumerWidget {
               },
             );
           },
-          loading: () => const Center(
+          loading: () => Center(
             child: CircularProgressIndicator(color: AppTheme.accentMustard),
           ),
           error: (err, _) => Center(
@@ -156,13 +156,13 @@ class _JobsTab extends ConsumerWidget {
           ),
         );
       },
-      loading: () => const Center(
+      loading: () => Center(
         child: CircularProgressIndicator(color: AppTheme.accentMustard),
       ),
       error: (err, _) => Center(
         child: Text(
           'Hata: $err',
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
         ),
       ),
     );
@@ -193,7 +193,7 @@ class _EmptyJobsState extends StatelessWidget {
                   ? 'Geçmiş iş bulunmuyor'
                   : 'Son 7 günde aktif iş bulunmuyor',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontSize: 16,
                 fontWeight: FontWeight.w600,

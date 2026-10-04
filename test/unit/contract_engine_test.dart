@@ -8,26 +8,20 @@ import 'package:cleanza/core/legal/legal_template_catalog.dart';
 
 void main() {
   group('LegalTemplateCatalog', () {
-    test(
-      'constitution is lawyer-approved (operator-confirmed 2026-08-03)',
-      () {
-        // Was previously approved_for_test only. Reclassified alongside the
-        // other real-content catalog entries — see legal_template_catalog.dart's
-        // _constitution() comment and legal_acceptance_matrix_test.dart's
-        // "promoted" list.
-        final t = LegalTemplateCatalog.byDocumentType(
-          LegalDocumentType.cleanzaConstitution,
-        );
-        expect(t, isNotNull);
-        expect(t!.legalReviewStatus, LegalReviewStatus.approvedForProduction);
-        expect(t.allowsUse(isTestData: true), isTrue);
-        expect(t.allowsUse(isTestData: false), isTrue);
-        expect(
-          t.contentTemplate.toLowerCase(),
-          isNot(contains('taslak')),
-        );
-      },
-    );
+    test('constitution is lawyer-approved (operator-confirmed 2026-08-03)', () {
+      // Was previously approved_for_test only. Reclassified alongside the
+      // other real-content catalog entries — see legal_template_catalog.dart's
+      // _constitution() comment and legal_acceptance_matrix_test.dart's
+      // "promoted" list.
+      final t = LegalTemplateCatalog.byDocumentType(
+        LegalDocumentType.cleanzaConstitution,
+      );
+      expect(t, isNotNull);
+      expect(t!.legalReviewStatus, LegalReviewStatus.approvedForProduction);
+      expect(t.allowsUse(isTestData: true), isTrue);
+      expect(t.allowsUse(isTestData: false), isTrue);
+      expect(t.contentTemplate.toLowerCase(), isNot(contains('taslak')));
+    });
 
     test('banner warns attorney review missing', () {
       expect(
@@ -64,14 +58,13 @@ void main() {
       // project.projectId/estimatedDuration placeholders no confirmed live
       // caller supplies yet — but the Dart catalog copy is a different,
       // already lawyer-approved entry, so it doesn't exercise this path.
-      // pestCustomerSafetyNotice remains a genuinely useful negative case:
-      // build a synthetic still-test template via the generic _agreement()
-      // builder pattern to keep this test meaningful now that every named
-      // catalog document type is either approvedForProduction or (for
-      // termsOfUse) intentionally test-only by design, not by omission.
+      // termsOfUse/privacyPolicy used to be the negative case here but now
+      // carry the lawyer-approved release text (2026-10-03), so this uses
+      // prohibitedConductPolicy, which is still a test-only catalog entry.
       final template = LegalTemplateCatalog.byDocumentType(
-        LegalDocumentType.termsOfUse,
+        LegalDocumentType.prohibitedConductPolicy,
       )!;
+      expect(template.legalReviewStatus, LegalReviewStatus.approvedForTest);
       final result = LegalDocumentRenderer.render(
         template: template,
         data: {'contractDate': '2026-07-13'},
@@ -169,6 +162,8 @@ void main() {
           transactionType: 'onboarding',
           isTestData: true,
           acceptedDocumentTypes: {
+            LegalDocumentType.termsOfUse,
+            LegalDocumentType.privacyPolicy,
             LegalDocumentType.platformMembershipAgreement,
             LegalDocumentType.customerFrameworkAgreement,
             LegalDocumentType.trustAndSafetyPolicy,

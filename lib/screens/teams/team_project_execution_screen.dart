@@ -76,7 +76,7 @@ class _TeamProjectExecutionScreenState
       children: [
         Text(
           project.projectTitle ?? 'Proje',
-          style: const TextStyle(
+          style: TextStyle(
             color: AppTheme.textCream,
             fontWeight: FontWeight.w800,
             fontSize: 18,
@@ -87,7 +87,7 @@ class _TeamProjectExecutionScreenState
           owner
               ? TeamProjectStatusLabels.teamOwnerFacing(project.status)
               : TeamProjectStatusLabels.teamMemberFacing(project.status),
-          style: const TextStyle(
+          style: TextStyle(
             color: AppTheme.accentMustard,
             fontWeight: FontWeight.w700,
           ),
@@ -105,12 +105,12 @@ class _TeamProjectExecutionScreenState
             children: [
               Text(
                 'Ekip: ${project.teamNameSnapshot ?? '—'}',
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
               ),
               const SizedBox(height: 6),
               Text(
                 'Proje tutarı: ${project.customerTotal.toStringAsFixed(0)} TL',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w700,
                 ),
@@ -176,7 +176,7 @@ class _TeamProjectExecutionScreenState
             children: [
               Text(
                 project.projectTitle ?? 'Proje',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w800,
                   fontSize: 18,
@@ -185,7 +185,7 @@ class _TeamProjectExecutionScreenState
               Text(
                 'Durum: ${ownerFacing ? TeamProjectStatusLabels.teamOwnerFacing(project.status) : TeamProjectStatusLabels.teamMemberFacing(project.status)} · '
                 '%${project.progressPercent.toStringAsFixed(0)}',
-                style: const TextStyle(color: AppTheme.accentMustard),
+                style: TextStyle(color: AppTheme.accentMustard),
               ),
               if (!ownerFacing &&
                   project.status == TeamProjectStatus.planningAssignments) ...[
@@ -220,7 +220,7 @@ class _TeamProjectExecutionScreenState
                         child: ExpansionTile(
                           title: Text(
                             m.title,
-                            style: const TextStyle(color: AppTheme.textCream),
+                            style: TextStyle(color: AppTheme.textCream),
                           ),
                           subtitle: Text(
                             _milestoneLabel(m.status),
@@ -269,7 +269,7 @@ class _TeamProjectExecutionScreenState
                               builder: (context, aSnap) {
                                 final docs = aSnap.data ?? const [];
                                 if (docs.isEmpty && !ownerFacing) {
-                                  return const ListTile(
+                                  return ListTile(
                                     title: Text(
                                       'Bu aşamada henüz atamanız yok.',
                                       style: TextStyle(
@@ -363,7 +363,7 @@ class _TeamProjectExecutionScreenState
     if (wpIds.isEmpty) {
       return [
         ListTile(
-          title: const Text(
+          title: Text(
             'Kendimi ata (Süper Test)',
             style: TextStyle(color: AppTheme.textCream),
           ),
@@ -390,7 +390,7 @@ class _TeamProjectExecutionScreenState
     return wpIds.map((workPackageId) {
       return ListTile(
         key: ValueKey('assign-$workPackageId'),
-        title: const Text(
+        title: Text(
           'Kendimi ata (Süper Test)',
           style: TextStyle(color: AppTheme.textCream),
         ),

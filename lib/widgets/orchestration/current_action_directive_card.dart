@@ -14,6 +14,7 @@ class CurrentActionDirectiveCard extends StatelessWidget {
     this.onSecondary,
     this.busy = false,
     this.addressNavigation,
+    this.showSecondaryUtilities = true,
   });
 
   final CurrentActionResult result;
@@ -21,6 +22,10 @@ class CurrentActionDirectiveCard extends StatelessWidget {
   final void Function(String utilityId)? onSecondary;
   final bool busy;
   final Widget? addressNavigation;
+
+  /// False where no [onSecondary] handler is wired (the buttons would do
+  /// nothing) or the same links already appear elsewhere on the screen.
+  final bool showSecondaryUtilities;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +60,7 @@ class CurrentActionDirectiveCard extends StatelessWidget {
         children: [
           Text(
             result.labelTr,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.accentMustard,
               fontWeight: FontWeight.w700,
               fontSize: 16,
@@ -117,7 +122,8 @@ class CurrentActionDirectiveCard extends StatelessWidget {
               ),
             ),
           ],
-          if (utilities.isNotEmpty || navUtilities.isNotEmpty) ...[
+          if (showSecondaryUtilities &&
+              (utilities.isNotEmpty || navUtilities.isNotEmpty)) ...[
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
@@ -131,7 +137,7 @@ class CurrentActionDirectiveCard extends StatelessWidget {
                         : () => onSecondary!(id),
                     child: Text(
                       _utilityLabel(id),
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.accentMustard,
                         fontSize: 13,
                       ),

@@ -15,7 +15,7 @@ class CrmOffersSection extends ConsumerWidget {
     final offersAsync = ref.watch(adminLiveOffersProvider);
 
     return offersAsync.when(
-      loading: () => const Center(
+      loading: () => Center(
         child: CircularProgressIndicator(color: AppTheme.accentMustard),
       ),
       error: (error, _) => Center(
@@ -69,18 +69,18 @@ class CrmOffersSection extends ConsumerWidget {
                     children: [
                       Text(
                         'İş #${shortJobId(jobId)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.accentMustard,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       Text(
                         '${offer['providerName'] ?? offer['providerId'] ?? "Usta"} • ${offer['status'] ?? "—"}',
-                        style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+                        style: TextStyle(color: AppTheme.textCream, fontSize: 13),
                       ),
                       Text(
                         '${price ?? "—"} TL • ${formatDateTime(_parseDate(offer['createdAt']))}',
-                        style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+                        style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
                       ),
                     ],
                   ),

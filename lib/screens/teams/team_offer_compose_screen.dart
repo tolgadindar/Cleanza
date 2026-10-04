@@ -307,7 +307,7 @@ class _TeamOfferComposeScreenState
             if (!widget.embedded)
               Text(
                 widget.package.projectTitle ?? 'Proje',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w700,
                   fontSize: 18,
@@ -316,7 +316,7 @@ class _TeamOfferComposeScreenState
             else
               Text(
                 widget.package.projectTitle ?? 'Proje',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w700,
                   fontSize: 18,
@@ -362,7 +362,7 @@ class _TeamOfferComposeScreenState
             const SizedBox(height: 8),
             Text(
               'İşçilik Toplamı: ${_sum.toStringAsFixed(0)} TL',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.accentMustard,
                 fontWeight: FontWeight.w700,
                 fontSize: 16,
@@ -388,7 +388,7 @@ class _TeamOfferComposeScreenState
             TextField(
               controller: _durationCtrl,
               keyboardType: TextInputType.number,
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
               decoration: const InputDecoration(
                 labelText: 'Tahmini Proje Süresi (gün)',
               ),
@@ -397,7 +397,7 @@ class _TeamOfferComposeScreenState
             const SizedBox(height: 8),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text(
+              title: Text(
                 'Önerilen başlangıç',
                 style: TextStyle(color: AppTheme.textCream),
               ),
@@ -408,7 +408,7 @@ class _TeamOfferComposeScreenState
                 ),
               ),
               trailing: IconButton(
-                icon: const Icon(
+                icon: Icon(
                   Icons.calendar_today,
                   color: AppTheme.accentMustard,
                 ),
@@ -432,7 +432,7 @@ class _TeamOfferComposeScreenState
                 widget.onDirtyChanged?.call(true);
                 setState(() => _materialIncluded = v);
               },
-              title: const Text(
+              title: Text(
                 'Genel malzeme notu: proje geneli malzeme dahil',
                 style: TextStyle(color: AppTheme.textCream, fontSize: 13),
               ),
@@ -441,7 +441,7 @@ class _TeamOfferComposeScreenState
             TextField(
               controller: _guaranteeCtrl,
               keyboardType: TextInputType.number,
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
               decoration: const InputDecoration(labelText: 'Garanti (ay)'),
               onChanged: (_) => widget.onDirtyChanged?.call(true),
             ),
@@ -449,7 +449,7 @@ class _TeamOfferComposeScreenState
             TextField(
               controller: _noteCtrl,
               maxLines: 3,
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
               decoration: const InputDecoration(labelText: 'Genel not'),
               onChanged: (_) => widget.onDirtyChanged?.call(true),
             ),
@@ -579,7 +579,7 @@ class _WorkPackageOfferCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               meta.titleTr,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontWeight: FontWeight.w700,
                 fontSize: 16,
@@ -661,7 +661,7 @@ class _WorkPackageOfferCard extends StatelessWidget {
               controller: row.priceCtrl,
               keyboardType: TextInputType.number,
               enabled: !row.includedInAnother,
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
               decoration: const InputDecoration(
                 labelText: 'İşçilik Bedeli (TL)',
               ),
@@ -671,7 +671,7 @@ class _WorkPackageOfferCard extends StatelessWidget {
             TextField(
               controller: row.daysCtrl,
               keyboardType: TextInputType.number,
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
               decoration: const InputDecoration(
                 labelText: 'Tahmini Süre (Gün)',
               ),
@@ -707,7 +707,7 @@ class _WorkPackageOfferCard extends StatelessWidget {
                         value: p.workPackageId,
                         child: Text(
                           p.titleTr,
-                          style: const TextStyle(color: AppTheme.textCream),
+                          style: TextStyle(color: AppTheme.textCream),
                         ),
                       ),
                     )
@@ -749,7 +749,7 @@ class _WorkPackageOfferCard extends StatelessWidget {
                   },
                   title: Text(
                     m.displayName ?? m.userId,
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                   ),
                   activeColor: AppTheme.accentMustard,
                 );
@@ -757,7 +757,7 @@ class _WorkPackageOfferCard extends StatelessWidget {
             TextField(
               controller: row.notesCtrl,
               maxLines: 2,
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
               decoration: const InputDecoration(labelText: 'Not'),
             ),
           ],

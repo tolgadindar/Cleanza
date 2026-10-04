@@ -37,7 +37,7 @@ class CleanzaSectionCard extends StatelessWidget {
                     children: [
                       Text(
                         title!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: CleanzaDesignTokens.sectionTitle,
                           fontWeight: FontWeight.w600,
                           color: CleanzaDesignTokens.textPrimary,
@@ -47,7 +47,7 @@ class CleanzaSectionCard extends StatelessWidget {
                         const SizedBox(height: CleanzaDesignTokens.space4),
                         Text(
                           subtitle!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: CleanzaDesignTokens.supporting,
                             color: CleanzaDesignTokens.textSecondary,
                           ),
@@ -119,7 +119,7 @@ class CleanzaMetricCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: CleanzaDesignTokens.supporting,
                     color: CleanzaDesignTokens.textSecondary,
                   ),
@@ -130,7 +130,7 @@ class CleanzaMetricCard extends StatelessWidget {
           const SizedBox(height: CleanzaDesignTokens.space8),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: CleanzaDesignTokens.pageTitle,
               fontWeight: FontWeight.w700,
               color: CleanzaDesignTokens.textPrimary,
@@ -140,7 +140,7 @@ class CleanzaMetricCard extends StatelessWidget {
             const SizedBox(height: CleanzaDesignTokens.space4),
             Text(
               trend!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: CleanzaDesignTokens.supporting,
                 color: CleanzaDesignTokens.textMuted,
               ),
@@ -304,7 +304,7 @@ class _TimelineRow extends StatelessWidget {
                     const SizedBox(height: CleanzaDesignTokens.space4),
                     Text(
                       item.subtitle!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: CleanzaDesignTokens.supporting,
                         color: CleanzaDesignTokens.textSecondary,
                       ),

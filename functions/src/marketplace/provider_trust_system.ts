@@ -239,7 +239,13 @@ export async function getProviderTrustProfileHandler(request: CallableRequest) {
 export async function recalculateProviderTrustHandler(request: CallableRequest) {
   const ctx = await loadStaffContext(request);
   assertStaffPermission(ctx, 'provider_quality.review');
-  const providerId = text(request.data?.providerId);
+  let providerId = text(request.data?.providerId);
+  const email = text(request.data?.email).toLowerCase();
+  if (!providerId && email) {
+    const byEmail = await db().collection('users').where('email', '==', email).limit(1).get();
+    if (byEmail.empty) throw new HttpsError('not-found', 'Bu e-postayla kullanıcı bulunamadı.');
+    providerId = byEmail.docs[0].id;
+  }
   if (!providerId) throw new HttpsError('invalid-argument', 'Usta kimliği gerekli.');
   const environment = requestEnvironment(request, ctx.environment);
   const testRunId = text(request.data?.testRunId) || ctx.testRunId;

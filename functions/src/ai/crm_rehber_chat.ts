@@ -13,6 +13,11 @@ import { adminFirestore } from '../test_accounts/admin_sdk';
 import { assertUserRateLimit } from '../security/abuse_rate_limit';
 import { observeAppCheckToken } from '../security/app_check_policy';
 import { moderatePlatformText } from './ai_core';
+import {
+  correlationId,
+  writeModerationEvent,
+  writeUrgentWorkflow,
+} from '../messaging/platform_message_system';
 import { loadStaffContext, staffHasPermission, type StaffContext } from '../admin/staff_permissions';
 import {
   ANTHROPIC_API_KEY,
@@ -149,6 +154,7 @@ PLATFORM BİLGİSİ:
 - Regüle kategoriler (elektrik/su tesisatı büyük işler, ilaçlama, doğalgaz, yükseklik işleri, periyodik bakımın resmî kontrol paketleri) usta belge onayı ister; onay süreci "Usta Belge Onayı" CRM ekranından yürütülür.
 - Anlaşmazlıklar dispute_cases akışında opened → triage/evidence_review/expert_review → correction_offered/decision_pending → resolved/closed şeklinde ilerler.
 - Kurumsal işlerde SLA ihlali, işin approvalStatus=pending durumunda leadResponseDeadlineAt süresini aşmasıyla oluşur.
+- Bir müşteri ödeme yapamadığını bildiriyorsa en sık neden ustanın "Vergi ve Ödeme Bilgileri" (iyzico) profilinin henüz onaylanmamış olmasıdır — önce ustanın finans profili onay durumunu kontrol etmesini öner, kart/banka sorunu varsaymadan önce.
 
 ASLA YAPAMAYACAKLARIN (yalnızca yetkili personel manuel onayla yapabilir — sen sadece öner, asla "yaptım" ya da "onayladım" deme):
 İade onaylama, tazminat onaylama, anlaşmazlık kararı verme, güven puanı değiştirme, usta askıya alma, pazar/bölge aktifleştirme, kampanya onaylama, personel yetkisi değiştirme, ödeme serbest bırakma, teklif kabul etme, iş kapatma, bağlayıcı fiyat belirleme.
@@ -186,14 +192,6 @@ export async function sendCrmRehberMessageHandler(request: CallableRequest) {
     windowSeconds: 600,
   });
 
-  const moderation = moderatePlatformText(message);
-  if (moderation.action === 'block_message' || moderation.action === 'create_security_event') {
-    throw new HttpsError(
-      'invalid-argument',
-      'Bu mesajı işleyemiyorum. Lütfen platform kurallarına uygun şekilde yazın.',
-    );
-  }
-
   const isTestData = Boolean(data.testRunId);
   const conversationId = data.conversationId?.trim() || db().collection(CONVERSATION_COLLECTION).doc().id;
   const ref = db().collection(CONVERSATION_COLLECTION).doc(conversationId);
@@ -203,12 +201,44 @@ export async function sendCrmRehberMessageHandler(request: CallableRequest) {
     throw new HttpsError('permission-denied', 'Bu sohbete erişiminiz yok.');
   }
 
+  // moderatePlatformText's 'block_message' bypass-pattern (WhatsApp/IBAN/vb.) targets
+  // peer-to-peer disintermediation (see sendPlatformMessage) — it doesn't apply to an
+  // internal staff copilot conversation (e.g. a legitimate finance question mentioning
+  // "IBAN" must not be blocked). A genuine threat still escalates to a real CRM case;
+  // PII is still redacted before it reaches Claude or Firestore.
+  const environment = isTestData ? 'sandbox' : 'live';
+  const correlation = correlationId();
+  const moderation = moderatePlatformText(message);
+  const moderationEventId = await writeModerationEvent({
+    actorId: uid,
+    sourceType: 'crm_rehber_chat',
+    sourceId: conversationId,
+    mod: moderation,
+    environment,
+    testRunId: data.testRunId,
+    correlation,
+  });
+  if (moderation.requiresUrgentCase) {
+    await writeUrgentWorkflow({
+      moderationEventId,
+      actorId: uid,
+      environment,
+      testRunId: data.testRunId,
+      correlation,
+    });
+    throw new HttpsError('invalid-argument', 'Mesajınız güvenlik incelemesine alındı.');
+  }
+  const safeMessage =
+    moderation.action === 'redact_sensitive_part' || moderation.action === 'hold_for_review'
+      ? moderation.redactedText
+      : message;
+
   const priorMessages: StoredMessage[] = Array.isArray(existing?.messages)
     ? (existing!.messages as StoredMessage[]).slice(-MAX_HISTORY_MESSAGES)
     : [];
   const userMessage: StoredMessage = {
     role: 'user',
-    text: data.caseId ? `[İlgili vaka: ${data.caseId}] ${message}` : message,
+    text: data.caseId ? `[İlgili vaka: ${data.caseId}] ${safeMessage}` : safeMessage,
   };
   const historyForClaude = [...priorMessages, userMessage];
 

@@ -166,9 +166,9 @@ class CustomerHomeSections {
             padding: EdgeInsets.all(16.w),
             child: Row(
               children: [
-                const Icon(Icons.price_change, color: AppTheme.accentMustard),
+                Icon(Icons.price_change, color: AppTheme.accentMustard),
                 SizedBox(width: 12.w),
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Fiyat Aralığını Öğren',
                     style: TextStyle(
@@ -177,7 +177,7 @@ class CustomerHomeSections {
                     ),
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: AppTheme.secondaryGrey),
+                Icon(Icons.chevron_right, color: AppTheme.secondaryGrey),
               ],
             ),
           ),
@@ -254,7 +254,7 @@ class _ServiceCard extends StatelessWidget {
                 title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w700,
                   fontSize: 14,
@@ -298,7 +298,7 @@ class _StepCard extends StatelessWidget {
             backgroundColor: AppTheme.accentMustard,
             child: Text(
               number,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.backgroundOlive,
                 fontWeight: FontWeight.bold,
               ),
@@ -311,7 +311,7 @@ class _StepCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w700,
                   ),
@@ -357,7 +357,7 @@ class _TrustChip extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,

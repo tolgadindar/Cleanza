@@ -22,6 +22,8 @@ class JobListingCard extends ConsumerWidget {
     required this.onOpenDetail,
     required this.onOfferTap,
     this.viewerUid,
+    this.ownArea,
+    this.bidLocked = false,
   });
 
   final JobCard job;
@@ -30,13 +32,24 @@ class JobListingCard extends ConsumerWidget {
   final VoidCallback onOfferTap;
   final String? viewerUid;
 
+  /// Provider home feed marker (2026-10-03): `true` = the job matches the
+  /// usta's own category/area (orange highlight, biddable); `false` = listed
+  /// for browsing only (no bid button); `null` = no marker (other lists).
+  final bool? ownArea;
+
+  /// Registered-but-unapproved usta (2026-10-03): the job is shown so the feed
+  /// is alive, but the bid button is replaced by a locked "Onay bekleniyor".
+  final bool bidLocked;
+
+  static const Color ownAreaOrange = Color(0xFFFF8A00);
+
   static const double maxCardWidth = 1100;
   static const double thumbWidth = 128;
   static const double thumbHeight = 96;
   static const double actionColumnWidth = 140;
   static const double compactBreakpoint = 700;
 
-  static const Color _surface = AppTheme.surfaceOlive;
+  static Color get _surface => AppTheme.surfaceOlive;
   static const Color _border = Color(0x66FFFFFF);
 
   @override
@@ -76,7 +89,9 @@ class JobListingCard extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: _surface,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _border.withValues(alpha: 0.55)),
+                    border: ownArea == true
+                        ? Border.all(color: ownAreaOrange, width: 1.8)
+                        : Border.all(color: _border.withValues(alpha: 0.55)),
                   ),
                   child: isCompact
                       ? _buildCompactLayout(hasPendingOffer)
@@ -129,7 +144,10 @@ class JobListingCard extends ConsumerWidget {
 
   Widget _buildInfoColumn({required bool showInlineActions}) {
     final serviceLine = JobDisplayFormatter.formatServiceLine(job);
-    final location = JobDisplayFormatter.formatLocationSummary(job, viewerUid: viewerUid);
+    final location = JobDisplayFormatter.formatLocationSummary(
+      job,
+      viewerUid: viewerUid,
+    );
     final dateLabel = job.preferredDateType != null
         ? JobDisplayFormatter.formatDatePreference(job.preferredDateType)
         : null;
@@ -150,7 +168,7 @@ class JobListingCard extends ConsumerWidget {
                 serviceLine,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w700,
                   fontSize: 15,
@@ -160,7 +178,10 @@ class JobListingCard extends ConsumerWidget {
             const SizedBox(width: 8),
             Text(
               timeAgo,
-              style: const TextStyle(color: Colors.white38, fontSize: 11),
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.38),
+                fontSize: 11,
+              ),
             ),
           ],
         ),
@@ -169,6 +190,7 @@ class JobListingCard extends ConsumerWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
+            if (ownArea == true) _ownAreaChip(),
             if (location.isNotEmpty) _chip(location),
             if (dateLabel != null) _chip(dateLabel),
             if (timeLabel != null) _chip(timeLabel),
@@ -189,10 +211,35 @@ class JobListingCard extends ConsumerWidget {
             height: 1.35,
           ),
         ),
+        if (bidLocked) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Teklif verebilmek için başvurunun onaylanması gerekir.',
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.55),
+              fontSize: 11,
+              height: 1.3,
+            ),
+          ),
+        ] else if (ownArea == false) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Kendi uzmanlık/bölge alanının dışında — bu işe teklif veremezsin.',
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.55),
+              fontSize: 11,
+              height: 1.3,
+            ),
+          ),
+        ],
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Tam adres, teklif kabulünden sonra paylaşılır.',
-          style: TextStyle(color: Colors.white38, fontSize: 10, height: 1.3),
+          style: TextStyle(
+            color: AppTheme.textCream.withValues(alpha: 0.38),
+            fontSize: 10,
+            height: 1.3,
+          ),
         ),
       ],
     );
@@ -211,6 +258,55 @@ class JobListingCard extends ConsumerWidget {
         ? 'Kabul İsteği Gönder'
         : (hasPendingOffer ? 'Teklifi Güncelle' : 'Teklif Ver');
     final buttonHighlighted = !isDiscoveryJob && hasPendingOffer;
+    if (bidLocked) {
+      return SizedBox(
+        width: fullWidth ? double.infinity : actionColumnWidth,
+        child: OutlinedButton.icon(
+          onPressed: onOpenDetail,
+          icon: const Icon(Icons.lock_outline, size: 16),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppTheme.textCream.withValues(alpha: 0.8),
+            side: BorderSide(color: AppTheme.textCream.withValues(alpha: 0.35)),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            minimumSize: const Size(0, 44),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+          label: const Text(
+            'Onay bekleniyor',
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+          ),
+        ),
+      );
+    }
+    if (ownArea == false) {
+      return SizedBox(
+        width: fullWidth ? double.infinity : actionColumnWidth,
+        child: OutlinedButton(
+          onPressed: onOpenDetail,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppTheme.textCream,
+            side: BorderSide(color: AppTheme.textCream.withValues(alpha: 0.35)),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            minimumSize: const Size(0, 44),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+          child: const Text(
+            'Detayı Gör',
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+          ),
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -232,7 +328,7 @@ class JobListingCard extends ConsumerWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
                 side: buttonHighlighted
-                    ? const BorderSide(color: AppTheme.accentMustard)
+                    ? BorderSide(color: AppTheme.accentMustard)
                     : BorderSide.none,
               ),
             ),
@@ -253,7 +349,7 @@ class JobListingCard extends ConsumerWidget {
             minimumSize: const Size(0, 32),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          child: const Text(
+          child: Text(
             'Detayı Gör',
             maxLines: 1,
             softWrap: false,
@@ -261,6 +357,31 @@ class JobListingCard extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _ownAreaChip() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: ownAreaOrange,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.star_rounded, size: 13, color: Colors.black),
+          SizedBox(width: 4),
+          Text(
+            'Senin alanında',
+            style: TextStyle(
+              color: Colors.black,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -281,7 +402,9 @@ class JobListingCard extends ConsumerWidget {
       child: Text(
         label,
         style: TextStyle(
-          color: urgent ? Colors.orange.shade200 : Colors.white70,
+          color: urgent
+              ? Colors.orange.shade200
+              : AppTheme.textCream.withValues(alpha: 0.7),
           fontSize: 11,
           fontWeight: FontWeight.w600,
         ),
@@ -291,10 +414,7 @@ class JobListingCard extends ConsumerWidget {
 }
 
 class _JobListThumbnail extends StatelessWidget {
-  const _JobListThumbnail({
-    required this.job,
-    this.fill = false,
-  });
+  const _JobListThumbnail({required this.job, this.fill = false});
 
   final JobCard job;
   final bool fill;
@@ -315,14 +435,18 @@ class _JobListThumbnail extends StatelessWidget {
         final width = fill ? double.infinity : _width;
         final height = fill ? double.infinity : _height;
 
-        if (snapshot.connectionState == ConnectionState.waiting && items.isEmpty) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            items.isEmpty) {
           return _placeholderBox(
             width: width,
             height: height,
-            child: const SizedBox(
+            child: SizedBox(
               width: 18,
               height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.accentMustard),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppTheme.accentMustard,
+              ),
             ),
           );
         }
@@ -331,15 +455,22 @@ class _JobListThumbnail extends StatelessWidget {
           return _placeholderBox(
             width: width,
             height: height,
-            child: const Column(
+            child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.photo_outlined, color: Colors.white38, size: 24),
+                Icon(
+                  Icons.photo_outlined,
+                  color: AppTheme.textCream.withValues(alpha: 0.38),
+                  size: 24,
+                ),
                 SizedBox(height: 4),
                 Text(
                   'Fotoğraf yok',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white38, fontSize: 10),
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.38),
+                    fontSize: 10,
+                  ),
                 ),
               ],
             ),
@@ -368,14 +499,17 @@ class _JobListThumbnail extends StatelessWidget {
                       right: 6,
                       bottom: 6,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: 0.72),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           '+$extraCount',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.textCream,
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -404,7 +538,9 @@ class _JobListThumbnail extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppTheme.primaryOlive.withValues(alpha: 0.65),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0x66FFFFFF).withValues(alpha: 0.5)),
+          border: Border.all(
+            color: const Color(0x66FFFFFF).withValues(alpha: 0.5),
+          ),
         ),
         child: child,
       ),

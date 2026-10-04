@@ -92,7 +92,13 @@ function isProfileComplete(data: Record<string, unknown>): boolean {
   if (data.profileCompleted === true) return true;
   const firstName = String(data.firstName ?? '').trim();
   const lastName = String(data.lastName ?? '').trim();
-  return firstName.length >= 2 && lastName.length >= 2;
+  if (firstName.length >= 2 && lastName.length >= 2) return true;
+  // Guest/quick-start customers (phone-verified sign-in, no name yet) may
+  // still create a job — resolvePublicName() falls back to 'Müşteri' for
+  // display, and actual publishing still separately requires phone
+  // verification via assertCustomerCanPublishJob below.
+  const phone = String(data.phoneNumber ?? data.phoneNumberE164 ?? '').trim();
+  return phone.length >= 8;
 }
 
 function resolvePublicName(data: Record<string, unknown>): string {
@@ -217,17 +223,37 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
   });
 
   const userSnap = await adminFirestore().collection('users').doc(uid).get();
+  let user: Record<string, unknown>;
   if (!userSnap.exists) {
-    console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', 'missing_user_doc');
-    throwJobCreateError('failed-precondition', {
-      reasonCode: 'missing_customer_profile',
-      message: 'Bu işlem için müşteri hesabı gerekir.',
-      debug: { usersDoc: 'missing' },
-      ...ctx,
-    });
+    // Guest/quick-start entry: a phone-verified Firebase Auth user with no
+    // Firestore profile yet (skipped full registration — see job_create_v2
+    // "kayıtsız iş oluşturma" flow). Auto-provision a minimal customer
+    // profile instead of blocking; real publishing rights still separately
+    // require phone verification via assertCustomerCanPublishJob below.
+    const guestPhone = String(request.auth.token.phone_number ?? '').trim();
+    if (!guestPhone) {
+      console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', 'missing_user_doc');
+      throwJobCreateError('failed-precondition', {
+        reasonCode: 'missing_customer_profile',
+        message: 'Bu işlem için müşteri hesabı gerekir.',
+        debug: { usersDoc: 'missing' },
+        ...ctx,
+      });
+    }
+    user = {
+      uid,
+      userType: 'customer',
+      isCustomer: true,
+      phoneNumber: guestPhone,
+      profileCompleted: false,
+      guestCreated: true,
+      createdAt: adminFieldValue().serverTimestamp(),
+    };
+    await adminFirestore().collection('users').doc(uid).set(user, { merge: true });
+    console.log('CUSTOMER_CREATE_DEBUG_GUEST_PROFILE_PROVISIONED', { uid });
+  } else {
+    user = userSnap.data() as Record<string, unknown>;
   }
-
-  const user = userSnap.data() as Record<string, unknown>;
 
   const rateLimit = createJobRateLimitForUser(user);
   await assertUserRateLimit({

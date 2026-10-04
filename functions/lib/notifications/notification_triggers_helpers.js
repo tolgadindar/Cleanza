@@ -1,4 +1,37 @@
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.notifyJobCreated = notifyJobCreated;
 exports.notifyOfferReceived = notifyOfferReceived;
@@ -7,8 +40,13 @@ exports.notifyJobStatusChanged = notifyJobStatusChanged;
 exports.notifyMessageReceived = notifyMessageReceived;
 exports.notifyProviderApplicationStatus = notifyProviderApplicationStatus;
 exports.notifyPaymentStatus = notifyPaymentStatus;
+exports.notifyFinanceProfileIncomplete = notifyFinanceProfileIncomplete;
+exports.notifyPaymentReceived = notifyPaymentReceived;
+exports.notifyProviderCompanyNudge = notifyProviderCompanyNudge;
 const notification_engine_1 = require("./notification_engine");
 const event_catalog_1 = require("./event_catalog");
+const admin = __importStar(require("firebase-admin"));
+const staff_alert_1 = require("./staff_alert");
 /** Customer job-created notifications are suppressed (noise reduction). */
 async function notifyJobCreated(params) {
     console.log('NOTIFY_JOB_CREATED_SUPPRESSED', params);
@@ -63,5 +101,105 @@ async function notifyPaymentStatus(params) {
         relatedJobId: params.jobId,
         relatedPaymentId: params.paymentId,
         actionRoute: copy.actionRoute,
+    });
+}
+/**
+ * At most one of these per provider per UTC day — a customer can retry a
+ * blocked checkout several times in a row (observed: two attempts 11s
+ * apart), and createNotificationForUser's notificationId dedup (it no-ops
+ * if that doc already exists) turns that into a single notification instead
+ * of spamming the usta once per failed attempt.
+ */
+async function notifyFinanceProfileIncomplete(params) {
+    const copy = event_catalog_1.EVENT_COPY.financeProfileIncomplete;
+    const day = new Date().toISOString().slice(0, 10);
+    await (0, notification_engine_1.createNotificationForUser)(params.providerId, 'financeProfileIncomplete', {
+        title: copy.title,
+        body: copy.body,
+        actionRoute: copy.actionRoute,
+    }, { notificationId: `${params.providerId}_financeProfileIncomplete_${day}` });
+}
+/** Active CRM staff plus every admin/super_admin account (the owner may have no staff doc). */
+async function paymentAlertStaffUids() {
+    const uids = new Set(await (0, staff_alert_1.getNotifiableStaffUids)().catch(() => []));
+    const admins = await admin
+        .firestore()
+        .collection('users')
+        .where('role', 'in', ['admin', 'super_admin'])
+        .limit(20)
+        .get()
+        .catch(() => null);
+    admins?.docs.forEach((doc) => uids.add(doc.id));
+    return [...uids];
+}
+/**
+ * A customer payment has just been verified and held. Tells all three sides
+ * (customer, usta, staff) once; every send is best-effort so a notification
+ * problem can never undo or fail the already-verified payment. Notification ids
+ * are per payment, so a callback replay cannot notify twice.
+ */
+async function notifyPaymentReceived(params) {
+    const { paymentId, jobId, customerId, providerId, grossAmount, jobTitle } = params;
+    const amountText = `${grossAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL`;
+    const title = jobTitle?.trim() || 'İş';
+    const safe = async (label, work) => {
+        try {
+            await work();
+        }
+        catch (error) {
+            console.error('PAYMENT_RECEIVED_NOTIFY_FAILED', {
+                label,
+                message: error instanceof Error ? error.message : String(error),
+            });
+        }
+    };
+    await safe('customer', () => (0, notification_engine_1.createNotificationForUser)(customerId, 'paymentStatus', {
+        title: 'Ödemeniz alındı',
+        body: `${title} için ${amountText} ödemeniz güvenle alındı. Ustanız işe başlayacak.`,
+        relatedJobId: jobId,
+        relatedPaymentId: paymentId,
+        actionRoute: '/job_detail',
+    }, { notificationId: `${paymentId}_paid_customer` }));
+    await safe('provider', () => (0, notification_engine_1.createNotificationForUser)(providerId, 'paymentStatus', {
+        title: 'Müşteri ödemeyi yaptı',
+        body: `${title} için ödeme güvenle havuza alındı. İşe başlayabilirsiniz.`,
+        relatedJobId: jobId,
+        relatedPaymentId: paymentId,
+        actionRoute: '/provider_job_detail',
+    }, { notificationId: `${paymentId}_paid_provider` }));
+    await safe('staff', async () => {
+        const staffUids = await paymentAlertStaffUids();
+        await Promise.all(staffUids.map((uid) => (0, notification_engine_1.createNotificationForUser)(uid, 'paymentStatus', {
+            title: 'Yeni ödeme alındı',
+            body: `${title} • ${amountText} • iş ${jobId}. Usta atamasını ve takibi CRM'den yapın.`,
+            relatedJobId: jobId,
+            relatedPaymentId: paymentId,
+            actionRoute: '/crm/dashboard',
+        }, { notificationId: `${paymentId}_paid_staff_${uid}`, channelAllowlist: ['inApp'] }).catch((error) => console.error('PAYMENT_RECEIVED_STAFF_INAPP_FAILED', {
+            uid,
+            message: error instanceof Error ? error.message : String(error),
+        }))));
+        await (0, staff_alert_1.notifyStaffOfEvent)('Yeni ödeme alındı', `${title} • ${amountText}`, { jobId, type: 'payment_received' });
+    });
+}
+/**
+ * Gentle, in-app-only nudge for ustas paid through gider pusulası to consider
+ * forming a company (so they invoice with their own KDV). Rate limited by the
+ * notification id: one introduction ever, then at most one reminder a month,
+ * and only right after a voucher was actually issued for them.
+ */
+async function notifyProviderCompanyNudge(params) {
+    const copy = event_catalog_1.EVENT_COPY.providerBusinessTip;
+    const month = new Date().toISOString().slice(0, 7);
+    const body = params.kind === 'voucher'
+        ? 'Bu işin için gider pusulası düzenlendi. Şahıs şirketi açıp fatura ' +
+            'kesersen KDV hesabı sende kalır. Karar vermeden önce mali müşavirinle ' +
+            'görüş; hazır olduğunda şirket bilgilerini Vergi Ayarları\'ndan ekleyebilirsin.'
+        : copy.body;
+    await (0, notification_engine_1.createNotificationForUser)(params.providerId, 'providerBusinessTip', { title: copy.title, body, actionRoute: copy.actionRoute }, {
+        notificationId: params.kind === 'intro'
+            ? `${params.providerId}_companyNudge_intro`
+            : `${params.providerId}_companyNudge_${month}`,
+        channelAllowlist: ['inApp'],
     });
 }

@@ -59,7 +59,7 @@ class PaymentSuccessDialog extends StatelessWidget {
                   color: AppTheme.accentMustard.withValues(alpha: 0.18),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.check_circle_outline,
                   color: AppTheme.accentMustard,
                   size: 40,
@@ -69,7 +69,7 @@ class PaymentSuccessDialog extends StatelessWidget {
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w800,
                   fontSize: 18,
@@ -110,7 +110,7 @@ class PaymentSuccessDialog extends StatelessWidget {
                   onPressed: () => Navigator.of(context).pop(false),
                   child: Text(
                     secondaryLabel,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.w600,
                     ),

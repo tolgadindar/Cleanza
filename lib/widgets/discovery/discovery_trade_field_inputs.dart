@@ -76,7 +76,7 @@ class _DiscoveryTradeFieldInputsState extends State<DiscoveryTradeFieldInputs> {
       filled: true,
       fillColor: AppTheme.primaryOlive.withValues(alpha: 0.2),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-      labelStyle: const TextStyle(color: AppTheme.secondaryGrey),
+      labelStyle: TextStyle(color: AppTheme.secondaryGrey),
     );
 
     return Column(
@@ -88,7 +88,7 @@ class _DiscoveryTradeFieldInputsState extends State<DiscoveryTradeFieldInputs> {
             labelText: 'Kısa iş açıklaması (zorunlu)',
             errorText: widget.descriptionError,
           ),
-          style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+          style: TextStyle(color: AppTheme.textCream, fontSize: 13),
         ),
         const SizedBox(height: 10),
         TextField(
@@ -99,7 +99,7 @@ class _DiscoveryTradeFieldInputsState extends State<DiscoveryTradeFieldInputs> {
             labelText: 'Öncelik sırası',
             errorText: widget.priorityError,
           ),
-          style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+          style: TextStyle(color: AppTheme.textCream, fontSize: 13),
         ),
       ],
     );

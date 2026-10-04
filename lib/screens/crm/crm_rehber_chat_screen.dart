@@ -35,7 +35,7 @@ class CrmRehberChatScreen extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: Text(
             'CRM Rehber için yetkiniz yok.',
-            style: const TextStyle(color: AppTheme.secondaryGrey),
+            style: TextStyle(color: AppTheme.secondaryGrey),
           ),
         ),
       );

@@ -21,6 +21,7 @@ import '../contract_engine_test_center_screen.dart';
 import '../provider_auth_test_center_screen.dart';
 import 'crm_access_gate.dart';
 import 'crm_project_trades_section.dart';
+import 'widgets/crm_test_account_purge_card.dart';
 
 bool canManageCrmTestAccounts(StaffModel staff) {
   if (staff.isAdminRole) return true;
@@ -43,7 +44,7 @@ class CrmTestToolsScreen extends StatelessWidget {
               title: const Text('Test Araçları'),
               backgroundColor: AppTheme.surfaceOlive,
             ),
-            body: const Padding(
+            body: Padding(
               padding: EdgeInsets.all(24),
               child: Text(
                 'Bu alanı görüntüleme yetkiniz yok.',
@@ -288,7 +289,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
       if (!mounted) return;
       setState(() => _prelaunchDryRun = data);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text('Kuru çalıştırma tamamlandı. Özet aşağıda.'),
           backgroundColor: AppTheme.accentMustard,
         ),
@@ -321,11 +322,11 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text(
+        title: Text(
           'Ön lansman işlem sıfırlaması',
           style: TextStyle(color: AppTheme.textCream),
         ),
-        content: const Text(
+        content: Text(
           'Yalnızca onaylı test/ön lansman işlem kayıtları silinecek. '
           'Üyeler, kimlikler ve kalıcı sistem tanımları korunur. Devam?',
           style: TextStyle(color: AppTheme.textCream, height: 1.35),
@@ -361,7 +362,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
       ref.invalidate(currentUserModelProvider);
       setState(() => _prelaunchResult = data);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
             'Test işlem geçmişi temizlendi. Üyeler ve kalıcı sistem tanımları korundu.',
           ),
@@ -408,7 +409,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
             'Silinebilir: ${summary['safeTotal'] ?? '—'} · '
             'Engelli/sınıflanmamış: ${summary['blockedTotal'] ?? '—'} · '
             'Silinen: ${summary['deletedTotal'] ?? '—'}',
-            style: const TextStyle(color: AppTheme.textCream, height: 1.4),
+            style: TextStyle(color: AppTheme.textCream, height: 1.4),
           ),
           const SizedBox(height: 8),
           Text(
@@ -446,7 +447,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text(
+        title: Text(
           'Test hesabına geç',
           style: TextStyle(color: AppTheme.textCream),
         ),
@@ -646,6 +647,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
         padding: const EdgeInsets.all(20),
         children: [
           const CrmProjectTradesSection(),
+          const CrmTestAccountPurgeCard(),
           _sectionCard(
             title: 'Test Hesapları',
             child: Column(
@@ -744,7 +746,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                 ],
                 if (_matchDiagnosticText != null) ...[
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'Usta Eşleşme Teşhisi',
                     style: TextStyle(
                       color: AppTheme.textCream,
@@ -775,7 +777,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                 ],
                 if (_results.isNotEmpty) ...[
                   const SizedBox(height: 20),
-                  const Text(
+                  Text(
                     'Kontrol Sonuçları',
                     style: TextStyle(
                       color: AppTheme.textCream,
@@ -796,7 +798,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                         children: [
                           Text(
                             email,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppTheme.textCream,
                               fontWeight: FontWeight.w600,
                             ),
@@ -969,7 +971,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                       : (v) => setState(
                           () => _prelaunchConfirmChecked = v ?? false,
                         ),
-                  title: const Text(
+                  title: Text(
                     'Kuru özeti inceledim; yalnızca SAFE test kayıtları silinsin.',
                     style: TextStyle(color: AppTheme.textCream, fontSize: 13),
                   ),
@@ -1012,7 +1014,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   'Basit Akış Testi ekranı: persona, beklenen işlem, teşhis ve aktif işe git.',
                   style: TextStyle(color: AppTheme.textCream, height: 1.35),
                 ),
@@ -1158,7 +1160,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                         'Test verileri muhasebe toplamlarına varsayılan olarak dahil edilmez.'
                   : 'Test şifresi yalnızca debug/profile derlemelerinde kullanılabilir.\n'
                         'Test verileri muhasebe toplamlarına varsayılan olarak dahil edilmez.',
-              style: const TextStyle(color: AppTheme.textCream, height: 1.5),
+              style: TextStyle(color: AppTheme.textCream, height: 1.5),
             ),
           ),
         ],
@@ -1181,7 +1183,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w700,
               fontSize: 18,

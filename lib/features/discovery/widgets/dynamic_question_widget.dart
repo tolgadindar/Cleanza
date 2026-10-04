@@ -63,7 +63,7 @@ class DynamicQuestionWidget extends StatelessWidget {
       default:
         return Text(
           "Desteklenmeyen soru tipi: ${question.type}",
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
         );
     }
   }
@@ -111,7 +111,7 @@ class DynamicQuestionWidget extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppTheme.accentMustard),
+          borderSide: BorderSide(color: AppTheme.accentMustard),
         ),
         contentPadding: const EdgeInsets.all(14),
       ),
@@ -162,7 +162,7 @@ class DynamicQuestionWidget extends StatelessWidget {
                         },
                         child: Container(
                           padding: const EdgeInsets.all(4),
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             color: AppTheme.surfaceOlive,
                             shape: BoxShape.circle,
                           ),
@@ -242,7 +242,7 @@ class DynamicQuestionWidget extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
+            Text(
               "Fotoğraf Kaynağı",
               style: TextStyle(
                 fontSize: 18,
@@ -323,7 +323,7 @@ class DynamicQuestionWidget extends StatelessWidget {
         children: [
           Container(
             padding: const EdgeInsets.all(14),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: AppTheme.backgroundOlive,
               shape: BoxShape.circle,
             ),
@@ -332,7 +332,7 @@ class DynamicQuestionWidget extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             label,
-            style: const TextStyle(fontWeight: FontWeight.w500, color: AppTheme.textCream),
+            style: TextStyle(fontWeight: FontWeight.w500, color: AppTheme.textCream),
           ),
         ],
       ),

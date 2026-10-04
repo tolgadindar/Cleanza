@@ -117,6 +117,8 @@ class AppNotification {
         return 'Ödeme';
       case 'providerApplicationStatus':
         return 'Usta başvuru';
+      case 'providerApplicationReceived':
+        return 'Yeni usta başvurusu';
       case 'jobStatusChanged':
         return 'İş durumu';
       case 'marketing':

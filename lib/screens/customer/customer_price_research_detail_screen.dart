@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../../core/shell/workspace_destinations.dart';
 
+import '../../core/errors/safe_user_error.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/time/job_timestamp_formatter.dart';
 import '../../services/price_research_service.dart';
@@ -71,9 +72,12 @@ class _CustomerPriceResearchDetailScreenState
         _indications = indications;
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       setState(() {
-        _error = 'Fiyat araştırması yüklenemedi. Lütfen tekrar deneyin.';
+        _error = SafeUserError.messageFor(
+          e,
+          fallback: SafeUserError.generalActionFailure,
+        );
         _loading = false;
       });
     }
@@ -129,11 +133,11 @@ class _CustomerPriceResearchDetailScreenState
         type: FeedbackType.success,
       );
       await _load();
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         showThemedSnackBar(
           context,
-          'İptal işlemi tamamlanamadı. Lütfen tekrar deneyin.',
+          SafeUserError.messageFor(e, fallback: SafeUserError.generalActionFailure),
           type: FeedbackType.error,
         );
       }
@@ -159,11 +163,11 @@ class _CustomerPriceResearchDetailScreenState
         type: FeedbackType.success,
       );
       await _load();
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         showThemedSnackBar(
           context,
-          'İşe dönüştürme başarısız. Lütfen tekrar deneyin.',
+          SafeUserError.messageFor(e, fallback: SafeUserError.generalActionFailure),
           type: FeedbackType.error,
         );
       }
@@ -190,7 +194,7 @@ class _CustomerPriceResearchDetailScreenState
                 children: [
                   Text(
                     _error!,
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                   ),
                   const SizedBox(height: 12),
                   ElevatedButton(
@@ -219,7 +223,7 @@ class _CustomerPriceResearchDetailScreenState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Fiyat araştırması',
                           style: TextStyle(
                             color: AppTheme.accentMustard,
@@ -229,7 +233,7 @@ class _CustomerPriceResearchDetailScreenState
                         const SizedBox(height: 8),
                         Text(
                           research['categoryName']?.toString() ?? '-',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.textCream,
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
@@ -237,12 +241,12 @@ class _CustomerPriceResearchDetailScreenState
                         ),
                         Text(
                           research['serviceType']?.toString() ?? '-',
-                          style: const TextStyle(color: AppTheme.secondaryGrey),
+                          style: TextStyle(color: AppTheme.secondaryGrey),
                         ),
                         const SizedBox(height: 8),
                         Text(
                           _statusLabel(research['status']?.toString()),
-                          style: const TextStyle(color: AppTheme.textCream),
+                          style: TextStyle(color: AppTheme.textCream),
                         ),
                       ],
                     ),
@@ -270,7 +274,7 @@ class _CustomerPriceResearchDetailScreenState
                     ),
                   const SizedBox(height: 16),
                   if (_indications.isNotEmpty) ...[
-                    const Text(
+                    Text(
                       'Fiyat Bildirimleri',
                       style: TextStyle(
                         color: AppTheme.textCream,
@@ -286,11 +290,11 @@ class _CustomerPriceResearchDetailScreenState
                         child: ListTile(
                           title: Text(
                             '₺$min – ₺$max',
-                            style: const TextStyle(color: AppTheme.textCream),
+                            style: TextStyle(color: AppTheme.textCream),
                           ),
                           subtitle: Text(
                             item['note']?.toString() ?? 'Bağlayıcı değildir.',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppTheme.secondaryGrey,
                             ),
                           ),
@@ -344,13 +348,13 @@ class _CustomerPriceResearchDetailScreenState
             width: 130,
             child: Text(
               label,
-              style: const TextStyle(color: AppTheme.secondaryGrey),
+              style: TextStyle(color: AppTheme.secondaryGrey),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
             ),
           ),
         ],

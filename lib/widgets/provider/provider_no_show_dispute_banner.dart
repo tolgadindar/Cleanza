@@ -46,7 +46,7 @@ class ProviderNoShowDisputeBanner extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
                     Icon(Icons.report_problem_outlined, size: 18, color: Colors.redAccent),
                     SizedBox(width: 8),
@@ -86,14 +86,14 @@ class ProviderNoShowDisputeBanner extends StatelessWidget {
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setState) => AlertDialog(
           backgroundColor: AppTheme.surfaceOlive,
-          title: const Text('İtiraz Açıklaması', style: TextStyle(color: AppTheme.textCream)),
+          title: Text('İtiraz Açıklaması', style: TextStyle(color: AppTheme.textCream)),
           content: TextField(
             controller: controller,
             maxLines: 4,
-            style: const TextStyle(color: AppTheme.textCream),
-            decoration: const InputDecoration(
+            style: TextStyle(color: AppTheme.textCream),
+            decoration: InputDecoration(
               hintText: 'Ne olduğunu açıklayın (en az 10 karakter)...',
-              hintStyle: TextStyle(color: Colors.white38),
+              hintStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.38)),
             ),
           ),
           actions: [

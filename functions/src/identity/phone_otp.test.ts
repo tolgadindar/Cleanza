@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { evaluateGuestCustomerPhoneAccount, evaluateProviderPhoneAccount } from './phone_otp';
 
 const root = join(__dirname, '..', '..');
 const src = readFileSync(join(root, 'src', 'identity', 'phone_otp.ts'), 'utf8');
@@ -80,6 +81,127 @@ describe('P0: registration phone OTP (Netgsm-backed) — replaces Firebase phone
     assert.match(verifyBody, /phoneVerified: true/);
     assert.match(verifyBody, /batch\.set\(userRef, verifiedFields/);
     assert.match(verifyBody, /batch\.delete\(ref\)/);
+  });
+
+  it('guest (no Firebase session) verification mints a customToken so the client can sign in', () => {
+    const verifyBody = src.slice(src.indexOf('export async function verifyPhoneOtpHandler'));
+    // The guest branch is the `else` of `if (uid)`; the token must be created
+    // and returned there — without it the client ends up with no session.
+    const guestBranch = verifyBody.slice(verifyBody.indexOf('} else {'));
+    assert.match(guestBranch, /admin\.auth\(\)\.createCustomToken\(guestUid\)/);
+    assert.match(guestBranch, /return \{ ok: true, phone, customToken \}/);
+  });
+
+  describe('usta quick sign-up (phone + SMS code only)', () => {
+    const verifyBody = src.slice(src.indexOf('export async function verifyPhoneOtpHandler'));
+    const providerBody = src.slice(
+      src.indexOf('async function provisionProviderSession'),
+      src.indexOf('export async function verifyPhoneOtpHandler'),
+    );
+
+    it('is only taken for an explicit role=provider on the anonymous path', () => {
+      assert.match(verifyBody, /request\.data\?\.role \?\? ''\)\.trim\(\) === 'provider'/);
+      assert.match(verifyBody, /return provisionProviderSession\(phone, request\.data\?\.displayName\)/);
+      // The authenticated (uid) branch never reads `role`.
+      const authedBranch = verifyBody.slice(0, verifyBody.indexOf('} else {'));
+      assert.doesNotMatch(authedBranch, /request\.data\?\.role/);
+    });
+
+    it('grants no approval or privilege - approval stays with staff', () => {
+      for (const forbidden of [
+        'providerStatus',
+        'isProviderApproved',
+        'documentsApproved',
+        'interviewCompleted',
+        'canSubmitOffers',
+        'canReceiveJobs',
+        'staffRole',
+        'isAdmin',
+      ]) {
+        assert.ok(!providerBody.includes(forbidden), `provider sign-up must not write ${forbidden}`);
+      }
+      assert.match(providerBody, /userType: 'provider'/);
+      assert.match(providerBody, /roles: \['provider'\]/);
+    });
+
+    it('creates the profile fields only for a brand-new account, never overwrites an existing usta', () => {
+      assert.match(providerBody, /\.\.\.\(decision\.isNew\s*\?\s*\{/);
+      assert.match(providerBody, /claimVerifiedPhoneIdentity\(\{ uid, phoneE164: phone, roles: \['provider'\] \}\)/);
+    });
+
+    it('mints a customToken and keeps the customer guest path untouched', () => {
+      assert.match(providerBody, /createCustomToken\(uid\)/);
+      assert.match(verifyBody, /createCustomToken\(guestUid\)/);
+      assert.match(verifyBody, /return \{ ok: true, phone, customToken \}/);
+    });
+
+    it('evaluateProviderPhoneAccount: new phone and an usta still being onboarded are allowed', () => {
+      assert.deepEqual(evaluateProviderPhoneAccount(undefined, false), { allowed: true, isNew: true });
+      assert.deepEqual(evaluateProviderPhoneAccount({ userType: 'provider' }, false), { allowed: true, isNew: false });
+      assert.deepEqual(evaluateProviderPhoneAccount({ isProvider: true }, false), { allowed: true, isNew: false });
+      assert.deepEqual(
+        evaluateProviderPhoneAccount({ roles: ['provider'], providerStatus: 'pending_review' }, false),
+        { allowed: true, isNew: false },
+      );
+    });
+
+    it('evaluateProviderPhoneAccount: a customer or staff account is never reused', () => {
+      assert.equal(evaluateProviderPhoneAccount({ userType: 'customer', roles: ['customer'] }, false).reason, 'not_provider');
+      assert.equal(evaluateProviderPhoneAccount({ userType: 'customer', guestCreated: true }, false).allowed, false);
+      assert.equal(evaluateProviderPhoneAccount({ userType: 'provider' }, true).reason, 'staff');
+      assert.equal(evaluateProviderPhoneAccount(undefined, true).allowed, false);
+    });
+
+    it('evaluateProviderPhoneAccount: an APPROVED usta can not be signed in by SMS alone (SIM-swap safety)', () => {
+      for (const approved of [
+        { userType: 'provider', providerStatus: 'approved' },
+        { userType: 'provider', isProviderApproved: true },
+        { userType: 'provider', providerTier: 'approved' },
+        { userType: 'provider', canReceiveJobs: true, canSubmitOffers: true },
+      ]) {
+        const result = evaluateProviderPhoneAccount(approved, false);
+        assert.equal(result.allowed, false);
+        assert.equal(result.reason, 'approved');
+      }
+    });
+
+    it('evaluateProviderPhoneAccount: suspended or rejected ustas are sent to support', () => {
+      assert.equal(evaluateProviderPhoneAccount({ userType: 'provider', providerStatus: 'suspended' }, false).reason, 'blocked');
+      assert.equal(evaluateProviderPhoneAccount({ userType: 'provider', providerStatus: 'rejected' }, false).reason, 'blocked');
+    });
+
+    it('marks the CRM lead registered best-effort (never blocks the sign-up)', () => {
+      assert.match(providerBody, /status: 'registered'/);
+      assert.match(providerBody, /try \{[\s\S]*provider_quick_leads[\s\S]*\} catch \(error\)/);
+    });
+  });
+
+  describe('customer guest quick-start never signs in a usta or staff account', () => {
+    const verifyBody = src.slice(src.indexOf('export async function verifyPhoneOtpHandler'));
+    const guestBranch = verifyBody.slice(verifyBody.indexOf('// Guest quick-start'));
+
+    it('checks the account before the claim, the write and the token', () => {
+      const check = guestBranch.indexOf("guestStep('ACCOUNT_CHECK'");
+      assert.ok(check > 0, 'account check exists');
+      assert.ok(check < guestBranch.indexOf("guestStep('CLAIM_IDENTITY'"));
+      assert.ok(check < guestBranch.indexOf("guestStep('WRITE_USER'"));
+      assert.ok(check < guestBranch.indexOf('createCustomToken(guestUid)'));
+      assert.match(guestBranch, /guest_phone_non_customer_account/);
+    });
+
+    it('evaluateGuestCustomerPhoneAccount: new phone and customers are allowed', () => {
+      assert.equal(evaluateGuestCustomerPhoneAccount(undefined, false).allowed, true);
+      assert.equal(evaluateGuestCustomerPhoneAccount({ userType: 'customer', guestCreated: true }, false).allowed, true);
+      assert.equal(evaluateGuestCustomerPhoneAccount({ userType: 'customer', roles: ['customer'] }, false).allowed, true);
+    });
+
+    it('evaluateGuestCustomerPhoneAccount: usta, dual-role and staff accounts are refused', () => {
+      assert.equal(evaluateGuestCustomerPhoneAccount({ userType: 'provider' }, false).allowed, false);
+      assert.equal(evaluateGuestCustomerPhoneAccount({ userType: 'customer', isProvider: true }, false).allowed, false);
+      assert.equal(evaluateGuestCustomerPhoneAccount({ roles: ['customer', 'provider'] }, false).allowed, false);
+      assert.equal(evaluateGuestCustomerPhoneAccount({ userType: 'customer' }, true).allowed, false);
+      assert.equal(evaluateGuestCustomerPhoneAccount(undefined, true).allowed, false);
+    });
   });
 
   it('phoneOtpChallenges and phoneOtpVerified are denied to clients in firestore.rules (server-write-only)', () => {

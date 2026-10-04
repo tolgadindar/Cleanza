@@ -192,7 +192,7 @@ class _CrmLeaderboardRewardsScreenState
           children: [
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.emoji_events,
                   color: AppTheme.accentMustard,
                   size: 20,
@@ -201,7 +201,7 @@ class _CrmLeaderboardRewardsScreenState
                 Expanded(
                   child: Text(
                     '$periodLabel 1.si — $providerName',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.bold,
                     ),
@@ -222,7 +222,7 @@ class _CrmLeaderboardRewardsScreenState
                     child: Text(
                       'Nakit bonus: ${cashBonusTry.toStringAsFixed(0)} ₺ — '
                       '${cashBonusStatus == 'paid' ? 'Ödendi' : 'Ödenmedi'}',
-                      style: const TextStyle(color: AppTheme.textCream),
+                      style: TextStyle(color: AppTheme.textCream),
                     ),
                   ),
                   if (cashBonusStatus != 'paid')
@@ -249,7 +249,7 @@ class _CrmLeaderboardRewardsScreenState
                         : rebateStatus == 'ready_for_payout'
                         ? 'Komisyon indirimi: ${(rebateAmountTry ?? 0).toStringAsFixed(2)} ₺ — ödemeye hazır'
                         : 'Komisyon indirimi: ${(rebateAmountTry ?? 0).toStringAsFixed(2)} ₺ — uygulandı',
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                   ),
                 ),
                 if (rebateStatus == 'ready_for_payout')

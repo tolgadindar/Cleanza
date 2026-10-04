@@ -39,10 +39,10 @@ class RegulatedReportEntryButton extends StatelessWidget {
                     ),
             ),
           ),
-          icon: const Icon(Icons.assignment_outlined, size: 18, color: AppTheme.accentMustard),
+          icon: Icon(Icons.assignment_outlined, size: 18, color: AppTheme.accentMustard),
           label: Text(
             isPest ? 'Uygulama Raporu Gönder' : 'Bakım Raporu Gönder',
-            style: const TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w600),
+            style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w600),
           ),
         ),
       ),

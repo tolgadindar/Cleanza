@@ -252,7 +252,7 @@ class _TeamWorkspaceScreenState extends ConsumerState<TeamWorkspaceScreen>
                               child: DropdownButtonFormField<String>(
                                 initialValue: teamId,
                                 dropdownColor: AppTheme.surfaceOlive,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppTheme.textCream,
                                 ),
                                 items: teams
@@ -342,7 +342,7 @@ class _TeamWorkspaceScreenState extends ConsumerState<TeamWorkspaceScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
+            Text(
               'Henüz bir ekibiniz yok.',
               style: TextStyle(color: AppTheme.textCream, fontSize: 16),
             ),
@@ -511,7 +511,7 @@ class _ProjectsTab extends ConsumerWidget {
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'Aktif ekip projeleri',
                                   style: TextStyle(
                                     color: AppTheme.textCream,
@@ -523,7 +523,7 @@ class _ProjectsTab extends ConsumerWidget {
                                     contentPadding: EdgeInsets.zero,
                                     title: Text(
                                       p.projectTitle ?? p.teamProjectId,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: AppTheme.textCream,
                                       ),
                                     ),
@@ -621,7 +621,7 @@ class _ProjectsTab extends ConsumerWidget {
                                 (pair) => ExpansionTile(
                                   title: Text(
                                     pair.$1.projectTitle ?? 'Proje',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: AppTheme.textCream,
                                     ),
                                   ),
@@ -696,7 +696,7 @@ class _PackageCard extends StatelessWidget {
           children: [
             Text(
               package.projectTitle ?? 'Proje',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontWeight: FontWeight.w700,
                 fontSize: 16,
@@ -727,7 +727,7 @@ class _PackageCard extends StatelessWidget {
                         label: Text(t, style: const TextStyle(fontSize: 11)),
                         visualDensity: VisualDensity.compact,
                         backgroundColor: Colors.white10,
-                        labelStyle: const TextStyle(color: AppTheme.textCream),
+                        labelStyle: TextStyle(color: AppTheme.textCream),
                       ),
                     )
                     .toList();
@@ -737,7 +737,7 @@ class _PackageCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 'Yayın: ${df.format(package.publishedAt!)}',
-                style: const TextStyle(color: Colors.white38, fontSize: 12),
+                style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.38), fontSize: 12),
               ),
             ],
             const SizedBox(height: 12),
@@ -770,7 +770,7 @@ class _OffersTab extends ConsumerWidget {
       builder: (context, snap) {
         final offers = snap.data ?? const [];
         if (offers.isEmpty) {
-          return const Center(
+          return Center(
             child: Text(
               'Henüz ekip teklifi yok.',
               style: TextStyle(color: AppTheme.textCream),
@@ -790,7 +790,7 @@ class _OffersTab extends ConsumerWidget {
               ),
               title: Text(
                 o.teamNameSnapshot ?? 'Teklif',
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
               ),
               subtitle: Text(
                 '${o.status} · ${o.providerProjectPrice.toStringAsFixed(0)} TL (usta) / '
@@ -829,7 +829,7 @@ class _TeamTab extends ConsumerWidget {
               children: [
                 Text(
                   team.teamName,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
@@ -838,7 +838,7 @@ class _TeamTab extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Text(
                   'Durum: ${team.status} · ${team.isActive ? 'Aktif' : 'Pasif'}',
-                  style: const TextStyle(color: AppTheme.accentMustard),
+                  style: TextStyle(color: AppTheme.accentMustard),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -848,7 +848,7 @@ class _TeamTab extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'Üyeler',
                   style: TextStyle(
                     color: AppTheme.textCream,
@@ -860,7 +860,7 @@ class _TeamTab extends ConsumerWidget {
                     contentPadding: EdgeInsets.zero,
                     title: Text(
                       m.displayName ?? m.userId,
-                      style: const TextStyle(color: AppTheme.textCream),
+                      style: TextStyle(color: AppTheme.textCream),
                     ),
                     subtitle: Text(
                       '${m.teamRole} · ${m.membershipStatus}',
@@ -871,7 +871,7 @@ class _TeamTab extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'Yetenekler',
                   style: TextStyle(
                     color: AppTheme.textCream,
@@ -884,7 +884,7 @@ class _TeamTab extends ConsumerWidget {
                       .map(
                         (n) => Chip(
                           label: Text(n),
-                          labelStyle: const TextStyle(
+                          labelStyle: TextStyle(
                             color: AppTheme.textCream,
                             fontSize: 11,
                           ),

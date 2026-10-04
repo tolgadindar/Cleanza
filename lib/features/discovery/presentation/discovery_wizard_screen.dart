@@ -87,7 +87,7 @@ class _DiscoveryWizardScreenState extends ConsumerState<DiscoveryWizardScreen> {
                   value:
                       (state.currentStepIndex + 1) / state.form!.steps.length,
                   backgroundColor: Colors.grey.shade200,
-                  valueColor: const AlwaysStoppedAnimation<Color>(
+                  valueColor: AlwaysStoppedAnimation<Color>(
                     AppTheme.primaryOlive,
                   ),
                   minHeight: 6.h,

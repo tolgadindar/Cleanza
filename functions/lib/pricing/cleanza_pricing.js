@@ -10,6 +10,10 @@ exports.pricingFieldsForCustomer = pricingFieldsForCustomer;
 exports.readProviderAmountFromOffer = readProviderAmountFromOffer;
 exports.PRICING_VERSION = 'cleanza_formula_v2';
 exports.CURRENCY = 'TRY';
+// Acil iş ek ücreti — providerAmount üzerinden, ustanın payına dokunmadan
+// tamamen Cleanza komisyonuna eklenir. Sabit bir oran; kategoriye, şehre
+// veya admin ayarına göre değişmez (resolveCommissionRate ile aynı ilke).
+const EMERGENCY_SURCHARGE_RATE = 0.15;
 exports.DEFAULT_FINANCE_CONFIG = {
     platformCommissionRate: 0.15,
     vatRate: 0.2,
@@ -61,7 +65,7 @@ function resolveCommissionRate(providerAmount) {
         ? TIERED_COMMISSION_RATE_BELOW_OR_AT_THRESHOLD
         : TIERED_COMMISSION_RATE_ABOVE_THRESHOLD;
 }
-function calculateCleanzaPricing(providerAmountRaw, config = exports.DEFAULT_FINANCE_CONFIG) {
+function calculateCleanzaPricing(providerAmountRaw, config = exports.DEFAULT_FINANCE_CONFIG, options = {}) {
     const providerAmount = roundMoney(providerAmountRaw);
     if (!Number.isFinite(providerAmount) || providerAmount <= 0) {
         throw new Error('providerAmount must be a positive number');
@@ -75,7 +79,17 @@ function calculateCleanzaPricing(providerAmountRaw, config = exports.DEFAULT_FIN
     const iyzicoFixedFeeTry = config.iyzicoFixedFeeTry;
     const platformFeeNet = roundMoney(providerAmount * platformCommissionRate);
     const platformFeeVat = roundMoney(platformFeeNet * vatRate);
-    const subtotalBeforeIyzico = roundMoney(providerAmount + platformFeeNet + platformFeeVat);
+    const isEmergency = options.isEmergency === true;
+    const emergencySurchargeRate = isEmergency ? EMERGENCY_SURCHARGE_RATE : 0;
+    const emergencySurchargeNet = isEmergency
+        ? roundMoney(providerAmount * emergencySurchargeRate)
+        : 0;
+    const emergencySurchargeVat = roundMoney(emergencySurchargeNet * vatRate);
+    const subtotalBeforeIyzico = roundMoney(providerAmount +
+        platformFeeNet +
+        platformFeeVat +
+        emergencySurchargeNet +
+        emergencySurchargeVat);
     if (iyzicoRate >= 1) {
         throw new Error('iyzicoRate must be less than 1');
     }
@@ -90,14 +104,18 @@ function calculateCleanzaPricing(providerAmountRaw, config = exports.DEFAULT_FIN
     const customerTotal = subtotalBeforeIyzico;
     const iyzicoFeeGross = roundMoney(subtotalBeforeIyzico * iyzicoRate + iyzicoFixedFeeTry);
     const providerPayoutAmount = providerAmount;
-    const cleanzaGrossRevenue = platformFeeNet;
-    const cleanzaNetAfterIyzico = roundMoney(platformFeeNet - iyzicoFeeGross);
+    const cleanzaGrossRevenue = roundMoney(platformFeeNet + emergencySurchargeNet);
+    const cleanzaNetAfterIyzico = roundMoney(cleanzaGrossRevenue - iyzicoFeeGross);
     const pricing = {
         providerAmount,
         platformCommissionRate,
         platformFeeNet,
         vatRate,
         platformFeeVat,
+        isEmergency,
+        emergencySurchargeRate,
+        emergencySurchargeNet,
+        emergencySurchargeVat,
         subtotalBeforeIyzico,
         iyzicoRate,
         iyzicoFixedFeeTry,
@@ -137,6 +155,10 @@ function pricingFieldsForFirestore(pricing) {
         platformFeeNet: pricing.platformFeeNet,
         vatRate: pricing.vatRate,
         platformFeeVat: pricing.platformFeeVat,
+        isEmergency: pricing.isEmergency,
+        emergencySurchargeRate: pricing.emergencySurchargeRate,
+        emergencySurchargeNet: pricing.emergencySurchargeNet,
+        emergencySurchargeVat: pricing.emergencySurchargeVat,
         subtotalBeforeIyzico: pricing.subtotalBeforeIyzico,
         iyzicoRate: pricing.iyzicoRate,
         iyzicoFixedFeeTry: pricing.iyzicoFixedFeeTry,
@@ -164,6 +186,10 @@ function pricingFieldsForCustomer(pricing) {
         platformFeeNet: pricing.platformFeeNet,
         vatRate: pricing.vatRate,
         platformFeeVat: pricing.platformFeeVat,
+        isEmergency: pricing.isEmergency,
+        emergencySurchargeRate: pricing.emergencySurchargeRate,
+        emergencySurchargeNet: pricing.emergencySurchargeNet,
+        emergencySurchargeVat: pricing.emergencySurchargeVat,
         subtotalBeforeIyzico: pricing.subtotalBeforeIyzico,
         iyzicoRate: pricing.iyzicoRate,
         iyzicoFeeGross: pricing.iyzicoFeeGross,

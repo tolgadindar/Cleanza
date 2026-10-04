@@ -65,7 +65,7 @@ class CustomerActiveFlowScreen extends ConsumerWidget {
     return userAsync.when(
       loading: () => _wrap(
         context,
-        const Center(
+        Center(
           child: CircularProgressIndicator(color: AppTheme.accentMustard),
         ),
       ),
@@ -74,7 +74,7 @@ class CustomerActiveFlowScreen extends ConsumerWidget {
         Center(
           child: Text(
             SafeUserError.messageFor(e),
-            style: const TextStyle(color: AppTheme.textCream),
+            style: TextStyle(color: AppTheme.textCream),
           ),
         ),
       ),
@@ -116,7 +116,7 @@ class CustomerActiveFlowScreen extends ConsumerWidget {
         if (!hasFlow) {
           return _wrap(
             context,
-            const Center(
+            Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
@@ -133,7 +133,7 @@ class CustomerActiveFlowScreen extends ConsumerWidget {
         return jobAsync.when(
           loading: () => _wrap(
             context,
-            const Center(
+            Center(
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
             ),
           ),
@@ -142,7 +142,7 @@ class CustomerActiveFlowScreen extends ConsumerWidget {
             Center(
               child: Text(
                 SafeUserError.messageFor(e),
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
               ),
             ),
           ),
@@ -150,7 +150,7 @@ class CustomerActiveFlowScreen extends ConsumerWidget {
             if (job == null) {
               return _wrap(
                 context,
-                const Center(
+                Center(
                   child: Text(
                     'Aktif iş bulunamadı.',
                     style: TextStyle(color: AppTheme.textCream),
@@ -202,7 +202,7 @@ class _MultiActiveJobsBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
       children: [
-        const Text(
+        Text(
           'Aktif İşlerim',
           style: TextStyle(
             color: AppTheme.textCream,
@@ -279,7 +279,7 @@ class _ActiveJobBody extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           children: [
-            const Text(
+            Text(
               'Aktif İşim',
               style: TextStyle(
                 color: AppTheme.textCream,
@@ -309,7 +309,7 @@ class _ActiveJobBody extends ConsumerWidget {
       return ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
-          const Text(
+          Text(
             'Aktif İşim',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -366,7 +366,7 @@ class _ActiveJobBody extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           children: [
-            const Text(
+            Text(
               'Aktif İşim',
               style: TextStyle(
                 color: AppTheme.textCream,
@@ -392,8 +392,8 @@ class _ActiveJobBody extends ConsumerWidget {
             ).map(
               (l) => Text(
                 l,
-                style: const TextStyle(
-                  color: Colors.white38,
+                style: TextStyle(
+                  color: AppTheme.textCream.withValues(alpha: 0.38),
                   fontSize: 12,
                   height: 1.35,
                 ),
@@ -522,7 +522,7 @@ class _ActiveJobBody extends ConsumerWidget {
         const SizedBox(height: 2),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             color: AppTheme.textCream,
             fontSize: 14,
             height: 1.35,
@@ -579,7 +579,7 @@ class _ActiveJobBody extends ConsumerWidget {
         children: [
           Text(
             directive.labelTr,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontSize: 20,
               fontWeight: FontWeight.w800,
@@ -591,7 +591,7 @@ class _ActiveJobBody extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: 4),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.circle,
                     size: 8,
                     color: AppTheme.accentMustard,
@@ -603,7 +603,7 @@ class _ActiveJobBody extends ConsumerWidget {
                         c,
                         discoveryReport: job.discoveryReport,
                       ),
-                      style: const TextStyle(color: AppTheme.textCream),
+                      style: TextStyle(color: AppTheme.textCream),
                     ),
                   ),
                 ],
@@ -901,7 +901,7 @@ class _TeamOfferReadyBody extends ConsumerWidget {
     if (packageId.isEmpty) {
       return ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-        children: const [
+        children: [
           Text(
             'Aktif İşim',
             style: TextStyle(
@@ -950,7 +950,7 @@ class _TeamOfferReadyBody extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           children: [
-            const Text(
+            Text(
               'Aktif İşim',
               style: TextStyle(
                 color: AppTheme.textCream,
@@ -971,7 +971,7 @@ class _TeamOfferReadyBody extends ConsumerWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.w800,
                       fontSize: 18,
@@ -1120,7 +1120,7 @@ class _TerminalActiveJobEmptyStateState
                   ? 'Bu iş talebi iptal edildi.\nAktif iş listenizde görünmez.'
                   : 'Bu iş talebi tamamlandı.\nAktif iş listenizde görünmez.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontSize: 16,
                 height: 1.45,
@@ -1183,7 +1183,7 @@ class _CancelledSummaryCard extends StatelessWidget {
                   cancelled
                       ? 'Bu iş talebi iptal edildi.'
                       : 'Bu iş talebi sonuçlandı.',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w700,
                     fontSize: 16,

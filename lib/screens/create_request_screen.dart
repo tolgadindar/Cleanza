@@ -399,7 +399,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                                   ),
                                 ),
                               ),
-                              focusedBorder: const OutlineInputBorder(
+                              focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.all(
                                   Radius.circular(12),
                                 ),
@@ -436,7 +436,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                                   ),
                                 ),
                               ),
-                              focusedBorder: const OutlineInputBorder(
+                              focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.all(
                                   Radius.circular(12),
                                 ),
@@ -548,7 +548,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                                 actions: [
                                   TextButton(
                                     onPressed: () => Navigator.pop(context),
-                                    child: const Text(
+                                    child: Text(
                                       "Tamam",
                                       style: TextStyle(
                                         color: AppTheme.textCream,
@@ -1124,7 +1124,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.location_on_outlined,
                             color: AppTheme.accentMustard,
                             size: 28,
@@ -1136,7 +1136,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                               children: [
                                 Text(
                                   "Evim (Varsayılan)",
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     color: AppTheme.textCream,
                                   ),
@@ -1154,7 +1154,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                           ),
                           TextButton(
                             onPressed: () {},
-                            child: const Text(
+                            child: Text(
                               "Değiştir",
                               style: TextStyle(color: AppTheme.accentMustard),
                             ),
@@ -1375,18 +1375,18 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
               builder: (context, setDialogState) {
                 return AlertDialog(
                   backgroundColor: AppTheme.backgroundOlive,
-                  title: const Text(
+                  title: Text(
                     "Resimler Yükleniyor",
                     style: TextStyle(color: AppTheme.textCream),
                   ),
                   content: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const LinearProgressIndicator(
+                      LinearProgressIndicator(
                         color: AppTheme.accentMustard,
                       ),
                       SizedBox(height: 16.h),
-                      const Text(
+                      Text(
                         "Lütfen bekleyin...",
                         style: TextStyle(color: AppTheme.textCream),
                       ),
@@ -1521,22 +1521,22 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
           child: Wrap(
             children: [
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.camera_alt,
                   color: AppTheme.accentMustard,
                 ),
-                title: const Text(
+                title: Text(
                   'Kamera',
                   style: TextStyle(color: AppTheme.textCream),
                 ),
                 onTap: () => Navigator.pop(context, ImageSource.camera),
               ),
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.photo_library,
                   color: AppTheme.accentMustard,
                 ),
-                title: const Text(
+                title: Text(
                   'Galeriden Seç',
                   style: TextStyle(color: AppTheme.textCream),
                 ),

@@ -195,16 +195,34 @@ export async function createStaffAccountHandler(request: CallableRequest<Json>) 
   const testRunId = isTestData ? String(request.data?.testRunId ?? actor.testRunId ?? '').trim() : '';
   if (isTestData && !testRunId) throw new HttpsError('invalid-argument', 'Sandbox testRunId zorunludur.');
 
+  // Firebase Auth'un varsayılan şifre sıfırlama e-postaları (paylaşımlı
+  // firebaseapp.com gönderici, SPF/DKIM yok) Gmail tarafından sık sık
+  // teslim edilmiyor — yeni personel hesabını şifresiz bırakıp e-postaya
+  // güvenmek yerine, hesapla birlikte bir şifre üretiyoruz (bkz.
+  // generateStaffPasswordResetLinkHandler, aynı sorunun ikinci bir çözümü —
+  // ama bu, e-postaya hiç bağımlı değil). Admin kendi şifresini belirtirse
+  // (adminPassword) onu kullanırız; belirtmezse rastgele bir tane üretip
+  // tek seferlik döndürürüz.
+  const adminPassword = String(request.data?.password ?? '').trim();
+  if (adminPassword && adminPassword.length < 8) {
+    throw new HttpsError('invalid-argument', 'Şifre en az 8 karakter olmalıdır.');
+  }
+  const passwordWasAdminSupplied = adminPassword.length > 0;
   let userRecord: admin.auth.UserRecord;
+  let temporaryPassword: string | null = passwordWasAdminSupplied
+    ? null
+    : randomUUID().replace(/-/g, '').slice(0, 16);
   try {
     userRecord = await auth().createUser({
       email: corporateEmail,
       displayName: `${firstName} ${lastName}`.trim(),
+      password: passwordWasAdminSupplied ? adminPassword : temporaryPassword!,
       disabled: false,
     });
   } catch (error: any) {
     if (error?.code === 'auth/email-already-exists') {
       userRecord = await auth().getUserByEmail(corporateEmail);
+      temporaryPassword = null;
     } else {
       throw new HttpsError('failed-precondition', 'Personel hesabı oluşturulamadı.');
     }
@@ -255,7 +273,7 @@ export async function createStaffAccountHandler(request: CallableRequest<Json>) 
     isTestData,
     testRunId: isTestData ? testRunId : null,
   });
-  return { ok: true, staffId: userRecord.uid, staff: after, correlationId };
+  return { ok: true, staffId: userRecord.uid, staff: after, correlationId, temporaryPassword };
 }
 
 export async function updateStaffProfileHandler(request: CallableRequest<Json>) {
@@ -470,6 +488,70 @@ export async function revokeStaffSessionsHandler(request: CallableRequest<Json>)
   return { ok: true, staff: after, correlationId };
 }
 
+export async function generateStaffPasswordResetLinkHandler(request: CallableRequest<Json>) {
+  const actor = await loadStaffContext(request);
+  assertStaffManagementPermission(actor, 'staff.create');
+  const staffId = String(request.data?.staffId ?? '').trim();
+  const reason = requireReason(request.data ?? {});
+  if (!staffId) throw new HttpsError('invalid-argument', 'Personel kimliği zorunludur.');
+  const target = await getStaffOrThrow(staffId);
+  assertSandboxIsolation(actor, target.data);
+  const email = String(target.data.corporateEmail ?? target.data.email ?? '').trim();
+  if (!email) throw new HttpsError('failed-precondition', 'Personel e-postası bulunamadı.');
+  const link = await auth().generatePasswordResetLink(email);
+  const correlationId = randomUUID();
+  const isTestData = target.data.isTestData === true;
+  await writeStaffAudit({
+    actorUid: actor.uid,
+    action: 'staff.password_reset_link_generated',
+    targetId: staffId,
+    before: null,
+    after: null,
+    reason,
+    correlationId,
+    environment: isTestData ? 'sandbox' : 'live',
+    isTestData,
+    testRunId: isTestData ? String(target.data.testRunId ?? '') : null,
+  });
+  return { ok: true, link, correlationId };
+}
+
+// Mevcut (daha önce şifresiz oluşturulmuş veya şifresi kaybolmuş) bir
+// personel hesabına, e-posta/link'e hiç bağımlı kalmadan doğrudan bir şifre
+// atar — createStaffAccountHandler'daki geçici şifre mekanizmasının sonradan
+// da uygulanabilir hâli. Admin kendi şifresini verirse onu kullanır,
+// vermezse rastgele bir tane üretip döndürür.
+export async function setStaffPasswordHandler(request: CallableRequest<Json>) {
+  const actor = await loadStaffContext(request);
+  assertStaffManagementPermission(actor, 'staff.create');
+  const staffId = String(request.data?.staffId ?? '').trim();
+  const reason = requireReason(request.data ?? {});
+  if (!staffId) throw new HttpsError('invalid-argument', 'Personel kimliği zorunludur.');
+  const target = await getStaffOrThrow(staffId);
+  assertSandboxIsolation(actor, target.data);
+  const adminPassword = String(request.data?.password ?? '').trim();
+  if (adminPassword && adminPassword.length < 8) {
+    throw new HttpsError('invalid-argument', 'Şifre en az 8 karakter olmalıdır.');
+  }
+  const password = adminPassword || randomUUID().replace(/-/g, '').slice(0, 16);
+  await auth().updateUser(staffId, { password });
+  const correlationId = randomUUID();
+  const isTestData = target.data.isTestData === true;
+  await writeStaffAudit({
+    actorUid: actor.uid,
+    action: 'staff.password_set',
+    targetId: staffId,
+    before: null,
+    after: null,
+    reason,
+    correlationId,
+    environment: isTestData ? 'sandbox' : 'live',
+    isTestData,
+    testRunId: isTestData ? String(target.data.testRunId ?? '') : null,
+  });
+  return { ok: true, password, correlationId };
+}
+
 export const ensureProtectedSuperAdmin = onCall({ enforceAppCheck: true }, ensureProtectedSuperAdminHandler);
 export const getAdminStaffList = onCall({ enforceAppCheck: true }, getAdminStaffListHandler);
 export const getAdminStaffDetail = onCall({ enforceAppCheck: true }, getAdminStaffDetailHandler);
@@ -480,3 +562,5 @@ export const suspendStaffAccount = onCall({ enforceAppCheck: true }, suspendStaf
 export const reactivateStaffAccount = onCall({ enforceAppCheck: true }, reactivateStaffAccountHandler);
 export const terminateStaffAccount = onCall({ enforceAppCheck: true }, terminateStaffAccountHandler);
 export const revokeStaffSessions = onCall({ enforceAppCheck: true }, revokeStaffSessionsHandler);
+export const generateStaffPasswordResetLink = onCall({ enforceAppCheck: true }, generateStaffPasswordResetLinkHandler);
+export const setStaffPassword = onCall({ enforceAppCheck: true }, setStaffPasswordHandler);

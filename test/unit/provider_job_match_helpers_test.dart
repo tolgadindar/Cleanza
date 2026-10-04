@@ -110,5 +110,35 @@ void main() {
       );
       expect(ProviderJobMatchHelpers.doesProviderCoverJob(provider, job), isTrue);
     });
+
+    test(
+      'covers a job in a different district of the same city (city-wide coverage)',
+      () {
+        final provider = _provider(
+          serviceCity: 'İzmir',
+          serviceDistricts: const ['Bornova'],
+        );
+        final job = _job(
+          city: 'İzmir',
+          district: 'Konak',
+          neighborhood: 'Kahramanlar',
+          location: 'Kahramanlar, Konak, İzmir',
+        );
+        expect(ProviderJobMatchHelpers.doesProviderCoverJob(provider, job), isTrue);
+      },
+    );
+
+    test('does not cover a job in a different city', () {
+      final provider = _provider(
+        serviceCity: 'İzmir',
+        serviceDistricts: const ['Konak'],
+      );
+      final job = _job(
+        city: 'Ankara',
+        district: 'Çankaya',
+        location: 'Çankaya, Ankara',
+      );
+      expect(ProviderJobMatchHelpers.doesProviderCoverJob(provider, job), isFalse);
+    });
   });
 }

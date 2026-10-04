@@ -64,6 +64,19 @@ void main() {
       expect(backend.canRetry, isTrue);
     });
 
+    test('App Check rejection is distinct from a generic backend failure', () {
+      final diag = CrmQueryDiagnostics.fromError(
+        FirebaseFunctionsException(
+          code: 'unauthenticated',
+          message: 'Callable request verification failed: AppCheck token was rejected.',
+        ),
+        queryName: 'Ustalar',
+      );
+      expect(diag.category, 'app_check_rejected');
+      expect(diag.canRetry, isTrue);
+      expect(diag.message, isNot(contains('Sunucu yanıtı alınamadı')));
+    });
+
     test('missing index is explicit', () {
       final diag = CrmQueryDiagnostics.fromError(
         FirebaseFunctionsException(

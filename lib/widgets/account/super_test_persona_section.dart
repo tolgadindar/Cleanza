@@ -74,7 +74,7 @@ class SuperTestPersonaSection extends ConsumerWidget {
                   children: [
                     Text(
                       'Aktif Rol: ${persona.labelTr}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.accentMustard,
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
@@ -92,7 +92,7 @@ class SuperTestPersonaSection extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Test Rolü',
                 style: TextStyle(
                   color: AppTheme.textCream,
@@ -175,7 +175,7 @@ class SuperTestPersonaSection extends ConsumerWidget {
                   persona == SuperTestPersona.providerBadged ||
                   persona == SuperTestPersona.providerEmergency) ...[
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'Test Edilecek Usta Kategorisi',
                   style: TextStyle(
                     color: AppTheme.textCream,
@@ -187,7 +187,7 @@ class SuperTestPersonaSection extends ConsumerWidget {
                 DropdownButtonFormField<String?>(
                   value: categoryFilter,
                   dropdownColor: AppTheme.surfaceOlive,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontSize: 13,
                   ),

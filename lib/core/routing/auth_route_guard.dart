@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/controller/auth_provider.dart';
+import '../analytics/attribution_capture_service.dart';
 import '../auth/login_preferences.dart';
 import '../../screens/login_screen.dart';
 import '../../screens/onboarding_screen.dart';
@@ -14,6 +17,11 @@ import 'app_routes.dart';
 import 'pending_return_route.dart';
 import '../../screens/auth_wrapper.dart';
 import '../../screens/crm/crm_access_denied_panel.dart';
+import '../../screens/guest_job_start_screen.dart';
+import '../../screens/home_screen.dart';
+import '../../screens/provider_quick_lead_screen.dart';
+import '../../services/analytics_service.dart';
+import 'app_host_context.dart';
 
 /// Central auth guard for web deep links and app startup.
 class AuthRouteGuard {
@@ -44,6 +52,10 @@ class AuthGateScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final normalized = AppRoutes.normalizePath(requestedRoute);
     final authAsync = ref.watch(currentUserProvider);
+    unawaited(AttributionCaptureService.captureFromCurrentUrl());
+    if (AppHostContext.isProviderOnlyHost) {
+      unawaited(AnalyticsService.instance.logProviderLandingViewOnce());
+    }
 
     if (authAsync.isLoading) {
       AuthRouteGuard.log(requestedRoute: normalized, decision: 'loading-auth');
@@ -111,13 +123,54 @@ class AuthGateScreen extends ConsumerWidget {
     return AuthenticatedRouteResolver(requestedRoute: normalized);
   }
 
+  /// The single "which logged-out account-entry screen" decision, shared by
+  /// every fallback path (_buildPublicEntry's login route AND
+  /// PublicAuthEntryScreen's protected/CRM/auth-error fallbacks) — added
+  /// 2026-09-29 after PublicAuthEntryScreen was found bypassing the host
+  /// split entirely (a provider hitting a protected deep link on
+  /// cleanza-app-35ca2.web.app while logged out saw the full Müşteri/Usta/
+  /// Kurumsal picker instead of a provider-only screen). Never re-derive
+  /// this decision inline elsewhere — call this.
+  static Widget resolveAccountEntryScreen() {
+    if (AppHostContext.isProviderOnlyHost) {
+      return const LoginScreen(userType: 'provider');
+    }
+    return LoginEntryScreen(
+      showProviderCard: !AppHostContext.isCustomerOnlyHost,
+    );
+  }
+
   Widget _buildPublicEntry(String normalized) {
     if (AppRoutes.isLegalRoute(normalized)) {
       return LegalReleaseRouteWidget(route: normalized);
     }
+
+    // cleanza-app-35ca2.web.app artık yalnızca usta girişi/kaydı için —
+    // müşteri vitrini veya rol seçimi hiç gösterilmez (domain ayrımı,
+    // 2026-09-28). Android ve diğer web host'ları (localhost dahil)
+    // etkilenmez — bkz. AppHostContext.
+    //
+    // Usta reklamı buraya düşer — tam kayıt/mülakat akışı yerine en basit
+    // ad+telefon başvuru formu önde (ProviderQuickLeadScreen, 2026-10-01):
+    // personel CRM'den WhatsApp ile arayıp belgeleri manuel topluyor. Dönen
+    // ustalar "Zaten hesabım var" linkiyle hâlâ LoginScreen'e ulaşabiliyor.
+    if (AppHostContext.isProviderOnlyHost) {
+      return const ProviderQuickLeadScreen();
+    }
+
+    // The public customer domains are the product entry point, not a
+    // marketing/onboarding surface. A first-time visitor must reach the same
+    // guest-capable HomeScreen immediately; authentication is requested only
+    // when the job flow reaches its protected step.
+    if (AppHostContext.isCustomerOnlyHost && normalized == '/') {
+      return const HomeScreen();
+    }
+
     switch (normalized) {
       case AppRoutes.loginRoute:
-        return const LoginEntryScreen();
+        // cleanza.com.tr sadece müşteri kullanımı için: usta kartı
+        // gizlenir, müşteri + kurumsal müşteri girişleri kalır.
+        return AuthGateScreen.resolveAccountEntryScreen();
       case AppRoutes.roleSelectionRoute:
         // Explicit legacy route only — not the default logged-out entry.
         return const RoleSelectionScreen();
@@ -126,10 +179,16 @@ class AuthGateScreen extends ConsumerWidget {
       case '/':
       default:
         // İlk ziyarette karşılama sihirbazını göster; bu cihazda daha önce
-        // tamamlanmışsa (bkz. main.dart'taki senkron önbellek okuması)
-        // doğrudan rol seçimine geç.
+        // tamamlanmışsa GERÇEK müşteri ana ekranına (HomeScreen — aynen
+        // authenticated müşterinin gördüğü ekran, ayrı bir "vitrin" DEĞİL)
+        // geç. currentUserModelProvider misafirken temiz AsyncData(null)
+        // döndürüyor (bkz. auth_provider.dart) — HomeScreen'in kendi null
+        // fallback'leri (başlık/konum) zaten bunu güvenle karşılıyor.
+        // Kategori kartına dokunmak zaten job_intake_wizard_screen.dart'ın
+        // kendi kendini onaran OTP/Google auth-gate'ine düşüyor — auth
+        // duvarı burada değil, "İşi Yayınla" anında (2026-09-28).
         return LoginPreferences.onboardingCompletedSync
-            ? const LoginEntryScreen()
+            ? const HomeScreen()
             : const OnboardingScreen();
     }
   }
@@ -137,7 +196,11 @@ class AuthGateScreen extends ConsumerWidget {
 
 /// Logged-out entry — müşteri, usta/keşif veya kurumsal giriş seçimi.
 class LoginEntryScreen extends StatelessWidget {
-  const LoginEntryScreen({super.key});
+  const LoginEntryScreen({super.key, this.showProviderCard = true});
+
+  /// false on cleanza.com.tr (customer-only domain, 2026-09-28) — usta
+  /// kartı gizlenir, müşteri + kurumsal kartları kalır.
+  final bool showProviderCard;
 
   @override
   Widget build(BuildContext context) {
@@ -147,12 +210,12 @@ class LoginEntryScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: CleanzaColors.background,
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 24),
+              const SizedBox(height: 8),
               Center(
                 child: Image.asset(
                   AppConstants.logoPath,
@@ -181,39 +244,128 @@ class LoginEntryScreen extends StatelessWidget {
                   fontSize: 14,
                 ),
               ),
-              const SizedBox(height: 32),
-              Expanded(
-                child: ListView(
-                  children: [
-                    _entryCard(
-                      context,
-                      title: 'Müşteri',
-                      subtitle:
-                          'Hizmet talebi oluşturun ve işlerinizi takip edin.',
-                      icon: Icons.person_outline,
-                      userType: 'customer',
+              const SizedBox(height: 24),
+              Material(
+                color: AppTheme.accentMustard,
+                borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                child: InkWell(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const GuestJobStartScreen(),
                     ),
-                    const SizedBox(height: 16),
-                    _entryCard(
-                      context,
-                      title: 'Usta / Keşif Operatörü',
-                      subtitle:
-                          'İşleri görüntüleyin, teklif verin veya saha görevlerinizi yönetin.',
-                      icon: Icons.handyman_outlined,
-                      userType: 'provider',
+                  ),
+                  borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppTheme.backgroundOlive.withValues(
+                              alpha: 0.15,
+                            ),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.bolt_rounded,
+                            color: AppTheme.backgroundOlive,
+                            size: 26,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Hemen Talep Oluştur',
+                                style: TextStyle(
+                                  color: AppTheme.backgroundOlive,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 16,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Kayıt olmadan — sadece telefon numaranızla',
+                                style: TextStyle(
+                                  color: AppTheme.backgroundOlive.withValues(
+                                    alpha: 0.85,
+                                  ),
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          Icons.arrow_forward_ios,
+                          color: AppTheme.backgroundOlive,
+                          size: 16,
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 16),
-                    _entryCard(
-                      context,
-                      title: 'Kurumsal Müşteri',
-                      subtitle:
-                          'Kurumsal talep, onay ve organizasyon çalışma alanı.',
-                      icon: Icons.apartment_outlined,
-                      userType: 'corporate',
-                    ),
-                  ],
+                  ),
                 ),
               ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: Divider(
+                      color: CleanzaColors.textPrimary.withValues(alpha: 0.15),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(
+                      'veya çalışma alanı seçin',
+                      style: TextStyle(
+                        color: CleanzaColors.textPrimary.withValues(
+                          alpha: 0.55,
+                        ),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Divider(
+                      color: CleanzaColors.textPrimary.withValues(alpha: 0.15),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _entryCard(
+                context,
+                title: 'Müşteri',
+                subtitle: 'Hizmet talebi oluşturun ve işlerinizi takip edin.',
+                icon: Icons.person_outline,
+                userType: 'customer',
+              ),
+              if (showProviderCard) ...[
+                const SizedBox(height: 16),
+                _entryCard(
+                  context,
+                  title: 'Usta / Keşif Operatörü',
+                  subtitle:
+                      'İşleri görüntüleyin, teklif verin veya saha görevlerinizi yönetin.',
+                  icon: Icons.handyman_outlined,
+                  userType: 'provider',
+                ),
+              ],
+              const SizedBox(height: 16),
+              _entryCard(
+                context,
+                title: 'Kurumsal Müşteri',
+                subtitle: 'Kurumsal talep, onay ve organizasyon çalışma alanı.',
+                icon: Icons.apartment_outlined,
+                userType: 'corporate',
+              ),
+              const SizedBox(height: 16),
             ],
           ),
         ),
@@ -227,6 +379,7 @@ class LoginEntryScreen extends StatelessWidget {
     required String subtitle,
     required IconData icon,
     required String userType,
+    bool preferDiscoveryOperator = false,
   }) {
     return Material(
       color: CleanzaColors.surface,
@@ -234,7 +387,12 @@ class LoginEntryScreen extends StatelessWidget {
       child: InkWell(
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => LoginScreen(userType: userType)),
+          MaterialPageRoute(
+            builder: (_) => LoginScreen(
+              userType: userType,
+              preferDiscoveryOperator: preferDiscoveryOperator,
+            ),
+          ),
         ),
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         child: Padding(
@@ -297,7 +455,7 @@ class PublicAuthEntryScreen extends StatelessWidget {
       requestedRoute: requestedRoute,
       decision: 'render-public-entry reason=$reason',
     );
-    return const LoginEntryScreen();
+    return AuthGateScreen.resolveAccountEntryScreen();
   }
 }
 

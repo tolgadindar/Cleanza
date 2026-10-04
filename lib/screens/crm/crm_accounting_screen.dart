@@ -78,7 +78,7 @@ class _CrmAccountingScreenState extends ConsumerState<CrmAccountingScreen>
         ),
         Expanded(
           child: jobsAsync.when(
-            loading: () => const Center(
+            loading: () => Center(
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
             ),
             error: (e, _) => Center(
@@ -89,7 +89,7 @@ class _CrmAccountingScreenState extends ConsumerState<CrmAccountingScreen>
               ),
             ),
             data: (jobs) => offersAsync.when(
-              loading: () => const Center(
+              loading: () => Center(
                 child: CircularProgressIndicator(color: AppTheme.accentMustard),
               ),
               error: (e, _) => Center(
@@ -164,7 +164,7 @@ class _CrmAccountingScreenState extends ConsumerState<CrmAccountingScreen>
         const SizedBox(height: 16),
         Text(
           'Tamamlanan iş: ${report.completedCount} • İptal/sorun riski: ${report.cancelRiskCount}',
-          style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+          style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
         ),
       ],
     );
@@ -203,11 +203,11 @@ class _CrmAccountingScreenState extends ConsumerState<CrmAccountingScreen>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(title, style: const TextStyle(color: AppTheme.textCream, fontSize: 16)),
+          Text(title, style: TextStyle(color: AppTheme.textCream, fontSize: 16)),
           const SizedBox(height: 8),
           Text(
             formatMoneyTry(amount),
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.accentMustard,
               fontSize: 28,
               fontWeight: FontWeight.w800,
@@ -232,7 +232,7 @@ class _CrmAccountingScreenState extends ConsumerState<CrmAccountingScreen>
     return ListView.separated(
       padding: const EdgeInsets.all(12),
       itemCount: rows.length,
-      separatorBuilder: (_, __) => const Divider(height: 1, color: AppTheme.secondaryGrey),
+      separatorBuilder: (_, __) => Divider(height: 1, color: AppTheme.secondaryGrey),
       itemBuilder: (context, i) {
         final row = rows[i];
         final job = row.job;
@@ -245,11 +245,11 @@ class _CrmAccountingScreenState extends ConsumerState<CrmAccountingScreen>
           ),
           title: Text(
             '${shortJobId(job.id)} • ${job.category}',
-            style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+            style: TextStyle(color: AppTheme.textCream, fontSize: 13),
           ),
           subtitle: Text(
             '${formatDateTime(row.completedAt)} • ${row.customerName} / ${row.providerName}',
-            style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+            style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
           ),
           trailing: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -257,7 +257,7 @@ class _CrmAccountingScreenState extends ConsumerState<CrmAccountingScreen>
             children: [
               Text(
                 formatMoneyTry(snap.customerTotal),
-                style: const TextStyle(color: AppTheme.accentMustard, fontSize: 12),
+                style: TextStyle(color: AppTheme.accentMustard, fontSize: 12),
               ),
               if (row.isTest || includeTest)
                 const CrmStatusChip(label: 'Test Ödemesi', color: Colors.orange),
@@ -272,7 +272,7 @@ class _CrmAccountingScreenState extends ConsumerState<CrmAccountingScreen>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text(
+        Text(
           'Filtrelere uygun CSV dışa aktarımı panoya kopyalanır.',
           style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
         ),

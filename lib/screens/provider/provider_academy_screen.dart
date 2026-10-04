@@ -5,6 +5,7 @@ import '../../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/dashboard_access.dart';
+import '../../core/errors/safe_user_error.dart';
 import '../../services/academy_service.dart';
 
 class ProviderAcademyScreen extends ConsumerStatefulWidget {
@@ -71,9 +72,12 @@ class _ProviderAcademyScreenState extends ConsumerState<ProviderAcademyScreen> {
         _status = status;
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       setState(() {
-        _error = 'Akademi durumu yüklenemedi.';
+        _error = SafeUserError.messageFor(
+          e,
+          fallback: SafeUserError.generalActionFailure,
+        );
         _loading = false;
       });
     }
@@ -121,9 +125,12 @@ class _ProviderAcademyScreenState extends ConsumerState<ProviderAcademyScreen> {
         _answers.clear();
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       setState(() {
-        _error = 'Kurs başlatılamadı. Lütfen tekrar deneyin.';
+        _error = SafeUserError.messageFor(
+          e,
+          fallback: SafeUserError.generalActionFailure,
+        );
         _loading = false;
       });
     }

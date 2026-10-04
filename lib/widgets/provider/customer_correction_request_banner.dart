@@ -44,7 +44,7 @@ class CustomerCorrectionRequestBanner extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Müşteri düzeltme istedi',
                   style: TextStyle(
                     color: AppTheme.textCream,
@@ -63,7 +63,7 @@ class CustomerCorrectionRequestBanner extends StatelessWidget {
                 ],
                 const SizedBox(height: 10),
                 if (alreadyResubmitted)
-                  const Text(
+                  Text(
                     'Düzeltmeniz gönderildi, müşteri incelemesini bekliyor.',
                     style: TextStyle(color: AppTheme.accentMustard),
                   )

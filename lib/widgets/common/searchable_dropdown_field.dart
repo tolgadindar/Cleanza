@@ -66,7 +66,7 @@ class _SearchableDropdownFieldState extends State<SearchableDropdownField> {
                 children: [
                   Text(
                     widget.label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.w700,
                       fontSize: 16,
@@ -75,7 +75,7 @@ class _SearchableDropdownFieldState extends State<SearchableDropdownField> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _searchController,
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                     decoration: InputDecoration(
                       hintText: 'Ara...',
                       hintStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.6)),
@@ -96,7 +96,7 @@ class _SearchableDropdownFieldState extends State<SearchableDropdownField> {
                       itemBuilder: (context, index) {
                         final item = filtered[index];
                         return ListTile(
-                          title: Text(item, style: const TextStyle(color: AppTheme.textCream)),
+                          title: Text(item, style: TextStyle(color: AppTheme.textCream)),
                           onTap: () => Navigator.pop(context, item),
                         );
                       },
@@ -127,7 +127,7 @@ class _SearchableDropdownFieldState extends State<SearchableDropdownField> {
           filled: true,
           fillColor: AppTheme.surfaceOlive,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-          suffixIcon: const Icon(Icons.arrow_drop_down, color: AppTheme.textCream),
+          suffixIcon: Icon(Icons.arrow_drop_down, color: AppTheme.textCream),
         ),
         child: Text(
           widget.value ?? widget.hint,

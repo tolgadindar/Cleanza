@@ -1,5 +1,7 @@
 import 'package:cloud_functions/cloud_functions.dart';
 
+import '../core/errors/safe_user_error.dart';
+
 class AccountDeletionResult {
   const AccountDeletionResult({required this.processingDays});
 
@@ -29,7 +31,9 @@ class AccountDeletionService {
         return error.message ??
             'Güvenliğiniz için yeniden giriş yapıp tekrar deneyin.';
       }
-      if (error.code == 'unauthenticated') return 'Lütfen yeniden giriş yapın.';
+      if (error.code == 'unauthenticated') {
+        return SafeUserError.unauthenticatedMessage();
+      }
     }
     return 'Hesap silme talebi şu anda alınamadı. Lütfen tekrar deneyin.';
   }

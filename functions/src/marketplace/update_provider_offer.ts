@@ -74,7 +74,9 @@ export async function updateProviderOfferHandler(request: CallableRequest) {
     }
 
     const oldAmount = Number(offer.price ?? 0);
-    const pricing = calculateCleanzaPricing(newPrice);
+    const pricing = calculateCleanzaPricing(newPrice, undefined, {
+      isEmergency: job.isEmergency === true,
+    });
     // Public offer doc is readable by any signed-in user (firestore.rules
     // `offers/{offerId}: allow read: if isSignedIn()`) — only customer-safe
     // fields belong here. Internal revenue fields (cleanzaGrossRevenue,

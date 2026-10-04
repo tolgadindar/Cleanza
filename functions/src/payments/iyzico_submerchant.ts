@@ -90,7 +90,16 @@ export function buildVerifiedSubMerchantRequest(providerId: string, user: Record
 
 export async function ensureIyzicoSubMerchantHandler(request: CallableRequest<Record<string, never>>) {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
-  const uid = request.auth.uid;
+  return ensureIyzicoSubMerchantForUid(request.auth.uid);
+}
+
+/**
+ * Creates/refreshes the usta's iyzico sub-merchant from their approved finance
+ * profile. Callable by the usta themselves (button) and, so nobody has to tap
+ * anything, by staff approval (reviewProviderFinanceProfile) and by checkout
+ * when an approved usta has no key yet.
+ */
+export async function ensureIyzicoSubMerchantForUid(uid: string) {
   const privateRef = admin.firestore().collection('providerFinancePrivate').doc(uid);
   const [userSnap, existing] = await Promise.all([admin.firestore().collection('users').doc(uid).get(), privateRef.get()]);
   if (!userSnap.exists) throw new HttpsError('not-found', 'Usta hesabı bulunamadı.');

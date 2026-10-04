@@ -29,6 +29,7 @@ import '../core/error/error_handler.dart';
 import '../core/workspace/canonical_workspace.dart';
 import '../models/user_model.dart';
 import '../utils/feedback_utils.dart';
+import 'provider_quick_signup_screen.dart';
 import 'register_screen.dart';
 import '../features/auth/controller/auth_provider.dart';
 
@@ -36,11 +37,13 @@ class LoginScreen extends ConsumerStatefulWidget {
   /// Login entry workspace: customer | provider | corporate
   final String userType;
   final bool staffEntry;
+  final bool preferDiscoveryOperator;
 
   const LoginScreen({
     super.key,
     required this.userType,
     this.staffEntry = false,
+    this.preferDiscoveryOperator = false,
   });
 
   @override
@@ -130,20 +133,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
     if (!mounted) return;
 
-    if (requirePublicLegal) {
-      final staffAuthority = await StaffAuthorityService.resolveCurrent(
-        authUser: authUser,
-      );
-      if (staffAuthority?.canAccessCrm == true) {
-        if (!mounted) return;
-        await PostAuthNavigation.navigateAfterAuth(
-          context,
-          ref,
-          userModel,
-          intendedWorkspace: _workspace,
-        );
-        return;
-      }
+    // Active staff accounts always land in the CRM, regardless of which
+    // workspace tab (Müşteri/Usta/Kurumsal) they signed in from or which
+    // sign-in method they used. This used to only run for the Google
+    // sign-in path (requirePublicLegal:true) — a plain email/password
+    // staff sign-in fell through to the generic workspace path below,
+    // which sent staff-without-a-users-doc accounts to /customer-home.
+    //
+    // Deliberately navigating directly here (matching
+    // StaffRouteGuard.redirectIfActiveStaff) rather than delegating to
+    // PostAuthNavigation.navigateAfterAuth: that function's own
+    // _navigateAfterAuthBody re-resolves routing with a hardcoded
+    // "_customerStaffSkipped" staffResolution whenever there's no pending
+    // CRM return route (a deliberate perf shortcut for the common
+    // customer/provider case), which silently discards the canAccessCrm
+    // result computed here and re-sends staff back to /customer-home.
+    final staffAuthority = await StaffAuthorityService.resolveCurrent(
+      authUser: authUser,
+    );
+    if (staffAuthority?.canAccessCrm == true) {
+      if (!mounted) return;
+      AppRoutes.replaceBrowserRoute(AppRoutes.crmDashboardRoute);
+      Navigator.of(
+        context,
+      ).pushNamedAndRemoveUntil(AppRoutes.crmDashboardRoute, (_) => false);
+      return;
     }
 
     ref.read(selectedAppModeProvider.notifier).state = _workspace.asAppUserMode;
@@ -341,7 +355,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     onChanged: _isLoading || !_prefsLoaded
                         ? null
                         : (v) => setState(() => _rememberMe = v ?? false),
-                    title: const Text(
+                    title: Text(
                       'Beni Hatırla',
                       style: TextStyle(color: AppTheme.textCream, fontSize: 14),
                     ),
@@ -375,7 +389,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       elevation: 4,
                     ),
                     child: _isLoading
-                        ? const SizedBox(
+                        ? SizedBox(
                             height: 20,
                             width: 20,
                             child: CircularProgressIndicator(
@@ -419,9 +433,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 24),
 
                   // --- Sosyal Giriş ---
-                  buildGoogleSignInButton(
-                    enabled: !_isLoading,
-                  ),
+                  buildGoogleSignInButton(enabled: !_isLoading),
                   if (!kIsWeb && (Platform.isIOS || Platform.isMacOS)) ...[
                     const SizedBox(height: 16),
                     SizedBox(
@@ -460,18 +472,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       children: [
                         Text(
                           "Hesabınız yok mu?",
-                          style: const TextStyle(color: AppTheme.textCream),
+                          style: TextStyle(color: AppTheme.textCream),
                         ),
                         TextButton(
                           onPressed: () {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => const RegisterScreen(),
+                                // New ustas get the short phone-only sign-up (no
+                                // e-mail/password); discovery operators and all
+                                // other workspaces keep the full wizard.
+                                builder: (context) =>
+                                    widget.userType == 'provider' &&
+                                        !widget.preferDiscoveryOperator
+                                    ? const ProviderQuickSignupScreen()
+                                    : RegisterScreen(
+                                        preferDiscoveryOperator:
+                                            widget.preferDiscoveryOperator,
+                                      ),
                               ),
                             );
                           },
-                          child: const Text(
+                          child: Text(
                             "Kayıt Ol",
                             style: TextStyle(
                               color: AppTheme.textCream,
@@ -487,7 +509,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   TextButton(
                     onPressed: () =>
                         Navigator.of(context).pushNamed(AppRoutes.legalRoute),
-                    child: const Text(
+                    child: Text(
                       'Hukuki Metinler',
                       style: TextStyle(color: AppTheme.accentMustard),
                     ),

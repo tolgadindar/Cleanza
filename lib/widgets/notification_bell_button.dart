@@ -47,9 +47,10 @@ class NotificationBellButton extends ConsumerWidget {
           shape: BoxShape.circle,
         ),
         child: Stack(
+          alignment: Alignment.center,
           clipBehavior: Clip.none,
           children: [
-            const Icon(
+            Icon(
               Icons.notifications_none_rounded,
               color: AppTheme.accentMustard,
             ),
@@ -67,7 +68,7 @@ class NotificationBellButton extends ConsumerWidget {
                   child: Text(
                     unreadCount > 99 ? '99+' : '$unreadCount',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.backgroundOlive,
                       fontSize: 9,
                       fontWeight: FontWeight.bold,

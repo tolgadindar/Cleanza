@@ -3,12 +3,18 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../models/payment_transaction.dart';
+import '../errors/safe_user_error.dart';
 import 'payment_messages.dart';
 
 class PaymentServiceException implements Exception {
-  PaymentServiceException(this.message);
+  PaymentServiceException(this.message, {this.code});
 
   final String message;
+
+  /// Machine-readable cause from the backend's HttpsError `details.code`
+  /// (e.g. 'CUSTOMER_KYC_REQUIRED'), when the caller needs to react to a
+  /// specific failure instead of just showing `message`.
+  final String? code;
 
   @override
   String toString() => message;
@@ -68,13 +74,26 @@ class PaymentRepository {
       debugPrint(
         'IYZICO_SANDBOX_CHECKOUT_FAILED code=${e.code} message=${e.message}\n$st',
       );
-      throw PaymentServiceException(_userMessageForCheckoutCreate(e));
+      final detailsCode = _detailsCode(e);
+      throw PaymentServiceException(
+        _userMessageForCheckoutCreate(e, detailsCode),
+        code: detailsCode,
+      );
     } on PaymentServiceException {
       rethrow;
     } catch (e, st) {
       debugPrint('IYZICO_SANDBOX_CHECKOUT_FAILED error=$e\n$st');
       throw PaymentServiceException(PaymentMessages.checkoutStartFailed);
     }
+  }
+
+  String? _detailsCode(FirebaseFunctionsException error) {
+    final details = error.details;
+    if (details is Map) {
+      final code = details['code'];
+      if (code is String && code.isNotEmpty) return code;
+    }
+    return null;
   }
 
   Future<PaymentTransaction> getPaymentStatus(String paymentId) async {
@@ -112,20 +131,36 @@ class PaymentRepository {
     }
   }
 
-  bool _isServiceNotConfigured(FirebaseFunctionsException error) {
-    return error.code == 'failed-precondition';
+  /// The backend already sends a specific, user-facing Turkish sentence for
+  /// every failed-precondition it throws (missing usta finance profile,
+  /// market closed, budget exceeded, and the genuinely-unconfigured-service
+  /// case itself — see assertIyzicoConfigured). Collapsing all of them to
+  /// the generic "service not configured" text here was actively harmful:
+  /// it hid the real, actionable reason from both the customer and staff
+  /// (e.g. "Ustanın vergi ve ödeme profili henüz onaylanmadı." became an
+  /// undiagnosable "payment service not configured" everywhere).
+  String? _backendMessage(FirebaseFunctionsException error) {
+    final message = error.message?.trim();
+    return (message != null && message.isNotEmpty) ? message : null;
   }
 
-  String _userMessageForCheckoutCreate(FirebaseFunctionsException error) {
-    if (_isServiceNotConfigured(error)) {
-      return PaymentMessages.serviceNotConfigured;
+  String _userMessageForCheckoutCreate(
+    FirebaseFunctionsException error,
+    String? detailsCode,
+  ) {
+    if (detailsCode == 'CUSTOMER_KYC_REQUIRED') {
+      return _backendMessage(error) ??
+          'Ödeme için kimlik bilgilerinizi tamamlamanız gerekiyor.';
+    }
+    if (error.code == 'failed-precondition') {
+      return _backendMessage(error) ?? PaymentMessages.serviceNotConfigured;
     }
     switch (error.code) {
       case 'not-found':
       case 'unimplemented':
         return PaymentMessages.serviceNotConfigured;
       case 'unauthenticated':
-        return 'Bu işlem için giriş yapmalısınız.';
+        return SafeUserError.unauthenticatedMessage();
       case 'permission-denied':
       case 'invalid-argument':
       case 'deadline-exceeded':
@@ -140,12 +175,12 @@ class PaymentRepository {
   }
 
   String _userMessageForPaymentStatus(FirebaseFunctionsException error) {
-    if (_isServiceNotConfigured(error)) {
-      return PaymentMessages.serviceNotConfigured;
+    if (error.code == 'failed-precondition') {
+      return _backendMessage(error) ?? PaymentMessages.serviceNotConfigured;
     }
     switch (error.code) {
       case 'unauthenticated':
-        return 'Bu işlem için giriş yapmalısınız.';
+        return SafeUserError.unauthenticatedMessage();
       case 'permission-denied':
       case 'invalid-argument':
       case 'not-found':

@@ -65,7 +65,7 @@ class _CrmQualityControlScreenState extends State<CrmQualityControlScreen> {
       });
     } catch (e) {
       setState(() {
-        _error = 'Kalite kuyruğu yüklenemedi.';
+        _error = 'Kalite kuyruğu yüklenemedi: $e';
         _loading = false;
       });
     }
@@ -81,9 +81,9 @@ class _CrmQualityControlScreenState extends State<CrmQualityControlScreen> {
         _detail = data;
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       setState(() {
-        _error = 'Usta detayı yüklenemedi.';
+        _error = 'Usta detayı yüklenemedi: $e';
         _loading = false;
       });
     }

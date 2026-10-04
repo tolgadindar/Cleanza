@@ -41,11 +41,11 @@ class LegalCenterScreen extends StatelessWidget {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
-            leading: const Icon(
+            leading: Icon(
               Icons.cookie_outlined,
               color: AppTheme.accentMustard,
             ),
-            title: const Text(
+            title: Text(
               'Çerez Ayarları',
               style: TextStyle(
                 color: AppTheme.textCream,
@@ -58,7 +58,7 @@ class LegalCenterScreen extends StatelessWidget {
                 color: AppTheme.textCream.withValues(alpha: 0.65),
               ),
             ),
-            trailing: const Icon(
+            trailing: Icon(
               Icons.chevron_right,
               color: AppTheme.accentMustard,
             ),
@@ -98,7 +98,7 @@ class LegalCenterScreen extends StatelessWidget {
       child: ListTile(
         title: Text(
           doc.title,
-          style: const TextStyle(
+          style: TextStyle(
             color: AppTheme.textCream,
             fontWeight: FontWeight.w600,
           ),
@@ -111,7 +111,7 @@ class LegalCenterScreen extends StatelessWidget {
             height: 1.35,
           ),
         ),
-        trailing: const Icon(
+        trailing: Icon(
           Icons.chevron_right,
           color: AppTheme.accentMustard,
         ),

@@ -230,7 +230,7 @@ class ProviderHomeRoutingDebugPanel extends StatelessWidget {
         border: Border.all(color: AppTheme.accentMustard.withValues(alpha: 0.5)),
       ),
       child: DefaultTextStyle(
-        style: const TextStyle(color: AppTheme.textCream, fontSize: 11, height: 1.35),
+        style: TextStyle(color: AppTheme.textCream, fontSize: 11, height: 1.35),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

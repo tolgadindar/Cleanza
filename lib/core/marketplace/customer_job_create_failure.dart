@@ -162,12 +162,21 @@ class CustomerJobCreateFailure implements Exception {
         return message.trim().isNotEmpty
             ? message.trim()
             : 'Cleanza henüz bu bölgede hizmet vermiyor.';
+      case 'max_open_customer_jobs':
+        // The backend sends resource-exhausted for the open-job cap as well.
+        // Showing the generic "Çok fazla istek" text hid the real reason (and
+        // the fix: finish or cancel an existing request) — production incident
+        // 2026-10-03, an account with 17 open requests could not create more.
+        return message.trim().isNotEmpty
+            ? message.trim()
+            : 'En fazla 10 aktif iş talebiniz olabilir. Mevcut işlerinizden '
+                  'birini tamamlayın veya iptal edin.';
       case 'rate_limit_exceeded':
         return 'Çok fazla istek gönderildi. Lütfen kısa süre sonra tekrar deneyin.';
     }
 
     if (code == 'unauthenticated') {
-      return 'İş talebi oluşturulamadı: Oturum açmanız gerekiyor.';
+      return SafeUserError.unauthenticatedMessage();
     }
     if (code == 'resource-exhausted') {
       return 'Çok fazla istek gönderildi. Lütfen kısa süre sonra tekrar deneyin.';

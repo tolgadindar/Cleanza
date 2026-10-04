@@ -146,7 +146,7 @@ class _CleanzaAssistantLauncherState extends State<CleanzaAssistantLauncher> {
                           child: Container(
                             width: 8,
                             height: 8,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               color: AppTheme.accentMustard,
                               shape: BoxShape.circle,
                             ),
@@ -186,7 +186,7 @@ class _FirstUseLabel extends StatelessWidget {
               color: AppTheme.accentMustard.withValues(alpha: 0.6),
             ),
           ),
-          child: const Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             mainAxisSize: MainAxisSize.min,
             children: [

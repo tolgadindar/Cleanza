@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../core/shell/workspace_destinations.dart';
+import '../core/theme/app_theme.dart';
 
 class PaymentMethodsScreen extends StatelessWidget {
   const PaymentMethodsScreen({super.key});
@@ -26,13 +27,13 @@ class PaymentMethodsScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: Colors.grey.shade200),
               ),
-              child: const Column(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Icon(
                     Icons.credit_card_off_rounded,
                     size: 48,
-                    color: Colors.grey,
+                    color: AppTheme.secondaryGrey,
                   ),
                   SizedBox(height: 12),
                   Text(
@@ -43,7 +44,7 @@ class PaymentMethodsScreen extends StatelessWidget {
                   Text(
                     "Yeni kart ekleyerek ödemelerinizi kaydedebilirsiniz.",
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey, fontSize: 13),
+                    style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 13),
                   ),
                 ],
               ),

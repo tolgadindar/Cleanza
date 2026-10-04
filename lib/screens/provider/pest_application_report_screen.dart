@@ -181,10 +181,10 @@ class _PestApplicationReportScreenState
       child: TextField(
         controller: controller,
         maxLines: maxLines,
-        style: const TextStyle(color: AppTheme.textCream),
+        style: TextStyle(color: AppTheme.textCream),
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: const TextStyle(color: Colors.white54),
+          labelStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.54)),
         ),
       ),
     );

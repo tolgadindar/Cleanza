@@ -70,7 +70,7 @@ class _ReferralInviteScreenState extends State<ReferralInviteScreen> {
                 padding: const EdgeInsets.all(24),
                 child: Text(
                   _error!,
-                  style: const TextStyle(color: AppTheme.textCream),
+                  style: TextStyle(color: AppTheme.textCream),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -78,7 +78,7 @@ class _ReferralInviteScreenState extends State<ReferralInviteScreen> {
           : ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                const Text(
+                Text(
                   'Cleanza\'yı bir arkadaşına önerin',
                   style: TextStyle(
                     color: AppTheme.textCream,
@@ -106,7 +106,7 @@ class _ReferralInviteScreenState extends State<ReferralInviteScreen> {
                   ),
                   child: Column(
                     children: [
-                      const Text(
+                      Text(
                         'Referans Kodunuz',
                         style: TextStyle(
                           color: AppTheme.secondaryGrey,
@@ -116,7 +116,7 @@ class _ReferralInviteScreenState extends State<ReferralInviteScreen> {
                       const SizedBox(height: 8),
                       Text(
                         _code ?? '-',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.accentMustard,
                           fontWeight: FontWeight.w900,
                           fontSize: 28,
@@ -132,7 +132,7 @@ class _ReferralInviteScreenState extends State<ReferralInviteScreen> {
                           label: const Text('Kodu Kopyala'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppTheme.accentMustard,
-                            side: const BorderSide(
+                            side: BorderSide(
                               color: AppTheme.accentMustard,
                             ),
                           ),

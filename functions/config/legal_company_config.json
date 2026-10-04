@@ -16,7 +16,7 @@
   "brandAlt": "Cleanza Company",
   "website": "https://cleanza.com.tr",
   "appUrl": "https://app.cleanza.com.tr",
-  "kepAddress": null,
-  "etbisConfirmed": false,
-  "etbisReference": null
+  "kepAddress": "tdibilisim@hs01.kep.tr",
+  "etbisConfirmed": true,
+  "etbisReference": "2669147301"
 }

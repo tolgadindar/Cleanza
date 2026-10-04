@@ -7,7 +7,7 @@ import PageShell from "@/components/PageShell";
 import { FAQ_ITEMS } from "@/lib/faq";
 import { PILOT_CITY, PILOT_DISCLAIMER } from "@/lib/pilot-locations";
 import { SERVICE_CATEGORIES } from "@/lib/services";
-import { APP_LINKS, SITE_URL } from "@/lib/site";
+import { APP_LINKS, GOOGLE_PLAY_URL, SITE_URL } from "@/lib/site";
 
 const customerSteps = [
   { title: "İhtiyacını seç", desc: "Hizmet kategorisi ve kapsamını belirle." },
@@ -35,10 +35,45 @@ const faqJsonLd = {
   })),
 };
 
+const androidAppJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "MobileApplication",
+  name: "Cleanza",
+  operatingSystem: "Android",
+  applicationCategory: "LifestyleApplication",
+  description:
+    "Müşterilerin hizmet talebi oluşturduğu, ustaların başvuru ve iş süreçlerini yönettiği Cleanza Android uygulaması.",
+  installUrl: GOOGLE_PLAY_URL,
+  url: GOOGLE_PLAY_URL,
+  publisher: { "@id": `${SITE_URL}/#organization` },
+  inLanguage: "tr-TR",
+};
+
 export default function HomePage() {
   return (
     <PageShell>
-      <JsonLd data={faqJsonLd} />
+      <JsonLd data={[faqJsonLd, androidAppJsonLd]} />
+
+      <aside
+        aria-label="Cleanza Android uygulaması"
+        className="sticky top-[89px] z-40 -mx-3 -mt-10 mb-8 flex flex-col gap-3 rounded-b-2xl border-x border-b border-[var(--accent)]/70 bg-[#25332a]/95 px-4 py-3 shadow-2xl shadow-black/35 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:px-5"
+      >
+        <div className="flex items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-lg font-black text-[#25332a]"
+          >
+            ↓
+          </span>
+          <div>
+            <p className="font-bold text-white">Cleanza şimdi Google Play&apos;de</p>
+            <p className="text-sm text-white/75">Hizmet almak veya usta olarak katılmak için hemen indir.</p>
+          </div>
+        </div>
+        <CtaButton href={GOOGLE_PLAY_URL} trackingRole="provider">
+          Hemen İndir
+        </CtaButton>
+      </aside>
 
       <section className="backdrop-card relative mb-10 overflow-hidden rounded-3xl p-8 sm:p-12">
         <div className="absolute inset-0 bg-gradient-to-r from-[var(--accent)]/15 via-transparent to-white/5" />
@@ -64,6 +99,9 @@ export default function HomePage() {
             <CtaButton href={APP_LINKS.customerLogin} trackingRole="customer">Hizmet Al</CtaButton>
             <CtaButton href={APP_LINKS.providerEntry} variant="secondary" trackingRole="provider">
               Usta Olarak Katıl
+            </CtaButton>
+            <CtaButton href={GOOGLE_PLAY_URL} variant="ghost" trackingRole="provider">
+              Android Uygulamasını İndir
             </CtaButton>
             <CtaButton href={APP_LINKS.priceResearch} variant="ghost" trackingRole="pricing">
               Fiyat Araştır
@@ -171,6 +209,9 @@ export default function HomePage() {
           </ul>
           <CtaButton href={APP_LINKS.providerEntry} variant="secondary" trackingRole="provider">
             Usta Başvurusuna Başla
+          </CtaButton>
+          <CtaButton href={GOOGLE_PLAY_URL} variant="ghost" trackingRole="provider">
+            Google Play&apos;den İndir
           </CtaButton>
           <Link href="/ustalar-icin" className="ml-4 inline-block font-semibold text-[var(--accent)] hover:underline">
             Detaylar →

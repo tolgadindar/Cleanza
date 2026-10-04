@@ -27,7 +27,10 @@ class _CrmSupervisorScreenState extends State<CrmSupervisorScreen> {
 
   void _reload() {
     setState(() {
-      _future = _service.getSupervisorSnapshot(testRunId: widget.staff.testRunId);
+      _future = _service.getSupervisorSnapshot(
+        environment: widget.staff.environment,
+        testRunId: widget.staff.testRunId,
+      );
     });
   }
 
@@ -40,7 +43,7 @@ class _CrmSupervisorScreenState extends State<CrmSupervisorScreen> {
       future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
+          return Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
         }
         if (snapshot.hasError) {
           return CrmQueryErrorCard(queryName: 'Süpervizör', error: snapshot.error!, onRetry: _reload);
@@ -64,21 +67,21 @@ class _CrmSupervisorScreenState extends State<CrmSupervisorScreen> {
               ],
             ),
             const SizedBox(height: 20),
-            const Text('Kuyruk yükü', style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.bold)),
+            Text('Kuyruk yükü', style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.bold)),
             for (final row in backlog)
               ListTile(
                 dense: true,
-                title: Text(row['queue']?.toString() ?? '', style: const TextStyle(color: AppTheme.textCream)),
-                trailing: Text('${row['count'] ?? 0}', style: const TextStyle(color: AppTheme.accentMustard)),
+                title: Text(row['queue']?.toString() ?? '', style: TextStyle(color: AppTheme.textCream)),
+                trailing: Text('${row['count'] ?? 0}', style: TextStyle(color: AppTheme.accentMustard)),
               ),
             const SizedBox(height: 20),
-            const Text('Ekip iş yükü', style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.bold)),
+            Text('Ekip iş yükü', style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.bold)),
             for (final row in workload)
               ListTile(
                 dense: true,
-                title: Text(row['name']?.toString() ?? row['staffId']?.toString() ?? '', style: const TextStyle(color: AppTheme.textCream)),
-                subtitle: Text('Müsaitlik: ${row['availability'] ?? '—'}', style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11)),
-                trailing: Text('${row['openCases'] ?? 0}', style: const TextStyle(color: AppTheme.accentMustard)),
+                title: Text(row['name']?.toString() ?? row['staffId']?.toString() ?? '', style: TextStyle(color: AppTheme.textCream)),
+                subtitle: Text('Müsaitlik: ${row['availability'] ?? '—'}', style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11)),
+                trailing: Text('${row['openCases'] ?? 0}', style: TextStyle(color: AppTheme.accentMustard)),
               ),
           ],
         );
@@ -94,8 +97,8 @@ class _CrmSupervisorScreenState extends State<CrmSupervisorScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11)),
-            Text('$value', style: const TextStyle(color: AppTheme.accentMustard, fontSize: 20, fontWeight: FontWeight.bold)),
+            Text(label, style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11)),
+            Text('$value', style: TextStyle(color: AppTheme.accentMustard, fontSize: 20, fontWeight: FontWeight.bold)),
           ],
         ),
       ),

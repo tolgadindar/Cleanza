@@ -132,6 +132,21 @@ class FirestoreService {
 
   static const int _providerOpenJobsQueryLimit = 200;
 
+  // createCustomerJobRequest (the only canonical, non-bypassable job-creation
+  // path) always writes isTestData on every real job. A job doc missing it
+  // entirely only ever comes from a seeding/manual script that skipped the
+  // canonical path — unlike old user profiles (where a missing field means a
+  // genuinely live legacy account), here "missing" reliably means "not a
+  // real customer job". Without this filter every real usta's job feed
+  // showed sandbox/test jobs mixed in as if they were real work.
+  // Deliberately NOT filtered by isTestData in the Firestore query itself —
+  // `isEqualTo: false` demands an exact match, so a doc where the field is
+  // missing, null, or any other non-`false` value is silently excluded from
+  // every candidate query at once (status, recent, visible-to-normal), with
+  // no error and no other symptom. That exact failure mode hid a real
+  // customer's first live job from every usta and from admin simultaneously.
+  // isTestData is applied client-side instead (see _mergeProviderOpenJobDocs)
+  // so only a doc explicitly stamped isTestData:true is ever excluded.
   Query<Map<String, dynamic>> _providerOpenJobsByStatusQuery() {
     return _firestore
         .collection('jobs')
@@ -180,6 +195,9 @@ class FirestoreService {
   ) {
     final byId = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
     for (final doc in docs) {
+      // Only an explicit isTestData:true excludes — missing/null/anything
+      // else counts as a real job. See the query builders above for why.
+      if (doc.data()['isTestData'] == true) continue;
       byId.putIfAbsent(doc.id, () => doc);
     }
     Timestamp? sortKey(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
@@ -1704,7 +1722,11 @@ class FirestoreService {
   static const List<String> _adminActiveWorkflowStatuses = [
     'payment_pending',
     'offer_accepted',
+    // Set by the iyzico callback the moment a payment is verified; without it
+    // a paid job vanished from the admin CRM (2026-10-03, first real payment).
+    'payment_received',
     'provider_on_the_way',
+    'provider_arrived',
     'work_started',
     'work_completed',
     'otp_pending',
@@ -2166,6 +2188,20 @@ class FirestoreService {
     }
   }
 
+  /// Records the one-time individual/corporate choice a brand-new customer
+  /// makes right after their first successful auth (see
+  /// account_type_choice_sheet.dart). Never overwrites an existing value —
+  /// callers must not re-ask an existing user (2026-09-28).
+  Future<void> setCustomerType({
+    required String uid,
+    required String customerType,
+  }) async {
+    await _firestore.collection('users').doc(uid).set({
+      'customerType': customerType,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
   /// Uploads a provider verification document (identity, address, criminal
   /// record, company info, or a regulated-category document) to a
   /// PII-locked Storage path and denormalizes its status onto the user doc.
@@ -2422,36 +2458,6 @@ class FirestoreService {
     } catch (e) {
       throw Exception('Ödeme aşaması güncellenemedi: $e');
     }
-  }
-
-  Future<void> markWorkFinished(String jobId) async {
-    final job = await getJobById(jobId);
-    if (job == null) {
-      throw Exception('İş bulunamadı');
-    }
-
-    MockPaymentCompletionPolicy.log(
-      'JOB_COMPLETE_JOB_BEFORE jobId=$jobId status=${job.firestoreStatus}',
-    );
-    MockPaymentCompletionPolicy.log(
-      'JOB_COMPLETE_IS_MOCK_PAYMENT=${MockPaymentCompletionPolicy.isMockPaymentJob(job)}',
-    );
-
-    if (MockPaymentCompletionPolicy.isMockPaymentJob(job)) {
-      await _firestore.collection('jobs').doc(jobId).update({
-        'status': JobStatusValue.otpPending,
-        'lastStatusAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-      return;
-    }
-
-    await updatePaymentStage(
-      jobId: jobId,
-      stage: PaymentStage.releaseable,
-      status: JobStatus.completed,
-      paymentStatus: PaymentStatus.odemeAlindi,
-    );
   }
 
   Future<void> requestPhysicalDiscovery({
@@ -2746,6 +2752,22 @@ class FirestoreService {
               return bTime.compareTo(aTime);
             });
         });
+  }
+
+  /// Anonymous ad-click "name + phone" leads — see
+  /// functions/src/marketplace/provider_quick_lead.ts. No model class;
+  /// this is a short-lived CRM worklist, not a domain entity.
+  Stream<List<Map<String, dynamic>>> getProviderQuickLeads() {
+    return _firestore
+        .collection('provider_quick_leads')
+        .orderBy('createdAt', descending: true)
+        .limit(50)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => {'id': doc.id, ...doc.data()})
+              .toList(),
+        );
   }
 
   Future<StaffModel?> getStaff(String uid) async {
@@ -3394,6 +3416,7 @@ class FirestoreService {
       }
       return null;
     } catch (e) {
+      debugPrint('GET_DISCOVERY_FORM_FAILED categoryId=$categoryId error=$e');
       return null;
     }
   }
@@ -4264,6 +4287,28 @@ class FirestoreService {
     }
   }
 
+  /// Customer-facing KYC/billing identity required before iyzico checkout
+  /// will initialize (see iyzico_checkout.ts's required() — fullName,
+  /// identityNumber, verifiedAddress, city on users/{uid}). Writes only the
+  /// caller's own document.
+  Future<void> setMyPaymentIdentity({
+    String? firstName,
+    String? lastName,
+    String? identityNumber,
+    String? verifiedAddress,
+    String? city,
+  }) async {
+    String? clean(String? v) => (v == null || v.trim().isEmpty) ? null : v.trim();
+    await FirebaseFunctions.instance.httpsCallable('setMyPaymentIdentity').call({
+      if (clean(firstName) != null) 'firstName': clean(firstName),
+      if (clean(lastName) != null) 'lastName': clean(lastName),
+      if (clean(identityNumber) != null) 'identityNumber': clean(identityNumber),
+      if (clean(verifiedAddress) != null)
+        'verifiedAddress': clean(verifiedAddress),
+      if (clean(city) != null) 'city': clean(city),
+    });
+  }
+
   Future<int> getProviderCompletedJobsCount(String providerId) async {
     try {
       final snapshot = await _firestore
@@ -4274,6 +4319,9 @@ class FirestoreService {
           .get();
       return snapshot.count ?? 0;
     } catch (e) {
+      debugPrint(
+        'GET_PROVIDER_COMPLETED_JOBS_COUNT_FAILED providerId=$providerId error=$e',
+      );
       return 0;
     }
   }

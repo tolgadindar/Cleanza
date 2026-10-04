@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../models/staff_model.dart';
 import '../../services/crm_workspace_service.dart';
 import 'widgets/crm_dashboard_widgets.dart';
+import 'widgets/crm_provider_account_actions.dart';
 
 class CrmProvider360Screen extends StatefulWidget {
   const CrmProvider360Screen({
@@ -54,7 +55,7 @@ class _CrmProvider360ScreenState extends State<CrmProvider360Screen> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
+            return Center(
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
             );
           }
@@ -74,7 +75,7 @@ class _CrmProvider360ScreenState extends State<CrmProvider360Screen> {
             children: [
               Text(
                 data['displayName']?.toString() ?? '—',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -82,7 +83,7 @@ class _CrmProvider360ScreenState extends State<CrmProvider360Screen> {
               ),
               Text(
                 '${data['maskedPhone'] ?? ''} • ${data['maskedEmail'] ?? ''}',
-                style: const TextStyle(color: AppTheme.secondaryGrey),
+                style: TextStyle(color: AppTheme.secondaryGrey),
               ),
               const SizedBox(height: 12),
               _row('Onay', data['approvalStatus']),
@@ -112,6 +113,13 @@ class _CrmProvider360ScreenState extends State<CrmProvider360Screen> {
                 'Gider pusulası',
                 data['expenseVoucherEligible'] == true ? 'Evet' : 'Hayır',
               ),
+              CrmProviderAccountActions(
+                staff: widget.staff,
+                providerId: widget.providerId,
+                approvalStatus: data['approvalStatus']?.toString(),
+                suspensionStatus: data['suspensionStatus']?.toString(),
+                onChanged: _reload,
+              ),
             ],
           );
         },
@@ -126,16 +134,10 @@ class _CrmProvider360ScreenState extends State<CrmProvider360Screen> {
         children: [
           SizedBox(
             width: 140,
-            child: Text(
-              label,
-              style: const TextStyle(color: AppTheme.secondaryGrey),
-            ),
+            child: Text(label, style: TextStyle(color: AppTheme.secondaryGrey)),
           ),
           Expanded(
-            child: Text(
-              '$value',
-              style: const TextStyle(color: AppTheme.textCream),
-            ),
+            child: Text('$value', style: TextStyle(color: AppTheme.textCream)),
           ),
         ],
       ),

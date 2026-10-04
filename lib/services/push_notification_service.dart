@@ -15,6 +15,8 @@ class PushNotificationService {
   static final PushNotificationService instance = PushNotificationService._();
   PushNotificationService._();
 
+  String? _initializedForUid;
+
   Future<void> initialize() async {
     const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
     const iosSettings = DarwinInitializationSettings(
@@ -94,6 +96,9 @@ class PushNotificationService {
   }
 
   Future<void> initializeForUser(String userId) async {
+    if (_initializedForUid == userId) return;
+    _initializedForUid = userId;
+
     final token = await getToken();
     if (token != null) {
       await saveTokenToFirestore(userId, token);

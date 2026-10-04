@@ -146,7 +146,7 @@ class _ContractReviewScreenState extends State<ContractReviewScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             '1. Özet',
             style: TextStyle(
               color: AppTheme.accentMustard,
@@ -156,7 +156,7 @@ class _ContractReviewScreenState extends State<ContractReviewScreen> {
           const SizedBox(height: 6),
           Text(
             widget.summary,
-            style: const TextStyle(color: AppTheme.textCream, height: 1.4),
+            style: TextStyle(color: AppTheme.textCream, height: 1.4),
           ),
           const SizedBox(height: 12),
           OutlinedButton(
@@ -167,7 +167,7 @@ class _ContractReviewScreenState extends State<ContractReviewScreen> {
           ),
           if (_showFull) ...[
             const SizedBox(height: 12),
-            const Text(
+            Text(
               '2. Tam metin',
               style: TextStyle(
                 color: AppTheme.accentMustard,
@@ -177,11 +177,11 @@ class _ContractReviewScreenState extends State<ContractReviewScreen> {
             const SizedBox(height: 6),
             SelectableText(
               widget.fullText,
-              style: const TextStyle(color: AppTheme.textCream, height: 1.4),
+              style: TextStyle(color: AppTheme.textCream, height: 1.4),
             ),
           ],
           const SizedBox(height: 16),
-          const Text(
+          Text(
             '3. Ayrı onaylar',
             style: TextStyle(
               color: AppTheme.accentMustard,
@@ -191,7 +191,7 @@ class _ContractReviewScreenState extends State<ContractReviewScreen> {
           CheckboxListTile(
             value: _scopeAccepted,
             onChanged: (v) => setState(() => _scopeAccepted = v ?? false),
-            title: const Text(
+            title: Text(
               'İş kapsamını ve bedeli kabul ediyorum.',
               style: TextStyle(color: AppTheme.textCream, fontSize: 14),
             ),
@@ -203,7 +203,7 @@ class _ContractReviewScreenState extends State<ContractReviewScreen> {
               value: _earlyPerformanceAccepted,
               onChanged: (v) =>
                   setState(() => _earlyPerformanceAccepted = v ?? false),
-              title: const Text(
+              title: Text(
                 'Hizmetin erken başlamasını talep ediyorum.',
                 style: TextStyle(color: AppTheme.textCream, fontSize: 14),
               ),
@@ -213,7 +213,7 @@ class _ContractReviewScreenState extends State<ContractReviewScreen> {
           CheckboxListTile(
             value: _commercialConsent,
             onChanged: (v) => setState(() => _commercialConsent = v ?? false),
-            title: const Text(
+            title: Text(
               'Ticari ileti izni (isteğe bağlı — işlem için zorunlu değil).',
               style: TextStyle(color: AppTheme.textCream, fontSize: 14),
             ),

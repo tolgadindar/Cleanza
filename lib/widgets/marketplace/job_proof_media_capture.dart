@@ -101,7 +101,7 @@ class _JobProofMediaCaptureState extends ConsumerState<JobProofMediaCapture> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Canlı kamera ile kanıt yükleyin',
                 style: TextStyle(
                   color: AppTheme.textCream,
@@ -136,7 +136,7 @@ class _JobProofMediaCaptureState extends ConsumerState<JobProofMediaCapture> {
                   _progress > 0
                       ? 'Yükleniyor... %${(_progress * 100).round()}'
                       : 'Yükleniyor...',
-                  style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+                  style: TextStyle(color: AppTheme.textCream, fontSize: 12),
                 ),
               ] else if (records.isNotEmpty) ...[
                 Text(
@@ -166,7 +166,7 @@ class _JobProofMediaCaptureState extends ConsumerState<JobProofMediaCapture> {
                             : null,
                       ),
                       child: isVideo
-                          ? const Icon(Icons.videocam, color: AppTheme.textCream)
+                          ? Icon(Icons.videocam, color: AppTheme.textCream)
                           : null,
                     );
                   }).toList(),

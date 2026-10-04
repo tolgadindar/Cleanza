@@ -32,24 +32,24 @@ Future<XFile?> pickMediaFromSourceChoice(
         children: [
           const SizedBox(height: 8),
           ListTile(
-            leading: const Icon(
+            leading: Icon(
               Icons.camera_alt_outlined,
               color: AppTheme.accentMustard,
             ),
             title: Text(
               isVideo ? 'Kamerayla video çek' : 'Kamerayla fotoğraf çek',
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
             ),
             onTap: () => Navigator.pop(ctx, ImageSource.camera),
           ),
           ListTile(
-            leading: const Icon(
+            leading: Icon(
               Icons.photo_library_outlined,
               color: AppTheme.accentMustard,
             ),
             title: Text(
               isVideo ? 'Cihazdan video yükle' : 'Cihazdan fotoğraf yükle',
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
             ),
             onTap: () => Navigator.pop(ctx, ImageSource.gallery),
           ),

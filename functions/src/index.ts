@@ -16,11 +16,14 @@ import {
 } from './payments/payment_status';
 import { ensureIyzicoSubMerchant } from './payments/iyzico_submerchant';
 import { approveIyzicoProviderRelease } from './payments/iyzico_release';
+import { setMyPaymentIdentity } from './payments/customer_payment_identity';
+import { listStaffPayments, reconcileIyzicoPayment } from './payments/reconcile_iyzico_payment';
 import { verifyIyzicoPaymentForJob } from './payments/payment_verification';
 import { reverseIyzicoPayment } from './payments/iyzico_reversal';
 import {
   getProviderFinanceProfile,
   listProviderFinanceReviews,
+  listAllProviderFinanceStatuses,
   saveProviderFinanceProfile,
   reviewProviderFinanceProfile,
   createProviderWithdrawalRequest,
@@ -46,6 +49,8 @@ import {
 import { processNotificationReminders } from './notifications/reminder_worker';
 import { repairAllUserNotificationSettings } from './notifications/repair_notification_settings_callable';
 import { NOTIFICATION_CHANNEL_SECRETS } from './notifications/notification_secrets';
+import { notifyStaffOfEvent } from './notifications/staff_alert';
+import { sendPushToUser } from './notifications/push_provider';
 import { createOfferAdminFinancials } from './pricing/offer_admin_financials';
 import {
   seedSimpleTestAccounts,
@@ -74,6 +79,7 @@ import {
 import { releaseCustomerActiveFlow } from './marketplace/customer_active_flow';
 import { CUSTOMER_JOB_TERMINAL_STATUSES } from './marketplace/customer_open_jobs_policy';
 import { submitProviderOffer } from './marketplace/submit_provider_offer';
+import { submitProviderQuickLead } from './marketplace/provider_quick_lead';
 import { updateProviderOffer } from './marketplace/update_provider_offer';
 import {
   assignStrategicFieldAdvisor,
@@ -215,6 +221,7 @@ import {
 } from './marketplace/team_membership_network';
 import { createOrganization, inviteOrganizationMember } from './marketplace/organization_system';
 import { getCorporateJobInvoiceData } from './marketplace/corporate_invoice';
+import { getJobInvoiceRecord } from './marketplace/job_invoice';
 import {
   createMaintenancePlan,
   setMaintenancePlanStatus,
@@ -233,9 +240,17 @@ import {
   listProviderCapabilityRequests,
   setRegulatedWorkGateMode,
   setProviderAccountStatus,
+  closeProviderAccount,
   setVerificationDocumentStatus,
+  adminReleaseProviderActiveJobLock,
 } from './admin/provider_capability_admin';
-import { dispatchJobToInternalTeam, setInternalTeamMembership } from './admin/internal_team_dispatch';
+import { dispatchJobToInternalTeam, reassignInternalTeamJob, setInternalTeamMembership, updateInternalTeamOfferPrice } from './admin/internal_team_dispatch';
+import { purgeTestAccounts } from './test_accounts/purge_test_accounts';
+import { listTeamPayoutOverview, markTeamPayoutSharePaid, setTeamPayoutShares } from './admin/team_payout_shares';
+import {
+  sendDailyAgentActivityReport,
+  sendAgentActivityReportNow,
+} from './admin/agent_activity_report';
 import {
   applyLeaderboardRewardsCron,
   getProviderLeaderboard,
@@ -262,8 +277,10 @@ import {
   getAdminProviderMap,
   getAdminEmergencyCandidates,
   correctAdminCustomerIdentity,
+  adminRevertAccidentalProviderRegistration,
   sendAdminEmergencyInvitation,
   getAdminOperationalLocation,
+  repairAdminJobTestDataFlag,
 } from './admin/admin_operations';
 import {
   ensureProtectedSuperAdmin,
@@ -276,6 +293,8 @@ import {
   reactivateStaffAccount,
   terminateStaffAccount,
   revokeStaffSessions,
+  generateStaffPasswordResetLink,
+  setStaffPassword,
 } from './admin/staff_management';
 import {
   getAdminMarketLocations,
@@ -303,6 +322,9 @@ import {
   listCrmTasks,
   reassignSuspendedAgentWork,
   getSupervisorCrmSnapshot,
+  createProviderApplicationCase,
+  createCorporateOnboardingCase,
+  createCustomerSatisfactionCase,
 } from './admin/crm_workspace';
 import {
   getProviderCalendar,
@@ -423,8 +445,10 @@ export {
   getAdminProviderMap,
   getAdminEmergencyCandidates,
   correctAdminCustomerIdentity,
+  adminRevertAccidentalProviderRegistration,
   sendAdminEmergencyInvitation,
   getAdminOperationalLocation,
+  repairAdminJobTestDataFlag,
   ensureProtectedSuperAdmin,
   getAdminStaffList,
   getAdminStaffDetail,
@@ -435,6 +459,8 @@ export {
   reactivateStaffAccount,
   terminateStaffAccount,
   revokeStaffSessions,
+  generateStaffPasswordResetLink,
+  setStaffPassword,
   getAdminMarketLocations,
   getAdminMarketLocationDetail,
   updateMarketLocationSettings,
@@ -557,10 +583,14 @@ export {
   retrieveIyzicoPaymentStatus,
   ensureIyzicoSubMerchant,
   approveIyzicoProviderRelease,
+  setMyPaymentIdentity,
+  reconcileIyzicoPayment,
+  listStaffPayments,
   verifyIyzicoPaymentForJob,
   reverseIyzicoPayment,
   getProviderFinanceProfile,
   listProviderFinanceReviews,
+  listAllProviderFinanceStatuses,
   saveProviderFinanceProfile,
   reviewProviderFinanceProfile,
   createProviderWithdrawalRequest,
@@ -577,6 +607,7 @@ export {
   repairAllUserNotificationSettings,
   sendTestEmailNotification,
   seedSimpleTestAccounts,
+  purgeTestAccounts,
   seedTestAccounts,
   verifyTestAccounts,
   checkTestAccountsHealth,
@@ -595,6 +626,7 @@ export {
   cancelCustomerJob,
   reconcileCustomerActiveFlow,
   submitProviderOffer,
+  submitProviderQuickLead,
   updateProviderOffer,
   listProjectDeskQueue,
   getProjectDeskCard,
@@ -708,6 +740,7 @@ export {
   createOrganization,
   inviteOrganizationMember,
   getCorporateJobInvoiceData,
+  getJobInvoiceRecord,
   createMaintenancePlan,
   setMaintenancePlanStatus,
   generateMaintenanceOccurrence,
@@ -722,9 +755,18 @@ export {
   listProviderCapabilityRequests,
   setRegulatedWorkGateMode,
   setProviderAccountStatus,
+  closeProviderAccount,
   setVerificationDocumentStatus,
+  adminReleaseProviderActiveJobLock,
   dispatchJobToInternalTeam,
+  reassignInternalTeamJob,
+  listTeamPayoutOverview,
+  setTeamPayoutShares,
+  markTeamPayoutSharePaid,
   setInternalTeamMembership,
+  updateInternalTeamOfferPrice,
+  sendDailyAgentActivityReport,
+  sendAgentActivityReportNow,
   providerLeaderboardCron,
   getProviderLeaderboard,
   applyLeaderboardRewardsCron,
@@ -976,6 +1018,12 @@ export const onJobCreated = onDocumentCreated(
 
   await Promise.all(notifications);
   console.log(`Sent ${notifications.length} notifications for new job ${event.params.jobId}`);
+
+  await notifyStaffOfEvent(
+    'Yeni İş Talebi',
+    `${category || 'Yeni'} kategorisinde bir talep açıldı.`,
+    { type: 'new_job', jobId: event.params.jobId },
+  ).catch((error) => console.error('notifyStaffOfEvent(new_job) failed', error));
 });
 
 export const onOfferCreated = onDocumentCreated(
@@ -1095,6 +1143,12 @@ export const onJobStatusUpdated = onDocumentUpdated(
       );
     }
 
+    if (normalizedStatus === 'completed' && String(before.status ?? '').trim().toLowerCase() !== 'completed') {
+      await createCustomerSatisfactionCase(jobId, after).catch((error) =>
+        console.error('createCustomerSatisfactionCase failed', { jobId, error }),
+      );
+    }
+
     // Provider clicked "İşi Bitirdim": arm the OTP gate server-side so the
     // test code and audit timestamps are authoritative (not client-forgeable).
     if (newStatus === 'otp_pending' && before.status !== 'otp_pending') {
@@ -1203,6 +1257,34 @@ export const onMessageCreated = onDocumentCreated(
   );
 });
 
+export const onUserCreated = onDocumentCreated(
+  { document: 'users/{userId}', secrets: [...NOTIFICATION_CHANNEL_SECRETS] },
+  async (event) => {
+    const user = event.data?.data();
+    if (!user) return;
+
+    const userType = user.userType as string | undefined;
+    const displayName =
+      (user.displayName as string | undefined) || (user.fullName as string | undefined) || '';
+    const typeLabel = userType === 'provider' ? 'usta' : userType === 'customer' ? 'müşteri' : 'üye';
+
+    await notifyStaffOfEvent(
+      'Yeni Üye Kaydı',
+      `Yeni bir ${typeLabel} kaydoldu${displayName ? ': ' + displayName : ''}.`,
+      { type: 'new_signup', userId: event.params.userId, userType: userType ?? '' },
+    ).catch((error) => console.error('notifyStaffOfEvent(new_signup) failed', error));
+
+    if (userType === 'customer') {
+      await sendPushToUser(
+        event.params.userId,
+        "Cleanza'ya Hoş Geldiniz! 👋",
+        'Aradığınız hizmeti bulmak artık çok kolay — hemen bir talep oluşturarak başlayabilirsiniz.',
+        { type: 'welcome' },
+      ).catch((error) => console.error('sendPushToUser(welcome) failed', error));
+    }
+  },
+);
+
 export const onUserProviderStatusUpdated = onDocumentUpdated(
   { document: 'users/{userId}', secrets: [...NOTIFICATION_CHANNEL_SECRETS] },
   async (event) => {
@@ -1215,7 +1297,24 @@ export const onUserProviderStatusUpdated = onDocumentUpdated(
   await notifyProviderApplicationStatus({
     providerId: event.params.userId,
   }).catch((error) => console.error('notifyProviderApplicationStatus failed', error));
+
+  if (after.providerStatus === 'pending_review' && before.providerStatus !== 'pending_review') {
+    await createProviderApplicationCase(event.params.userId, after).catch((error) =>
+      console.error('createProviderApplicationCase failed', error),
+    );
+  }
 });
+
+export const onOrganizationCreated = onDocumentCreated(
+  { document: 'organizations/{organizationId}' },
+  async (event) => {
+    const org = event.data?.data();
+    if (!org) return;
+    await createCorporateOnboardingCase(event.params.organizationId, org).catch(
+      (error) => console.error('createCorporateOnboardingCase failed', error),
+    );
+  },
+);
 
 export const onPaymentStatusUpdated = onDocumentUpdated(
   { document: 'payments/{paymentId}', secrets: [...NOTIFICATION_CHANNEL_SECRETS] },

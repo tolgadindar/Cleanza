@@ -4,6 +4,8 @@ import 'package:cleanza/core/legal/contract_requirement_service.dart';
 import 'package:cleanza/core/legal/legal_acceptance_matrix.dart';
 import 'package:cleanza/core/legal/legal_document_types.dart';
 import 'package:cleanza/core/legal/legal_template_catalog.dart';
+import 'package:cleanza/core/legal/release/legal_release_document.dart';
+import 'package:cleanza/core/legal/release/legal_release_registry.dart';
 import 'package:cleanza/core/legal/transaction_contract_gate.dart';
 
 void main() {
@@ -29,16 +31,55 @@ void main() {
       }
     });
 
-    test('new Step 3 types exist in catalog as approved_for_test', () {
-      const needed = [LegalDocumentType.termsOfUse];
-      for (final type in needed) {
-        final t = LegalTemplateCatalog.byDocumentType(type);
-        expect(t, isNotNull, reason: 'missing catalog template for $type');
-        expect(t!.legalReviewStatus, LegalReviewStatus.approvedForTest);
-        expect(t.allowsUse(isTestData: true), isTrue);
-        expect(t.allowsUse(isTestData: false), isFalse);
-      }
-    });
+    test(
+      'termsOfUse / privacyPolicy carry the lawyer-approved release text, not a placeholder',
+      () {
+        final releaseFor = {
+          LegalDocumentType.termsOfUse:
+              LegalReleaseDocumentType.platformUserAgreement,
+          LegalDocumentType.privacyPolicy:
+              LegalReleaseDocumentType.privacyCookiePolicy,
+        };
+        for (final entry in releaseFor.entries) {
+          final t = LegalTemplateCatalog.byDocumentType(entry.key);
+          final release = LegalReleaseRegistry.byDocumentType(entry.value);
+          expect(
+            t,
+            isNotNull,
+            reason: 'missing catalog template for ${entry.key}',
+          );
+          expect(release, isNotNull);
+          expect(
+            release!.lawyerApprovalStatus,
+            LegalReleaseLawyerApprovalStatus.approved,
+          );
+          expect(t!.legalReviewStatus, LegalReviewStatus.approvedForProduction);
+          expect(t.contentTemplate, release.content);
+          expect(t.contentTemplate, isNot(contains('yer tutucu')));
+          expect(t.allowsUse(isTestData: false), isTrue);
+        }
+      },
+    );
+
+    test(
+      'no document in the usta / customer workspace gates is still a draft',
+      () {
+        for (final type in [
+          LegalDocumentType.termsOfUse,
+          LegalDocumentType.privacyPolicy,
+          LegalDocumentType.providerFrameworkAgreement,
+          LegalDocumentType.trustAndSafetyPolicy,
+          LegalDocumentType.complaintAndAppealPolicy,
+        ]) {
+          expect(
+            LegalTemplateCatalog.byDocumentType(type)?.legalReviewStatus,
+            LegalReviewStatus.approvedForProduction,
+            reason:
+                '$type must not show the "hukukçu incelemesinden geçmemiştir" banner',
+          );
+        }
+      },
+    );
 
     test(
       'lawyer-approved real content templates are approved_for_production',
@@ -94,7 +135,9 @@ void main() {
           expect(t.allowsUse(isTestData: true), isTrue, reason: type);
           expect(t.allowsUse(isTestData: false), isTrue, reason: type);
           expect(
-            t.contentTemplate.contains(LegalTemplateCatalog.attorneyReviewBanner),
+            t.contentTemplate.contains(
+              LegalTemplateCatalog.attorneyReviewBanner,
+            ),
             isFalse,
             reason: '$type must not carry the unreviewed-draft banner',
           );
@@ -207,6 +250,8 @@ void main() {
         actionKey: LegalProtectedAction.customerWorkspaceActivate,
         isTestData: true,
         acceptedDocumentTypes: {
+          LegalDocumentType.termsOfUse,
+          LegalDocumentType.privacyPolicy,
           LegalDocumentType.platformMembershipAgreement,
           LegalDocumentType.customerFrameworkAgreement,
           LegalDocumentType.trustAndSafetyPolicy,

@@ -1,6 +1,7 @@
 import * as admin from 'firebase-admin';
 import {CallableRequest, HttpsError, onCall} from 'firebase-functions/v2/https';
 import {isApprovedFinanceProfile} from './provider_finance_private';
+import {notifyProviderCompanyNudge} from '../notifications/notification_triggers_helpers';
 
 export const VOUCHER_STATES = ['draft', 'accounting_review', 'approved', 'issued', 'delivered_for_signature', 'signed', 'payment_authorized', 'cancelled'] as const;
 const NEXT: Record<string, string[]> = {draft: ['accounting_review', 'cancelled'], accounting_review: ['approved', 'cancelled'], approved: ['issued', 'cancelled'], issued: ['delivered_for_signature', 'cancelled'], delivered_for_signature: ['signed', 'cancelled'], signed: ['payment_authorized', 'cancelled'], payment_authorized: [], cancelled: []};
@@ -61,10 +62,12 @@ export async function advanceExpenseVoucherHandler(request: CallableRequest<Reco
   await accountingActor(request.auth.uid);
   const id = String(request.data?.voucherId ?? ''), next = String(request.data?.state ?? '');
   const ref = admin.firestore().collection('expenseVouchersPrivate').doc(id);
+  let voucherProviderId = '';
   await admin.firestore().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new HttpsError('not-found', 'Gider pusulası bulunamadı.');
     const data = snap.data() ?? {}; const from = String(data.state ?? '');
+    voucherProviderId = String(data.providerId ?? '').trim();
     assertVoucherTransition(from, next);
     const update: Record<string, unknown> = {state: next, updatedAt: admin.firestore.FieldValue.serverTimestamp(), updatedBy: request.auth!.uid, auditHistory: admin.firestore.FieldValue.arrayUnion({from, to: next, actorId: request.auth!.uid, at: admin.firestore.Timestamp.now()})};
     if (next === 'issued') {
@@ -84,6 +87,11 @@ export async function advanceExpenseVoucherHandler(request: CallableRequest<Reco
     if (next === 'payment_authorized') update.paymentAuthorizedAt = admin.firestore.FieldValue.serverTimestamp();
     tx.update(ref, update);
   });
+  if (next === 'issued' && voucherProviderId) {
+    await notifyProviderCompanyNudge({providerId: voucherProviderId, kind: 'voucher'}).catch((error) =>
+      console.error('COMPANY_NUDGE_FAILED', {voucherId: id, message: error instanceof Error ? error.message : String(error)}),
+    );
+  }
   return {ok: true, voucherId: id, state: next};
 }
 

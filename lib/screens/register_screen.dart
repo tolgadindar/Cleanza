@@ -16,7 +16,6 @@ import '../core/auth/post_google_signin_security_gate.dart';
 import '../core/crm/staff_authority_service.dart';
 import '../core/firebase/auth_session_cleanup.dart';
 import '../core/legal/legal_acceptance_matrix.dart';
-import '../core/legal/legal_action_gate.dart';
 import '../core/legal/release/legal_release_acceptance_service.dart';
 import '../core/legal/release/legal_release_document.dart';
 import '../core/legal/release/legal_release_registry.dart';
@@ -33,8 +32,13 @@ import '../core/utils/validation_utils.dart';
 class RegisterScreen extends ConsumerStatefulWidget {
   final String?
   userType; // 'customer' veya 'provider' - null ise seçim yapılacak
+  final bool preferDiscoveryOperator;
 
-  const RegisterScreen({super.key, this.userType});
+  const RegisterScreen({
+    super.key,
+    this.userType,
+    this.preferDiscoveryOperator = false,
+  });
 
   @override
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
@@ -69,10 +73,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   var _marketingConsent = false;
   int _currentStep = 0;
 
+  // Giriş kartı artık tek bir "Usta / Keşif Operatörü" seçeneği sunuyor
+  // (ayrı kartlar kalabalık yaratıyordu) — hangi çalışma biçimi istendiği
+  // burada, sihirbazın kendi adımında sorulur. 'both' seçilirse kullanıcı
+  // aynı anda hem normal işlere teklif verebilir hem keşif işleri alabilir;
+  // ikisi de aynı acceptsDiscoveryJobs bayrağını true yapar (bkz. auth_service).
+  String _providerRoleChoice = 'usta'; // 'usta' | 'kesif' | 'both'
+
   /// Sihirbaz adımları — rol dışarıdan geldiyse ('role_selection_screen'
-  /// üzerinden) rol adımı atlanır.
+  /// üzerinden) rol adımı atlanır. Usta seçildiyse ek bir "çalışma biçimi"
+  /// adımı eklenir (Usta / Keşif Operatörü / Her ikisi de).
   List<String> get _stepOrder => [
     if (widget.userType == null) 'role',
+    if ((_selectedUserType ?? widget.userType) == 'provider') 'provider_role',
     'method',
     'identity',
     'phone',
@@ -84,6 +97,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   void initState() {
     super.initState();
     _selectedUserType = widget.userType; // Eğer role_selection'dan geliyorsa
+    _providerRoleChoice = widget.preferDiscoveryOperator ? 'kesif' : 'usta';
     unawaited(_initializeGoogleSignIn());
   }
 
@@ -320,6 +334,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   padding: EdgeInsets.fromLTRB(24.w, 24.w, 24.w, 24.w),
                   child: switch (step) {
                     'role' => _buildStepRole(colorScheme, textTheme),
+                    'provider_role' => _buildStepProviderRole(
+                      colorScheme,
+                      textTheme,
+                    ),
                     'method' => _buildStepMethod(
                       colorScheme,
                       textTheme,
@@ -390,6 +408,101 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     );
   }
 
+  Widget _buildStepProviderRole(ColorScheme colorScheme, TextTheme textTheme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          "Nasıl çalışmak istersiniz?",
+          style: textTheme.headlineSmall?.copyWith(
+            color: colorScheme.onBackground,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        SizedBox(height: 8.h),
+        Text(
+          "Bu tercihi daha sonra profilinizden de değiştirebilirsiniz.",
+          style: textTheme.bodyMedium?.copyWith(
+            color: colorScheme.onBackground.withOpacity(0.8),
+          ),
+        ),
+        SizedBox(height: 24.h),
+        _buildProviderRoleOption(
+          colorScheme: colorScheme,
+          value: 'usta',
+          label: 'Usta',
+          subtitle: 'İş ilanlarını görüntüleyin ve teklif verin.',
+        ),
+        SizedBox(height: 12.h),
+        _buildProviderRoleOption(
+          colorScheme: colorScheme,
+          value: 'kesif',
+          label: 'Keşif Operatörü',
+          subtitle: 'Yerinde keşif işlerini görüntüleyin ve yönetin.',
+        ),
+        SizedBox(height: 12.h),
+        _buildProviderRoleOption(
+          colorScheme: colorScheme,
+          value: 'both',
+          label: 'Her ikisi de',
+          subtitle: 'Hem normal işlere teklif verin hem keşif işleri alın.',
+        ),
+        SizedBox(height: 32.h),
+        _buildNextBackRow(),
+      ],
+    );
+  }
+
+  Widget _buildProviderRoleOption({
+    required ColorScheme colorScheme,
+    required String value,
+    required String label,
+    required String subtitle,
+  }) {
+    final isSelected = _providerRoleChoice == value;
+    return InkWell(
+      onTap: () => setState(() => _providerRoleChoice = value),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+        decoration: BoxDecoration(
+          color: isSelected ? colorScheme.primary : colorScheme.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected
+                ? colorScheme.primary
+                : colorScheme.outline.withOpacity(0.5),
+            width: 2,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected
+                    ? colorScheme.onPrimary
+                    : colorScheme.onSurface,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            SizedBox(height: 4.h),
+            Text(
+              subtitle,
+              style: TextStyle(
+                color:
+                    (isSelected ? colorScheme.onPrimary : colorScheme.onSurface)
+                        .withOpacity(0.8),
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildStepMethod(
     ColorScheme colorScheme,
     TextTheme textTheme,
@@ -408,9 +521,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         SizedBox(height: 24.h),
         SizedBox(
           height: 48,
-          child: buildGoogleSignInButton(
-            enabled: !_isLoading,
-          ),
+          child: buildGoogleSignInButton(enabled: !_isLoading),
         ),
         if (!kIsWeb && (Platform.isIOS || Platform.isMacOS)) ...[
           SizedBox(height: 16.h),
@@ -699,7 +810,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         TextButton(
           onPressed: () =>
               Navigator.of(context).pushNamed(AppRoutes.legalRoute),
-          child: const Text(
+          child: Text(
             'Hukuki Metinler',
             style: TextStyle(color: AppTheme.accentMustard),
           ),
@@ -715,7 +826,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             shadowColor: colorScheme.primary.withOpacity(0.4),
           ),
           child: _isLoading
-              ? const SizedBox(
+              ? SizedBox(
                   height: 20,
                   width: 20,
                   child: CircularProgressIndicator(
@@ -762,7 +873,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Text(
+        Text(
           "Zaten hesabınız var mı?",
           style: TextStyle(color: AppTheme.textCream),
         ),
@@ -777,7 +888,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ),
             );
           },
-          child: const Text(
+          child: Text(
             "Giriş Yap",
             style: TextStyle(
               color: AppTheme.textCream,
@@ -864,6 +975,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         password: _passwordController.text,
         userType: _selectedUserType!,
         displayName: _nameController.text.trim(),
+        preferDiscoveryOperator:
+            _selectedUserType == 'provider' &&
+            (_providerRoleChoice == 'kesif' || _providerRoleChoice == 'both'),
         phoneNumber: _completePhoneNumber.isNotEmpty
             ? _completePhoneNumber
             : _phoneController.text.trim(),
@@ -952,18 +1066,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       await PostAuthNavigation.navigateAfterAuth(context, ref, userModel);
       return;
     }
-    final allowed = await LegalActionGate.ensureAllowed(
-      context,
-      ref,
-      actionKey: LegalProtectedAction.publicAccountCreate,
-      personaRole: _selectedUserType ?? userModel.userType ?? 'customer',
-      placeholderData: {
-        'user.fullName': userModel.legalFullName,
-        'customer.fullName': userModel.legalFullName,
-        'provider.fullName': userModel.legalFullName,
-      },
-    );
-    if (!allowed || !mounted) return;
+    // No separate publicAccountCreate gate here anymore — this screen's own
+    // compact RegistrationLegalConsentSection already collected the one
+    // mandatory consent (platformUserAgreement, bridged into
+    // platformMembershipAgreement — see legal_acceptance_lookup.dart) a
+    // moment ago. Firing this gate again immediately meant a brand-new
+    // signup hit a second full-screen contracts interstitial before ever
+    // seeing the app, which was causing real drop-off. termsOfUse/
+    // privacyPolicy now ride along on the single workspace-activation gate
+    // that fires right after this (see legal_acceptance_matrix.dart).
+    if (!mounted) return;
     await PostAuthNavigation.navigateAfterAuth(context, ref, userModel);
   }
 

@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/marketplace/job_status_mapper.dart';
+import '../../core/pricing/cleanza_pricing.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/users/public_display_name.dart';
 import '../../core/time/turkish_relative_time.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/job_card.dart';
@@ -14,10 +16,7 @@ import 'crm_section.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 
 class CrmJobsScreen extends ConsumerStatefulWidget {
-  const CrmJobsScreen({
-    super.key,
-    this.initialTab = CrmJobsTabPreset.all,
-  });
+  const CrmJobsScreen({super.key, this.initialTab = CrmJobsTabPreset.all});
 
   final CrmJobsTabPreset initialTab;
 
@@ -83,7 +82,7 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
         ),
         Expanded(
           child: jobsAsync.when(
-            loading: () => const Center(
+            loading: () => Center(
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
             ),
             error: (error, _) => Center(
@@ -122,20 +121,27 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
             width: 200,
             child: TextField(
               controller: _searchController,
-              style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+              style: TextStyle(color: AppTheme.textCream, fontSize: 13),
               decoration: InputDecoration(
                 hintText: 'Ara…',
-                hintStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.45)),
+                hintStyle: TextStyle(
+                  color: AppTheme.textCream.withValues(alpha: 0.45),
+                ),
                 isDense: true,
                 filled: true,
                 fillColor: AppTheme.backgroundOlive,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
-              onChanged: (v) => setState(() => _filters = _filters.copyWith(search: v)),
+              onChanged: (v) =>
+                  setState(() => _filters = _filters.copyWith(search: v)),
             ),
           ),
           _dropdown('İl', _filters.city, cities, (v) {
-            setState(() => _filters = _filters.copyWith(city: v ?? '', district: ''));
+            setState(
+              () => _filters = _filters.copyWith(city: v ?? '', district: ''),
+            );
           }),
           _dropdown('İlçe', _filters.district, districts, (v) {
             setState(() => _filters = _filters.copyWith(district: v ?? ''));
@@ -146,7 +152,8 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
           FilterChip(
             label: const Text('Test verileri', style: TextStyle(fontSize: 12)),
             selected: _filters.showTestData,
-            onSelected: (v) => setState(() => _filters = _filters.copyWith(showTestData: v)),
+            onSelected: (v) =>
+                setState(() => _filters = _filters.copyWith(showTestData: v)),
             selectedColor: AppTheme.accentMustard.withValues(alpha: 0.35),
             checkmarkColor: AppTheme.backgroundOlive,
           ),
@@ -156,7 +163,10 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
                 _searchController.clear();
                 setState(() => _filters = const CrmDashboardFilters());
               },
-              child: const Text('Temizle', style: TextStyle(color: AppTheme.accentMustard)),
+              child: Text(
+                'Temizle',
+                style: TextStyle(color: AppTheme.accentMustard),
+              ),
             ),
         ],
       ),
@@ -176,10 +186,10 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
         initialValue: value.isEmpty ? null : value,
         isExpanded: true,
         dropdownColor: AppTheme.surfaceOlive,
-        style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+        style: TextStyle(color: AppTheme.textCream, fontSize: 12),
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+          labelStyle: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
           isDense: true,
           filled: true,
           fillColor: AppTheme.backgroundOlive,
@@ -223,7 +233,11 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
               ),
             );
           },
-          onDispatchToInternalTeam: () => _dispatchToInternalTeam(tabJobs[index]),
+          onDispatchToInternalTeam: () =>
+              _dispatchToInternalTeam(tabJobs[index]),
+          onUpdateInternalTeamPrice: () =>
+              _updateInternalTeamPrice(tabJobs[index]),
+          onReassignInternalTeam: () => _reassignInternalTeam(tabJobs[index]),
         ),
       ),
     );
@@ -243,8 +257,10 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
           .map(
             (d) => {
               'id': d.id,
-              'name': (d.data()['legalFullName'] ?? d.data()['displayName'] ?? d.id)
-                  .toString(),
+              'name': PublicDisplayName.fullLegalNameFromMap(
+                d.data(),
+                fallback: d.id,
+              ),
               'province': d.data()['internalTeamProvince']?.toString(),
             },
           )
@@ -314,9 +330,42 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
                   decimal: true,
                 ),
                 decoration: const InputDecoration(
-                  labelText: 'Fiyat (TL)',
-                  hintText: 'Usta net tutarı',
+                  labelText: 'Usta Net Tutarı (TL)',
+                  hintText: 'Müşteriye komisyon + KDV eklenerek gösterilir',
                 ),
+                // Live customer-total preview so staff never quotes this
+                // net amount to the customer by mistake (see incident:
+                // 2500 TL usta net → customer payment screen showed 2950 TL
+                // because the entered number was the provider's net take,
+                // not the customer-facing total).
+                onChanged: (_) => setDialogState(() {}),
+              ),
+              const SizedBox(height: 8),
+              Builder(
+                builder: (context) {
+                  final parsed = double.tryParse(
+                    priceController.text.trim().replaceAll(',', '.'),
+                  );
+                  if (parsed == null || parsed <= 0) {
+                    return Text(
+                      'Müşteri toplam tutarı burada görünecek.',
+                      style: TextStyle(
+                        color: AppTheme.secondaryGrey,
+                        fontSize: 12,
+                      ),
+                    );
+                  }
+                  final customerTotal = CleanzaPricing.calculate(
+                    parsed,
+                  ).customerTotal;
+                  return Text(
+                    'Müşteri toplam tutarı: ${customerTotal.toStringAsFixed(2)} TL',
+                    style: TextStyle(
+                      color: AppTheme.accentMustard,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -347,13 +396,13 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
     }
 
     try {
-      await FirebaseFunctions.instanceFor(region: 'us-central1')
-          .httpsCallable('dispatchJobToInternalTeam')
-          .call(<String, dynamic>{
-            'jobId': job.id,
-            'providerId': selectedId,
-            'manualPrice': price,
-          });
+      await FirebaseFunctions.instanceFor(
+        region: 'us-central1',
+      ).httpsCallable('dispatchJobToInternalTeam').call(<String, dynamic>{
+        'jobId': job.id,
+        'providerId': selectedId,
+        'manualPrice': price,
+      });
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('İş Cleanza Ekibine yönlendirildi.')),
@@ -366,6 +415,232 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
       ).showSnackBar(SnackBar(content: Text('Yönlendirilemedi: $e')));
     }
   }
+
+  /// Moves a payment-pending Cleanza Ekibi job to another team account (e.g. the
+  /// first assignee has no iyzico payout account, so the customer cannot pay).
+  /// The server only accepts an approved team account that can actually be paid
+  /// (functions/src/admin/internal_team_dispatch.ts: reassignInternalTeamJob).
+  Future<void> _reassignInternalTeam(JobCard job) async {
+    List<Map<String, dynamic>> members;
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .where('isCleanzaInternalTeam', isEqualTo: true)
+          .get();
+      members = [
+        for (final d in snap.docs)
+          if (d.id != job.providerId)
+            {
+              'id': d.id,
+              'name': PublicDisplayName.fullLegalNameFromMap(
+                d.data(),
+                fallback: d.id,
+              ),
+              'province': d.data()['internalTeamProvince']?.toString(),
+            },
+      ];
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Ekip yüklenemedi: $e')));
+      return;
+    }
+    if (members.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Başka Cleanza Ekibi hesabı yok — önce "Cleanza Ekibi" ekranından ekleyin.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    String? selectedId = members.first['id'] as String;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Cleanza Ekibini Değiştir'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${job.title} — ${job.customerName ?? job.id}'),
+              const SizedBox(height: 8),
+              Text(
+                'Fiyat değişmez. Yalnızca ödeme henüz başlamadıysa ve seçilen '
+                'hesabın ödeme (iyzico) hesabı hazırsa taşınır.',
+                style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: selectedId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Yeni hesap'),
+                items: [
+                  for (final m in members)
+                    DropdownMenuItem(
+                      value: m['id'] as String,
+                      child: Text(
+                        '${m['name']}${m['province'] != null ? ' (${m['province']})' : ''}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (v) => setDialogState(() => selectedId = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Vazgeç'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Taşı'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || selectedId == null) return;
+
+    try {
+      await FirebaseFunctions.instanceFor(region: 'us-central1')
+          .httpsCallable('reassignInternalTeamJob')
+          .call(<String, dynamic>{'jobId': job.id, 'providerId': selectedId});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('İş yeni Cleanza Ekibi hesabına taşındı.'),
+        ),
+      );
+      _refresh();
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message ?? 'İş taşınamadı.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('İş taşınamadı: $e')));
+    }
+  }
+
+  /// Repricing after a Cleanza Ekibi dispatch — e.g. the customer negotiated
+  /// once they saw the payment screen's real total. Only allowed while
+  /// payment hasn't started yet (see updateInternalTeamOfferPrice.ts).
+  Future<void> _updateInternalTeamPrice(JobCard job) async {
+    if (!mounted) return;
+    final priceController = TextEditingController(
+      text: job.agreedPrice?.toStringAsFixed(0) ?? '',
+    );
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Cleanza Ekibi Fiyatını Güncelle'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${job.title} — ${job.customerName ?? job.id}'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: priceController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Usta Net Tutarı (TL)',
+                  hintText: 'Müşteriye komisyon + KDV eklenerek gösterilir',
+                ),
+                onChanged: (_) => setDialogState(() {}),
+              ),
+              const SizedBox(height: 8),
+              Builder(
+                builder: (context) {
+                  final parsed = double.tryParse(
+                    priceController.text.trim().replaceAll(',', '.'),
+                  );
+                  if (parsed == null || parsed <= 0) {
+                    return Text(
+                      'Müşteri toplam tutarı burada görünecek.',
+                      style: TextStyle(
+                        color: AppTheme.secondaryGrey,
+                        fontSize: 12,
+                      ),
+                    );
+                  }
+                  final customerTotal = CleanzaPricing.calculate(
+                    parsed,
+                  ).customerTotal;
+                  return Text(
+                    'Müşteri toplam tutarı: ${customerTotal.toStringAsFixed(2)} TL',
+                    style: TextStyle(
+                      color: AppTheme.accentMustard,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Vazgeç'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Güncelle'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true) return;
+    final price = double.tryParse(
+      priceController.text.trim().replaceAll(',', '.'),
+    );
+    if (price == null || price <= 0) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Geçerli bir fiyat girmelisiniz.')),
+      );
+      return;
+    }
+
+    try {
+      await FirebaseFunctions.instanceFor(region: 'us-central1')
+          .httpsCallable('updateInternalTeamOfferPrice')
+          .call(<String, dynamic>{'jobId': job.id, 'manualPrice': price});
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Fiyat güncellendi.')));
+      _refresh();
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Fiyat güncellenemedi.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Fiyat güncellenemedi: $e')));
+    }
+  }
 }
 
 class _JobRow extends StatelessWidget {
@@ -373,11 +648,15 @@ class _JobRow extends StatelessWidget {
     required this.job,
     required this.onTap,
     required this.onDispatchToInternalTeam,
+    required this.onUpdateInternalTeamPrice,
+    required this.onReassignInternalTeam,
   });
 
   final JobCard job;
   final VoidCallback onTap;
   final VoidCallback onDispatchToInternalTeam;
+  final VoidCallback onUpdateInternalTeamPrice;
+  final VoidCallback onReassignInternalTeam;
 
   @override
   Widget build(BuildContext context) {
@@ -397,7 +676,9 @@ class _JobRow extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppTheme.secondaryGrey.withValues(alpha: 0.3)),
+            border: Border.all(
+              color: AppTheme.secondaryGrey.withValues(alpha: 0.3),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -415,7 +696,7 @@ class _JobRow extends StatelessWidget {
                           (job.customerName?.trim().isNotEmpty ?? false)
                               ? job.customerName!.trim()
                               : 'Müşteri adı yok',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.textCream,
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
@@ -433,9 +714,10 @@ class _JobRow extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (job.isUrgent) const CrmStatusChip(label: 'Acil', color: Colors.orange),
+                  if (job.isUrgent)
+                    const CrmStatusChip(label: 'Acil', color: Colors.orange),
                   if (isTestJob(job))
-                    const CrmStatusChip(label: 'Test', color: AppTheme.secondaryGrey),
+                    CrmStatusChip(label: 'Test', color: AppTheme.secondaryGrey),
                 ],
               ),
               const SizedBox(height: 6),
@@ -456,7 +738,7 @@ class _JobRow extends StatelessWidget {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.phone_outlined,
                           size: 12,
                           color: AppTheme.secondaryGrey,
@@ -464,7 +746,7 @@ class _JobRow extends StatelessWidget {
                         const SizedBox(width: 2),
                         Text(
                           job.customerPhone!.trim(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.secondaryGrey,
                             fontSize: 11,
                           ),
@@ -473,27 +755,45 @@ class _JobRow extends StatelessWidget {
                     ),
                   Text(
                     TurkishRelativeTime.format(job.createdAt),
-                    style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+                    style: TextStyle(
+                      color: AppTheme.secondaryGrey,
+                      fontSize: 11,
+                    ),
                   ),
                   Text(
                     job.category,
-                    style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+                    style: TextStyle(
+                      color: AppTheme.secondaryGrey,
+                      fontSize: 11,
+                    ),
                   ),
                   if (location.isNotEmpty)
                     Text(
                       location,
-                      style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+                      style: TextStyle(
+                        color: AppTheme.secondaryGrey,
+                        fontSize: 11,
+                      ),
                     ),
                   CrmStatusChip(
-                    label: JobStatusMapper.turkishLabel(job.firestoreStatus, job: job),
+                    label: JobStatusMapper.turkishLabel(
+                      job.firestoreStatus,
+                      job: job,
+                    ),
                   ),
                   Text(
                     '${job.offerCount} teklif',
-                    style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+                    style: TextStyle(
+                      color: AppTheme.secondaryGrey,
+                      fontSize: 11,
+                    ),
                   ),
                   Text(
                     job.paymentStatus.name,
-                    style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+                    style: TextStyle(
+                      color: AppTheme.secondaryGrey,
+                      fontSize: 11,
+                    ),
                   ),
                 ],
               ),
@@ -505,6 +805,41 @@ class _JobRow extends StatelessWidget {
                     onPressed: onDispatchToInternalTeam,
                     icon: const Icon(Icons.shield_outlined, size: 16),
                     label: const Text('Cleanza Ekibine Yönlendir'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.accentMustard,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ),
+              ],
+              // Müşteri pazarlık ettiğinde fiyatı düzeltme imkanı — sadece
+              // ödeme başlamadan önce (backend aynı koşulu tekrar kontrol
+              // eder, bu sadece UI'da doğru anda gösterme).
+              if (job.dispatchedToInternalTeam &&
+                  job.paymentStatus == PaymentStatus.pending) ...[
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: onUpdateInternalTeamPrice,
+                    icon: const Icon(Icons.price_change_outlined, size: 16),
+                    label: const Text('Fiyatı Güncelle'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.accentMustard,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: onReassignInternalTeam,
+                    icon: const Icon(Icons.swap_horiz, size: 16),
+                    label: const Text('Ekip Hesabını Değiştir'),
                     style: TextButton.styleFrom(
                       foregroundColor: AppTheme.accentMustard,
                       padding: EdgeInsets.zero,

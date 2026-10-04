@@ -769,6 +769,7 @@ async function issueProviderCertificationHandler(request) {
         source: 'manual_staff',
         competency: text(request.data?.competency) || undefined,
     });
+    await (0, provider_trust_system_1.recalculateProviderTrustInternal)(providerId, environment, testRunId, ctx.staffId);
     return { ok: true, certificationId: certId };
 }
 async function revokeProviderCertificationHandler(request) {

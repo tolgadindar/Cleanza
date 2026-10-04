@@ -12,7 +12,7 @@ const root = (0, node_path_1.join)(__dirname, '..', '..');
 (0, node_test_1.describe)('updateProviderOfferHandler — server-authoritative price update', () => {
     (0, node_test_1.it)('never reads client-supplied customerTotal/pricing fields for the recompute', () => {
         const src = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, 'src', 'marketplace', 'update_provider_offer.ts'), 'utf8');
-        strict_1.default.match(src, /calculateCleanzaPricing\(newPrice\)/);
+        strict_1.default.match(src, /calculateCleanzaPricing\(newPrice,/);
         strict_1.default.doesNotMatch(src, /request\.data\?\.customerTotal/);
         strict_1.default.doesNotMatch(src, /request\.data\?\.pricing/);
         strict_1.default.doesNotMatch(src, /request\.data\?\.providerAmount/);

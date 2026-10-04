@@ -18,6 +18,9 @@ class ProviderFinanceProfile {
     this.contactSurname,
     this.email,
     this.phoneNumber,
+    this.ibanBank,
+    this.ibanValid,
+    this.holderNameMatch = 'unknown',
   });
 
   final String? legalStatus;
@@ -37,6 +40,14 @@ class ProviderFinanceProfile {
   final String? contactSurname;
   final String? email;
   final String? phoneNumber;
+
+  /// Bank name read from the IBAN's bank code (null when unknown).
+  final String? ibanBank;
+  final bool? ibanValid;
+
+  /// 'match' | 'mismatch' | 'unknown' - the name on the finance form compared
+  /// with the name on the usta's account (server-computed).
+  final String holderNameMatch;
 
   bool get hasSavedProfile => legalStatus != null;
 
@@ -59,6 +70,9 @@ class ProviderFinanceProfile {
         contactSurname: map['contactSurname'] as String?,
         email: map['email'] as String?,
         phoneNumber: map['phoneNumber'] as String?,
+        ibanBank: map['ibanBank'] as String?,
+        ibanValid: map['ibanValid'] as bool?,
+        holderNameMatch: map['holderNameMatch'] as String? ?? 'unknown',
       );
 }
 
@@ -159,13 +173,26 @@ class ProviderFinanceService {
         .toList();
   }
 
+  /// Every approved usta's finance-profile status, not just pending reviews
+  /// — answers "who hasn't even filled in IBAN/tax info yet".
+  Future<List<Map<String, dynamic>>> listAllProviderStatuses() async {
+    final result = await _functions
+        .httpsCallable('listAllProviderFinanceStatuses')
+        .call();
+    return (result.data['providers'] as List? ?? const [])
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList();
+  }
+
   Future<void> review({
     required String providerId,
     required String status,
+    bool acknowledgeHolderMismatch = false,
   }) async {
     await _functions.httpsCallable('reviewProviderFinanceProfile').call({
       'providerId': providerId,
       'status': status,
+      if (acknowledgeHolderMismatch) 'acknowledgeHolderMismatch': true,
     });
   }
 }

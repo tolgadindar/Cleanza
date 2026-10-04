@@ -203,7 +203,51 @@ class JobIntakeState {
     return null;
   }
 
+  static const _descriptionSkipLabels = {
+    'Kategori',
+    'Hizmet türü',
+    'Haşere türü',
+    'Medya',
+    'Konum',
+    'Kat',
+    'Asansör',
+    'Park',
+    'Talep türü',
+    'Tarih',
+    'Saat aralığı',
+    'Alternatif tarih',
+    'Alternatif saat',
+    'Açıklama',
+    'Telefon',
+    'Adres gizliliği',
+  };
+
+  /// The wizard no longer has a free-text description step (funnel
+  /// simplification, 2026-10-03). When the customer wrote nothing, derive a
+  /// readable description from the category, service type and the answered
+  /// questions so providers and the backend (min length) still get one.
+  void ensureDescription() {
+    if (description.trim().length >= 30) return;
+    final parts = <String>['${categoryConfig.label} - ${selectedServiceType ?? ''} talebi.'];
+    // Question labels carry UI hints ("(birden fazla seçebilirsin)") and a
+    // trailing "?" — strip them so the text reads naturally to providers.
+    String clean(String label) => label
+        .replaceAll(RegExp(r'\s*\([^)]*\)'), '')
+        .replaceAll(RegExp(r'[?:\s]+$'), '')
+        .trim();
+    for (final item in buildSummaryItems(phoneVerified: false)) {
+      if (_descriptionSkipLabels.contains(item.label)) continue;
+      parts.add('${clean(item.label)}: ${item.value}.');
+    }
+    var text = parts.join(' ').trim();
+    if (text.length < 30) {
+      text = '$text Ayrıntılar usta ile görüşülecek.';
+    }
+    description = text;
+  }
+
   String? validateForSubmit() {
+    ensureDescription();
     final stepError = validateAllStepsExceptSummary();
     if (stepError != null) return stepError;
 
@@ -686,6 +730,109 @@ class JobIntakeState {
 
   JobPriority resolvePriority() =>
       urgency == 'bugun_acil' ? JobPriority.urgent : JobPriority.normal;
+
+  /// Text/selection snapshot for `JobDraftStorageService` — deliberately
+  /// excludes `pendingMedia` bytes (see `job_draft_media_store.dart`, saved
+  /// separately keyed by `PendingJobMedia.id`). Only the metadata needed to
+  /// re-fetch those bytes and rebuild the `PendingJobMedia` list is kept
+  /// here (`mediaRefs`).
+  Map<String, dynamic> toDraftJson() => {
+    'version': 1,
+    'categoryName': categoryConfig.label,
+    'savedAt': DateTime.now().toIso8601String(),
+    'stepIndex': stepIndex,
+    'selectedServiceType': selectedServiceType,
+    'answers': answers,
+    'city': city,
+    'district': district,
+    'neighborhood': neighborhood,
+    'fullAddress': fullAddress,
+    'addressNote': addressNote,
+    'urgency': urgency,
+    'preferredDateType': preferredDateType,
+    'preferredDate': preferredDate?.toIso8601String(),
+    'preferredTimeRange': preferredTimeRange,
+    'alternativeDate': alternativeDate?.toIso8601String(),
+    'alternativeTimeRange': alternativeTimeRange,
+    'propertyType': propertyType,
+    'floor': floor,
+    'elevatorAvailable': elevatorAvailable,
+    'parkingAvailable': parkingAvailable,
+    'buildingAge': buildingAge,
+    'materialProvidedBy': materialProvidedBy,
+    'invoiceNeeded': invoiceNeeded,
+    'description': description,
+    'extraNotes': extraNotes,
+    'budgetMin': budgetMin,
+    'budgetMax': budgetMax,
+    'mediaRefs': pendingMedia
+        .map(
+          (m) => {
+            'id': m.id,
+            'name': m.name,
+            'isVideo': m.isVideo,
+            'contentType': m.contentType,
+            'knownByteSize': m.knownByteSize,
+            'capturedAt': m.capturedAt?.toIso8601String(),
+          },
+        )
+        .toList(),
+  };
+
+  /// Restores every field this class owns from a draft previously produced
+  /// by [toDraftJson]. Caller is responsible for matching `categoryName`
+  /// beforehand (see `JobDraftStorageService.read`) and for rebuilding
+  /// `pendingMedia` from the restored `mediaRefs` once the corresponding
+  /// bytes are fetched from `JobDraftMediaStore` (async, done by the wizard
+  /// screen — this method only restores the metadata list as a placeholder
+  /// with empty bytes, immediately overwritten by the caller).
+  void applyDraftJson(Map<String, dynamic> json) {
+    stepIndex = (json['stepIndex'] as num?)?.toInt() ?? 0;
+    selectedServiceType = json['selectedServiceType'] as String?;
+    final restoredAnswers = json['answers'];
+    if (restoredAnswers is Map) {
+      answers
+        ..clear()
+        ..addAll(Map<String, dynamic>.from(restoredAnswers));
+    }
+    city = json['city'] as String?;
+    district = json['district'] as String?;
+    neighborhood = json['neighborhood'] as String?;
+    fullAddress = json['fullAddress'] as String?;
+    addressNote = json['addressNote'] as String?;
+    urgency = json['urgency'] as String?;
+    preferredDateType = json['preferredDateType'] as String?;
+    preferredDate = _parseDate(json['preferredDate']);
+    preferredTimeRange = json['preferredTimeRange'] as String?;
+    alternativeDate = _parseDate(json['alternativeDate']);
+    alternativeTimeRange = json['alternativeTimeRange'] as String?;
+    propertyType = json['propertyType'] as String?;
+    floor = json['floor'] as String?;
+    elevatorAvailable = json['elevatorAvailable'] as String?;
+    parkingAvailable = json['parkingAvailable'] as String?;
+    buildingAge = json['buildingAge'] as String?;
+    materialProvidedBy = json['materialProvidedBy'] as String?;
+    invoiceNeeded = json['invoiceNeeded'] as String?;
+    description = json['description'] as String? ?? '';
+    extraNotes = json['extraNotes'] as String?;
+    budgetMin = (json['budgetMin'] as num?)?.toDouble();
+    budgetMax = (json['budgetMax'] as num?)?.toDouble();
+    if (stepIndex >= steps.length) stepIndex = steps.length - 1;
+    if (stepIndex < 0) stepIndex = 0;
+  }
+
+  static DateTime? _parseDate(Object? value) {
+    if (value is! String || value.isEmpty) return null;
+    return DateTime.tryParse(value);
+  }
+
+  /// The `mediaRefs` metadata list from a draft JSON — used by the wizard
+  /// screen to know which media ids to fetch bytes for.
+  static List<Map<String, dynamic>> draftMediaRefs(Map<String, dynamic> json) {
+    final raw = json['mediaRefs'];
+    if (raw is! List) return const [];
+    return raw.whereType<Map>().map(Map<String, dynamic>.from).toList();
+  }
 
   JobCard toJobCard({
     required String jobId,

@@ -84,7 +84,7 @@ class _PrinciplesTab extends StatelessWidget {
         _meta('Politika sürümü', view.policyVersion),
         _meta('Yürürlük tarihi', view.effectiveDateIso),
         const SizedBox(height: 16),
-        const Text(
+        Text(
           'Adalet ilkeleri',
           style: TextStyle(
             color: AppTheme.accentMustard,
@@ -103,7 +103,7 @@ class _PrinciplesTab extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 16),
-        const Text(
+        Text(
           'Kanıt ilkeleri',
           style: TextStyle(
             color: AppTheme.accentMustard,
@@ -121,7 +121,7 @@ class _PrinciplesTab extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 16),
-        const Text(
+        Text(
           'İtiraz',
           style: TextStyle(
             color: AppTheme.accentMustard,
@@ -201,7 +201,7 @@ class _ViolationsTab extends StatelessWidget {
         for (final entry in byCat.entries) ...[
           Text(
             entry.key.titleTr,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.accentMustard,
               fontWeight: FontWeight.w700,
             ),
@@ -213,7 +213,7 @@ class _ViolationsTab extends StatelessWidget {
               child: ListTile(
                 title: Text(
                   v.titleTr,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w600,
                   ),
@@ -253,7 +253,7 @@ class _SanctionsTab extends StatelessWidget {
             child: ListTile(
               title: Text(
                 s.level.titleTr,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w700,
                 ),
@@ -275,7 +275,7 @@ class _SanctionsTab extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           'Geçici koruyucu tedbirler',
           style: TextStyle(
             color: AppTheme.accentMustard,
@@ -293,7 +293,7 @@ class _SanctionsTab extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           'Düzeltme / iyileştirme',
           style: TextStyle(
             color: AppTheme.accentMustard,

@@ -34,7 +34,7 @@ class ContextualConductWarningBanner extends StatelessWidget {
         children: [
           Text(
             warning.titleTr,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.accentMustard,
               fontWeight: FontWeight.w700,
               fontSize: 13,

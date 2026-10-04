@@ -26,7 +26,7 @@ class IntakeQuestionField extends StatelessWidget {
         children: [
           Text(
             question.label,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w600,
               fontSize: 15,
@@ -159,7 +159,7 @@ class _IntakeStableTextFieldState extends State<_IntakeStableTextField> {
       inputFormatters: widget.isNumber
           ? [FilteringTextInputFormatter.digitsOnly]
           : null,
-      style: const TextStyle(color: AppTheme.textCream),
+      style: TextStyle(color: AppTheme.textCream),
       decoration: InputDecoration(
         hintText: widget.placeholder,
         filled: true,
@@ -198,7 +198,7 @@ class IntakeOptionPicker extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             color: AppTheme.textCream,
             fontWeight: FontWeight.w600,
             fontSize: 15,
@@ -243,7 +243,7 @@ class IntakeServiceTypePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (serviceTypes.isEmpty) {
-      return const Text(
+      return Text(
         'Bu kategori için hizmet seçenekleri yüklenemedi.',
         style: TextStyle(color: AppTheme.textCream),
       );
@@ -253,7 +253,7 @@ class IntakeServiceTypePicker extends StatelessWidget {
       children: [
         Text(
           pickerTitle ?? 'Hizmet türünü seçin',
-          style: const TextStyle(
+          style: TextStyle(
             color: AppTheme.textCream,
             fontWeight: FontWeight.w600,
             fontSize: 15,

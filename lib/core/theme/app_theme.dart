@@ -1,8 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+/// Global current-mode holder. AppTheme's color getters read this instead of
+/// a fixed constant so the whole app can switch between the night (original)
+/// and day palettes. Written only by [ThemeModeController]
+/// (theme_mode_controller.dart) — never set this directly elsewhere.
+///
+/// A [ValueNotifier] rather than a plain field so main.dart's root widget
+/// can key its MaterialApp off it and force a full remount on change —
+/// static getters aren't part of Flutter's InheritedWidget rebuild chain, so
+/// without that remount, already-built screens would keep showing stale
+/// colors after a mode switch.
+class AppThemeMode {
+  AppThemeMode._();
+
+  static final ValueNotifier<Brightness> brightness = ValueNotifier<Brightness>(
+    Brightness.dark,
+  );
+
+  static bool get isLight => brightness.value == Brightness.light;
+}
+
 /// Exact tokens extracted from the Cleanza login landing screen
-/// ([LoginEntryScreen] in auth_route_guard.dart).
+/// ([LoginEntryScreen] in auth_route_guard.dart). This is the app's fixed
+/// brand-identity dark palette — the pre-auth landing screen intentionally
+/// stays on this regardless of the signed-in customer's day/night
+/// preference, so these values are NOT mode-aware and must stay literal
+/// constants.
 ///
 /// Source values (do not change without updating the login landing):
 /// - scaffold / page background: `Color(0xFF2F3E2E)`
@@ -37,20 +61,63 @@ class CleanzaColors {
   static const Color testMode = Color(0xFFB39DDB);
 }
 
+/// Gündüz (day) palette — derived from the owner-supplied brand reference
+/// (cream background, deep-ink-green headings, mustard/orange accent,
+/// warm-grey body text). Same accent hue as [CleanzaColors] so the brand
+/// reads consistently in both modes; only the ink/background pairing flips.
+class CleanzaLightColors {
+  CleanzaLightColors._();
+
+  static const Color background = Color(0xFFF7F3EA); // warm cream
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color accentOrange = Color(0xFFF59E0B); // same brand accent
+  static const Color textPrimary = Color(0xFF22301F); // deep ink green
+  static const Color textSecondary = Color(0xFF6E6A5C); // warm grey
+
+  static const Color backgroundSecondary = Color(0xFFEFE9DA);
+  static const Color surfaceElevated = Color(0xFFFFFFFF);
+  static const Color surfaceSelected = Color(0xFFF3E7C9);
+  static const Color primary = Color(0xFF2F3E2E);
+  static const Color primaryContainer = Color(0xFFFBEAC7);
+
+  static const Color border = Color(0x1F22301F); // ink ~12%
+  static const Color divider = Color(0x1422301F); // ink ~8%
+
+  // Deepened versus the dark-mode values for AA contrast on a light ground.
+  static const Color success = Color(0xFF2F8F5B);
+  static const Color error = Color(0xFFD64545);
+  static const Color warning = Color(0xFFB8792C);
+  static const Color info = Color(0xFF2E7DD6);
+  static const Color testMode = Color(0xFF7C5CBF);
+}
+
 class AppTheme {
-  /// Backward-compatible aliases — map to login-screen tokens so existing
-  /// `AppTheme.*` usages pick up the new visual identity automatically.
-  static const Color primaryOlive = CleanzaColors.primary;
-  static const Color backgroundOlive = CleanzaColors.background;
-  static const Color textCream = CleanzaColors.textPrimary;
-  static const Color accentMustard = CleanzaColors.accentOrange;
-  static const Color secondaryGrey = Color(0xFF9AA39A);
-  static const Color surfaceOlive = CleanzaColors.surface;
-  static const Color navyBlue = CleanzaColors.primary;
-  static const Color champagneGold = CleanzaColors.accentOrange;
-  static const Color creamPaper = CleanzaColors.background;
-  static const Color softGrey = secondaryGrey;
-  static const Color darkText = CleanzaColors.textPrimary;
+  /// Backward-compatible aliases — map to the current-mode tokens so
+  /// existing `AppTheme.*` usages pick up day/night switching automatically.
+  /// These are getters (not `const`) specifically so they can react to
+  /// [AppThemeMode]; any call site that needs a compile-time constant must
+  /// use a literal color instead.
+  static Color get primaryOlive =>
+      AppThemeMode.isLight ? CleanzaLightColors.primary : CleanzaColors.primary;
+  static Color get backgroundOlive => AppThemeMode.isLight
+      ? CleanzaLightColors.background
+      : CleanzaColors.background;
+  static Color get textCream => AppThemeMode.isLight
+      ? CleanzaLightColors.textPrimary
+      : CleanzaColors.textPrimary;
+  static Color get accentMustard => AppThemeMode.isLight
+      ? CleanzaLightColors.accentOrange
+      : CleanzaColors.accentOrange;
+  static Color get secondaryGrey => AppThemeMode.isLight
+      ? CleanzaLightColors.textSecondary
+      : const Color(0xFF9AA39A);
+  static Color get surfaceOlive =>
+      AppThemeMode.isLight ? CleanzaLightColors.surface : CleanzaColors.surface;
+  static Color get navyBlue => primaryOlive;
+  static Color get champagneGold => accentMustard;
+  static Color get creamPaper => backgroundOlive;
+  static Color get softGrey => secondaryGrey;
+  static Color get darkText => textCream;
 
   static const List<String> fontFallback = ['Inter', 'Roboto', 'sans-serif'];
   static const double cardRadius = 16;
@@ -76,78 +143,127 @@ class AppTheme {
     ).copyWith(fontFamilyFallback: fontFallback);
   }
 
-  static ColorScheme get colorScheme {
-    return const ColorScheme(
-      brightness: Brightness.dark,
-      primary: CleanzaColors.accentOrange,
-      onPrimary: CleanzaColors.background,
-      primaryContainer: CleanzaColors.primaryContainer,
-      onPrimaryContainer: CleanzaColors.textPrimary,
-      secondary: CleanzaColors.accentOrange,
-      onSecondary: CleanzaColors.background,
-      secondaryContainer: Color(0x33F59E0B),
-      onSecondaryContainer: CleanzaColors.textPrimary,
-      tertiary: CleanzaColors.surfaceElevated,
-      onTertiary: CleanzaColors.textPrimary,
-      tertiaryContainer: CleanzaColors.surfaceSelected,
-      onTertiaryContainer: CleanzaColors.textPrimary,
-      error: CleanzaColors.error,
-      onError: CleanzaColors.textPrimary,
-      surface: CleanzaColors.surface,
-      onSurface: CleanzaColors.textPrimary,
-      surfaceContainerHighest: CleanzaColors.surfaceElevated,
-      onSurfaceVariant: CleanzaColors.textSecondary,
-      outline: CleanzaColors.border,
-      outlineVariant: CleanzaColors.divider,
-      shadow: Color(0x73000000),
-      scrim: Color(0x99000000),
-      inverseSurface: CleanzaColors.surfaceElevated,
-      onInverseSurface: CleanzaColors.textPrimary,
-      inversePrimary: CleanzaColors.accentOrange,
-      surfaceTint: CleanzaColors.accentOrange,
+  static ColorScheme colorSchemeFor(Brightness brightness) {
+    final isLight = brightness == Brightness.light;
+    final bg = isLight ? CleanzaLightColors.background : CleanzaColors.background;
+    final surface = isLight ? CleanzaLightColors.surface : CleanzaColors.surface;
+    final accent = isLight
+        ? CleanzaLightColors.accentOrange
+        : CleanzaColors.accentOrange;
+    final textPrimary = isLight
+        ? CleanzaLightColors.textPrimary
+        : CleanzaColors.textPrimary;
+    final textSecondary = isLight
+        ? CleanzaLightColors.textSecondary
+        : CleanzaColors.textSecondary;
+    final surfaceElevated = isLight
+        ? CleanzaLightColors.surfaceElevated
+        : CleanzaColors.surfaceElevated;
+    final surfaceSelected = isLight
+        ? CleanzaLightColors.surfaceSelected
+        : CleanzaColors.surfaceSelected;
+    final primaryContainer = isLight
+        ? CleanzaLightColors.primaryContainer
+        : CleanzaColors.primaryContainer;
+    final error = isLight ? CleanzaLightColors.error : CleanzaColors.error;
+    final border = isLight ? CleanzaLightColors.border : CleanzaColors.border;
+    final divider = isLight ? CleanzaLightColors.divider : CleanzaColors.divider;
+    // The two modes' surfaces, swapped — used for Material's "inverse"
+    // slots (e.g. SnackBar-on-light-theme uses a dark chip and vice versa).
+    final inverseSurface = isLight ? CleanzaColors.surface : CleanzaLightColors.surface;
+    final onInverseSurface =
+        isLight ? CleanzaColors.textPrimary : CleanzaLightColors.textPrimary;
+
+    return ColorScheme(
+      brightness: brightness,
+      primary: accent,
+      onPrimary: bg,
+      primaryContainer: primaryContainer,
+      onPrimaryContainer: textPrimary,
+      secondary: accent,
+      onSecondary: bg,
+      secondaryContainer: accent.withValues(alpha: isLight ? 0.16 : 0.2),
+      onSecondaryContainer: textPrimary,
+      tertiary: surfaceElevated,
+      onTertiary: textPrimary,
+      tertiaryContainer: surfaceSelected,
+      onTertiaryContainer: textPrimary,
+      error: error,
+      onError: isLight ? Colors.white : CleanzaColors.textPrimary,
+      surface: surface,
+      onSurface: textPrimary,
+      surfaceContainerHighest: surfaceElevated,
+      onSurfaceVariant: textSecondary,
+      outline: border,
+      outlineVariant: divider,
+      shadow: isLight ? const Color(0x1F000000) : const Color(0x73000000),
+      scrim: const Color(0x99000000),
+      inverseSurface: inverseSurface,
+      onInverseSurface: onInverseSurface,
+      inversePrimary: accent,
+      surfaceTint: accent,
     );
   }
 
-  /// Primary app theme (name kept for MaterialApp compatibility).
-  static ThemeData get lightTheme {
-    final scheme = colorScheme;
+  static ColorScheme get colorScheme =>
+      colorSchemeFor(AppThemeMode.brightness.value);
+
+  /// Full ThemeData for one explicit [brightness] — every color below comes
+  /// from CleanzaColors (night) or CleanzaLightColors (day), never a bare
+  /// literal, so the two modes can never drift out of sync structurally.
+  static ThemeData themeDataFor(Brightness brightness) {
+    final isLight = brightness == Brightness.light;
+    final scheme = colorSchemeFor(brightness);
+
+    final bg = isLight ? CleanzaLightColors.background : CleanzaColors.background;
+    final surface = isLight ? CleanzaLightColors.surface : CleanzaColors.surface;
+    final accent = isLight
+        ? CleanzaLightColors.accentOrange
+        : CleanzaColors.accentOrange;
+    final textPrimary = isLight
+        ? CleanzaLightColors.textPrimary
+        : CleanzaColors.textPrimary;
+    final textSecondary = isLight
+        ? CleanzaLightColors.textSecondary
+        : CleanzaColors.textSecondary;
+    final backgroundSecondary = isLight
+        ? CleanzaLightColors.backgroundSecondary
+        : CleanzaColors.backgroundSecondary;
+    final surfaceElevated = isLight
+        ? CleanzaLightColors.surfaceElevated
+        : CleanzaColors.surfaceElevated;
+    final border = isLight ? CleanzaLightColors.border : CleanzaColors.border;
+    final divider = isLight ? CleanzaLightColors.divider : CleanzaColors.divider;
+    final error = isLight ? CleanzaLightColors.error : CleanzaColors.error;
+    // Unselected nav/label chrome: dark mode uses translucent white (reads
+    // on olive); light mode needs translucent ink instead (reads on cream).
+    final unselectedChrome = isLight
+        ? textPrimary.withValues(alpha: 0.55)
+        : const Color(0x99FFFFFF);
 
     final baseTextTheme = GoogleFonts.latoTextTheme()
-        .apply(
-          bodyColor: CleanzaColors.textPrimary,
-          displayColor: CleanzaColors.textPrimary,
-        )
+        .apply(bodyColor: textPrimary, displayColor: textPrimary)
         .copyWith(
           displayLarge: _lato(
             size: 32,
             weight: FontWeight.bold,
             letterSpacing: 1.1,
-            color: CleanzaColors.textPrimary,
+            color: textPrimary,
           ),
           displayMedium: _lato(
             size: 24,
             weight: FontWeight.w600,
-            color: CleanzaColors.textPrimary,
+            color: textPrimary,
           ),
-          titleLarge: _lato(
-            size: 20,
-            weight: FontWeight.w700,
-            color: CleanzaColors.textPrimary,
-          ),
-          titleMedium: _lato(
-            weight: FontWeight.w700,
-            color: CleanzaColors.textPrimary,
-          ),
-          bodyLarge: _lato(color: CleanzaColors.textPrimary, height: 1.5),
-          bodyMedium: _lato(color: CleanzaColors.textSecondary, height: 1.45),
-          bodySmall: _lato(size: 12, color: CleanzaColors.textSecondary),
-          labelLarge: _lato(
-            color: CleanzaColors.textPrimary,
-            weight: FontWeight.w700,
-          ),
+          titleLarge: _lato(size: 20, weight: FontWeight.w700, color: textPrimary),
+          titleMedium: _lato(weight: FontWeight.w700, color: textPrimary),
+          bodyLarge: _lato(color: textPrimary, height: 1.5),
+          bodyMedium: _lato(color: textSecondary, height: 1.45),
+          bodySmall: _lato(size: 12, color: textSecondary),
+          labelLarge: _lato(color: textPrimary, weight: FontWeight.w700),
           labelMedium: _lato(
             size: 12,
-            color: CleanzaColors.textSecondary,
+            color: textSecondary,
             weight: FontWeight.w600,
           ),
         );
@@ -161,179 +277,139 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
+      brightness: brightness,
       colorScheme: scheme,
-      scaffoldBackgroundColor: CleanzaColors.background,
-      canvasColor: CleanzaColors.background,
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: CleanzaColors.accentOrange,
-        circularTrackColor: CleanzaColors.surfaceElevated,
+      scaffoldBackgroundColor: bg,
+      canvasColor: bg,
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: accent,
+        circularTrackColor: surfaceElevated,
       ),
       textTheme: baseTextTheme,
       primaryTextTheme: baseTextTheme,
-      iconTheme: const IconThemeData(color: CleanzaColors.textPrimary),
-      primaryIconTheme: const IconThemeData(color: CleanzaColors.accentOrange),
-      dividerTheme: const DividerThemeData(
-        color: CleanzaColors.divider,
-        thickness: 1,
-        space: 1,
-      ),
+      iconTheme: IconThemeData(color: textPrimary),
+      primaryIconTheme: IconThemeData(color: accent),
+      dividerTheme: DividerThemeData(color: divider, thickness: 1, space: 1),
       appBarTheme: AppBarTheme(
-        backgroundColor: CleanzaColors.background,
-        foregroundColor: CleanzaColors.textPrimary,
+        backgroundColor: bg,
+        foregroundColor: textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        iconTheme: const IconThemeData(color: CleanzaColors.textPrimary),
-        actionsIconTheme: const IconThemeData(color: CleanzaColors.textPrimary),
-        titleTextStyle: _lato(
-          color: CleanzaColors.textPrimary,
-          size: 18,
-          weight: FontWeight.w700,
-        ),
+        iconTheme: IconThemeData(color: textPrimary),
+        actionsIconTheme: IconThemeData(color: textPrimary),
+        titleTextStyle: _lato(color: textPrimary, size: 18, weight: FontWeight.w700),
       ),
       cardTheme: CardThemeData(
-        color: CleanzaColors.surface,
+        color: surface,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: rounded16.copyWith(
-          side: const BorderSide(color: CleanzaColors.border),
-        ),
+        shape: rounded16.copyWith(side: BorderSide(color: border)),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: CleanzaColors.surface,
+        backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
         elevation: 8,
         shape: rounded16,
-        titleTextStyle: _lato(
-          color: CleanzaColors.textPrimary,
-          size: 18,
-          weight: FontWeight.w700,
-        ),
-        contentTextStyle: _lato(
-          color: CleanzaColors.textSecondary,
-          size: 14,
-          height: 1.45,
-        ),
+        titleTextStyle: _lato(color: textPrimary, size: 18, weight: FontWeight.w700),
+        contentTextStyle: _lato(color: textSecondary, size: 14, height: 1.45),
       ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: CleanzaColors.surface,
-        selectedItemColor: CleanzaColors.accentOrange,
-        unselectedItemColor: Color(0x99FFFFFF),
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        backgroundColor: surface,
+        selectedItemColor: accent,
+        unselectedItemColor: unselectedChrome,
         type: BottomNavigationBarType.fixed,
         elevation: 0,
-        selectedLabelStyle: TextStyle(
+        selectedLabelStyle: const TextStyle(
           fontWeight: FontWeight.w700,
           fontSize: 11,
         ),
-        unselectedLabelStyle: TextStyle(fontSize: 11),
+        unselectedLabelStyle: const TextStyle(fontSize: 11),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: CleanzaColors.surface,
-        indicatorColor: CleanzaColors.accentOrange.withValues(alpha: 0.22),
+        backgroundColor: surface,
+        indicatorColor: accent.withValues(alpha: 0.22),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
-            color: selected
-                ? CleanzaColors.accentOrange
-                : CleanzaColors.textSecondary,
+            color: selected ? accent : textSecondary,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             fontSize: 12,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            color: selected
-                ? CleanzaColors.accentOrange
-                : CleanzaColors.textSecondary,
-          );
+          return IconThemeData(color: selected ? accent : textSecondary);
         }),
       ),
-      drawerTheme: const DrawerThemeData(
-        backgroundColor: CleanzaColors.surface,
+      drawerTheme: DrawerThemeData(
+        backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
       ),
-      tabBarTheme: const TabBarThemeData(
-        labelColor: CleanzaColors.accentOrange,
-        unselectedLabelColor: CleanzaColors.textSecondary,
-        indicatorColor: CleanzaColors.accentOrange,
-        dividerColor: CleanzaColors.divider,
+      tabBarTheme: TabBarThemeData(
+        labelColor: accent,
+        unselectedLabelColor: textSecondary,
+        indicatorColor: accent,
+        dividerColor: divider,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: CleanzaColors.backgroundSecondary.withValues(alpha: 0.65),
-        labelStyle: const TextStyle(color: CleanzaColors.textSecondary),
-        hintStyle: TextStyle(
-          color: CleanzaColors.textPrimary.withValues(alpha: 0.55),
-        ),
-        helperStyle: const TextStyle(color: CleanzaColors.textSecondary),
-        errorStyle: const TextStyle(color: CleanzaColors.error),
-        prefixIconColor: CleanzaColors.textSecondary,
-        suffixIconColor: CleanzaColors.textSecondary,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
+        fillColor: backgroundSecondary.withValues(alpha: isLight ? 0.9 : 0.65),
+        labelStyle: TextStyle(color: textSecondary),
+        hintStyle: TextStyle(color: textPrimary.withValues(alpha: 0.55)),
+        helperStyle: TextStyle(color: textSecondary),
+        errorStyle: TextStyle(color: error),
+        prefixIconColor: textSecondary,
+        suffixIconColor: textSecondary,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(fieldRadius),
-          borderSide: const BorderSide(color: CleanzaColors.border),
+          borderSide: BorderSide(color: border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(fieldRadius),
-          borderSide: const BorderSide(
-            color: CleanzaColors.accentOrange,
-            width: 1.6,
-          ),
+          borderSide: BorderSide(color: accent, width: 1.6),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(fieldRadius),
-          borderSide: const BorderSide(color: CleanzaColors.error),
+          borderSide: BorderSide(color: error),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(fieldRadius),
-          borderSide: const BorderSide(color: CleanzaColors.error, width: 1.6),
+          borderSide: BorderSide(color: error, width: 1.6),
         ),
         disabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(fieldRadius),
-          borderSide: BorderSide(
-            color: CleanzaColors.border.withValues(alpha: 0.4),
-          ),
+          borderSide: BorderSide(color: border.withValues(alpha: 0.4)),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: CleanzaColors.accentOrange,
-          foregroundColor: CleanzaColors.background,
-          disabledBackgroundColor: CleanzaColors.surfaceElevated,
-          disabledForegroundColor: CleanzaColors.textSecondary,
+          backgroundColor: accent,
+          foregroundColor: bg,
+          disabledBackgroundColor: surfaceElevated,
+          disabledForegroundColor: textSecondary,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
           shape: rounded12,
-          textStyle: GoogleFonts.lato(
-            fontWeight: FontWeight.w700,
-            fontSize: 16,
-          ),
+          textStyle: GoogleFonts.lato(fontWeight: FontWeight.w700, fontSize: 16),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: CleanzaColors.accentOrange,
-          foregroundColor: CleanzaColors.background,
-          disabledBackgroundColor: CleanzaColors.surfaceElevated,
-          disabledForegroundColor: CleanzaColors.textSecondary,
+          backgroundColor: accent,
+          foregroundColor: bg,
+          disabledBackgroundColor: surfaceElevated,
+          disabledForegroundColor: textSecondary,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           shape: rounded12,
-          textStyle: GoogleFonts.lato(
-            fontWeight: FontWeight.w700,
-            fontSize: 15,
-          ),
+          textStyle: GoogleFonts.lato(fontWeight: FontWeight.w700, fontSize: 15),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: CleanzaColors.accentOrange,
-          side: const BorderSide(color: CleanzaColors.accentOrange, width: 1.3),
+          foregroundColor: accent,
+          side: BorderSide(color: accent, width: 1.3),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
           shape: rounded12,
           textStyle: GoogleFonts.lato(fontWeight: FontWeight.w600),
@@ -341,94 +417,90 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: CleanzaColors.accentOrange,
+          foregroundColor: accent,
           textStyle: GoogleFonts.lato(fontWeight: FontWeight.w600),
         ),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: CleanzaColors.accentOrange,
-        foregroundColor: CleanzaColors.background,
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: accent,
+        foregroundColor: bg,
         elevation: 2,
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: CleanzaColors.surfaceElevated,
-        selectedColor: CleanzaColors.accentOrange.withValues(alpha: 0.25),
-        disabledColor: CleanzaColors.backgroundSecondary,
-        labelStyle: const TextStyle(color: CleanzaColors.textPrimary),
-        secondaryLabelStyle: const TextStyle(color: CleanzaColors.textPrimary),
-        side: const BorderSide(color: CleanzaColors.border),
+        backgroundColor: surfaceElevated,
+        selectedColor: accent.withValues(alpha: 0.25),
+        disabledColor: backgroundSecondary,
+        labelStyle: TextStyle(color: textPrimary),
+        secondaryLabelStyle: TextStyle(color: textPrimary),
+        side: BorderSide(color: border),
         shape: rounded12,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: CleanzaColors.surfaceElevated,
-        contentTextStyle: const TextStyle(color: CleanzaColors.textPrimary),
-        actionTextColor: CleanzaColors.accentOrange,
+        backgroundColor: surfaceElevated,
+        contentTextStyle: TextStyle(color: textPrimary),
+        actionTextColor: accent,
         behavior: SnackBarBehavior.floating,
         shape: rounded12,
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: CleanzaColors.surface,
+        color: surface,
         surfaceTintColor: Colors.transparent,
-        textStyle: const TextStyle(color: CleanzaColors.textPrimary),
+        textStyle: TextStyle(color: textPrimary),
         shape: rounded12,
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: CleanzaColors.surfaceElevated,
+          color: surfaceElevated,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: CleanzaColors.border),
+          border: Border.all(color: border),
         ),
-        textStyle: const TextStyle(
-          color: CleanzaColors.textPrimary,
-          fontSize: 12,
-        ),
+        textStyle: TextStyle(color: textPrimary, fontSize: 12),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return CleanzaColors.accentOrange;
-          }
+          if (states.contains(WidgetState.selected)) return accent;
           return Colors.transparent;
         }),
-        checkColor: const WidgetStatePropertyAll(CleanzaColors.background),
-        side: const BorderSide(color: CleanzaColors.border, width: 1.4),
+        checkColor: WidgetStatePropertyAll(bg),
+        side: BorderSide(color: border, width: 1.4),
       ),
       radioTheme: RadioThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return CleanzaColors.accentOrange;
-          }
-          return CleanzaColors.textSecondary;
+          if (states.contains(WidgetState.selected)) return accent;
+          return textSecondary;
         }),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return CleanzaColors.accentOrange;
-          }
-          return CleanzaColors.textSecondary;
+          if (states.contains(WidgetState.selected)) return accent;
+          return textSecondary;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return CleanzaColors.accentOrange.withValues(alpha: 0.35);
+            return accent.withValues(alpha: 0.35);
           }
-          return CleanzaColors.surfaceElevated;
+          return surfaceElevated;
         }),
       ),
-      listTileTheme: const ListTileThemeData(
-        iconColor: CleanzaColors.textPrimary,
-        textColor: CleanzaColors.textPrimary,
+      listTileTheme: ListTileThemeData(
+        iconColor: textPrimary,
+        textColor: textPrimary,
         tileColor: Colors.transparent,
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: CleanzaColors.surface,
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
-        modalBackgroundColor: CleanzaColors.surface,
-        shape: RoundedRectangleBorder(
+        modalBackgroundColor: surface,
+        shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
       ),
     );
   }
+
+  /// Primary app theme (name kept for MaterialApp compatibility) — always
+  /// reflects the CURRENT mode. main.dart keys its MaterialApp off
+  /// [AppThemeMode.brightness] so this is re-evaluated on every real switch.
+  static ThemeData get lightTheme => themeDataFor(AppThemeMode.brightness.value);
 }

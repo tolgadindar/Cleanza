@@ -57,7 +57,7 @@ class _ModeSelectionScreenState extends ConsumerState<ModeSelectionScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 24),
-              const Text(
+              Text(
                 'Nasıl devam etmek istersin?',
                 style: TextStyle(
                   color: AppTheme.textCream,
@@ -95,7 +95,7 @@ class _ModeSelectionScreenState extends ConsumerState<ModeSelectionScreen> {
                 ),
               if (_isNavigating) ...[
                 const SizedBox(height: 24),
-                const Center(
+                Center(
                   child: CircularProgressIndicator(color: AppTheme.accentMustard),
                 ),
               ],
@@ -157,7 +157,7 @@ class _ModeCard extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.textCream,
                           fontWeight: FontWeight.w700,
                           fontSize: 16,

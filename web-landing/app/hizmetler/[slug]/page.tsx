@@ -37,14 +37,11 @@ export default async function ServiceDetailPage({ params }: PageProps) {
   const serviceJsonLd = {
     "@context": "https://schema.org",
     "@type": "Service",
+    "@id": `${url}#service`,
     name: service.name,
     description: service.metaDescription,
     url,
-    provider: {
-      "@type": "Organization",
-      name: "Cleanza",
-      url: canonicalUrl("/"),
-    },
+    provider: { "@id": `${canonicalUrl("/")}/#organization` },
     areaServed: {
       "@type": "City",
       name: "İzmir",

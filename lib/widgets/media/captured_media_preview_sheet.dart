@@ -57,7 +57,7 @@ class CapturedMediaPreviewSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Önizleme',
               style: TextStyle(
                 color: AppTheme.textCream,
@@ -74,7 +74,7 @@ class CapturedMediaPreviewSheet extends StatelessWidget {
                 child: ColoredBox(
                   color: AppTheme.primaryOlive,
                   child: isVideo
-                      ? const Center(
+                      ? Center(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [

@@ -6,6 +6,7 @@ import '../widgets/shell/cleanza_workspace_app_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../core/errors/safe_user_error.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../models/communication_consent.dart';
@@ -104,12 +105,12 @@ class _NotificationSettingsScreenState
         'Bildirim ayarları güncellendi.',
         type: FeedbackType.success,
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _settings = previous);
       showThemedSnackBar(
         context,
-        'Bildirim ayarları güncellenemedi. Lütfen tekrar deneyin.',
+        SafeUserError.messageFor(e, fallback: SafeUserError.generalActionFailure),
         type: FeedbackType.error,
       );
     } finally {
@@ -162,12 +163,12 @@ class _NotificationSettingsScreenState
         'İletişim izinleri güncellendi.',
         type: FeedbackType.success,
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _consent = previous);
       showThemedSnackBar(
         context,
-        'İletişim izinleri güncellenemedi. Lütfen tekrar deneyin.',
+        SafeUserError.messageFor(e, fallback: SafeUserError.generalActionFailure),
         type: FeedbackType.error,
       );
     } finally {
@@ -202,11 +203,11 @@ class _NotificationSettingsScreenState
           type: FeedbackType.warning,
         );
       }
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       showThemedSnackBar(
         context,
-        'Test e-postası gönderilemedi. Lütfen tekrar deneyin.',
+        SafeUserError.messageFor(e, fallback: SafeUserError.generalActionFailure),
         type: FeedbackType.error,
       );
     } finally {
@@ -231,11 +232,11 @@ class _NotificationSettingsScreenState
         'Onarım tamamlandı. İşlenen: $processed, güncellenen: $repaired',
         type: FeedbackType.success,
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       showThemedSnackBar(
         context,
-        'Bildirim ayarları onarılamadı. Lütfen tekrar deneyin.',
+        SafeUserError.messageFor(e, fallback: SafeUserError.generalActionFailure),
         type: FeedbackType.error,
       );
     } finally {
@@ -249,7 +250,7 @@ class _NotificationSettingsScreenState
       backgroundColor: AppTheme.backgroundOlive,
       appBar: const CleanzaWorkspaceAppBar(title: 'Bildirim Ayarları'),
       body: _isLoading
-          ? const Center(
+          ? Center(
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
             )
           : ListView(
@@ -327,7 +328,7 @@ class _NotificationSettingsScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'İletişim İzinleri',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -389,7 +390,7 @@ class _NotificationSettingsScreenState
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+              style: TextStyle(color: AppTheme.textCream, fontSize: 13),
             ),
           ),
           _channelSwitch(value: value, onChanged: onChanged),
@@ -482,7 +483,7 @@ class _NotificationSettingsScreenState
             flex: 5,
             child: Text(
               row.label,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontSize: 13,
                 height: 1.35,

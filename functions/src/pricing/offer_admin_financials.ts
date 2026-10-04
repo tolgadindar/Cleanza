@@ -20,7 +20,9 @@ export async function createOfferAdminFinancials(
   }
 
   const financeConfig = await readFinanceConfig();
-  const pricing = calculateCleanzaPricing(providerAmount, financeConfig);
+  const pricing = calculateCleanzaPricing(providerAmount, financeConfig, {
+    isEmergency: offer.isEmergency === true,
+  });
   const ref = admin
     .firestore()
     .collection('offers')

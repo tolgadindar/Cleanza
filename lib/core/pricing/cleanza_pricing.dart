@@ -175,6 +175,12 @@ class CleanzaPricing {
     return (value * 100).roundToDouble() / 100;
   }
 
+  /// Preview only — does not know about the emergency-job surcharge the
+  /// server applies (functions/src/pricing/cleanza_pricing.ts,
+  /// EMERGENCY_SURCHARGE_RATE). Real offers/checkout always show the
+  /// server-stored customerTotal (see OfferPricingSnapshot.fromOfferMap),
+  /// which already includes it — this fallback only runs before any
+  /// server-side pricing fields exist yet.
   static CleanzaPricingResult calculate(
     double providerAmountRaw, {
     CleanzaPricingConfig config = defaultConfig,

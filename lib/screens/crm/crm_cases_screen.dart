@@ -38,6 +38,7 @@ class _CrmCasesScreenState extends State<CrmCasesScreen> {
   void _reload() {
     setState(() {
       _future = _service.listCases(
+        environment: widget.staff.environment,
         queue: widget.queue,
         testRunId: widget.staff.testRunId,
         limit: 50,
@@ -106,7 +107,7 @@ class _CrmCasesScreenState extends State<CrmCasesScreen> {
             future: _future,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
+                return Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
               }
               if (snapshot.hasError) {
                 return CrmQueryErrorCard(queryName: widget.title, error: snapshot.error!, onRetry: _reload);
@@ -124,12 +125,12 @@ class _CrmCasesScreenState extends State<CrmCasesScreen> {
                 itemBuilder: (context, index) {
                   final row = items[index];
                   return ListTile(
-                    title: Text(row['subject']?.toString() ?? 'Kayıt', style: const TextStyle(color: AppTheme.textCream)),
+                    title: Text(row['subject']?.toString() ?? 'Kayıt', style: TextStyle(color: AppTheme.textCream)),
                     subtitle: Text(
                       '${row['caseNumber'] ?? ''} • ${row['status'] ?? ''}',
-                      style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+                      style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
                     ),
-                    trailing: Text(row['priority']?.toString() ?? '', style: const TextStyle(color: AppTheme.accentMustard)),
+                    trailing: Text(row['priority']?.toString() ?? '', style: TextStyle(color: AppTheme.accentMustard)),
                     onTap: () async {
                       final caseId = row['caseId']?.toString();
                       if (caseId == null) return;

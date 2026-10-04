@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../../core/shell/workspace_destinations.dart';
 
+import '../../core/errors/safe_user_error.dart';
 import '../../services/dispute_service.dart';
 
 class ProviderDisputeScreen extends StatefulWidget {
@@ -39,8 +40,20 @@ class _ProviderDisputeScreenState extends State<ProviderDisputeScreen> {
         );
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       setState(() => _loading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              SafeUserError.messageFor(
+                e,
+                fallback: SafeUserError.generalActionFailure,
+              ),
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -50,11 +63,18 @@ class _ProviderDisputeScreenState extends State<ProviderDisputeScreen> {
       projection = await _service.getProviderDisputeProjection(
         disputeId: disputeId,
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Talep durumu alınamadı.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            SafeUserError.messageFor(
+              e,
+              fallback: SafeUserError.generalActionFailure,
+            ),
+          ),
+        ),
+      );
       return;
     }
     if (!mounted) return;
@@ -120,11 +140,18 @@ class _ProviderDisputeScreenState extends State<ProviderDisputeScreen> {
         context,
       ).showSnackBar(const SnackBar(content: Text('Yanıtınız gönderildi.')));
       unawaited(_load());
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Yanıt gönderilemedi.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            SafeUserError.messageFor(
+              e,
+              fallback: SafeUserError.generalActionFailure,
+            ),
+          ),
+        ),
+      );
     }
   }
 

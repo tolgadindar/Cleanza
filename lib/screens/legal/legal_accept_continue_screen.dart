@@ -29,21 +29,24 @@ class LegalAcceptContinueScreen extends StatefulWidget {
 }
 
 class _LegalAcceptContinueScreenState extends State<LegalAcceptContinueScreen> {
-  late final Map<String, bool> _checked;
+  // A single master checkbox for the whole set, not one per document — the
+  // per-document checkbox list was the exact UX the owner flagged ("4-5
+  // işaret atıp sözleşme imzalamak nedir?"). The underlying accept-per-type
+  // audit trail (acceptLegalDocument, once per LegalPreparedDocument) is
+  // unchanged in _confirm() below; only the on-screen interaction collapses
+  // to one tap. Pre-checked only if every doc was already accepted, so a
+  // user with some outstanding docs still has to actively tick it.
+  late bool _allAccepted;
   bool _busy = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _checked = {
-      for (final doc in widget.documents)
-        doc.documentInstanceId: doc.alreadyAccepted,
-    };
+    _allAccepted = widget.documents.every((d) => d.alreadyAccepted);
   }
 
-  bool get _allChecked =>
-      widget.documents.every((d) => _checked[d.documentInstanceId] == true);
+  bool get _allChecked => _allAccepted;
 
   /// Whether any document shown here still lacks real, lawyer-approved
   /// content (see LegalTemplateCatalog's [LegalReviewStatus]). This is a
@@ -58,17 +61,21 @@ class _LegalAcceptContinueScreenState extends State<LegalAcceptContinueScreen> {
     return status != LegalReviewStatus.approvedForProduction;
   });
 
-  Future<void> _openDocument(LegalPreparedDocument doc) async {
-    final status = LegalTemplateCatalog.byDocumentType(
-      doc.documentType,
-    )?.legalReviewStatus;
+  /// "tüm sözleşmeleri tek dosya haline getirerek sun" — one combined,
+  /// scrollable document instead of N separate "İncele" links, each
+  /// document kept as its own clearly-labeled section so the underlying
+  /// per-type texts/hashes this screen accepts stay traceable.
+  Future<void> _openCombinedDocument() async {
+    final combinedText = widget.documents
+        .map((doc) => '${doc.title}\n\n${doc.fullText}')
+        .join('\n\n${'─' * 24}\n\n');
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => LegalDocumentViewerScreen(
-          title: doc.title,
-          fullText: doc.fullText,
+          title: 'Tüm Sözleşmeler',
+          fullText: combinedText,
           isTestData: widget.isTestData,
-          isDocumentApproved: status == LegalReviewStatus.approvedForProduction,
+          isDocumentApproved: !_hasUnapprovedDocument,
         ),
       ),
     );
@@ -153,12 +160,12 @@ class _LegalAcceptContinueScreenState extends State<LegalAcceptContinueScreen> {
                   ),
                   const SizedBox(height: 8),
                 ],
-                const Text(
-                  'Devam etmek için eksik belgeleri inceleyip kabul edin.',
+                Text(
+                  'Devam etmek için aşağıdaki sözleşmeleri inceleyip kabul edin.',
                   style: TextStyle(color: AppTheme.textCream, height: 1.35),
                 ),
                 const SizedBox(height: 16),
-                ...widget.documents.map(_buildDocRow),
+                _buildCombinedCard(),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(
@@ -206,8 +213,7 @@ class _LegalAcceptContinueScreenState extends State<LegalAcceptContinueScreen> {
     );
   }
 
-  Widget _buildDocRow(LegalPreparedDocument doc) {
-    final checked = _checked[doc.documentInstanceId] == true;
+  Widget _buildCombinedCard() {
     return Material(
       color: AppTheme.surfaceOlive,
       borderRadius: BorderRadius.circular(10),
@@ -216,38 +222,44 @@ class _LegalAcceptContinueScreenState extends State<LegalAcceptContinueScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final doc in widget.documents)
+                    Text(
+                      '• ${doc.title}',
+                      style: TextStyle(
+                        color: AppTheme.textCream.withValues(alpha: 0.85),
+                        fontSize: 13,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _busy ? null : _openCombinedDocument,
+                icon: const Icon(Icons.description_outlined),
+                label: const Text('Tüm Sözleşmeleri Oku'),
+              ),
+            ),
+            const Divider(height: 1),
             CheckboxListTile(
-              value: checked,
+              value: _allAccepted,
               onChanged: _busy
                   ? null
-                  : (v) => setState(
-                      () => _checked[doc.documentInstanceId] = v ?? false,
-                    ),
-              title: const Text(
-                'Okudum ve kabul ediyorum',
+                  : (v) => setState(() => _allAccepted = v ?? false),
+              title: Text(
+                'Yukarıdaki tüm sözleşmeleri okudum ve kabul ediyorum',
                 style: TextStyle(color: AppTheme.textCream, fontSize: 14),
               ),
               controlAffinity: ListTileControlAffinity.leading,
               activeColor: AppTheme.accentMustard,
               contentPadding: EdgeInsets.zero,
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 8, 4),
-              child: Text(
-                doc.title,
-                style: const TextStyle(
-                  color: AppTheme.accentMustard,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
-                ),
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: _busy ? null : () => _openDocument(doc),
-                child: const Text('İncele'),
-              ),
             ),
           ],
         ),

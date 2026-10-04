@@ -87,7 +87,7 @@ class _CustomerExecutionMethodChangeScreenState
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
-          const Text(
+          Text(
             'Çalışma Yöntemini Değiştir',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -116,7 +116,7 @@ class _CustomerExecutionMethodChangeScreenState
             controller: _reasonCtrl,
             minLines: 4,
             maxLines: 8,
-            style: const TextStyle(color: AppTheme.textCream),
+            style: TextStyle(color: AppTheme.textCream),
             decoration: InputDecoration(
               filled: true,
               fillColor: AppTheme.surfaceOlive,
@@ -173,7 +173,7 @@ class _CustomerExecutionMethodChangeScreenState
       padding: const EdgeInsets.only(bottom: 8),
       child: RichText(
         text: TextSpan(
-          style: const TextStyle(color: AppTheme.textCream, height: 1.4),
+          style: TextStyle(color: AppTheme.textCream, height: 1.4),
           children: [
             TextSpan(
               text: '$k: ',

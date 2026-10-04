@@ -173,13 +173,13 @@ class _CustomerTeamProjectPaymentScreenState
           );
         }
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-          return const Center(
+          return Center(
             child: CircularProgressIndicator(color: AppTheme.accentMustard),
           );
         }
         final project = snap.data;
         if (project == null) {
-          return const Center(
+          return Center(
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Text(
@@ -201,7 +201,7 @@ class _CustomerTeamProjectPaymentScreenState
           children: [
             Text(
               project.projectTitle ?? 'Proje',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontWeight: FontWeight.w800,
                 fontSize: 22,
@@ -217,7 +217,7 @@ class _CustomerTeamProjectPaymentScreenState
             const SizedBox(height: 6),
             Text(
               TeamProjectStatusLabels.customerFacing(project.status),
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.accentMustard,
                 fontWeight: FontWeight.w700,
               ),
@@ -233,14 +233,14 @@ class _CustomerTeamProjectPaymentScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Ödenecek tutar',
-                    style: TextStyle(color: Colors.white54),
+                    style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.54)),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     '${project.customerTotal.toStringAsFixed(0)} TL',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.accentMustard,
                       fontWeight: FontWeight.w800,
                       fontSize: 28,
@@ -260,7 +260,7 @@ class _CustomerTeamProjectPaymentScreenState
             ),
             const SizedBox(height: 20),
             if (paid)
-              const Text(
+              Text(
                 'Ödeme alındı. Ekip proje planlamasına geçti.',
                 style: TextStyle(
                   color: AppTheme.textCream,

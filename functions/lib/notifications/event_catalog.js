@@ -33,6 +33,11 @@ exports.EVENT_COPY = {
         emailSubject: 'Cleanza | Ödeme alındı',
         actionRoute: '/job_detail',
     },
+    providerApplicationReceived: {
+        title: 'Yeni usta başvurusu',
+        body: 'Yeni bir usta başvurusu CRM inceleme kuyruğuna alındı.',
+        actionRoute: '/crm/dashboard',
+    },
     providerApplicationStatus: {
         title: 'Usta başvuru durumunuz güncellendi',
         body: 'Cleanza usta başvurunuzun durumu güncellendi.',
@@ -56,6 +61,30 @@ exports.EVENT_COPY = {
         emailSubject: 'Cleanza | İşiniz onayınızı bekliyor',
         smsBody: 'Cleanza: İşiniz tamamlandı, onay kodunu girerek kapatmayı unutmayın.',
         actionRoute: '/job_detail',
+    },
+    providerBusinessTip: {
+        title: 'Şirket açmayı düşünür müsün?',
+        body: 'Şu an ödemelerin gider pusulasıyla yapılıyor. Şahıs şirketi açıp fatura ' +
+            'kesersen KDV hesabı sende kalır ve işini büyütmek kolaylaşır. Karar ' +
+            'vermeden önce mali müşavirinle görüş; hazır olduğunda şirket bilgilerini ' +
+            'Vergi Ayarları\'ndan ekleyebilirsin.',
+        actionRoute: '/provider_home',
+    },
+    financeProfileIncomplete: {
+        title: 'Ödeme bilgilerinizi tamamlayın',
+        body: 'Bir müşteri size ödeme yapmaya çalıştı ama vergi/IBAN bilginiz eksik ' +
+            'olduğu için ödeme alınamadı. Kazancınızı almak için Vergi Ayarları ' +
+            'ekranını tamamlayın.',
+        emailSubject: 'Cleanza | Ödeme bilgilerinizi tamamlayın',
+        smsBody: 'Cleanza: Bir müşteri size ödeme yapmaya çalıştı ama vergi/IBAN '
+            + 'bilginiz eksik. Kazancınızı alabilmek için uygulamadan Vergi '
+            + 'Ayarları\'nı tamamlayın.',
+        // '/tax_settings' isn't a registered named route (TaxSettingsScreen is
+        // only reachable via a direct MaterialPageRoute push from provider
+        // earnings/profile) — point at the provider home instead so the tap
+        // always lands somewhere real; the notification body already tells them
+        // exactly where to go from there (Kazançlarım → Vergi Ayarları).
+        actionRoute: '/provider-home',
     },
     marketing: {
         title: 'Cleanza',

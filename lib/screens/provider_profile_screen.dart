@@ -37,7 +37,7 @@ class ProviderProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    const Color kNavyBlue = AppTheme.textCream;
+    final Color kNavyBlue = AppTheme.textCream;
     const Color kRed = Color(0xFFEF4444);
     const footerColor = Color(0xFF3D4F3C);
     final Uri footerUri = Uri.parse("https://cleanza.com.tr/");
@@ -74,7 +74,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                               ? NetworkImage(currentUserAsync.value!.photoUrl!)
                               : null,
                           child: currentUserAsync.value?.photoUrl == null
-                              ? const Icon(
+                              ? Icon(
                                   Icons.person,
                                   size: 40,
                                   color: AppTheme.textCream,
@@ -90,7 +90,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             padding: EdgeInsets.all(4.w),
-                            child: const Icon(
+                            child: Icon(
                               Icons.camera_alt,
                               size: 14,
                               color: AppTheme.textCream,
@@ -107,7 +107,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                       children: [
                         Text(
                           currentUserAsync.value?.legalFullName ?? "Usta",
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                             color: AppTheme.textCream,
@@ -140,7 +140,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                         showLocation: false,
                       );
                     },
-                    child: const Icon(
+                    child: Icon(
                       Icons.edit_outlined,
                       color: AppTheme.textCream,
                     ),
@@ -169,7 +169,7 @@ class ProviderProfileScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     "Hakkımda",
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
@@ -182,7 +182,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                     (currentUserAsync.value?.bio ?? "").isNotEmpty
                         ? currentUserAsync.value!.bio!
                         : "Henüz kendinizi tanıtmadınız.",
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontSize: 13,
                       height: 1.4,
@@ -240,7 +240,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
+                                    Text(
                                       "Henüz puanın yok",
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
@@ -262,7 +262,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                                   ],
                                 ),
                               ),
-                              const Icon(
+                              Icon(
                                 Icons.arrow_forward_ios,
                                 size: 16,
                                 color: AppTheme.accentMustard,
@@ -280,7 +280,7 @@ class ProviderProfileScreen extends ConsumerWidget {
 
                         return Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.star_rounded,
                               color: AppTheme.accentMustard,
                               size: 32,
@@ -292,7 +292,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                                 children: [
                                   Text(
                                     "Güncel Puanın: ${avg.toStringAsFixed(1)}",
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 16,
                                       color: AppTheme.textCream,
@@ -310,7 +310,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                                 ],
                               ),
                             ),
-                            const Icon(
+                            Icon(
                               Icons.arrow_forward_ios,
                               size: 16,
                               color: AppTheme.accentMustard,
@@ -319,7 +319,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                         );
                       },
                       loading: () => Row(
-                        children: const [
+                        children: [
                           CircularProgressIndicator(color: AppTheme.textCream),
                           SizedBox(width: 12),
                           Text(
@@ -330,7 +330,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                       ),
                       error: (err, _) => Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.star_border,
                             color: AppTheme.accentMustard,
                             size: 32,
@@ -340,7 +340,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   "Henüz Değerlendirme Yok",
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
@@ -649,7 +649,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 16,
                       color: AppTheme.textCream,
@@ -666,7 +666,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            const Icon(
+            Icon(
               Icons.arrow_forward_ios_rounded,
               size: 16,
               color: AppTheme.textCream,

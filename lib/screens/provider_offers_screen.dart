@@ -59,7 +59,7 @@ class _ProviderOffersBody extends ConsumerWidget {
                             color: AppTheme.textCream,
                           ),
                           const SizedBox(height: 16),
-                          const Text(
+                          Text(
                             'Henüz teklif bulunmuyor',
                             style: TextStyle(
                               color: AppTheme.textCream,
@@ -67,7 +67,7 @@ class _ProviderOffersBody extends ConsumerWidget {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          const Text(
+                          Text(
                             'Teklifleriniz burada görünecek',
                             style: TextStyle(
                               color: AppTheme.textCream,
@@ -82,7 +82,7 @@ class _ProviderOffersBody extends ConsumerWidget {
                 }
 
                 return Container(
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -110,7 +110,7 @@ class _ProviderOffersBody extends ConsumerWidget {
                       return jobAsync.when(
                         data: (job) {
                           if (job == null) {
-                            return const ListTile(
+                            return ListTile(
                               leading: Icon(
                                 Icons.error,
                                 color: AppTheme.accentMustard,
@@ -134,7 +134,7 @@ class _ProviderOffersBody extends ConsumerWidget {
                             lockedToJobId: lockedToJobId,
                           );
                         },
-                        loading: () => const ListTile(
+                        loading: () => ListTile(
                           leading: CircularProgressIndicator(
                             color: AppTheme.textCream,
                           ),
@@ -143,7 +143,7 @@ class _ProviderOffersBody extends ConsumerWidget {
                             style: TextStyle(color: AppTheme.textCream),
                           ),
                         ),
-                        error: (_, __) => const ListTile(
+                        error: (_, __) => ListTile(
                           leading: Icon(
                             Icons.error,
                             color: AppTheme.accentMustard,
@@ -158,13 +158,13 @@ class _ProviderOffersBody extends ConsumerWidget {
                   ),
                 );
               },
-              loading: () => const Center(
+              loading: () => Center(
                 child: CircularProgressIndicator(color: AppTheme.textCream),
               ),
               error: (err, _) => Center(
                 child: Text(
                   'Teklifler yüklenemedi: $err',
-                  style: const TextStyle(color: AppTheme.textCream),
+                  style: TextStyle(color: AppTheme.textCream),
                 ),
               ),
             ),
@@ -228,11 +228,11 @@ class _ProviderOffersBody extends ConsumerWidget {
             color: AppTheme.accentMustard.withOpacity(0.2),
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.description, color: AppTheme.textCream),
+          child: Icon(Icons.description, color: AppTheme.textCream),
         ),
         title: Text(
           job.title,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 16,
             color: AppTheme.textCream,
@@ -244,7 +244,7 @@ class _ProviderOffersBody extends ConsumerWidget {
             SizedBox(height: 4.h),
             Text(
               'Teklifiniz: ₺${providerAmount.toStringAsFixed(2)}',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontWeight: FontWeight.w600,
               ),
@@ -267,7 +267,7 @@ class _ProviderOffersBody extends ConsumerWidget {
                 if (dateText.isNotEmpty)
                   Text(
                     dateText,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontSize: 12,
                     ),
@@ -307,9 +307,9 @@ class _ProviderOffersBody extends ConsumerWidget {
                     ),
                   ),
                   SizedBox(height: 8.h),
-                  const Divider(color: AppTheme.secondaryGrey),
+                  Divider(color: AppTheme.secondaryGrey),
                   SizedBox(height: 8.h),
-                  const Text(
+                  Text(
                     'İş Açıklaması:',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
@@ -320,16 +320,16 @@ class _ProviderOffersBody extends ConsumerWidget {
                   SizedBox(height: 4.h),
                   Text(
                     job.description,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontSize: 13,
                     ),
                   ),
                   if (note != null && note.isNotEmpty) ...[
                     SizedBox(height: 8.h),
-                    const Divider(color: AppTheme.secondaryGrey),
+                    Divider(color: AppTheme.secondaryGrey),
                     SizedBox(height: 8.h),
-                    const Text(
+                    Text(
                       'Teklif Notu:',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
@@ -340,7 +340,7 @@ class _ProviderOffersBody extends ConsumerWidget {
                     SizedBox(height: 4.h),
                     Text(
                       note,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.textCream,
                         fontSize: 13,
                       ),
@@ -381,12 +381,12 @@ class _ProviderOffersBody extends ConsumerWidget {
         SizedBox(width: 8.w),
         Text(
           '$label: ',
-          style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+          style: TextStyle(color: AppTheme.textCream, fontSize: 13),
         ),
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 13,
               color: AppTheme.textCream,

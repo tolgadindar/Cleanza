@@ -47,7 +47,9 @@ async function createOfferAdminFinancials(offerId, offer) {
         return;
     }
     const financeConfig = await (0, finance_config_1.readFinanceConfig)();
-    const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(providerAmount, financeConfig);
+    const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(providerAmount, financeConfig, {
+        isEmergency: offer.isEmergency === true,
+    });
     const ref = admin
         .firestore()
         .collection('offers')

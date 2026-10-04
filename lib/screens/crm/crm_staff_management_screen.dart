@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../core/crm/crm_permission_guard.dart';
 import '../../core/crm/staff_permission_catalog.dart';
@@ -23,6 +24,12 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
   final _lastNameController = TextEditingController();
   final _teamIdController = TextEditingController();
   final _supervisorIdController = TextEditingController();
+  final _newFirstNameController = TextEditingController();
+  final _newLastNameController = TextEditingController();
+  final _newEmailController = TextEditingController();
+  final _newPasswordController = TextEditingController();
+  bool _newPasswordVisible = false;
+  String _newRoleTemplate = 'customer_support_agent';
   bool _loading = true;
   String? _error;
   List<AdminStaffSummary> _items = const [];
@@ -43,6 +50,10 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
     _reasonController.dispose();
     _firstNameController.dispose();
     _lastNameController.dispose();
+    _newFirstNameController.dispose();
+    _newLastNameController.dispose();
+    _newEmailController.dispose();
+    _newPasswordController.dispose();
     _teamIdController.dispose();
     _supervisorIdController.dispose();
     super.dispose();
@@ -67,11 +78,11 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
         _items = items;
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Personel listesi yüklenemedi.';
+        _error = 'Personel listesi yüklenemedi: $e';
       });
     }
   }
@@ -91,12 +102,68 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
         _supervisorIdController.text = detail.summary.supervisorId ?? '';
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Personel detayı yüklenemedi.';
+        _error = 'Personel detayı yüklenemedi: $e';
       });
+    }
+  }
+
+  /// Real (non-sandbox) staff onboarding — previously this screen only
+  /// exposed _createSandboxAgent (fixed @cleanza.com.tr sandbox email,
+  /// isTestData: true), so there was no way to actually onboard a real
+  /// employee from the CRM at all despite createStaffAccount supporting it.
+  Future<void> _createRealStaff() async {
+    final reason = _reasonController.text.trim();
+    final firstName = _newFirstNameController.text.trim();
+    final lastName = _newLastNameController.text.trim();
+    final email = _newEmailController.text.trim();
+    final chosenPassword = _newPasswordController.text.trim();
+    if (reason.length < 3) {
+      _showMessage('İşlem gerekçesi zorunludur.');
+      return;
+    }
+    if (firstName.isEmpty || lastName.isEmpty || email.isEmpty) {
+      _showMessage('Ad, soyad ve e-posta zorunludur.');
+      return;
+    }
+    if (chosenPassword.isNotEmpty && chosenPassword.length < 8) {
+      _showMessage('Şifre en az 8 karakter olmalıdır.');
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      final result = await _service.createStaff(
+        firstName: firstName,
+        lastName: lastName,
+        corporateEmail: email,
+        roleTemplate: _newRoleTemplate,
+        reason: reason,
+        isTestData: false,
+        password: chosenPassword.isEmpty ? null : chosenPassword,
+      );
+      _reasonController.clear();
+      _newFirstNameController.clear();
+      _newLastNameController.clear();
+      _newEmailController.clear();
+      _newPasswordController.clear();
+      await _load();
+      if (result.temporaryPassword != null) {
+        if (!mounted) return;
+        setState(() => _loading = false);
+        await _showTemporaryPasswordDialog(
+          email: email,
+          password: result.temporaryPassword!,
+        );
+        return;
+      }
+      _showMessage('Personel hesabı oluşturuldu.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _showMessage('Personel oluşturulamadı: $e');
     }
   }
 
@@ -121,10 +188,10 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
       _reasonController.clear();
       await _load();
       _showMessage('Test temsilcisi oluşturuldu.');
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
-      _showMessage('Test temsilcisi oluşturulamadı.');
+      _showMessage('Test temsilcisi oluşturulamadı: $e');
     }
   }
 
@@ -148,10 +215,10 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
       await _load();
       await _openDetail(detail.summary.staffId);
       _showMessage('Yetkiler güncellendi.');
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
-      _showMessage('Yetkiler güncellenemedi.');
+      _showMessage('Yetkiler güncellenemedi: $e');
     }
   }
 
@@ -177,10 +244,10 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
       await _load();
       await _openDetail(detail.summary.staffId);
       _showMessage('Profil güncellendi.');
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
-      _showMessage('Profil güncellenemedi.');
+      _showMessage('Profil güncellenemedi: $e');
     }
   }
 
@@ -224,10 +291,10 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
       await _load();
       await _openDetail(detail.summary.staffId);
       _showMessage('Personel kalıcı olarak sonlandırıldı.');
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
-      _showMessage('Sonlandırma başarısız.');
+      _showMessage('Sonlandırma başarısız: $e');
     }
   }
 
@@ -249,10 +316,10 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
       await _load();
       await _openDetail(detail.summary.staffId);
       _showMessage('Personel askıya alındı.');
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
-      _showMessage('Askıya alma başarısız.');
+      _showMessage('Askıya alma başarısız: $e');
     }
   }
 
@@ -274,10 +341,10 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
       await _load();
       await _openDetail(detail.summary.staffId);
       _showMessage('Personel yeniden etkinleştirildi.');
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
-      _showMessage('Yeniden etkinleştirme başarısız.');
+      _showMessage('Yeniden etkinleştirme başarısız: $e');
     }
   }
 
@@ -299,11 +366,197 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
       await _load();
       await _openDetail(detail.summary.staffId);
       _showMessage('Oturumlar iptal edildi.');
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
-      _showMessage('Oturum iptali başarısız.');
+      _showMessage('Oturum iptali başarısız: $e');
     }
+  }
+
+  // Default Firebase Auth reset emails (shared firebaseapp.com sender, no
+  // custom SPF/DKIM) are frequently dropped or spam-filtered by Gmail before
+  // reaching new hires. This generates the same reset link server-side via
+  // admin.auth().generatePasswordResetLink so it can be handed to the
+  // employee directly (WhatsApp/SMS) instead of depending on email delivery.
+  Future<void> _generateResetLink() async {
+    final detail = _selected;
+    if (detail == null) return;
+    final reason = _reasonController.text.trim();
+    if (reason.length < 3) {
+      _showMessage('İşlem gerekçesi zorunludur.');
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      final link = await _service.generatePasswordResetLink(
+        staffId: detail.summary.staffId,
+        reason: reason,
+      );
+      _reasonController.clear();
+      if (!mounted) return;
+      setState(() => _loading = false);
+      await _showResetLinkDialog(link);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _showMessage('Şifre belirleme linki oluşturulamadı: $e');
+    }
+  }
+
+  Future<void> _showResetLinkDialog(String link) async {
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Şifre belirleme linki'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Bu linki personele WhatsApp/SMS ile iletin. Link tek '
+              'kullanımlıktır ve süresi dolabilir.',
+            ),
+            const SizedBox(height: 12),
+            SelectableText(link),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: link));
+              if (c.mounted) Navigator.pop(c);
+              _showMessage('Link panoya kopyalandı.');
+            },
+            child: const Text('Kopyala ve Kapat'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Kapat'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showTemporaryPasswordDialog({
+    required String email,
+    required String password,
+    String title = 'Personel hesabı oluşturuldu',
+  }) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => AlertDialog(
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('E-posta: $email'),
+            const SizedBox(height: 8),
+            const Text(
+              'Geçici şifre (bu ekranı kapattıktan sonra bir daha '
+              'görüntülenemez — hemen personele iletin):',
+            ),
+            const SizedBox(height: 8),
+            SelectableText(
+              password,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: password));
+              if (c.mounted) Navigator.pop(c);
+              _showMessage('Şifre panoya kopyalandı.');
+            },
+            child: const Text('Kopyala ve Kapat'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Kapat'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Reset-link (e-posta) veya davet e-postası çalışmayan/gecikmiş mevcut
+  // hesaplar için — admin doğrudan yeni bir şifre atar (auth().updateUser),
+  // e-postaya hiç bağımlı kalmadan. Aynı mekanizmanın hesap oluşturma
+  // sırasındaki karşılığı createStaffAccountHandler'daki temporaryPassword.
+  Future<void> _setPasswordDirectly() async {
+    final detail = _selected;
+    if (detail == null) return;
+    final reason = _reasonController.text.trim();
+    if (reason.length < 3) {
+      _showMessage('İşlem gerekçesi zorunludur.');
+      return;
+    }
+    final chosenPassword = await _promptPasswordChoice();
+    if (chosenPassword == null) return;
+    if (chosenPassword.isNotEmpty && chosenPassword.length < 8) {
+      _showMessage('Şifre en az 8 karakter olmalıdır.');
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      final password = await _service.setStaffPassword(
+        staffId: detail.summary.staffId,
+        reason: reason,
+        password: chosenPassword.isEmpty ? null : chosenPassword,
+      );
+      _reasonController.clear();
+      if (!mounted) return;
+      setState(() => _loading = false);
+      await _showTemporaryPasswordDialog(
+        email: detail.summary.corporateEmail,
+        password: password,
+        title: 'Şifre belirlendi',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _showMessage('Şifre belirlenemedi: $e');
+    }
+  }
+
+  Future<String?> _promptPasswordChoice() async {
+    final controller = TextEditingController();
+    bool visible = false;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setDialogState) => AlertDialog(
+          title: const Text('Yeni şifre'),
+          content: TextField(
+            controller: controller,
+            obscureText: !visible,
+            decoration: InputDecoration(
+              labelText: 'Şifre (boş bırakılırsa otomatik üretilir)',
+              helperText: 'Belirlerseniz en az 8 karakter olmalı.',
+              suffixIcon: IconButton(
+                icon: Icon(visible ? Icons.visibility_off : Icons.visibility),
+                onPressed: () => setDialogState(() => visible = !visible),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: const Text('Vazgeç'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, controller.text.trim()),
+              child: const Text('Şifreyi Belirle'),
+            ),
+          ],
+        ),
+      ),
+    );
+    return result;
   }
 
   void _showMessage(String text) {
@@ -322,8 +575,16 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
   bool _canSuspendSelected(AdminStaffDetail detail) =>
       !_detailMutationsLocked && detail.summary.employmentStatus == 'active';
 
+  // reactivateStaffAccountHandler (staff_management.ts) just sets
+  // employmentStatus to 'active' unconditionally — it isn't suspend-only.
+  // Gating this button to 'suspended' only left every newly-invited staff
+  // member (employmentStatus: 'invited', isActive: false at creation) with
+  // no path to ever reach 'active': they'd set a password, hit "Personel
+  // hesabınız aktif değil" on every CRM entry, and stay stuck permanently.
   bool _canReactivateSelected(AdminStaffDetail detail) =>
-      !_detailMutationsLocked && detail.summary.employmentStatus == 'suspended';
+      !_detailMutationsLocked &&
+      (detail.summary.employmentStatus == 'suspended' ||
+          detail.summary.employmentStatus == 'invited');
 
   bool _canTerminateSelected(AdminStaffDetail detail) =>
       !_detailMutationsLocked && detail.summary.employmentStatus != 'terminated';
@@ -331,7 +592,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
   @override
   Widget build(BuildContext context) {
     if (!CrmPermissionGuard.canManageStaff(widget.staff)) {
-      return const Center(
+      return Center(
         child: Text(
           'Personel yönetimi için yetkiniz yok.',
           style: TextStyle(color: AppTheme.textCream),
@@ -342,7 +603,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
     return Padding(
       padding: const EdgeInsets.all(20),
       child: _loading
-          ? const Center(
+          ? Center(
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
             )
           : Row(
@@ -364,7 +625,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Çalışanlar',
               style: TextStyle(
                 color: AppTheme.textCream,
@@ -388,18 +649,112 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
                 key: const Key('staff-audit-reason'),
                 controller: _reasonController,
                 enabled: !_loading,
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
                 decoration: const InputDecoration(
                   labelText: 'İşlem gerekçesi',
                   hintText: 'Denetim kaydı için zorunlu',
                 ),
               ),
             ),
+            const SizedBox(height: 16),
+            Text(
+              'Yeni personel oluştur',
+              style: TextStyle(
+                color: AppTheme.accentMustard,
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              ),
+            ),
             const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _newFirstNameController,
+                    enabled: !_loading,
+                    style: TextStyle(color: AppTheme.textCream),
+                    decoration: const InputDecoration(labelText: 'Ad'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _newLastNameController,
+                    enabled: !_loading,
+                    style: TextStyle(color: AppTheme.textCream),
+                    decoration: const InputDecoration(labelText: 'Soyad'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _newEmailController,
+              enabled: !_loading,
+              keyboardType: TextInputType.emailAddress,
+              style: TextStyle(color: AppTheme.textCream),
+              decoration: const InputDecoration(labelText: 'E-posta'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _newPasswordController,
+              enabled: !_loading,
+              obscureText: !_newPasswordVisible,
+              style: TextStyle(color: AppTheme.textCream),
+              decoration: InputDecoration(
+                labelText: 'Şifre (boş bırakılırsa otomatik üretilir)',
+                helperText: 'Belirlerseniz en az 8 karakter olmalı.',
+                suffixIcon: IconButton(
+                  tooltip: _newPasswordVisible
+                      ? 'Şifreyi gizle'
+                      : 'Şifreyi göster',
+                  icon: Icon(
+                    _newPasswordVisible
+                        ? Icons.visibility_off
+                        : Icons.visibility,
+                  ),
+                  onPressed: () => setState(
+                    () => _newPasswordVisible = !_newPasswordVisible,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              initialValue: _newRoleTemplate,
+              dropdownColor: AppTheme.surfaceOlive,
+              style: TextStyle(color: AppTheme.textCream),
+              decoration: const InputDecoration(labelText: 'Rol şablonu'),
+              items: StaffPermissionCatalog.roleTemplates
+                  .map(
+                    (role) => DropdownMenuItem(
+                      value: role,
+                      child: Text(
+                        StaffPermissionCatalog.roleLabels[role] ?? role,
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: _loading
+                  ? null
+                  : (value) =>
+                        setState(() => _newRoleTemplate = value ?? _newRoleTemplate),
+            ),
+            const SizedBox(height: 8),
+            Semantics(
+              label: 'staff-create-real-agent',
+              button: true,
+              child: ElevatedButton(
+                key: const Key('staff-create-real-agent'),
+                onPressed: _loading ? null : _createRealStaff,
+                child: const Text('Personel Oluştur'),
+              ),
+            ),
+            const SizedBox(height: 12),
             Semantics(
               label: 'staff-create-sandbox-agent',
               button: true,
-              child: ElevatedButton(
+              child: OutlinedButton(
                 key: const Key('staff-create-sandbox-agent'),
                 onPressed: _loading ? null : _createSandboxAgent,
                 child: const Text('Sandbox test temsilcisi oluştur'),
@@ -421,7 +776,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
                         item.displayName.isEmpty
                             ? item.corporateEmail
                             : item.displayName,
-                        style: const TextStyle(color: AppTheme.textCream),
+                        style: TextStyle(color: AppTheme.textCream),
                       ),
                       subtitle: Text(
                         '${StaffPermissionCatalog.roleLabels[item.roleTemplate] ?? item.roleTemplate} • ${item.employmentStatus}',
@@ -431,7 +786,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
                       ),
                       trailing: Text(
                         '${item.permissionSummary} yetki',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.secondaryGrey,
                           fontSize: 11,
                         ),
@@ -451,7 +806,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
   Widget _detailPane() {
     final detail = _selected;
     if (detail == null) {
-      return const Card(
+      return Card(
         color: AppTheme.surfaceOlive,
         child: Center(
           child: Text(
@@ -474,7 +829,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
           children: [
             Text(
               detail.summary.displayName,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontWeight: FontWeight.bold,
                 fontSize: 18,
@@ -488,13 +843,13 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
             ),
             if (protectedOwner) ...[
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Korumalı süper yönetici: askıya alma, sonlandırma ve yetki düşürme devre dışıdır.',
                 style: TextStyle(color: AppTheme.accentMustard, fontSize: 12),
               ),
             ] else if (_selectedIsSelf) ...[
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Kendi kaydınızda durum ve yetki değişikliği yapılamaz.',
                 style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
               ),
@@ -506,7 +861,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
                   child: TextField(
                     controller: _firstNameController,
                     enabled: !mutationsLocked,
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                     decoration: const InputDecoration(labelText: 'Ad'),
                   ),
                 ),
@@ -515,7 +870,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
                   child: TextField(
                     controller: _lastNameController,
                     enabled: !mutationsLocked,
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                     decoration: const InputDecoration(labelText: 'Soyad'),
                   ),
                 ),
@@ -528,7 +883,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
                   child: TextField(
                     controller: _teamIdController,
                     enabled: !mutationsLocked,
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                     decoration: const InputDecoration(labelText: 'Takım'),
                   ),
                 ),
@@ -537,7 +892,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
                   child: TextField(
                     controller: _supervisorIdController,
                     enabled: !mutationsLocked,
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                     decoration: const InputDecoration(labelText: 'Süpervizör ID'),
                   ),
                 ),
@@ -557,7 +912,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
             DropdownButtonFormField<String>(
               initialValue: _roleTemplate,
               dropdownColor: AppTheme.surfaceOlive,
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
               decoration: const InputDecoration(labelText: 'Rol şablonu'),
               items: StaffPermissionCatalog.roleTemplates
                   .map(
@@ -577,7 +932,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: _reasonController,
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
               decoration: const InputDecoration(
                 labelText: 'İşlem gerekçesi',
                 hintText: 'Denetim kaydı için zorunlu',
@@ -586,7 +941,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
             const SizedBox(height: 12),
             ExpansionTile(
               key: const Key('staff-advanced-permissions'),
-              title: const Text(
+              title: Text(
                 'Gelişmiş yetki anahtarları',
                 style: TextStyle(color: AppTheme.textCream),
               ),
@@ -600,7 +955,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
                     child: SwitchListTile(
                       title: Text(
                         StaffPermissionCatalog.permissionLabels[scope] ?? scope,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.textCream,
                           fontSize: 13,
                         ),
@@ -644,13 +999,37 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
                     button: true,
                     child: OutlinedButton(
                       onPressed: _loading ? null : _reactivateSelected,
-                      child: const Text('Yeniden etkinleştir'),
+                      child: Text(
+                        detail.summary.employmentStatus == 'invited'
+                            ? 'Aktifleştir'
+                            : 'Yeniden etkinleştir',
+                      ),
                     ),
                   ),
                 if (!mutationsLocked)
                   OutlinedButton(
                     onPressed: _loading ? null : _revokeSessionsSelected,
                     child: const Text('Oturumları iptal et'),
+                  ),
+                if (!mutationsLocked)
+                  Semantics(
+                    label: 'staff-generate-reset-link',
+                    button: true,
+                    child: OutlinedButton(
+                      key: const Key('staff-generate-reset-link'),
+                      onPressed: _loading ? null : _generateResetLink,
+                      child: const Text('Şifre Belirleme Linki Oluştur'),
+                    ),
+                  ),
+                if (!mutationsLocked)
+                  Semantics(
+                    label: 'staff-set-password',
+                    button: true,
+                    child: OutlinedButton(
+                      key: const Key('staff-set-password'),
+                      onPressed: _loading ? null : _setPasswordDirectly,
+                      child: const Text('Şifre Belirle'),
+                    ),
                   ),
                 if (canTerminate)
                   Semantics(
@@ -668,7 +1047,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Değişiklik geçmişi',
               style: TextStyle(
                 color: AppTheme.textCream,
@@ -680,14 +1059,14 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
                 dense: true,
                 title: Text(
                   '${entry['action']} • ${entry['reason']}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontSize: 12,
                   ),
                 ),
                 subtitle: Text(
                   'Korelasyon: ${entry['correlationId']}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.secondaryGrey,
                     fontSize: 11,
                   ),

@@ -6,7 +6,55 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Cleanza ile temizlik, tadilat ve hizmet taleplerinizi oluşturun; ustalardan teklif alın, işinizi güvenle takip edin.">
+  <title>Cleanza | Temizlik, Tadilat ve Güvenilir Usta Platformu</title>
+  <meta name="description" content="Cleanza ile temizlik, tadilat ve hizmet taleplerinizi oluşturun; uygun ustalardan teklif alın, kayıt ve kanıt destekli iş sürecini güvenle takip edin.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://www.cleanza.com.tr/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="tr_TR">
+  <meta property="og:site_name" content="Cleanza">
+  <meta property="og:title" content="Cleanza | Temizlik, Tadilat ve Güvenilir Usta Platformu">
+  <meta property="og:description" content="Hizmet talebinizi oluşturun, uygun ustalardan teklif alın ve iş sürecini kayıt altında takip edin.">
+  <meta property="og:url" content="https://www.cleanza.com.tr/">
+  <meta property="og:image" content="https://www.cleanza.com.tr/assets/assets/brand/cleanza-master.png">
+  <meta property="og:image:alt" content="Cleanza logosu">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Cleanza | Temizlik, Tadilat ve Güvenilir Usta Platformu">
+  <meta name="twitter:description" content="Temizlikten tadilata kayıt ve kanıt destekli hizmet platformu.">
+  <meta name="twitter:image" content="https://www.cleanza.com.tr/assets/assets/brand/cleanza-master.png">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://www.cleanza.com.tr/#organization",
+          "name": "Cleanza",
+          "url": "https://www.cleanza.com.tr/",
+          "logo": "https://www.cleanza.com.tr/assets/assets/brand/cleanza-master.png",
+          "sameAs": [
+            "https://www.instagram.com/cleanza.com.tr/",
+            "https://www.facebook.com/cleanza.com.tr",
+            "https://www.linkedin.com/company/140513956/",
+            "https://www.youtube.com/channel/UCQYMIbS5rl_QIW-szXhqt2g",
+            "https://www.tiktok.com/@cleanzaturkiye"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://www.cleanza.com.tr/#website",
+          "name": "Cleanza",
+          "url": "https://www.cleanza.com.tr/",
+          "inLanguage": "tr-TR",
+          "publisher": {
+            "@id": "https://www.cleanza.com.tr/#organization"
+          }
+        }
+      ]
+    }
+  </script>
   <meta name="theme-color" content="#2F3E2E">
   <meta name="google-signin-client_id" content="257449390490-3357cnu0e17iksodnmfkeoee7p401iv1.apps.googleusercontent.com">
 
@@ -17,14 +65,86 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Cleanza">
-  <link rel="apple-touch-icon" href="icons/Cleanza-192.png">
-  <link rel="icon" type="image/png" href="cleanza-favicon.png"/>
-
-  <title>Cleanza</title>
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png"/>
   <meta name="cleanza-build" content="multi-role-20260729">
+  <!-- Meta Business domain verification for cleanza.com.tr (2026-10-03). Must stay
+       static in <head>: Meta's crawler does not run JavaScript. -->
+  <meta name="facebook-domain-verification" content="2rvb6rpcxj5pakptz4e1360s7ki6t0" />
   <link rel="manifest" href="manifest.json">
 
   <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBzHpinSxwda7guPcuo8L_IGwTaCnJ7e7M" async defer></script>
+
+  <!-- Meta Pixel: only activated after the user has enabled analytics cookies. -->
+  <script>
+    (function () {
+      var pixelId = '2168595740419823';
+      var initialized = false;
+
+      function initializeMetaPixel() {
+        if (initialized) return true;
+        !function(f,b,e,v,n,t,s) {
+          if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+          n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+          if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+          n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;
+          s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)
+        }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+        fbq('init', pixelId);
+        fbq('track', 'PageView');
+        initialized = true;
+        return true;
+      }
+
+      // Flutter calls this only after the user has explicitly enabled
+      // analytics cookies. Exposing the initializer lets a consented page
+      // view activate the dataset before a later conversion happens.
+      window.cleanzaMetaInitialize = function () {
+        return initializeMetaPixel();
+      };
+
+      window.cleanzaMetaCompleteRegistration = function (method, role) {
+        if (!initializeMetaPixel() || typeof fbq !== 'function') return;
+        fbq('track', 'CompleteRegistration', {
+          content_name: role === 'provider' ? 'provider_registration' : 'customer_registration',
+          status: 'completed',
+          registration_method: method
+        });
+      };
+
+      // Usta ad funnel (ustalar-icin): the usta campaign is a traffic campaign,
+      // so these two events are for measurement — cost per usta application
+      // and WhatsApp taps — not for optimisation. No personal data is sent.
+      window.cleanzaMetaProviderLead = function () {
+        if (!initializeMetaPixel() || typeof fbq !== 'function') return;
+        fbq('track', 'Lead', {
+          content_name: 'provider_application',
+          status: 'submitted'
+        });
+      };
+
+      window.cleanzaMetaProviderContact = function () {
+        if (!initializeMetaPixel() || typeof fbq !== 'function') return;
+        fbq('track', 'Contact', { content_name: 'provider_whatsapp' });
+      };
+
+      window.cleanzaMetaJobCreated = function (category, requiresDiscovery) {
+        if (!initializeMetaPixel() || typeof fbq !== 'function') return;
+        var payload = {
+          content_name: 'customer_job_request',
+          content_category: category,
+          requires_discovery: requiresDiscovery ? 'yes' : 'no',
+          status: 'completed'
+        };
+        // Lead is a standard Meta event and can be selected as an Ads Manager
+        // optimisation event. The custom event keeps Cleanza's business name
+        // visible in diagnostics without including a job/user identifier.
+        fbq('track', 'Lead', payload);
+        fbq('trackCustom', 'JobCreated', payload);
+      };
+
+    })();
+  </script>
 
   <script>
     (function () {
@@ -73,6 +193,95 @@
   </script>
 </head>
 <body>
-  <script src="flutter_bootstrap.js" async></script>
+  <div id="cleanza-iab-notice" style="display:none;">
+    <style>
+      #cleanza-iab-notice {
+        position: fixed;
+        inset: 0;
+        z-index: 999999;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        padding: 32px 24px;
+        background: #2F3E2E;
+        color: #F5F1E6;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        text-align: center;
+      }
+      #cleanza-iab-notice img {
+        width: 72px;
+        height: 72px;
+        border-radius: 16px;
+      }
+      #cleanza-iab-notice h1 {
+        font-size: 19px;
+        font-weight: 800;
+        margin: 0;
+      }
+      #cleanza-iab-notice p {
+        font-size: 14px;
+        line-height: 1.5;
+        color: rgba(245, 241, 230, 0.8);
+        max-width: 340px;
+        margin: 0;
+      }
+      #cleanza-iab-notice button {
+        margin-top: 6px;
+        border: none;
+        border-radius: 14px;
+        padding: 14px 28px;
+        font-size: 15px;
+        font-weight: 700;
+        background: #E8A93B;
+        color: #2F3E2E;
+      }
+    </style>
+    <img src="favicon.png" alt="Cleanza" />
+    <h1>Cleanza'yı tam görmek için tarayıcında aç</h1>
+    <p>
+      Bu sayfa şu an uygulama içi bir tarayıcıda açık ve bazı bölümler
+      düzgün görüntülenemiyor. Sağ üstteki
+      <strong>"⋯"</strong> menüsünden <strong>"Tarayıcıda Aç"</strong>
+      seçeneğini kullan, ya da aşağıdaki butona dokun.
+    </p>
+    <button id="cleanza-iab-open-btn" type="button">Tarayıcıda Aç</button>
+  </div>
+  <script>
+    (function () {
+      var ua = navigator.userAgent || '';
+      // Instagram/Facebook/TikTok/Line/WeChat in-app WebViews restrict or
+      // break WebGL — Flutter's CanvasKit renderer then paints nothing but
+      // background color (the "blank orange screen" bug). Flutter 3.44 no
+      // longer ships the DOM-based HTML renderer as a fallback, so the only
+      // robust fix is steering these visitors to a real browser before
+      // CanvasKit ever tries to boot.
+      var isInAppBrowser = /Instagram|FBAN|FBAV|FB_IAB|Line\/|MicroMessenger|TikTok|BytedanceWebview|musical_ly/i.test(ua);
+      if (!isInAppBrowser) {
+        var s = document.createElement('script');
+        s.src = 'flutter_bootstrap.js';
+        s.async = true;
+        document.body.appendChild(s);
+        return;
+      }
+      var notice = document.getElementById('cleanza-iab-notice');
+      notice.style.display = 'flex';
+      document.getElementById('cleanza-iab-open-btn').addEventListener('click', function () {
+        // window.open()/target=_blank is silently swallowed by Instagram's
+        // in-app WebView (no multi-tab concept) — an Android intent:// URL
+        // is a native OS-level redirect the WebView itself must honor, so
+        // it reliably hands off to Chrome even when JS window handling is
+        // blocked. No equivalent exists for iOS in-app browsers; those
+        // visitors still rely on the "⋯" → "Tarayıcıda Aç" instruction above.
+        var isAndroid = /Android/i.test(ua);
+        if (isAndroid) {
+          var target = location.href.replace(/^https?:\/\//, '');
+          location.href = 'intent://' + target + '#Intent;scheme=https;package=com.android.chrome;end';
+        } else {
+          window.open(location.href, '_blank');
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

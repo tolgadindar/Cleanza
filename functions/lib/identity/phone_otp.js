@@ -35,6 +35,8 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.verifyPhoneOtp = exports.sendPhoneOtp = exports.PHONE_OTP_VERIFIED_TTL_MS = exports.PHONE_OTP_VERIFIED_COLLECTION = void 0;
 exports.sendPhoneOtpHandler = sendPhoneOtpHandler;
+exports.evaluateProviderPhoneAccount = evaluateProviderPhoneAccount;
+exports.evaluateGuestCustomerPhoneAccount = evaluateGuestCustomerPhoneAccount;
 exports.verifyPhoneOtpHandler = verifyPhoneOtpHandler;
 /**
  * Server-driven phone OTP for registration, sent via the real SMS provider
@@ -100,6 +102,163 @@ async function sendPhoneOtpHandler(request) {
     });
     return { ok: true };
 }
+/**
+ * Runs one guest-session step. On failure the real error and the step name go
+ * to the Cloud Logging entry only; the client gets a generic message (the raw
+ * IAM/Admin SDK text must not be exposed). The step name is what made the
+ * 2026-10-03 incident (missing Service Account Token Creator on the runtime
+ * service account) diagnosable.
+ */
+async function guestStep(step, run) {
+    try {
+        return await run();
+    }
+    catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error('verifyPhoneOtp guest step failed', { step, message });
+        throw new https_1.HttpsError('internal', 'Misafir oturumu oluşturulamadı. Lütfen tekrar deneyin.');
+    }
+}
+/**
+ * Whether the account already tied to a verified phone may be signed in by the
+ * usta quick sign-up. This OTP-only path is for ONBOARDING: it qualifies a
+ * phone with no user document yet (new / orphaned identity) or an existing
+ * provider account that is still being onboarded (not approved). It never
+ * signs in:
+ *  - staff accounts or customer accounts (no entering/converting other roles),
+ *  - an APPROVED usta (payout/IBAN data, active jobs - those log in with
+ *    e-mail + password; a SIM swap must not be enough),
+ *  - a suspended/rejected usta (needs support).
+ */
+function evaluateProviderPhoneAccount(userData, isStaff) {
+    if (isStaff)
+        return { allowed: false, isNew: false, reason: 'staff' };
+    if (!userData)
+        return { allowed: true, isNew: true };
+    const roles = Array.isArray(userData.roles) ? userData.roles : [];
+    const isProviderAccount = userData.userType === 'provider' || userData.isProvider === true || roles.includes('provider');
+    if (!isProviderAccount)
+        return { allowed: false, isNew: false, reason: 'not_provider' };
+    const status = String(userData.providerStatus ?? '').trim();
+    if (status === 'suspended' || status === 'rejected') {
+        return { allowed: false, isNew: false, reason: 'blocked' };
+    }
+    const approved = userData.isProviderApproved === true ||
+        status === 'approved' ||
+        userData.providerTier === 'approved' ||
+        (userData.canReceiveJobs === true && userData.canSubmitOffers === true);
+    if (approved)
+        return { allowed: false, isNew: false, reason: 'approved' };
+    return { allowed: true, isNew: false };
+}
+const PROVIDER_PHONE_CONFLICT_MESSAGES = {
+    staff: 'Bu telefon numarası usta olmayan bir hesaba bağlı. Usta kaydı için farklı bir numara kullanın veya destekle iletişime geçin.',
+    not_provider: 'Bu telefon numarası usta olmayan bir hesaba bağlı. Usta kaydı için farklı bir numara kullanın veya destekle iletişime geçin.',
+    approved: 'Bu numara onaylı bir usta hesabına bağlı. Lütfen e-posta ve şifrenizle giriş yapın.',
+    blocked: 'Bu hesap şu anda kullanılamıyor. Lütfen destekle iletişime geçin.',
+};
+/**
+ * Whether the account already tied to a verified phone may be signed in by the
+ * CUSTOMER guest quick-start (OTP only). Added 2026-10-03: the guest branch used
+ * to mint a session for ANY uid that had claimed the phone - including a usta
+ * (payout/IBAN data) or a staff account - so SMS access alone opened them. Now
+ * it only reuses a phone with no user document yet or a customer account;
+ * usta/staff accounts must log in with e-mail + password.
+ */
+function evaluateGuestCustomerPhoneAccount(userData, isStaff) {
+    if (isStaff)
+        return { allowed: false };
+    if (!userData)
+        return { allowed: true };
+    const roles = Array.isArray(userData.roles) ? userData.roles : [];
+    const isProviderAccount = userData.userType === 'provider' || userData.isProvider === true || roles.includes('provider');
+    return { allowed: !isProviderAccount };
+}
+function sanitizeDisplayName(raw) {
+    return String(raw ?? '')
+        .replace(/[^\p{L}\p{N} .'\-]/gu, '')
+        .trim()
+        .slice(0, 80);
+}
+/**
+ * Usta quick sign-up (2026-10-03): phone + SMS code only, no email/password.
+ * The ad lead gave a phone number; one OTP proves possession and creates (or
+ * returns) the usta account and a Firebase session for it. Grants NO
+ * privilege: it writes exactly what the client e-mail sign-up writes
+ * (userType/roles/isProvider + verified phone). Approval (`providerStatus`,
+ * `isProviderApproved`, document approval) stays with staff; the provider
+ * interview, documents and approval flow run unchanged afterwards.
+ */
+async function provisionProviderSession(phone, rawDisplayName) {
+    const phoneKey = (0, phone_identity_registry_1.phoneIdentityKey)(phone);
+    const claimSnap = await guestStep('PROVIDER_CLAIM_LOOKUP', () => db().collection('phone_identity_claims').doc(phoneKey).get());
+    let uid = String(claimSnap.data()?.uid ?? '').trim();
+    const displayName = sanitizeDisplayName(rawDisplayName);
+    if (!uid) {
+        uid = await guestStep('PROVIDER_CREATE_USER', async () => {
+            try {
+                const created = await admin.auth().createUser({
+                    phoneNumber: phone,
+                    ...(displayName ? { displayName } : {}),
+                });
+                return created.uid;
+            }
+            catch (error) {
+                if (error.code === 'auth/phone-number-already-exists') {
+                    const existing = await admin.auth().getUserByPhoneNumber(phone);
+                    return existing.uid;
+                }
+                throw error;
+            }
+        });
+    }
+    const [userSnap, staffSnap] = await guestStep('PROVIDER_ACCOUNT_CHECK', () => Promise.all([db().collection('users').doc(uid).get(), db().collection('staff').doc(uid).get()]));
+    const decision = evaluateProviderPhoneAccount(userSnap.exists ? userSnap.data() : undefined, staffSnap.exists);
+    if (!decision.allowed) {
+        throw new https_1.HttpsError('failed-precondition', PROVIDER_PHONE_CONFLICT_MESSAGES[decision.reason ?? 'not_provider'], { reasonCode: 'provider_signup_phone_conflict', reason: decision.reason ?? 'not_provider' });
+    }
+    await guestStep('PROVIDER_CLAIM_IDENTITY', () => (0, phone_identity_registry_1.claimVerifiedPhoneIdentity)({ uid, phoneE164: phone, roles: ['provider'] }));
+    await guestStep('PROVIDER_WRITE_USER', () => db()
+        .collection('users')
+        .doc(uid)
+        .set({
+        uid,
+        phoneNumber: phone,
+        phoneNumberE164: phone,
+        phoneVerified: true,
+        phoneVerificationRequired: false,
+        phoneVerifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        ...(decision.isNew
+            ? {
+                userType: 'provider',
+                roles: ['provider'],
+                isProvider: true,
+                isCustomer: false,
+                ...(displayName ? { displayName } : {}),
+                signupSource: 'provider_quick_signup',
+                createdAt: admin.firestore.FieldValue.serverTimestamp(),
+            }
+            : {}),
+    }, { merge: true }));
+    // Best effort: mark the CRM lead registered so staff stop chasing it. Never
+    // blocks the sign-up.
+    try {
+        const leads = await db().collection('provider_quick_leads').where('phone', '==', phone).limit(5).get();
+        await Promise.all(leads.docs.map((doc) => doc.ref.set({
+            status: 'registered',
+            registeredUid: uid,
+            registeredAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true })));
+    }
+    catch (error) {
+        console.error('provider quick signup: lead link failed', {
+            message: error instanceof Error ? error.message : String(error),
+        });
+    }
+    const customToken = await guestStep('PROVIDER_CREATE_CUSTOM_TOKEN', () => admin.auth().createCustomToken(uid));
+    return { ok: true, phone, customToken, isNewProvider: decision.isNew };
+}
 async function verifyPhoneOtpHandler(request) {
     const phone = (0, phone_verification_core_1.normalizePhoneE164)(request.data?.phone);
     const code = String(request.data?.code ?? '').trim();
@@ -154,6 +313,66 @@ async function verifyPhoneOtpHandler(request) {
             verifiedAt: admin.firestore.FieldValue.serverTimestamp(),
             expiresAt: admin.firestore.Timestamp.fromMillis(now + exports.PHONE_OTP_VERIFIED_TTL_MS),
         });
+        // Usta quick sign-up: same anonymous OTP proof, provider account instead
+        // of a customer guest. Only an explicit role === 'provider' takes this path.
+        if (String(request.data?.role ?? '').trim() === 'provider') {
+            return provisionProviderSession(phone, request.data?.displayName);
+        }
+        // Guest quick-start ("kayıtsız iş oluşturma", 2026-09-28): the caller has
+        // no Firebase session at all — mint one tied to this verified phone
+        // number so they can create a job without registering. Reuses the
+        // existing phone identity claim registry so a returning guest (or a
+        // guest who later completes full registration with the same phone)
+        // gets the SAME uid back, not a fresh one each time.
+        //
+        // Each step is wrapped by guestStep so a failure names the step (production
+        // incident 2026-10-03: the guest flow failed with a bare `internal` and the
+        // Cloud Logging read access needed to see why was not available).
+        const phoneKey = (0, phone_identity_registry_1.phoneIdentityKey)(phone);
+        const claimSnap = await guestStep('CLAIM_LOOKUP', () => db().collection('phone_identity_claims').doc(phoneKey).get());
+        let guestUid = String(claimSnap.data()?.uid ?? '').trim();
+        if (!guestUid) {
+            guestUid = await guestStep('CREATE_USER', async () => {
+                try {
+                    const created = await admin.auth().createUser({ phoneNumber: phone });
+                    return created.uid;
+                }
+                catch (error) {
+                    if (error.code === 'auth/phone-number-already-exists') {
+                        const existing = await admin.auth().getUserByPhoneNumber(phone);
+                        return existing.uid;
+                    }
+                    throw error;
+                }
+            });
+        }
+        const [guestUserSnap, guestStaffSnap] = await guestStep('ACCOUNT_CHECK', () => Promise.all([
+            db().collection('users').doc(guestUid).get(),
+            db().collection('staff').doc(guestUid).get(),
+        ]));
+        const guestDecision = evaluateGuestCustomerPhoneAccount(guestUserSnap.exists ? guestUserSnap.data() : undefined, guestStaffSnap.exists);
+        if (!guestDecision.allowed) {
+            throw new https_1.HttpsError('failed-precondition', 'Bu telefon numarası bir usta veya personel hesabına bağlı. Lütfen e-posta ve şifrenizle giriş yapın.', { reasonCode: 'guest_phone_non_customer_account' });
+        }
+        await guestStep('CLAIM_IDENTITY', () => (0, phone_identity_registry_1.claimVerifiedPhoneIdentity)({ uid: guestUid, phoneE164: phone, roles: ['customer'] }));
+        await guestStep('WRITE_USER', () => db()
+            .collection('users')
+            .doc(guestUid)
+            .set({
+            uid: guestUid,
+            userType: 'customer',
+            isCustomer: true,
+            phoneNumber: phone,
+            phoneNumberE164: phone,
+            phoneVerified: true,
+            phoneVerificationRequired: false,
+            phoneVerifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+            profileCompleted: false,
+            guestCreated: true,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true }));
+        const customToken = await guestStep('CREATE_CUSTOM_TOKEN', () => admin.auth().createCustomToken(guestUid));
+        return { ok: true, phone, customToken };
     }
     return { ok: true, phone };
 }

@@ -3,6 +3,7 @@ import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../../core/shell/workspace_destinations.dart';
 
 import '../../core/crm/ai_assistance_data.dart';
+import '../../core/errors/safe_user_error.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/ai_service.dart';
 import '../../widgets/assistant/cleanza_assistant_actions.dart';
@@ -94,10 +95,13 @@ class _ProviderAiAssistantScreenState extends State<ProviderAiAssistantScreen> {
         _loading = false;
       });
       _applyInitialAction();
-    } catch (_) {
+    } catch (e) {
       setState(() {
         _loading = false;
-        _error = 'Operasyon özeti şu anda yüklenemedi.';
+        _error = SafeUserError.messageFor(
+          e,
+          fallback: SafeUserError.generalActionFailure,
+        );
       });
     }
   }
@@ -114,8 +118,13 @@ class _ProviderAiAssistantScreenState extends State<ProviderAiAssistantScreen> {
     try {
       final result = await _service.createProviderMessageDraft(jobId: jobId);
       setState(() => _messageDraft = result['draftText'] as String?);
-    } catch (_) {
-      setState(() => _error = 'Taslak oluşturulamadı.');
+    } catch (e) {
+      setState(
+        () => _error = SafeUserError.messageFor(
+          e,
+          fallback: SafeUserError.generalActionFailure,
+        ),
+      );
     }
   }
 
@@ -150,7 +159,7 @@ class _ProviderAiAssistantScreenState extends State<ProviderAiAssistantScreen> {
                 padding: const EdgeInsets.all(12),
                 child: Text(
                   _highlight!,
-                  style: const TextStyle(color: AppTheme.textCream),
+                  style: TextStyle(color: AppTheme.textCream),
                 ),
               ),
             ),
@@ -166,7 +175,7 @@ class _ProviderAiAssistantScreenState extends State<ProviderAiAssistantScreen> {
           if (_brief!.eligibilityNote != null)
             _tile('Eğitim / belge', _brief!.eligibilityNote!),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Mesaj ve teklifler otomatik gönderilmez; program değişikliği onayınızla yapılır.',
             style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
           ),
@@ -186,10 +195,10 @@ class _ProviderAiAssistantScreenState extends State<ProviderAiAssistantScreen> {
                   children: [
                     Text(
                       _messageDraft!,
-                      style: const TextStyle(color: AppTheme.textCream),
+                      style: TextStyle(color: AppTheme.textCream),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Göndermeden önce kontrol edin. Otomatik gönderilmez.',
                       style: TextStyle(
                         fontSize: 11,
@@ -210,8 +219,8 @@ class _ProviderAiAssistantScreenState extends State<ProviderAiAssistantScreen> {
     color: AppTheme.surfaceOlive,
     margin: const EdgeInsets.only(bottom: 10),
     child: ListTile(
-      title: Text(title, style: const TextStyle(color: AppTheme.accentMustard)),
-      subtitle: Text(body, style: const TextStyle(color: AppTheme.textCream)),
+      title: Text(title, style: TextStyle(color: AppTheme.accentMustard)),
+      subtitle: Text(body, style: TextStyle(color: AppTheme.textCream)),
     ),
   );
 }

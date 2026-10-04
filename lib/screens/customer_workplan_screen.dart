@@ -76,7 +76,7 @@ class _CustomerWorkPlanScreenState
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text(
+        title: Text(
           'Düzeltme Talep Et',
           style: TextStyle(color: AppTheme.textCream),
         ),
@@ -86,7 +86,7 @@ class _CustomerWorkPlanScreenState
             DropdownButtonFormField<String>(
               initialValue: selectedReason,
               dropdownColor: AppTheme.surfaceOlive,
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
               items: reasons
                   .map((r) => DropdownMenuItem(value: r, child: Text(r)))
                   .toList(),
@@ -97,8 +97,8 @@ class _CustomerWorkPlanScreenState
             TextField(
               controller: noteCtrl,
               maxLines: 3,
-              style: const TextStyle(color: AppTheme.textCream),
-              decoration: const InputDecoration(
+              style: TextStyle(color: AppTheme.textCream),
+              decoration: InputDecoration(
                 labelText: 'Not (opsiyonel)',
                 labelStyle: TextStyle(color: AppTheme.secondaryGrey),
               ),
@@ -150,7 +150,7 @@ class _CustomerWorkPlanScreenState
       padding: const EdgeInsets.only(top: 18, bottom: 8),
       child: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           color: AppTheme.accentMustard,
           fontWeight: FontWeight.w700,
           fontSize: 15,
@@ -185,7 +185,7 @@ class _CustomerWorkPlanScreenState
         children: [
           Text(
             name,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w700,
             ),
@@ -193,29 +193,29 @@ class _CustomerWorkPlanScreenState
           const SizedBox(height: 4),
           Text(
             badge,
-            style: const TextStyle(color: AppTheme.accentMustard, fontSize: 12),
+            style: TextStyle(color: AppTheme.accentMustard, fontSize: 12),
           ),
           if (phaseLabel != null)
             Text(
               phaseLabel,
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
+              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.54), fontSize: 12),
             ),
           Text(
             depLabel,
-            style: const TextStyle(color: Colors.white54, fontSize: 12),
+            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.54), fontSize: 12),
           ),
           Text(
             'Teklif sayısı: ${c.offerCount}',
-            style: const TextStyle(color: Colors.white54, fontSize: 12),
+            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.54), fontSize: 12),
           ),
           Text(
             JobTimestampFormatter.createdLine(c.createdAt),
-            style: const TextStyle(color: Colors.white38, fontSize: 11),
+            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.38), fontSize: 11),
           ),
           if (c.publishedAt != null)
             Text(
               JobTimestampFormatter.publishedLine(c.publishedAt),
-              style: const TextStyle(color: Colors.white38, fontSize: 11),
+              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.38), fontSize: 11),
             ),
           const SizedBox(height: 4),
           Container(
@@ -224,7 +224,7 @@ class _CustomerWorkPlanScreenState
               color: AppTheme.accentMustard.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(6),
             ),
-            child: const Text(
+            child: Text(
               'Keşif raporundan oluşturuldu',
               style: TextStyle(color: AppTheme.accentMustard, fontSize: 11),
             ),
@@ -259,7 +259,7 @@ class _CustomerWorkPlanScreenState
         children: [
           Text(
             parallel ? 'Aynı Anda Başlayabilecek İşler' : 'İlk İş Adımı Hazır',
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontSize: 17,
               fontWeight: FontWeight.w800,
@@ -302,7 +302,7 @@ class _CustomerWorkPlanScreenState
                 children: [
                   Text(
                     'İş adı: $name',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.w700,
                     ),
@@ -322,8 +322,8 @@ class _CustomerWorkPlanScreenState
                     const SizedBox(height: 4),
                     Text(
                       phase,
-                      style: const TextStyle(
-                        color: Colors.white70,
+                      style: TextStyle(
+                        color: AppTheme.textCream.withValues(alpha: 0.7),
                         fontSize: 12.5,
                       ),
                     ),
@@ -332,16 +332,16 @@ class _CustomerWorkPlanScreenState
                     deps.isEmpty
                         ? 'Önceki bağımlılık: Yok'
                         : 'Önceki bağımlılık: ${WorkPlanChildOrdering.dependencyStatusLabel(c, all)}',
-                    style: const TextStyle(
-                      color: Colors.white70,
+                    style: TextStyle(
+                      color: AppTheme.textCream.withValues(alpha: 0.7),
                       fontSize: 12.5,
                     ),
                   ),
                   if (parallelPeers.isNotEmpty)
                     Text(
                       'Aynı anda yapılabilecek işler: ${parallelPeers.join(', ')}',
-                      style: const TextStyle(
-                        color: Colors.white70,
+                      style: TextStyle(
+                        color: AppTheme.textCream.withValues(alpha: 0.7),
                         fontSize: 12.5,
                       ),
                     ),
@@ -350,7 +350,7 @@ class _CustomerWorkPlanScreenState
             );
           }),
           if (measurementRows.isNotEmpty) ...[
-            const Text(
+            Text(
               'İlgili ölçüler',
               style: TextStyle(
                 color: AppTheme.accentMustard,
@@ -361,12 +361,12 @@ class _CustomerWorkPlanScreenState
             ...measurementRows.map(
               (r) => Text(
                 '• $r',
-                style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+                style: TextStyle(color: AppTheme.textCream, fontSize: 13),
               ),
             ),
             const SizedBox(height: 8),
           ],
-          const Text(
+          Text(
             'İlgili keşif fotoğrafları',
             style: TextStyle(
               color: AppTheme.accentMustard,
@@ -417,15 +417,15 @@ class _CustomerWorkPlanScreenState
         title: 'Keşif Raporu ve İş Planı',
       ),
       body: parentAsync.when(
-        loading: () => const Center(
+        loading: () => Center(
           child: CircularProgressIndicator(color: AppTheme.accentMustard),
         ),
         error: (e, _) => Center(
-          child: Text('$e', style: const TextStyle(color: AppTheme.textCream)),
+          child: Text('$e', style: TextStyle(color: AppTheme.textCream)),
         ),
         data: (parent) {
           if (parent == null) {
-            return const Center(
+            return Center(
               child: Text(
                 'İş bulunamadı',
                 style: TextStyle(color: AppTheme.textCream),
@@ -522,7 +522,7 @@ class _CustomerWorkPlanScreenState
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text(
+                          Text(
                             'Çalışma yöntemi: Ekip ile İlerle',
                             style: TextStyle(
                               color: AppTheme.textCream,
@@ -595,7 +595,7 @@ class _CustomerWorkPlanScreenState
                   ),
                   _sectionTitle('2. Ölçüler'),
                   if (measurementRows.isEmpty)
-                    const Text(
+                    Text(
                       'Ölçü notu yok.',
                       style: TextStyle(color: AppTheme.textCream),
                     )
@@ -603,7 +603,7 @@ class _CustomerWorkPlanScreenState
                     ...measurementRows.map(
                       (r) => Text(
                         '• $r',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.textCream,
                           height: 1.4,
                         ),
@@ -612,14 +612,14 @@ class _CustomerWorkPlanScreenState
                   _sectionTitle('3. Risk Notları'),
                   Text(
                     riskNotes.isNotEmpty ? riskNotes : 'Risk notu yok.',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       height: 1.4,
                     ),
                   ),
                   _sectionTitle('4. Gerekli Usta Kategorileri'),
                   if (trades.isEmpty)
-                    const Text(
+                    Text(
                       'Kategori bilgisi yok.',
                       style: TextStyle(color: AppTheme.textCream),
                     )
@@ -630,7 +630,7 @@ class _CustomerWorkPlanScreenState
                             t['label'] ?? t['categoryName'] ?? t['tradeKey'];
                         return Text(
                           '• $label',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.textCream,
                             height: 1.4,
                           ),
@@ -638,7 +638,7 @@ class _CustomerWorkPlanScreenState
                       }
                       return Text(
                         '• $t',
-                        style: const TextStyle(color: AppTheme.textCream),
+                        style: TextStyle(color: AppTheme.textCream),
                       );
                     }),
                   if (modelSelected && eligible.isNotEmpty) ...[
@@ -651,7 +651,7 @@ class _CustomerWorkPlanScreenState
                   ],
                   _sectionTitle('5. Oluşturulan İş Kartları'),
                   if (children.isEmpty)
-                    const Text(
+                    Text(
                       'Henüz iş kartı yok.',
                       style: TextStyle(color: AppTheme.textCream),
                     )
@@ -670,7 +670,7 @@ class _CustomerWorkPlanScreenState
                   if (modelSelected) ...[
                     _sectionTitle('6. Şimdi Açılabilecek İşler'),
                     if (eligible.isEmpty)
-                      const Text(
+                      Text(
                         'Şu an onaylanacak iş kartı yok.',
                         style: TextStyle(color: AppTheme.textCream),
                       )
@@ -685,7 +685,7 @@ class _CustomerWorkPlanScreenState
                       ),
                     _sectionTitle('7. Sırada Bekleyen İşler'),
                     if (waiting.isEmpty && published.isEmpty)
-                      const Text(
+                      Text(
                         'Bekleyen ek adım yok.',
                         style: TextStyle(color: AppTheme.textCream),
                       )
@@ -719,7 +719,7 @@ class _CustomerWorkPlanScreenState
                   const SizedBox(height: 8),
                   CustomerJobActionsBar(job: parent, showPolicyBanner: false),
                   if (_busy)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 12),
                       child: LinearProgressIndicator(
                         color: AppTheme.accentMustard,

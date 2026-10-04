@@ -41,7 +41,7 @@ class _CrmScheduleScreenState extends State<CrmScheduleScreen> {
       setState(() => _overview = data);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'Takvim yüklenemedi.');
+      setState(() => _error = 'Takvim yüklenemedi: $e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -67,7 +67,7 @@ class _CrmScheduleScreenState extends State<CrmScheduleScreen> {
             title: 'Günlük takvim',
             subtitle: 'Kapasite, çakışma ve yedek kuyruğu',
             child: _loading
-                ? const Center(
+                ? Center(
                     child: CircularProgressIndicator(
                       color: AppTheme.accentMustard,
                     ),
@@ -98,7 +98,7 @@ class _CrmScheduleScreenState extends State<CrmScheduleScreen> {
                       const SizedBox(height: 12),
                       Text(
                         'Doluluk: %${analytics['averageUtilization'] ?? 0} • Yedek devreye alma: ${analytics['backupActivationRate'] ?? 0}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.secondaryGrey,
                           fontSize: 12,
                         ),
@@ -120,14 +120,14 @@ class _CrmScheduleScreenState extends State<CrmScheduleScreen> {
                         contentPadding: EdgeInsets.zero,
                         title: Text(
                           'İş ${map['jobId'] ?? '—'}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.textCream,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         subtitle: Text(
                           '${map['scheduleStatus'] ?? '—'} • ${map['activeProviderId'] ?? 'atanmadı'}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.secondaryGrey,
                             fontSize: 11,
                           ),

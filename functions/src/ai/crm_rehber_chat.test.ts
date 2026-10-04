@@ -20,9 +20,24 @@ describe('CRM Rehber chat (staff-facing real-LLM callable with a live operationa
     assert.match(src, /action: 'crm_rehber_chat'/);
   });
 
-  it('moderates the incoming message before sending it to the model', () => {
+  it('moderates the incoming message and always records a moderation event', () => {
     assert.match(src, /moderatePlatformText\(message\)/);
-    assert.match(src, /block_message/);
+    assert.match(src, /writeModerationEvent\(\{/);
+  });
+
+  it('escalates a genuine threat to a real CRM case instead of silently continuing', () => {
+    assert.match(src, /moderation\.requiresUrgentCase/);
+    assert.match(src, /writeUrgentWorkflow\(\{/);
+  });
+
+  it('does not hard-block on the peer-to-peer bypass pattern (a legitimate internal IBAN/finance question must not be blocked)', () => {
+    assert.doesNotMatch(src, /moderation\.action === 'block_message'/);
+  });
+
+  it('sends the redacted text (not raw PII) to Claude when phone/email/IBAN is detected', () => {
+    assert.match(src, /moderation\.action === 'redact_sensitive_part' \|\| moderation\.action === 'hold_for_review'/);
+    assert.match(src, /moderation\.redactedText/);
+    assert.match(src, /\$\{safeMessage\}/);
   });
 
   it('a staff member can never read or write another staff member\'s conversation', () => {

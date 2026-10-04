@@ -3,7 +3,7 @@ import CtaButton from "@/components/CtaButton";
 import { PageTitle, Section } from "@/components/ContentBlocks";
 import PageShell from "@/components/PageShell";
 import { buildPageMetadata } from "@/lib/seo";
-import { APP_LINKS } from "@/lib/site";
+import { APP_LINKS, GOOGLE_PLAY_URL } from "@/lib/site";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Ustalar İçin",
@@ -41,6 +41,26 @@ const steps = [
 export default function UstalarIcinPage() {
   return (
     <PageShell breadcrumbs={[{ label: "Ana Sayfa", href: "/" }, { label: "Ustalar İçin" }]}>
+      <aside
+        aria-label="Cleanza Android uygulaması"
+        className="sticky top-[89px] z-40 -mx-3 mb-8 flex flex-col gap-3 rounded-2xl border border-[var(--accent)]/70 bg-[#25332a]/95 px-4 py-3 shadow-2xl shadow-black/35 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:px-5"
+      >
+        <div className="flex items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-lg text-[#25332a]"
+          >
+            ↓
+          </span>
+          <div>
+            <p className="font-bold text-white">Cleanza ustalara ücretsiz</p>
+            <p className="text-sm text-white/75">Android uygulamasını indir, başvurunu hemen tamamla.</p>
+          </div>
+        </div>
+        <CtaButton href={GOOGLE_PLAY_URL} trackingRole="provider">
+          Google Play&apos;den İndir
+        </CtaButton>
+      </aside>
       <PageTitle
         title="Usta olarak katılın"
         lead="Cleanza, bağımsız ustaların müşterilerle buluştuğu bir teknoloji platformudur. Onay süreci şeffaf ve kayıt altındadır."
@@ -64,7 +84,13 @@ export default function UstalarIcinPage() {
         <p className="text-sm text-white/70">
           Cleanza tüm başvuruları onaylamaz; pilot kapsam ve kategori ihtiyacına göre değerlendirme yapılır.
         </p>
-        <CtaButton href={APP_LINKS.providerEntry} trackingRole="provider">Usta Başvurusuna Başla</CtaButton>
+        <CtaButton href={APP_LINKS.providerEntry} variant="secondary" trackingRole="provider">
+          Web Üzerinden Başvur
+        </CtaButton>
+        <p className="text-xs text-white/60">
+          Android uygulaması Google Play&apos;den güvenli şekilde indirilir. Başvuru ücretsizdir;
+          kontenjan ve uygunluk değerlendirmesi uygulanır.
+        </p>
       </Section>
     </PageShell>
   );

@@ -23,7 +23,7 @@ class LegalPublicPolicyLinks extends StatelessWidget {
     TextSpan link(String label, String type) {
       return TextSpan(
         text: label,
-        style: const TextStyle(
+        style: TextStyle(
           color: AppTheme.accentMustard,
           decoration: TextDecoration.underline,
           fontWeight: FontWeight.w600,

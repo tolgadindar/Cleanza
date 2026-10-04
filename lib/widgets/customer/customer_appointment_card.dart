@@ -29,7 +29,7 @@ class CustomerAppointmentCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Randevu',
               style: TextStyle(
                 color: AppTheme.accentMustard,
@@ -39,12 +39,12 @@ class CustomerAppointmentCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               _formatDate(date),
-              style: const TextStyle(color: AppTheme.textCream, fontSize: 16),
+              style: TextStyle(color: AppTheme.textCream, fontSize: 16),
             ),
             if (arrivalStart != null && arrivalEnd != null)
               Text(
                 'Tahmini varış: ${_formatDate(arrivalStart)} - ${_formatDate(arrivalEnd)}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.secondaryGrey,
                   fontSize: 12,
                 ),
@@ -52,7 +52,7 @@ class CustomerAppointmentCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               assigned ? status : 'Usta atanıyor',
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
             ),
             if (badges.isNotEmpty) ...[
               const SizedBox(height: 8),

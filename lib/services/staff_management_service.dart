@@ -87,6 +87,17 @@ class AdminStaffDetail {
   }
 }
 
+class StaffCreationResult {
+  const StaffCreationResult({required this.staff, this.temporaryPassword});
+
+  final AdminStaffSummary staff;
+
+  /// Only present when the account was freshly created (not when reusing an
+  /// existing Firebase Auth user) — the server generates and returns it once,
+  /// it is never persisted, so this is the only chance to hand it over.
+  final String? temporaryPassword;
+}
+
 class StaffManagementService {
   StaffManagementService({FirebaseFunctions? functions})
     : _functions = functions ?? FirebaseFunctions.instance;
@@ -114,7 +125,7 @@ class StaffManagementService {
     );
   }
 
-  Future<AdminStaffSummary> createStaff({
+  Future<StaffCreationResult> createStaff({
     required String firstName,
     required String lastName,
     required String corporateEmail,
@@ -122,6 +133,7 @@ class StaffManagementService {
     required String reason,
     bool isTestData = true,
     String? testRunId,
+    String? password,
   }) async {
     final result = await _functions.httpsCallable('createStaffAccount').call({
       'firstName': firstName,
@@ -131,9 +143,13 @@ class StaffManagementService {
       'reason': reason,
       'isTestData': isTestData,
       if (testRunId != null) 'testRunId': testRunId,
+      if (password != null && password.isNotEmpty) 'password': password,
     });
-    return AdminStaffSummary.fromMap(
-      Map<String, dynamic>.from(result.data['staff'] as Map),
+    return StaffCreationResult(
+      staff: AdminStaffSummary.fromMap(
+        Map<String, dynamic>.from(result.data['staff'] as Map),
+      ),
+      temporaryPassword: result.data['temporaryPassword'] as String?,
     );
   }
 
@@ -218,6 +234,19 @@ class StaffManagementService {
     await _functions.httpsCallable('ensureProtectedSuperAdmin').call();
   }
 
+  Future<String> setStaffPassword({
+    required String staffId,
+    required String reason,
+    String? password,
+  }) async {
+    final result = await _functions.httpsCallable('setStaffPassword').call({
+      'staffId': staffId,
+      'reason': reason,
+      if (password != null && password.isNotEmpty) 'password': password,
+    });
+    return result.data['password'] as String;
+  }
+
   Future<void> revokeStaffSessions({
     required String staffId,
     required String reason,
@@ -226,5 +255,15 @@ class StaffManagementService {
       'staffId': staffId,
       'reason': reason,
     });
+  }
+
+  Future<String> generatePasswordResetLink({
+    required String staffId,
+    required String reason,
+  }) async {
+    final result = await _functions
+        .httpsCallable('generateStaffPasswordResetLink')
+        .call({'staffId': staffId, 'reason': reason});
+    return result.data['link'] as String;
   }
 }

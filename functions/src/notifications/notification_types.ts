@@ -4,8 +4,11 @@ export type NotificationEventKey =
   | 'offerAccepted'
   | 'jobStatusChanged'
   | 'messageReceived'
+  | 'providerApplicationReceived'
   | 'providerApplicationStatus'
   | 'paymentStatus'
   | 'workProgressReminder'
   | 'completionReminder'
+  | 'financeProfileIncomplete'
+  | 'providerBusinessTip'
   | 'marketing';

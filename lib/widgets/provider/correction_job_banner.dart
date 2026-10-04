@@ -44,7 +44,7 @@ class CorrectionJobBanner extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Planlanmış düzeltme işiniz var',
                   style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700, fontSize: 15),
                 ),

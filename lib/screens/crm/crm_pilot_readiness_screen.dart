@@ -142,7 +142,7 @@ class _CrmPilotReadinessScreenState extends State<CrmPilotReadinessScreen> {
       children: [
         Text(
           'Pilot Hazırlığı — ${overview.city}',
-          style: const TextStyle(
+          style: TextStyle(
             color: AppTheme.textCream,
             fontWeight: FontWeight.bold,
             fontSize: 18,
@@ -159,7 +159,7 @@ class _CrmPilotReadinessScreenState extends State<CrmPilotReadinessScreen> {
             style: TextStyle(color: Colors.red),
           )
         else
-          const Text(
+          Text(
             'Otomatik pazar aktivasyonu kapalı.',
             style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
           ),
@@ -175,11 +175,11 @@ class _CrmPilotReadinessScreenState extends State<CrmPilotReadinessScreen> {
               ),
               title: Text(
                 check.label,
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
               ),
               subtitle: Text(
                 check.detail,
-                style: const TextStyle(color: AppTheme.secondaryGrey),
+                style: TextStyle(color: AppTheme.secondaryGrey),
               ),
             ),
           ),
@@ -190,7 +190,7 @@ class _CrmPilotReadinessScreenState extends State<CrmPilotReadinessScreen> {
           ),
         if (_monitoring != null) ...[
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Pilot izleme',
             style: TextStyle(color: AppTheme.accentMustard),
           ),
@@ -236,16 +236,16 @@ class _CrmPilotReadinessScreenState extends State<CrmPilotReadinessScreen> {
             'Kabul %${monitoringSummary['acceptancePercent'] ?? 0} • '
             'Ödeme %${monitoringSummary['paymentPercent'] ?? 0} • '
             'Tamamlama %${monitoringSummary['completionPercent'] ?? 0}',
-            style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+            style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
           ),
           if (offerRiskJobs.isNotEmpty) ...[
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Concierge — teklifsiz talepler',
               style: TextStyle(color: AppTheme.accentMustard),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'En uzun süredir bekleyen talepler önce gösterilir. Müdahale ve kayıt için iş detayını açın.',
               style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
             ),
@@ -262,15 +262,15 @@ class _CrmPilotReadinessScreenState extends State<CrmPilotReadinessScreen> {
                     [risk['category']?.toString(), risk['district']?.toString()]
                         .where((value) => value != null && value.isNotEmpty)
                         .join(' • '),
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                   ),
                   subtitle: Text(
                     risk['ageMinutes'] == null
                         ? 'Bekleme süresi ölçülemedi'
                         : '${risk['ageMinutes']} dakikadır teklif yok',
-                    style: const TextStyle(color: AppTheme.secondaryGrey),
+                    style: TextStyle(color: AppTheme.secondaryGrey),
                   ),
-                  trailing: const Icon(
+                  trailing: Icon(
                     Icons.chevron_right,
                     color: AppTheme.secondaryGrey,
                   ),
@@ -300,7 +300,7 @@ class _CrmPilotReadinessScreenState extends State<CrmPilotReadinessScreen> {
           if (_launchDecisionId != null)
             Text(
               'Karar kaydı: $_launchDecisionId',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.secondaryGrey,
                 fontSize: 11,
               ),

@@ -219,7 +219,7 @@ class _ProfileEditSheetState extends ConsumerState<ProfileEditSheet> {
               const SizedBox(height: 16),
               Text(
                 widget.title,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -299,7 +299,7 @@ class _ProfileEditSheetState extends ConsumerState<ProfileEditSheet> {
                   : null,
             ),
             child: backgroundImage == null
-                ? const Icon(
+                ? Icon(
                     Icons.person,
                     color: AppTheme.secondaryGrey,
                     size: 38,
@@ -313,7 +313,7 @@ class _ProfileEditSheetState extends ConsumerState<ProfileEditSheet> {
                   shape: BoxShape.circle,
                   color: Colors.black45,
                 ),
-                child: const Center(
+                child: Center(
                   child: SizedBox(
                     width: 22,
                     height: 22,
@@ -335,7 +335,7 @@ class _ProfileEditSheetState extends ConsumerState<ProfileEditSheet> {
                 color: AppTheme.accentMustard,
                 border: Border.all(color: AppTheme.surfaceOlive, width: 2),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.camera_alt,
                 size: 14,
                 color: AppTheme.backgroundOlive,
@@ -352,7 +352,7 @@ class _ProfileEditSheetState extends ConsumerState<ProfileEditSheet> {
       controller: controller,
       maxLines: maxLines,
       enabled: !_isSaving,
-      style: const TextStyle(color: AppTheme.textCream),
+      style: TextStyle(color: AppTheme.textCream),
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
         labelText: label,
@@ -363,7 +363,7 @@ class _ProfileEditSheetState extends ConsumerState<ProfileEditSheet> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppTheme.accentMustard),
+          borderSide: BorderSide(color: AppTheme.accentMustard),
         ),
       ),
     );
@@ -381,8 +381,8 @@ Future<bool> ensureProfileCompleteForJobCreate({
     context: context,
     builder: (ctx) => AlertDialog(
       backgroundColor: AppTheme.surfaceOlive,
-      title: const Text('Profil Bilgileri', style: TextStyle(color: AppTheme.textCream)),
-      content: const Text(
+      title: Text('Profil Bilgileri', style: TextStyle(color: AppTheme.textCream)),
+      content: Text(
         'İş talebi oluşturmak için ad ve soyad bilgilerinizi tamamlamalısınız.',
         style: TextStyle(color: AppTheme.textCream),
       ),

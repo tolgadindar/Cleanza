@@ -22,8 +22,8 @@ class ProposeChangeOrderButton extends StatelessWidget {
         alignment: Alignment.centerLeft,
         child: TextButton.icon(
           onPressed: () => _openDialog(context),
-          icon: const Icon(Icons.edit_note, size: 18, color: AppTheme.accentMustard),
-          label: const Text(
+          icon: Icon(Icons.edit_note, size: 18, color: AppTheme.accentMustard),
+          label: Text(
             'Ek İş Öner',
             style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w600),
           ),
@@ -41,7 +41,7 @@ class ProposeChangeOrderButton extends StatelessWidget {
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setState) => AlertDialog(
           backgroundColor: AppTheme.surfaceOlive,
-          title: const Text('Ek İş Öner', style: TextStyle(color: AppTheme.textCream)),
+          title: Text('Ek İş Öner', style: TextStyle(color: AppTheme.textCream)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,20 +49,20 @@ class ProposeChangeOrderButton extends StatelessWidget {
               TextField(
                 controller: reasonController,
                 maxLines: 3,
-                style: const TextStyle(color: AppTheme.textCream),
-                decoration: const InputDecoration(
+                style: TextStyle(color: AppTheme.textCream),
+                decoration: InputDecoration(
                   labelText: 'Ek işin açıklaması',
-                  labelStyle: TextStyle(color: Colors.white54),
+                  labelStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.54)),
                 ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: priceController,
                 keyboardType: TextInputType.number,
-                style: const TextStyle(color: AppTheme.textCream),
-                decoration: const InputDecoration(
+                style: TextStyle(color: AppTheme.textCream),
+                decoration: InputDecoration(
                   labelText: 'Ek ücret (TL, gerekmiyorsa boş bırakın)',
-                  labelStyle: TextStyle(color: Colors.white54),
+                  labelStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.54)),
                 ),
               ),
             ],

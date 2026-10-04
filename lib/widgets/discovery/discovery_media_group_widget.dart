@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/discovery/discovery_inspection_steps.dart';
 import '../../core/discovery/discovery_media_step_logic.dart';
+import '../../core/errors/safe_user_error.dart';
 import '../../core/payment/mock_payment_policy.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/discovery_media_service.dart';
@@ -150,7 +151,7 @@ class _DiscoveryMediaGroupWidgetState extends State<DiscoveryMediaGroupWidget> {
       if (mounted) {
         showThemedSnackBar(
           context,
-          'Medya kaydedilemedi. Tekrar deneyin.',
+          SafeUserError.messageFor(e, fallback: SafeUserError.generalActionFailure),
           type: FeedbackType.error,
         );
       }
@@ -195,7 +196,7 @@ class _DiscoveryMediaGroupWidgetState extends State<DiscoveryMediaGroupWidget> {
             children: [
               Text(
                 widget.label,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w700,
                 ),
@@ -275,7 +276,7 @@ class _DiscoveryMediaGroupWidgetState extends State<DiscoveryMediaGroupWidget> {
             const SizedBox(height: 8),
             Text(
               '${widget.items.length} medya yüklendi',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.secondaryGrey,
                 fontSize: 12,
               ),
@@ -289,7 +290,7 @@ class _DiscoveryMediaGroupWidgetState extends State<DiscoveryMediaGroupWidget> {
             ),
           ],
           if (_busy)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 8),
               child: LinearProgressIndicator(color: AppTheme.accentMustard),
             ),

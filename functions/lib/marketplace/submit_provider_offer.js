@@ -81,7 +81,9 @@ async function submitProviderOfferHandler(request) {
     // see provider_offer_eligibility.ts for what this covers and why it
     // exists (previously enforced only client-side).
     await (0, provider_offer_eligibility_1.assertProviderCanSubmitOffer)({ providerId, provider, job });
-    const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(price);
+    const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(price, undefined, {
+        isEmergency: job.isEmergency === true,
+    });
     const offerRef = db().collection('offers').doc();
     // Public offer doc is readable by any signed-in user (firestore.rules
     // `offers/{offerId}: allow read: if isSignedIn()`) — internal revenue

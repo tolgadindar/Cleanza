@@ -39,7 +39,7 @@ class CrmSectionCard extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.textCream,
                         fontWeight: FontWeight.w700,
                         fontSize: 15,
@@ -49,7 +49,7 @@ class CrmSectionCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         subtitle!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.secondaryGrey,
                           fontSize: 12,
                         ),
@@ -75,18 +75,19 @@ class CrmKpiCard extends StatelessWidget {
     required this.label,
     required this.value,
     required this.icon,
-    this.accentColor = AppTheme.accentMustard,
+    this.accentColor,
     this.onTap,
   });
 
   final String label;
   final String value;
   final IconData icon;
-  final Color accentColor;
+  final Color? accentColor;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final accentColor = this.accentColor ?? AppTheme.accentMustard;
     final card = Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -112,7 +113,7 @@ class CrmKpiCard extends StatelessWidget {
               children: [
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w700,
                     fontSize: 20,
@@ -120,7 +121,7 @@ class CrmKpiCard extends StatelessWidget {
                 ),
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.secondaryGrey,
                     fontSize: 12,
                   ),
@@ -150,14 +151,15 @@ class CrmStatusChip extends StatelessWidget {
   const CrmStatusChip({
     super.key,
     required this.label,
-    this.color = AppTheme.accentMustard,
+    this.color,
   });
 
   final String label;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color ?? AppTheme.accentMustard;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -200,7 +202,7 @@ class CrmEmptyState extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 13),
+            style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 13),
           ),
         ],
       ),
@@ -301,7 +303,7 @@ class CrmSummaryBar extends StatelessWidget {
                   flex: 2,
                   child: Text(
                     entry.key,
-                    style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+                    style: TextStyle(color: AppTheme.textCream, fontSize: 12),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -322,7 +324,7 @@ class CrmSummaryBar extends StatelessWidget {
                   width: 24,
                   child: Text(
                     '${entry.value}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,

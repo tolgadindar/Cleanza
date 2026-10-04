@@ -118,7 +118,7 @@ class _ProviderServiceAreasScreenState
                             return Chip(
                               label: Text(category),
                               backgroundColor: AppTheme.surfaceOlive,
-                              labelStyle: const TextStyle(
+                              labelStyle: TextStyle(
                                 color: AppTheme.textCream,
                               ),
                             );
@@ -201,7 +201,7 @@ class _ProviderServiceAreasScreenState
                           ),
                         ),
                         child: _isSaving
-                            ? const SizedBox(
+                            ? SizedBox(
                                 height: 20,
                                 width: 20,
                                 child: CircularProgressIndicator(
@@ -316,7 +316,7 @@ class _ProviderServiceAreasScreenState
                 ),
                 if (isSelected) ...[
                   SizedBox(width: 8.w),
-                  const Icon(
+                  Icon(
                     Icons.check_circle,
                     color: AppTheme.textCream,
                     size: 18,

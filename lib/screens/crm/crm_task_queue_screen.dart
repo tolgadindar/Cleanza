@@ -59,14 +59,14 @@ class _CrmTaskQueueScreenState extends ConsumerState<CrmTaskQueueScreen> {
                 IconButton(
                   tooltip: 'Görev oluştur',
                   onPressed: () => _showCreateTaskDialog(staffAsync.valueOrNull ?? []),
-                  icon: const Icon(Icons.add, color: AppTheme.accentMustard),
+                  icon: Icon(Icons.add, color: AppTheme.accentMustard),
                 ),
             ],
           ),
         ),
         Expanded(
           child: tasksAsync.when(
-            loading: () => const Center(
+            loading: () => Center(
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
             ),
             error: (e, _) => Center(
@@ -128,7 +128,7 @@ class _CrmTaskQueueScreenState extends ConsumerState<CrmTaskQueueScreen> {
               Expanded(
                 child: Text(
                   task.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w700,
                   ),
@@ -140,7 +140,7 @@ class _CrmTaskQueueScreenState extends ConsumerState<CrmTaskQueueScreen> {
           const SizedBox(height: 4),
           Text(
             CrmTaskTypes.label(task.type),
-            style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+            style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
           ),
           if (task.description.isNotEmpty) ...[
             const SizedBox(height: 6),
@@ -164,7 +164,7 @@ class _CrmTaskQueueScreenState extends ConsumerState<CrmTaskQueueScreen> {
                 ),
               if (CrmPermissionGuard.canAssignTasks(widget.staff))
                 PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, color: AppTheme.textCream, size: 18),
+                  icon: Icon(Icons.more_vert, color: AppTheme.textCream, size: 18),
                   onSelected: (action) => _handleTaskAction(action, task, staff),
                   itemBuilder: (_) => const [
                     PopupMenuItem(value: 'assign', child: Text('Agent ata')),
@@ -227,12 +227,12 @@ class _CrmTaskQueueScreenState extends ConsumerState<CrmTaskQueueScreen> {
       context: context,
       builder: (ctx) => SimpleDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text('Agent seç', style: TextStyle(color: AppTheme.textCream)),
+        title: Text('Agent seç', style: TextStyle(color: AppTheme.textCream)),
         children: agents
             .map(
               (a) => SimpleDialogOption(
                 onPressed: () => Navigator.pop(ctx, a),
-                child: Text(a.email, style: const TextStyle(color: AppTheme.textCream)),
+                child: Text(a.email, style: TextStyle(color: AppTheme.textCream)),
               ),
             )
             .toList(),
@@ -250,7 +250,7 @@ class _CrmTaskQueueScreenState extends ConsumerState<CrmTaskQueueScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text('Görev oluştur', style: TextStyle(color: AppTheme.textCream)),
+        title: Text('Görev oluştur', style: TextStyle(color: AppTheme.textCream)),
         content: SizedBox(
           width: 360,
           child: Column(
@@ -258,12 +258,12 @@ class _CrmTaskQueueScreenState extends ConsumerState<CrmTaskQueueScreen> {
             children: [
               TextField(
                 controller: titleCtrl,
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
                 decoration: const InputDecoration(labelText: 'Başlık'),
               ),
               TextField(
                 controller: descCtrl,
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
                 decoration: const InputDecoration(labelText: 'Açıklama'),
               ),
               DropdownButtonFormField<String>(

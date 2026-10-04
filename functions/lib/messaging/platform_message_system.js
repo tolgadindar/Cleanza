@@ -1,6 +1,9 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getPlatformUnreadCount = exports.blockPlatformParticipant = exports.reportPlatformMessage = exports.markPlatformMessagesRead = exports.sendPlatformMessage = void 0;
+exports.correlationId = correlationId;
+exports.writeModerationEvent = writeModerationEvent;
+exports.writeUrgentWorkflow = writeUrgentWorkflow;
 exports.sendPlatformMessageHandler = sendPlatformMessageHandler;
 exports.reportPlatformMessageHandler = reportPlatformMessageHandler;
 exports.blockPlatformParticipantHandler = blockPlatformParticipantHandler;

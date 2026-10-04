@@ -797,6 +797,7 @@ export async function issueProviderCertificationHandler(request: CallableRequest
     source: 'manual_staff',
     competency: text(request.data?.competency) || undefined,
   });
+  await recalculateProviderTrustInternal(providerId, environment, testRunId, ctx.staffId);
   return { ok: true, certificationId: certId };
 }
 

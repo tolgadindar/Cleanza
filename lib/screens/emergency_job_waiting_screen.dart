@@ -38,7 +38,7 @@ class EmergencyJobWaitingScreen extends ConsumerWidget {
         body: jobAsync.when(
           data: (job) {
             if (job == null) {
-              return const Center(
+              return Center(
                 child: Text(
                   'Talep bulunamadı',
                   style: TextStyle(color: AppTheme.textCream),
@@ -50,10 +50,10 @@ class EmergencyJobWaitingScreen extends ConsumerWidget {
             }
             return _WaitingBody(job: job);
           },
-          loading: () => const Center(
+          loading: () => Center(
             child: CircularProgressIndicator(color: AppTheme.accentMustard),
           ),
-          error: (_, __) => const Center(
+          error: (_, __) => Center(
             child: Text(
               'Talep yüklenemedi',
               style: TextStyle(color: AppTheme.textCream),
@@ -99,7 +99,7 @@ class _WaitingBody extends ConsumerWidget {
                   children: [
                     Text(
                       job.category,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.textCream,
                         fontWeight: FontWeight.w700,
                         fontSize: 18,
@@ -119,7 +119,7 @@ class _WaitingBody extends ConsumerWidget {
                       ),
                       child: Text(
                         JobStatusMapper.turkishLabelForJob(job),
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.accentMustard,
                           fontWeight: FontWeight.w700,
                           fontSize: 12,
@@ -241,7 +241,7 @@ class _WaitingBody extends ConsumerWidget {
                 },
               );
             },
-            loading: () => const Center(
+            loading: () => Center(
               child: Padding(
                 padding: EdgeInsets.all(16),
                 child: CircularProgressIndicator(color: AppTheme.accentMustard),
@@ -275,13 +275,13 @@ class _CancelledState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
+            Icon(
               Icons.cancel_outlined,
               color: AppTheme.textCream,
               size: 48,
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Bu acil talep iptal edildi.',
               textAlign: TextAlign.center,
               style: TextStyle(color: AppTheme.textCream, fontSize: 16),
@@ -292,7 +292,7 @@ class _CancelledState extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.accentMustard,
               ),
-              child: const Text(
+              child: Text(
                 'Kapat',
                 style: TextStyle(color: AppTheme.backgroundOlive),
               ),

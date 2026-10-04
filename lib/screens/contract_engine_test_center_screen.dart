@@ -348,7 +348,7 @@ class _ContractEngineTestCenterScreenState
             ],
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Günlük',
             style: TextStyle(
               color: AppTheme.accentMustard,

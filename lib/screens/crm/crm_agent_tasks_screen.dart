@@ -30,7 +30,11 @@ class _CrmAgentTasksScreenState extends State<CrmAgentTasksScreen> {
 
   void _reload() {
     setState(() {
-      _future = _service.listTasks(view: _view, testRunId: widget.staff.testRunId);
+      _future = _service.listTasks(
+        environment: widget.staff.environment,
+        view: _view,
+        testRunId: widget.staff.testRunId,
+      );
     });
   }
 
@@ -97,7 +101,7 @@ class _CrmAgentTasksScreenState extends State<CrmAgentTasksScreen> {
             future: _future,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
+                return Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
               }
               final items = snapshot.data ?? [];
               if (items.isEmpty) {
@@ -109,12 +113,12 @@ class _CrmAgentTasksScreenState extends State<CrmAgentTasksScreen> {
                 itemBuilder: (context, index) {
                   final row = items[index];
                   return ListTile(
-                    title: Text(row['title']?.toString() ?? 'Görev', style: const TextStyle(color: AppTheme.textCream)),
-                    subtitle: Text(row['status']?.toString() ?? '', style: const TextStyle(color: AppTheme.secondaryGrey)),
+                    title: Text(row['title']?.toString() ?? 'Görev', style: TextStyle(color: AppTheme.textCream)),
+                    subtitle: Text(row['status']?.toString() ?? '', style: TextStyle(color: AppTheme.secondaryGrey)),
                     trailing: row['status'] == 'completed'
                         ? null
                         : IconButton(
-                            icon: const Icon(Icons.check_circle_outline, color: AppTheme.accentMustard),
+                            icon: Icon(Icons.check_circle_outline, color: AppTheme.accentMustard),
                             onPressed: () async {
                               await _service.completeTask(
                                 taskId: row['taskId']?.toString() ?? '',

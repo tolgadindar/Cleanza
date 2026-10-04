@@ -28,7 +28,7 @@ class JobFormSection extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w600,
                   fontSize: 15,

@@ -1,13 +1,76 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/services/provider_onboarding_guide.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/staff_model.dart';
 import '../../models/user_model.dart';
+import '../../utils/feedback_utils.dart';
 import '../admin_provider_review_screen.dart';
 import 'crm_provider_360_screen.dart';
 import 'widgets/crm_dashboard_widgets.dart';
+
+Future<void> _openWhatsAppChat(
+  BuildContext context,
+  String phoneE164, {
+  String? message,
+}) async {
+  final digits = phoneE164.replaceAll(RegExp(r'[^0-9]'), '');
+  final uri = Uri.parse(
+    message == null
+        ? 'https://wa.me/$digits'
+        : 'https://wa.me/$digits?text=${Uri.encodeComponent(message)}',
+  );
+  final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  if (!opened && context.mounted) {
+    showThemedSnackBar(
+      context,
+      'WhatsApp açılamadı.',
+      type: FeedbackType.error,
+    );
+  }
+}
+
+Future<void> _toggleQuickLeadStatus(String leadId, String currentStatus) async {
+  // 'registered' is set by the server when the usta opens an account with the
+  // application phone - never flip it back by hand.
+  if (currentStatus == 'registered') return;
+  final next = currentStatus == 'contacted' ? 'new' : 'contacted';
+  return FirebaseFirestore.instance
+      .collection('provider_quick_leads')
+      .doc(leadId)
+      .update({'status': next});
+}
+
+Future<void> _deleteQuickLead(BuildContext context, String leadId) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Başvuruyu sil'),
+      content: const Text(
+        'Bu başvuru listeden kalıcı olarak kaldırılacak. Emin misiniz?',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Vazgeç'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Sil', style: TextStyle(color: Colors.redAccent)),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true) return;
+  await FirebaseFirestore.instance
+      .collection('provider_quick_leads')
+      .doc(leadId)
+      .delete();
+}
 
 class CrmProvidersSection extends ConsumerWidget {
   const CrmProvidersSection({super.key, required this.staff});
@@ -18,16 +81,48 @@ class CrmProvidersSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final pendingAsync = ref.watch(pendingProviderApplicationsProvider);
     final activeAsync = ref.watch(adminLiveProvidersProvider);
+    final quickLeadsAsync = ref.watch(providerQuickLeadsProvider);
 
     return RefreshIndicator(
       color: AppTheme.accentMustard,
       onRefresh: () async {
         ref.invalidate(pendingProviderApplicationsProvider);
         ref.invalidate(adminLiveProvidersProvider);
+        ref.invalidate(providerQuickLeadsProvider);
       },
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          CrmSectionCard(
+            title: 'Hızlı Başvurular (Reklam)',
+            subtitle: 'Ad + telefon — WhatsApp ile ara, belgeleri iste',
+            child: quickLeadsAsync.when(
+              loading: () => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: CircularProgressIndicator(
+                    color: AppTheme.accentMustard,
+                  ),
+                ),
+              ),
+              error: (error, _) => CrmQueryErrorCard(
+                queryName: 'Hızlı Başvurular',
+                error: error,
+                onRetry: () => ref.invalidate(providerQuickLeadsProvider),
+              ),
+              data: (leads) {
+                if (leads.isEmpty) {
+                  return const CrmEmptyState(message: 'Henüz kayıt yok.');
+                }
+                return Column(
+                  children: leads
+                      .map((lead) => _quickLeadTile(context, lead))
+                      .toList(),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 16),
           CrmSectionCard(
             title: 'Bekleyen başvurular',
             subtitle: 'Onay / red işlemleri',
@@ -39,13 +134,13 @@ class CrmProvidersSection extends ConsumerWidget {
                   ),
                 );
               },
-              child: const Text(
+              child: Text(
                 'Tümünü gör',
                 style: TextStyle(color: AppTheme.accentMustard),
               ),
             ),
             child: pendingAsync.when(
-              loading: () => const Center(
+              loading: () => Center(
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: CircularProgressIndicator(
@@ -76,7 +171,7 @@ class CrmProvidersSection extends ConsumerWidget {
           CrmSectionCard(
             title: 'Onaylı ustalar',
             child: activeAsync.when(
-              loading: () => const Center(
+              loading: () => Center(
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: CircularProgressIndicator(
@@ -107,23 +202,89 @@ class CrmProvidersSection extends ConsumerWidget {
     );
   }
 
+  Widget _quickLeadTile(BuildContext context, Map<String, dynamic> lead) {
+    final id = lead['id'] as String;
+    final name = (lead['fullName'] as String?)?.trim();
+    final phone = (lead['phone'] as String?)?.trim() ?? '';
+    final status = (lead['status'] as String?) ?? 'new';
+    final contacted = status == 'contacted';
+    final registered = status == 'registered';
+    // Trade + experience come from the usta landing form (2026-10-03) so staff
+    // can qualify a lead before calling; older leads simply have neither.
+    final trades = (lead['trades'] is List)
+        ? (lead['trades'] as List).whereType<String>().toList()
+        : const <String>[];
+    final experience = (lead['experienceBand'] as String?)?.trim();
+    final details = <String>[
+      if (trades.isNotEmpty) trades.join(', '),
+      if (experience != null && experience.isNotEmpty) '$experience yıl',
+    ];
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        (name == null || name.isEmpty) ? 'İsimsiz başvuru' : name,
+        style: TextStyle(
+          color: AppTheme.textCream,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: Text(
+        details.isEmpty ? phone : '$phone  •  ${details.join('  •  ')}',
+        style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GestureDetector(
+            onTap: () => _toggleQuickLeadStatus(id, status),
+            child: CrmStatusChip(
+              label: registered
+                  ? 'Kayıt oldu'
+                  : (contacted ? 'Arandı' : 'Beklemede'),
+              color: registered
+                  ? Colors.teal
+                  : (contacted ? Colors.green : Colors.orange),
+            ),
+          ),
+          if (phone.isNotEmpty)
+            IconButton(
+              tooltip: 'WhatsApp\'tan yaz',
+              icon: const Icon(Icons.chat, color: Color(0xFF25D366)),
+              // Pre-filled with the onboarding steps (same text the usta sees
+              // after applying) so staff doesn't retype them per lead.
+              onPressed: () => _openWhatsAppChat(
+                context,
+                phone,
+                message: ProviderOnboardingGuide.whatsappMessage(name: name),
+              ),
+            ),
+          IconButton(
+            tooltip: 'Sil',
+            icon: Icon(Icons.delete_outline, color: AppTheme.secondaryGrey),
+            onPressed: () => _deleteQuickLead(context, id),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _providerTile(BuildContext context, UserModel provider) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(
         provider.displayName ?? provider.email,
-        style: const TextStyle(
+        style: TextStyle(
           color: AppTheme.textCream,
           fontWeight: FontWeight.w600,
         ),
       ),
       subtitle: Text(
         '${provider.primaryCategory ?? "—"} • ${provider.serviceCity ?? "—"} • ${provider.providerStatus ?? "—"}',
-        style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+        style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
       ),
       trailing: provider.isLockedByActiveJob == true
           ? const CrmStatusChip(label: 'Kilitli', color: Colors.orange)
-          : const Icon(Icons.chevron_right, color: AppTheme.secondaryGrey),
+          : Icon(Icons.chevron_right, color: AppTheme.secondaryGrey),
       onTap: () {
         Navigator.of(context).push(
           MaterialPageRoute(

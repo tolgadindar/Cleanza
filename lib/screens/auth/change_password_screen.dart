@@ -87,13 +87,13 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.password_rounded,
                     color: AppTheme.accentMustard,
                     size: 52,
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'Hesap güvenliği',
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -152,7 +152,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       controller: controller,
       obscureText: _obscure,
       autofillHints: const [AutofillHints.password],
-      style: const TextStyle(color: AppTheme.textCream),
+      style: TextStyle(color: AppTheme.textCream),
       decoration: InputDecoration(
         labelText: label,
         suffixIcon: IconButton(

@@ -3,8 +3,10 @@ import '../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../core/shell/workspace_destinations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../core/errors/safe_user_error.dart';
 import '../core/theme/app_theme.dart';
 import '../services/provider_finance_service.dart';
+import '../widgets/provider/privacy_assurance_card.dart';
 
 class TaxSettingsScreen extends StatefulWidget {
   const TaxSettingsScreen({super.key});
@@ -128,8 +130,16 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
         _controllers['phoneNumber']?.text = profile.phoneNumber ?? '';
         _busy = false;
       });
-    } catch (_) {
-      if (mounted) setState(() => _busy = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        _message(
+          SafeUserError.messageFor(
+            e,
+            fallback: SafeUserError.generalActionFailure,
+          ),
+        );
+      }
     }
   }
 
@@ -139,6 +149,40 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  /// Name-on-form vs name-on-account result for the saved profile. The IBAN
+  /// itself is validated server-side (a wrong IBAN is rejected on save).
+  Widget _holderMatchLine(ProviderFinanceProfile? profile) {
+    final match = profile?.holderNameMatch ?? 'unknown';
+    final (icon, color, text) = switch (match) {
+      'match' => (
+        Icons.verified_outlined,
+        Colors.greenAccent,
+        'Ad soyad hesap sahibiyle eşleşiyor.',
+      ),
+      'mismatch' => (
+        Icons.error_outline,
+        Colors.redAccent,
+        'Yazdığınız ad soyad hesabınızdaki isimle eşleşmiyor. IBAN size ait '
+            'olmalı; bilgileri düzeltip tekrar gönderin.',
+      ),
+      _ => (
+        Icons.help_outline,
+        AppTheme.secondaryGrey,
+        'Ad soyad eşleşmesi otomatik kontrol edilemedi; muhasebe inceleyecek.',
+      ),
+    };
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: color),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(text, style: TextStyle(color: color, fontSize: 13)),
+        ),
+      ],
+    );
   }
 
   Future<void> _save() async {
@@ -165,8 +209,13 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
         _reviewStatus = result.reviewStatus;
       });
       _message('Bilgiler güvenli incelemeye gönderildi.');
-    } catch (_) {
-      _message('Bilgiler kaydedilemedi. Lütfen tekrar deneyin.');
+    } catch (e) {
+      _message(
+        SafeUserError.messageFor(
+          e,
+          fallback: SafeUserError.generalActionFailure,
+        ),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -179,13 +228,18 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
       if (mounted) {
         _message(
           ok
-              ? 'Sandbox ödeme hesabı hazır.'
-              : 'Sandbox ödeme hesabı hazırlanamadı.',
+              ? 'Ödeme hesabınız hazır.'
+              : 'Ödeme hesabı hazırlanamadı. Lütfen tekrar deneyin.',
         );
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        _message('Sandbox ödeme hesabı hazırlanamadı. Lütfen tekrar deneyin.');
+        _message(
+          SafeUserError.messageFor(
+            e,
+            fallback: SafeUserError.generalActionFailure,
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -210,9 +264,11 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
               child: ListView(
                 padding: EdgeInsets.all(20.w),
                 children: [
+                  const PrivacyAssuranceCard(paymentDetails: true),
+                  SizedBox(height: 14.h),
                   Text(
                     'Durum: $_reviewStatus',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.bold,
                     ),
@@ -232,7 +288,7 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Sistemde kayıtlı IBAN',
                             style: TextStyle(
                               color: AppTheme.secondaryGrey,
@@ -242,12 +298,24 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
                           SizedBox(height: 4.h),
                           Text(
                             _profile?.ibanMasked ?? 'Kayıt yok',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppTheme.textCream,
                               fontWeight: FontWeight.bold,
                               fontSize: 16,
                             ),
                           ),
+                          if (_profile?.ibanBank != null) ...[
+                            SizedBox(height: 4.h),
+                            Text(
+                              'Banka: ${_profile!.ibanBank}',
+                              style: TextStyle(
+                                color: AppTheme.secondaryGrey,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                          SizedBox(height: 8.h),
+                          _holderMatchLine(_profile),
                         ],
                       ),
                     ),
@@ -256,7 +324,7 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
                   DropdownButtonFormField<String>(
                     initialValue: _type,
                     dropdownColor: AppTheme.surfaceOlive,
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                     decoration: const InputDecoration(labelText: 'Yasal statü'),
                     items: _types.entries
                         .map(
@@ -275,7 +343,7 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
                       padding: EdgeInsets.only(bottom: 12.h),
                       child: TextFormField(
                         controller: _controllers[field],
-                        style: const TextStyle(color: AppTheme.textCream),
+                        style: TextStyle(color: AppTheme.textCream),
                         decoration: InputDecoration(
                           labelText: _labels[field],
                           helperText: masked != null
@@ -314,10 +382,10 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
                   const SizedBox(height: 12),
                   ElevatedButton(
                     onPressed: _busy ? null : _ensureSandboxSubMerchant,
-                    child: const Text('Sandbox ödeme hesabını hazırla'),
+                    child: const Text('Ödeme hesabımı hazırla'),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'Bu bilgiler yalnızca yetkili sunucu işlemleriyle saklanır. Onay tamamlanmadan ödeme uygunluğu verilmez.',
                     style: TextStyle(color: AppTheme.textCream),
                   ),

@@ -58,6 +58,9 @@ class _CrmAccessDeniedPanelState extends ConsumerState<CrmAccessDeniedPanel> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _actionInProgress = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('İşlem başarısız: $e')));
     }
   }
 
@@ -379,7 +382,7 @@ class CrmAuthLoadingScaffold extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircularProgressIndicator(color: AppTheme.accentMustard),
+            CircularProgressIndicator(color: AppTheme.accentMustard),
             SizedBox(height: 16.h),
             Text(
               message,

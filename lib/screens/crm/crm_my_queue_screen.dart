@@ -29,11 +29,17 @@ class _CrmMyQueueScreenState extends State<CrmMyQueueScreen> {
 
   void _reload() {
     setState(() {
+      // Default environment on the service wrapper is 'sandbox' — without
+      // passing the staff member's real environment explicitly, a live
+      // (non-test) agent's real assigned cases/tasks silently never show up
+      // here, since the backend query filters on environment == 'sandbox'.
       _cases = _service.listCases(
+        environment: widget.staff.environment,
         assignedToMe: true,
         testRunId: widget.staff.testRunId,
       );
       _tasks = _service.listTasks(
+        environment: widget.staff.environment,
         view: 'mine',
         testRunId: widget.staff.testRunId,
       );
@@ -50,7 +56,7 @@ class _CrmMyQueueScreenState extends State<CrmMyQueueScreen> {
       length: 2,
       child: Column(
         children: [
-          const TabBar(
+          TabBar(
             labelColor: AppTheme.accentMustard,
             unselectedLabelColor: AppTheme.secondaryGrey,
             tabs: [
@@ -76,7 +82,7 @@ class _CrmMyQueueScreenState extends State<CrmMyQueueScreen> {
       future: future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
+          return Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
         }
         if (snapshot.hasError) {
           return CrmQueryErrorCard(queryName: 'Kuyruk', error: snapshot.error!, onRetry: _reload);
@@ -91,10 +97,10 @@ class _CrmMyQueueScreenState extends State<CrmMyQueueScreen> {
           itemBuilder: (context, index) {
             final row = items[index];
             return ListTile(
-              title: Text(row['subject']?.toString() ?? 'Kayıt', style: const TextStyle(color: AppTheme.textCream)),
+              title: Text(row['subject']?.toString() ?? 'Kayıt', style: TextStyle(color: AppTheme.textCream)),
               subtitle: Text(
                 '${row['caseNumber'] ?? ''} • ${row['status'] ?? ''} • ${row['priority'] ?? ''}',
-                style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+                style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
               ),
               onTap: () async {
                 final caseId = row['caseId']?.toString();
@@ -118,7 +124,7 @@ class _CrmMyQueueScreenState extends State<CrmMyQueueScreen> {
       future: future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
+          return Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
         }
         final items = snapshot.data ?? [];
         if (items.isEmpty) {
@@ -130,8 +136,8 @@ class _CrmMyQueueScreenState extends State<CrmMyQueueScreen> {
           itemBuilder: (context, index) {
             final row = items[index];
             return ListTile(
-              title: Text(row['title']?.toString() ?? 'Görev', style: const TextStyle(color: AppTheme.textCream)),
-              subtitle: Text(row['status']?.toString() ?? '', style: const TextStyle(color: AppTheme.secondaryGrey)),
+              title: Text(row['title']?.toString() ?? 'Görev', style: TextStyle(color: AppTheme.textCream)),
+              subtitle: Text(row['status']?.toString() ?? '', style: TextStyle(color: AppTheme.secondaryGrey)),
             );
           },
         );

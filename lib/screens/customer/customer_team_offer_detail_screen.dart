@@ -65,7 +65,7 @@ class CustomerTeamOfferDetailScreen extends StatelessWidget {
             project.serviceName?.isNotEmpty == true
                 ? project.serviceName!
                 : (project.title.isNotEmpty ? project.title : 'Proje'),
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w800,
               fontSize: 20,
@@ -83,11 +83,11 @@ class CustomerTeamOfferDetailScreen extends StatelessWidget {
               'Süre: ${offer.estimatedDurationDays} gün\n'
               'Garanti: ${offer.guaranteeDays} gün\n'
               'Malzeme: ${offer.materialIncluded ? 'Dahil' : 'Hariç'}',
-              style: const TextStyle(color: AppTheme.textCream, height: 1.45),
+              style: TextStyle(color: AppTheme.textCream, height: 1.45),
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'İş paketleri',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -110,7 +110,7 @@ class CustomerTeamOfferDetailScreen extends StatelessWidget {
                 children: [
                   Text(
                     _packageTitle(row),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.w700,
                     ),
@@ -169,7 +169,7 @@ class CustomerTeamOfferDetailScreen extends StatelessWidget {
                         padding: const EdgeInsets.only(bottom: 4),
                         child: Text(
                           '• $title${pct.toString().isNotEmpty ? ' (%$pct)' : ''}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.textCream,
                             height: 1.35,
                           ),
@@ -183,7 +183,7 @@ class CustomerTeamOfferDetailScreen extends StatelessWidget {
             title: 'Garanti',
             child: Text(
               '${offer.guaranteeDays} gün',
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
             ),
           ),
           if ((offer.generalNote ?? '').trim().isNotEmpty) ...[
@@ -192,14 +192,14 @@ class CustomerTeamOfferDetailScreen extends StatelessWidget {
               title: 'Ekip notu',
               child: Text(
                 offer.generalNote!,
-                style: const TextStyle(color: AppTheme.textCream, height: 1.4),
+                style: TextStyle(color: AppTheme.textCream, height: 1.4),
               ),
             ),
           ],
           const SizedBox(height: 16),
           Text(
             'Toplam müşteri tutarı: ${currency.format(offer.customerTotal)}',
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.accentMustard,
               fontWeight: FontWeight.w800,
               fontSize: 18,
@@ -224,7 +224,7 @@ class CustomerTeamOfferDetailScreen extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w700,
             ),

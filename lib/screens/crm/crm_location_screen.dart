@@ -49,7 +49,7 @@ class _CrmLocationScreenState extends ConsumerState<CrmLocationScreen> {
     }
 
     if (!_loaded) {
-      return const Center(
+      return Center(
         child: CircularProgressIndicator(color: AppTheme.accentMustard),
       );
     }
@@ -72,14 +72,14 @@ class _CrmLocationScreenState extends ConsumerState<CrmLocationScreen> {
               const SizedBox(height: 8),
               TextField(
                 onChanged: (v) => setState(() => _search = v.trim().toLowerCase()),
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
                 decoration: InputDecoration(
                   hintText: 'İl, ilçe veya mahalle ara…',
-                  hintStyle: const TextStyle(color: AppTheme.secondaryGrey),
+                  hintStyle: TextStyle(color: AppTheme.secondaryGrey),
                   filled: true,
                   fillColor: AppTheme.surfaceOlive,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  prefixIcon: const Icon(Icons.search, color: AppTheme.secondaryGrey),
+                  prefixIcon: Icon(Icons.search, color: AppTheme.secondaryGrey),
                 ),
               ),
             ],
@@ -87,7 +87,7 @@ class _CrmLocationScreenState extends ConsumerState<CrmLocationScreen> {
         ),
         Expanded(
           child: locationsAsync.when(
-            loading: () => const Center(
+            loading: () => Center(
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
             ),
             error: (e, _) => Center(
@@ -145,7 +145,7 @@ class _CrmLocationScreenState extends ConsumerState<CrmLocationScreen> {
                             children: [
                               Text(
                                 '${loc.city} / ${loc.district} / ${loc.neighborhood}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppTheme.textCream,
                                   fontWeight: FontWeight.w600,
                                   fontSize: 13,
@@ -153,7 +153,7 @@ class _CrmLocationScreenState extends ConsumerState<CrmLocationScreen> {
                               ),
                               Text(
                                 'Aktif usta: $count',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppTheme.secondaryGrey,
                                   fontSize: 11,
                                 ),
@@ -211,11 +211,11 @@ class _CrmLocationScreenState extends ConsumerState<CrmLocationScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: Text(title, style: const TextStyle(color: AppTheme.textCream)),
+        title: Text(title, style: TextStyle(color: AppTheme.textCream)),
         content: TextField(
           controller: ctrl,
           maxLines: 2,
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
           decoration: const InputDecoration(labelText: 'Gerekçe / not'),
         ),
         actions: [

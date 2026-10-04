@@ -89,7 +89,7 @@ class _ChangeOrderCardState extends ConsumerState<_ChangeOrderCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Usta ek iş öneriyor',
             style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700, fontSize: 15),
           ),
@@ -102,7 +102,7 @@ class _ChangeOrderCardState extends ConsumerState<_ChangeOrderCard> {
             const SizedBox(height: 8),
             Text(
               delta > 0 ? 'Ek ücret: ₺${delta.toStringAsFixed(2)}' : 'Ek ücret gerekmiyor',
-              style: const TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w700),
+              style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w700),
             ),
           ],
           const SizedBox(height: 12),
@@ -141,7 +141,7 @@ class _ChangeOrderCardState extends ConsumerState<_ChangeOrderCard> {
               ),
             ),
           ] else if (status == 'awaiting_payment')
-            const Text(
+            Text(
               'Ödeme sayfasına yönlendirildiniz. Tamamlanmadıysa tekrar deneyin.',
               style: TextStyle(color: AppTheme.textCream, fontSize: 12),
             ),

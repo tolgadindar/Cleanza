@@ -314,7 +314,7 @@ class CorporateOnboardingBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        const Text(
+        Text(
           'Kurumsal çalışma alanı',
           style: TextStyle(
             color: AppTheme.textCream,
@@ -365,7 +365,7 @@ class CorporateOrganizationPickerBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        const Text(
+        Text(
           'Kurum seçin',
           style: TextStyle(
             color: AppTheme.textCream,
@@ -389,7 +389,7 @@ class CorporateOrganizationPickerBody extends StatelessWidget {
             ),
             title: Text(
               m.displayName,
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
             ),
             subtitle: Text(
               m.membershipRole ?? m.organizationId,
@@ -399,7 +399,7 @@ class CorporateOrganizationPickerBody extends StatelessWidget {
               ),
             ),
             trailing: selected
-                ? const Icon(Icons.check, color: AppTheme.accentMustard)
+                ? Icon(Icons.check, color: AppTheme.accentMustard)
                 : null,
             onTap: () => onSelected?.call(m.organizationId),
           );
@@ -438,7 +438,7 @@ class CorporateHomeBody extends StatelessWidget {
       children: [
         Text(
           name,
-          style: const TextStyle(
+          style: TextStyle(
             color: AppTheme.textCream,
             fontSize: 22,
             fontWeight: FontWeight.w800,
@@ -492,7 +492,7 @@ class _CorporatePlaceholderBody extends StatelessWidget {
       children: [
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             color: AppTheme.textCream,
             fontSize: 20,
             fontWeight: FontWeight.w800,

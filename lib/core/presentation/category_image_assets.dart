@@ -70,6 +70,11 @@ class CategoryImageAssets {
         value.contains('pencere')) {
       return 'assets/images/category-cilingir-kapi-pencere.jpg';
     }
+    if (value.contains('ilaclama') ||
+        value.contains('hasere') ||
+        value.contains('pest')) {
+      return 'assets/images/category-ilaclama.jpg';
+    }
     return null;
   }
 

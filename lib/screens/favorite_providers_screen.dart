@@ -39,7 +39,7 @@ class FavoriteProvidersScreen extends ConsumerWidget {
             future: ref.read(firestoreServiceProvider).getUsersByIds(favorites),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(
+                return Center(
                   child: CircularProgressIndicator(
                     color: AppTheme.accentMustard,
                   ),
@@ -62,13 +62,13 @@ class FavoriteProvidersScreen extends ConsumerWidget {
             },
           );
         },
-        loading: () => const Center(
+        loading: () => Center(
           child: CircularProgressIndicator(color: AppTheme.accentMustard),
         ),
         error: (err, _) => Center(
           child: Text(
             'Favoriler yüklenemedi: $err',
-            style: const TextStyle(color: AppTheme.textCream),
+            style: TextStyle(color: AppTheme.textCream),
           ),
         ),
       ),
@@ -91,7 +91,7 @@ class _EmptyFavorites extends StatelessWidget {
               color: AppTheme.accentMustard.withValues(alpha: 0.8),
             ),
             SizedBox(height: 16.h),
-            const Text(
+            Text(
               'Henüz favori ustanız yok',
               style: TextStyle(
                 color: AppTheme.textCream,
@@ -163,7 +163,7 @@ class _FavoriteProviderCard extends StatelessWidget {
                                 provider,
                               )[0].toUpperCase()
                             : 'U',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.accentMustard,
                           fontWeight: FontWeight.bold,
                         ),
@@ -180,7 +180,7 @@ class _FavoriteProviderCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             PublicDisplayName.forProvider(provider),
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppTheme.textCream,
                               fontWeight: FontWeight.w700,
                               fontSize: 16,

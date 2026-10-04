@@ -1,9 +1,16 @@
 import { createHash, randomUUID } from 'crypto';
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { assertEnvironmentIsolation } from './admin_control_center';
-import { customerIdentityProjection, providerMapProjection } from './admin_operations';
+import { createNotificationForUser } from '../notifications/notification_engine';
+import {
+  customerIdentityProjection,
+  isAnyProviderUser,
+  isCustomerUser,
+  matchesEnvironmentScope,
+  providerMapProjection,
+} from './admin_operations';
 import {
   assertStaffPermission,
   loadStaffContext,
@@ -23,6 +30,7 @@ export const CRM_CASE_TYPES = [
   'customer_request', 'provider_request', 'job_problem', 'payment_question',
   'cancellation', 'refund_request', 'correction_required', 'quality_problem',
   'dispute', 'emergency', 'accounting_review', 'technical_problem', 'complaint',
+  'corporate_onboarding', 'customer_satisfaction_call',
 ] as const;
 
 export const CRM_CASE_STATUSES = [
@@ -35,6 +43,7 @@ export const CRM_CASE_PRIORITIES = ['low', 'normal', 'high', 'urgent', 'critical
 export const CRM_QUEUES = [
   'customer_support', 'provider_onboarding', 'provider_operations', 'emergency_dispatch',
   'quality_control', 'disputes', 'accounting', 'payment_support', 'technical_support',
+  'corporate_onboarding',
 ] as const;
 
 export const CRM_ACTIVITY_TYPES = [
@@ -61,6 +70,29 @@ function boundedLimit(value: unknown): number {
 
 function correlationId(): string {
   return `crm_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
+}
+
+// Sandbox testRunId isolates concurrent test runs and is always non-empty
+// by construction. For live, different writers have stored this field
+// inconsistently (null vs '' vs missing, depending on which handler wrote
+// the doc) — an exact-match `.where('testRunId', '==', '')` filter excludes
+// every doc that doesn't happen to hold that exact representation, which
+// silently hid every live crm_cases/crm_tasks document from every live
+// dashboard, queue, and supervisor screen. Scope by environment alone for
+// live; only filter by testRunId in sandbox, where isolation actually
+// matters and the value is guaranteed.
+export function shouldFilterByTestRun(environment: Environment, testRunId: string): boolean {
+  return environment === 'sandbox' && Boolean(testRunId);
+}
+
+function scopeByTestRun<T>(
+  query: FirebaseFirestore.Query<T>,
+  environment: Environment,
+  testRunId: string,
+): FirebaseFirestore.Query<T> {
+  return shouldFilterByTestRun(environment, testRunId)
+    ? query.where('testRunId', '==', testRunId)
+    : query;
 }
 
 function requestEnvironment(request: CallableRequest, ctx: StaffContext): Environment {
@@ -95,6 +127,7 @@ export function routeCaseQueue(caseType: string, priority: string): string {
   if (type === 'quality_problem' || type === 'correction_required') return 'quality_control';
   if (type === 'technical_problem') return 'technical_support';
   if (type === 'provider_request') return 'provider_onboarding';
+  if (type === 'corporate_onboarding') return 'corporate_onboarding';
   if (type.startsWith('provider')) return 'provider_operations';
   if (prio === 'critical' || prio === 'urgent') return 'customer_support';
   return 'customer_support';
@@ -129,7 +162,7 @@ export function sanitizeCrmProjection(input: Json): Json {
   return out;
 }
 
-async function appendCaseActivity(params: {
+export async function appendCaseActivity(params: {
   caseId: string;
   action: string;
   actorStaffId: string;
@@ -160,7 +193,7 @@ async function appendCaseActivity(params: {
   return ref.id;
 }
 
-async function nextCaseNumber(): Promise<string> {
+export async function nextCaseNumber(): Promise<string> {
   const year = new Date().getFullYear();
   const counterRef = db().collection('crm_counters').doc(`cases_${year}`);
   const next = await db().runTransaction(async (tx) => {
@@ -200,7 +233,7 @@ function caseProjection(id: string, data: Json): Json {
   });
 }
 
-async function loadAgentsForQueue(queue: string, testRunId: string): Promise<Array<{ id: string; workload: number }>> {
+export async function loadAgentsForQueue(queue: string, testRunId: string): Promise<Array<{ id: string; workload: number }>> {
   const snap = await db().collection('staff').where('employmentStatus', '==', 'active').limit(100).get();
   return snap.docs
     .map((doc) => ({ id: doc.id, data: doc.data() as Json }))
@@ -220,27 +253,61 @@ async function loadAgentsForQueue(queue: string, testRunId: string): Promise<Arr
     }));
 }
 
+export function shouldNotifyProviderApplicationStaff(
+  staffId: string,
+  staff: Json,
+  assignedAgentId: string | null,
+  testRunId: string,
+): boolean {
+  if (text(staff.employmentStatus) !== 'active') return false;
+  if (testRunId && text(staff.testRunId) !== testRunId) return false;
+  if (!testRunId && text(staff.testRunId)) return false;
+  if (staffId === assignedAgentId) return true;
+  const permissions = staff.permissions as Json | undefined;
+  const role = text(staff.roleTemplate ?? staff.role);
+  return role === 'super_admin'
+    || role === 'admin'
+    || permissions?.['providers.approve'] === true;
+}
+
 export async function getAgentCrmDashboardHandler(request: CallableRequest) {
   const ctx = await loadStaffContext(request);
   assertStaffPermission(ctx, 'dashboard.read');
   const environment = text(request.data?.environment) === 'live' ? 'live' : 'sandbox';
   const testRunId = text(request.data?.testRunId) || ctx.testRunId;
   const agentId = ctx.staffId;
-  const cases = await db().collection('crm_cases')
-    .where('environment', '==', environment)
-    .where('testRunId', '==', testRunId)
-    .limit(MAX_PAGE)
-    .get();
-  const tasks = await db().collection('crm_tasks')
-    .where('environment', '==', environment)
-    .where('testRunId', '==', testRunId)
-    .limit(MAX_PAGE)
-    .get();
+  const cases = await scopeByTestRun(
+    db().collection('crm_cases').where('environment', '==', environment),
+    environment,
+    testRunId,
+  ).limit(MAX_PAGE).get();
+  const tasks = await scopeByTestRun(
+    db().collection('crm_tasks').where('environment', '==', environment),
+    environment,
+    testRunId,
+  ).limit(MAX_PAGE).get();
   const now = Date.now();
   const mine = cases.docs.filter((d) => text(d.data().assignedAgentId) === agentId);
   const countBy = (pred: (d: Json) => boolean) => cases.docs.filter((d) => pred(d.data() as Json)).length;
   const taskCount = (pred: (d: Json) => boolean) => tasks.docs.filter((d) => pred(d.data() as Json)).length;
   const isOpen = (s: string) => !['resolved', 'closed'].includes(s);
+
+  // "Bugün kaç müşteri / kaç usta kayıt oldu" — daily signup counters.
+  // isTestData is scoped in-memory (matchesEnvironmentScope), not via a
+  // Firestore `==` filter, for the same reason as listAdminCustomers /
+  // listAdminApprovedProviders: real accounts that never wrote isTestData
+  // would otherwise be silently excluded from the live count.
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const todaySignupsSnap = await db().collection('users')
+    .where('createdAt', '>=', Timestamp.fromDate(todayStart))
+    .limit(500)
+    .get();
+  const isTest = environment === 'sandbox';
+  const todaySignups = todaySignupsSnap.docs
+    .map((d) => d.data() as Json)
+    .filter((data) => matchesEnvironmentScope(data, isTest));
+
   return {
     assignedCases: mine.filter((d) => isOpen(text(d.data().status))).length,
     urgentCases: countBy((d) => isOpen(text(d.status)) && ['urgent', 'critical'].includes(text(d.priority))),
@@ -261,6 +328,8 @@ export async function getAgentCrmDashboardHandler(request: CallableRequest) {
       return resolvedAt >= start;
     }),
     myQueueCount: mine.length,
+    newCustomersToday: todaySignups.filter((d) => isCustomerUser(d)).length,
+    newProvidersToday: todaySignups.filter((d) => isAnyProviderUser(d)).length,
     environment,
     testRunId,
   };
@@ -326,8 +395,17 @@ export async function getAdminProvider360Handler(request: CallableRequest) {
   const operational = providerMapProjection(providerId, user);
   const financeSnap = await db().collection('providerFinancePrivate').doc(providerId).get();
   const finance = financeSnap.exists ? financeSnap.data() as Json : {};
+  const trustSnap = await db().collection('provider_trust_profiles').doc(providerId).get();
+  const trust = trustSnap.exists ? trustSnap.data() as Json : {};
   return sanitizeCrmProjection({
     ...operational,
+    // providerMapProjection masks contact info by default (it's shared with
+    // the provider map, a lower-trust surface). This handler is already
+    // gated on providers.read above, so agents calling/emailing an
+    // applicant need the real values — override the masked fields here
+    // rather than loosening the shared map projection.
+    maskedEmail: text(user.email),
+    maskedPhone: text(user.phoneNumber),
     approvalStatus: user.providerStatus ?? user.reviewStatus,
     suspensionStatus: user.providerStatus === 'suspended' ? 'suspended' : 'active',
     documentReviewStatus: user.documentsApproved === true ? 'approved' : 'pending',
@@ -336,6 +414,15 @@ export async function getAdminProvider360Handler(request: CallableRequest) {
     expenseVoucherEligible: user.expenseVoucherEligible === true,
     qualityHistoryCount: Number(user.qualityReviewCount ?? 0),
     supportHistoryCount: Number(user.supportCaseCount ?? 0),
+    // Call-center agents (provider_operations_agent) read this while
+    // interviewing a new applicant, to know at a glance what's still
+    // missing — a brand-new applicant has no trust profile yet at all,
+    // which is itself the "zayıf profil" signal.
+    hasTrustProfile: trustSnap.exists,
+    academyStatus: text(trust.mandatoryTrainingStatus) || 'not_started',
+    trustScore: trust.trustScore ?? null,
+    trustLevel: trust.trustLevel ?? 'yeni',
+    acceptsDiscoveryJobs: user.acceptsDiscoveryJobs === true,
     mapCoverage: {
       city: operational.serviceCity,
       districts: operational.serviceDistricts,
@@ -427,6 +514,251 @@ export async function createCrmCaseHandler(request: CallableRequest) {
     testRunId,
   });
   return { ok: true, case: caseProjection(ref.id, payload) };
+}
+
+/**
+ * Shared by every system-triggered (non-staff-initiated) case auto-creation
+ * path below — same crm_cases/crm_case_activities shape createCrmCaseHandler
+ * writes for a staff-created case, just with actorStaffId/actorRole:'system'
+ * instead of a human ctx, and no writeStaffAudit (there is no staff actor).
+ */
+async function createSystemCase(params: {
+  caseType: (typeof CRM_CASE_TYPES)[number];
+  environment: Environment;
+  testRunId: string;
+  customerId?: string | null;
+  providerId?: string | null;
+  jobId?: string | null;
+  subject: string;
+  description: string;
+  tags: string[];
+  source: string;
+}): Promise<void> {
+  const {
+    caseType, environment, testRunId, subject, description, tags, source,
+  } = params;
+  const queue = routeCaseQueue(caseType, 'normal');
+  const corr = correlationId();
+  const deterministicProviderCaseId = caseType === 'provider_request'
+    ? `provider_application_${createHash('sha256').update(source).digest('hex').slice(0, 32)}`
+    : '';
+  const ref = deterministicProviderCaseId
+    ? db().collection('crm_cases').doc(deterministicProviderCaseId)
+    : db().collection('crm_cases').doc();
+  const existing = await ref.get();
+  if (existing.exists) return;
+  const caseNumber = await nextCaseNumber();
+  const agents = await loadAgentsForQueue(queue, testRunId);
+  const assignedAgentId = deterministicAgentPick(queue, agents, `${caseNumber}:${source}`);
+
+  const payload: Json = {
+    caseId: ref.id,
+    caseNumber,
+    caseType,
+    priority: 'normal',
+    status: assignedAgentId ? 'assigned' : 'new',
+    customerId: params.customerId ?? null,
+    providerId: params.providerId ?? null,
+    jobId: params.jobId ?? null,
+    assignedAgentId,
+    assignedTeam: queue,
+    queue,
+    subject,
+    description,
+    tags,
+    slaDeadlineAt: null,
+    nextActionAt: null,
+    environment,
+    isTestData: environment === 'sandbox',
+    testRunId: testRunId || null,
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+    resolvedAt: null,
+    resolutionCode: null,
+    isLocked: false,
+  };
+  await ref.set(payload);
+
+  await appendCaseActivity({
+    caseId: ref.id,
+    action: 'case_created',
+    actorStaffId: 'system',
+    actorRole: 'system',
+    targetType: 'case',
+    targetId: ref.id,
+    metadata: { queue, caseType, source },
+    environment,
+    testRunId,
+    correlation: corr,
+  });
+  if (assignedAgentId) {
+    await appendCaseActivity({
+      caseId: ref.id,
+      action: 'agent_assigned',
+      actorStaffId: 'system',
+      actorRole: 'system',
+      targetType: 'staff',
+      targetId: assignedAgentId,
+      metadata: { queue },
+      environment,
+      testRunId,
+      correlation: corr,
+    });
+  }
+
+  if (caseType === 'provider_request') {
+    const staffSnap = await db().collection('staff')
+      .where('employmentStatus', '==', 'active')
+      .limit(100)
+      .get();
+    const recipients = new Set<string>();
+    if (assignedAgentId) recipients.add(assignedAgentId);
+    for (const staffDoc of staffSnap.docs) {
+      const staff = staffDoc.data() as Json;
+      if (shouldNotifyProviderApplicationStaff(
+        staffDoc.id,
+        staff,
+        assignedAgentId,
+        testRunId,
+      )) recipients.add(staffDoc.id);
+    }
+    await Promise.all([...recipients].map(async (recipientId) => {
+      const isAssignedAgent = recipientId === assignedAgentId;
+      await createNotificationForUser(
+        recipientId,
+        'providerApplicationReceived',
+        {
+          title: isAssignedAgent ? 'Yeni usta başvurusu size atandı' : 'Yeni usta başvurusu geldi',
+          body: isAssignedAgent
+            ? 'Başvuru CRM Usta Kazanımı kuyruğunuzda mülakat ve belge kontrolü bekliyor.'
+            : 'Yeni başvuru CRM Usta Kazanımı kuyruğuna alındı.',
+          actionRoute: '/crm/dashboard',
+        },
+        {
+          notificationId: `provider_application_received_${ref.id}_${recipientId}`,
+          channelAllowlist: ['inApp'],
+        },
+      );
+    }));
+  }
+}
+
+/**
+ * Auto-creates a provider_onboarding case the moment a usta/keşif operatörü
+ * application reaches pending_review, so it lands in a call-center agent's
+ * "Kayıtlarım" queue for outbound interview — previously nothing routed a
+ * new application anywhere; it only sat on the applicant's own user doc
+ * until a staff member happened to open Usta Belge Onayı and notice it.
+ * Called from onUserProviderStatusUpdated (index.ts) on the pending_review
+ * transition; never called directly by a client.
+ */
+export async function createProviderApplicationCase(
+  providerId: string,
+  user: Json,
+): Promise<void> {
+  const environment: Environment = user.isTestData === true ? 'sandbox' : 'live';
+  const testRunId = text(user.testRunId ?? user.activeSuperTestRunId);
+  const fullName = text(user.fullName) || 'İsimsiz başvuru';
+  const category = text(user.primaryCategory) || text(user.profession) || 'Kategori belirtilmedi';
+  const city = text(user.serviceCity);
+  const isDiscovery = user.acceptsDiscoveryJobs === true;
+  const isEmergency = user.acceptsEmergencyJobs === true;
+  const roleLabel = isDiscovery ? 'Keşif Operatörü' : 'Usta';
+  const phone = text(user.phoneNumber);
+
+  await createSystemCase({
+    caseType: 'provider_request',
+    environment,
+    testRunId,
+    providerId,
+    subject: `Yeni ${roleLabel.toLowerCase()} başvurusu: ${fullName} — ${category}`,
+    description: [
+      `Rol: ${roleLabel}`,
+      `Kategori: ${category}`,
+      city ? `Şehir: ${city}` : null,
+      phone ? `Telefon: ${phone}` : null,
+      isDiscovery ? 'Keşif işlerini kabul ediyor.' : null,
+      isEmergency ? 'Acil işleri kabul ediyor.' : null,
+      'Mülakat için arayın ve belge/onay sürecini yürütün.',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    tags: ['provider_onboarding', ...(isDiscovery ? ['discovery_operator'] : [])],
+    source: `provider_application_auto:${providerId}`,
+  });
+}
+
+/**
+ * Auto-creates a corporate_onboarding case the moment a new organization is
+ * created (createOrganization, organization_system.ts), so a call-center
+ * agent follows up with a welcome/onboarding call — previously a corporate
+ * signup produced no outbound action for staff at all.
+ * Called from onOrganizationCreated (index.ts); never called by a client.
+ */
+export async function createCorporateOnboardingCase(
+  organizationId: string,
+  org: Json,
+): Promise<void> {
+  const environment: Environment = org.isTestData === true ? 'sandbox' : 'live';
+  const testRunId = text(org.testRunId);
+  const name = text(org.displayName) || 'İsimsiz kurum';
+  const city = text(org.branchCity ?? org.serviceCity);
+  const invoiceEmail = text(org.invoiceEmail);
+
+  await createSystemCase({
+    caseType: 'corporate_onboarding',
+    environment,
+    testRunId,
+    customerId: text(org.ownerUserId) || null,
+    subject: `Yeni kurumsal kayıt: ${name}`,
+    description: [
+      `Kurum: ${name}`,
+      city ? `Şehir: ${city}` : null,
+      invoiceEmail ? `Fatura e-postası: ${invoiceEmail}` : null,
+      'Kurumu arayıp sisteme tam entegrasyon için karşılama görüşmesi yapın.',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    tags: ['corporate_onboarding'],
+    source: `corporate_onboarding_auto:${organizationId}`,
+  });
+}
+
+/**
+ * Auto-creates a customer satisfaction-call case the moment a job reaches
+ * 'completed', so a call-center agent follows up — previously a completed
+ * job produced no outbound customer-satisfaction action for staff.
+ * Called from onJobStatusUpdated (index.ts) on the completed transition;
+ * never called directly by a client.
+ */
+export async function createCustomerSatisfactionCase(
+  jobId: string,
+  job: Json,
+): Promise<void> {
+  const environment: Environment = job.isTestData === true ? 'sandbox' : 'live';
+  const testRunId = text(job.testRunId);
+  const customerId = text(job.customerId ?? job.userId);
+  if (!customerId) return;
+  const title = text(job.title) || text(job.category) || 'İş';
+  const city = text(job.city);
+
+  await createSystemCase({
+    caseType: 'customer_satisfaction_call',
+    environment,
+    testRunId,
+    customerId,
+    jobId,
+    subject: `Memnuniyet araması: ${title}`,
+    description: [
+      `İş: ${title}`,
+      city ? `Şehir: ${city}` : null,
+      'İş tamamlandı. Müşteriyi arayıp memnuniyetini teyit edin.',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    tags: ['customer_satisfaction'],
+    source: `job_completed_auto:${jobId}`,
+  });
 }
 
 export async function updateCrmCaseHandler(request: CallableRequest) {
@@ -647,9 +979,11 @@ export async function listCrmCasesHandler(request: CallableRequest) {
   const limit = boundedLimit(request.data?.limit);
   const queue = text(request.data?.queue);
   const assignedToMe = request.data?.assignedToMe === true;
-  let query = db().collection('crm_cases')
-    .where('environment', '==', environment)
-    .where('testRunId', '==', testRunId);
+  let query = scopeByTestRun(
+    db().collection('crm_cases').where('environment', '==', environment),
+    environment,
+    testRunId,
+  );
   if (queue) query = query.where('queue', '==', queue);
   if (assignedToMe) query = query.where('assignedAgentId', '==', ctx.staffId);
   const snap = await query.limit(limit).get();
@@ -684,7 +1018,7 @@ export async function createCrmTaskHandler(request: CallableRequest) {
     reminderAt: request.data?.reminderAt ?? null,
     environment,
     isTestData: environment === 'sandbox',
-    testRunId,
+    testRunId: environment === 'sandbox' ? testRunId : null,
     createdByStaffId: ctx.staffId,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
@@ -751,9 +1085,11 @@ export async function listCrmTasksHandler(request: CallableRequest) {
   const testRunId = text(request.data?.testRunId) || ctx.testRunId;
   const view = text(request.data?.view) || 'mine';
   const limit = boundedLimit(request.data?.limit);
-  let query = db().collection('crm_tasks')
-    .where('environment', '==', environment)
-    .where('testRunId', '==', testRunId);
+  let query = scopeByTestRun(
+    db().collection('crm_tasks').where('environment', '==', environment),
+    environment,
+    testRunId,
+  );
   if (view === 'mine') query = query.where('assignedAgentId', '==', ctx.staffId);
   if (view === 'unassigned') query = query.where('assignedAgentId', '==', '');
   const snap = await query.limit(limit).get();
@@ -790,20 +1126,21 @@ export async function reassignSuspendedAgentWorkHandler(request: CallableRequest
   assertStaffPermission(ctx, 'supervisor.manage');
   const suspendedAgentId = text(request.data?.suspendedAgentId);
   const targetAgentId = text(request.data?.targetAgentId);
+  const environment = requestEnvironment(request, ctx);
   const testRunId = text(request.data?.testRunId) || ctx.testRunId;
   if (!suspendedAgentId || !targetAgentId) {
     throw new HttpsError('invalid-argument', 'Kaynak ve hedef temsilci gerekli.');
   }
-  const cases = await db().collection('crm_cases')
-    .where('assignedAgentId', '==', suspendedAgentId)
-    .where('testRunId', '==', testRunId)
-    .limit(MAX_PAGE)
-    .get();
-  const tasks = await db().collection('crm_tasks')
-    .where('assignedAgentId', '==', suspendedAgentId)
-    .where('testRunId', '==', testRunId)
-    .limit(MAX_PAGE)
-    .get();
+  const cases = await scopeByTestRun(
+    db().collection('crm_cases').where('assignedAgentId', '==', suspendedAgentId),
+    environment,
+    testRunId,
+  ).limit(MAX_PAGE).get();
+  const tasks = await scopeByTestRun(
+    db().collection('crm_tasks').where('assignedAgentId', '==', suspendedAgentId),
+    environment,
+    testRunId,
+  ).limit(MAX_PAGE).get();
   const batch = db().batch();
   for (const doc of cases.docs) {
     batch.update(doc.ref, { assignedAgentId: targetAgentId, updatedAt: FieldValue.serverTimestamp() });
@@ -829,11 +1166,11 @@ export async function getSupervisorCrmSnapshotHandler(request: CallableRequest) 
   const environment: Environment = text(request.data?.environment) === 'live' ? 'live' : 'sandbox';
   const testRunId = text(request.data?.testRunId) || ctx.testRunId;
   const staffSnap = await db().collection('staff').where('employmentStatus', '==', 'active').limit(100).get();
-  const casesSnap = await db().collection('crm_cases')
-    .where('environment', '==', environment)
-    .where('testRunId', '==', testRunId)
-    .limit(MAX_PAGE)
-    .get();
+  const casesSnap = await scopeByTestRun(
+    db().collection('crm_cases').where('environment', '==', environment),
+    environment,
+    testRunId,
+  ).limit(MAX_PAGE).get();
   const now = Date.now();
   const openCases = casesSnap.docs.filter((d) => !['resolved', 'closed'].includes(text(d.data().status)));
   const overdue = openCases.filter((d) => {

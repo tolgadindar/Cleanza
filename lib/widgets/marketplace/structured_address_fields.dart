@@ -154,7 +154,7 @@ class _StructuredAddressFieldsState extends State<StructuredAddressFields> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 16),
         child: Center(
           child: SizedBox(
@@ -228,8 +228,8 @@ class _StructuredAddressFieldsState extends State<StructuredAddressFields> {
             child: TextFormField(
               controller: _fullAddressController,
               maxLines: 2,
-              style: const TextStyle(color: AppTheme.textCream),
-              decoration: const InputDecoration(
+              style: TextStyle(color: AppTheme.textCream),
+              decoration: InputDecoration(
                 hintText: 'Sokak, bina no, daire',
                 filled: true,
                 fillColor: AppTheme.surfaceOlive,

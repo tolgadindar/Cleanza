@@ -9,6 +9,8 @@ import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/job_card.dart';
 import '../../models/staff_model.dart';
+import '../../services/admin_operations_service.dart';
+import '../../services/corporate_invoice_pdf_service.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 
 class CrmJobDetailAdminPanel extends ConsumerStatefulWidget {
@@ -51,7 +53,7 @@ class _CrmJobDetailAdminPanelState extends ConsumerState<CrmJobDetailAdminPanel>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text(
+        Text(
           'Her müdahale gerekçe ve onay gerektirir; denetim kaydına yazılır.',
           style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
         ),
@@ -59,10 +61,10 @@ class _CrmJobDetailAdminPanelState extends ConsumerState<CrmJobDetailAdminPanel>
         TextField(
           controller: _noteController,
           maxLines: 2,
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
           decoration: InputDecoration(
             labelText: 'Admin notu',
-            labelStyle: const TextStyle(color: AppTheme.secondaryGrey),
+            labelStyle: TextStyle(color: AppTheme.secondaryGrey),
             filled: true,
             fillColor: AppTheme.surfaceOlive,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -72,10 +74,10 @@ class _CrmJobDetailAdminPanelState extends ConsumerState<CrmJobDetailAdminPanel>
         TextField(
           controller: _accountingNoteController,
           maxLines: 2,
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
           decoration: InputDecoration(
             labelText: 'Muhasebe notu',
-            labelStyle: const TextStyle(color: AppTheme.secondaryGrey),
+            labelStyle: TextStyle(color: AppTheme.secondaryGrey),
             filled: true,
             fillColor: AppTheme.surfaceOlive,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -94,17 +96,29 @@ class _CrmJobDetailAdminPanelState extends ConsumerState<CrmJobDetailAdminPanel>
             _btn('Hakedişi bloke et', () => _setPayout('payout_blocked')),
           ],
         ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : _downloadInvoiceRecord,
+          icon: const Icon(Icons.receipt_long_outlined),
+          label: const Text('Dahili Kayıt (PDF) Oluştur'),
+          style: OutlinedButton.styleFrom(foregroundColor: AppTheme.accentMustard),
+        ),
+        Text(
+          'Bu resmi bir e-Fatura değildir — yalnızca Cleanza içi kayıt/dekonttur. '
+          'Sadece ödemesi tahsil edilmiş işler için çalışır.',
+          style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+        ),
         if (_forceClosureEligible() &&
             CrmPermissionGuard.canForceCloseJobs(widget.staff)) ...[
           const SizedBox(height: 20),
-          const Divider(color: AppTheme.secondaryGrey),
+          Divider(color: AppTheme.secondaryGrey),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Zorunlu kapanış (OTP baypas)',
             style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Müşteri OTP vermeyi reddediyor/erişilemez durumdaysa kullanın. '
             'Kanıt tamamlanmamışsa veya açık güvenlik olayı varsa reddedilir. '
             'Açık düzeltme talepleri otomatik kapatılır.',
@@ -118,7 +132,7 @@ class _CrmJobDetailAdminPanelState extends ConsumerState<CrmJobDetailAdminPanel>
           ),
         ],
         if (_busy)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 16),
             child: Center(child: CircularProgressIndicator(color: AppTheme.accentMustard)),
           ),
@@ -231,11 +245,11 @@ class _CrmJobDetailAdminPanelState extends ConsumerState<CrmJobDetailAdminPanel>
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: Text(action, style: const TextStyle(color: AppTheme.textCream)),
+        title: Text(action, style: TextStyle(color: AppTheme.textCream)),
         content: TextField(
           controller: ctrl,
           maxLines: 3,
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
           decoration: const InputDecoration(
             labelText: 'Gerekçe / not (zorunlu)',
           ),
@@ -296,5 +310,28 @@ class _CrmJobDetailAdminPanelState extends ConsumerState<CrmJobDetailAdminPanel>
           accountingNote: _accountingNoteController.text.trim(),
           before: {'payoutStatus': widget.job.payoutStatus},
         );
+  }
+
+  /// Read-only PDF pull — deliberately not routed through `_btn`'s
+  /// reason/audit flow, since generating a record changes nothing on the
+  /// job (see functions/src/marketplace/job_invoice.ts).
+  Future<void> _downloadInvoiceRecord() async {
+    setState(() => _busy = true);
+    try {
+      final data = await AdminOperationsService().getJobInvoiceRecord(widget.job.id);
+      await CorporateInvoicePdfService.shareInvoice(data);
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Kayıt oluşturulamadı.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Kayıt oluşturulamadı: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 }

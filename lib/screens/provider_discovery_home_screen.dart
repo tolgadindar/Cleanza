@@ -198,7 +198,7 @@ class _DiscoveryJobFeed extends ConsumerWidget {
           },
         );
       },
-      loading: () => const Center(
+      loading: () => Center(
         child: CircularProgressIndicator(color: AppTheme.accentMustard),
       ),
       error: (_, __) => const ProviderEmptyStateCard(

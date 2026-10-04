@@ -25,7 +25,7 @@ const serviceJsonLd = {
       "@type": "Service",
       name: cat.name,
       description: cat.summary,
-      provider: { "@type": "Organization", name: "Cleanza", url: canonicalUrl("/") },
+      provider: { "@id": `${canonicalUrl("/")}/#organization` },
       areaServed: "İzmir, Türkiye",
     },
   })),

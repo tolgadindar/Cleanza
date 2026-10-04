@@ -120,7 +120,7 @@ class ProviderDashboardGate extends ConsumerWidget {
     final access = ref.watch(providerDashboardAccessProvider);
 
     if (access.isLoading) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -137,7 +137,7 @@ class ProviderDashboardGate extends ConsumerWidget {
 
     if (!access.isAuthorized) {
       return unauthorized ??
-          const Center(
+          Center(
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Text(

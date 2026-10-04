@@ -68,7 +68,9 @@ async function updateProviderOfferHandler(request) {
             throw new https_1.HttpsError('failed-precondition', 'Ödeme başladıktan sonra teklif güncellenemez.');
         }
         const oldAmount = Number(offer.price ?? 0);
-        const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(newPrice);
+        const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(newPrice, undefined, {
+            isEmergency: job.isEmergency === true,
+        });
         // Public offer doc is readable by any signed-in user (firestore.rules
         // `offers/{offerId}: allow read: if isSignedIn()`) — only customer-safe
         // fields belong here. Internal revenue fields (cleanzaGrossRevenue,

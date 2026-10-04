@@ -66,6 +66,117 @@ export function iyzicoTypeForApprovedProfile(data: Record<string, unknown>): str
   }
 }
 
+
+// ---------------------------------------------------------------------------
+// IBAN validity + account-holder name check (2026-10-03).
+//
+// Before this the IBAN was stored exactly as typed: a typo, a non-TR IBAN or
+// somebody else's account all went to accounting looking identical. We cannot
+// ask the bank who owns an IBAN, so this does what is possible server-side:
+//  1. the IBAN must be a real Turkish IBAN (TR + 24 digits, mod-97 checksum);
+//  2. the name the usta typed on the finance form must match the name on their
+//     Cleanza account (a different person's name = a different person's IBAN is
+//     the realistic mistake / fraud case) - staff see the result before approving;
+//  3. the bank is shown (from the bank code) so staff can eyeball it.
+// The bank-side ownership proof still happens when iyzico opens the sub-merchant.
+// ---------------------------------------------------------------------------
+
+export function normalizeIban(raw: unknown): string {
+  return String(raw ?? '').replace(/\s+/g, '').toUpperCase();
+}
+
+/** T.C. kimlik numarası: 11 digits, first non-zero, with the two official check digits. */
+export function isValidTurkishIdentityNumber(raw: unknown): boolean {
+  const id = String(raw ?? '').replace(/\s+/g, '');
+  if (!/^[1-9]\d{10}$/.test(id)) return false;
+  const d = id.split('').map(Number);
+  const odd = d[0] + d[2] + d[4] + d[6] + d[8];
+  const even = d[1] + d[3] + d[5] + d[7];
+  const tenth = (((odd * 7 - even) % 10) + 10) % 10;
+  if (tenth !== d[9]) return false;
+  return d.slice(0, 10).reduce((a, b) => a + b, 0) % 10 === d[10];
+}
+
+export function isValidTurkishIban(raw: unknown): boolean {
+  const iban = normalizeIban(raw);
+  if (!/^TR\d{24}$/.test(iban)) return false;
+  const rearranged = iban.slice(4) + iban.slice(0, 4);
+  const numeric = rearranged.replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
+  let remainder = 0;
+  for (const digit of numeric) remainder = (remainder * 10 + Number(digit)) % 97;
+  return remainder === 1;
+}
+
+const BANK_BY_CODE: Record<string, string> = {
+  '00010': 'Ziraat Bankası', '00012': 'Halkbank', '00015': 'Vakıfbank', '00046': 'Akbank',
+  '00062': 'Garanti BBVA', '00064': 'İş Bankası', '00067': 'Yapı Kredi', '00111': 'QNB',
+  '00134': 'DenizBank', '00032': 'TEB', '00099': 'ING', '00203': 'Albaraka Türk',
+  '00205': 'Kuveyt Türk', '00206': 'Türkiye Finans', '00210': 'Vakıf Katılım',
+  '00103': 'Fibabanka', '00059': 'Şekerbank', '00123': 'HSBC',
+};
+
+/** Bank name from the IBAN's bank code, or null when unknown / invalid. */
+export function ibanBankName(raw: unknown): string | null {
+  const iban = normalizeIban(raw);
+  if (!isValidTurkishIban(iban)) return null;
+  return BANK_BY_CODE[iban.slice(4, 9)] ?? null;
+}
+
+function nameTokens(raw: unknown): string[] {
+  return String(raw ?? '')
+    .replace(/İ/g, 'i')
+    .replace(/I/g, 'ı')
+    .toLowerCase()
+    .replace(/ı/g, 'i')
+    .replace(/ç/g, 'c')
+    .replace(/ğ/g, 'g')
+    .replace(/ö/g, 'o')
+    .replace(/ş/g, 's')
+    .replace(/ü/g, 'u')
+    .replace(/[^a-z\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+/**
+ * Two person names match when every word of the shorter name is in the longer
+ * one (order and extra middle names ignored, Turkish letters folded, a lone
+ * initial matches a word starting with it). Needs >= 2 words on both sides so
+ * a single first name can never "match" by accident.
+ */
+export function personNamesMatch(a: unknown, b: unknown): boolean {
+  const ta = nameTokens(a);
+  const tb = nameTokens(b);
+  if (ta.length < 2 || tb.length < 2) return false;
+  const [short, long] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
+  return short.every((t) =>
+    long.some((u) => u === t || (t.length === 1 && u.startsWith(t)) || (u.length === 1 && t.startsWith(u))),
+  );
+}
+
+export type HolderNameMatch = 'match' | 'mismatch' | 'unknown';
+
+/**
+ * Compares the name on the finance form with the name(s) on the usta's account.
+ * 'unknown' when either side has no usable full name - never a false mismatch.
+ */
+export function holderNameMatch(
+  finance: Record<string, unknown>,
+  user: Record<string, unknown>,
+): HolderNameMatch {
+  const financeName = `${finance.contactName ?? ''} ${finance.contactSurname ?? ''}`;
+  if (nameTokens(financeName).length < 2) return 'unknown';
+  const candidates = [
+    user.fullName,
+    user.legalName,
+    `${user.firstName ?? ''} ${user.lastName ?? ''}`,
+    user.displayName,
+    user.publicDisplayName,
+  ].filter((c) => nameTokens(c).length >= 2);
+  if (!candidates.length) return 'unknown';
+  return candidates.some((c) => personNamesMatch(financeName, c)) ? 'match' : 'mismatch';
+}
+
 function masked(value: unknown, visible = 4): string | null {
   const normalized = String(value ?? '').replace(/\s/g, '');
   return normalized ? `****${normalized.slice(-visible)}` : null;
@@ -78,6 +189,9 @@ export function maskedFinanceProfile(data: Record<string, unknown>) {
     paymentEligible: isApprovedFinanceProfile(data),
     invoiceCapable: data.reviewStatus === 'approved_for_invoice',
     ibanMasked: masked(data.iban),
+    ibanValid: data.iban ? isValidTurkishIban(data.iban) : null,
+    ibanBank: ibanBankName(data.iban),
+    holderNameMatch: (data.holderNameMatch as string | undefined) ?? 'unknown',
     taxNumberMasked: masked(data.taxNumber),
     identityNumberMasked: masked(data.identityNumber),
     requiredFields: LEGAL_STATUSES.includes(data.legalStatus as ProviderLegalStatus)

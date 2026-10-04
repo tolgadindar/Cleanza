@@ -160,7 +160,7 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'İş akışı',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -200,7 +200,7 @@ class ProviderActiveJobWorkflow extends StatelessWidget {
                   ),
                 ),
                 child: lifecycleLoading
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 22,
                         height: 22,
                         child: CircularProgressIndicator(

@@ -9,11 +9,14 @@ import '../core/auth/app_mode.dart';
 import '../core/auth/auth_session_service.dart';
 import '../core/routing/app_mode_navigation.dart';
 import '../core/theme/app_theme.dart';
+import '../core/workspace/corporate_membership_service.dart';
+import '../models/user_model.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../models/staff_model.dart';
 import '../services/account_deletion_service.dart';
 import '../widgets/phone_verification_gate.dart';
 import '../widgets/profile_edit_sheet.dart';
+import 'appearance_settings_screen.dart';
 import 'contract_screen.dart';
 import 'customer/cleanza_rehber_chat_screen.dart';
 import 'notification_settings_screen.dart';
@@ -49,13 +52,13 @@ class AccountSettingsScreen extends ConsumerWidget {
     }
 
     final body = userAsync.when(
-      loading: () => const Center(
+      loading: () => Center(
         child: CircularProgressIndicator(color: AppTheme.accentMustard),
       ),
       error: (e, _) => Center(
         child: Text(
           'Profil yüklenemedi: $e',
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
         ),
       ),
       data: (_) => SingleChildScrollView(
@@ -82,48 +85,45 @@ class AccountSettingsScreen extends ConsumerWidget {
                   ),
                   SizedBox(width: 16.w),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user?.isProfileComplete == true
-                              ? user!.legalFullName
-                              : (user?.legalFullName.isNotEmpty == true
-                                    ? user!.legalFullName
-                                    : (user?.displayName ??
-                                          authUser?.displayName ??
-                                          authUser?.email ??
-                                          'Kullanıcı')),
-                          style: const TextStyle(
-                            color: AppTheme.textCream,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
+                    child: user?.customerType == 'corporate'
+                        ? FutureBuilder<List<CorporateOrganizationSummary>>(
+                            future: CorporateMembershipService()
+                                .listMemberships(user!.uid),
+                            builder: (context, snapshot) {
+                              final org =
+                                  (snapshot.data ?? const []).isNotEmpty
+                                  ? snapshot.data!.first
+                                  : null;
+                              if (org == null) {
+                                return _identityColumn(
+                                  title: _personalDisplayName(
+                                    user,
+                                    authUser,
+                                  ),
+                                  subtitle: user.email.isNotEmpty
+                                      ? user.email
+                                      : (authUser?.email ?? ''),
+                                  modeLabel: modeLabel,
+                                  phoneStatus: phoneStatus,
+                                );
+                              }
+                              return _identityColumn(
+                                title: org.displayName,
+                                subtitle:
+                                    'Yetkili: ${_personalDisplayName(user, authUser)}',
+                                modeLabel: modeLabel,
+                                phoneStatus: phoneStatus,
+                              );
+                            },
+                          )
+                        : _identityColumn(
+                            title: _personalDisplayName(user, authUser),
+                            subtitle: user?.email.isNotEmpty == true
+                                ? user!.email
+                                : (authUser?.email ?? ''),
+                            modeLabel: modeLabel,
+                            phoneStatus: phoneStatus,
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          user?.email ?? authUser?.email ?? '',
-                          style: TextStyle(
-                            color: AppTheme.textCream.withValues(alpha: 0.75),
-                            fontSize: 13,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            _pill('Mod: $modeLabel', AppTheme.accentMustard),
-                            _pill(
-                              'Telefon: $phoneStatus',
-                              phoneStatus == 'Doğrulandı'
-                                  ? Colors.green
-                                  : Colors.orange,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
                   ),
                 ],
               ),
@@ -281,6 +281,17 @@ class AccountSettingsScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  _tile(
+                    icon: Icons.brightness_6_outlined,
+                    title: 'Görünüm',
+                    subtitle: 'Gündüz / Gece / Otomatik',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const AppearanceSettingsScreen(),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -363,11 +374,11 @@ class AccountSettingsScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text(
+        title: Text(
           'Bu hesabı kalıcı olarak canlıya geçir',
           style: TextStyle(color: AppTheme.textCream),
         ),
-        content: const Text(
+        content: Text(
           'Bu işlem geri alınamaz: bu hesap müşteri tarafında artık her '
           'zaman canlı (live) ortamda davranacak. Süper Test özelliklerini '
           'bu hesapla bir daha kullanamazsınız. Devam edilsin mi?',
@@ -412,7 +423,7 @@ class AccountSettingsScreen extends ConsumerWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
           backgroundColor: AppTheme.surfaceOlive,
-          title: const Text(
+          title: Text(
             'Hesabımı kalıcı olarak sil',
             style: TextStyle(color: AppTheme.textCream),
           ),
@@ -420,12 +431,12 @@ class AccountSettingsScreen extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Profiliniz ve yasal olarak saklanması gerekmeyen kişisel verileriniz en geç 30 gün içinde silinir. Fatura, ödeme, uyuşmazlık ve güvenlik kayıtları yasal süre boyunca kısıtlı olarak saklanabilir. Talep sonrası oturumunuz kapatılır.',
                 style: TextStyle(color: AppTheme.secondaryGrey),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Onaylamak için SİL yazın:',
                 style: TextStyle(color: AppTheme.textCream),
               ),
@@ -434,7 +445,7 @@ class AccountSettingsScreen extends ConsumerWidget {
                 controller: controller,
                 autofocus: true,
                 textCapitalization: TextCapitalization.characters,
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
                 onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(hintText: 'SİL'),
               ),
@@ -492,6 +503,60 @@ class AccountSettingsScreen extends ConsumerWidget {
     );
   }
 
+  /// Profile card header text: personal name/email/mode/phone pills for an
+  /// individual customer, or company name plus "Yetkili: " and the person's
+  /// name for a corporate one (2026-09-28) — see the FutureBuilder above
+  /// this method's call sites.
+  Widget _identityColumn({
+    required String title,
+    required String subtitle,
+    required String modeLabel,
+    required String phoneStatus,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            color: AppTheme.textCream,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          subtitle,
+          style: TextStyle(
+            color: AppTheme.textCream.withValues(alpha: 0.75),
+            fontSize: 13,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _pill('Mod: $modeLabel', AppTheme.accentMustard),
+            _pill(
+              'Telefon: $phoneStatus',
+              phoneStatus == 'Doğrulandı' ? Colors.green : Colors.orange,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  String _personalDisplayName(UserModel? user, User? authUser) {
+    if (user?.isProfileComplete == true) return user!.legalFullName;
+    if (user?.legalFullName.isNotEmpty == true) return user!.legalFullName;
+    return user?.displayName ??
+        authUser?.displayName ??
+        authUser?.email ??
+        'Kullanıcı';
+  }
+
   Widget _card({required Widget child}) {
     return Container(
       width: double.infinity,
@@ -531,14 +596,14 @@ class AccountSettingsScreen extends ConsumerWidget {
     required String title,
     String? subtitle,
     required VoidCallback onTap,
-    Color iconColor = AppTheme.accentMustard,
+    Color? iconColor,
   }) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: iconColor),
+      leading: Icon(icon, color: iconColor ?? AppTheme.accentMustard),
       title: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           color: AppTheme.textCream,
           fontWeight: FontWeight.w600,
         ),

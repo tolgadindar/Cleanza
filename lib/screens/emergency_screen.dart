@@ -251,7 +251,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text(
+          child: Text(
             'Tamam',
             style: TextStyle(color: AppTheme.textCream),
           ),
@@ -311,7 +311,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.flash_on_rounded,
                                 color: AppTheme.accentMustard,
                               ),
@@ -360,7 +360,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                                 ),
                                 isExpanded: true,
                                 dropdownColor: AppTheme.surfaceOlive,
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.keyboard_arrow_down,
                                   color: AppTheme.textCream,
                                 ),
@@ -370,7 +370,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                                         value: category,
                                         child: Text(
                                           category,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             color: AppTheme.textCream,
                                           ),
                                         ),
@@ -391,7 +391,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                           child: TextFormField(
                             controller: _descriptionController,
                             maxLines: 4,
-                            style: const TextStyle(color: AppTheme.textCream),
+                            style: TextStyle(color: AppTheme.textCream),
                             decoration: InputDecoration(
                               hintText: 'Örn: Sigorta attı, priz yanıyor',
                               hintStyle: TextStyle(
@@ -415,7 +415,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(
+                                borderSide: BorderSide(
                                   color: AppTheme.accentMustard,
                                 ),
                               ),
@@ -492,7 +492,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                           child: TextFormField(
                             controller: _notesController,
                             maxLines: 2,
-                            style: const TextStyle(color: AppTheme.textCream),
+                            style: TextStyle(color: AppTheme.textCream),
                             decoration: InputDecoration(
                               hintText: 'Ek bilgi (isteğe bağlı)',
                               hintStyle: TextStyle(
@@ -531,13 +531,13 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: _isSubmitting ? null : _startSearch,
-                icon: const Icon(
+                icon: Icon(
                   Icons.flash_on_rounded,
                   color: AppTheme.backgroundOlive,
                 ),
                 label: Text(
                   _isSubmitting ? 'Gönderiliyor...' : 'Acil Usta Çağır',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.backgroundOlive,
                     fontWeight: FontWeight.bold,
                   ),
@@ -594,7 +594,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                     ),
                   ],
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.flash_on_rounded,
                   color: AppTheme.backgroundOlive,
                   size: 50,
@@ -610,7 +610,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
               ),
               child: Text(
                 _selectedCategory ?? 'Acil talep',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w500,
                 ),
@@ -622,7 +622,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
               child: Text(
                 _statusMessageForStep(_searchStep),
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontSize: 20,
                   fontWeight: FontWeight.w600,

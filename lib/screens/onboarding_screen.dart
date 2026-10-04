@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../core/auth/login_preferences.dart';
 import '../core/constants/app_constants.dart';
-import '../core/routing/auth_route_guard.dart';
+import 'home_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -301,7 +301,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     unawaited(LoginPreferences.setOnboardingCompleted());
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (context) => const LoginEntryScreen()),
+      MaterialPageRoute(builder: (context) => const HomeScreen()),
     );
   }
 }

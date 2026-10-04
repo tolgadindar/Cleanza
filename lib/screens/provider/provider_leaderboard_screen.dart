@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/errors/safe_user_error.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../../features/auth/controller/firestore_provider.dart';
@@ -74,7 +75,10 @@ class _ProviderLeaderboardScreenState
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Liderlik tablosu yüklenemedi.';
+        _error = SafeUserError.messageFor(
+          e,
+          fallback: SafeUserError.generalActionFailure,
+        );
         _loading = false;
       });
     }
@@ -107,18 +111,18 @@ class _ProviderLeaderboardScreenState
 
   Widget _buildBoard(String period, String? myUid) {
     if (_loading && !_cache.containsKey(period)) {
-      return const Center(
+      return Center(
         child: CircularProgressIndicator(color: AppTheme.accentMustard),
       );
     }
     if (_error != null && !_cache.containsKey(period)) {
       return Center(
-        child: Text(_error!, style: const TextStyle(color: AppTheme.textCream)),
+        child: Text(_error!, style: TextStyle(color: AppTheme.textCream)),
       );
     }
     final entries = _cache[period] ?? const [];
     if (entries.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           'Bu dönemde henüz sıralama oluşmadı.\nİlk işini tamamla, listeye gir!',
           textAlign: TextAlign.center,
@@ -163,7 +167,7 @@ class _ProviderLeaderboardScreenState
                     children: [
                       Text(
                         '${entry['providerName'] ?? 'Usta'}${isMe ? ' (Sen)' : ''}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.textCream,
                           fontWeight: FontWeight.w700,
                         ),
@@ -171,7 +175,7 @@ class _ProviderLeaderboardScreenState
                       const SizedBox(height: 2),
                       Text(
                         '${entry['completedJobs'] ?? 0} iş • ${(entry['avgRating'] as num?)?.toStringAsFixed(1) ?? '-'} ★',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.secondaryGrey,
                           fontSize: 12,
                         ),
@@ -181,7 +185,7 @@ class _ProviderLeaderboardScreenState
                 ),
                 Text(
                   '${((entry['netEarnings'] as num?) ?? 0).toStringAsFixed(0)} ₺',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.accentMustard,
                     fontWeight: FontWeight.w700,
                   ),

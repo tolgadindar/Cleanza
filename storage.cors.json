@@ -1,12 +1,12 @@
 [
   {
     "origin": [
-      "http://localhost:5004",
-      "http://localhost:5005",
-      "http://127.0.0.1:5004",
-      "http://127.0.0.1:5005",
+      "http://localhost:5000",
+      "http://127.0.0.1:5000",
       "https://cleanza-d4662.web.app",
-      "https://cleanza-d4662.firebaseapp.com"
+      "https://cleanza-d4662.firebaseapp.com",
+      "https://cleanza-app-35ca2.web.app",
+      "https://cleanza-app-35ca2.firebaseapp.com"
     ],
     "method": ["GET", "HEAD", "PUT", "POST", "DELETE", "OPTIONS"],
     "responseHeader": [

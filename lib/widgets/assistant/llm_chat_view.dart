@@ -207,7 +207,7 @@ class _LlmChatViewState extends State<LlmChatView> {
           ),
         Expanded(
           child: Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
@@ -385,14 +385,14 @@ class _LlmChatViewState extends State<LlmChatView> {
                   minLines: 1,
                   maxLines: 4,
                   textInputAction: TextInputAction.send,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontSize: 14.5,
                   ),
                   cursorColor: AppTheme.accentMustard,
                   decoration: InputDecoration(
                     hintText: widget.inputHint,
-                    hintStyle: const TextStyle(color: AppTheme.secondaryGrey),
+                    hintStyle: TextStyle(color: AppTheme.secondaryGrey),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(vertical: 12),
@@ -472,7 +472,7 @@ class _TypingDotsState extends State<_TypingDots>
                   child: Container(
                     width: 7,
                     height: 7,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: AppTheme.accentMustard,
                       shape: BoxShape.circle,
                     ),

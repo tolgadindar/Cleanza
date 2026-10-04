@@ -36,8 +36,8 @@ class _ProviderNoShowSectionState extends ConsumerState<ProviderNoShowSection> {
         alignment: Alignment.centerLeft,
         child: TextButton.icon(
           onPressed: _busy ? null : _openSheet,
-          icon: const Icon(Icons.report_problem_outlined, size: 18, color: AppTheme.accentMustard),
-          label: const Text(
+          icon: Icon(Icons.report_problem_outlined, size: 18, color: AppTheme.accentMustard),
+          label: Text(
             'Usta gelmedi mi?',
             style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w600),
           ),
@@ -59,7 +59,7 @@ class _ProviderNoShowSectionState extends ConsumerState<ProviderNoShowSection> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Usta gelmedi mi?',
               style: TextStyle(
                 color: AppTheme.textCream,

@@ -61,7 +61,7 @@ class JobMediaThumbnail extends StatelessWidget {
         return _labeledTile(
           icon: Icons.insert_drive_file_outlined,
           label: 'Dosya',
-          color: Colors.white70,
+          color: AppTheme.textCream.withValues(alpha: 0.7),
         );
       case JobMediaRenderType.image:
         return Image.network(
@@ -97,7 +97,7 @@ class JobMediaThumbnail extends StatelessWidget {
             return _labeledTile(
               icon: Icons.broken_image_outlined,
               label: compact ? 'Görsel yüklenemedi' : 'Görsel yüklenemedi',
-              color: Colors.white54,
+              color: AppTheme.textCream.withValues(alpha: 0.54),
             );
           },
         );
@@ -153,9 +153,9 @@ class JobMediaGallery extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) {
-      return const Text(
+      return Text(
         'Fotoğraf/video yok',
-        style: TextStyle(color: Colors.white70, fontSize: 13),
+        style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7), fontSize: 13),
       );
     }
 
@@ -179,51 +179,88 @@ class JobMediaGallery extends StatelessWidget {
   }
 
   Future<void> _openPreview(BuildContext context, JobMediaDisplayItem item) async {
-    if (item.url.isEmpty) return;
+    await showJobMediaPreview(context, item);
+  }
+}
 
-    if (item.isVideo || item.isFile) {
-      final uri = Uri.tryParse(item.url);
-      if (uri != null && await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
-      return;
+/// Forces a browser "Save As" instead of the default inline display GCS
+/// otherwise serves job media with (before/after photos are meant to be
+/// downloaded and reused, e.g. in marketing — reused across every media
+/// preview surface, see showJobMediaPreview).
+String _downloadUrl(JobMediaDisplayItem item) {
+  final name = (item.fileName?.trim().isNotEmpty ?? false)
+      ? item.fileName!.trim()
+      : 'cleanza_media';
+  final separator = item.url.contains('?') ? '&' : '?';
+  return '${item.url}${separator}response-content-disposition='
+      '${Uri.encodeComponent('attachment; filename="$name"')}';
+}
+
+/// Zoomable full-screen preview with a download action, shared by every
+/// job-media surface (provider gallery, CRM job detail) — see
+/// DO_NOT_DUPLICATE: do not re-implement this dialog per screen.
+Future<void> showJobMediaPreview(
+  BuildContext context,
+  JobMediaDisplayItem item,
+) async {
+  if (item.url.isEmpty) return;
+
+  if (item.isVideo || item.isFile) {
+    final uri = Uri.tryParse(item.url);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
+    return;
+  }
 
-    if (!context.mounted) return;
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: AppTheme.primaryOlive,
-        insetPadding: const EdgeInsets.all(16),
-        child: Stack(
-          children: [
-            InteractiveViewer(
-              child: Image.network(
-                item.url,
-                fit: BoxFit.contain,
-                webHtmlElementStrategy:
-                    kIsWeb ? WebHtmlElementStrategy.prefer : WebHtmlElementStrategy.never,
-                errorBuilder: (_, __, ___) => const Center(
-                  child: Text(
-                    'Görsel yüklenemedi',
-                    style: TextStyle(color: Colors.white70),
-                  ),
+  if (!context.mounted) return;
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => Dialog(
+      backgroundColor: AppTheme.primaryOlive,
+      insetPadding: const EdgeInsets.all(16),
+      child: Stack(
+        children: [
+          InteractiveViewer(
+            child: Image.network(
+              item.url,
+              fit: BoxFit.contain,
+              webHtmlElementStrategy:
+                  kIsWeb ? WebHtmlElementStrategy.prefer : WebHtmlElementStrategy.never,
+              errorBuilder: (_, __, ___) => Center(
+                child: Text(
+                  'Görsel yüklenemedi',
+                  style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7)),
                 ),
               ),
             ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: IconButton(
-                onPressed: () => Navigator.pop(ctx),
-                icon: const Icon(Icons.close, color: AppTheme.textCream),
-              ),
+          ),
+          Positioned(
+            top: 8,
+            right: 8,
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'İndir',
+                  onPressed: () async {
+                    final uri = Uri.tryParse(_downloadUrl(item));
+                    if (uri != null && await canLaunchUrl(uri)) {
+                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                    }
+                  },
+                  icon: Icon(Icons.download, color: AppTheme.textCream),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  icon: Icon(Icons.close, color: AppTheme.textCream),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 class JobResolvedMediaGallery extends StatelessWidget {

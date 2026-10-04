@@ -24,7 +24,7 @@ SnackBar _buildSnackBar(String message, FeedbackType type) {
     behavior: SnackBarBehavior.floating,
     content: Text(
       message,
-      style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
+      style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
     ),
   );
 }
@@ -44,7 +44,7 @@ Future<T?> showThemedDialog<T>({
     builder: (ctx) => AlertDialog(
       backgroundColor: AppTheme.surfaceOlive,
       title: DefaultTextStyle.merge(
-        style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700),
+        style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700),
         child: title,
       ),
       content: DefaultTextStyle.merge(

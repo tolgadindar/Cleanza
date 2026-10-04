@@ -166,11 +166,11 @@ class _TeamCreateWizardScreenState
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: AppTheme.surfaceOlive,
-          title: const Text(
+          title: Text(
             'Başvuru Gönderildi',
             style: TextStyle(color: AppTheme.textCream),
           ),
-          content: const Text(
+          content: Text(
             'Ekip başvurunuz Cleanza incelemesine gönderildi.',
             style: TextStyle(color: AppTheme.textCream),
           ),
@@ -299,14 +299,14 @@ class _TeamCreateWizardScreenState
     return TextField(
       controller: c,
       maxLines: maxLines,
-      style: const TextStyle(color: AppTheme.textCream),
+      style: TextStyle(color: AppTheme.textCream),
       decoration: InputDecoration(
         labelText: label,
         labelStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7)),
         enabledBorder: OutlineInputBorder(
           borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
         ),
-        focusedBorder: const OutlineInputBorder(
+        focusedBorder: OutlineInputBorder(
           borderSide: BorderSide(color: AppTheme.accentMustard),
         ),
       ),
@@ -354,12 +354,12 @@ class _TeamCreateWizardScreenState
     Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Siz ekip sahibi (owner) olarak kaydedilirsiniz.',
           style: TextStyle(color: AppTheme.textCream, height: 1.4),
         ),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           'En az bir lider davet edin (Üyeler adımında rol: Lider).',
           style: TextStyle(color: AppTheme.textCream, height: 1.4),
         ),
@@ -371,7 +371,7 @@ class _TeamCreateWizardScreenState
     Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        Text(
           'Mevcut Cleanza hesaplarına davet gönderin. Ortak şifre yoktur.',
           style: TextStyle(color: AppTheme.textCream, height: 1.4),
         ),
@@ -381,7 +381,7 @@ class _TeamCreateWizardScreenState
         DropdownButtonFormField<String>(
           value: _inviteRole,
           dropdownColor: AppTheme.surfaceOlive,
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
           decoration: const InputDecoration(labelText: 'Rol'),
           items: const [
             DropdownMenuItem(
@@ -406,7 +406,7 @@ class _TeamCreateWizardScreenState
     Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Uzmanlıklar onaylı üyelerin kategorilerinden türetilir.',
           style: TextStyle(color: AppTheme.textCream, height: 1.4),
         ),
@@ -425,14 +425,14 @@ class _TeamCreateWizardScreenState
             builder: (context, snap) {
               final team = snap.data;
               if (team == null) {
-                return const Text(
+                return Text(
                   'Yetenekler üye kabulünden sonra güncellenir.',
                   style: TextStyle(color: AppTheme.textCream),
                 );
               }
               final names = [...team.categoryNames, ...team.serviceNames];
               if (names.isEmpty) {
-                return const Text(
+                return Text(
                   'Henüz türetilmiş uzmanlık yok.',
                   style: TextStyle(color: AppTheme.textCream),
                 );
@@ -448,7 +448,7 @@ class _TeamCreateWizardScreenState
                         backgroundColor: AppTheme.accentMustard.withValues(
                           alpha: 0.2,
                         ),
-                        labelStyle: const TextStyle(color: AppTheme.textCream),
+                        labelStyle: TextStyle(color: AppTheme.textCream),
                       ),
                     )
                     .toList(),
@@ -466,7 +466,7 @@ class _TeamCreateWizardScreenState
         CheckboxListTile(
           value: _docsAck,
           onChanged: (v) => setState(() => _docsAck = v == true),
-          title: const Text(
+          title: Text(
             'Ekip / şirket belgeleri yüklendi veya yüklenecek',
             style: TextStyle(color: AppTheme.textCream, fontSize: 14),
           ),
@@ -475,7 +475,7 @@ class _TeamCreateWizardScreenState
         CheckboxListTile(
           value: _trainingAck,
           onChanged: (v) => setState(() => _trainingAck = v == true),
-          title: const Text(
+          title: Text(
             'Cleanza ekip standartları ve eğitimini kabul ediyorum',
             style: TextStyle(color: AppTheme.textCream, fontSize: 14),
           ),
@@ -486,7 +486,7 @@ class _TeamCreateWizardScreenState
   );
 
   Widget _stepSubmit() => _card(
-    const Column(
+    Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(

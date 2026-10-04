@@ -302,7 +302,7 @@ class _IntakeMediaStepState extends State<IntakeMediaStep> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(9),
             child: item.isVideo
-                ? const Center(
+                ? Center(
                     child: Icon(
                       Icons.play_circle_outline,
                       color: AppTheme.accentMustard,

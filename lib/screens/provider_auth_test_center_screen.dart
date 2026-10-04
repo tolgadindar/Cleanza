@@ -70,7 +70,7 @@ class _ProviderAuthTestCenterScreenState
       return Scaffold(
         backgroundColor: AppTheme.backgroundOlive,
         appBar: AppBar(title: const Text('Yetki Testi')),
-        body: const Center(
+        body: Center(
           child: Text(
             'Yalnızca Süper Test hesabı.',
             style: TextStyle(color: AppTheme.textCream),
@@ -122,7 +122,7 @@ class _ProviderAuthTestCenterScreenState
               ),
               child: Text(
                 _diagnosis!,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.accentMustard,
                   fontWeight: FontWeight.w700,
                 ),
@@ -165,7 +165,7 @@ class _ProviderAuthTestCenterScreenState
             ],
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Not: Üyelik kaynağı teams/{teamId}/members. '
             'Tek teamId alanı kullanılmaz. Rozet ve acil yetki hizmete özgüdür.',
             style: TextStyle(color: AppTheme.textCream, fontSize: 12),
@@ -193,7 +193,7 @@ class _ProviderAuthTestCenterScreenState
         Expanded(
           child: Text(
             v,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontSize: 13,
               fontWeight: FontWeight.w600,

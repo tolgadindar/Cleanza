@@ -114,7 +114,14 @@ function isProfileComplete(data) {
         return true;
     const firstName = String(data.firstName ?? '').trim();
     const lastName = String(data.lastName ?? '').trim();
-    return firstName.length >= 2 && lastName.length >= 2;
+    if (firstName.length >= 2 && lastName.length >= 2)
+        return true;
+    // Guest/quick-start customers (phone-verified sign-in, no name yet) may
+    // still create a job — resolvePublicName() falls back to 'Müşteri' for
+    // display, and actual publishing still separately requires phone
+    // verification via assertCustomerCanPublishJob below.
+    const phone = String(data.phoneNumber ?? data.phoneNumberE164 ?? '').trim();
+    return phone.length >= 8;
 }
 function resolvePublicName(data) {
     const publicDisplay = String(data.publicDisplayName ?? '').trim();
@@ -232,16 +239,38 @@ async function handleCreateCustomerJobRequest(request) {
         email: request.auth.token.email ?? null,
     });
     const userSnap = await (0, admin_sdk_1.adminFirestore)().collection('users').doc(uid).get();
+    let user;
     if (!userSnap.exists) {
-        console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', 'missing_user_doc');
-        (0, job_create_errors_1.throwJobCreateError)('failed-precondition', {
-            reasonCode: 'missing_customer_profile',
-            message: 'Bu işlem için müşteri hesabı gerekir.',
-            debug: { usersDoc: 'missing' },
-            ...ctx,
-        });
+        // Guest/quick-start entry: a phone-verified Firebase Auth user with no
+        // Firestore profile yet (skipped full registration — see job_create_v2
+        // "kayıtsız iş oluşturma" flow). Auto-provision a minimal customer
+        // profile instead of blocking; real publishing rights still separately
+        // require phone verification via assertCustomerCanPublishJob below.
+        const guestPhone = String(request.auth.token.phone_number ?? '').trim();
+        if (!guestPhone) {
+            console.log('CUSTOMER_CREATE_DEBUG_FAILURE_REASON', 'missing_user_doc');
+            (0, job_create_errors_1.throwJobCreateError)('failed-precondition', {
+                reasonCode: 'missing_customer_profile',
+                message: 'Bu işlem için müşteri hesabı gerekir.',
+                debug: { usersDoc: 'missing' },
+                ...ctx,
+            });
+        }
+        user = {
+            uid,
+            userType: 'customer',
+            isCustomer: true,
+            phoneNumber: guestPhone,
+            profileCompleted: false,
+            guestCreated: true,
+            createdAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+        };
+        await (0, admin_sdk_1.adminFirestore)().collection('users').doc(uid).set(user, { merge: true });
+        console.log('CUSTOMER_CREATE_DEBUG_GUEST_PROFILE_PROVISIONED', { uid });
     }
-    const user = userSnap.data();
+    else {
+        user = userSnap.data();
+    }
     const rateLimit = (0, approved_sandbox_test_policy_1.createJobRateLimitForUser)(user);
     await (0, abuse_rate_limit_1.assertUserRateLimit)({
         subjectId: uid,

@@ -164,7 +164,7 @@ class _CreatePasswordScreenState extends State<CreatePasswordScreen> {
                       TextFormField(
                         controller: _passwordController,
                         obscureText: _obscure,
-                        style: const TextStyle(color: AppTheme.textCream),
+                        style: TextStyle(color: AppTheme.textCream),
                         validator: ValidationUtils.validatePassword,
                         decoration: InputDecoration(
                           labelText: 'Şifre',
@@ -191,7 +191,7 @@ class _CreatePasswordScreenState extends State<CreatePasswordScreen> {
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
+                            borderSide: BorderSide(
                               color: AppTheme.accentMustard,
                             ),
                           ),
@@ -201,7 +201,7 @@ class _CreatePasswordScreenState extends State<CreatePasswordScreen> {
                       TextFormField(
                         controller: _confirmController,
                         obscureText: _obscure,
-                        style: const TextStyle(color: AppTheme.textCream),
+                        style: TextStyle(color: AppTheme.textCream),
                         validator: (v) => ValidationUtils.validateConfirmPassword(
                           v,
                           _passwordController.text,
@@ -221,7 +221,7 @@ class _CreatePasswordScreenState extends State<CreatePasswordScreen> {
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
+                            borderSide: BorderSide(
                               color: AppTheme.accentMustard,
                             ),
                           ),

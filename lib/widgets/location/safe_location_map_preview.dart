@@ -101,13 +101,13 @@ class SafeLocationMapPlaceholder extends StatelessWidget {
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: onRetry,
-                  child: const Text('Tekrar Dene', style: TextStyle(color: AppTheme.accentMustard)),
+                  child: Text('Tekrar Dene', style: TextStyle(color: AppTheme.accentMustard)),
                 ),
               ],
               if (onOpenSettings != null)
                 TextButton(
                   onPressed: onOpenSettings,
-                  child: const Text('Ayarları Aç', style: TextStyle(color: AppTheme.accentMustard)),
+                  child: Text('Ayarları Aç', style: TextStyle(color: AppTheme.accentMustard)),
                 ),
             ],
           ),
@@ -166,11 +166,11 @@ class _StaticLocationPreview extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.location_on, color: AppTheme.accentMustard, size: 42),
+                Icon(Icons.location_on, color: AppTheme.accentMustard, size: 42),
                 const SizedBox(height: 8),
                 Text(
                   locationLabel ?? 'Konumunuz seçildi',
-                  style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 4),
@@ -190,13 +190,13 @@ class _StaticLocationPreview extends StatelessWidget {
                 if (onRetry != null)
                   TextButton(
                     onPressed: onRetry,
-                    child: const Text('Yenile', style: TextStyle(color: AppTheme.accentMustard)),
+                    child: Text('Yenile', style: TextStyle(color: AppTheme.accentMustard)),
                   ),
                 const Spacer(),
                 TextButton.icon(
                   onPressed: _openExternalMap,
-                  icon: const Icon(Icons.map_outlined, color: AppTheme.accentMustard, size: 18),
-                  label: const Text('Haritada Aç', style: TextStyle(color: AppTheme.accentMustard)),
+                  icon: Icon(Icons.map_outlined, color: AppTheme.accentMustard, size: 18),
+                  label: Text('Haritada Aç', style: TextStyle(color: AppTheme.accentMustard)),
                 ),
               ],
             ),

@@ -49,12 +49,12 @@ class WorkspaceAccountScreen extends ConsumerWidget {
               backgroundColor: AppTheme.accentMustard.withValues(alpha: 0.3),
               child: Text(
                 name.isNotEmpty ? name[0].toUpperCase() : '?',
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
               ),
             ),
             title: Text(
               name.isEmpty ? 'Kullanıcı' : name,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontWeight: FontWeight.w700,
               ),
@@ -169,7 +169,7 @@ class WorkspaceAccountScreen extends ConsumerWidget {
                       ListTile(
                         title: Text(
                           persona.labelTr,
-                          style: const TextStyle(color: AppTheme.textCream),
+                          style: TextStyle(color: AppTheme.textCream),
                         ),
                         onTap: () => Navigator.pop(ctx, persona),
                       ),
@@ -226,11 +226,11 @@ class WorkspaceAccountScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text(
+        title: Text(
           'Bu hesabı kalıcı olarak canlıya geçir',
           style: TextStyle(color: AppTheme.textCream),
         ),
-        content: const Text(
+        content: Text(
           'Bu işlem geri alınamaz: bu hesap müşteri tarafında artık her '
           'zaman canlı (live) ortamda davranacak. Süper Test özelliklerini '
           '(Test Rolünü Değiştir, Test Araçları vb.) bu hesapla bir daha '
@@ -279,8 +279,8 @@ class WorkspaceAccountScreen extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: Icon(icon, color: AppTheme.accentMustard),
-        title: Text(title, style: const TextStyle(color: AppTheme.textCream)),
-        trailing: const Icon(Icons.chevron_right, color: AppTheme.textCream),
+        title: Text(title, style: TextStyle(color: AppTheme.textCream)),
+        trailing: Icon(Icons.chevron_right, color: AppTheme.textCream),
         onTap: onTap,
       ),
     );

@@ -26,7 +26,7 @@ class CustomerOfferTotalDisplay extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Toplam ödenecek tutar',
                   style: TextStyle(
@@ -38,7 +38,7 @@ class CustomerOfferTotalDisplay extends StatelessWidget {
               ),
               Text(
                 '₺${customerTotal.toStringAsFixed(2)}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.accentMustard,
                   fontWeight: FontWeight.w800,
                   fontSize: 20,

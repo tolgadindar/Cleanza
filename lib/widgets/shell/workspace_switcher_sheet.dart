@@ -30,7 +30,7 @@ Future<void> showWorkspaceSwitcherSheet(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
               child: Text(
                 'Çalışma Alanını Değiştir',
@@ -62,13 +62,13 @@ Future<void> showWorkspaceSwitcherSheet(
                 ),
                 title: Text(
                   ws.loginEntryLabelTr,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 trailing: current == ws
-                    ? const Icon(Icons.check, color: AppTheme.accentMustard)
+                    ? Icon(Icons.check, color: AppTheme.accentMustard)
                     : null,
                 onTap: () async {
                   Navigator.pop(ctx);

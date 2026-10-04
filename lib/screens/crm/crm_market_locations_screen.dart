@@ -83,7 +83,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Pazar konumları yüklenemedi.';
+        _error = 'Pazar konumları yüklenemedi: $e';
         _loading = false;
       });
     }
@@ -106,10 +106,10 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
         _districts = detail.districts;
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Şehir detayı yüklenemedi.';
+        _error = 'Şehir detayı yüklenemedi: $e';
         _loading = false;
       });
     }
@@ -199,7 +199,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text(
+        title: Text(
           'Tüm ilçelerde müşteri/kurumsal erişimi aç',
           style: TextStyle(color: AppTheme.textCream),
         ),
@@ -208,7 +208,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
           'kurumsal erişim açılacak. Bu işlem geri alınamaz bir onay '
           'gerektirmez, her ilçe ayrı ayrı yine kapatılabilir. Devam '
           'edilsin mi?',
-          style: const TextStyle(color: AppTheme.secondaryGrey),
+          style: TextStyle(color: AppTheme.secondaryGrey),
         ),
         actions: [
           TextButton(
@@ -277,7 +277,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text(
+        title: Text(
           'Tüm kategorileri kendi ekibimle kapsa',
           style: TextStyle(color: AppTheme.textCream),
         ),
@@ -287,7 +287,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
           'müşteriler iş talebi oluşturabilecek. Bu talepler otomatik hiçbir '
           'ustaya gitmez; siz veya CRM ekibi bu işleri kendi ekibinize '
           '(Cleanza İç Ekip) manuel yönlendirmelisiniz. Devam edilsin mi?',
-          style: const TextStyle(color: AppTheme.secondaryGrey),
+          style: TextStyle(color: AppTheme.secondaryGrey),
         ),
         actions: [
           TextButton(
@@ -391,7 +391,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
                   padding: const EdgeInsets.all(16),
                   child: Text(
                     '${district.district} — Kategori manuel kontrolü',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
@@ -403,7 +403,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
                   child: Text(
                     'Otomatik: usta varsa açık görünür. Açık/Kapalı seçilirse '
                     'usta durumundan bağımsız olarak sabitlenir.',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.secondaryGrey,
                       fontSize: 12,
                     ),
@@ -425,7 +425,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
                             Expanded(
                               child: Text(
                                 category.serviceName,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppTheme.textCream,
                                 ),
                               ),
@@ -433,7 +433,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
                             DropdownButton<bool?>(
                               value: override,
                               dropdownColor: AppTheme.surfaceOlive,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppTheme.textCream,
                               ),
                               items: const [
@@ -486,12 +486,12 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: AppTheme.surfaceOlive,
-          title: Text(title, style: const TextStyle(color: AppTheme.textCream)),
+          title: Text(title, style: TextStyle(color: AppTheme.textCream)),
           content: TextField(
             controller: ctrl,
             maxLines: 2,
             autofocus: true,
-            style: const TextStyle(color: AppTheme.textCream),
+            style: TextStyle(color: AppTheme.textCream),
             decoration: InputDecoration(
               labelText: 'Gerekçe / not',
               errorText: errorText,
@@ -533,7 +533,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
       );
     }
     if (_loading && _cities.isEmpty) {
-      return const Center(
+      return Center(
         child: CircularProgressIndicator(color: AppTheme.accentMustard),
       );
     }
@@ -570,7 +570,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
           padding: const EdgeInsets.all(12),
           child: Text(
             'Türkiye il yönetimi: $_provinceCount il • İzmir pilotu: ${_pilot?.cleanJobsCompleted ?? 0} / ${_pilot?.targetCleanJobs ?? 20} temiz iş',
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w600,
             ),
@@ -603,16 +603,16 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
                 ),
                 title: Text(
                   city.city,
-                  style: const TextStyle(color: AppTheme.textCream),
+                  style: TextStyle(color: AppTheme.textCream),
                 ),
                 subtitle: Text(
                   'Durum: ${MarketLocationLabels.marketStateFor(city.marketState)} • Müşteri ilçe: ${city.enabledConsumerDistrictCount} • Kurumsal ilçe: ${city.enabledCorporateDistrictCount}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.secondaryGrey,
                     fontSize: 12,
                   ),
                 ),
-                trailing: const Icon(
+                trailing: Icon(
                   Icons.chevron_right,
                   color: AppTheme.secondaryGrey,
                 ),
@@ -636,12 +636,12 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
             children: [
               IconButton(
                 onPressed: () => setState(() => _selectedCity = null),
-                icon: const Icon(Icons.arrow_back, color: AppTheme.textCream),
+                icon: Icon(Icons.arrow_back, color: AppTheme.textCream),
               ),
               Expanded(
                 child: Text(
                   '${city.city} — İlçe kontrolleri',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
@@ -664,7 +664,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
           ),
         ),
         if (_loading)
-          const Expanded(
+          Expanded(
             child: Center(
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
             ),
@@ -695,7 +695,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
                     children: [
                       Text(
                         district.district,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.textCream,
                           fontWeight: FontWeight.w600,
                         ),
@@ -703,7 +703,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
                       const SizedBox(height: 4),
                       Text(
                         'Müşteri: ${district.consumerOnboarding ? 'açık' : 'kapalı'} • Kurumsal: ${district.corporateOnboarding ? 'açık' : 'kapalı'} • Usta başvurusu: ${district.providerOnboarding ? 'açık' : 'kapalı'}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.secondaryGrey,
                           fontSize: 12,
                         ),
@@ -712,7 +712,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
                         const SizedBox(height: 4),
                         Text(
                           'Son değişiklik: ${district.lastChangeReason}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.secondaryGrey,
                             fontSize: 11,
                           ),

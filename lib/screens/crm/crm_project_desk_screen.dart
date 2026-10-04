@@ -150,7 +150,7 @@ class _CrmProjectDeskScreenState extends State<CrmProjectDeskScreen> {
           ),
         Expanded(
           child: _loading
-              ? const Center(
+              ? Center(
                   child: CircularProgressIndicator(
                     color: AppTheme.accentMustard,
                   ),
@@ -202,7 +202,7 @@ class _CrmProjectDeskScreenState extends State<CrmProjectDeskScreen> {
                 Expanded(
                   child: Text(
                     '${item['title'] ?? item['id'] ?? 'Proje'}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.w700,
                       fontSize: 16,
@@ -216,7 +216,7 @@ class _CrmProjectDeskScreenState extends State<CrmProjectDeskScreen> {
             const SizedBox(height: 6),
             Text(
               '$customer • ${item['city'] ?? '—'} / ${item['district'] ?? '—'}',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.secondaryGrey,
                 fontSize: 12,
               ),
@@ -240,11 +240,11 @@ class _CrmProjectDeskScreenState extends State<CrmProjectDeskScreen> {
             const SizedBox(height: 8),
             Text(
               'Bütçe: $budget • Ustalar: $trades',
-              style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+              style: TextStyle(color: AppTheme.textCream, fontSize: 12),
             ),
             Text(
               'Danışman: $advisor • Güncelleme: $updatedAt',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.secondaryGrey,
                 fontSize: 11,
               ),
@@ -271,21 +271,21 @@ class _CrmProjectDeskScreenState extends State<CrmProjectDeskScreen> {
             ),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
-              title: const Text(
+              title: Text(
                 'Teknik bilgiler',
                 style: TextStyle(fontSize: 12, color: AppTheme.secondaryGrey),
               ),
               children: [
                 Text(
                   'Risk kodları: ${riskCodes.isEmpty ? '—' : riskCodes.join(', ')}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.secondaryGrey,
                     fontSize: 11,
                   ),
                 ),
                 Text(
                   'İş kimliği: ${item['id'] ?? '—'}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.secondaryGrey,
                     fontSize: 11,
                   ),

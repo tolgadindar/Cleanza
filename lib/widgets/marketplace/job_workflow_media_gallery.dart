@@ -40,7 +40,7 @@ class JobWorkflowMediaGallery extends StatelessWidget {
   Widget _sectionTitle(String title) {
     return Text(
       title,
-      style: const TextStyle(
+      style: TextStyle(
         color: AppTheme.textCream,
         fontWeight: FontWeight.w700,
         fontSize: 14,
@@ -77,8 +77,8 @@ class JobWorkflowMediaGallery extends StatelessWidget {
                 : null,
           ),
           child: isVideo
-              ? const Icon(Icons.videocam, color: AppTheme.textCream)
-              : (isMock ? const Icon(Icons.science_outlined, color: AppTheme.textCream) : null),
+              ? Icon(Icons.videocam, color: AppTheme.textCream)
+              : (isMock ? Icon(Icons.science_outlined, color: AppTheme.textCream) : null),
         ),
         if (entry.fileName != null && entry.fileName!.isNotEmpty)
           Padding(

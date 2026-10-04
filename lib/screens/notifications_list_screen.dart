@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
 
+import '../core/errors/safe_user_error.dart';
 import '../core/theme/app_theme.dart';
 import '../features/notifications/notification_providers.dart';
 import '../models/app_notification.dart';
@@ -20,7 +21,7 @@ class NotificationsListScreen extends ConsumerWidget {
       return Scaffold(
         backgroundColor: AppTheme.backgroundOlive,
         appBar: _appBar(context),
-        body: const Center(
+        body: Center(
           child: Text(
             'Bildirimleri görmek için giriş yapmalısınız.',
             style: TextStyle(color: AppTheme.textCream),
@@ -38,7 +39,7 @@ class NotificationsListScreen extends ConsumerWidget {
         onMarkAllRead: () => _markAllAsRead(context, ref, uid),
       ),
       body: notificationsAsync.when(
-        loading: () => const Center(
+        loading: () => Center(
           child: CircularProgressIndicator(color: AppTheme.accentMustard),
         ),
         error: (error, stackTrace) {
@@ -48,7 +49,7 @@ class NotificationsListScreen extends ConsumerWidget {
           return Center(
             child: Padding(
               padding: EdgeInsets.all(24.w),
-              child: const Text(
+              child: Text(
                 'Bildirimler yüklenemedi. Lütfen tekrar deneyin.',
                 style: TextStyle(color: AppTheme.textCream),
                 textAlign: TextAlign.center,
@@ -94,17 +95,17 @@ class NotificationsListScreen extends ConsumerWidget {
     VoidCallback? onMarkAllRead,
   }) {
     return AppBar(
-      title: const Text(
+      title: Text(
         'Bildirimler',
         style: TextStyle(color: AppTheme.textCream),
       ),
       backgroundColor: AppTheme.backgroundOlive,
       elevation: 0,
-      iconTheme: const IconThemeData(color: AppTheme.textCream),
+      iconTheme: IconThemeData(color: AppTheme.textCream),
       actions: [
         TextButton(
           onPressed: onMarkAllRead,
-          child: const Text(
+          child: Text(
             'Tümünü okundu işaretle',
             style: TextStyle(color: AppTheme.accentMustard, fontSize: 12),
           ),
@@ -126,11 +127,11 @@ class NotificationsListScreen extends ConsumerWidget {
         'Tüm bildirimler okundu olarak işaretlendi.',
         type: FeedbackType.success,
       );
-    } catch (_) {
+    } catch (e) {
       if (!context.mounted) return;
       showThemedSnackBar(
         context,
-        'Bildirimler güncellenemedi. Lütfen tekrar deneyin.',
+        SafeUserError.messageFor(e, fallback: SafeUserError.generalActionFailure),
         type: FeedbackType.error,
       );
     }

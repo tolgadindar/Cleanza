@@ -19,6 +19,20 @@ class CrmQueryDiagnostics {
     final label = queryName ?? 'Sorgu';
     if (error is FirebaseFunctionsException) {
       switch (error.code) {
+        case 'unauthenticated':
+          // Admin callables run with enforceAppCheck: true — this code
+          // means the App Check attestation token was missing/invalid at
+          // request time (e.g. a slow network delaying the Play
+          // Integrity/DeviceCheck round trip right after app start), not a
+          // signed-out session or a broken backend. It self-resolves once
+          // the token refreshes, so retry is the correct next step.
+          return CrmQueryDiagnostics(
+            category: 'app_check_rejected',
+            title: label,
+            message:
+                'Güvenlik doğrulaması tamamlanamadı. Ağ bağlantınızı kontrol edip tekrar deneyin.',
+            canRetry: true,
+          );
         case 'permission-denied':
           return CrmQueryDiagnostics(
             category: 'permission_denied',

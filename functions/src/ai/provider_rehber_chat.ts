@@ -10,6 +10,11 @@ import { adminFirestore } from '../test_accounts/admin_sdk';
 import { assertUserRateLimit } from '../security/abuse_rate_limit';
 import { observeAppCheckToken } from '../security/app_check_policy';
 import { moderatePlatformText } from './ai_core';
+import {
+  correlationId,
+  writeModerationEvent,
+  writeUrgentWorkflow,
+} from '../messaging/platform_message_system';
 import { LegalCompanyConfig } from '../config/legal_company_config';
 import {
   ANTHROPIC_API_KEY,
@@ -22,6 +27,9 @@ import {
 const db = () => adminFirestore();
 
 const CONVERSATION_COLLECTION = 'providerRehberConversations';
+
+const OFFICIAL_ANDROID_APP_URL =
+  'https://play.google.com/store/apps/details?id=com.birtakimyazilim.cleanza&hl=tr';
 
 const FALLBACK_REPLY_TR =
   'Şu anda sana bağlanamıyorum, kusura bakma. Bu arada 0850 303 12 35\'ten bizi arayabilir ya da WhatsApp\'tan yazabilirsin — oradaki ekip hemen yardımcı olur.';
@@ -37,7 +45,7 @@ Konuşma tarzın:
 
 CLEANZA HİZMET KATALOĞU (aynı kategoriler müşteri tarafında da geçerli — hangi işin nasıl yürüdüğünü ustaya anlat):
 
-1) TEKLİF BAZLI DOĞRUDAN İŞLER (müşteri talep açar, sen teklif verirsin, müşteri onaylarsa iş sana atanır): Elektrik, Su Tesisatı, Küçük Tamir, Boya Badana, Fayans/Seramik, Peyzaj, Kırım/Söküm, Moloz/Nakliye Destek, Alçı/Sıva, Su Yalıtımı, Marangoz/Dolap, Şap/Zemin Hazırlığı. Elektrik'te panel yenileme/topraklama/tesisat yenileme, Su Tesisatı'nda komple/banyo tesisatı yenileme gibi büyük işler mesleki yeterlilik belgesi ister; Boya Badana'da dış cephe/yükseklik işi yüksekte çalışma eğitimi beyanı ister.
+1) TEKLİF BAZLI DOĞRUDAN İŞLER (müşteri talep açar, sen teklif verirsin, müşteri onaylarsa iş sana atanır): Elektrik, Su Tesisatı, Küçük Tamir, Boya Badana, Fayans/Seramik, Peyzaj, Kırım/Söküm, Moloz/Nakliye Destek, Alçı/Sıva, Su Yalıtımı, Marangoz/Dolap, Şap/Zemin Hazırlığı, Çilingir, Su Arıtma, Demir Doğrama. Elektrik'te panel yenileme/topraklama/tesisat yenileme, Su Tesisatı'nda komple/banyo tesisatı yenileme gibi büyük işler mesleki yeterlilik belgesi ister; Boya Badana'da dış cephe/yükseklik işi yüksekte çalışma eğitimi beyanı ister; Demir Doğrama'da büyük işlerde önce keşif istenebilir.
 2) ÖNCE KEŞİF (Tadilat, Banyo Tadilatı, Mutfak Tadilatı, Çatı/Teras/İzolasyon): bu kategorilerde önce keşif operatörü/uzman saha keşfi yapar, iş kalemleri ve toplam teklif keşif sonrası çıkar.
 3) SABİT FİYATLI İŞLER (fiyat sistem tarafından otomatik belirlenir, teklif vermezsin, iş doğrudan sana atanır): Halı/Koltuk/Yatak/Perde Yıkama (iş bitince öncesi/sonrası kanıt fotoğrafı zorunlu), Klima (Kombi/Doğalgaz alt uzmanlığı doğalgaz teknik servis yeterlilik belgesi ister), Montaj (Kapı/Pencere dahil), İlaçlama/Haşere (yalnızca lisanslı/biyosidal belgeli uygulayıcılar).
 4) ÖNCE ARIZA TESPİTİ (Beyaz Eşya): önce tespit ücreti alırsın, arızayı belirledikten sonra onarım teklifi sunarsın.
@@ -51,8 +59,13 @@ KOMİSYON VE ÖDEME KURALLARI (kesin, sabit — asla değişmez, sen de değişt
 - İş tamamlandığında müşterinin OTP kodunu onaylaması, teslimi kabul ettiğini kayıt altına alır ve hakediş sürecini başlatır — ama bu onay, müşterinin kanuni tüketici haklarını (garanti, ayıplı hizmet vb.) ortadan kaldırmaz.
 
 SÜREÇ BİLGİSİ:
+- Bir usta adayı reklamdan geldiğini, Cleanza'ya katılmak veya usta başvurusu yapmak istediğini söylerse onu yalnızca resmî Android uygulamasına yönlendir: ${OFFICIAL_ANDROID_APP_URL}
+- Adaya sırayla uygulamayı indirmesini, "Usta" hesabı oluşturmasını, telefonunu doğrulamasını, uzmanlık alanlarını seçmesini ve istenen belgeleri yüklemesini anlat.
+- Başvurunun otomatik kabul edilmediğini; uzmanlık, deneyim, kimlik, iletişim, hizmet bölgesi ve gerekli belgelerin Cleanza ekibi tarafından değerlendirileceğini açıkça belirt. Kabul veya iş garantisi verme.
+- Uygulama indirme bağlantısı sorulduğunda başka bir alan adı, APK dosyası veya mağaza bağlantısı uydurma; yalnızca yukarıdaki resmî Play Store bağlantısını kullan.
 - Teklif verme ve düzenleme her zaman sunucu tarafından doğrulanır (fiyatı elle "customerTotal" gibi alanlara yazamazsın, yalnızca teklif tutarını girersin).
 - Regüle kategorilerde (elektrik/su tesisatı büyük işler, ilaçlama, doğalgaz, yükseklik işleri, periyodik bakımın resmî kontrol paketleri) gerekli belgen onaylanmadan o iş türüne teklif veremezsin — CRM'in "Usta Belge Onayı" sürecinden geçmen gerekir.
+- Bir müşteri sana ödeme yapamıyorsa veya "ödeme hatası" bildiriyorsa, en olası neden profilindeki "Vergi ve Ödeme Bilgileri" (iyzico) ekranını henüz tamamlamamış/onaylatmamış olmandır — müşteri kartıyla ilgili bir sorun değildir. Ustayı bu ekranı tamamlamaya yönlendir; onaylanmadan hiçbir işinde ödeme alamaz.
 - Anlaşmazlık/şikayet olursa CRM ekibi devreye girer; kanıt (fotoğraf/video) yükleyebilirsin, süreç şeffaf işler.
 - Cleanza Akademi'deki eğitim modülleri her zaman erişilebilir; bazı kategoriler için tamamlanması gerekebilir.
 - Müşterinin tam adresi, ödeme/onay aşamasına kadar sana gösterilmez — bu bir hata değil, gizlilik kuralıdır.
@@ -86,14 +99,6 @@ export async function sendProviderRehberMessageHandler(request: CallableRequest)
     windowSeconds: 600,
   });
 
-  const moderation = moderatePlatformText(message);
-  if (moderation.action === 'block_message' || moderation.action === 'create_security_event') {
-    throw new HttpsError(
-      'invalid-argument',
-      'Bu mesajı işleyemiyorum. Lütfen platform kurallarına uygun şekilde yazın.',
-    );
-  }
-
   const isTestData = Boolean(data.testRunId);
   const conversationId = data.conversationId?.trim() || db().collection(CONVERSATION_COLLECTION).doc().id;
   const ref = db().collection(CONVERSATION_COLLECTION).doc(conversationId);
@@ -103,10 +108,45 @@ export async function sendProviderRehberMessageHandler(request: CallableRequest)
     throw new HttpsError('permission-denied', 'Bu sohbete erişiminiz yok.');
   }
 
+  // moderatePlatformText's 'block_message' bypass-pattern (WhatsApp/IBAN/vb.) targets
+  // peer-to-peer disintermediation (see sendPlatformMessage) — it doesn't apply here,
+  // there's no human counterparty for a provider to arrange an off-platform deal with.
+  // A genuine threat still gets escalated to a real CRM case; PII is still redacted
+  // before it reaches Claude or Firestore instead of being sent/stored verbatim.
+  const environment = isTestData ? 'sandbox' : 'live';
+  const correlation = correlationId();
+  const moderation = moderatePlatformText(message);
+  const moderationEventId = await writeModerationEvent({
+    actorId: uid,
+    sourceType: 'provider_rehber_chat',
+    sourceId: conversationId,
+    mod: moderation,
+    environment,
+    testRunId: data.testRunId,
+    correlation,
+  });
+  if (moderation.requiresUrgentCase) {
+    await writeUrgentWorkflow({
+      moderationEventId,
+      actorId: uid,
+      environment,
+      testRunId: data.testRunId,
+      correlation,
+    });
+    throw new HttpsError(
+      'invalid-argument',
+      'Mesajınız güvenlik incelemesine alındı. Acil bir durumsa lütfen hemen 0850 303 12 35 numarasını arayın.',
+    );
+  }
+  const safeMessage =
+    moderation.action === 'redact_sensitive_part' || moderation.action === 'hold_for_review'
+      ? moderation.redactedText
+      : message;
+
   const priorMessages: StoredMessage[] = Array.isArray(existing?.messages)
     ? (existing!.messages as StoredMessage[]).slice(-MAX_HISTORY_MESSAGES)
     : [];
-  const userMessage: StoredMessage = { role: 'user', text: message };
+  const userMessage: StoredMessage = { role: 'user', text: safeMessage };
   const historyForClaude = [...priorMessages, userMessage];
 
   let reply: string;

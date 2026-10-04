@@ -10,18 +10,37 @@ class CleanzaDesignTokens {
   CleanzaDesignTokens._();
 
   // --- Brand palette (legacy Cleanza identity) ---
-  static const Color brandAccent = CleanzaColors.accentOrange;
-  static const Color background = CleanzaColors.background;
-  static const Color surface = CleanzaColors.surface;
-  static const Color textPrimary = CleanzaColors.textPrimary;
-  static const Color textSecondary = CleanzaColors.textSecondary;
-  static const Color textMuted = Color(0x99FFFFFF);
-  static const Color success = CleanzaColors.success;
-  static const Color warning = CleanzaColors.warning;
-  static const Color error = CleanzaColors.error;
-  static const Color info = CleanzaColors.info;
-  static const Color border = CleanzaColors.border;
-  static const Color divider = CleanzaColors.divider;
+  // Getters, not const — mirrors AppTheme's aliases so these also switch
+  // with AppThemeMode.brightness (day/night). See app_theme.dart.
+  static Color get brandAccent => AppThemeMode.isLight
+      ? CleanzaLightColors.accentOrange
+      : CleanzaColors.accentOrange;
+  static Color get background => AppThemeMode.isLight
+      ? CleanzaLightColors.background
+      : CleanzaColors.background;
+  static Color get surface =>
+      AppThemeMode.isLight ? CleanzaLightColors.surface : CleanzaColors.surface;
+  static Color get textPrimary => AppThemeMode.isLight
+      ? CleanzaLightColors.textPrimary
+      : CleanzaColors.textPrimary;
+  static Color get textSecondary => AppThemeMode.isLight
+      ? CleanzaLightColors.textSecondary
+      : CleanzaColors.textSecondary;
+  static Color get textMuted => AppThemeMode.isLight
+      ? const Color(0x9922301F)
+      : const Color(0x99FFFFFF);
+  static Color get success =>
+      AppThemeMode.isLight ? CleanzaLightColors.success : CleanzaColors.success;
+  static Color get warning =>
+      AppThemeMode.isLight ? CleanzaLightColors.warning : CleanzaColors.warning;
+  static Color get error =>
+      AppThemeMode.isLight ? CleanzaLightColors.error : CleanzaColors.error;
+  static Color get info =>
+      AppThemeMode.isLight ? CleanzaLightColors.info : CleanzaColors.info;
+  static Color get border =>
+      AppThemeMode.isLight ? CleanzaLightColors.border : CleanzaColors.border;
+  static Color get divider =>
+      AppThemeMode.isLight ? CleanzaLightColors.divider : CleanzaColors.divider;
 
   // --- Spacing scale ---
   static const double space4 = 4;

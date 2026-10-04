@@ -8,6 +8,7 @@ import '../../services/staff_management_service.dart';
 import '../../core/crm/crm_permission_guard.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/staff_model.dart';
+import 'crm_payments_screen.dart';
 import 'crm_access_gate.dart';
 import 'crm_accounting_screen.dart';
 import 'crm_agent_dashboard_screen.dart';
@@ -210,7 +211,8 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
             (section) =>
                 CrmPermissionGuard.sectionAllowed(widget.staff, section.name),
           )
-          .toList();
+          .toList()
+        ..sort(CrmSectionX.compareTitles);
 
   void _go(CrmSection section, {CrmJobsTabPreset? jobsTab}) {
     if (!CrmPermissionGuard.sectionAllowed(widget.staff, section.name)) return;
@@ -281,7 +283,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
             Builder(
               builder: (context) => IconButton(
                 onPressed: () => Scaffold.of(context).openDrawer(),
-                icon: const Icon(Icons.menu, color: AppTheme.textCream),
+                icon: Icon(Icons.menu, color: AppTheme.textCream),
               ),
             ),
           CleanzaHomeLogo(onTap: () => _go(CrmSection.dashboard)),
@@ -294,7 +296,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
                   _section.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w800,
                     fontSize: 18,
@@ -304,10 +306,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
                   email,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppTheme.secondaryGrey,
-                    fontSize: 11,
-                  ),
+                  style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
                 ),
               ],
             ),
@@ -329,7 +328,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
                 ),
               );
             },
-            icon: const Icon(Icons.search, color: AppTheme.textCream),
+            icon: Icon(Icons.search, color: AppTheme.textCream),
           ),
           crmRoleBadge(widget.staff.role),
           const GlobalAccountMenu(workspace: WorkspaceKind.admin),
@@ -349,13 +348,13 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       selectedIndex: selectedIndex,
       onDestinationSelected: (index) => _go(sections[index]),
       labelType: NavigationRailLabelType.all,
-      selectedIconTheme: const IconThemeData(color: AppTheme.accentMustard),
-      selectedLabelTextStyle: const TextStyle(
+      selectedIconTheme: IconThemeData(color: AppTheme.accentMustard),
+      selectedLabelTextStyle: TextStyle(
         color: AppTheme.accentMustard,
         fontSize: 10,
       ),
-      unselectedIconTheme: const IconThemeData(color: AppTheme.secondaryGrey),
-      unselectedLabelTextStyle: const TextStyle(
+      unselectedIconTheme: IconThemeData(color: AppTheme.secondaryGrey),
+      unselectedLabelTextStyle: TextStyle(
         color: AppTheme.secondaryGrey,
         fontSize: 10,
       ),
@@ -374,7 +373,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     child: SafeArea(
       child: ListView(
         children: [
-          const ListTile(
+          ListTile(
             title: Text(
               'Cleanza Admin',
               style: TextStyle(
@@ -394,7 +393,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
               ),
               title: Text(
                 section.title,
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
               ),
               onTap: () {
                 Navigator.pop(context);
@@ -439,11 +438,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     CrmSection.aiCopilot => CrmRehberChatScreen(staff: widget.staff),
     CrmSection.pilotReadiness => CrmPilotReadinessScreen(staff: widget.staff),
     CrmSection.supervisor => CrmSupervisorScreen(staff: widget.staff),
-    CrmSection.payments => const CrmPlaceholderSection(
-      title: 'Ödemeler',
-      subtitle:
-          'RED / ödeme eksik • YELLOW / emanette • GREEN / hakediş onaylı',
-    ),
+    CrmSection.payments => CrmPaymentsScreen(staff: widget.staff),
     CrmSection.accounting => CrmAccountingScreen(staff: widget.staff),
     CrmSection.expenseVouchers => CrmExpenseVoucherReviewsScreen(
       staff: widget.staff,

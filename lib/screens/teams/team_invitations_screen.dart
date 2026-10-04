@@ -29,7 +29,7 @@ class TeamInvitationsScreen extends ConsumerWidget {
         }
         final invites = snap.data ?? const [];
         if (invites.isEmpty) {
-          return const Center(
+          return Center(
             child: Text(
               'Bekleyen ekip daveti yok.',
               style: TextStyle(color: AppTheme.textCream),
@@ -53,7 +53,7 @@ class TeamInvitationsScreen extends ConsumerWidget {
                 children: [
                   Text(
                     inv.teamName ?? 'Ekip',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.w700,
                       fontSize: 16,

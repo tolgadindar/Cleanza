@@ -1,3 +1,5 @@
+import 'package:firebase_auth/firebase_auth.dart';
+
 /// Safe user-facing error boundary (Law 18).
 ///
 /// Maps machine reason codes to Turkish copy without exposing UID, email,
@@ -29,6 +31,29 @@ class SafeUserError {
 
   static const String operatorSelectFailure =
       'Operatör seçilemedi. Bilgileriniz korundu; lütfen tekrar deneyin.';
+
+  /// Backend callables that enforce App Check reject with the SAME
+  /// 'unauthenticated' code whether the caller's Firebase Auth session is
+  /// genuinely missing, or the caller is fully logged in but the App Check
+  /// attestation token wasn't ready yet (e.g. right after a cold app start —
+  /// confirmed root cause of a real production incident, 2026-09-27). Never
+  /// tell a signed-in customer "please log in again" for a security-check
+  /// hiccup; only the client's own FirebaseAuth.instance.currentUser can
+  /// tell the two apart.
+  static String unauthenticatedMessage() {
+    try {
+      return FirebaseAuth.instance.currentUser == null
+          ? 'Oturum açmanız gerekiyor.'
+          : 'Güvenlik doğrulaması tamamlanamadı. Lütfen tekrar deneyin.';
+    } on FirebaseException {
+      // Firebase.initializeApp() hiç çağrılmamışsa (ör. Firebase'i mock
+      // etmeyen saf bir unit test) FirebaseAuth.instance erişimi
+      // [core/no-app] fırlatır — gerçek uygulamada asla olmaz (main.dart
+      // her zaman önce initialize eder), ama bu yardımcı fonksiyon test
+      // ortamında da çağrılabilir olmalı; en güvenli varsayılana düş.
+      return 'Oturum açmanız gerekiyor.';
+    }
+  }
 
   static SafeUserError fromReasonCode(String? reasonCode) {
     switch (reasonCode) {

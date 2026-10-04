@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/crm/crm_staff_environment.dart';
+import '../../core/firestore/firestore_timestamp.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/staff_model.dart';
 import '../../services/admin_operations_service.dart';
@@ -194,7 +196,7 @@ class _CrmCustomersScreenState extends State<CrmCustomersScreen> {
             future: _results,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(
+                return Center(
                   child: CircularProgressIndicator(
                     color: AppTheme.accentMustard,
                   ),
@@ -230,85 +232,76 @@ class _CrmCustomersScreenState extends State<CrmCustomersScreen> {
                     _loadInitial();
                   }
                 },
-                child: ListView.builder(
+                child: ListView.separated(
                   itemCount: customers.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final row = customers[index];
-                    final warnings = (row['warnings'] as List? ?? const [])
-                        .map((e) => e.toString())
-                        .toList();
-                    return ExpansionTile(
-                      leading: Icon(
-                        warnings.isEmpty
-                            ? Icons.verified_user_outlined
-                            : Icons.warning_amber,
-                        color: warnings.isEmpty ? Colors.green : Colors.orange,
-                      ),
+                    final name = row['fullName']?.toString().isNotEmpty == true
+                        ? row['fullName'].toString()
+                        : 'İsimsiz müşteri';
+                    final phone = row['phoneNumber']?.toString();
+                    final email = row['email']?.toString();
+                    final city = row['city']?.toString();
+                    final district = row['district']?.toString();
+                    final location = [
+                      district,
+                      city,
+                    ].where((v) => v != null && v.isNotEmpty).join(' / ');
+                    final registeredAt = firestoreTimestampToDate(
+                      row['createdAt'],
+                    );
+                    return ListTile(
                       title: Text(
-                        row['fullName']?.toString().isNotEmpty == true
-                            ? row['fullName'].toString()
-                            : 'Kimlik bilgisi eksik',
+                        name,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      subtitle: Text(
-                        '${row['firstName'] ?? '—'} • ${row['lastName'] ?? '—'}',
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 4),
+                          if (phone != null && phone.isNotEmpty)
+                            Text('📞 $phone'),
+                          if (email != null && email.isNotEmpty)
+                            Text('✉️ $email'),
+                          if (location.isNotEmpty) Text('📍 $location'),
+                        ],
                       ),
-                      childrenPadding: const EdgeInsets.all(16),
-                      expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Telefon: ${row['phoneNumber'] ?? '—'}'),
-                        Text('E-posta: ${row['email'] ?? '—'}'),
-                        Text(
-                          'Kimlik doğrulama: ${row['identityVerificationStatus'] ?? '—'}',
-                        ),
-                        Text(
-                          'Profil: ${row['profileComplete'] == true ? "tam" : "eksik"}',
-                        ),
-                        Text('Hesap: ${row['accountStatus'] ?? '—'}'),
-                        if (warnings.isNotEmpty)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 8),
-                            child: Text(
-                              'Müşteri kimlik bilgileri eksik veya tutarsız. Düzeltme için gerekçeli güvenilir iş akışını kullanın.',
-                              style: TextStyle(color: AppTheme.accentMustard),
+                      isThreeLine: true,
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            _formatTrDateTime(registeredAt),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.secondaryGrey,
                             ),
                           ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Wrap(
-                            spacing: 8,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: widget.staff == null
-                                    ? null
-                                    : () {
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute(
-                                            builder: (_) =>
-                                                CrmCustomer360Screen(
-                                                  staff: widget.staff!,
-                                                  customerId:
-                                                      row['id']?.toString() ??
-                                                      '',
-                                                  initialName: row['fullName']
-                                                      ?.toString(),
-                                                ),
-                                          ),
-                                        );
-                                      },
-                                icon: const Icon(Icons.person_search_outlined),
-                                label: const Text('Müşteri 360'),
-                              ),
-                              if (widget.staff != null &&
-                                  CrmStaffEnvironment.isSandbox(widget.staff!))
-                                OutlinedButton.icon(
-                                  onPressed: () => _correctIdentity(row),
-                                  icon: const Icon(Icons.edit_note_outlined),
-                                  label: const Text('Kimlik düzelt'),
+                          if (widget.staff != null &&
+                              CrmStaffEnvironment.isSandbox(widget.staff!))
+                            IconButton(
+                              tooltip: 'Kimlik düzelt (sandbox)',
+                              iconSize: 18,
+                              onPressed: () => _correctIdentity(row),
+                              icon: const Icon(Icons.edit_note_outlined),
+                            ),
+                        ],
+                      ),
+                      onTap: widget.staff == null
+                          ? null
+                          : () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => CrmCustomer360Screen(
+                                    staff: widget.staff!,
+                                    customerId: row['id']?.toString() ?? '',
+                                    initialName: row['fullName']?.toString(),
+                                  ),
                                 ),
-                            ],
-                          ),
-                        ),
-                      ],
+                              );
+                            },
                     );
                   },
                 ),
@@ -319,4 +312,14 @@ class _CrmCustomersScreenState extends State<CrmCustomersScreen> {
       ],
     );
   }
+}
+
+// Türkiye 2016'dan beri yaz saati uygulamıyor, sabit UTC+3 — CRM'i açan
+// personelin cihaz saat dilimi ne olursa olsun kayıt saati her zaman gerçek
+// Türkiye saatiyle gösterilsin diye kaydı UTC'ye çevirip elle +3 saat
+// ekliyoruz (DateFormat'ın kendi yerel saat dilimine güvenmek yerine).
+String _formatTrDateTime(DateTime? dateTime) {
+  if (dateTime == null) return '—';
+  final trTime = dateTime.toUtc().add(const Duration(hours: 3));
+  return DateFormat('dd.MM.yyyy HH:mm').format(trTime);
 }

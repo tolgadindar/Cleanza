@@ -163,7 +163,7 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.info_outline,
                           size: 18,
                           color: AppTheme.textCream,
@@ -279,7 +279,7 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.lock_outline_rounded,
                     color: AppTheme.accentMustard,
                   ),

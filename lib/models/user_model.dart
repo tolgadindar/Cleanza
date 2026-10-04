@@ -41,6 +41,13 @@ class UserModel {
   final String? publicDisplayName;
   final bool? profileCompleted;
   final String? photoUrl;
+
+  /// 'individual' | 'corporate' — asked once, right after a brand-new
+  /// customer's first successful auth (see account_type_choice_sheet.dart);
+  /// null means the question hasn't been answered yet (guest-provisioned
+  /// account, or an existing account predating this field, 2026-09-28).
+  /// Never re-ask once set — see job_intake_wizard_screen.dart's submit path.
+  final String? customerType;
   final String
   userType; // Aktif oturum rolü; geriye dönük uyumluluk için korunur
   final List<String>? roles; // Örn: ['customer', 'provider']
@@ -192,6 +199,7 @@ class UserModel {
     this.publicDisplayName,
     this.profileCompleted,
     this.photoUrl,
+    this.customerType,
     required this.userType,
     this.roles,
     this.isCustomer,
@@ -333,11 +341,18 @@ class UserModel {
   bool get bypassesPhoneVerificationGate =>
       parseBool(isTestAccount) == true && isPhoneVerified;
 
-  bool get isProfileComplete => RealNameValidation.isProfileComplete(
-    firstName: firstName,
-    lastName: lastName,
-    profileCompleted: profileCompleted,
-  );
+  /// Guest quick-start customers (kayıtsız iş oluşturma, 2026-09-28) have a
+  /// verified phone but no name yet — mirrors the backend's identical
+  /// relaxation in create_customer_job_request.ts's isProfileComplete(), so
+  /// they are never blocked here asking for a name right after having just
+  /// cleared the phone verification step with zero friction.
+  bool get isProfileComplete =>
+      isPhoneVerified ||
+      RealNameValidation.isProfileComplete(
+        firstName: firstName,
+        lastName: lastName,
+        profileCompleted: profileCompleted,
+      );
 
   String get abbreviatedPublicName => PublicDisplayName.forUser(this);
 
@@ -797,6 +812,7 @@ class UserModel {
       publicDisplayName: map['publicDisplayName'] as String?,
       profileCompleted: parseBool(map['profileCompleted']),
       photoUrl: map['photoUrl'],
+      customerType: map['customerType'] as String?,
       userType: userType,
       roles: roles,
       isCustomer:
@@ -1119,6 +1135,7 @@ class UserModel {
     String? publicDisplayName,
     bool? profileCompleted,
     String? photoUrl,
+    String? customerType,
     String? userType,
     List<String>? roles,
     bool? isCustomer,
@@ -1246,6 +1263,7 @@ class UserModel {
       publicDisplayName: publicDisplayName ?? this.publicDisplayName,
       profileCompleted: profileCompleted ?? this.profileCompleted,
       photoUrl: photoUrl ?? this.photoUrl,
+      customerType: customerType ?? this.customerType,
       userType: userType ?? this.userType,
       roles: roles ?? this.roles,
       isCustomer: isCustomer ?? this.isCustomer,

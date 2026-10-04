@@ -23,8 +23,10 @@ class CorporateInvoicePdfService {
   static Future<Uint8List> _build(Map<String, dynamic> data) async {
     final org = Map<String, dynamic>.from(data['organization'] as Map? ?? {});
     final job = Map<String, dynamic>.from(data['job'] as Map? ?? {});
+    final provider = Map<String, dynamic>.from(data['provider'] as Map? ?? {});
     final amounts = Map<String, dynamic>.from(data['amounts'] as Map? ?? {});
     final currency = (data['currency'] as String?) ?? 'TRY';
+    final isIndividual = data['isIndividual'] == true;
 
     String money(num? v) => v == null
         ? '-'
@@ -57,7 +59,10 @@ class CorporateInvoicePdfService {
               pw.Text('Belge No: ${data['invoiceNumber'] ?? '-'}'),
               pw.Text('Tarih: ${(data['issuedAt'] as String?)?.substring(0, 10) ?? '-'}'),
               pw.SizedBox(height: 16),
-              pw.Text('Kurum', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+              pw.Text(
+                isIndividual ? 'Müşteri' : 'Kurum',
+                style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+              ),
               pw.Text('${org['legalName'] ?? '-'}'),
               if ((org['taxNumber'] as String?)?.isNotEmpty == true)
                 pw.Text('VKN: ${org['taxNumber']}'),
@@ -69,6 +74,8 @@ class CorporateInvoicePdfService {
               pw.Text('Hizmet', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
               pw.Text('${job['title'] ?? job['category'] ?? '-'}'),
               pw.Text('İş No: ${job['id'] ?? '-'}'),
+              if ((provider['name'] as String?)?.isNotEmpty == true)
+                pw.Text('Usta: ${provider['name']}'),
               pw.SizedBox(height: 16),
               pw.Divider(),
               _row('Hizmet Bedeli', money((amounts['providerAmount'] as num?))),

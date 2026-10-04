@@ -16,13 +16,13 @@ class CleanzaLoadingState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircularProgressIndicator(
+            CircularProgressIndicator(
               color: CleanzaDesignTokens.brandAccent,
             ),
             const SizedBox(height: CleanzaDesignTokens.space16),
             Text(
               message,
-              style: const TextStyle(
+              style: TextStyle(
                 color: CleanzaDesignTokens.textSecondary,
                 fontSize: CleanzaDesignTokens.body,
               ),
@@ -65,7 +65,7 @@ class CleanzaEmptyState extends StatelessWidget {
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: CleanzaDesignTokens.sectionTitle,
                   fontWeight: FontWeight.w600,
                   color: CleanzaDesignTokens.textPrimary,
@@ -76,7 +76,7 @@ class CleanzaEmptyState extends StatelessWidget {
                 Text(
                   subtitle!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: CleanzaDesignTokens.supporting,
                     color: CleanzaDesignTokens.textSecondary,
                     height: 1.45,
@@ -126,7 +126,7 @@ class CleanzaErrorState extends StatelessWidget {
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: CleanzaDesignTokens.sectionTitle,
                   fontWeight: FontWeight.w600,
                   color: CleanzaDesignTokens.textPrimary,
@@ -136,7 +136,7 @@ class CleanzaErrorState extends StatelessWidget {
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: CleanzaDesignTokens.supporting,
                   color: CleanzaDesignTokens.textSecondary,
                   height: 1.45,

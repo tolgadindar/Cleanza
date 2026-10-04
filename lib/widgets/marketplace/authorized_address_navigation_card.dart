@@ -215,7 +215,7 @@ class AuthorizedAddressNavigationCard extends StatelessWidget {
   Widget _title(String text) {
     return Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         color: AppTheme.textCream,
         fontWeight: FontWeight.w700,
         fontSize: 15,
@@ -255,7 +255,7 @@ class AuthorizedAddressNavigationCard extends StatelessWidget {
       icon: Icon(icon, size: 18, color: AppTheme.accentMustard),
       label: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           color: AppTheme.accentMustard,
           fontWeight: FontWeight.w600,
         ),

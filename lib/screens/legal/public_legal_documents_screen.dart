@@ -85,7 +85,7 @@ class PublicLegalDocumentsScreen extends StatelessWidget {
               child: ListTile(
                 title: Text(
                   e.$2,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w600,
                   ),
@@ -96,7 +96,7 @@ class PublicLegalDocumentsScreen extends StatelessWidget {
                     color: AppTheme.textCream.withValues(alpha: 0.65),
                   ),
                 ),
-                trailing: const Icon(
+                trailing: Icon(
                   Icons.chevron_right,
                   color: AppTheme.accentMustard,
                 ),
@@ -213,7 +213,7 @@ class LegalDocumentViewerScreen extends StatelessWidget {
           ],
           SelectableText(
             content,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               height: 1.45,
               fontSize: 14,

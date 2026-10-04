@@ -46,10 +46,15 @@ exports.DEFAULT_NOTIFICATION_SETTINGS = {
     offerAccepted: { email: true, sms: true, inApp: true },
     jobStatusChanged: { email: true, sms: true, inApp: true },
     messageReceived: { email: false, sms: false, inApp: true },
+    providerApplicationReceived: { email: false, sms: false, inApp: true },
     providerApplicationStatus: { email: true, sms: true, inApp: true },
     paymentStatus: { email: true, sms: true, inApp: true },
     workProgressReminder: { email: false, sms: false, inApp: true },
     completionReminder: { email: true, sms: true, inApp: true },
+    financeProfileIncomplete: { email: true, sms: true, inApp: true },
+    // Optional business guidance for ustas (e.g. forming a company): in-app only
+    // by default - never an SMS/e-mail the usta did not ask for.
+    providerBusinessTip: { email: false, sms: false, inApp: true },
     marketing: { email: false, sms: false, inApp: false },
 };
 const EVENT_KEYS = Object.keys(exports.DEFAULT_NOTIFICATION_SETTINGS);

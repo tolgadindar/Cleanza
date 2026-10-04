@@ -26,7 +26,7 @@ class ProviderEmptyStateCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Icon(Icons.work_off_outlined, size: 42.sp, color: Colors.white38),
+          Icon(Icons.work_off_outlined, size: 42.sp, color: AppTheme.textCream.withValues(alpha: 0.38)),
           SizedBox(height: 12.h),
           Text(
             message,

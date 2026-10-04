@@ -57,7 +57,7 @@ class _CustomerQualityReviewScreenState
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text(
+        title: Text(
           'Düzeltme İste',
           style: TextStyle(color: AppTheme.textCream),
         ),
@@ -65,7 +65,7 @@ class _CustomerQualityReviewScreenState
           controller: reasonController,
           autofocus: true,
           maxLines: 3,
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
           decoration: const InputDecoration(
             labelText: 'Neyin düzeltilmesini istiyorsunuz?',
             hintText: 'Ör: Mutfak lavabosu hâlâ akıtıyor',
@@ -119,7 +119,7 @@ class _CustomerQualityReviewScreenState
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text(
+          Text(
             'Usta işi tamamladığını bildirdi',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -163,7 +163,7 @@ class _CustomerQualityReviewScreenState
               onPressed: _busy ? null : _requestCorrection,
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppTheme.accentMustard,
-                side: const BorderSide(color: AppTheme.accentMustard),
+                side: BorderSide(color: AppTheme.accentMustard),
                 minimumSize: const Size.fromHeight(48),
               ),
               child: const Text('Düzeltme İste'),

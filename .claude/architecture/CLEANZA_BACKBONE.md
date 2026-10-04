@@ -38,7 +38,7 @@ Status: active, shared Web/Android. Files here must not be duplicated inside `li
 | `features/job_create/` | **Canonical intake wizard** | `job_intake_wizard_screen.dart`, `job_intake_flow.dart`, `job_intake_config.dart`, `job_intake_registry.dart`, `job_intake_state.dart`, `pest_control_intake_schema.dart`, `models/job_intake_models.dart`, `models/job_media_models.dart`, `services/job_media_upload_service.dart`, `services/job_media_limits.dart`, `view/create_job_view.dart`, `widgets/intake_media_step.dart` |
 | `features/discovery/` | Discovery ("keşif") wizard UI | `models/discovery_form_model.dart`, `presentation/discovery_wizard_screen.dart`, `providers/discovery_provider.dart`, `widgets/discovery_option_tile.dart`, `dynamic_question_widget.dart` |
 | `features/customer/` | Small customer-scoped providers | `category_availability_provider.dart` |
-| `features/dashboard/` | Customer home | `view/home_view.dart` |
+| `features/dashboard/` | **Orphaned** — `view/home_view.dart` (`HomeView`) is never referenced by any router/screen (`grep -r "HomeView" lib/` returns nothing). Do not add code here assuming it's live. | `view/home_view.dart` |
 | `features/notifications/` | Notification state | `notification_providers.dart` |
 
 Status: active, shared Web/Android.
@@ -53,9 +53,11 @@ Status: active, shared Web/Android.
 **Overlap to watch (verify before adding new code, don't assume which one wins):**
 - `lib/screens/create_request_screen.dart` vs `lib/features/job_create/*`
 - `lib/screens/onboarding_screen.dart` vs `lib/features/auth/view/splash_view.dart`
-- `lib/screens/*` dashboard/job screens vs `lib/features/dashboard/view/home_view.dart` and `lib/features/discovery/presentation/discovery_wizard_screen.dart`
+- `lib/screens/*` dashboard/job screens vs `lib/features/discovery/presentation/discovery_wizard_screen.dart`
 
-Status: active, shared Web/Android. This overlap was found by inspection, not resolved — do not silently pick a side; if a task requires touching one of these pairs, name the ambiguity in your scope statement.
+**Resolved (2026-10-02):** `lib/screens/home_screen.dart` (`HomeScreen`) is the canonical, live customer home — confirmed via `post_login_route_resolver.dart`, `auth_route_guard.dart`, `onboarding_screen.dart`, `super_test_persona_service.dart`. `lib/features/dashboard/view/home_view.dart` (`HomeView`) is orphaned dead code, never instantiated anywhere in `lib/`. Customer-home changes belong in `home_screen.dart` + `lib/widgets/customer/customer_home_sections.dart`.
+
+Status: active, shared Web/Android. The remaining overlaps above were found by inspection, not resolved — do not silently pick a side; if a task requires touching one of these pairs, name the ambiguity in your scope statement.
 
 ## `lib/widgets/`, `lib/services/`, `lib/models/`
 

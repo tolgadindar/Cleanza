@@ -58,3 +58,11 @@ const provider_match_helpers_1 = require("./provider_match_helpers");
     });
     strict_1.default.equal(result, true);
 });
+(0, node_test_1.default)('providerCoversLocation: city-wide coverage — a provider registered for one district covers a job in a different district of the same city (early-stage low usta density)', () => {
+    const result = (0, provider_match_helpers_1.providerCoversLocation)({ uid: 'p1', serviceCity: 'İzmir', serviceDistricts: ['Bornova'] }, { city: 'İzmir', district: 'Konak', neighborhood: 'Kahramanlar' });
+    strict_1.default.equal(result, true);
+});
+(0, node_test_1.default)('providerCoversLocation: still rejects a job in a different city', () => {
+    const result = (0, provider_match_helpers_1.providerCoversLocation)({ uid: 'p1', serviceCity: 'İzmir', serviceDistricts: ['Konak'] }, { city: 'Ankara', district: 'Çankaya', neighborhood: '' });
+    strict_1.default.equal(result, false);
+});

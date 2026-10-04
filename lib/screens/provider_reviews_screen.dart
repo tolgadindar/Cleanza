@@ -68,7 +68,7 @@ class ProviderReviewsScreen extends ConsumerWidget {
                     children: [
                       Text(
                         avgRating.toStringAsFixed(1),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 48,
                           fontWeight: FontWeight.bold,
                           color: AppTheme.textCream,
@@ -105,7 +105,7 @@ class ProviderReviewsScreen extends ConsumerWidget {
                 error: (_, __) => const SizedBox.shrink(),
               ),
               SizedBox(height: 24.h),
-              const Text(
+              Text(
                 "Son Yorumlar",
                 style: TextStyle(
                   fontSize: 18,
@@ -161,7 +161,7 @@ class ProviderReviewsScreen extends ConsumerWidget {
         error: (err, stack) => Center(
           child: Text(
             'Yorumlar yüklenemedi: $err',
-            style: const TextStyle(color: AppTheme.textCream),
+            style: TextStyle(color: AppTheme.textCream),
           ),
         ),
       ),
@@ -200,7 +200,7 @@ class ProviderReviewsScreen extends ConsumerWidget {
                 children: [
                   Text(
                     customerName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: AppTheme.textCream,
                     ),
@@ -228,13 +228,13 @@ class ProviderReviewsScreen extends ConsumerWidget {
               SizedBox(height: 8.h),
               Text(
                 review.comment,
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
               ),
             ],
           ),
         );
       },
-      loading: () => const ListTile(
+      loading: () => ListTile(
         leading: CircularProgressIndicator(color: AppTheme.textCream),
         title: Text(
           'Yükleniyor...',
@@ -252,7 +252,7 @@ class ProviderReviewsScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Anonim',
               style: TextStyle(
                 fontWeight: FontWeight.bold,
@@ -273,7 +273,7 @@ class ProviderReviewsScreen extends ConsumerWidget {
             SizedBox(height: 8.h),
             Text(
               review.comment,
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
             ),
           ],
         ),
@@ -288,7 +288,7 @@ class ProviderReviewsScreen extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 16),
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: AppTheme.secondaryGrey.shade200),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -298,7 +298,7 @@ class ProviderReviewsScreen extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-              Text(date, style: TextStyle(color: Colors.grey[400], fontSize: 12)),
+              Text(date, style: TextStyle(color: AppTheme.secondaryGrey[400], fontSize: 12)),
             ],
           ),
           SizedBox(height: 4.h),
@@ -310,7 +310,7 @@ class ProviderReviewsScreen extends ConsumerWidget {
             )),
           ),
           SizedBox(height: 8.h),
-          Text(comment, style: TextStyle(color: Colors.grey[700])),
+          Text(comment, style: TextStyle(color: AppTheme.secondaryGrey[700])),
         ],
       ),
     );

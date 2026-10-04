@@ -55,7 +55,7 @@ class CrmProjectTradesSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Proje İş Kalemleri',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -97,7 +97,7 @@ class CrmProjectTradesSection extends StatelessWidget {
                       children: [
                         Text(
                           t.displayName,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.textCream,
                             fontWeight: FontWeight.w700,
                           ),
@@ -105,7 +105,7 @@ class CrmProjectTradesSection extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           'ID: ${t.tradeId} · ${t.isActive ? 'Aktif' : 'Pasif'}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.secondaryGrey,
                             fontSize: 12,
                           ),
@@ -121,7 +121,7 @@ class CrmProjectTradesSection extends StatelessWidget {
                         ),
                         Text(
                           '$docs · $training',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.secondaryGrey,
                             fontSize: 11.5,
                           ),

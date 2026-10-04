@@ -64,6 +64,23 @@ class PublicDisplayName {
     return user.displayName?.trim() ?? fallback;
   }
 
+  /// Same as [fullLegalName] but for a raw Firestore map — `legalFullName`
+  /// is never an actual stored field (it's a UserModel-only getter), so
+  /// `map['legalFullName']` is always null and silently falls through to
+  /// whatever's next in a `??` chain. Use this instead of reading that key
+  /// directly off a raw `doc.data()` map.
+  static String fullLegalNameFromMap(
+    Map<String, dynamic> map, {
+    String fallback = '',
+  }) {
+    final first = (map['firstName'] as String?)?.trim() ?? '';
+    final last = (map['lastName'] as String?)?.trim() ?? '';
+    if (first.isNotEmpty && last.isNotEmpty) return '$first $last';
+    final display = (map['displayName'] as String?)?.trim();
+    if (display != null && display.isNotEmpty) return display;
+    return fallback;
+  }
+
   static String _capitalizeWord(String value) {
     if (value.isEmpty) return value;
     if (value.length == 1) return value.toUpperCase();

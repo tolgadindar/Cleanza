@@ -133,7 +133,7 @@ class CleanzaTextField extends StatelessWidget {
         maxLines: maxLines,
         onChanged: onChanged,
         enabled: enabled,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: CleanzaDesignTokens.body,
           color: CleanzaDesignTokens.textPrimary,
         ),

@@ -1,13 +1,18 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../shell/android_app_promo_banner.dart';
 import '../shell/workspace_destinations.dart';
+import '../../features/auth/controller/auth_provider.dart';
 import '../../widgets/shell/global_account_menu.dart';
 import '../../widgets/branding/cleanza_home_logo.dart';
+import '../routing/app_host_context.dart';
+import '../routing/auth_route_guard.dart';
 import '../theme/app_theme.dart';
 
 /// One reusable adaptive shell for authenticated Cleanza workspaces.
-class AdaptiveWorkspaceShell extends ConsumerWidget {
+class AdaptiveWorkspaceShell extends ConsumerStatefulWidget {
   const AdaptiveWorkspaceShell({
     super.key,
     required this.workspace,
@@ -24,6 +29,7 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
     this.onOpenAccount,
     this.floatingActionButton,
     this.maxContentWidth = 1100,
+    this.showAppBar = true,
   });
 
   final WorkspaceKind workspace;
@@ -41,29 +47,52 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
   final Widget? floatingActionButton;
   final double maxContentWidth;
 
+  /// False when the current body already renders its own full app bar (e.g.
+  /// a pushed detail screen on an embedded per-tab Navigator) — avoids
+  /// showing this shell's bar stacked on top of the body's own.
+  final bool showAppBar;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AdaptiveWorkspaceShell> createState() =>
+      _AdaptiveWorkspaceShellState();
+}
+
+class _AdaptiveWorkspaceShellState
+    extends ConsumerState<AdaptiveWorkspaceShell> {
+  @override
+  Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final mode = ShellBreakpoints.modeForWidth(width);
-    final safeIndex = selectedIndex.clamp(0, destinations.length - 1);
+    final safeIndex = widget.selectedIndex.clamp(
+      0,
+      widget.destinations.length - 1,
+    );
+    // Misafir (oturum açılmamış) kullanıcıya "Çalışma Alanı: Müşteri" anlamsız
+    // gelir — henüz resmi olarak hiçbir workspace'e authenticate olmadı.
+    // HomeScreen artık misafirde de kullanıldığı için bu ayrım burada şart
+    // oldu (2026-09-29) — onun yerine doğrudan Üye Ol/Üye Girişi CTA'sı.
+    final isGuest = ref.watch(currentUserProvider).valueOrNull == null;
 
     final appBar = AppBar(
       backgroundColor: AppTheme.surfaceOlive,
       foregroundColor: AppTheme.textCream,
       elevation: 0,
-      leading: (showBack || canPopNested)
+      leading: (widget.showBack || widget.canPopNested)
           ? IconButton(
               tooltip: 'Geri',
               icon: const Icon(Icons.arrow_back),
-              onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+              onPressed:
+                  widget.onBack ?? () => Navigator.of(context).maybePop(),
             )
           : null,
       title: Row(
         children: [
           CleanzaHomeLogo(
             onTap: () {
-              final homeIndex = destinations.indexWhere((d) => d.id == 'home');
-              onDestinationSelected(homeIndex >= 0 ? homeIndex : 0);
+              final homeIndex = widget.destinations.indexWhere(
+                (d) => d.id == 'home',
+              );
+              widget.onDestinationSelected(homeIndex >= 0 ? homeIndex : 0);
             },
           ),
           const SizedBox(width: 10),
@@ -72,7 +101,7 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
+                  widget.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -80,9 +109,9 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
                     fontSize: 17,
                   ),
                 ),
-                if ((subtitle ?? '').trim().isNotEmpty)
+                if ((widget.subtitle ?? '').trim().isNotEmpty)
                   Text(
-                    subtitle!,
+                    widget.subtitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -97,15 +126,41 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
         ],
       ),
       actions: [
-        if (width >= 700)
+        if (isGuest)
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: TextButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => LoginEntryScreen(
+                    showProviderCard: !AppHostContext.isCustomerOnlyHost,
+                  ),
+                ),
+              ),
+              icon: Icon(
+                Icons.person_outline,
+                color: AppTheme.accentMustard,
+                size: 16,
+              ),
+              label: Text(
+                'Üye Ol / Üye Girişi',
+                style: TextStyle(
+                  color: AppTheme.accentMustard,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          )
+        else if (width >= 700)
           Padding(
             padding: const EdgeInsets.only(right: 4),
             child: Chip(
               visualDensity: VisualDensity.compact,
               backgroundColor: AppTheme.accentMustard.withValues(alpha: 0.18),
               label: Text(
-                'Çalışma Alanı: ${workspace.chipLabelTr}',
-                style: const TextStyle(
+                'Çalışma Alanı: ${widget.workspace.chipLabelTr}',
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -121,7 +176,7 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
             padding: const EdgeInsets.only(right: 4),
             child: Center(
               child: Text(
-                workspace.chipLabelTr,
+                widget.workspace.chipLabelTr,
                 style: TextStyle(
                   color: AppTheme.textCream.withValues(alpha: 0.85),
                   fontSize: 11,
@@ -130,16 +185,16 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
               ),
             ),
           ),
-        ...actions,
+        ...widget.actions,
         GlobalAccountMenu(
-          workspace: workspace,
+          workspace: widget.workspace,
           onOpenAccount:
-              onOpenAccount ??
+              widget.onOpenAccount ??
               () {
-                final accountIdx = destinations.indexWhere(
+                final accountIdx = widget.destinations.indexWhere(
                   (d) => d.id == 'account',
                 );
-                if (accountIdx >= 0) onDestinationSelected(accountIdx);
+                if (accountIdx >= 0) widget.onDestinationSelected(accountIdx);
               },
         ),
         const SizedBox(width: 4),
@@ -151,8 +206,8 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxContentWidth),
-          child: body,
+          constraints: BoxConstraints(maxWidth: widget.maxContentWidth),
+          child: widget.body,
         ),
       ),
     );
@@ -160,105 +215,122 @@ class AdaptiveWorkspaceShell extends ConsumerWidget {
     if (mode == ShellNavMode.bottomBar) {
       return Scaffold(
         backgroundColor: AppTheme.backgroundOlive,
-        appBar: appBar,
-        body: Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: paddedBody,
+        appBar: widget.showAppBar ? appBar : null,
+        body: Column(
+          children: [
+            const AndroidAppPromoBanner(),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: paddedBody,
+              ),
+            ),
+          ],
         ),
-        floatingActionButton: floatingActionButton,
+        floatingActionButton: widget.floatingActionButton,
         bottomNavigationBar: NavigationBar(
           backgroundColor: AppTheme.surfaceOlive,
           indicatorColor: AppTheme.accentMustard.withValues(alpha: 0.28),
           selectedIndex: safeIndex,
-          onDestinationSelected: onDestinationSelected,
+          onDestinationSelected: widget.onDestinationSelected,
           // >5 destinations (e.g. corporate workspace's 7 tabs) wrap/overlap
           // each other's labels at phone widths under alwaysShow — only the
           // active tab's label is worth the space at that count.
-          labelBehavior: destinations.length > 5
+          labelBehavior: widget.destinations.length > 5
               ? NavigationDestinationLabelBehavior.onlyShowSelected
               : NavigationDestinationLabelBehavior.alwaysShow,
-          destinations: destinations.map((d) => d.toNavDestination()).toList(),
+          destinations: widget.destinations
+              .map((d) => d.toNavDestination())
+              .toList(),
         ),
       );
     }
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: appBar,
-      floatingActionButton: floatingActionButton,
-      body: Row(
+      appBar: widget.showAppBar ? appBar : null,
+      floatingActionButton: widget.floatingActionButton,
+      body: Column(
         children: [
-          NavigationRail(
-            extended: mode == ShellNavMode.extendedRail,
-            backgroundColor: AppTheme.surfaceOlive,
-            selectedIndex: safeIndex,
-            onDestinationSelected: onDestinationSelected,
-            selectedIconTheme: const IconThemeData(
-              color: AppTheme.accentMustard,
-            ),
-            unselectedIconTheme: IconThemeData(
-              color: AppTheme.textCream.withValues(alpha: 0.75),
-            ),
-            selectedLabelTextStyle: const TextStyle(
-              color: AppTheme.textCream,
-              fontWeight: FontWeight.w700,
-            ),
-            unselectedLabelTextStyle: TextStyle(
-              color: AppTheme.textCream.withValues(alpha: 0.75),
-            ),
-            indicatorColor: AppTheme.accentMustard.withValues(alpha: 0.22),
-            labelType: mode == ShellNavMode.extendedRail
-                ? NavigationRailLabelType.none
-                : NavigationRailLabelType.all,
-            leading: mode == ShellNavMode.extendedRail
-                ? Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                    child: Row(
-                      children: [
-                        CleanzaHomeLogo(
-                          size: 48,
-                          onTap: () {
-                            final homeIndex = destinations.indexWhere(
-                              (d) => d.id == 'home',
-                            );
-                            onDestinationSelected(
-                              homeIndex >= 0 ? homeIndex : 0,
-                            );
-                          },
-                        ),
-                        const SizedBox(width: 10),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Cleanza',
-                              style: TextStyle(
-                                color: AppTheme.accentMustard,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 18,
+          const AndroidAppPromoBanner(),
+          Expanded(
+            child: Row(
+              children: [
+                NavigationRail(
+                  extended: mode == ShellNavMode.extendedRail,
+                  backgroundColor: AppTheme.surfaceOlive,
+                  selectedIndex: safeIndex,
+                  onDestinationSelected: widget.onDestinationSelected,
+                  selectedIconTheme: IconThemeData(
+                    color: AppTheme.accentMustard,
+                  ),
+                  unselectedIconTheme: IconThemeData(
+                    color: AppTheme.textCream.withValues(alpha: 0.75),
+                  ),
+                  selectedLabelTextStyle: TextStyle(
+                    color: AppTheme.textCream,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  unselectedLabelTextStyle: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.75),
+                  ),
+                  indicatorColor: AppTheme.accentMustard.withValues(
+                    alpha: 0.22,
+                  ),
+                  labelType: mode == ShellNavMode.extendedRail
+                      ? NavigationRailLabelType.none
+                      : NavigationRailLabelType.all,
+                  leading: mode == ShellNavMode.extendedRail
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                          child: Row(
+                            children: [
+                              CleanzaHomeLogo(
+                                size: 48,
+                                onTap: () {
+                                  final homeIndex = widget.destinations
+                                      .indexWhere((d) => d.id == 'home');
+                                  widget.onDestinationSelected(
+                                    homeIndex >= 0 ? homeIndex : 0,
+                                  );
+                                },
                               ),
-                            ),
-                            Text(
-                              workspace.chipLabelTr,
-                              style: TextStyle(
-                                color: AppTheme.textCream.withValues(
-                                  alpha: 0.8,
-                                ),
-                                fontSize: 12,
+                              const SizedBox(width: 10),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Cleanza',
+                                    style: TextStyle(
+                                      color: AppTheme.accentMustard,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 18,
+                                    ),
+                                  ),
+                                  Text(
+                                    widget.workspace.chipLabelTr,
+                                    style: TextStyle(
+                                      color: AppTheme.textCream.withValues(
+                                        alpha: 0.8,
+                                      ),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  )
-                : null,
-            destinations: destinations
-                .map((d) => d.toRailDestination())
-                .toList(),
+                            ],
+                          ),
+                        )
+                      : null,
+                  destinations: widget.destinations
+                      .map((d) => d.toRailDestination())
+                      .toList(),
+                ),
+                const VerticalDivider(width: 1, thickness: 1),
+                Expanded(child: paddedBody),
+              ],
+            ),
           ),
-          const VerticalDivider(width: 1, thickness: 1),
-          Expanded(child: paddedBody),
         ],
       ),
     );

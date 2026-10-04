@@ -17,6 +17,7 @@ const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const app_check_policy_1 = require("../security/app_check_policy");
 const ai_core_1 = require("./ai_core");
+const platform_message_system_1 = require("../messaging/platform_message_system");
 const staff_permissions_1 = require("../admin/staff_permissions");
 const llm_chat_shared_1 = require("./llm_chat_shared");
 const db = () => (0, admin_sdk_1.adminFirestore)();
@@ -124,6 +125,7 @@ PLATFORM BİLGİSİ:
 - Regüle kategoriler (elektrik/su tesisatı büyük işler, ilaçlama, doğalgaz, yükseklik işleri, periyodik bakımın resmî kontrol paketleri) usta belge onayı ister; onay süreci "Usta Belge Onayı" CRM ekranından yürütülür.
 - Anlaşmazlıklar dispute_cases akışında opened → triage/evidence_review/expert_review → correction_offered/decision_pending → resolved/closed şeklinde ilerler.
 - Kurumsal işlerde SLA ihlali, işin approvalStatus=pending durumunda leadResponseDeadlineAt süresini aşmasıyla oluşur.
+- Bir müşteri ödeme yapamadığını bildiriyorsa en sık neden ustanın "Vergi ve Ödeme Bilgileri" (iyzico) profilinin henüz onaylanmamış olmasıdır — önce ustanın finans profili onay durumunu kontrol etmesini öner, kart/banka sorunu varsaymadan önce.
 
 ASLA YAPAMAYACAKLARIN (yalnızca yetkili personel manuel onayla yapabilir — sen sadece öner, asla "yaptım" ya da "onayladım" deme):
 İade onaylama, tazminat onaylama, anlaşmazlık kararı verme, güven puanı değiştirme, usta askıya alma, pazar/bölge aktifleştirme, kampanya onaylama, personel yetkisi değiştirme, ödeme serbest bırakma, teklif kabul etme, iş kapatma, bağlayıcı fiyat belirleme.
@@ -153,10 +155,6 @@ async function sendCrmRehberMessageHandler(request) {
         maxAttempts: 30,
         windowSeconds: 600,
     });
-    const moderation = (0, ai_core_1.moderatePlatformText)(message);
-    if (moderation.action === 'block_message' || moderation.action === 'create_security_event') {
-        throw new https_1.HttpsError('invalid-argument', 'Bu mesajı işleyemiyorum. Lütfen platform kurallarına uygun şekilde yazın.');
-    }
     const isTestData = Boolean(data.testRunId);
     const conversationId = data.conversationId?.trim() || db().collection(CONVERSATION_COLLECTION).doc().id;
     const ref = db().collection(CONVERSATION_COLLECTION).doc(conversationId);
@@ -165,12 +163,42 @@ async function sendCrmRehberMessageHandler(request) {
     if (existing && existing.userId !== uid) {
         throw new https_1.HttpsError('permission-denied', 'Bu sohbete erişiminiz yok.');
     }
+    // moderatePlatformText's 'block_message' bypass-pattern (WhatsApp/IBAN/vb.) targets
+    // peer-to-peer disintermediation (see sendPlatformMessage) — it doesn't apply to an
+    // internal staff copilot conversation (e.g. a legitimate finance question mentioning
+    // "IBAN" must not be blocked). A genuine threat still escalates to a real CRM case;
+    // PII is still redacted before it reaches Claude or Firestore.
+    const environment = isTestData ? 'sandbox' : 'live';
+    const correlation = (0, platform_message_system_1.correlationId)();
+    const moderation = (0, ai_core_1.moderatePlatformText)(message);
+    const moderationEventId = await (0, platform_message_system_1.writeModerationEvent)({
+        actorId: uid,
+        sourceType: 'crm_rehber_chat',
+        sourceId: conversationId,
+        mod: moderation,
+        environment,
+        testRunId: data.testRunId,
+        correlation,
+    });
+    if (moderation.requiresUrgentCase) {
+        await (0, platform_message_system_1.writeUrgentWorkflow)({
+            moderationEventId,
+            actorId: uid,
+            environment,
+            testRunId: data.testRunId,
+            correlation,
+        });
+        throw new https_1.HttpsError('invalid-argument', 'Mesajınız güvenlik incelemesine alındı.');
+    }
+    const safeMessage = moderation.action === 'redact_sensitive_part' || moderation.action === 'hold_for_review'
+        ? moderation.redactedText
+        : message;
     const priorMessages = Array.isArray(existing?.messages)
         ? existing.messages.slice(-llm_chat_shared_1.MAX_HISTORY_MESSAGES)
         : [];
     const userMessage = {
         role: 'user',
-        text: data.caseId ? `[İlgili vaka: ${data.caseId}] ${message}` : message,
+        text: data.caseId ? `[İlgili vaka: ${data.caseId}] ${safeMessage}` : safeMessage,
     };
     const historyForClaude = [...priorMessages, userMessage];
     const snapshot = await buildOperationalSnapshot(ctx);

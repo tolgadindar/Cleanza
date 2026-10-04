@@ -113,7 +113,7 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
     } catch (e) {
       debugPrint('[CrmPricingGrowth] load error: $e');
       setState(() {
-        _error = 'Veriler yüklenemedi.';
+        _error = 'Veriler yüklenemedi: $e';
         _loading = false;
       });
     }
@@ -172,10 +172,10 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
         'testRunId': widget.staff.testRunId,
       });
       await _load();
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Kampanya oluşturulamadı.')),
+          SnackBar(content: Text('Kampanya oluşturulamadı: $e')),
         );
       }
     }
@@ -207,11 +207,11 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
         reason: reason.trim(),
       );
       await _load();
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Kampanya onaylanamadı.')));
+        ).showSnackBar(SnackBar(content: Text('Kampanya onaylanamadı: $e')));
       }
     }
   }
@@ -248,11 +248,11 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
         reason: reason.trim(),
       );
       await _load();
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('İşlem başarısız.')));
+        ).showSnackBar(SnackBar(content: Text('İşlem başarısız: $e')));
       }
     }
   }
@@ -313,11 +313,11 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
         providerNetMinor: (providerTl * 100).round(),
       );
       await _load();
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Pilot onaylanamadı.')));
+        ).showSnackBar(SnackBar(content: Text('Pilot onaylanamadı: $e')));
       }
     }
   }
@@ -351,11 +351,11 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
         reason: reason.trim(),
       );
       await _load();
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Paket duraklatılamadı.')));
+        ).showSnackBar(SnackBar(content: Text('Paket duraklatılamadı: $e')));
       }
     }
   }
@@ -406,10 +406,10 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
         'budgetMinor': (budgetTl * 100).round(),
       });
       await _load();
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Kampanya güncellenemedi.')),
+          SnackBar(content: Text('Kampanya güncellenemedi: $e')),
         );
       }
     }

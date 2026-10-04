@@ -39,14 +39,14 @@ class _CrmCommandCenterScreenState extends State<CrmCommandCenterScreen> {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              const Icon(Icons.shield_outlined, color: AppTheme.textCream),
+              Icon(Icons.shield_outlined, color: AppTheme.textCream),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   _environment == 'sandbox'
                       ? 'SANDBOX / TEST VERİLERİ'
                       : 'CANLI ORTAM — işlem öncesi kapsamı doğrulayın',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w800,
                   ),
@@ -69,7 +69,7 @@ class _CrmCommandCenterScreenState extends State<CrmCommandCenterScreen> {
             future: _snapshot,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(
+                return Center(
                   child: CircularProgressIndicator(
                     color: AppTheme.accentMustard,
                   ),

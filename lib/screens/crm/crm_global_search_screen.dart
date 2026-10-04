@@ -123,7 +123,7 @@ class _CrmGlobalSearchScreenState extends State<CrmGlobalSearchScreen> {
       future: _results,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(
+          return Center(
             child: CircularProgressIndicator(color: AppTheme.accentMustard),
           );
         }
@@ -160,10 +160,10 @@ class _CrmGlobalSearchScreenState extends State<CrmGlobalSearchScreen> {
     final subtitle = _subtitleFor(row, type);
     return ListTile(
       leading: Icon(_iconFor(type), color: AppTheme.accentMustard),
-      title: Text(title, style: const TextStyle(color: AppTheme.textCream)),
+      title: Text(title, style: TextStyle(color: AppTheme.textCream)),
       subtitle: Text(
         subtitle,
-        style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+        style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
       ),
       trailing: CrmStatusChip(label: _typeLabel(type), color: Colors.blueGrey),
     );

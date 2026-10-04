@@ -4,6 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../../models/staff_model.dart';
 import '../../services/crm_workspace_service.dart';
 import 'widgets/crm_dashboard_widgets.dart';
+import 'widgets/live_visitors_card.dart';
 
 class CrmAgentDashboardScreen extends StatefulWidget {
   const CrmAgentDashboardScreen({super.key, required this.staff});
@@ -27,7 +28,7 @@ class _CrmAgentDashboardScreenState extends State<CrmAgentDashboardScreen> {
   void _load() {
     setState(() {
       _future = _service.getAgentDashboard(
-        environment: 'sandbox',
+        environment: widget.staff.environment,
         testRunId: widget.staff.testRunId,
       );
     });
@@ -39,7 +40,7 @@ class _CrmAgentDashboardScreenState extends State<CrmAgentDashboardScreen> {
       future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
+          return Center(child: CircularProgressIndicator(color: AppTheme.accentMustard));
         }
         if (snapshot.hasError) {
           return CrmQueryErrorCard(
@@ -59,6 +60,8 @@ class _CrmAgentDashboardScreenState extends State<CrmAgentDashboardScreen> {
           _KpiCard('Açık şikayetler', data['unresolvedComplaints']),
           _KpiCard('Acil vakalar', data['emergencyCases']),
           _KpiCard('Bugün çözülen', data['resolvedToday']),
+          _KpiCard('Bugün kayıt olan müşteri', data['newCustomersToday']),
+          _KpiCard('Bugün kayıt olan usta', data['newProvidersToday']),
         ];
         return RefreshIndicator(
           color: AppTheme.accentMustard,
@@ -66,7 +69,9 @@ class _CrmAgentDashboardScreenState extends State<CrmAgentDashboardScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const Text(
+              const LiveVisitorsCard(),
+              const SizedBox(height: 16),
+              Text(
                 'Operasyon özeti',
                 style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold, fontSize: 16),
               ),
@@ -101,11 +106,11 @@ class _KpiCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12)),
+              Text(label, style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12)),
               const SizedBox(height: 8),
               Text(
                 '${value ?? 0}',
-                style: const TextStyle(color: AppTheme.accentMustard, fontSize: 24, fontWeight: FontWeight.bold),
+                style: TextStyle(color: AppTheme.accentMustard, fontSize: 24, fontWeight: FontWeight.bold),
               ),
             ],
           ),

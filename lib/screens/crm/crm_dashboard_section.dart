@@ -274,7 +274,7 @@ class _CrmDashboardSectionState extends ConsumerState<CrmDashboardSection> {
       contentPadding: EdgeInsets.zero,
       title: Text(
         task.title,
-        style: const TextStyle(
+        style: TextStyle(
           color: AppTheme.textCream,
           fontWeight: FontWeight.w600,
           fontSize: 13,
@@ -282,7 +282,7 @@ class _CrmDashboardSectionState extends ConsumerState<CrmDashboardSection> {
       ),
       subtitle: Text(
         task.subtitle,
-        style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+        style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
       ),
       trailing: CrmStatusChip(label: task.priority),
       onTap: () {
@@ -296,13 +296,16 @@ class _CrmDashboardSectionState extends ConsumerState<CrmDashboardSection> {
         }
         final id = task.relatedId;
         if (id == null || id.isEmpty) return;
-        if (task.kind == 'offer_submitted' || task.kind.startsWith('job')) {
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => CrmJobDetailScreen(jobId: id),
-            ),
-          );
-        }
+        // Every other task kind (urgent_job, discovery_required,
+        // problematic_job, offer_submitted, job_offer — see buildAgentTasks
+        // in crm_dashboard_data.dart) carries a job id as relatedId and
+        // belongs on the job detail screen. This used to only match
+        // 'offer_submitted' or a kind literally starting with 'job', which
+        // silently no-op'd on tap for urgent_job/discovery_required/
+        // problematic_job — three of the six task kinds this queue can show.
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => CrmJobDetailScreen(jobId: id)),
+        );
       },
     );
   }

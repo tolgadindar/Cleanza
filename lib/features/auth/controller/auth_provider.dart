@@ -41,6 +41,7 @@ class AuthController {
     required String userType,
     required String phoneNumber,
     String? displayName,
+    bool preferDiscoveryOperator = false,
   }) async {
     try {
       return await _authService.signUpWithEmail(
@@ -49,6 +50,7 @@ class AuthController {
         userType: userType,
         displayName: displayName,
         phoneNumber: phoneNumber,
+        preferDiscoveryOperator: preferDiscoveryOperator,
       );
     } catch (e) {
       rethrow;

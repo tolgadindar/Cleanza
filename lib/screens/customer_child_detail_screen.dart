@@ -43,18 +43,18 @@ class CustomerChildDetailScreen extends ConsumerWidget {
         title: 'İş Detayı',
       ),
       body: childAsync.when(
-        loading: () => const Center(
+        loading: () => Center(
           child: CircularProgressIndicator(color: AppTheme.accentMustard),
         ),
         error: (e, _) => Center(
           child: Text(
             SafeUserError.messageFor(e),
-            style: const TextStyle(color: AppTheme.textCream),
+            style: TextStyle(color: AppTheme.textCream),
           ),
         ),
         data: (child) {
           if (child == null) {
-            return const Center(
+            return Center(
               child: Text(
                 'İş bulunamadı.',
                 style: TextStyle(color: AppTheme.textCream),
@@ -87,7 +87,7 @@ class CustomerChildDetailScreen extends ConsumerWidget {
                 children: [
                   Text(
                     scope.title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
@@ -96,7 +96,7 @@ class CustomerChildDetailScreen extends ConsumerWidget {
                   const SizedBox(height: 6),
                   Text(
                     JobStatusMapper.turkishLabelForJob(child),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.accentMustard,
                       fontWeight: FontWeight.w600,
                     ),
@@ -159,7 +159,7 @@ class CustomerChildDetailScreen extends ConsumerWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w700,
             ),
@@ -186,7 +186,7 @@ class CustomerChildDetailScreen extends ConsumerWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w700,
               fontSize: 15,
@@ -199,7 +199,7 @@ class CustomerChildDetailScreen extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     '• ',
                     style: TextStyle(color: AppTheme.accentMustard),
                   ),

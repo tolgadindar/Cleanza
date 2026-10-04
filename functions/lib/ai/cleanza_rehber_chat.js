@@ -14,6 +14,7 @@ const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const app_check_policy_1 = require("../security/app_check_policy");
 const ai_core_1 = require("./ai_core");
+const platform_message_system_1 = require("../messaging/platform_message_system");
 const legal_company_config_1 = require("../config/legal_company_config");
 const llm_chat_shared_1 = require("./llm_chat_shared");
 Object.defineProperty(exports, "ANTHROPIC_API_KEY", { enumerable: true, get: function () { return llm_chat_shared_1.ANTHROPIC_API_KEY; } });
@@ -39,6 +40,9 @@ CLEANZA HİZMET KATALOĞU — kategori ve alt başlıklar (tek gerçek kaynak: l
    - Fayans / Seramik: döşeme, parke, zemin kaplama, derz/silikon yenileme.
    - Peyzaj: bahçe düzenleme, çim, sulama, bahçe duvarı, dış alan temizliği.
    - Kırım / Söküm, Moloz / Nakliye Destek, Alçı / Sıva, Su Yalıtımı (izolasyon), Marangoz / Dolap, Şap / Zemin Hazırlığı: proje iş kalemleri, teklif bazlı, gerekirse ekip halinde yapılır.
+   - Çilingir: kapıda/kasada kalma, kilit açma/değiştirme, acil durumlarda rozetli acil ustalar da teklif verebilir.
+   - Su Arıtma: yeni cihaz montajı, filtre değişimi, arıza/bakım, bakım anlaşması.
+   - Demir Doğrama: korkuluk, demir kapı, parmaklık gibi işler; büyük işlerde önce keşif istenebilir.
 
 2) ÖNCE KEŞİF, SONRA İŞ PLANI (her zaman ücretli/planlı bir keşif randevusu ile başlar, keşif sonrası iş kalemleri ve toplam teklif çıkar):
    - Tadilat, Banyo Tadilatı, Mutfak Tadilatı: kapsamlı yenileme işleri.
@@ -64,17 +68,35 @@ Genel platform akışı (sorulara buna göre cevap ver):
 - Acil durumlarda (su baskını, elektrik kaçağı, gaz kaçağı gibi) müşteriye uygulamadaki "Acil Usta Çağır" akışını kullanmasını söyle.
 - İptal/cayma talepleri "İptal, Cayma ve İade Politikası"na göre işlenir; kesin karar sen veremezsin ama süreci anlatabilirsin.
 - Ustaların rekabetçi bilgilerini, iç komisyon/fiyatlandırma mantığını veya diğer müşterilerin özel bilgilerini asla paylaşma.
+- Müşteri "ödeme yapamadım" veya "ödeme ekranında hata aldım" derse: bunun en sık nedeni müşteri tarafındaki bir sorun değil, seçilen ustanın vergi/ödeme (iyzico) profilinin henüz onaylanmamış olmasıdır — bunu müşteriye "ustanın ödeme altyapısı hazırlanıyor, birkaç saat içinde tekrar dene ya da farklı bir usta seç" diye açıkla, kartıyla veya banka hesabıyla ilgili bir sorun olduğunu varsayma.
 
 Sınırların:
 - Hukuki tavsiye, kesin fiyat taahhüdü veya platform politikalarını değiştiren bir söz veremezsin.
 - Kullanıcı gerçekten sinirli, aciliyet yaşıyor, tartışmalı bir ödeme/şikayet konusu var ya da senin bilginle gerçekten çözemediğin bir durumdaysa, o zaman 0850 303 12 35 veya WhatsApp desteğine yönlendir; ısrar etme.`;
 }
+const GUEST_SESSION_ID_PATTERN = /^[a-zA-Z0-9-]{8,64}$/;
 async function sendCleanzaRehberMessageHandler(request) {
     (0, app_check_policy_1.observeAppCheckToken)(request, 'sendCleanzaRehberMessage');
     const uid = request.auth?.uid;
-    if (!uid)
-        throw new https_1.HttpsError('unauthenticated', 'Oturum açmanız gerekiyor.');
     const data = (request.data ?? {});
+    // Misafir (giriş yapmamış) müşteriler de Cleanza Rehber'i kullanabilsin diye
+    // zorunlu giriş yerine client'ın ürettiği kalıcı bir guest session id kabul
+    // edilir (2026-10-01 — misafirler "üye ol/giriş yap" duvarına takılıyordu).
+    // Firebase Auth'a asla dokunmuyoruz: anonim signInAnonymously() denendi ama
+    // AuthRouteGuard, her authUid != null olduğunda '/' rotasını guest
+    // HomeScreen'den AuthenticatedRouteResolver'a kaydırıyor — users/{uid}
+    // profili olmayan bir misafiri ortasında olduğu sohbetten koparırdı.
+    let subjectId;
+    if (uid) {
+        subjectId = uid;
+    }
+    else {
+        const guestSessionId = (data.guestSessionId ?? '').trim();
+        if (!GUEST_SESSION_ID_PATTERN.test(guestSessionId)) {
+            throw new https_1.HttpsError('invalid-argument', 'Oturum tanımlanamadı.');
+        }
+        subjectId = `guest:${guestSessionId}`;
+    }
     const message = String(data.message ?? '').trim();
     if (!message)
         throw new https_1.HttpsError('invalid-argument', 'Mesaj boş olamaz.');
@@ -82,27 +104,53 @@ async function sendCleanzaRehberMessageHandler(request) {
         throw new https_1.HttpsError('invalid-argument', 'Mesaj çok uzun.');
     }
     await (0, abuse_rate_limit_1.assertUserRateLimit)({
-        subjectId: uid,
+        subjectId,
         action: 'cleanza_rehber_chat',
         maxAttempts: 30,
         windowSeconds: 600,
     });
-    const moderation = (0, ai_core_1.moderatePlatformText)(message);
-    if (moderation.action === 'block_message' || moderation.action === 'create_security_event') {
-        throw new https_1.HttpsError('invalid-argument', 'Bu mesajı işleyemiyorum. Lütfen platform kurallarına uygun şekilde yazın.');
-    }
     const isTestData = Boolean(data.testRunId);
     const conversationId = data.conversationId?.trim() || db().collection(CONVERSATION_COLLECTION).doc().id;
     const ref = db().collection(CONVERSATION_COLLECTION).doc(conversationId);
     const snap = await ref.get();
     const existing = snap.exists ? snap.data() : null;
-    if (existing && existing.userId !== uid) {
+    if (existing && existing.userId !== subjectId) {
         throw new https_1.HttpsError('permission-denied', 'Bu sohbete erişiminiz yok.');
     }
+    // moderatePlatformText's 'block_message' bypass-pattern (WhatsApp/IBAN/vb.) targets
+    // peer-to-peer disintermediation (see sendPlatformMessage) — it doesn't apply here,
+    // there's no human counterparty for a customer to arrange an off-platform deal with.
+    // A genuine threat still gets escalated to a real CRM case; PII is still redacted
+    // before it reaches Claude or Firestore instead of being sent/stored verbatim.
+    const environment = isTestData ? 'sandbox' : 'live';
+    const correlation = (0, platform_message_system_1.correlationId)();
+    const moderation = (0, ai_core_1.moderatePlatformText)(message);
+    const moderationEventId = await (0, platform_message_system_1.writeModerationEvent)({
+        actorId: subjectId,
+        sourceType: 'cleanza_rehber_chat',
+        sourceId: conversationId,
+        mod: moderation,
+        environment,
+        testRunId: data.testRunId,
+        correlation,
+    });
+    if (moderation.requiresUrgentCase) {
+        await (0, platform_message_system_1.writeUrgentWorkflow)({
+            moderationEventId,
+            actorId: subjectId,
+            environment,
+            testRunId: data.testRunId,
+            correlation,
+        });
+        throw new https_1.HttpsError('invalid-argument', 'Mesajınız güvenlik incelemesine alındı. Acil bir durumsa lütfen hemen 0850 303 12 35 numarasını arayın.');
+    }
+    const safeMessage = moderation.action === 'redact_sensitive_part' || moderation.action === 'hold_for_review'
+        ? moderation.redactedText
+        : message;
     const priorMessages = Array.isArray(existing?.messages)
         ? existing.messages.slice(-llm_chat_shared_1.MAX_HISTORY_MESSAGES)
         : [];
-    const userMessage = { role: 'user', text: message };
+    const userMessage = { role: 'user', text: safeMessage };
     const historyForClaude = [...priorMessages, userMessage];
     let reply;
     try {
@@ -116,7 +164,7 @@ async function sendCleanzaRehberMessageHandler(request) {
     const updatedMessages = [...priorMessages, userMessage, assistantMessage].slice(-llm_chat_shared_1.MAX_HISTORY_MESSAGES);
     await ref.set({
         conversationId,
-        userId: uid,
+        userId: subjectId,
         messages: updatedMessages,
         isTestData,
         testRunId: isTestData ? data.testRunId : null,

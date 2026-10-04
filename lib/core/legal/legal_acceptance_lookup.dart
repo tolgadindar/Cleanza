@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'legal_acceptance_matrix.dart';
 import 'legal_document_types.dart';
+import 'release/legal_release_document.dart';
 
 /// Snapshot of the caller's real acceptances — never invented.
 class LegalAcceptanceSnapshot {
@@ -103,7 +104,7 @@ class LegalAcceptanceLookup {
         continue;
       }
 
-      final isWorkspaceOnly = _isWorkspaceLevelAcceptance(data);
+      final isWorkspaceOnly = _isWorkspaceLevelAcceptance(data, type);
       if (isWorkspaceOnly) {
         workspaceTypes.add(type);
       }
@@ -123,6 +124,35 @@ class LegalAcceptanceLookup {
       final instanceId = (data['documentInstanceId'] as String?)?.trim();
       if (instanceId != null && instanceId.isNotEmpty) {
         instanceIds[type] = instanceId;
+      }
+    }
+
+    // Bridge to the separate registration-time acceptance system
+    // (legalReleaseAcceptances / LegalReleaseAcceptanceService, written by
+    // register_screen.dart). That system was added later for the Web P2
+    // release-compliance push and never wired into this one, so every new
+    // user — having just ticked "Platform Kullanıcı Sözleşmesi'ni kabul
+    // ediyorum" during signup — showed up here as having accepted nothing,
+    // and got re-prompted with a *second* legal checklist the moment they
+    // opened their workspace or touched any protected action (job create,
+    // offer, etc.). Rather than merging the two write paths (real risk to
+    // the audit trail of an already-shipped compliance feature), this reads
+    // the other collection too and folds a valid registration-time
+    // acceptance in as the equivalent one-time, workspace-level type here.
+    if (!types.contains(LegalDocumentType.platformMembershipAgreement)) {
+      final releaseSnap = await db
+          .collection('legalReleaseAcceptances')
+          .where('userId', isEqualTo: uid)
+          .where(
+            'documentType',
+            isEqualTo: LegalReleaseDocumentType.platformUserAgreement,
+          )
+          .where('accepted', isEqualTo: true)
+          .limit(1)
+          .get();
+      if (releaseSnap.docs.isNotEmpty) {
+        types.add(LegalDocumentType.platformMembershipAgreement);
+        workspaceTypes.add(LegalDocumentType.platformMembershipAgreement);
       }
     }
 
@@ -151,7 +181,27 @@ class LegalAcceptanceLookup {
     return actual == expected;
   }
 
-  static bool _isWorkspaceLevelAcceptance(Map<String, dynamic> acceptance) {
+  /// A document is only ever reusable across transactions when the matrix
+  /// itself marks that exact document type one-time/workspace-level
+  /// (`LegalAcceptanceMatrix.workspaceDocumentTypes` — framework agreements,
+  /// terms, privacy, etc). A `transaction`-scoped type such as
+  /// `service_request_summary` must never get this pass just because its own
+  /// scope keys (jobId/categoryId/serviceId) happen to be unset — for that
+  /// exact document type they are *always* unset at acceptance time, since
+  /// the job doesn't exist yet when the customer accepts it pre-submit. Prior
+  /// to this check, every accepted `service_request_summary` silently became
+  /// a permanent, category-blind pass for every future job (the client said
+  /// "already satisfied" for any category after the very first acceptance),
+  /// while the server — which has no equivalent bypass — correctly rejected
+  /// the mismatched category, leaving genuine submissions stuck with no
+  /// acceptance dialog ever shown to unblock them.
+  static bool _isWorkspaceLevelAcceptance(
+    Map<String, dynamic> acceptance,
+    String documentType,
+  ) {
+    if (!LegalAcceptanceMatrix.workspaceDocumentTypes.contains(documentType)) {
+      return false;
+    }
     const scopedKeys = [
       'projectId',
       'paymentId',

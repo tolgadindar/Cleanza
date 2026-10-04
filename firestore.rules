@@ -28,8 +28,25 @@ service cloud.firestore {
         || data.status == 'active';
     }
 
+    // Mirrors ROLE_TEMPLATES in functions/src/admin/staff_permissions.ts.
+    // This allowlist was stale — it only recognized 5 legacy role strings
+    // ('owner'/'admin'/'staff'/'agent' plus 'super_admin'), so isActiveStaff()
+    // returned false for every staff account created with one of the 9 real
+    // role templates (operations_manager, customer_support_agent, etc.).
+    // That silently blocked every direct client-side Firestore read gated by
+    // isActiveStaff()/staffCanViewProviders() (e.g. CrmProviderCapabilityReviewScreen's
+    // `users` query) for any non-legacy staff role, even though the same
+    // account passes every callable-side permission check (those compute
+    // permissions from ROLE_DEFAULTS in code, not this allowlist). Found via
+    // Funda Çelik (operations_manager) hitting "Usta Belge Onayı" — first
+    // real non-legacy-role staff account to use a rules-gated client read.
     function staffRoleAllowed(role) {
-      return role in ['owner', 'admin', 'super_admin', 'staff', 'agent'];
+      return role in [
+        'owner', 'admin', 'super_admin', 'staff', 'agent',
+        'operations_manager', 'customer_support_agent', 'provider_operations_agent',
+        'emergency_dispatch_agent', 'accounting_agent', 'dispute_agent',
+        'quality_control_agent', 'read_only_auditor', 'strategic_field_advisor'
+      ];
     }
 
     function staffEmploymentActive(data) {
@@ -807,7 +824,17 @@ service cloud.firestore {
         isValidStaffAdminJobUpdate(resource.data) ||
         isValidProviderLifecycleUpdate(resource.data) ||
         isValidProviderWorkflowMediaUpdate(jobId, resource.data) ||
-        resource.data.providerId == request.auth.uid ||
+        // Sandbox-only: some Super Test QA repair tooling
+        // (super_test_stage_service.dart) writes fields to isTestData jobs
+        // that aren't covered by the narrower functions above. Scoped to
+        // test data only — a real (live) job's provider must go through
+        // isValidProviderLifecycleUpdate / isValidProviderWorkflowMediaUpdate,
+        // which restrict both the allowed status transitions and the exact
+        // fields that may change. This used to be an unconditional
+        // `resource.data.providerId == request.auth.uid`, which let any
+        // assigned provider write any field (including status/paymentStatus)
+        // on a real job with no restriction at all.
+        (resource.data.providerId == request.auth.uid && resource.data.isTestData == true) ||
         (
           isApprovedProviderUser()
           && resource.data.status in ['pending', 'open', 'waiting_offers', 'offer_received', 'offer_submitted']
@@ -1185,6 +1212,14 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Daily automatic owner report (agent_activity_report.ts) — trusted
+    // Functions-only write, admin-readable fallback in case the emailed
+    // copy doesn't arrive.
+    match /ownerReports/{reportId} {
+      allow read: if isStaffAdmin();
+      allow create, update, delete: if false;
+    }
+
     // --- CRM TASK QUEUE ---
     match /tasks/{taskId} {
       allow read: if staffCanReadCrmTask(resource.data);
@@ -1211,6 +1246,45 @@ service cloud.firestore {
     match /market_locations/{locationId} {
       allow read: if isSignedIn();
       allow create, update, delete: if false;
+    }
+
+    // --- SITE PRESENCE (anonymous live-visitor heartbeat) ---
+    // Deliberately open to unauthenticated writers — logged-out browsers must
+    // count too — but the payload is restricted to exactly these 3 fields,
+    // no personal data, and App Check enforcement on Firestore already
+    // rejects requests that don't come from the genuine app build. Read is
+    // staff-only; documents self-expire via a Firestore TTL policy on
+    // `expiresAt` (see lib/services/site_presence_service.dart).
+    match /presence/{sessionId} {
+      allow read: if isActiveStaff();
+      allow create, update: if request.resource.data.keys().hasOnly(['lastSeen', 'platform', 'expiresAt'])
+        && request.resource.data.platform in ['web', 'android']
+        && request.resource.data.lastSeen == request.time;
+      allow delete: if false;
+    }
+
+    // --- APP VERSION GATE (force/soft update banner) ---
+    // Single public doc read at startup, before the user is signed in, so it
+    // must be world-readable — but scoped to this ONE document id only, not
+    // the whole system_settings collection (which also holds sensitive admin
+    // config like ownerReports.recipientEmail that must stay staff-only and
+    // has no rule of its own, i.e. admin-SDK-only by default).
+    match /system_settings/appVersionGate {
+      allow read: if true;
+      allow write: if isActiveStaff();
+    }
+
+    // --- PROVIDER QUICK LEADS (anonymous ad-click name+phone capture) ---
+    // Writes go only through submitProviderQuickLead (Admin SDK, bypasses
+    // these rules) so there is nothing for an anonymous caller to validate
+    // here — client create/update/delete are flatly denied. Contains PII
+    // (phone), so read is staff-only, same bar as crm_cases below.
+    match /provider_quick_leads/{leadId} {
+      allow read: if isActiveStaff();
+      // update: staff flips status (new/contacted) as they work the list.
+      // delete: staff clears a handled lead out of the worklist entirely.
+      allow update, delete: if isActiveStaff();
+      allow create: if false;
     }
 
     // --- CRM CASES / TASKS (server-authoritative) ---

@@ -9,7 +9,7 @@ const root = join(__dirname, '..', '..');
 describe('updateProviderOfferHandler — server-authoritative price update', () => {
   it('never reads client-supplied customerTotal/pricing fields for the recompute', () => {
     const src = readFileSync(join(root, 'src', 'marketplace', 'update_provider_offer.ts'), 'utf8');
-    assert.match(src, /calculateCleanzaPricing\(newPrice\)/);
+    assert.match(src, /calculateCleanzaPricing\(newPrice,/);
     assert.doesNotMatch(src, /request\.data\?\.customerTotal/);
     assert.doesNotMatch(src, /request\.data\?\.pricing/);
     assert.doesNotMatch(src, /request\.data\?\.providerAmount/);

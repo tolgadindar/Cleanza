@@ -80,7 +80,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
             }
             return _buildBody(context, job);
           },
-          loading: () => const Center(
+          loading: () => Center(
             child: CircularProgressIndicator(color: AppTheme.accentMustard),
           ),
           error: (error, _) => _messageState('İş yüklenemedi: $error'),
@@ -182,7 +182,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Ödeme bekleniyor.',
                   style: TextStyle(
                     color: AppTheme.textCream,
@@ -209,7 +209,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
             _infoTile('Müşteri toplam', '₺${customerTotal.toStringAsFixed(2)}'),
           SizedBox(height: 12.h),
           providerAsync.when(
-            loading: () => const Padding(
+            loading: () => Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Center(
                 child: CircularProgressIndicator(color: AppTheme.accentMustard),
@@ -250,7 +250,22 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
               offerId: offerId,
               isTestData: job.isTestData == true,
               testRunId: job.testRunId,
-              onConfirmed: () => setState(() => _preInfoConfirmed = true),
+              // Single confirm click now carries straight into the iyzico
+              // checkout instead of just revealing a second card that needed
+              // its own separate "Ödemeyi Onayla" tap — the explicit
+              // checkbox + button above remains the one legally-required
+              // consent step, it just isn't followed by a redundant second
+              // manual step in the success path.
+              onConfirmed: () {
+                setState(() => _preInfoConfirmed = true);
+                final total =
+                    customerTotal ?? widget.customerTotal ?? job.agreedPrice ?? 0;
+                if (iyzicoVisible.visible) {
+                  _confirmIyzicoPayment(job, total, offerId);
+                } else if (mockVisible.visible) {
+                  _confirmMockPayment(job);
+                }
+              },
             ),
           if (isOwner && offerId != null) SizedBox(height: 16.h),
           if (iyzicoVisible.visible && _preInfoConfirmed)
@@ -272,7 +287,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
                   color: AppTheme.secondaryGrey.withValues(alpha: 0.35),
                 ),
               ),
-              child: const Text(
+              child: Text(
                 'Bu iş için ödeme başlatma koşulları henüz tamamlanmadı.',
                 style: TextStyle(
                   color: AppTheme.secondaryGrey,
@@ -320,7 +335,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
         children: [
           Text(
             isSandbox ? 'iyzico Sandbox Ödeme' : 'Güvenli iyzico Ödemesi',
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w700,
               fontSize: 15,
@@ -331,7 +346,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
             isSandbox
                 ? 'İzole test ödeme akışını doğrulamak için kullanın.'
                 : 'Ödemeniz iyzico güvenli ödeme sayfasında tamamlanır.',
-            style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+            style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
           ),
           SizedBox(height: 12.h),
           ElevatedButton(
@@ -385,10 +400,10 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
       );
       if (!mounted) return;
       if (legalOutcome == LegalGateOutcome.justAccepted) {
+        // Continue straight into payment instead of stopping and making the
+        // customer tap "Ödemeyi Onayla" a second time after accepting.
         LegalPrerequisiteGate.showAcceptedSnackBar(context);
-        return;
-      }
-      if (legalOutcome != LegalGateOutcome.alreadySatisfied) {
+      } else if (legalOutcome != LegalGateOutcome.alreadySatisfied) {
         showThemedSnackBar(
           context,
           'Ödeme için gerekli sözleşmeleri kabul edin.',
@@ -437,7 +452,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
             placement: ConductWarningPlacement.payment,
             dense: true,
           ),
-          const Text(
+          Text(
             'Test Ödeme Modu',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -446,7 +461,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
             ),
           ),
           SizedBox(height: 8.h),
-          const Text(
+          Text(
             'Gerçek iyzico entegrasyonu olmadan iş akışını test etmek için kullanın.',
             style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
           ),
@@ -503,10 +518,10 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
       );
       if (!mounted) return;
       if (legalOutcome == LegalGateOutcome.justAccepted) {
+        // Continue straight into payment instead of stopping and making the
+        // customer tap "Ödemeyi Onayla" a second time after accepting.
         LegalPrerequisiteGate.showAcceptedSnackBar(context);
-        return;
-      }
-      if (legalOutcome != LegalGateOutcome.alreadySatisfied) {
+      } else if (legalOutcome != LegalGateOutcome.alreadySatisfied) {
         showThemedSnackBar(
           context,
           'Ödeme için gerekli sözleşmeleri kabul edin.',
@@ -545,13 +560,13 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
+            Icon(
               Icons.check_circle_outline,
               color: AppTheme.accentMustard,
               size: 56,
             ),
             SizedBox(height: 16.h),
-            const Text(
+            Text(
               'Ödeme alındı',
               style: TextStyle(
                 color: AppTheme.textCream,
@@ -607,7 +622,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
@@ -633,7 +648,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
             ),
             if (actionLabel != null && onAction != null) ...[
               SizedBox(height: 20.h),
@@ -644,7 +659,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
                 ),
                 child: Text(
                   actionLabel,
-                  style: const TextStyle(color: AppTheme.backgroundOlive),
+                  style: TextStyle(color: AppTheme.backgroundOlive),
                 ),
               ),
             ],

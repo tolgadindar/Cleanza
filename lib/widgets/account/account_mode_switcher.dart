@@ -31,7 +31,7 @@ class AccountModeSwitcher extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Hesap Modu',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -98,7 +98,7 @@ class _ModeButton extends StatelessWidget {
       child: OutlinedButton.icon(
         onPressed: onTap,
         icon: Icon(icon, color: AppTheme.accentMustard, size: 18),
-        label: Text(label, style: const TextStyle(color: AppTheme.textCream)),
+        label: Text(label, style: TextStyle(color: AppTheme.textCream)),
         style: OutlinedButton.styleFrom(
           side: BorderSide(color: AppTheme.accentMustard.withValues(alpha: 0.45)),
           padding: const EdgeInsets.symmetric(vertical: 12),

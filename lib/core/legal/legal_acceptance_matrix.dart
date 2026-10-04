@@ -288,7 +288,15 @@ class LegalAcceptanceMatrix {
       actionKey: LegalProtectedAction.customerWorkspaceActivate,
       workspace: 'customer',
       actorRoles: const ['customer'],
+      // termsOfUse/privacyPolicy folded in here (they used to be their own
+      // separate publicAccountCreate gate screen right after registration —
+      // that screen fired again moments after the compact one-checkbox
+      // consent register_screen.dart already collects, causing a second
+      // full-screen interstitial and real signup drop-off). Now there's
+      // exactly one workspace-activation checkpoint instead of two.
       docs: const [
+        LegalDocumentType.termsOfUse,
+        LegalDocumentType.privacyPolicy,
         LegalDocumentType.platformMembershipAgreement,
         LegalDocumentType.customerFrameworkAgreement,
         LegalDocumentType.trustAndSafetyPolicy,
@@ -371,7 +379,11 @@ class LegalAcceptanceMatrix {
         'provider_badged',
         'provider_emergency',
       ],
+      // termsOfUse/privacyPolicy folded in — see the matching comment on
+      // customerWorkspaceActivate above.
       docs: const [
+        LegalDocumentType.termsOfUse,
+        LegalDocumentType.privacyPolicy,
         LegalDocumentType.platformMembershipAgreement,
         LegalDocumentType.providerFrameworkAgreement,
         LegalDocumentType.trustAndSafetyPolicy,

@@ -65,7 +65,7 @@ class LegalDocumentViewerScreen extends StatelessWidget {
           const SizedBox(height: 16),
           SelectableText(
             fullText,
-            style: const TextStyle(color: AppTheme.textCream, height: 1.45),
+            style: TextStyle(color: AppTheme.textCream, height: 1.45),
           ),
         ],
       ),

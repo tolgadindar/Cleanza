@@ -65,7 +65,7 @@ class CustomerJobListingCard extends StatelessWidget {
                             job.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppTheme.textCream,
                               fontWeight: FontWeight.w700,
                               fontSize: 15,
@@ -175,7 +175,7 @@ class _JobThumbnail extends StatelessWidget {
 
         if (snapshot.connectionState == ConnectionState.waiting && items.isEmpty) {
           return _placeholder(
-            child: const SizedBox(
+            child: SizedBox(
               width: 18,
               height: 18,
               child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.accentMustard),

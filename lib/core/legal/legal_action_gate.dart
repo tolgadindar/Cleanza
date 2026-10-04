@@ -398,7 +398,7 @@ class LegalActionGate {
             children: [
               Text(
                 sheetTitle,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.accentMustard,
                   fontWeight: FontWeight.w800,
                   fontSize: 18,
@@ -415,7 +415,7 @@ class LegalActionGate {
               ),
               if (missingTitles.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'Eksik belgeler:',
                   style: TextStyle(
                     color: AppTheme.textCream,
@@ -506,7 +506,7 @@ class LegalActionGate {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'İşlem engellendi',
                 style: TextStyle(
                   color: AppTheme.accentMustard,

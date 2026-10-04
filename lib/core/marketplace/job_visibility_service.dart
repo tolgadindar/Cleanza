@@ -27,6 +27,41 @@ class JobVisibilityResult {
   final String? reasonCode;
 }
 
+/// Result of the "browse" visibility check: the job may be listed to the
+/// provider even when it is outside their own category / service area.
+class ProviderBrowseResult {
+  const ProviderBrowseResult({
+    required this.visible,
+    required this.ownArea,
+    this.reasonCode,
+  });
+
+  final bool visible;
+
+  /// True when the job matches the provider's own category and service area
+  /// (i.e. they may bid on it). False = listed for browsing only.
+  final bool ownArea;
+  final String? reasonCode;
+}
+
+/// Feed for the provider home list: every open job in the provider's city,
+/// own-area jobs first.
+class ProviderJobBrowseFeed {
+  const ProviderJobBrowseFeed({
+    required this.jobs,
+    required this.ownAreaJobIds,
+  });
+
+  final List<JobCard> jobs;
+  final Set<String> ownAreaJobIds;
+}
+
+/// Collects whether the lenient (browse) evaluation had to ignore an
+/// area/category rejection for the job.
+class _BrowseSink {
+  bool outsideOwnArea = false;
+}
+
 /// Central matching engine for job visibility, offers, and role access.
 ///
 /// Uygulama kuralları: [CLEANZA_CORE_SPEC.md](../../../CLEANZA_CORE_SPEC.md)
@@ -90,6 +125,65 @@ class JobVisibilityService {
 
   static String? explainProviderRejection(UserModel provider, JobCard job) {
     return _explainProviderRejection(provider, job);
+  }
+
+  /// Browse visibility (2026-10-03): every approved usta sees every open job in
+  /// their city so the feed is never empty, but only jobs matching their own
+  /// category/area ([ProviderBrowseResult.ownArea]) are biddable. Only the
+  /// category / service-area style rejections are relaxed - approval, drafts,
+  /// terminal states, discovery-only, conflicts etc. still hide the job.
+  /// Bidding is NOT widened: [canProviderOffer] and the server-side
+  /// `assertProviderCanSubmitOffer` keep using the strict check.
+  static ProviderBrowseResult checkProviderJobForBrowse(
+    UserModel provider,
+    JobCard job,
+  ) {
+    final strict = _explainProviderRejection(provider, job);
+    if (strict == null) {
+      return const ProviderBrowseResult(visible: true, ownArea: true);
+    }
+    final sink = _BrowseSink();
+    final lenient = _explainProviderRejection(provider, job, browse: sink);
+    if (lenient == null) {
+      return ProviderBrowseResult(visible: true, ownArea: !sink.outsideOwnArea);
+    }
+    return ProviderBrowseResult(
+      visible: false,
+      ownArea: false,
+      reasonCode: lenient,
+    );
+  }
+
+  static ProviderJobBrowseFeed filterBrowsableJobsForProvider({
+    required UserModel? provider,
+    required List<JobCard> rawJobs,
+    DateTime? now,
+  }) {
+    if (provider == null) {
+      return const ProviderJobBrowseFeed(jobs: [], ownAreaJobIds: {});
+    }
+    // Own-area jobs: exactly the existing strict feed (ordering, super-test
+    // pinning, window and terminal filters stay in one place).
+    final own = filterVisibleJobsForProvider(
+      provider: provider,
+      rawJobs: rawJobs,
+      now: now,
+    );
+    final ownIds = {for (final job in own) job.id};
+
+    final others = <JobCard>[];
+    for (final job in rawJobs) {
+      if (ownIds.contains(job.id)) continue;
+      if (!isWithinListingWindow(job, now: now)) continue;
+      if (JobStatusMapper.isTerminal(job.firestoreStatus, job: job)) continue;
+      if (checkProviderJobForBrowse(provider, job).visible) others.add(job);
+    }
+    others.sort(JobListSorting.compareByNewest);
+    debugPrint('PROVIDER_BROWSE_FEED own=${own.length} other=${others.length}');
+    return ProviderJobBrowseFeed(
+      jobs: [...own, ...others],
+      ownAreaJobIds: ownIds,
+    );
   }
 
   static bool canProviderOffer(UserModel provider, JobCard job) {
@@ -228,6 +322,44 @@ class JobVisibilityService {
     return visible;
   }
 
+  /// Read-only preview for an usta who is registered but NOT yet approved
+  /// (2026-10-03): shows that real open jobs exist in their city so the wait
+  /// is not an empty screen. Deliberately narrower than the browse feed - it
+  /// only lists plain, published, open marketplace jobs in the usta's city
+  /// (no discovery-only, drafts, emergencies, own jobs, terminal or stale
+  /// jobs). It grants NO bidding; offers still need approval server-side.
+  static List<JobCard> previewJobsForPendingProvider({
+    required UserModel? provider,
+    required List<JobCard> rawJobs,
+    DateTime? now,
+  }) {
+    if (provider == null || !provider.isProviderRole) return const [];
+    if (provider.isApprovedProvider) return const [];
+    final preview = <JobCard>[];
+    for (final job in rawJobs) {
+      if (job.customerId == provider.uid) continue;
+      if (!isWithinListingWindow(job, now: now)) continue;
+      if (JobStatusMapper.isTerminal(job.firestoreStatus, job: job)) continue;
+      if (!_normalStatusOpen(job)) continue;
+      if (job.visibleToNormalProviders == false) continue;
+      if (_isEmergencyJob(job)) continue;
+      if (_requiresDiscovery(job) && !_discoveryCompleted(job)) continue;
+      if (job.createdFromDiscoveryReport || job.isDraftFromDiscovery) continue;
+      final status = JobStatusMapper.normalize(job.firestoreStatus);
+      if (status == JobStatusValue.pendingPhoneVerification ||
+          status == JobStatusValue.projectReviewRequired ||
+          status == JobStatusValue.draftWaitingCustomerApproval ||
+          status == JobStatusValue.waitingCustomerPublishApproval ||
+          status == JobStatusValue.waitingDependency) {
+        continue;
+      }
+      if (!_cityMatchesDiscovery(provider, job)) continue;
+      preview.add(job);
+    }
+    preview.sort(JobListSorting.compareByNewest);
+    return preview;
+  }
+
   static List<JobCard> _prioritizeActiveSuperTestParent(List<JobCard> rawJobs) {
     final parentId = SuperTestSession.activeSuperTestParentJobId?.trim();
     final runId = SuperTestSession.activeSuperTestRunId?.trim();
@@ -269,7 +401,11 @@ class JobVisibilityService {
     return openJobStatuses.contains(normalized);
   }
 
-  static String? _explainProviderRejection(UserModel provider, JobCard job) {
+  static String? _explainProviderRejection(
+    UserModel provider,
+    JobCard job, {
+    _BrowseSink? browse,
+  }) {
     final effective = _withActivePersona(provider);
     final roles = RoleResolutionService.resolve(effective);
     final providerRole = roles.providerRole ?? CleanzaRoles.providerNormal;
@@ -380,7 +516,8 @@ class JobVisibilityService {
     // Acil iş — ayrı yetki zorunlu (rozet / normal onay yeterli değil).
     if (_isEmergencyJob(job) &&
         !ProviderPermissionResolver.canHandleEmergency(effective)) {
-      return 'emergency_not_allowed';
+      if (browse == null) return 'emergency_not_allowed';
+      browse.outsideOwnArea = true;
     }
 
     // Merkezi yetkilendirme (capability / çatışma / ekip paketi).
@@ -402,7 +539,20 @@ class JobVisibilityService {
     );
     if (!authDecision.isAuthorized) {
       final code = authDecision.primaryReasonCode;
-      if (code == ProviderAuthReason.teamOnlyPackage ||
+      // Browse mode: these mean "not your area / not your license", so the
+      // job stays listable (not biddable); everything else still hides it.
+      const areaScopedCodes = {
+        ProviderAuthReason.capabilityNotApproved,
+        ProviderAuthReason.serviceNotApproved,
+        ProviderAuthReason.emergencyPermissionMissing,
+        ProviderAuthReason.outsideServiceArea,
+        ProviderAuthReason.pestLicenseRequired,
+        ProviderAuthReason.pestPermitExpired,
+        ProviderAuthReason.pestScopeDenied,
+      };
+      if (browse != null && areaScopedCodes.contains(code)) {
+        browse.outsideOwnArea = true;
+      } else if (code == ProviderAuthReason.teamOnlyPackage ||
           code == ProviderAuthReason.capabilityNotApproved ||
           code == ProviderAuthReason.serviceNotApproved ||
           code == ProviderAuthReason.emergencyPermissionMissing ||
@@ -443,7 +593,8 @@ class JobVisibilityService {
     if (!_normalStatusOpen(job)) return 'status_not_open';
 
     if (!ProviderJobMatchHelpers.doesProviderServeCategory(effective, job)) {
-      return 'wrong_category';
+      if (browse == null) return 'wrong_category';
+      browse.outsideOwnArea = true;
     }
 
     // Süper test kategori filtresi (yalnızca UI incelemesi).
@@ -464,11 +615,14 @@ class JobVisibilityService {
 
     if (!SuperTestGate.isEligibleUser(effective)) {
       if (!ProviderJobMatchHelpers.hasServiceAreaConfigured(effective)) {
-        return 'service_area_missing';
-      }
-
-      if (!ProviderJobMatchHelpers.doesProviderCoverJob(effective, job)) {
-        return 'wrong_district';
+        if (browse == null) return 'service_area_missing';
+        browse.outsideOwnArea = true;
+      } else if (!ProviderJobMatchHelpers.doesProviderCoverJob(
+        effective,
+        job,
+      )) {
+        if (browse == null) return 'wrong_district';
+        browse.outsideOwnArea = true;
       }
     }
 
@@ -476,6 +630,13 @@ class JobVisibilityService {
         !effective.resolvedCanReceiveScheduledJobs &&
         providerRole != CleanzaRoles.providerBadgedEmergency) {
       return 'scheduled_jobs_locked';
+    }
+
+    // Browse mode: out-of-area jobs are only listed within the usta's city.
+    if (browse != null &&
+        browse.outsideOwnArea &&
+        !_cityMatchesDiscovery(effective, job)) {
+      return 'wrong_city';
     }
 
     return null;

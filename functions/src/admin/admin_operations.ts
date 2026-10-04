@@ -192,6 +192,16 @@ export function matchesRequestedTestRun(data: Json, testRunId?: string): boolean
   return String(data.testRunId ?? data.activeSuperTestRunId ?? '').trim() === testRunId;
 }
 
+// Firestore's `.where('isTestData', '==', isTest)` excludes docs where the
+// field was never set — real accounts created before isTestData existed (or
+// via a path that never wrote it) silently vanish from the live CRM list
+// even though they're genuinely live. Scope in-memory instead so "missing"
+// counts as live, matching this field's fallback convention everywhere else
+// (see listApprovedProvidersHandler, where this was first fixed).
+export function matchesEnvironmentScope(data: Json, isTest: boolean): boolean {
+  return (data.isTestData === true) === isTest;
+}
+
 export function rankEmergencyCandidates(providers: Json[], requiredCategory: string): Json[] {
   return providers
     .filter((p) => matchesProviderMapFilters(p, { category: requiredCategory, availableOnly: true, emergencyOnly: true }))
@@ -249,12 +259,26 @@ export async function searchAdminRecords(request: CallableRequest): Promise<Json
   if (needle.length < 2) throw new HttpsError('invalid-argument', 'En az iki karakter girin.');
   const entityFilter = String(body.entityType ?? 'all').trim();
   const isTest = environment === 'sandbox';
-  const [users, jobs, payments, supportCases] = await Promise.all([
-    db().collection('users').where('isTestData', '==', isTest).limit(MAX_QUERY_LIMIT).get(),
-    db().collection('jobs').where('isTestData', '==', isTest).limit(MAX_QUERY_LIMIT).get(),
-    db().collection('payments').where('isTestData', '==', isTest).limit(MAX_QUERY_LIMIT).get(),
-    db().collection('crm_cases').where('isTestData', '==', isTest).limit(MAX_QUERY_LIMIT).get(),
+  // Sandbox records always explicitly set isTestData:true (see seeding
+  // scripts), so an equality filter works there. Real/live records never
+  // write isTestData at all — Firestore equality (and !=) filters exclude
+  // documents missing the field entirely, so `where('isTestData','==',false)`
+  // silently returned zero live records. For 'live' we fetch unfiltered and
+  // exclude isTestData===true in memory instead.
+  const isTestDataFilter = <T>(q: FirebaseFirestore.Query<T>) =>
+    isTest ? q.where('isTestData', '==', true) : q;
+  const excludeTestData = (docs: FirebaseFirestore.QueryDocumentSnapshot[]) =>
+    isTest ? docs : docs.filter((d) => d.data().isTestData !== true);
+  const [usersSnap, jobsSnap, paymentsSnap, supportCasesSnap] = await Promise.all([
+    isTestDataFilter(db().collection('users')).limit(MAX_QUERY_LIMIT).get(),
+    isTestDataFilter(db().collection('jobs')).limit(MAX_QUERY_LIMIT).get(),
+    isTestDataFilter(db().collection('payments')).limit(MAX_QUERY_LIMIT).get(),
+    isTestDataFilter(db().collection('crm_cases')).limit(MAX_QUERY_LIMIT).get(),
   ]);
+  const users = { docs: excludeTestData(usersSnap.docs) };
+  const jobs = { docs: excludeTestData(jobsSnap.docs) };
+  const payments = { docs: excludeTestData(paymentsSnap.docs) };
+  const supportCases = { docs: excludeTestData(supportCasesSnap.docs) };
   const results: Json[] = [];
   const include = (type: string) => entityFilter === 'all' || entityFilter === type;
   for (const doc of users.docs) {
@@ -267,7 +291,12 @@ export async function searchAdminRecords(request: CallableRequest): Promise<Json
       provider.primaryCategory, ...(provider.serviceCategories as string[]),
     ].join(' '));
     if (!haystack.includes(needle)) continue;
-    const type = doc.data().isProvider === true ? 'provider' : 'customer';
+    // `isProvider` is only ever set by sandbox test-account seeding — real
+    // production providers never get that boolean written (they're marked
+    // via `providerStatus` / `isProviderApproved` on approval instead, see
+    // admin_control_center.ts), so matching on `isProvider` alone hid every
+    // live provider from admin search.
+    const type = isAnyProviderUser(doc.data()) ? 'provider' : 'customer';
     if (!include(type)) continue;
     results.push({
       type,
@@ -347,7 +376,7 @@ export async function searchAdminRecords(request: CallableRequest): Promise<Json
   return { environment, query: needle, bounded: true, limit: MAX_QUERY_LIMIT, results: results.slice(0, 50) };
 }
 
-function isCustomerUser(data: Json): boolean {
+export function isCustomerUser(data: Json): boolean {
   const roles = Array.isArray(data.roles) ? data.roles.map(String) : [];
   return data.isCustomer === true || data.userType === 'customer' || roles.includes('customer');
 }
@@ -358,23 +387,34 @@ function isApprovedProviderUser(data: Json): boolean {
     && data.isProviderApproved === true;
 }
 
+// A registered provider is not necessarily an *approved* one (that's
+// isApprovedProviderUser, above) — `isProvider` alone is also unreliable
+// since real production signups are marked via providerStatus/roles/
+// userType instead (see searchAdminRecords history). This is the "did this
+// account register as a provider at all, at any approval stage" check —
+// the single definition other admin surfaces (search, daily-signup counts)
+// should share instead of re-deriving their own.
+export function isAnyProviderUser(data: Json): boolean {
+  const roles = Array.isArray(data.roles) ? data.roles.map(String) : [];
+  return data.isProvider === true
+    || data.userType === 'provider'
+    || roles.includes('provider')
+    || (typeof data.providerStatus === 'string' && data.providerStatus !== '')
+    || data.isProviderApproved === true;
+}
+
 export async function listApprovedProvidersHandler(request: CallableRequest): Promise<Json> {
   await assertAdminPermission(request, 'providers.read');
   const body = (request.data ?? {}) as Json;
   const environment = environmentFrom(body);
   const isTest = environment === 'sandbox';
   const limit = Math.min(Math.max(Number(body.limit ?? 100), 1), MAX_QUERY_LIMIT);
-  // Firestore's `== isTestData` excludes docs where the field was never set —
-  // real provider accounts created before isTestData existed (or via a path
-  // that never wrote it) silently vanished from the live CRM list even when
-  // fully approved. Filter isTestData in-memory instead so "missing" counts
-  // as live, matching this field's fallback convention everywhere else.
   const snap = await db().collection('users')
     .where('providerStatus', '==', 'approved')
     .where('isProviderApproved', '==', true)
     .limit(MAX_QUERY_LIMIT)
     .get();
-  const scoped = snap.docs.filter((doc) => (doc.data().isTestData === true) === isTest);
+  const scoped = snap.docs.filter((doc) => matchesEnvironmentScope(doc.data(), isTest));
   const providers = scoped.slice(0, limit).map((doc) => ({
     ...providerMapProjection(doc.id, doc.data()),
     id: doc.id,
@@ -390,19 +430,29 @@ export async function listAdminCustomersHandler(request: CallableRequest): Promi
   const environment = environmentFrom(body);
   const isTest = environment === 'sandbox';
   const limit = Math.min(Math.max(Number(body.limit ?? 100), 1), MAX_QUERY_LIMIT);
+  // Newest-registered-first — call-center needs to see who just joined at
+  // the top, not buried in whatever order Firestore happens to return.
   const snap = await db().collection('users')
-    .where('isTestData', '==', isTest)
-    .limit(limit)
+    .orderBy('createdAt', 'desc')
+    .limit(MAX_QUERY_LIMIT)
     .get();
   const customers = snap.docs
+    .filter((doc) => matchesEnvironmentScope(doc.data(), isTest))
     .filter((doc) => isCustomerUser(doc.data()) && !isApprovedProviderUser(doc.data()))
+    .slice(0, limit)
     .map((doc) => {
       const identity = customerIdentityProjection(doc.id, doc.data());
+      const data = doc.data();
       return {
         type: 'customer',
         ...identity,
-        email: masked(identity.email),
-        phoneNumber: masked(identity.phoneNumber),
+        // CRM staff calling/messaging customers need the real contact
+        // details, not the masked preview used in bulk search results —
+        // this endpoint is already gated behind customers.read.
+        email: identity.email,
+        phoneNumber: identity.phoneNumber,
+        city: String(data.city ?? ''),
+        district: String(data.district ?? ''),
       };
     });
   return { environment, bounded: true, limit, customers };
@@ -503,25 +553,136 @@ export async function getEmergencyCandidates(request: CallableRequest): Promise<
 }
 
 export async function correctCustomerIdentity(request: CallableRequest): Promise<Json> {
+  console.log('CORRECT_IDENTITY_DEBUG_START', {
+    hasCustomerId: Boolean(request.data?.customerId),
+    hasEmail: Boolean(request.data?.email),
+    hasFirstName: Boolean(request.data?.firstName),
+    hasLastName: Boolean(request.data?.lastName),
+    hasReason: Boolean(request.data?.reason),
+    hasIdentityNumber: Boolean(request.data?.identityNumber),
+    hasVerifiedAddress: Boolean(request.data?.verifiedAddress),
+    environment: request.data?.environment,
+  });
   await assertAdminPermission(request, 'customers.update_identity');
+  console.log('CORRECT_IDENTITY_DEBUG_PERMISSION_OK');
   const body = (request.data ?? {}) as Json;
   const environment = environmentFrom(body);
-  const targetId = String(body.customerId ?? '').trim();
+  let targetId = String(body.customerId ?? '').trim();
+  const email = String(body.email ?? '').trim().toLowerCase();
+  if (!targetId && email) {
+    const byEmail = await db().collection('users').where('email', '==', email).limit(1).get();
+    console.log('CORRECT_IDENTITY_DEBUG_EMAIL_LOOKUP', { email, found: !byEmail.empty });
+    if (byEmail.empty) throw new HttpsError('not-found', 'Bu e-postayla kullanıcı bulunamadı.');
+    targetId = byEmail.docs[0].id;
+  }
   const firstName = String(body.firstName ?? '').trim();
   const lastName = String(body.lastName ?? '').trim();
   const reason = String(body.reason ?? '').trim();
   if (!targetId || !firstName || !lastName || !reason) throw new HttpsError('invalid-argument', 'Ad, soyad ve gerekçe zorunludur.');
+  // Optional — fills the same billing/KYC fields iyzico_checkout.ts's
+  // required() reads (fullName/identityNumber/verifiedAddress), which no
+  // customer-facing screen currently writes (see docs — customer KYC UI is
+  // not yet built). Admin-only stopgap; never invented, only set when the
+  // operator supplies the customer's own real values.
+  const identityNumber = String(body.identityNumber ?? '').trim();
+  const verifiedAddress = String(body.verifiedAddress ?? '').trim();
   const ref = db().collection('users').doc(targetId);
   const auditRef = db().collection('adminAuditEvents').doc();
   await db().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new HttpsError('not-found', 'Müşteri bulunamadı.');
     const before = snap.data() as Json;
+    console.log('CORRECT_IDENTITY_DEBUG_ISOLATION', {
+      requestedEnvironment: environment,
+      docEnvironment: before.environment,
+      docIsTestData: before.isTestData,
+      docIsProduction: before.isProduction,
+    });
     assertEnvironmentIsolation(before, environment, String(body.testRunId ?? '') || undefined);
     const beforeProjection = customerIdentityProjection(targetId, before);
-    const patch = { firstName, lastName, normalizedFullName: normalizeTurkishSearch(`${firstName} ${lastName}`), updatedAt: FieldValue.serverTimestamp() };
+    const patch: Json = {
+      firstName,
+      lastName,
+      fullName: `${firstName} ${lastName}`,
+      normalizedFullName: normalizeTurkishSearch(`${firstName} ${lastName}`),
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+    if (identityNumber) patch.identityNumber = identityNumber;
+    if (verifiedAddress) patch.verifiedAddress = verifiedAddress;
     tx.update(ref, patch);
     tx.create(auditRef, { actorUid: request.auth!.uid, action: 'customer_identity_correction', targetType: 'customer', targetId, before: beforeProjection, after: customerIdentityProjection(targetId, { ...before, ...patch }), reason, environment, testRunId: body.testRunId ?? null, correlationId: randomUUID(), serverTimestamp: FieldValue.serverTimestamp() });
+  });
+  return { ok: true };
+}
+
+/**
+ * Reverts an accidental provider registration on a real customer account.
+ * The provider interview screen writes `isProvider:true` the moment the
+ * wizard is entered (before it's submitted or reviewed) — a customer who
+ * only glanced at the "Usta" workspace switcher ends up permanently
+ * misrouted to the provider home on every reload, since provider outranks
+ * customer in the fixed-priority resolver by design. Guarded to refuse
+ * anyone whose application actually reached admin review, so this can't be
+ * used to strip a real provider of their role.
+ */
+export async function revertAccidentalProviderRegistration(request: CallableRequest): Promise<Json> {
+  await assertAdminPermission(request, 'customers.update_identity');
+  const body = (request.data ?? {}) as Json;
+  const environment = environmentFrom(body);
+  const reason = String(body.reason ?? '').trim();
+  let targetId = String(body.userId ?? '').trim();
+  const email = String(body.email ?? '').trim().toLowerCase();
+  if (!targetId && email) {
+    const byEmail = await db().collection('users').where('email', '==', email).limit(1).get();
+    if (byEmail.empty) throw new HttpsError('not-found', 'Bu e-postayla kullanıcı bulunamadı.');
+    targetId = byEmail.docs[0].id;
+  }
+  if (!targetId || !reason) throw new HttpsError('invalid-argument', 'Kullanıcı ve gerekçe zorunludur.');
+  const ref = db().collection('users').doc(targetId);
+  const auditRef = db().collection('adminAuditEvents').doc();
+  await db().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new HttpsError('not-found', 'Kullanıcı bulunamadı.');
+    const before = snap.data() as Json;
+    assertEnvironmentIsolation(before, environment, String(body.testRunId ?? '') || undefined);
+    const status = String(before.providerStatus ?? '');
+    if (status && status !== 'pending_review') {
+      throw new HttpsError(
+        'failed-precondition',
+        'Bu hesabın usta başvurusu incelemeye alınmış veya onaylanmış — bu araçla geri alınamaz.',
+      );
+    }
+    // provider_interview_screen.dart also arrayUnions 'provider' into roles
+    // the moment the wizard opens — UserModel.hasRole/hasProviderCapability
+    // check roles independently of isProvider, so leaving it behind kept
+    // routing the account to the provider home. FieldValue.arrayRemove
+    // rejected this document's roles value (nested-array validation error),
+    // so filter and write the plain array instead.
+    const existingRoles = Array.isArray(before.roles) ? before.roles : [];
+    const patch: Json = {
+      isProvider: false,
+      roles: existingRoles.filter((r) => r !== 'provider'),
+      providerStatus: FieldValue.delete(),
+      providerTier: FieldValue.delete(),
+      isProviderApproved: FieldValue.delete(),
+      selectedCategories: FieldValue.delete(),
+      serviceCategories: FieldValue.delete(),
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+    tx.update(ref, patch);
+    tx.create(auditRef, {
+      actorUid: request.auth!.uid,
+      action: 'accidental_provider_registration_reverted',
+      targetType: 'customer',
+      targetId,
+      before: { isProvider: before.isProvider ?? null, providerStatus: before.providerStatus ?? null },
+      after: { isProvider: false, providerStatus: null },
+      reason,
+      environment,
+      testRunId: body.testRunId ?? null,
+      correlationId: randomUUID(),
+      serverTimestamp: FieldValue.serverTimestamp(),
+    });
   });
   return { ok: true };
 }
@@ -601,11 +762,66 @@ export async function getAuthorizedOperationalLocation(request: CallableRequest)
   return { jobId, operationalLocation: job.operationalLocation ?? null, exactAddress: job.address ?? null, correlationAudited: true };
 }
 
+/**
+ * One-off admin correction for a real job wrongly stamped isTestData:true at
+ * creation (root cause: the owning user's account carried isTestAccount:true).
+ * Every provider/admin candidate query filters isTestData==false, so a
+ * mis-stamped real job is invisible everywhere at once with no other symptom
+ * — this is the fix path, since the client is not allowed to write this field
+ * directly (firestore.rules' isValidStaffAdminJobUpdate whitelist excludes
+ * it, by design, to keep sandbox isolation server-verified). Also clears the
+ * owning customer's isTestAccount flag so their next job isn't affected too.
+ */
+export async function repairJobTestDataFlag(request: CallableRequest): Promise<Json> {
+  await assertAdminPermission(request, 'customers.update_identity');
+  const body = (request.data ?? {}) as Json;
+  const jobId = String(body.jobId ?? '').trim();
+  const reason = String(body.reason ?? '').trim();
+  if (!jobId || !reason) throw new HttpsError('invalid-argument', 'jobId ve gerekçe zorunludur.');
+
+  const jobRef = db().collection('jobs').doc(jobId);
+  const auditRef = db().collection('adminAuditEvents').doc();
+  const result = await db().runTransaction(async (tx) => {
+    const jobSnap = await tx.get(jobRef);
+    if (!jobSnap.exists) throw new HttpsError('not-found', 'İş bulunamadı.');
+    const job = jobSnap.data() as Json;
+    const customerId = String(job.customerId ?? '');
+    let customerFlagCleared = false;
+    if (customerId) {
+      const userRef = db().collection('users').doc(customerId);
+      const userSnap = await tx.get(userRef);
+      if (userSnap.exists && userSnap.data()?.isTestAccount === true) {
+        tx.update(userRef, { isTestAccount: false, updatedAt: FieldValue.serverTimestamp() });
+        customerFlagCleared = true;
+      }
+    }
+    tx.update(jobRef, { isTestData: false, updatedAt: FieldValue.serverTimestamp() });
+    tx.create(auditRef, {
+      actorUid: request.auth!.uid,
+      action: 'job_test_data_flag_repair',
+      targetType: 'job',
+      targetId: jobId,
+      before: { isTestData: job.isTestData ?? null },
+      after: { isTestData: false },
+      reason,
+      customerId,
+      customerFlagCleared,
+      correlationId: randomUUID(),
+      serverTimestamp: FieldValue.serverTimestamp(),
+    });
+    return { customerId, customerFlagCleared, previousIsTestData: job.isTestData ?? null };
+  });
+
+  return { ok: true, jobId, ...result };
+}
+
 export const adminGlobalSearch = onCall({ enforceAppCheck: true }, searchAdminRecords);
 export const listAdminApprovedProviders = onCall({ enforceAppCheck: true }, listApprovedProvidersHandler);
 export const listAdminCustomers = onCall({ enforceAppCheck: true }, listAdminCustomersHandler);
 export const getAdminProviderMap = onCall({ enforceAppCheck: true }, getProviderMapData);
 export const getAdminEmergencyCandidates = onCall({ enforceAppCheck: true }, getEmergencyCandidates);
 export const correctAdminCustomerIdentity = onCall({ enforceAppCheck: true }, correctCustomerIdentity);
+export const adminRevertAccidentalProviderRegistration = onCall({ enforceAppCheck: true }, revertAccidentalProviderRegistration);
 export const sendAdminEmergencyInvitation = onCall({ enforceAppCheck: true }, sendEmergencyInvitation);
 export const getAdminOperationalLocation = onCall({ enforceAppCheck: true }, getAuthorizedOperationalLocation);
+export const repairAdminJobTestDataFlag = onCall({ enforceAppCheck: true }, repairJobTestDataFlag);

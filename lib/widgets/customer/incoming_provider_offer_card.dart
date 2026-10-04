@@ -44,7 +44,7 @@ class IncomingProviderOfferCard extends ConsumerWidget {
       data: (provider) {
         if (provider == null) {
           return _shell(
-            child: const Text(
+            child: Text(
               'Usta profili yüklenemedi.',
               style: TextStyle(color: AppTheme.textCream),
             ),
@@ -53,7 +53,7 @@ class IncomingProviderOfferCard extends ConsumerWidget {
         return _buildCard(context, provider);
       },
       loading: () => _shell(
-        child: const Center(
+        child: Center(
           child: Padding(
             padding: EdgeInsets.all(24),
             child: CircularProgressIndicator(color: AppTheme.accentMustard),
@@ -61,7 +61,7 @@ class IncomingProviderOfferCard extends ConsumerWidget {
         ),
       ),
       error: (_, __) => _shell(
-        child: const Text(
+        child: Text(
           'Usta bilgisi alınamadı.',
           style: TextStyle(color: AppTheme.textCream),
         ),
@@ -143,7 +143,7 @@ class IncomingProviderOfferCard extends ConsumerWidget {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.workspace_premium, color: AppTheme.accentMustard, size: 16),
+                        Icon(Icons.workspace_premium, color: AppTheme.accentMustard, size: 16),
                         SizedBox(width: 6.w),
                         Text(
                           'Rozetli Usta',
@@ -202,7 +202,7 @@ class IncomingProviderOfferCard extends ConsumerWidget {
                         Expanded(
                           child: Text(
                             PublicDisplayName.forProvider(provider),
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppTheme.textCream,
                               fontWeight: FontWeight.w700,
                               fontSize: 17,
@@ -353,7 +353,7 @@ class IncomingProviderOfferCard extends ConsumerWidget {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
         title: DefaultTextStyle.merge(
-          style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700),
+          style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700),
           child: const Text('Sözleşme ve Onay'),
         ),
         content: DefaultTextStyle.merge(
@@ -381,7 +381,7 @@ class IncomingProviderOfferCard extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Vazgeç', style: TextStyle(color: AppTheme.textCream)),
+            child: Text('Vazgeç', style: TextStyle(color: AppTheme.textCream)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -458,7 +458,7 @@ class _ProviderAvatar extends StatelessWidget {
             backgroundColor: AppTheme.surfaceOlive,
             child: Text(
               initial,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.accentMustard,
                 fontWeight: FontWeight.bold,
                 fontSize: 20,

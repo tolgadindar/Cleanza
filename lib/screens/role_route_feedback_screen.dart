@@ -62,7 +62,7 @@ class RoleRouteFeedbackScreen extends StatelessWidget {
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontSize: 22,
                     fontWeight: FontWeight.bold,

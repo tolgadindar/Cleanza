@@ -31,6 +31,9 @@ void main() {
     var d = eval('onboarding', 'customer');
     expect(d.canContinue, isFalse, reason: stage);
     accepted.addAll([
+      // Workspace activation folds the terms of use + privacy policy in.
+      LegalDocumentType.termsOfUse,
+      LegalDocumentType.privacyPolicy,
       LegalDocumentType.platformMembershipAgreement,
       LegalDocumentType.customerFrameworkAgreement,
       LegalDocumentType.trustAndSafetyPolicy,

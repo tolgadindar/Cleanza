@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/errors/safe_user_error.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/job_proof_media_service.dart';
 
@@ -45,10 +46,17 @@ class _RegulatedReportEvidencePickerState
       );
       setState(() => _urls.add(record.downloadUrl));
       widget.onUrlsChanged(_urls);
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Fotoğraf yüklenemedi.')),
+          SnackBar(
+            content: Text(
+              SafeUserError.messageFor(
+                e,
+                fallback: SafeUserError.generalActionFailure,
+              ),
+            ),
+          ),
         );
       }
     } finally {
@@ -63,7 +71,7 @@ class _RegulatedReportEvidencePickerState
       children: [
         Text(
           '${widget.label} (${_urls.length} fotoğraf)',
-          style: const TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
+          style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 6),
         OutlinedButton.icon(

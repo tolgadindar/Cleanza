@@ -19,7 +19,7 @@ function text(value: unknown): string {
   return String(value ?? '').trim();
 }
 
-function correlationId(): string {
+export function correlationId(): string {
   return `msg_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
 }
 
@@ -120,7 +120,7 @@ function moderationState(action: ModerationAction): string {
   }
 }
 
-async function writeModerationEvent(params: {
+export async function writeModerationEvent(params: {
   actorId: string;
   sourceType: string;
   sourceId: string;
@@ -151,7 +151,7 @@ async function writeModerationEvent(params: {
   return ref.id;
 }
 
-async function writeUrgentWorkflow(params: {
+export async function writeUrgentWorkflow(params: {
   moderationEventId: string;
   actorId: string;
   environment: Environment;

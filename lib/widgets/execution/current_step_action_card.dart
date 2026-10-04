@@ -39,7 +39,7 @@ class CurrentStepActionCard extends StatelessWidget {
               (snapshot.packageTitle ?? '').trim().isNotEmpty) ...[
             Text(
               snapshot.packageTitle!,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontWeight: FontWeight.w800,
                 fontSize: 16,
@@ -58,7 +58,7 @@ class CurrentStepActionCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             snapshot.currentStepLabel,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.accentMustard,
               fontWeight: FontWeight.w700,
             ),
@@ -75,7 +75,7 @@ class CurrentStepActionCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'Tamamlanan: ${snapshot.completedStepSummary}',
-              style: const TextStyle(color: Colors.white38, fontSize: 12),
+              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.38), fontSize: 12),
             ),
           ],
           if ((snapshot.waitingReason ?? '').isNotEmpty &&

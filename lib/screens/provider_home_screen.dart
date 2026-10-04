@@ -21,6 +21,10 @@ import '../core/theme/app_theme.dart';
 import '../core/marketplace/provider_home_routing.dart';
 import '../core/services/provider_document_status.dart';
 import 'provider_documents_screen.dart';
+import 'provider_portfolio_screen.dart';
+import '../core/shell/android_app_promo_banner.dart';
+import '../core/marketplace/provider_job_match_helpers.dart';
+import 'provider_service_areas_screen.dart';
 import '../core/marketplace/job_list_sorting.dart';
 import '../core/marketplace/provider_job_matcher.dart';
 import '../core/time/turkish_relative_time.dart';
@@ -41,6 +45,7 @@ import '../services/provider_trust_service.dart';
 import '../widgets/notification_bell_button.dart';
 import '../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../core/shell/workspace_destinations.dart';
+import '../services/academy_service.dart';
 
 /// Usta açık iş listesi — provider filtreli canlı feed.
 ///
@@ -60,8 +65,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
   int _selectedIndex = 0; // Alt menü kontrolü
   String _selectedFilter = "Tümü";
 
-  static const Color _panelBg = AppTheme.backgroundOlive;
-  static const Color _cardBg = AppTheme.surfaceOlive;
+  static Color get _panelBg => AppTheme.backgroundOlive;
+  static Color get _cardBg => AppTheme.surfaceOlive;
   static const double _maxContentWidth = 1100;
 
   final _trustService = ProviderTrustService();
@@ -69,6 +74,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
   bool _jobAcceptanceSuspended = false;
   // Kapatma durumu oturum içi (kalıcı değil) — her girişte tekrar gösterilir.
   bool _documentReminderDismissed = false;
+
+  final _academyService = AcademyService();
+  // null = henüz bilinmiyor (rozet gösterme); true = zorunlu eğitim eksik.
+  bool? _academyMandatoryMissing;
 
   @override
   void initState() {
@@ -87,7 +96,47 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
           personaRole: 'provider',
         ),
       );
+      unawaited(_loadAcademyBadgeState());
     });
+  }
+
+  /// Teklif vermeden önce ustanın zorunlu Akademi eğitimini bitirip
+  /// bitirmediğini rozet olarak gösterebilmek için sessizce kontrol eder.
+  /// Sadece bir ipucu rozetidir — hata durumunda rozet gizli kalır, akışı
+  /// engellemez.
+  Future<void> _loadAcademyBadgeState() async {
+    try {
+      final profile = ref.read(providerDashboardAccessProvider).profile;
+      final superTestRunId = (profile?.activeSuperTestRunId ?? '').trim();
+      final String environment;
+      final String? testRunId;
+      if (superTestRunId.isNotEmpty) {
+        environment = 'sandbox';
+        testRunId = superTestRunId;
+      } else if (profile?.isTestData == true) {
+        environment = 'sandbox';
+        final ownRunId = (profile?.testRunId ?? '').trim();
+        testRunId = ownRunId.isEmpty ? null : ownRunId;
+      } else {
+        environment = 'live';
+        testRunId = null;
+      }
+      final status = await _academyService.getProviderAcademyStatus(
+        environment: environment,
+        testRunId: testRunId,
+      );
+      final summary = Map<String, dynamic>.from(
+        status['summary'] as Map? ?? const {},
+      );
+      if (!mounted) return;
+      setState(() {
+        _academyMandatoryMissing =
+            summary['catalogConfigured'] == true &&
+            summary['allMandatoryCompleted'] != true;
+      });
+    } catch (_) {
+      // Rozet ipucu — sessizce yok say, akışı engelleme.
+    }
   }
 
   String _getTimeAgo(DateTime dateTime) => TurkishRelativeTime.format(dateTime);
@@ -124,19 +173,30 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
     return jobs;
   }
 
-  List<JobCard> _visibleJobsForProvider(
+  /// Every open job in the usta's city (so the feed is never empty); jobs in
+  /// the usta's own category/area are flagged in `ownAreaIds` and listed first.
+  ({List<JobCard> jobs, Set<String> ownAreaIds}) _visibleJobsForProvider(
     List<JobCard> rawJobs,
     UserModel? provider,
   ) {
-    final matched = ProviderJobMatcher.filterVisibleJobs(
+    final feed = ProviderJobMatcher.filterBrowsableJobs(
       provider: provider,
       rawJobs: rawJobs,
     );
-    final filtered = _applyUiFilter(matched, provider);
-    if (_selectedFilter == 'Acil') {
-      return JobListSorting.sortUrgentThenNewest(filtered);
-    }
-    return JobListSorting.sortNewestFirst(filtered);
+    final filtered = _applyUiFilter(feed.jobs, provider);
+    final sorted = _selectedFilter == 'Acil'
+        ? JobListSorting.sortUrgentThenNewest(filtered)
+        : JobListSorting.sortNewestFirst(filtered);
+    // Own-area jobs first (stable), then the rest - each group keeps its order.
+    final own = [
+      for (final job in sorted)
+        if (feed.ownAreaJobIds.contains(job.id)) job,
+    ];
+    final others = [
+      for (final job in sorted)
+        if (!feed.ownAreaJobIds.contains(job.id)) job,
+    ];
+    return (jobs: [...own, ...others], ownAreaIds: feed.ownAreaJobIds);
   }
 
   // --- NAVBAR TIKLAMA FONKSİYONU ---
@@ -181,12 +241,16 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
       });
     }
 
-    if (userModel != null && userModel.shouldShowProviderPendingScreen) {
-      return _buildPendingReviewScreen(context, userModel);
-    }
+    // A registered-but-unapproved usta now gets the real usta shell (alt sekmeler:
+    // İlanlar / Onay / Profil). The "Onay" tab disappears on its own once the
+    // account is approved (shouldShowProviderPendingScreen turns false).
+    final pending =
+        userModel != null && userModel.shouldShowProviderPendingScreen;
+    final navIndexes = pending ? const [0, 6, 5] : const [0, 1, 2, 3, 4, 5];
+    if (!navIndexes.contains(_selectedIndex)) _selectedIndex = 0;
 
     if (routeState.decision == ProviderHomeRouteDecision.loading) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: AppTheme.backgroundOlive,
         body: Center(
           child: CircularProgressIndicator(color: AppTheme.accentMustard),
@@ -212,10 +276,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                   child: Text(
                     'Aktif iş kaydı bulunamadı. Lütfen destek ile iletişime geçin.',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: AppTheme.textCream,
-                      fontSize: 16,
-                    ),
+                    style: TextStyle(color: AppTheme.textCream, fontSize: 16),
                   ),
                 ),
               ),
@@ -258,15 +319,36 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
             icon: const Icon(Icons.emoji_events_outlined),
           ),
           IconButton(
-            tooltip: 'Cleanza Akademi',
-            onPressed: () {
-              Navigator.of(context).push(
+            tooltip: _academyMandatoryMissing == true
+                ? 'Cleanza Akademi — zorunlu eğitim tamamlanmadı'
+                : 'Cleanza Akademi',
+            onPressed: () async {
+              await Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => const ProviderAcademyScreen(),
                 ),
               );
+              unawaited(_loadAcademyBadgeState());
             },
-            icon: const Icon(Icons.school_outlined),
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.school_outlined),
+                if (_academyMandatoryMissing == true)
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: const BoxDecoration(
+                        color: Colors.redAccent,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           IconButton(
             tooltip: 'Müsaitlik',
@@ -288,11 +370,15 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const AndroidAppPromoBanner(
+                message:
+                    "Yeni işlerden anında haberdar olmak için Cleanza Usta'yı Android'e indir.",
+              ),
               if (_showDocumentReminderBanner(userModel))
                 _documentReminderBanner(userModel!),
               if (_showBadgedBanner(userModel)) _badgedProviderBanner(),
               if (_showSuspendedBanner(userModel)) _suspendedProviderBanner(),
-              Expanded(child: _buildBody(ref)),
+              Expanded(child: _buildBody(ref, userModel)),
             ],
           ),
         ),
@@ -310,8 +396,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
         ),
         child: BottomNavigationBar(
           backgroundColor: _cardBg,
-          currentIndex: _selectedIndex,
-          onTap: _onItemTapped,
+          currentIndex: navIndexes.indexOf(_selectedIndex),
+          onTap: (i) => _onItemTapped(navIndexes[i]),
           selectedItemColor: AppTheme.accentMustard,
           unselectedItemColor: AppTheme.secondaryGrey,
           type: BottomNavigationBarType.fixed,
@@ -320,7 +406,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
             fontSize: 11,
           ),
           unselectedLabelStyle: const TextStyle(fontSize: 11),
-          items: [
+          items: _navItems(navIndexes, [
             const BottomNavigationBarItem(
               icon: Icon(Icons.list_alt),
               label: "İlanlar",
@@ -361,14 +447,33 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
               icon: Icon(Icons.person_outline),
               label: "Profil",
             ),
-          ],
+          ]),
         ),
       ),
     );
   }
 
+  /// Bottom-nav entries for the given tab indexes. [all] is the approved usta's
+  /// six tabs (0-5); index 6 is the "Onay" tab shown only while the application
+  /// is pending.
+  List<BottomNavigationBarItem> _navItems(
+    List<int> indexes,
+    List<BottomNavigationBarItem> all,
+  ) {
+    return [
+      for (final i in indexes)
+        if (i == 6)
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.hourglass_top_rounded),
+            label: 'Onay',
+          )
+        else
+          all[i],
+    ];
+  }
+
   // --- SAYFA YÖNETİCİSİ ---
-  Widget _buildBody(WidgetRef ref) {
+  Widget _buildBody(WidgetRef ref, UserModel? user) {
     switch (_selectedIndex) {
       case 0:
         return _buildJobFeed(ref); // İlanlar
@@ -382,6 +487,13 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
         return const ProviderEarningsScreen(); // Kazanç
       case 5:
         return const ProviderProfileScreen(); // Profil
+      case 6:
+        return user == null
+            ? _buildJobFeed(ref)
+            : _buildApprovalTab(
+                context,
+                user,
+              ); // Onay (yalnızca onay beklerken)
       default:
         return _buildJobFeed(ref);
     }
@@ -403,10 +515,13 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
         ),
       );
     }
+    if (provider != null && provider.shouldShowProviderPendingScreen) {
+      return _buildPendingJobFeed(ref, provider);
+    }
     final pendingJobsAsync = ref.watch(pendingJobsProvider);
 
     if (access.isLoading) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -423,7 +538,9 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
 
     return pendingJobsAsync.when(
       data: (rawJobs) {
-        final visibleJobs = _visibleJobsForProvider(rawJobs, provider);
+        final visible = _visibleJobsForProvider(rawJobs, provider);
+        final visibleJobs = visible.jobs;
+        final ownAreaIds = visible.ownAreaIds;
         ProviderJobMatcher.logFeedDiagnostics(
           provider: provider,
           rawJobs: rawJobs,
@@ -455,6 +572,16 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                             color: AppTheme.textCream,
                             fontWeight: FontWeight.w700,
                             fontSize: 18.sp,
+                          ),
+                        ),
+                        SizedBox(height: 4.h),
+                        Text(
+                          'Şehrindeki tüm işleri görebilirsin. Turuncu '
+                          'işaretliler senin alanında; yalnızca onlara teklif verebilirsin.',
+                          style: TextStyle(
+                            color: AppTheme.secondaryGrey,
+                            fontSize: 12.sp,
+                            height: 1.35,
                           ),
                         ),
                         if (provider != null &&
@@ -523,6 +650,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                       job: job,
                       viewerUid: provider?.uid,
                       timeAgo: _getTimeAgo(job.createdAt),
+                      ownArea: ownAreaIds.contains(job.id),
                       onOpenDetail: () => Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -544,7 +672,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
           ],
         );
       },
-      loading: () => const Center(
+      loading: () => Center(
         child: CircularProgressIndicator(color: AppTheme.accentMustard),
       ),
       error: (err, _) {
@@ -568,7 +696,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
   Widget _buildMessagesScreen() {
     final access = ref.watch(providerDashboardAccessProvider);
     if (access.isLoading) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -584,7 +712,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
     }
 
     if (!access.canRunQueries) {
-      return const Center(
+      return Center(
         child: Text(
           'Bu alanı görüntüleme yetkiniz yok.',
           style: TextStyle(color: AppTheme.textCream),
@@ -595,152 +723,157 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
     final chatsAsync = ref.watch(userChatsProvider(access.userId!));
 
     return chatsAsync.when(
-        data: (rawChats) {
-          // 'Call Center' mesajlarını gizle
-          final chats = rawChats.where((chat) {
-            final name = chat['otherUserName'] as String? ?? '';
-            return !name.toLowerCase().contains('call center');
-          }).toList();
+      data: (rawChats) {
+        // 'Call Center' mesajlarını gizle
+        final chats = rawChats.where((chat) {
+          final name = chat['otherUserName'] as String? ?? '';
+          return !name.toLowerCase().contains('call center');
+        }).toList();
 
-          if (chats.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: EdgeInsets.all(40.w),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.chat_bubble_outline,
-                      size: 60,
-                      color: Colors.grey,
-                    ),
-                    SizedBox(height: 16),
-                    Text(
-                      "Henüz mesaj yok",
-                      style: TextStyle(color: Colors.grey, fontSize: 16),
-                    ),
-                    SizedBox(height: 8),
-                    Text(
-                      "Mesajlarınız burada görünecek",
-                      style: TextStyle(color: Colors.grey, fontSize: 12),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          return ListView.builder(
-            padding: EdgeInsets.all(16.w),
-            itemCount: chats.length,
-            itemBuilder: (context, index) {
-              final chat = chats[index];
-              final otherUserId = chat['otherUserId'] as String?;
-              final otherUserName =
-                  chat['otherUserName'] as String? ?? 'İsimsiz';
-              final lastMessage = chat['lastMessage'] as String? ?? '';
-              final lastMessageTime = chat['lastMessageTime'] as Timestamp?;
-              final unreadCount = chat['unreadCount'] as int? ?? 0;
-
-              String timeText = '';
-              if (lastMessageTime != null) {
-                timeText = TurkishRelativeTime.format(lastMessageTime.toDate());
-              }
-
-              return ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: Colors.grey[200],
-                  child: Text(
-                    otherUserName.isNotEmpty
-                        ? otherUserName[0].toUpperCase()
-                        : '?',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black,
+        if (chats.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: EdgeInsets.all(40.w),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.chat_bubble_outline,
+                    size: 60,
+                    color: AppTheme.secondaryGrey,
+                  ),
+                  SizedBox(height: 16),
+                  Text(
+                    "Henüz mesaj yok",
+                    style: TextStyle(
+                      color: AppTheme.secondaryGrey,
+                      fontSize: 16,
                     ),
                   ),
-                ),
-                title: Text(
-                  otherUserName,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                subtitle: Text(
-                  lastMessage,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      timeText,
-                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  SizedBox(height: 8),
+                  Text(
+                    "Mesajlarınız burada görünecek",
+                    style: TextStyle(
+                      color: AppTheme.secondaryGrey,
+                      fontSize: 12,
                     ),
-                    if (unreadCount > 0)
-                      Container(
-                        margin: const EdgeInsets.only(top: 4),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: const BoxDecoration(
-                          color: Colors.red,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Text(
-                          unreadCount > 9 ? '9+' : unreadCount.toString(),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                onTap: () {
-                  if (otherUserId != null) {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            ChatDetailScreen(receiverId: otherUserId),
-                      ),
-                    );
-                  }
-                },
-              );
-            },
-          );
-        },
-        loading: () =>
-            Center(child: CircularProgressIndicator(color: AppTheme.textCream)),
-        error: (err, stack) => Center(
-          child: Padding(
-            padding: EdgeInsets.all(40.w),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.error_outline,
-                  size: 60,
-                  color: AppTheme.accentMustard,
-                ),
-                SizedBox(height: 16.h),
-                const Text(
-                  'Mesajlar yüklenemedi',
-                  style: TextStyle(color: AppTheme.textCream, fontSize: 16),
-                ),
-                SizedBox(height: 8.h),
-                Text(
-                  SafeUserError.messageFor(err),
-                  style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
-                  textAlign: TextAlign.center,
-                ),
-              ],
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
             ),
+          );
+        }
+
+        return ListView.builder(
+          padding: EdgeInsets.all(16.w),
+          itemCount: chats.length,
+          itemBuilder: (context, index) {
+            final chat = chats[index];
+            final otherUserId = chat['otherUserId'] as String?;
+            final otherUserName = chat['otherUserName'] as String? ?? 'İsimsiz';
+            final lastMessage = chat['lastMessage'] as String? ?? '';
+            final lastMessageTime = chat['lastMessageTime'] as Timestamp?;
+            final unreadCount = chat['unreadCount'] as int? ?? 0;
+
+            String timeText = '';
+            if (lastMessageTime != null) {
+              timeText = TurkishRelativeTime.format(lastMessageTime.toDate());
+            }
+
+            return ListTile(
+              leading: CircleAvatar(
+                backgroundColor: Colors.grey[200],
+                child: Text(
+                  otherUserName.isNotEmpty
+                      ? otherUserName[0].toUpperCase()
+                      : '?',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black,
+                  ),
+                ),
+              ),
+              title: Text(
+                otherUserName,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(
+                lastMessage,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    timeText,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.secondaryGrey,
+                    ),
+                  ),
+                  if (unreadCount > 0)
+                    Container(
+                      margin: const EdgeInsets.only(top: 4),
+                      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: const BoxDecoration(
+                        color: Colors.red,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        unreadCount > 9 ? '9+' : unreadCount.toString(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              onTap: () {
+                if (otherUserId != null) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          ChatDetailScreen(receiverId: otherUserId),
+                    ),
+                  );
+                }
+              },
+            );
+          },
+        );
+      },
+      loading: () =>
+          Center(child: CircularProgressIndicator(color: AppTheme.textCream)),
+      error: (err, stack) => Center(
+        child: Padding(
+          padding: EdgeInsets.all(40.w),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.error_outline,
+                size: 60,
+                color: AppTheme.accentMustard,
+              ),
+              SizedBox(height: 16.h),
+              Text(
+                'Mesajlar yüklenemedi',
+                style: TextStyle(color: AppTheme.textCream, fontSize: 16),
+              ),
+              SizedBox(height: 8.h),
+              Text(
+                SafeUserError.messageFor(err),
+                style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+                textAlign: TextAlign.center,
+              ),
+            ],
           ),
         ),
+      ),
     );
   }
 
@@ -770,17 +903,13 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.badge_outlined,
-            color: AppTheme.accentMustard,
-            size: 20,
-          ),
+          Icon(Icons.badge_outlined, color: AppTheme.accentMustard, size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Rozetli Usta için gerekli belgeleriniz şunlardır, '
                   'lütfen tamamlayınız:',
                   style: TextStyle(
@@ -792,10 +921,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                 const SizedBox(height: 2),
                 Text(
                   missingLabels.join(', '),
-                  style: const TextStyle(
-                    color: AppTheme.textCream,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: AppTheme.textCream, fontSize: 12),
                 ),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -819,15 +945,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
             ),
           ),
           IconButton(
-            icon: const Icon(
-              Icons.close,
-              color: AppTheme.textCream,
-              size: 18,
-            ),
+            icon: Icon(Icons.close, color: AppTheme.textCream, size: 18),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
-            onPressed: () =>
-                setState(() => _documentReminderDismissed = true),
+            onPressed: () => setState(() => _documentReminderDismissed = true),
           ),
         ],
       ),
@@ -845,7 +966,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       color: AppTheme.accentMustard.withValues(alpha: 0.18),
-      child: const Row(
+      child: Row(
         children: [
           Icon(Icons.verified, color: AppTheme.accentMustard, size: 20),
           SizedBox(width: 8),
@@ -869,7 +990,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       color: Colors.redAccent.withValues(alpha: 0.18),
-      child: const Row(
+      child: Row(
         children: [
           Icon(Icons.pause_circle_outline, color: Colors.redAccent, size: 20),
           SizedBox(width: 8),
@@ -902,6 +1023,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
         return 'Kazanç';
       case 5:
         return 'Profil';
+      case 6:
+        return 'Onay';
       default:
         return 'Usta Paneli';
     }
@@ -935,20 +1058,17 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
     );
   }
 
-  Widget _buildPendingReviewScreen(BuildContext context, UserModel userModel) {
+  /// "Onay" tab: application status, profile checklist and documents. Shown only
+  /// while the application is pending (bottom nav entry 6).
+  Widget _buildApprovalTab(BuildContext context, UserModel userModel) {
     final colorScheme = Theme.of(context).colorScheme;
     final statusLabel = userModel.providerStatus == 'pending_review'
         ? 'Ön incelemede'
         : 'Onay bekleniyor';
 
-    return Scaffold(
-      backgroundColor: colorScheme.background,
-      appBar: const CleanzaWorkspaceAppBar(
-        workspace: WorkspaceKind.provider,
-        title: 'Usta Paneli',
-        showBack: false,
-      ),
-      body: SingleChildScrollView(
+    return ColoredBox(
+      color: colorScheme.background,
+      child: SingleChildScrollView(
         padding: EdgeInsets.all(24.w),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1039,6 +1159,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
             ),
             SizedBox(height: 20.h),
             _buildPermissionsPanel(userModel, pending: true),
+            SizedBox(height: 20.h),
+            _buildProfileChecklist(context, userModel),
             SizedBox(height: 24.h),
             Text(
               'Onay sürecinde',
@@ -1051,7 +1173,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
             SizedBox(height: 12.h),
             _pendingInfoRow(
               Icons.work_off_outlined,
-              'İş ilanlarını görüntüleyemez ve teklif veremezsin.',
+              'İlanları görebilirsin ama teklif vermek için onay gerekir.',
             ),
             _pendingInfoRow(
               Icons.verified_user_outlined,
@@ -1171,6 +1293,313 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// İlanlar tab for a registered-but-unapproved usta: every open job in their
+  /// city (so the app visibly "has work"), own-category/area jobs starred in
+  /// orange, bidding locked until approval (enforced server-side as well).
+  Widget _buildPendingJobFeed(WidgetRef ref, UserModel user) {
+    final jobsAsync = ref.watch(pendingJobsProvider);
+    bool isOwn(JobCard job) =>
+        ProviderJobMatchHelpers.doesProviderServeCategory(user, job) &&
+        ProviderJobMatchHelpers.doesProviderCoverJob(user, job);
+
+    return jobsAsync.when(
+      data: (rawJobs) {
+        final jobs = ProviderJobMatcher.previewJobsForPendingProvider(
+          provider: user,
+          rawJobs: rawJobs,
+        );
+        final ordered = [
+          for (final job in jobs)
+            if (isOwn(job)) job,
+          for (final job in jobs)
+            if (!isOwn(job)) job,
+        ];
+        final ownCount = jobs.where(isOwn).length;
+        return CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 8.h),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        InkWell(
+                          onTap: () => setState(() => _selectedIndex = 6),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            width: double.infinity,
+                            padding: EdgeInsets.all(12.w),
+                            decoration: BoxDecoration(
+                              color: AppTheme.accentMustard.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: AppTheme.accentMustard.withOpacity(0.45),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.hourglass_top_rounded,
+                                  color: AppTheme.accentMustard,
+                                  size: 22.sp,
+                                ),
+                                SizedBox(width: 10.w),
+                                Expanded(
+                                  child: Text(
+                                    'Başvurun inceleniyor. Onaylanınca teklif '
+                                    'verebilirsin. Belgelerini tamamlamak için '
+                                    '"Onay" sekmesine dokun.',
+                                    style: TextStyle(
+                                      color: AppTheme.textCream,
+                                      fontSize: 12.5.sp,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: 12.h),
+                        Text(
+                          jobs.isEmpty
+                              ? 'Şu an şehrinde açık ilan yok'
+                              : 'Şehrinde ${jobs.length} açık ilan var',
+                          style: TextStyle(
+                            color: AppTheme.textCream,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 18.sp,
+                          ),
+                        ),
+                        if (ownCount > 0) ...[
+                          SizedBox(height: 4.h),
+                          Text(
+                            'Turuncu işaretli $ownCount ilan senin alanında.',
+                            style: TextStyle(
+                              color: AppTheme.secondaryGrey,
+                              fontSize: 12.sp,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (jobs.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(20.w),
+                    child: const ProviderEmptyStateCard(
+                      message:
+                          'Şu anda şehrinde açık ilan yok. Yeni ilanlar geldikçe burada görünecek.',
+                    ),
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final job = ordered[index];
+                    return JobListingCard(
+                      job: job,
+                      viewerUid: user.uid,
+                      timeAgo: _getTimeAgo(job.createdAt),
+                      ownArea: isOwn(job),
+                      bidLocked: true,
+                      onOpenDetail: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              ProviderJobDetailScreen(jobId: job.id),
+                        ),
+                      ),
+                      onOfferTap: () => setState(() => _selectedIndex = 6),
+                    );
+                  }, childCount: ordered.length),
+                ),
+              ),
+          ],
+        );
+      },
+      loading: () => Center(
+        child: CircularProgressIndicator(color: AppTheme.accentMustard),
+      ),
+      error: (err, _) => Center(
+        child: Padding(
+          padding: EdgeInsets.all(24.w),
+          child: Text(
+            'İlanlar yüklenemedi. Lütfen daha sonra tekrar deneyin.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// "Profilini tamamla": what an usta can do while waiting for approval, one
+  /// tap each, with done-state where the profile data tells us. Reuses the
+  /// existing screens (no new data model): bölge, belgeler, portfolyo, profil.
+  Widget _buildProfileChecklist(BuildContext context, UserModel user) {
+    final docsDone = !computeProviderDocumentStatus(
+      user,
+    ).hasAnyMissingDocuments;
+    final areasDone = ProviderJobMatcher.hasServiceAreaConfigured(user);
+    final hasPhoto = (user.profilePhotoUrl ?? user.photoUrl ?? '')
+        .trim()
+        .isNotEmpty;
+    final hasBio = (user.bio ?? '').trim().isNotEmpty;
+    final profileDone = hasPhoto && hasBio;
+
+    void open(Widget screen) =>
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+
+    final items =
+        <
+          ({
+            IconData icon,
+            String title,
+            String hint,
+            bool done,
+            VoidCallback onTap,
+          })
+        >[
+          (
+            icon: Icons.map_outlined,
+            title: 'Hizmet bölgelerin',
+            hint: 'Hangi ilçe ve mahallelerde çalışacağını seç.',
+            done: areasDone,
+            onTap: () => open(const ProviderServiceAreasScreen()),
+          ),
+          (
+            icon: Icons.badge_outlined,
+            title: 'Belgelerin',
+            hint: 'Kimlik, ikamet adresi ve adli sicil kaydı.',
+            done: docsDone,
+            onTap: () => open(const ProviderDocumentsScreen()),
+          ),
+          (
+            icon: Icons.photo_library_outlined,
+            title: 'Portfolyon',
+            hint: 'Yaptığın işlerin fotoğraflarını ekle; müşteriler güvenir.',
+            done: false,
+            onTap: () => open(const ProviderPortfolioScreen()),
+          ),
+          (
+            icon: Icons.person_outline,
+            title: 'Profil fotoğrafı ve kısa tanıtım',
+            hint: 'Kendini tanıt: tecrübe, uzmanlık, çalışma şeklin.',
+            done: profileDone,
+            onTap: () => open(const ProviderProfileScreen()),
+          ),
+        ];
+    final doneCount = items.where((i) => i.done).length;
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.accentMustard.withOpacity(0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Profilini tamamla',
+                  style: TextStyle(
+                    color: AppTheme.textCream,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16.sp,
+                  ),
+                ),
+              ),
+              Text(
+                '$doneCount/${items.length}',
+                style: TextStyle(
+                  color: AppTheme.accentMustard,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14.sp,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 4.h),
+          Text(
+            'Onay beklerken bunları tamamla; profili dolu ustalar daha hızlı onaylanır ve daha çok iş alır.',
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.75),
+              fontSize: 12.5.sp,
+              height: 1.4,
+            ),
+          ),
+          SizedBox(height: 10.h),
+          for (final item in items)
+            InkWell(
+              onTap: item.onTap,
+              borderRadius: BorderRadius.circular(10),
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 8.h),
+                child: Row(
+                  children: [
+                    Icon(
+                      item.done
+                          ? Icons.check_circle
+                          : Icons.radio_button_unchecked,
+                      color: item.done ? Colors.green : AppTheme.accentMustard,
+                      size: 24.sp,
+                    ),
+                    SizedBox(width: 12.w),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.title,
+                            style: TextStyle(
+                              color: AppTheme.textCream,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14.sp,
+                            ),
+                          ),
+                          Text(
+                            item.hint,
+                            style: TextStyle(
+                              color: AppTheme.textCream.withValues(alpha: 0.65),
+                              fontSize: 12.sp,
+                              height: 1.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right,
+                      color: AppTheme.secondaryGrey,
+                      size: 22.sp,
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );

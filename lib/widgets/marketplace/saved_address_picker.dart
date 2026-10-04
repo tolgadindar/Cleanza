@@ -86,7 +86,7 @@ class _SavedAddressPickerState extends State<SavedAddressPicker> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 24),
         child: Center(
           child: CircularProgressIndicator(color: AppTheme.accentMustard),
@@ -101,7 +101,7 @@ class _SavedAddressPickerState extends State<SavedAddressPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Kayıtlı adreslerinizden birini seçin',
           style: TextStyle(
             color: AppTheme.textCream,
@@ -124,7 +124,7 @@ class _SavedAddressPickerState extends State<SavedAddressPicker> {
                 style: BorderStyle.solid,
               ),
             ),
-            child: const Row(
+            child: Row(
               children: [
                 Icon(Icons.add_location_alt_outlined,
                     color: AppTheme.accentMustard),
@@ -176,7 +176,7 @@ class _SavedAddressPickerState extends State<SavedAddressPicker> {
                 children: [
                   Text(
                     address.title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.bold,
                     ),

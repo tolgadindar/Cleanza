@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../services/firestore_service.dart';
+import '../services/admin_operations_service.dart';
 import '../models/user_model.dart';
 import '../utils/feedback_utils.dart';
 
@@ -24,8 +25,44 @@ class AdminProviderReviewScreen extends ConsumerStatefulWidget {
 class _AdminProviderReviewScreenState
     extends ConsumerState<AdminProviderReviewScreen> {
   final Set<String> _processingUids = {};
+  final _adminService = AdminOperationsService();
   bool _loadingAccess = true;
   AdminAccessCheckResult? _accessResult;
+
+  Future<String?> _promptRejectReason(UserModel provider) {
+    final controller = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppTheme.surfaceOlive,
+        title: Text('Reddet', style: TextStyle(color: AppTheme.textCream)),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLines: 3,
+          style: TextStyle(color: AppTheme.textCream),
+          decoration: const InputDecoration(
+            labelText: 'Ret gerekçesi',
+            hintText: 'Örn: Belgeler eksik/geçersiz',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Vazgeç'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.accentMustard,
+              foregroundColor: AppTheme.backgroundOlive,
+            ),
+            child: const Text('Reddet'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -192,11 +229,11 @@ class _AdminProviderReviewScreenState
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _accessResult = const AdminAccessCheckResult(
+        _accessResult = AdminAccessCheckResult(
           adminDocPath: 'staff/<error>',
           docExists: false,
           isAdmin: false,
-          firestoreErrorMessage: 'Staff erişim sonucu alınamadı.',
+          firestoreErrorMessage: 'Staff erişim sonucu alınamadı: $e',
         );
         _loadingAccess = false;
       });
@@ -224,7 +261,7 @@ class _AdminProviderReviewScreenState
         backgroundColor: AppTheme.surfaceOlive,
         title: Text(
           actionLabel,
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
         ),
         content: Text(
           '${provider.displayName ?? provider.email} için "$actionLabel" işlemini uygulamak istiyor musun?',
@@ -673,7 +710,7 @@ class _AdminProviderReviewScreenState
                                   .trim()[0]
                                   .toUpperCase()
                             : 'U',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.textCream,
                           fontWeight: FontWeight.bold,
                         ),
@@ -815,16 +852,22 @@ class _AdminProviderReviewScreenState
                 Expanded(
                   child: OutlinedButton(
                     onPressed: actionsEnabled
-                        ? () => _runAction(
-                            provider: provider,
-                            actionLabel: 'Reddet',
-                            action: () => ref
-                                .read(firestoreServiceProvider)
-                                .rejectProviderApplication(
-                                  uid: provider.uid,
-                                  adminUid: adminUid,
-                                ),
-                          )
+                        ? () async {
+                            final reason = await _promptRejectReason(provider);
+                            if (reason == null || reason.isEmpty || !mounted) {
+                              return;
+                            }
+                            await _runAction(
+                              provider: provider,
+                              actionLabel: 'Reddet',
+                              action: () => _adminService
+                                  .setProviderAccountStatus(
+                                    providerId: provider.uid,
+                                    status: 'rejected',
+                                    reason: reason,
+                                  ),
+                            );
+                          }
                         : null,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.red.shade300,
@@ -866,12 +909,10 @@ class _AdminProviderReviewScreenState
                         ? () => _runAction(
                             provider: provider,
                             actionLabel: 'Onayla',
-                            action: () => ref
-                                .read(firestoreServiceProvider)
-                                .approveProviderApplication(
-                                  uid: provider.uid,
-                                  adminUid: adminUid,
-                                ),
+                            action: () => _adminService.setProviderAccountStatus(
+                              providerId: provider.uid,
+                              status: 'approved',
+                            ),
                           )
                         : null,
                     style: ElevatedButton.styleFrom(

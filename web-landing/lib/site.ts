@@ -6,6 +6,8 @@ export const SITE_URL = legalCompany.website;
 // subdomain is commissioned, keep customer/provider flows on Firebase's
 // stable application host so landing navigation never loops back to itself.
 export const APP_URL = "https://cleanza-app-35ca2.web.app";
+export const GOOGLE_PLAY_URL =
+  "https://play.google.com/store/apps/details?id=com.birtakimyazilim.cleanza";
 
 export const EMAIL_INFO = legalCompany.legalEmail;
 /** Resmi iletişim ve destek — kanonik tek adres */
@@ -20,7 +22,7 @@ export const PUBLIC_WHATSAPP_DISPLAY = "0544 199 50 35";
 export const PUBLIC_WHATSAPP_NORMALIZED = "905441995035";
 export const PUBLIC_WHATSAPP_URL =
   `https://wa.me/${PUBLIC_WHATSAPP_NORMALIZED}?text=${encodeURIComponent(
-    "Merhaba Cleanza, 25 Ağustos kontrollü soft launch hakkında bilgi almak istiyorum.",
+    "Merhaba Cleanza, hizmet almak veya usta başvurusu hakkında bilgi almak istiyorum.",
   )}`;
 
 export const REGISTERED_LEGAL_ENTITY = legalCompany.legalEntityTitle;

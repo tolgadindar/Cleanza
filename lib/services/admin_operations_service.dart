@@ -8,6 +8,16 @@ class AdminOperationsService {
 
   final FirebaseFunctions _functions;
 
+  /// Internal Cleanza record (not an official e-Fatura) for a regular,
+  /// non-corporate job's captured payment — see functions/src/marketplace/
+  /// job_invoice.ts. Corporate jobs use getCorporateJobInvoiceData instead.
+  Future<Map<String, dynamic>> getJobInvoiceRecord(String jobId) async {
+    final result = await _functions
+        .httpsCallable('getJobInvoiceRecord')
+        .call(<String, dynamic>{'jobId': jobId});
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
   Future<List<Map<String, dynamic>>> search({
     required String query,
     required String environment,
@@ -149,6 +159,122 @@ class AdminOperationsService {
       'reason': reason,
       'environment': 'sandbox',
       'testRunId': testRunId,
+    });
+  }
+
+  /// Live-environment identity/KYC stopgap — writes fullName, identityNumber
+  /// and verifiedAddress, the fields iyzico_checkout.ts requires before it
+  /// will initialize a real payment, which no customer-facing screen
+  /// currently collects.
+  Future<void> setCustomerPaymentIdentity({
+    String? customerId,
+    String? email,
+    required String firstName,
+    required String lastName,
+    required String identityNumber,
+    required String verifiedAddress,
+    required String reason,
+    required String environment,
+  }) async {
+    await _functions.httpsCallable('correctAdminCustomerIdentity').call({
+      if (customerId != null && customerId.isNotEmpty) 'customerId': customerId,
+      if (email != null && email.isNotEmpty) 'email': email,
+      'firstName': firstName,
+      'lastName': lastName,
+      'identityNumber': identityNumber,
+      'verifiedAddress': verifiedAddress,
+      'reason': reason,
+      'environment': environment,
+    });
+  }
+
+  /// Reverts an accidental provider registration (entering the provider
+  /// interview screen writes isProvider:true immediately, before review) so
+  /// a customer-only account stops being misrouted to the provider home.
+  /// Refuses accounts whose application already reached admin review.
+  Future<void> revertAccidentalProviderRegistration({
+    String? userId,
+    String? email,
+    required String reason,
+    required String environment,
+  }) async {
+    await _functions.httpsCallable('adminRevertAccidentalProviderRegistration').call({
+      if (userId != null && userId.isNotEmpty) 'userId': userId,
+      if (email != null && email.isNotEmpty) 'email': email,
+      'reason': reason,
+      'environment': environment,
+    });
+  }
+
+  /// Recalculates a provider's trust profile (trust score, document
+  /// compliance status, mandatory-training status) from source events —
+  /// use when a stale profile is blocking offer acceptance even though the
+  /// provider's underlying documents/training are actually fine.
+  Future<void> recalculateProviderTrust({
+    String? providerId,
+    String? email,
+    required String environment,
+  }) async {
+    await _functions.httpsCallable('recalculateProviderTrust').call({
+      if (providerId != null && providerId.isNotEmpty) 'providerId': providerId,
+      if (email != null && email.isNotEmpty) 'email': email,
+      'environment': environment,
+    });
+  }
+
+  /// Staff override of a provider's working-hours calendar — use when a
+  /// provider is genuinely willing to work but their default 09:00-19:00
+  /// shift blocks an otherwise-eligible offer acceptance.
+  Future<void> updateProviderAvailability({
+    String? providerId,
+    String? email,
+    required String reason,
+    required String environment,
+    String shiftStart = '00:00',
+    String shiftEnd = '23:59',
+  }) async {
+    await _functions.httpsCallable('updateProviderAvailability').call({
+      if (providerId != null && providerId.isNotEmpty) 'providerId': providerId,
+      if (email != null && email.isNotEmpty) 'email': email,
+      'reason': reason,
+      'environment': environment,
+      'shiftStart': shiftStart,
+      'shiftEnd': shiftEnd,
+      'workingDays': const [1, 2, 3, 4, 5, 6, 7],
+    });
+  }
+
+  /// Clears a provider's active-job lock (activeJobId/isLockedByActiveJob)
+  /// for jobs left stuck by data corruption — mirrors what a real OTP
+  /// confirmation would have cleared.
+  Future<void> releaseProviderActiveJobLock({
+    String? providerId,
+    String? email,
+    required String reason,
+  }) async {
+    await _functions.httpsCallable('adminReleaseProviderActiveJobLock').call({
+      if (providerId != null && providerId.isNotEmpty) 'providerId': providerId,
+      if (email != null && email.isNotEmpty) 'email': email,
+      'reason': reason,
+    });
+  }
+
+  /// The actual account-level provider approval gate (setProviderAccountStatus
+  /// in provider_capability_admin.ts) — flips providerStatus from
+  /// pending_review to approved/rejected and grants the can*/documentsApproved
+  /// flags offer/checkout eligibility actually reads. Replaces the old direct
+  /// Firestore write (FirestoreService.approveProviderApplication /
+  /// rejectProviderApplication), which firestore.rules never actually let
+  /// take a provider out of pending_review.
+  Future<void> setProviderAccountStatus({
+    required String providerId,
+    required String status,
+    String reason = '',
+  }) async {
+    await _functions.httpsCallable('setProviderAccountStatus').call({
+      'providerId': providerId,
+      'status': status,
+      'reason': reason,
     });
   }
 }

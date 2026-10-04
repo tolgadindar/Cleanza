@@ -19,9 +19,24 @@ const sharedSrc = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, 'src',
         strict_1.default.match(src, /assertUserRateLimit\(\{/);
         strict_1.default.match(src, /action: 'provider_rehber_chat'/);
     });
-    (0, node_test_1.it)('moderates the incoming message before sending it to the model', () => {
+    (0, node_test_1.it)('moderates the incoming message and always records a moderation event', () => {
         strict_1.default.match(src, /moderatePlatformText\(message\)/);
-        strict_1.default.match(src, /block_message/);
+        strict_1.default.match(src, /writeModerationEvent\(\{/);
+    });
+    (0, node_test_1.it)('escalates a genuine threat to a real CRM case instead of silently continuing', () => {
+        strict_1.default.match(src, /moderation\.requiresUrgentCase/);
+        strict_1.default.match(src, /writeUrgentWorkflow\(\{/);
+    });
+    (0, node_test_1.it)('does not hard-block on the peer-to-peer bypass pattern (no human counterparty in an AI chat)', () => {
+        strict_1.default.doesNotMatch(src, /moderation\.action === 'block_message'/);
+    });
+    (0, node_test_1.it)('sends the redacted text (not raw PII) to Claude when phone/email/IBAN is detected', () => {
+        strict_1.default.match(src, /moderation\.action === 'redact_sensitive_part' \|\| moderation\.action === 'hold_for_review'/);
+        strict_1.default.match(src, /moderation\.redactedText/);
+        strict_1.default.match(src, /text: safeMessage/);
+    });
+    (0, node_test_1.it)('tells providers a failed customer payment is usually their own unfinished finance profile', () => {
+        strict_1.default.match(src, /Vergi ve Ödeme Bilgileri/);
     });
     (0, node_test_1.it)('a provider can never read or write another user\'s conversation', () => {
         const rulesSrc = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, '..', 'firestore.rules'), 'utf8');
@@ -35,6 +50,13 @@ const sharedSrc = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, 'src',
         strict_1.default.match(src, /100\.000 TL'ye kadar %15/);
         strict_1.default.match(src, /8/);
         strict_1.default.match(src, /sabittir/);
+    });
+    (0, node_test_1.it)('routes provider applicants only to the official Android app and never promises acceptance', () => {
+        strict_1.default.match(src, /https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.birtakimyazilim\.cleanza&hl=tr/);
+        strict_1.default.match(src, /"Usta" hesabı oluşturmasını/);
+        strict_1.default.match(src, /Başvurunun otomatik kabul edilmediğini/);
+        strict_1.default.match(src, /Kabul veya iş garantisi verme/);
+        strict_1.default.match(src, /APK dosyası/);
     });
     (0, node_test_1.it)('the Anthropic API key is only referenced as a declared secret, never inlined', () => {
         strict_1.default.match(sharedSrc, /defineSecret\('ANTHROPIC_API_KEY'\)/);

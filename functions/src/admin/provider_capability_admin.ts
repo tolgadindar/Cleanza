@@ -8,6 +8,7 @@
  * existing 'providers.approve' staff permission (see DO_NOT_DUPLICATE.md —
  * CRM authorization canonical owner is staff_permissions.ts).
  */
+import * as admin from 'firebase-admin';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { adminFirestore, adminFieldValue } from '../test_accounts/admin_sdk';
 import { loadStaffContext, assertStaffPermission, writeStaffAudit } from './staff_permissions';
@@ -181,7 +182,7 @@ export const listProviderCapabilityRequests = onCall(
   },
 );
 
-const VALID_ACCOUNT_STATUSES = new Set(['approved', 'rejected']);
+const VALID_ACCOUNT_STATUSES = new Set(['approved', 'rejected', 'suspended']);
 
 /**
  * The actual account-level provider approval gate — separate from both
@@ -205,10 +206,10 @@ export const setProviderAccountStatus = onCall(
 
     if (!providerId) throw new HttpsError('invalid-argument', 'providerId gerekli.');
     if (!VALID_ACCOUNT_STATUSES.has(status)) {
-      throw new HttpsError('invalid-argument', "status 'approved' veya 'rejected' olmalı.");
+      throw new HttpsError('invalid-argument', "status 'approved', 'rejected' veya 'suspended' olmalı.");
     }
-    if (status === 'rejected' && !reason) {
-      throw new HttpsError('invalid-argument', 'Ret için neden gerekli.');
+    if ((status === 'rejected' || status === 'suspended') && !reason) {
+      throw new HttpsError('invalid-argument', 'Bu işlem için neden gerekli.');
     }
 
     const ref = db().collection('users').doc(providerId);
@@ -238,16 +239,54 @@ export const setProviderAccountStatus = onCall(
             canReceiveScheduledJobs: true,
             canDoDiscovery: true,
             canReceiveEmergencyJobs: true,
+            // Scheduling's providerEligibilityFailure() (scheduling_system.ts)
+            // and providerMapProjection() (admin_operations.ts) both gate
+            // offer acceptance on the aggregate documentsApproved flag — no
+            // other real (non-seed) admin path ever set it, so every
+            // genuinely approved live provider was silently blocked from
+            // ever having an offer accepted. Account approval is the actual
+            // staff review step, so it's the correct place to flip this too.
+            documentsApproved: true,
+            // Same gap for availableNow: providerEligibilityFailure() also
+            // requires users/{uid}.availableNow === true (or emergencyAvailable,
+            // which likewise is never written to this doc — only to the
+            // separate provider_calendars doc). No provider-facing screen
+            // ever sets this field, so every real provider defaulted to
+            // permanently "unavailable" and could never have an offer
+            // accepted. Default newly-approved providers to available; a
+            // proper self-service busy/available toggle is a follow-up.
+            availableNow: true,
           }
-        : {
-            ...common,
-            providerStatus: 'rejected',
-            isProviderApproved: false,
-            rejectedAt: FieldValue.serverTimestamp(),
-            rejectedByUid: ctx.uid,
-            rejectedByEmail: ctx.email,
-            rejectionReason: reason,
-          };
+        : status === 'suspended'
+          ? {
+              ...common,
+              providerStatus: 'suspended',
+              isProviderApproved: false,
+              // Mirror the rejection-path lockout so a suspended provider
+              // can't keep bidding/receiving jobs through some other flag
+              // listApprovedProvidersHandler doesn't check — suspension must
+              // actually stop the account, not just drop it off one list.
+              canBid: false,
+              canSubmitOffers: false,
+              canReceiveJobs: false,
+              canReceiveScheduledJobs: false,
+              canDoDiscovery: false,
+              canReceiveEmergencyJobs: false,
+              availableNow: false,
+              suspendedAt: FieldValue.serverTimestamp(),
+              suspendedByUid: ctx.uid,
+              suspendedByEmail: ctx.email,
+              suspensionReason: reason,
+            }
+          : {
+              ...common,
+              providerStatus: 'rejected',
+              isProviderApproved: false,
+              rejectedAt: FieldValue.serverTimestamp(),
+              rejectedByUid: ctx.uid,
+              rejectedByEmail: ctx.email,
+              rejectionReason: reason,
+            };
 
     await ref.set(payload, { merge: true });
 
@@ -261,6 +300,160 @@ export const setProviderAccountStatus = onCall(
     });
 
     return { ok: true };
+  },
+);
+
+
+// ---------------------------------------------------------------------------
+// Closing / deleting a usta account (2026-10-04, operatör talebi: "usta hesabını
+// silme" - admin her şeyi yapabilmeli). Two modes:
+//  - close:  the account can no longer sign in or work, but every job, offer,
+//            payment and voucher stays for accounting/disputes (default).
+//  - delete: permanent removal, ONLY for an account with no history at all
+//            (e.g. a test or mistaken sign-up). Anything with history must be
+//            closed instead.
+// Refused while the usta has a job in progress, for staff accounts, for the
+// caller's own account and for Cleanza Ekibi members (their payout account is
+// in use - remove the team membership first).
+// ---------------------------------------------------------------------------
+
+export type ProviderClosureMode = 'close' | 'delete';
+
+export type ProviderClosureFacts = {
+  mode: ProviderClosureMode;
+  user: Record<string, unknown> | undefined;
+  isSelf: boolean;
+  hasStaffDoc: boolean;
+  openJobCount: number;
+  hasProviderJobs: boolean;
+  hasCustomerJobs: boolean;
+  hasOffers: boolean;
+  hasPayments: boolean;
+  hasVouchers: boolean;
+  hasSubMerchant: boolean;
+};
+
+export type ProviderClosureDecision =
+  | { ok: true; disableSignIn: boolean }
+  | { ok: false; message: string };
+
+export function evaluateProviderClosure(f: ProviderClosureFacts): ProviderClosureDecision {
+  const fail = (message: string): ProviderClosureDecision => ({ ok: false, message });
+  if (!f.user || f.user.isProvider !== true) return fail('Usta hesabı bulunamadı.');
+  if (f.isSelf) return fail('Kendi hesabınızı kapatamazsınız.');
+  if (f.hasStaffDoc) return fail('Personel hesabı bu ekrandan kapatılamaz.');
+  if (f.user.isCleanzaInternalTeam === true) {
+    return fail('Önce hesabı Cleanza Ekibi üyeliğinden çıkarın.');
+  }
+  if (f.user.isLockedByActiveJob === true || String(f.user.activeJobId ?? '').trim() || f.openJobCount > 0) {
+    return fail('Ustanın devam eden bir işi var. İş bitmeden hesap kapatılamaz.');
+  }
+  if (f.mode === 'delete') {
+    if (f.hasCustomerJobs) return fail('Bu hesabın müşteri geçmişi var. Silmek yerine hesabı kapatın.');
+    if (f.hasProviderJobs || f.hasOffers || f.hasPayments || f.hasVouchers || f.hasSubMerchant) {
+      return fail('Hesabın iş, teklif veya ödeme geçmişi var. Kalıcı silinemez; hesabı kapatın.');
+    }
+    return { ok: true, disableSignIn: true };
+  }
+  // Closing a usta who is also a customer with history must not lock the customer side.
+  return { ok: true, disableSignIn: !f.hasCustomerJobs };
+}
+
+const TERMINAL_JOB_STATUSES = new Set(['completed', 'cancelled', 'canceled', 'expired', 'closed', 'refunded', 'rejected']);
+
+export const closeProviderAccount = onCall(
+  { region: 'us-central1', enforceAppCheck: true },
+  async (request) => {
+    const ctx = await loadStaffContext(request);
+    const providerId = String(request.data?.providerId ?? '').trim();
+    const reason = String(request.data?.reason ?? '').trim();
+    const mode: ProviderClosureMode = request.data?.mode === 'delete' ? 'delete' : 'close';
+    if (!providerId) throw new HttpsError('invalid-argument', 'providerId gerekli.');
+    if (reason.length < 5) throw new HttpsError('invalid-argument', 'Neden en az 5 karakter olmalı.');
+
+    if (mode === 'delete') {
+      if (!ctx.isProtectedSuperAdmin && ctx.roleTemplate !== 'super_admin') {
+        throw new HttpsError('permission-denied', 'Kalıcı silme yalnızca süper yönetici içindir.');
+      }
+    } else {
+      assertStaffPermission(ctx, 'providers.suspend');
+    }
+
+    const database = db();
+    const userRef = database.collection('users').doc(providerId);
+    const [userSnap, staffSnap, providerJobs, customerJobs, offers, payments, vouchers, finance] = await Promise.all([
+      userRef.get(),
+      database.collection('staff').doc(providerId).get(),
+      database.collection('jobs').where('providerId', '==', providerId).limit(50).get(),
+      database.collection('jobs').where('customerId', '==', providerId).limit(1).get(),
+      database.collection('offers').where('providerId', '==', providerId).limit(1).get(),
+      database.collection('payments').where('providerId', '==', providerId).limit(1).get(),
+      database.collection('expenseVouchersPrivate').where('providerId', '==', providerId).limit(1).get(),
+      database.collection('providerFinancePrivate').doc(providerId).get(),
+    ]);
+
+    const decision = evaluateProviderClosure({
+      mode,
+      user: userSnap.exists ? (userSnap.data() as Record<string, unknown>) : undefined,
+      isSelf: providerId === ctx.uid,
+      hasStaffDoc: staffSnap.exists,
+      openJobCount: providerJobs.docs.filter((d) => !TERMINAL_JOB_STATUSES.has(String(d.data().status ?? ''))).length,
+      hasProviderJobs: !providerJobs.empty,
+      hasCustomerJobs: !customerJobs.empty,
+      hasOffers: !offers.empty,
+      hasPayments: !payments.empty,
+      hasVouchers: !vouchers.empty,
+      hasSubMerchant: Boolean(String(finance.data()?.subMerchantKey ?? '').trim()),
+    });
+    if (!decision.ok) throw new HttpsError('failed-precondition', decision.message);
+
+    const FieldValue = adminFieldValue();
+    if (mode === 'delete') {
+      const batch = database.batch();
+      batch.delete(userRef);
+      batch.delete(database.collection('providers').doc(providerId));
+      batch.delete(database.collection('providerFinancePrivate').doc(providerId));
+      await batch.commit();
+      try {
+        await admin.auth().deleteUser(providerId);
+      } catch (error) {
+        if ((error as { code?: string }).code !== 'auth/user-not-found') throw error;
+      }
+    } else {
+      const closed = {
+        providerStatus: 'closed',
+        isProviderApproved: false,
+        canBid: false,
+        canSubmitOffers: false,
+        canReceiveJobs: false,
+        canReceiveScheduledJobs: false,
+        canDoDiscovery: false,
+        canReceiveEmergencyJobs: false,
+        availableNow: false,
+        accountClosedAt: FieldValue.serverTimestamp(),
+        accountClosedByUid: ctx.uid,
+        accountClosedReason: reason,
+        updatedAt: FieldValue.serverTimestamp(),
+      };
+      await userRef.set(closed, { merge: true });
+      const providerDoc = database.collection('providers').doc(providerId);
+      if ((await providerDoc.get()).exists) await providerDoc.set(closed, { merge: true });
+      if (decision.disableSignIn) {
+        await admin.auth().updateUser(providerId, { disabled: true });
+        await admin.auth().revokeRefreshTokens(providerId);
+      }
+    }
+
+    await writeStaffAudit({
+      eventType: mode === 'delete' ? 'provider_account_deleted' : 'provider_account_closed',
+      actorUid: ctx.uid,
+      providerId,
+      reason,
+      signInDisabled: decision.disableSignIn,
+      isTestData: userSnap.data()?.isTestData === true,
+    });
+
+    return { ok: true, mode, signInDisabled: decision.disableSignIn };
   },
 );
 
@@ -317,6 +510,61 @@ export const setVerificationDocumentStatus = onCall(
       docType,
       status,
       isTestData: snap.data()?.isTestData === true,
+    });
+
+    return { ok: true };
+  },
+);
+
+/**
+ * Admin-only stopgap that clears a provider's active-job lock
+ * (activeJobId/isLockedByActiveJob/lockReason) without going through the
+ * normal confirmJobOtp completion path — for jobs left stuck by data
+ * corruption (e.g. the markWorkFinished client bug fixed alongside this,
+ * which used to write status:'completed' straight to Firestore, skipping
+ * the OTP confirmation that's the only other place this lock is normally
+ * cleared). Mirrors confirmJobOtp's exact clearing payload
+ * (functions/src/payments/confirm_job_otp.ts) so the provider ends up in
+ * the same state a real OTP confirmation would have left them in.
+ */
+export const adminReleaseProviderActiveJobLock = onCall(
+  { region: 'us-central1' },
+  async (request) => {
+    const ctx = await loadStaffContext(request);
+    assertStaffPermission(ctx, 'providers.approve');
+
+    let providerId = String(request.data?.providerId ?? '').trim();
+    const email = String(request.data?.email ?? '').trim().toLowerCase();
+    const reason = String(request.data?.reason ?? '').trim();
+    if (!providerId && email) {
+      const byEmail = await db().collection('users').where('email', '==', email).limit(1).get();
+      if (byEmail.empty) throw new HttpsError('not-found', 'Bu e-postayla kullanıcı bulunamadı.');
+      providerId = byEmail.docs[0].id;
+    }
+    if (!providerId || !reason) throw new HttpsError('invalid-argument', 'Usta ve gerekçe zorunludur.');
+
+    const FieldValue = adminFieldValue();
+    const lockPayload = {
+      activeJobId: FieldValue.delete(),
+      isLockedByActiveJob: false,
+      lockReason: FieldValue.delete(),
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+    const userRef = db().collection('users').doc(providerId);
+    const userSnap = await userRef.get();
+    if (!userSnap.exists) throw new HttpsError('not-found', 'Usta bulunamadı.');
+    await userRef.set(lockPayload, { merge: true });
+    const providerRef = db().collection('providers').doc(providerId);
+    if ((await providerRef.get()).exists) {
+      await providerRef.set(lockPayload, { merge: true });
+    }
+
+    await writeStaffAudit({
+      eventType: 'provider_active_job_lock_released',
+      actorUid: ctx.uid,
+      providerId,
+      reason,
+      isTestData: userSnap.data()?.isTestData === true,
     });
 
     return { ok: true };

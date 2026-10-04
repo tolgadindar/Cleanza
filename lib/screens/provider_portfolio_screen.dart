@@ -109,7 +109,7 @@ class _ProviderPortfolioScreenState
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text(
+        title: Text(
           "Portfolyo Ekle",
           style: TextStyle(color: AppTheme.textCream),
         ),
@@ -119,7 +119,7 @@ class _ProviderPortfolioScreenState
             children: [
               TextField(
                 controller: titleController,
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
                 decoration: InputDecoration(
                   labelText: "İş Başlığı *",
                   hintText: "Örn: Mutfak Tadilat",
@@ -137,7 +137,7 @@ class _ProviderPortfolioScreenState
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppTheme.accentMustard),
+                    borderSide: BorderSide(color: AppTheme.accentMustard),
                   ),
                 ),
               ),
@@ -145,7 +145,7 @@ class _ProviderPortfolioScreenState
               TextField(
                 controller: descController,
                 maxLines: 3,
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
                 decoration: InputDecoration(
                   labelText: "Açıklama",
                   hintText: "Yapılan işin detayları...",
@@ -163,7 +163,7 @@ class _ProviderPortfolioScreenState
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppTheme.accentMustard),
+                    borderSide: BorderSide(color: AppTheme.accentMustard),
                   ),
                 ),
               ),
@@ -211,18 +211,18 @@ class _ProviderPortfolioScreenState
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: const Text(
+        title: Text(
           "Silmek istediğinize emin misiniz?",
           style: TextStyle(color: AppTheme.textCream),
         ),
-        content: const Text(
+        content: Text(
           "Bu işlem geri alınamaz.",
           style: TextStyle(color: AppTheme.textCream),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text(
+            child: Text(
               "İptal",
               style: TextStyle(color: AppTheme.textCream),
             ),
@@ -302,13 +302,13 @@ class _ProviderPortfolioScreenState
         error: (err, _) => Center(
           child: Text(
             "Hata: $err",
-            style: const TextStyle(color: AppTheme.textCream),
+            style: TextStyle(color: AppTheme.textCream),
           ),
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _isUploading ? null : _addPortfolioItem,
-        backgroundColor: _isUploading ? Colors.grey : AppTheme.accentMustard,
+        backgroundColor: _isUploading ? AppTheme.secondaryGrey : AppTheme.accentMustard,
         icon: _isUploading
             ? const SizedBox(
                 width: 20,
@@ -318,10 +318,10 @@ class _ProviderPortfolioScreenState
                   strokeWidth: 2,
                 ),
               )
-            : const Icon(Icons.add_photo_alternate, color: AppTheme.textCream),
+            : Icon(Icons.add_photo_alternate, color: AppTheme.textCream),
         label: Text(
           _isUploading ? "Yükleniyor..." : "Fotoğraf Ekle",
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
         ),
       ),
     );
@@ -444,7 +444,7 @@ class _ProviderPortfolioScreenState
                       errorBuilder: (_, __, ___) => Container(
                         color: Colors.grey.shade800,
                         child: Center(
-                          child: Icon(Icons.broken_image, color: Colors.grey),
+                          child: Icon(Icons.broken_image, color: AppTheme.secondaryGrey),
                         ),
                       ),
                     ),
@@ -479,7 +479,7 @@ class _ProviderPortfolioScreenState
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 13,
                       color: AppTheme.textCream,
@@ -535,7 +535,7 @@ class _ProviderPortfolioScreenState
                   child: Center(
                     child: Icon(
                       Icons.broken_image,
-                      color: Colors.grey,
+                      color: AppTheme.secondaryGrey,
                       size: 50,
                     ),
                   ),
@@ -549,7 +549,7 @@ class _ProviderPortfolioScreenState
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: AppTheme.textCream,
@@ -569,7 +569,7 @@ class _ProviderPortfolioScreenState
                     width: double.infinity,
                     child: TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text(
+                      child: Text(
                         "Kapat",
                         style: TextStyle(color: AppTheme.textCream),
                       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../config/legal_company_config.dart';
+import '../../core/errors/safe_user_error.dart';
 import '../../core/legal/release/legal_release_acceptance_service.dart';
 import '../../core/legal/release/legal_release_document.dart';
 import '../../core/legal/release/legal_release_registry.dart';
@@ -78,11 +79,16 @@ class _TransactionPreInformationPanelState
         );
       }
       widget.onConfirmed();
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ön bilgilendirme kaydı oluşturulamadı.'),
+          SnackBar(
+            content: Text(
+              SafeUserError.messageFor(
+                e,
+                fallback: SafeUserError.generalActionFailure,
+              ),
+            ),
           ),
         );
       }
@@ -105,7 +111,7 @@ class _TransactionPreInformationPanelState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Ön Bilgilendirme Özeti',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -140,7 +146,7 @@ class _TransactionPreInformationPanelState
             value: _confirmed,
             onChanged: (v) => setState(() => _confirmed = v == true),
             activeColor: AppTheme.accentMustard,
-            title: const Text(
+            title: Text(
               'Ön bilgilendirme özetini okudum ve onaylıyorum.',
               style: TextStyle(color: AppTheme.textCream, fontSize: 13),
             ),
@@ -181,7 +187,7 @@ class _TransactionPreInformationPanelState
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+              style: TextStyle(color: AppTheme.textCream, fontSize: 12),
             ),
           ),
         ],

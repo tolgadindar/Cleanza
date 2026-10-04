@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../../core/shell/workspace_destinations.dart';
 
+import '../../core/errors/safe_user_error.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/customer_support_service.dart';
 
@@ -67,11 +68,14 @@ class _CustomerSupportRequestScreenState
         _message =
             'Talebiniz alındı. Cleanza destek ekibi sizinle iletişime geçecek.';
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _message = 'Talep gönderilemedi. Lütfen tekrar deneyin.';
+        _message = SafeUserError.messageFor(
+          e,
+          fallback: SafeUserError.generalRequestFailure,
+        );
       });
     }
   }
@@ -111,7 +115,7 @@ class _CustomerSupportRequestScreenState
             const SizedBox(height: 12),
             Text(
               'İlgili iş: ${widget.relatedJobId}',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.secondaryGrey,
                 fontSize: 12,
               ),
@@ -120,11 +124,11 @@ class _CustomerSupportRequestScreenState
           SwitchListTile(
             value: _preferredCallback,
             onChanged: (v) => setState(() => _preferredCallback = v),
-            title: const Text(
+            title: Text(
               'Geri aranmak istiyorum',
               style: TextStyle(color: AppTheme.textCream),
             ),
-            subtitle: const Text(
+            subtitle: Text(
               'Doğrulanmış telefon numaranız kullanılır.',
               style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
             ),
@@ -145,7 +149,7 @@ class _CustomerSupportRequestScreenState
               padding: const EdgeInsets.only(top: 16),
               child: Text(
                 _message!,
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
               ),
             ),
         ],

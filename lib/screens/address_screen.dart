@@ -6,6 +6,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../widgets/shell/cleanza_workspace_app_bar.dart';
 
 import '../core/customer/customer_saved_address_mapper.dart';
+import '../core/errors/safe_user_error.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
@@ -108,7 +109,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
     final code = e.code;
     final message = e.message ?? '';
     if (code == 'unauthenticated') {
-      return 'Oturum süreniz dolmuş olabilir. Lütfen yeniden giriş yapın.';
+      return SafeUserError.unauthenticatedMessage();
     }
     if (code == 'already-exists') {
       return 'Bu adres zaten kayıtlı.';
@@ -178,7 +179,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
               children: [
                 Text(
                   addressToEdit == null ? 'Yeni Adres Ekle' : 'Adresi Düzenle',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
                     color: AppTheme.textCream,
@@ -187,7 +188,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
                 SizedBox(height: 20.h),
                 TextFormField(
                   controller: titleController,
-                  style: const TextStyle(color: AppTheme.textCream),
+                  style: TextStyle(color: AppTheme.textCream),
                   decoration: _inputDecoration('Adres Başlığı (örn: Ev, Ofis)'),
                   validator: (v) =>
                       v == null || v.isEmpty ? 'Başlık giriniz' : null,
@@ -203,7 +204,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
                 SizedBox(height: 12.h),
                 TextFormField(
                   controller: buildingController,
-                  style: const TextStyle(color: AppTheme.textCream),
+                  style: TextStyle(color: AppTheme.textCream),
                   decoration: _inputDecoration(
                     'Bina / Daire / Erişim notu (isteğe bağlı)',
                   ),
@@ -455,7 +456,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
       ),
       child: Text(
         'Aktif adres: $_activeCount / $_limit (kalan: $_remaining)',
-        style: const TextStyle(
+        style: TextStyle(
           color: AppTheme.textCream,
           fontWeight: FontWeight.w600,
         ),
@@ -473,7 +474,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.orange.withValues(alpha: 0.4)),
       ),
-      child: const Text(
+      child: Text(
         'Eski adres kayıtları salt okunur görüntüleniyor. Yeni kayıtlar güvenli '
         'adres koleksiyonuna yazılır; otomatik taşıma bu aşamada yapılmaz.',
         style: TextStyle(color: AppTheme.textCream, fontSize: 12),
@@ -504,7 +505,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
         ),
         title: Text(
           address.title,
-          style: const TextStyle(
+          style: TextStyle(
             color: AppTheme.textCream,
             fontWeight: FontWeight.bold,
           ),
@@ -572,7 +573,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
           : FloatingActionButton(
               onPressed: _submitInFlight ? null : () => _showAddressDialog(),
               backgroundColor: AppTheme.accentMustard,
-              child: const Icon(Icons.add, color: AppTheme.backgroundOlive),
+              child: Icon(Icons.add, color: AppTheme.backgroundOlive),
             ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -583,7 +584,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
                 children: [
                   Text(
                     _error!,
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                   ),
                   SizedBox(height: 12.h),
                   FilledButton(
@@ -605,13 +606,13 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
                       padding: EdgeInsets.only(top: 80.h),
                       child: Column(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.location_off,
                             size: 64,
                             color: AppTheme.secondaryGrey,
                           ),
                           SizedBox(height: 16.h),
-                          const Text(
+                          Text(
                             'Kayıtlı adresiniz yok',
                             style: TextStyle(color: AppTheme.textCream),
                           ),

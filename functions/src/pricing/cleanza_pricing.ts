@@ -16,6 +16,10 @@ export type CleanzaPricingResult = {
   platformFeeNet: number;
   vatRate: number;
   platformFeeVat: number;
+  isEmergency: boolean;
+  emergencySurchargeRate: number;
+  emergencySurchargeNet: number;
+  emergencySurchargeVat: number;
   subtotalBeforeIyzico: number;
   iyzicoRate: number;
   iyzicoFixedFeeTry: number;
@@ -27,6 +31,15 @@ export type CleanzaPricingResult = {
   currency: string;
   pricingVersion: string;
 };
+
+export type CleanzaPricingOptions = {
+  isEmergency?: boolean;
+};
+
+// Acil iş ek ücreti — providerAmount üzerinden, ustanın payına dokunmadan
+// tamamen Cleanza komisyonuna eklenir. Sabit bir oran; kategoriye, şehre
+// veya admin ayarına göre değişmez (resolveCommissionRate ile aynı ilke).
+const EMERGENCY_SURCHARGE_RATE = 0.15;
 
 export const DEFAULT_FINANCE_CONFIG: FinanceConfig = {
   platformCommissionRate: 0.15,
@@ -97,6 +110,7 @@ export function resolveCommissionRate(providerAmount: number): number {
 export function calculateCleanzaPricing(
   providerAmountRaw: number,
   config: FinanceConfig = DEFAULT_FINANCE_CONFIG,
+  options: CleanzaPricingOptions = {},
 ): CleanzaPricingResult {
   const providerAmount = roundMoney(providerAmountRaw);
   if (!Number.isFinite(providerAmount) || providerAmount <= 0) {
@@ -113,8 +127,20 @@ export function calculateCleanzaPricing(
 
   const platformFeeNet = roundMoney(providerAmount * platformCommissionRate);
   const platformFeeVat = roundMoney(platformFeeNet * vatRate);
+
+  const isEmergency = options.isEmergency === true;
+  const emergencySurchargeRate = isEmergency ? EMERGENCY_SURCHARGE_RATE : 0;
+  const emergencySurchargeNet = isEmergency
+    ? roundMoney(providerAmount * emergencySurchargeRate)
+    : 0;
+  const emergencySurchargeVat = roundMoney(emergencySurchargeNet * vatRate);
+
   const subtotalBeforeIyzico = roundMoney(
-    providerAmount + platformFeeNet + platformFeeVat,
+    providerAmount +
+      platformFeeNet +
+      platformFeeVat +
+      emergencySurchargeNet +
+      emergencySurchargeVat,
   );
 
   if (iyzicoRate >= 1) {
@@ -134,8 +160,8 @@ export function calculateCleanzaPricing(
     subtotalBeforeIyzico * iyzicoRate + iyzicoFixedFeeTry,
   );
   const providerPayoutAmount = providerAmount;
-  const cleanzaGrossRevenue = platformFeeNet;
-  const cleanzaNetAfterIyzico = roundMoney(platformFeeNet - iyzicoFeeGross);
+  const cleanzaGrossRevenue = roundMoney(platformFeeNet + emergencySurchargeNet);
+  const cleanzaNetAfterIyzico = roundMoney(cleanzaGrossRevenue - iyzicoFeeGross);
 
   const pricing: CleanzaPricingResult = {
     providerAmount,
@@ -143,6 +169,10 @@ export function calculateCleanzaPricing(
     platformFeeNet,
     vatRate,
     platformFeeVat,
+    isEmergency,
+    emergencySurchargeRate,
+    emergencySurchargeNet,
+    emergencySurchargeVat,
     subtotalBeforeIyzico,
     iyzicoRate,
     iyzicoFixedFeeTry,
@@ -188,6 +218,10 @@ export function pricingFieldsForFirestore(
     platformFeeNet: pricing.platformFeeNet,
     vatRate: pricing.vatRate,
     platformFeeVat: pricing.platformFeeVat,
+    isEmergency: pricing.isEmergency,
+    emergencySurchargeRate: pricing.emergencySurchargeRate,
+    emergencySurchargeNet: pricing.emergencySurchargeNet,
+    emergencySurchargeVat: pricing.emergencySurchargeVat,
     subtotalBeforeIyzico: pricing.subtotalBeforeIyzico,
     iyzicoRate: pricing.iyzicoRate,
     iyzicoFixedFeeTry: pricing.iyzicoFixedFeeTry,
@@ -218,6 +252,10 @@ export function pricingFieldsForCustomer(
     platformFeeNet: pricing.platformFeeNet,
     vatRate: pricing.vatRate,
     platformFeeVat: pricing.platformFeeVat,
+    isEmergency: pricing.isEmergency,
+    emergencySurchargeRate: pricing.emergencySurchargeRate,
+    emergencySurchargeNet: pricing.emergencySurchargeNet,
+    emergencySurchargeVat: pricing.emergencySurchargeVat,
     subtotalBeforeIyzico: pricing.subtotalBeforeIyzico,
     iyzicoRate: pricing.iyzicoRate,
     iyzicoFeeGross: pricing.iyzicoFeeGross,

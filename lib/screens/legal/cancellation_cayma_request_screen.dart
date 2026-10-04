@@ -4,6 +4,7 @@ import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/legal_company_config.dart';
+import '../../core/errors/safe_user_error.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../../utils/feedback_utils.dart';
@@ -68,11 +69,11 @@ class _CancellationCaymaRequestScreenState
         );
         Navigator.of(context).pop(doc.id);
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         showThemedSnackBar(
           context,
-          'Talep gönderilemedi. Lütfen tekrar deneyin.',
+          SafeUserError.messageFor(e, fallback: SafeUserError.generalRequestFailure),
           type: FeedbackType.error,
         );
       }

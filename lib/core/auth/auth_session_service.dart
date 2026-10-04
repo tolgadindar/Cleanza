@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../errors/safe_user_error.dart';
 import '../firebase/auth_session_cleanup.dart';
 import '../routing/auth_route_guard.dart';
 import '../../services/push_notification_service.dart';
@@ -126,14 +127,14 @@ class AuthSessionService {
         ref: ref,
         switchAccount: switchAccount,
       );
-    } catch (_) {
+    } catch (e) {
       final errContext = _resolveContext(context);
       if (errContext != null && errContext.mounted) {
         final nav = Navigator.of(errContext, rootNavigator: true);
         if (nav.canPop()) nav.pop();
         showThemedSnackBar(
           errContext,
-          'Çıkış yapılamadı. Lütfen tekrar dene.',
+          SafeUserError.messageFor(e, fallback: SafeUserError.generalActionFailure),
           type: FeedbackType.error,
         );
       }

@@ -129,6 +129,7 @@ class JobCard {
   final double? budgetMin;
   final double? budgetMax;
   final double? agreedPrice; // Usta ve müşteri anlaştığında
+  final bool dispatchedToInternalTeam;
   final bool physicalDiscoveryRequested;
   final double? physicalDiscoveryPrice;
   final bool requiresDiscovery;
@@ -292,6 +293,7 @@ class JobCard {
     this.budgetMin,
     this.budgetMax,
     this.agreedPrice,
+    this.dispatchedToInternalTeam = false,
     this.physicalDiscoveryRequested = false,
     this.physicalDiscoveryPrice,
     this.requiresDiscovery = false,
@@ -704,6 +706,7 @@ class JobCard {
       budgetMin: map['budgetMin']?.toDouble(),
       budgetMax: map['budgetMax']?.toDouble(),
       agreedPrice: map['agreedPrice']?.toDouble(),
+      dispatchedToInternalTeam: map['dispatchedToInternalTeam'] as bool? ?? false,
       physicalDiscoveryRequested:
           map['physicalDiscoveryRequested'] as bool? ?? false,
       physicalDiscoveryPrice: map['physicalDiscoveryPrice']?.toDouble(),
@@ -1135,6 +1138,7 @@ class JobCard {
     double? budgetMin,
     double? budgetMax,
     double? agreedPrice,
+    bool? dispatchedToInternalTeam,
     bool? physicalDiscoveryRequested,
     double? physicalDiscoveryPrice,
     bool? requiresDiscovery,
@@ -1300,6 +1304,8 @@ class JobCard {
       budgetMin: budgetMin ?? this.budgetMin,
       budgetMax: budgetMax ?? this.budgetMax,
       agreedPrice: agreedPrice ?? this.agreedPrice,
+      dispatchedToInternalTeam:
+          dispatchedToInternalTeam ?? this.dispatchedToInternalTeam,
       physicalDiscoveryRequested:
           physicalDiscoveryRequested ?? this.physicalDiscoveryRequested,
       physicalDiscoveryPrice:

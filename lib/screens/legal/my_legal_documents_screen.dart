@@ -21,7 +21,7 @@ class MyLegalDocumentsScreen extends StatelessWidget {
         appBar: const CleanzaWorkspaceAppBar(
           title: 'Sözleşmelerim ve Belgelerim',
         ),
-        body: const Center(
+        body: Center(
           child: Text(
             'Oturum gerekli.',
             style: TextStyle(color: AppTheme.textCream),
@@ -48,7 +48,7 @@ class MyLegalDocumentsScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(24),
                 child: Text(
                   'Belgeler yüklenemedi: ${snap.error}',
-                  style: const TextStyle(color: AppTheme.textCream),
+                  style: TextStyle(color: AppTheme.textCream),
                 ),
               ),
             );
@@ -58,7 +58,7 @@ class MyLegalDocumentsScreen extends StatelessWidget {
           }
           final docs = snap.data!.docs;
           if (docs.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
@@ -91,7 +91,7 @@ class MyLegalDocumentsScreen extends StatelessWidget {
                 child: ListTile(
                   title: Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.w600,
                     ),
@@ -108,7 +108,7 @@ class MyLegalDocumentsScreen extends StatelessWidget {
                       fontSize: 12,
                     ),
                   ),
-                  trailing: const Icon(
+                  trailing: Icon(
                     Icons.visibility_outlined,
                     color: AppTheme.accentMustard,
                   ),
@@ -161,7 +161,7 @@ class LegalInstanceDetailScreen extends StatelessWidget {
         children: [
           Text(
             LegalDocumentStatus.labelTr(data['documentStatus']?.toString()),
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.accentMustard,
               fontWeight: FontWeight.w700,
             ),
@@ -189,7 +189,7 @@ class LegalInstanceDetailScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Özet',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -197,9 +197,9 @@ class LegalInstanceDetailScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Text(summary, style: const TextStyle(color: AppTheme.textCream)),
+          Text(summary, style: TextStyle(color: AppTheme.textCream)),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Tam metin',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -209,7 +209,7 @@ class LegalInstanceDetailScreen extends StatelessWidget {
           const SizedBox(height: 6),
           SelectableText(
             content,
-            style: const TextStyle(color: AppTheme.textCream, height: 1.4),
+            style: TextStyle(color: AppTheme.textCream, height: 1.4),
           ),
         ],
       ),

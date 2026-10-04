@@ -12,12 +12,11 @@ LegalPreparedDocument _doc({
   required String id,
   required String title,
   bool alreadyAccepted = false,
-  // termsOfUse stays approved_for_test in the catalog by design — its real
-  // content lives in the release-track system instead (see
-  // legal_template_catalog.dart's approvedForTestTemplates() comment) — so
-  // it's a stable fixture for "still draft" scenarios, unlike document
-  // types that get promoted to real content over time.
-  String documentType = 'terms_of_use',
+  // prohibitedConductPolicy is still approved_for_test in the catalog, so it
+  // is the fixture for "still draft" scenarios. (termsOfUse used to be this
+  // fixture until it was bound to the lawyer-approved release text on
+  // 2026-10-03 — pick a type that has not been promoted yet.)
+  String documentType = LegalDocumentType.prohibitedConductPolicy,
 }) {
   return LegalPreparedDocument(
     documentType: documentType,
@@ -30,8 +29,17 @@ LegalPreparedDocument _doc({
   );
 }
 
+// The screen presents all documents as ONE combined card (a bulleted title
+// list, one "Tüm Sözleşmeleri Oku" link and a single acceptance checkbox)
+// instead of one row + checkbox per document.
+const _acceptLabel = 'Yukarıdaki tüm sözleşmeleri okudum ve kabul ediyorum';
+
+ElevatedButton _primary(WidgetTester tester) => tester.widget<ElevatedButton>(
+  find.widgetWithText(ElevatedButton, 'Sözleşmeleri Kabul Et'),
+);
+
 void main() {
-  testWidgets('checklist shows only provided missing documents', (
+  testWidgets('combined card lists every provided document title', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -46,16 +54,17 @@ void main() {
       ),
     );
 
-    expect(find.text('Müşteri Çerçeve Sözleşmesi'), findsOneWidget);
-    expect(find.text('Hizmet Talebi Özeti'), findsOneWidget);
-    expect(find.text('Okudum ve kabul ediyorum'), findsNWidgets(2));
-    expect(find.text('İncele'), findsNWidgets(2));
+    expect(find.text('• Müşteri Çerçeve Sözleşmesi'), findsOneWidget);
+    expect(find.text('• Hizmet Talebi Özeti'), findsOneWidget);
+    expect(find.text(_acceptLabel), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsOneWidget);
+    expect(find.text('Tüm Sözleşmeleri Oku'), findsOneWidget);
     expect(find.text('Sözleşmeleri Kabul Et'), findsOneWidget);
     expect(find.textContaining('TEST TASLAĞI'), findsOneWidget);
     expect(find.textContaining('HUKUKÇU ONAYI BEKLENİYOR'), findsOneWidget);
   });
 
-  testWidgets('primary button stays disabled until all boxes checked', (
+  testWidgets('primary button stays disabled until the box is checked', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -69,41 +78,27 @@ void main() {
       ),
     );
 
-    final button = tester.widget<ElevatedButton>(
-      find.widgetWithText(ElevatedButton, 'Sözleşmeleri Kabul Et'),
-    );
-    expect(button.onPressed, isNull);
+    expect(_primary(tester).onPressed, isNull);
 
-    await tester.tap(find.byType(CheckboxListTile).at(0));
+    await tester.tap(find.byType(CheckboxListTile));
     await tester.pump();
-    expect(
-      tester
-          .widget<ElevatedButton>(
-            find.widgetWithText(ElevatedButton, 'Sözleşmeleri Kabul Et'),
-          )
-          .onPressed,
-      isNull,
-    );
+    expect(_primary(tester).onPressed, isNotNull);
 
-    await tester.tap(find.byType(CheckboxListTile).at(1));
+    await tester.tap(find.byType(CheckboxListTile));
     await tester.pump();
-    expect(
-      tester
-          .widget<ElevatedButton>(
-            find.widgetWithText(ElevatedButton, 'Sözleşmeleri Kabul Et'),
-          )
-          .onPressed,
-      isNotNull,
-    );
+    expect(_primary(tester).onPressed, isNull);
   });
 
-  testWidgets('İncele opens full text and checkbox state is preserved', (
+  testWidgets('reading the combined text keeps the checkbox state', (
     tester,
   ) async {
     await tester.pumpWidget(
       _app(
         LegalAcceptContinueScreen(
-          documents: [_doc(id: 'a', title: 'Belge A')],
+          documents: [
+            _doc(id: 'a', title: 'Belge A'),
+            _doc(id: 'b', title: 'Belge B'),
+          ],
           isTestData: true,
         ),
       ),
@@ -116,10 +111,11 @@ void main() {
       isTrue,
     );
 
-    await tester.tap(find.text('İncele'));
+    await tester.tap(find.text('Tüm Sözleşmeleri Oku'));
     await tester.pumpAndSettle();
     expect(find.byType(LegalDocumentViewerScreen), findsOneWidget);
     expect(find.textContaining('Tam metin içeriği: Belge A'), findsOneWidget);
+    expect(find.textContaining('Tam metin içeriği: Belge B'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -130,9 +126,7 @@ void main() {
     );
   });
 
-  testWidgets('only-missing-documents: single doc list has one row', (
-    tester,
-  ) async {
+  testWidgets('a single missing document is listed once', (tester) async {
     await tester.pumpWidget(
       _app(
         LegalAcceptContinueScreen(
@@ -140,30 +134,9 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Yalnızca eksik belge'), findsOneWidget);
-    expect(find.text('Okudum ve kabul ediyorum'), findsOneWidget);
-    expect(find.text('İncele'), findsOneWidget);
-  });
-
-  testWidgets('request draft preservation: screen keeps provided titles', (
-    tester,
-  ) async {
-    const docs = [
-      // Titles mirror intake-linked legal titles; draft itself stays in wizard.
-    ];
-    await tester.pumpWidget(
-      _app(
-        LegalAcceptContinueScreen(
-          documents: [
-            _doc(id: 'fw', title: 'Müşteri Çerçeve Sözleşmesi'),
-            _doc(id: 'sum', title: 'Hizmet Talebi Özeti'),
-          ],
-        ),
-      ),
-    );
-    expect(find.text('Müşteri Çerçeve Sözleşmesi'), findsOneWidget);
-    expect(find.text('Hizmet Talebi Özeti'), findsOneWidget);
-    expect(docs, isEmpty);
+    expect(find.text('• Yalnızca eksik belge'), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsOneWidget);
+    expect(find.text('Tüm Sözleşmeleri Oku'), findsOneWidget);
   });
 
   testWidgets('lawyer-approved production documents (e.g. discovery operator '
@@ -213,7 +186,9 @@ void main() {
     },
   );
 
-  testWidgets('already accepted docs start checked', (tester) async {
+  testWidgets('the box starts checked only when every document was accepted', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _app(
         LegalAcceptContinueScreen(
@@ -224,10 +199,29 @@ void main() {
         ),
       ),
     );
-    final tiles = tester
-        .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
-        .toList();
-    expect(tiles[0].value, isTrue);
-    expect(tiles[1].value, isFalse);
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      isFalse,
+    );
+  });
+
+  testWidgets('the box starts checked when all documents were accepted', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        LegalAcceptContinueScreen(
+          documents: [
+            _doc(id: 'a', title: 'Belge A', alreadyAccepted: true),
+            _doc(id: 'b', title: 'Belge B', alreadyAccepted: true),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      isTrue,
+    );
   });
 }

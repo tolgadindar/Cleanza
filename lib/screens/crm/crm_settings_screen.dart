@@ -75,7 +75,7 @@ class _CrmSettingsScreenState extends ConsumerState<CrmSettingsScreen>
   Widget _staffTab() {
     final staffAsync = ref.watch(crmStaffDirectoryProvider);
     return staffAsync.when(
-      loading: () => const Center(
+      loading: () => Center(
         child: CircularProgressIndicator(color: AppTheme.accentMustard),
       ),
       error: (e, _) => Center(
@@ -116,7 +116,7 @@ class _CrmSettingsScreenState extends ConsumerState<CrmSettingsScreen>
               Expanded(
                 child: Text(
                   member.displayName ?? member.email,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w700,
                   ),
@@ -125,7 +125,7 @@ class _CrmSettingsScreenState extends ConsumerState<CrmSettingsScreen>
               crmRoleBadge(member.role),
             ],
           ),
-          Text(member.email, style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11)),
+          Text(member.email, style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
@@ -173,7 +173,7 @@ class _CrmSettingsScreenState extends ConsumerState<CrmSettingsScreen>
   Widget _auditTab() {
     final logsAsync = ref.watch(crmAuditLogsProvider);
     return logsAsync.when(
-      loading: () => const Center(
+      loading: () => Center(
         child: CircularProgressIndicator(color: AppTheme.accentMustard),
       ),
       error: (e, _) => Center(
@@ -190,18 +190,18 @@ class _CrmSettingsScreenState extends ConsumerState<CrmSettingsScreen>
         return ListView.separated(
           padding: const EdgeInsets.all(12),
           itemCount: logs.length,
-          separatorBuilder: (_, __) => const Divider(height: 1, color: AppTheme.secondaryGrey),
+          separatorBuilder: (_, __) => Divider(height: 1, color: AppTheme.secondaryGrey),
           itemBuilder: (context, i) {
             final log = logs[i];
             return ListTile(
               dense: true,
               title: Text(
                 '${log.action} • ${log.entityType}/${log.entityId}',
-                style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+                style: TextStyle(color: AppTheme.textCream, fontSize: 12),
               ),
               subtitle: Text(
                 '${log.actorEmail} • ${formatDateTime(log.createdAt)}\n${log.reason ?? ''}',
-                style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 10),
+                style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 10),
               ),
             );
           },
@@ -216,11 +216,11 @@ class _CrmSettingsScreenState extends ConsumerState<CrmSettingsScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceOlive,
-        title: Text(title, style: const TextStyle(color: AppTheme.textCream)),
+        title: Text(title, style: TextStyle(color: AppTheme.textCream)),
         content: TextField(
           controller: ctrl,
           maxLines: 2,
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
           decoration: const InputDecoration(labelText: 'Gerekçe'),
         ),
         actions: [

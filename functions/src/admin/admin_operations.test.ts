@@ -6,6 +6,7 @@ import {
   emergencyCapacityExclusionReason,
   emergencyInvitationEligibilityFailure,
   isProviderAtFullCapacity,
+  matchesEnvironmentScope,
   matchesProviderMapFilters,
   matchesRequestedTestRun,
   normalizeTurkishSearch,
@@ -245,4 +246,19 @@ test('provider map and emergency candidates exclude other sandbox test runs', ()
   assert.equal(matchesRequestedTestRun({ activeSuperTestRunId: 'run-a' }, 'run-a'), true);
   assert.equal(matchesRequestedTestRun({ testRunId: 'run-b' }, 'run-a'), false);
   assert.equal(matchesRequestedTestRun({ isTestData: true }, 'run-a'), false);
+});
+
+// Regression: listAdminCustomersHandler used to query
+// `.where('isTestData', '==', isTest)` directly against Firestore, which
+// excludes documents where the field was never written at all — real
+// customer accounts created before isTestData existed silently vanished
+// from the "Müşteriler" CRM list. matchesEnvironmentScope treats a
+// missing/false isTestData as live, matching the fallback convention used
+// everywhere else (customerIdentityProjection, providerMapProjection).
+test('matchesEnvironmentScope treats missing isTestData as live, not excluded', () => {
+  assert.equal(matchesEnvironmentScope({}, false), true);
+  assert.equal(matchesEnvironmentScope({ isTestData: false }, false), true);
+  assert.equal(matchesEnvironmentScope({ isTestData: true }, false), false);
+  assert.equal(matchesEnvironmentScope({}, true), false);
+  assert.equal(matchesEnvironmentScope({ isTestData: true }, true), true);
 });

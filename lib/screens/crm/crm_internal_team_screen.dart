@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 
 import '../../core/crm/crm_permission_guard.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/users/public_display_name.dart';
 import '../../models/staff_model.dart';
 import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../../core/shell/workspace_destinations.dart';
+import 'crm_team_payouts_screen.dart';
 
 /// CRM: "Cleanza Ekibi" — kullanıcının kişisel olarak seçip il bazlı
 /// güvendiği, onaylı usta hesapları arasından işaretlediği küçük bir grup.
@@ -52,13 +54,28 @@ class _CrmInternalTeamScreenState extends State<CrmInternalTeamScreen> {
           .get();
       final providers = snap.docs.map((doc) {
         final data = doc.data();
+        final districts = (data['serviceDistricts'] as List?)
+            ?.map((e) => e.toString())
+            .where((e) => e.trim().isNotEmpty)
+            .toList();
+        final neighborhoods = (data['serviceNeighborhoods'] as List?)
+            ?.map((e) => e.toString())
+            .where((e) => e.trim().isNotEmpty)
+            .toList();
         return {
           'id': doc.id,
-          'name': (data['legalFullName'] ?? data['displayName'] ?? doc.id)
-              .toString(),
-          'city': data['serviceCity']?.toString(),
-          'primaryCategory':
-              (data['primaryCategory'] ?? data['profession'])?.toString(),
+          'name': PublicDisplayName.fullLegalNameFromMap(
+            data,
+            fallback: doc.id,
+          ),
+          'city': data['serviceCity']?.toString() ?? data['city']?.toString(),
+          'district': (data['district']?.toString().trim().isNotEmpty ?? false)
+              ? data['district'].toString()
+              : districts?.join(', '),
+          'neighborhood': neighborhoods?.join(', '),
+          'phoneNumber': data['phoneNumber']?.toString(),
+          'primaryCategory': (data['primaryCategory'] ?? data['profession'])
+              ?.toString(),
           'isMember': data['isCleanzaInternalTeam'] == true,
           'province': data['internalTeamProvince']?.toString(),
         };
@@ -92,13 +109,13 @@ class _CrmInternalTeamScreenState extends State<CrmInternalTeamScreen> {
   }) async {
     setState(() => _busyProviderId = providerId);
     try {
-      await FirebaseFunctions.instanceFor(region: 'us-central1')
-          .httpsCallable('setInternalTeamMembership')
-          .call(<String, dynamic>{
-            'providerId': providerId,
-            'isMember': isMember,
-            if (province != null) 'province': province,
-          });
+      await FirebaseFunctions.instanceFor(
+        region: 'us-central1',
+      ).httpsCallable('setInternalTeamMembership').call(<String, dynamic>{
+        'providerId': providerId,
+        'isMember': isMember,
+        if (province != null) 'province': province,
+      });
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -120,7 +137,10 @@ class _CrmInternalTeamScreenState extends State<CrmInternalTeamScreen> {
     }
   }
 
-  Future<void> _promptAddToTeam(String providerId, String? suggestedCity) async {
+  Future<void> _promptAddToTeam(
+    String providerId,
+    String? suggestedCity,
+  ) async {
     final controller = TextEditingController(text: suggestedCity ?? '');
     final province = await showDialog<String>(
       context: context,
@@ -163,13 +183,12 @@ class _CrmInternalTeamScreenState extends State<CrmInternalTeamScreen> {
 
     final filtered = _search.trim().isEmpty
         ? _providers
-        : _providers
-              .where(
-                (p) => (p['name'] as String).toLowerCase().contains(
-                  _search.trim().toLowerCase(),
-                ),
-              )
-              .toList();
+        : _providers.where((p) {
+            final needle = _search.trim().toLowerCase();
+            final name = (p['name'] as String).toLowerCase();
+            final phone = (p['phoneNumber'] as String?)?.toLowerCase() ?? '';
+            return name.contains(needle) || phone.contains(needle);
+          }).toList();
     final members = filtered.where((p) => p['isMember'] == true).toList();
     final nonMembers = filtered.where((p) => p['isMember'] != true).toList();
 
@@ -206,10 +225,26 @@ class _CrmInternalTeamScreenState extends State<CrmInternalTeamScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                if (CrmPermissionGuard.canManagePayouts(widget.staff)) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              CrmTeamPayoutsScreen(staff: widget.staff),
+                        ),
+                      ),
+                      icon: const Icon(Icons.payments_outlined, size: 18),
+                      label: const Text('Ekip Hakedişleri'),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 TextField(
-                  style: const TextStyle(color: AppTheme.textCream),
+                  style: TextStyle(color: AppTheme.textCream),
                   decoration: InputDecoration(
-                    hintText: 'Usta ara…',
+                    hintText: 'Usta ara (isim veya telefon)…',
                     hintStyle: TextStyle(
                       color: AppTheme.textCream.withValues(alpha: 0.45),
                     ),
@@ -225,7 +260,7 @@ class _CrmInternalTeamScreenState extends State<CrmInternalTeamScreen> {
                 const SizedBox(height: 20),
                 Text(
                   'Ekip Üyeleri (${members.length})',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
@@ -242,11 +277,11 @@ class _CrmInternalTeamScreenState extends State<CrmInternalTeamScreen> {
                 else
                   for (final p in members) _buildMemberCard(p),
                 const SizedBox(height: 24),
-                const Divider(color: AppTheme.secondaryGrey),
+                Divider(color: AppTheme.secondaryGrey),
                 const SizedBox(height: 12),
                 Text(
                   'Onaylı Ustalar',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
@@ -259,6 +294,25 @@ class _CrmInternalTeamScreenState extends State<CrmInternalTeamScreen> {
     );
   }
 
+  /// Name/phone were the whole point of adding this screen's request —
+  /// don't lose them behind a category label when a district/neighborhood
+  /// is missing.
+  String _subtitleFor(Map<String, dynamic> p, {required bool includeProvince}) {
+    final location = [
+      if (includeProvince && p['province'] != null) 'İl: ${p['province']}',
+      if (p['city'] != null) p['city'],
+      if (p['district'] != null) p['district'],
+      if (p['neighborhood'] != null) p['neighborhood'],
+    ].join(' • ');
+    final phone = (p['phoneNumber'] as String?)?.trim();
+    final category = p['primaryCategory'] as String?;
+    return [
+      if (location.isNotEmpty) location,
+      if (phone != null && phone.isNotEmpty) 'Tel: $phone',
+      if (category != null) category,
+    ].join('\n');
+  }
+
   Widget _buildMemberCard(Map<String, dynamic> p) {
     final id = p['id'] as String;
     final busy = _busyProviderId == id;
@@ -266,16 +320,14 @@ class _CrmInternalTeamScreenState extends State<CrmInternalTeamScreen> {
       color: const Color(0xFF3D4F3C),
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: const Icon(Icons.verified_user, color: AppTheme.accentMustard),
+        isThreeLine: true,
+        leading: Icon(Icons.verified_user, color: AppTheme.accentMustard),
         title: Text(
           p['name'] as String,
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
         ),
         subtitle: Text(
-          [
-            if (p['province'] != null) 'İl: ${p['province']}',
-            if (p['primaryCategory'] != null) p['primaryCategory'],
-          ].join(' • '),
+          _subtitleFor(p, includeProvince: true),
           style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7)),
         ),
         trailing: busy
@@ -299,15 +351,13 @@ class _CrmInternalTeamScreenState extends State<CrmInternalTeamScreen> {
       color: const Color(0xFF3D4F3C),
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
+        isThreeLine: true,
         title: Text(
           p['name'] as String,
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
         ),
         subtitle: Text(
-          [
-            if (p['city'] != null) p['city'],
-            if (p['primaryCategory'] != null) p['primaryCategory'],
-          ].join(' • '),
+          _subtitleFor(p, includeProvince: false),
           style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7)),
         ),
         trailing: busy

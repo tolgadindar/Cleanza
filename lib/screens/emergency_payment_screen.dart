@@ -108,7 +108,7 @@ class _EmergencyPaymentScreenState
                             SizedBox(height: 4.h),
                             Text(
                               '₺${widget.amount.toStringAsFixed(2)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppTheme.backgroundOlive,
                                 fontSize: 28,
                                 fontWeight: FontWeight.bold,
@@ -124,7 +124,7 @@ class _EmergencyPaymentScreenState
                             ),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.shield_outlined,
                             color: AppTheme.backgroundOlive,
                             size: 24,
@@ -175,7 +175,7 @@ class _EmergencyPaymentScreenState
                   ),
                 ),
                 child: _isProcessing
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 24,
                         width: 24,
                         child: CircularProgressIndicator(
@@ -185,7 +185,7 @@ class _EmergencyPaymentScreenState
                       )
                     : Text(
                         PaymentMessages.payButton,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.backgroundOlive,
                           fontSize: 16,
                           fontWeight: FontWeight.bold,

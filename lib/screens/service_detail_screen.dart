@@ -415,7 +415,7 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                             color: AppTheme.accentMustard.withOpacity(0.12),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.inventory_2_outlined,
                             color: AppTheme.accentMustard,
                             size: 20,
@@ -497,7 +497,7 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                   ),
                   child: Column(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.camera_alt_outlined,
                         color: AppTheme.accentMustard,
                         size: 32,

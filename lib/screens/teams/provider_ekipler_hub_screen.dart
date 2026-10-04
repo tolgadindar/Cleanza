@@ -148,7 +148,7 @@ class _ProviderEkiplerHubScreenState
                 child: ListTile(
                   title: Text(
                     name,
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                   ),
                   subtitle: Text(
                     '$summary\nPuan: $rating · ${t['recruitmentStatus'] ?? ''}',
@@ -212,7 +212,7 @@ class _ProviderEkiplerHubScreenState
                       child: ListTile(
                         title: Text(
                           team.teamName,
-                          style: const TextStyle(color: AppTheme.textCream),
+                          style: TextStyle(color: AppTheme.textCream),
                         ),
                         subtitle: Text(
                           isLeader ? 'Ekip Lideri' : 'Üye',

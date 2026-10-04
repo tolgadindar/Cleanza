@@ -297,10 +297,12 @@ class ProviderJobMatchHelpers {
         }
       }
 
+      // Early-stage marketplace: usta coverage is too thin to gate visibility
+      // by district/neighborhood — a provider approved for a city must see
+      // every job in that city, regardless of which district(s) they picked
+      // during onboarding. Revisit once usta density supports narrower routing.
       if (_hasText(jobCity) && _hasText(areaCity) && jobCity == areaCity) {
-        if (!_hasText(jobDistrict) || !_hasText(areaDistrict)) {
-          return true;
-        }
+        return true;
       }
 
       if (_hasText(areaLabel)) {

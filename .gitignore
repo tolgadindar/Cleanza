@@ -73,3 +73,8 @@ dist/
 build/
 **/build/
 
+# Android release signing — never commit a keystore or its credentials
+android/key.properties
+**/*.jks
+**/*.keystore
+

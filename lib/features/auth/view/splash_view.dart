@@ -66,7 +66,7 @@ class _SplashViewState extends State<SplashView> {
                 ),
               ),
               const SizedBox(height: 40),
-              const CircularProgressIndicator(
+              CircularProgressIndicator(
                 color: AppTheme.accentMustard,
               ),
             ],

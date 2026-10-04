@@ -136,7 +136,7 @@ class _CleanzaReasonDialogState extends State<CleanzaReasonDialog> {
           if (widget.message != null) ...[
             Text(
               widget.message!,
-              style: const TextStyle(color: CleanzaDesignTokens.textSecondary),
+              style: TextStyle(color: CleanzaDesignTokens.textSecondary),
             ),
             const SizedBox(height: CleanzaDesignTokens.space12),
           ],
@@ -254,13 +254,13 @@ class CleanzaRenderErrorFallback extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.refresh,
                 size: 48,
                 color: CleanzaDesignTokens.brandAccent,
               ),
               const SizedBox(height: CleanzaDesignTokens.space16),
-              const Text(
+              Text(
                 'Ekran yüklenemedi',
                 style: TextStyle(
                   fontSize: CleanzaDesignTokens.sectionTitle,
@@ -269,7 +269,7 @@ class CleanzaRenderErrorFallback extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: CleanzaDesignTokens.space8),
-              const Text(
+              Text(
                 'Uygulama güvenli modda kaldı. Lütfen sayfayı yenileyin.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: CleanzaDesignTokens.textSecondary),

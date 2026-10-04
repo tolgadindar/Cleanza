@@ -36,7 +36,7 @@ class ProviderStarRating extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             ProviderRatingResolver.formatScore(rating.average),
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w700,
               fontSize: 14,

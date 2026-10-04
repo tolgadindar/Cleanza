@@ -6,6 +6,8 @@ import '../../core/marketplace/job_action_policy.dart';
 import '../../core/marketplace/job_status_mapper.dart';
 import '../../core/payment/mock_payment_completion_policy.dart';
 import '../../core/payment/mock_payment_policy.dart';
+import '../../core/services/customer_completion_checklist.dart';
+import '../../core/services/service_catalog.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../../features/auth/controller/firestore_provider.dart';
@@ -328,6 +330,19 @@ class _CustomerJobActionsBarState extends ConsumerState<CustomerJobActionsBar> {
       // with no code and failed outright. Now shown unconditionally; only
       // the pre-filled test convenience value stays debug-only.
       final isDebug = MockPaymentPolicy.isLocalhostOrDebug();
+      // Shown alongside the OTP field itself — not a separate/blocking step
+      // — so the customer sees what to inspect at the exact moment they're
+      // asked to confirm completion. Suggestion only: it never gates
+      // confirmJobOtp, the decision to confirm stays with the customer.
+      final service = ServiceCatalog.resolveOrFallback(
+        serviceId: widget.job.serviceId,
+        serviceName: widget.job.serviceName ?? widget.job.serviceType,
+        categoryId: widget.job.categoryId,
+        categoryName: widget.job.categoryName ?? widget.job.category,
+      );
+      final checklist = CustomerCompletionChecklist.forServiceId(
+        service.serviceId,
+      );
       otpInput = await showDialog<String>(
         context: context,
         builder: (dialogContext) {
@@ -339,11 +354,12 @@ class _CustomerJobActionsBarState extends ConsumerState<CustomerJobActionsBar> {
             builder: (dialogContext, setDialogState) {
               return AlertDialog(
                 backgroundColor: AppTheme.surfaceOlive,
-                title: const Text(
+                title: Text(
                   'Onay Kodu',
                   style: TextStyle(color: AppTheme.textCream),
                 ),
-                content: Column(
+                content: SingleChildScrollView(
+                  child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -353,14 +369,69 @@ class _CustomerJobActionsBarState extends ConsumerState<CustomerJobActionsBar> {
                         color: AppTheme.textCream.withValues(alpha: 0.8),
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppTheme.backgroundOlive.withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppTheme.accentMustard.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Onaylamadan önce kontrol edin',
+                            style: TextStyle(
+                              color: AppTheme.accentMustard,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          ...checklist.map(
+                            (tip) => Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '•  ',
+                                    style: TextStyle(
+                                      color: AppTheme.textCream.withValues(
+                                        alpha: 0.8,
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      tip,
+                                      style: TextStyle(
+                                        color: AppTheme.textCream.withValues(
+                                          alpha: 0.8,
+                                        ),
+                                        fontSize: 12.5,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: controller,
                       keyboardType: TextInputType.number,
-                      style: const TextStyle(color: AppTheme.textCream),
+                      style: TextStyle(color: AppTheme.textCream),
                       decoration: InputDecoration(
                         labelText: isDebug ? 'Test OTP (123456)' : 'Onay kodu',
-                        labelStyle: const TextStyle(
+                        labelStyle: TextStyle(
                           color: AppTheme.secondaryGrey,
                         ),
                       ),
@@ -402,6 +473,7 @@ class _CustomerJobActionsBarState extends ConsumerState<CustomerJobActionsBar> {
                       ),
                     ),
                   ],
+                  ),
                 ),
                 actions: [
                   TextButton(
@@ -430,7 +502,7 @@ class _CustomerJobActionsBarState extends ConsumerState<CustomerJobActionsBar> {
           isOtp
               ? JobActionPolicy.otpDialogTitle
               : JobActionPolicy.completeDialogTitle,
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
         ),
         content: Text(
           isOtp
@@ -452,7 +524,7 @@ class _CustomerJobActionsBarState extends ConsumerState<CustomerJobActionsBar> {
               isOtp
                   ? JobActionPolicy.otpDialogConfirm
                   : JobActionPolicy.completeDialogConfirm,
-              style: const TextStyle(color: AppTheme.backgroundOlive),
+              style: TextStyle(color: AppTheme.backgroundOlive),
             ),
           ),
         ],
@@ -517,7 +589,7 @@ class _PolicyBanner extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w700,
                   ),

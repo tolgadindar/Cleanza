@@ -177,7 +177,7 @@ class _ReviewSheetContentState extends State<_ReviewSheetContent> {
             width: 110,
             child: Text(
               label,
-              style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+              style: TextStyle(color: AppTheme.textCream, fontSize: 13),
             ),
           ),
           ...List.generate(5, (i) {
@@ -211,7 +211,7 @@ class _ReviewSheetContentState extends State<_ReviewSheetContent> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Ustayı Değerlendir',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -226,7 +226,7 @@ class _ReviewSheetContentState extends State<_ReviewSheetContent> {
           TextField(
             controller: _commentController,
             maxLines: 4,
-            style: const TextStyle(color: AppTheme.textCream),
+            style: TextStyle(color: AppTheme.textCream),
             decoration: InputDecoration(
               hintText: 'Deneyiminizi kısaca anlatın (opsiyonel)',
               hintStyle: TextStyle(

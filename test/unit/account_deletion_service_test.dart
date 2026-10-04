@@ -10,9 +10,15 @@ void main() {
         message: 'internal detail',
       );
 
+      // 2026-09-28: delegates to SafeUserError.unauthenticatedMessage(),
+      // which disambiguates "genuinely logged out" from "App Check token
+      // not ready yet" via FirebaseAuth.instance.currentUser (see that
+      // method's doc comment — real production incident). This test never
+      // calls Firebase.initializeApp(), so that lookup falls back to the
+      // same safe default it uses whenever Firebase isn't initialized.
       expect(
         AccountDeletionService.userMessage(error),
-        'Lütfen yeniden giriş yapın.',
+        'Oturum açmanız gerekiyor.',
       );
     });
 

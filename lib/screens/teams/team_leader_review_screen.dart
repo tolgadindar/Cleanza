@@ -202,7 +202,7 @@ class _TeamLeaderReviewScreenState
                 ),
                 Text(
                   widget.projectTitle ?? 'Proje',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w800,
                     fontSize: 18,
@@ -256,7 +256,7 @@ class _TeamLeaderReviewScreenState
                         : (v) => setState(() => _results[c.id] = v == true),
                     title: Text(
                       c.labelTr,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.textCream,
                         fontSize: 13,
                       ),
@@ -270,8 +270,8 @@ class _TeamLeaderReviewScreenState
                 TextField(
                   controller: _notesCtrl,
                   maxLines: 3,
-                  style: const TextStyle(color: AppTheme.textCream),
-                  decoration: const InputDecoration(
+                  style: TextStyle(color: AppTheme.textCream),
+                  decoration: InputDecoration(
                     labelText: 'İnceleme notları',
                     labelStyle: TextStyle(color: AppTheme.textCream),
                   ),
@@ -282,7 +282,7 @@ class _TeamLeaderReviewScreenState
                   onChanged: _busy
                       ? null
                       : (v) => setState(() => _verbalOk = v == true),
-                  title: const Text(
+                  title: Text(
                     LeaderReviewGate.verbalApprovalTextTr,
                     style: TextStyle(color: AppTheme.textCream, fontSize: 13),
                   ),
@@ -294,8 +294,8 @@ class _TeamLeaderReviewScreenState
                 TextField(
                   controller: _correctionCtrl,
                   maxLines: 2,
-                  style: const TextStyle(color: AppTheme.textCream),
-                  decoration: const InputDecoration(
+                  style: TextStyle(color: AppTheme.textCream),
+                  decoration: InputDecoration(
                     labelText: 'Düzeltme nedeni (Düzeltme İste için zorunlu)',
                     labelStyle: TextStyle(color: AppTheme.textCream),
                   ),
@@ -340,7 +340,7 @@ class _TeamLeaderReviewScreenState
     padding: const EdgeInsets.only(bottom: 6),
     child: Text(
       t,
-      style: const TextStyle(
+      style: TextStyle(
         color: AppTheme.accentMustard,
         fontWeight: FontWeight.w700,
       ),

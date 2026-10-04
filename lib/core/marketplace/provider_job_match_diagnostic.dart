@@ -237,6 +237,10 @@ class ProviderJobMatchDiagnostic {
       'customerId': job.customerId,
       'createdAt': job.createdAt.toIso8601String(),
       'isOpenForOffers': job.isOpenForOffers,
+      // Every provider/admin candidate query filters on isTestData==false —
+      // a wrongly-stamped real job goes invisible everywhere at once with no
+      // other symptom, so this field must always be visible in this report.
+      'isTestData': job.isTestData,
     };
   }
 

@@ -112,7 +112,7 @@ class _CustomerExecutionModelSectionState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'İş Planınız Hazır',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -121,7 +121,7 @@ class _CustomerExecutionModelSectionState
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Keşif raporuna göre yapılacak işler sıralandı. Nasıl ilerlemek istediğinizi seçin.',
             style: TextStyle(color: AppTheme.textCream, height: 1.4),
           ),
@@ -187,7 +187,7 @@ class _CustomerExecutionModelSectionState
           ),
           if (_busy) ...[
             const SizedBox(height: 12),
-            const Center(
+            Center(
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
             ),
           ],
@@ -201,7 +201,7 @@ class _CustomerExecutionModelSectionState
       padding: const EdgeInsets.only(bottom: 4),
       child: Text(
         '$label: $value',
-        style: const TextStyle(
+        style: TextStyle(
           color: AppTheme.textCream,
           fontSize: 13,
           height: 1.35,
@@ -229,7 +229,7 @@ class _CustomerExecutionModelSectionState
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.accentMustard,
               fontWeight: FontWeight.w700,
               fontSize: 15,
@@ -238,7 +238,7 @@ class _CustomerExecutionModelSectionState
           const SizedBox(height: 6),
           Text(
             description,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               height: 1.4,
               fontSize: 13,

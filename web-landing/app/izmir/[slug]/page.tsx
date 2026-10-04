@@ -30,10 +30,11 @@ export default async function PilotLocationPage({ params }: PageProps) {
   const serviceJsonLd = {
     "@context": "https://schema.org",
     "@type": "Service",
+    "@id": `${url}#service`,
     name: page.title,
     description: page.description,
     url,
-    provider: { "@type": "Organization", name: "Cleanza", url: canonicalUrl("/") },
+    provider: { "@id": `${canonicalUrl("/")}/#organization` },
     areaServed: { "@type": "AdministrativeArea", name: "Konak, İzmir" },
     serviceType: page.shortName,
   };

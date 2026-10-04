@@ -42,7 +42,7 @@ class DiscoveryFieldEditor extends StatelessWidget {
             children: [
               Text(
                 field.label,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
@@ -139,7 +139,7 @@ class DiscoveryFieldEditor extends StatelessWidget {
           key: ValueKey('select_${field.id}'),
           initialValue: selected,
           dropdownColor: AppTheme.surfaceOlive,
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
           decoration: decoration.copyWith(labelText: 'Seçin'),
           items: field.options
               .map((o) => DropdownMenuItem(value: o, child: Text(o)))
@@ -170,7 +170,7 @@ class DiscoveryFieldEditor extends StatelessWidget {
                 onChanged(next.toList());
               },
               selectedColor: AppTheme.accentMustard.withValues(alpha: 0.35),
-              labelStyle: const TextStyle(
+              labelStyle: TextStyle(
                 color: AppTheme.textCream,
                 fontSize: 12,
               ),
@@ -191,7 +191,7 @@ class DiscoveryFieldEditor extends StatelessWidget {
               ? const TextInputType.numberWithOptions(decimal: true)
               : TextInputType.text,
           maxLines: field.type == DiscoveryFieldType.textarea ? 3 : 1,
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
           decoration: decoration,
           onChanged: (v) {
             if (field.type == DiscoveryFieldType.number) {

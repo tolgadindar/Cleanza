@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../models/user_model.dart';
 
 class ProviderPermissionGrid extends StatelessWidget {
@@ -80,7 +81,7 @@ class PermissionChip extends StatelessWidget {
           Icon(
             item.enabled ? Icons.check_circle_outline : Icons.lock_outline,
             size: 16.sp,
-            color: item.enabled ? Colors.greenAccent : Colors.white54,
+            color: item.enabled ? Colors.greenAccent : AppTheme.textCream.withValues(alpha: 0.54),
           ),
           SizedBox(width: 8.w),
           Expanded(

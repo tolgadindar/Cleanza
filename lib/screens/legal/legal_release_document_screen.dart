@@ -25,7 +25,7 @@ class LegalReleaseDocumentScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(entry.title, style: const TextStyle(fontSize: 16)),
         backgroundColor: AppTheme.backgroundOlive,
-        iconTheme: const IconThemeData(color: AppTheme.textCream),
+        iconTheme: IconThemeData(color: AppTheme.textCream),
         actions: [
           IconButton(
             tooltip: 'Kopyala',

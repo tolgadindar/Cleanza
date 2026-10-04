@@ -188,7 +188,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   "Tekrar Çalışma Teklifi",
                   style: TextStyle(
                     fontSize: 20,
@@ -228,7 +228,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                           ),
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.calendar_today,
                                 color: AppTheme.textCream,
                                 size: 18,
@@ -238,7 +238,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                                 selectedDate != null
                                     ? "${selectedDate!.day}/${selectedDate!.month}/${selectedDate!.year}"
                                     : "Tarih Seç",
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppTheme.textCream,
                                 ),
                               ),
@@ -269,7 +269,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                           ),
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.access_time,
                                 color: AppTheme.textCream,
                                 size: 18,
@@ -279,7 +279,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                                 selectedTime != null
                                     ? selectedTime!.format(context)
                                     : "Saat Seç",
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppTheme.textCream,
                                 ),
                               ),
@@ -295,7 +295,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                 // İş Açıklaması
                 TextField(
                   controller: descController,
-                  style: const TextStyle(color: AppTheme.textCream),
+                  style: TextStyle(color: AppTheme.textCream),
                   decoration: InputDecoration(
                     hintText: "İş hakkında kısa bilgi (örn: Salon temizliği)",
                     hintStyle: TextStyle(
@@ -314,13 +314,13 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                 TextField(
                   controller: budgetController,
                   keyboardType: TextInputType.number,
-                  style: const TextStyle(color: AppTheme.textCream),
+                  style: TextStyle(color: AppTheme.textCream),
                   decoration: InputDecoration(
                     hintText: "Bütçe (TL)",
                     hintStyle: TextStyle(
                       color: AppTheme.textCream.withOpacity(0.6),
                     ),
-                    prefixIcon: const Icon(
+                    prefixIcon: Icon(
                       Icons.currency_lira,
                       color: AppTheme.textCream,
                     ),
@@ -435,7 +435,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                       backgroundColor: AppTheme.accentMustard,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                    child: const Text(
+                    child: Text(
                       "Teklifi Gönder",
                       style: TextStyle(
                         color: AppTheme.backgroundOlive,
@@ -524,11 +524,11 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                       type: FeedbackType.success,
                     );
                   }
-                } catch (_) {
+                } catch (e) {
                   if (context.mounted) {
                     showThemedSnackBar(
                       context,
-                      'Şikâyet gönderilemedi.',
+                      'Şikâyet gönderilemedi: $e',
                       type: FeedbackType.error,
                     );
                   }
@@ -543,11 +543,11 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                       type: FeedbackType.success,
                     );
                   }
-                } catch (_) {
+                } catch (e) {
                   if (context.mounted) {
                     showThemedSnackBar(
                       context,
-                      'Engelleme başarısız.',
+                      'Engelleme başarısız: $e',
                       type: FeedbackType.error,
                     );
                   }
@@ -585,7 +585,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                           receiverPublicName.isNotEmpty
                               ? receiverPublicName[0]
                               : 'U',
-                          style: const TextStyle(color: AppTheme.textCream),
+                          style: TextStyle(color: AppTheme.textCream),
                         )
                       : null,
                 ),
@@ -595,7 +595,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                   children: [
                     Text(
                       receiverPublicName,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.textCream,
                         fontSize: 16,
                       ),
@@ -615,13 +615,13 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                 backgroundColor: AppTheme.surfaceOlive,
                 child: Text(
                   (widget.receiverName ?? 'U')[0],
-                  style: const TextStyle(color: AppTheme.textCream),
+                  style: TextStyle(color: AppTheme.textCream),
                 ),
               ),
               SizedBox(width: 10.w),
               Text(
                 widget.receiverName ?? 'Yükleniyor...',
-                style: const TextStyle(color: AppTheme.textCream, fontSize: 16),
+                style: TextStyle(color: AppTheme.textCream, fontSize: 16),
               ),
             ],
           ),
@@ -631,13 +631,13 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                 backgroundColor: AppTheme.surfaceOlive,
                 child: Text(
                   (widget.receiverName ?? 'U')[0],
-                  style: const TextStyle(color: AppTheme.textCream),
+                  style: TextStyle(color: AppTheme.textCream),
                 ),
               ),
               SizedBox(width: 10.w),
               Text(
                 widget.receiverName ?? 'Kullanıcı',
-                style: const TextStyle(color: AppTheme.textCream, fontSize: 16),
+                style: TextStyle(color: AppTheme.textCream, fontSize: 16),
               ),
             ],
           ),
@@ -715,7 +715,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                     child: TextField(
                       controller: _messageController,
 
-                      style: const TextStyle(color: AppTheme.textCream),
+                      style: TextStyle(color: AppTheme.textCream),
                       decoration: InputDecoration(
                         hintText: "Mesaj yazın...",
                         hintStyle: TextStyle(
@@ -740,7 +740,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                   CircleAvatar(
                     backgroundColor: AppTheme.accentMustard,
                     child: IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.send,
                         color: AppTheme.backgroundOlive,
                         size: 20,

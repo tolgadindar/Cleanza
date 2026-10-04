@@ -40,6 +40,9 @@ class AuthService {
     required String userType, // 'customer' veya 'provider'
     required String phoneNumber,
     String? displayName,
+    // Keşif Operatörü giriş kartından geliyorsa, provider_interview_screen'in
+    // "Keşif işleri" anahtarı bu hesap için başından işaretli açılsın diye.
+    bool preferDiscoveryOperator = false,
   }) async {
     try {
       final normalizedPhone = TrustValidation.normalizeTurkishPhone(
@@ -93,6 +96,10 @@ class AuthService {
           roles: [userType],
           isCustomer: userType == 'customer',
           isProvider: userType == 'provider',
+          acceptsDiscoveryJobs:
+              userType == 'provider' && preferDiscoveryOperator
+              ? true
+              : null,
           createdAt: DateTime.now(),
         );
 
@@ -113,7 +120,11 @@ class AuthService {
           // Tek-telefon-tek-hesap eşleşmesi en iyi çaba; kayıt tamamlandı.
         }
 
-        unawaited(AnalyticsService.instance.logSignUp('email', role: userType));
+        if (!TestAccountConstants.isMatrixEmail(email)) {
+          unawaited(
+            AnalyticsService.instance.logSignUp('email', role: userType),
+          );
+        }
         return userModel;
       }
       return null;
@@ -413,6 +424,11 @@ class AuthService {
         .collection('users')
         .doc(firebaseUser.uid)
         .set(newUser.toMap());
+    if (!TestAccountConstants.isMatrixEmail(firebaseUser.email)) {
+      unawaited(
+        AnalyticsService.instance.logSignUp('google', role: userType),
+      );
+    }
     return newUser;
   }
 
@@ -516,6 +532,12 @@ class AuthService {
           .collection('users')
           .doc(firebaseUser.uid)
           .set(newUser.toMap());
+
+      if (!TestAccountConstants.isMatrixEmail(firebaseUser.email)) {
+        unawaited(
+          AnalyticsService.instance.logSignUp('apple', role: userType),
+        );
+      }
 
       return newUser;
     } on SignInWithAppleAuthorizationException catch (e) {

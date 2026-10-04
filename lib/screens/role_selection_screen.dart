@@ -70,7 +70,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                 filterQuality: FilterQuality.high,
                               ),
                               SizedBox(height: 12.h),
-                              const Text(
+                              Text(
                                 "Cleanza Platformu'na Hoş Geldin",
                                 style: TextStyle(
                                   fontSize: 22, // Biraz küçültüldü
@@ -80,7 +80,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                 textAlign: TextAlign.center,
                               ),
                               SizedBox(height: 8.h),
-                              const Text(
+                              Text(
                                 "Platformumuz üzerinden bağımsız hizmet sağlayıcılarıyla buluş.",
                                 style: TextStyle(
                                   fontSize: 14,
@@ -137,7 +137,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                         ),
 
                         SizedBox(height: 16.h),
-                        const Text(
+                        Text(
                           "Cleanza doğrudan hizmet sunmaz; bağımsız sağlayıcıları platformumuz üzerinden eşleştirir.",
                           textAlign: TextAlign.center,
                           style: TextStyle(

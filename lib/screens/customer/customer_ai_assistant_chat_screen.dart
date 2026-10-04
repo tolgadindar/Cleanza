@@ -296,7 +296,7 @@ class _CustomerAiAssistantChatScreenState
             keyboardType: question.type == IntakeQuestionType.number
                 ? TextInputType.number
                 : TextInputType.text,
-            style: const TextStyle(color: AppTheme.textCream),
+            style: TextStyle(color: AppTheme.textCream),
             decoration: InputDecoration(
               hintText: question.placeholder ?? question.label,
               filled: true,
@@ -311,7 +311,7 @@ class _CustomerAiAssistantChatScreenState
         const SizedBox(width: 8),
         IconButton(
           onPressed: submit,
-          icon: const Icon(Icons.send, color: AppTheme.accentMustard),
+          icon: Icon(Icons.send, color: AppTheme.accentMustard),
         ),
       ],
     );

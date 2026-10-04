@@ -37,6 +37,7 @@ exports.ensureIyzicoSubMerchant = exports.SUBMERCHANT_SENSITIVE_FIELDS = void 0;
 exports.sanitizeSubMerchantFailure = sanitizeSubMerchantFailure;
 exports.buildVerifiedSubMerchantRequest = buildVerifiedSubMerchantRequest;
 exports.ensureIyzicoSubMerchantHandler = ensureIyzicoSubMerchantHandler;
+exports.ensureIyzicoSubMerchantForUid = ensureIyzicoSubMerchantForUid;
 const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
 const iyzico_client_1 = require("./iyzico_client");
@@ -119,7 +120,15 @@ function buildVerifiedSubMerchantRequest(providerId, user, finance) {
 async function ensureIyzicoSubMerchantHandler(request) {
     if (!request.auth)
         throw new https_1.HttpsError('unauthenticated', 'Giriş gerekli.');
-    const uid = request.auth.uid;
+    return ensureIyzicoSubMerchantForUid(request.auth.uid);
+}
+/**
+ * Creates/refreshes the usta's iyzico sub-merchant from their approved finance
+ * profile. Callable by the usta themselves (button) and, so nobody has to tap
+ * anything, by staff approval (reviewProviderFinanceProfile) and by checkout
+ * when an approved usta has no key yet.
+ */
+async function ensureIyzicoSubMerchantForUid(uid) {
     const privateRef = admin.firestore().collection('providerFinancePrivate').doc(uid);
     const [userSnap, existing] = await Promise.all([admin.firestore().collection('users').doc(uid).get(), privateRef.get()]);
     if (!userSnap.exists)

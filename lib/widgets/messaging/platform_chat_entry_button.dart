@@ -38,10 +38,10 @@ class PlatformChatEntryButton extends StatelessWidget {
               ),
             );
           },
-          icon: const Icon(Icons.chat_bubble_outline, size: 18, color: AppTheme.accentMustard),
+          icon: Icon(Icons.chat_bubble_outline, size: 18, color: AppTheme.accentMustard),
           label: Text(
             '$otherUserLabel ile Mesajlaş',
-            style: const TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w600),
+            style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w600),
           ),
         ),
       ),

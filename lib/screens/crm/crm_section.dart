@@ -109,6 +109,28 @@ extension CrmSectionX on CrmSection {
     CrmSection.testTools => Icons.build_outlined,
   };
 
+  /// Turkish alphabetical order for the CRM menu (a b c ç d ... ı i ... o ö p r
+  /// s ş t u ü v y z) - the menu used to follow the order the sections were
+  /// added in, which read as random to the owner (2026-10-03).
+  static int compareTitles(CrmSection a, CrmSection b) {
+    const alphabet = 'abcçdefgğhıijklmnoöprsştuüvyz';
+    String fold(String title) =>
+        title.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
+    int rank(String ch) {
+      final i = alphabet.indexOf(ch);
+      return i >= 0 ? i : alphabet.length + ch.codeUnitAt(0);
+    }
+
+    final ta = fold(a.title);
+    final tb = fold(b.title);
+    final n = ta.length < tb.length ? ta.length : tb.length;
+    for (var i = 0; i < n; i++) {
+      final diff = rank(ta[i]) - rank(tb[i]);
+      if (diff != 0) return diff;
+    }
+    return ta.length - tb.length;
+  }
+
   /// Primary agent navigation (Phase 13 workspace).
   static const primaryNav = [
     CrmSection.dashboard,

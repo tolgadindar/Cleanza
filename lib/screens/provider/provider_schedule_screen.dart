@@ -3,6 +3,7 @@ import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/errors/safe_user_error.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../../services/scheduling_service.dart';
@@ -46,9 +47,14 @@ class _ProviderScheduleScreenState
         _calendar = calendar;
         _capacity = capacity;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'Müsaitlik bilgisi yüklenemedi.');
+      setState(
+        () => _error = SafeUserError.messageFor(
+          e,
+          fallback: SafeUserError.generalActionFailure,
+        ),
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -71,14 +77,14 @@ class _ProviderScheduleScreenState
         role: CleanzaAssistantRole.provider,
         bottomOffset: 16,
         child: _loading
-            ? const Center(
+            ? Center(
                 child: CircularProgressIndicator(color: AppTheme.accentMustard),
               )
             : _error != null
             ? Center(
                 child: Text(
                   _error!,
-                  style: const TextStyle(color: AppTheme.textCream),
+                  style: TextStyle(color: AppTheme.textCream),
                 ),
               )
             : RefreshIndicator(
@@ -90,7 +96,7 @@ class _ProviderScheduleScreenState
                     _sectionTitle('Bugünkü işler'),
                     Text(
                       'Aktif: ${_capacity?['activeJobCount'] ?? 0} / ${_capacity?['maxConcurrentJobs'] ?? 0}',
-                      style: const TextStyle(color: AppTheme.textCream),
+                      style: TextStyle(color: AppTheme.textCream),
                     ),
                     const SizedBox(height: 16),
                     _sectionTitle('Müsaitlik'),
@@ -117,7 +123,7 @@ class _ProviderScheduleScreenState
                     const SizedBox(height: 16),
                     _sectionTitle('İzin / Kapalı saat'),
                     if (blocks.isEmpty)
-                      const Text(
+                      Text(
                         'Kayıtlı kapalı saat yok.',
                         style: TextStyle(color: AppTheme.secondaryGrey),
                       )
@@ -128,11 +134,11 @@ class _ProviderScheduleScreenState
                           contentPadding: EdgeInsets.zero,
                           title: Text(
                             '${block['blockType'] ?? 'kapalı'}',
-                            style: const TextStyle(color: AppTheme.textCream),
+                            style: TextStyle(color: AppTheme.textCream),
                           ),
                           subtitle: Text(
                             '${block['startAt'] ?? ''} - ${block['endAt'] ?? ''}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppTheme.secondaryGrey,
                               fontSize: 11,
                             ),
@@ -150,7 +156,7 @@ class _ProviderScheduleScreenState
     padding: const EdgeInsets.only(bottom: 8),
     child: Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         color: AppTheme.accentMustard,
         fontWeight: FontWeight.w700,
         fontSize: 14,
@@ -165,10 +171,10 @@ class _ProviderScheduleScreenState
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(color: AppTheme.secondaryGrey),
+            style: TextStyle(color: AppTheme.secondaryGrey),
           ),
         ),
-        Text(value, style: const TextStyle(color: AppTheme.textCream)),
+        Text(value, style: TextStyle(color: AppTheme.textCream)),
       ],
     ),
   );

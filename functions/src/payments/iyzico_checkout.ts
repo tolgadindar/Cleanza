@@ -12,6 +12,8 @@ import { assertLiveFinanceOwnership, assertPrivateFinanceIsolation, isApprovedFi
 import { assertMarketLocationAllowed } from '../admin/market_location_management';
 import { membershipCanFinance, resolveOrgMembership } from '../marketplace/organization_membership';
 import { assertCumulativeBudget } from '../marketplace/corporate_recurring_system';
+import { ensureIyzicoSubMerchantForUid } from './iyzico_submerchant';
+import { notifyFinanceProfileIncomplete } from '../notifications/notification_triggers_helpers';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const Iyzipay = require('iyzipay');
@@ -77,15 +79,29 @@ async function assertCorporateCheckoutBudgetOk(params: {
   }
 }
 
+// Customer-facing checkout errors carry `details.code` so the client can
+// route straight to the KYC screen instead of showing a generic "service
+// unavailable" message — see payment_repository.dart's error mapping, which
+// otherwise collapses every failed-precondition into one message.
 function required(data: Record<string, unknown>, key: string, message: string): string {
   const value = String(data[key] ?? '').trim();
-  if (!value) throw new HttpsError('failed-precondition', message);
+  if (!value) {
+    throw new HttpsError('failed-precondition', message, {
+      code: 'CUSTOMER_KYC_REQUIRED',
+      field: key,
+    });
+  }
   return value;
 }
 
 function splitName(fullName: string) {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length < 2) throw new HttpsError('failed-precondition', 'Ödeme için ad ve soyad bilgisi gereklidir.');
+  if (parts.length < 2) {
+    throw new HttpsError('failed-precondition', 'Ödeme için ad ve soyad bilgisi gereklidir.', {
+      code: 'CUSTOMER_KYC_REQUIRED',
+      field: 'fullName',
+    });
+  }
   return { name: parts.slice(0, -1).join(' '), surname: parts[parts.length - 1] };
 }
 
@@ -138,18 +154,50 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
   )) {
     throw new HttpsError('permission-denied', 'Test ödeme izolasyonu doğrulanamadı.');
   }
-  await assertLegalRequirements({
-    uid,
-    actionKey: organizationId ? LegalProtectedAction.corporatePayment : LegalProtectedAction.customerPaymentInitiate,
-    isTestData: job.isTestData === true,
-    testRunId,
-    scope: organizationId ? { organizationId, jobId, offerId } : { jobId, offerId },
-  });
+  console.log('IYZICO_CHECKOUT_DEBUG_PRE_LEGAL', { providerId, isTestData: job.isTestData === true });
+  try {
+    await assertLegalRequirements({
+      uid,
+      actionKey: organizationId ? LegalProtectedAction.corporatePayment : LegalProtectedAction.customerPaymentInitiate,
+      isTestData: job.isTestData === true,
+      testRunId,
+      scope: organizationId ? { organizationId, jobId, offerId } : { jobId, offerId },
+    });
+  } catch (legalErr) {
+    console.log('IYZICO_CHECKOUT_DEBUG_LEGAL_FAILED', {
+      message: legalErr instanceof Error ? legalErr.message : String(legalErr),
+      details: legalErr instanceof HttpsError ? legalErr.details : null,
+    });
+    throw legalErr;
+  }
   assertLegalReleaseProductionReady(job.isTestData === true);
+  console.log('IYZICO_CHECKOUT_DEBUG_POST_LEGAL');
 
-  const providerFinance = await db().collection('providerFinancePrivate').doc(providerId).get();
+  let providerFinance = await db().collection('providerFinancePrivate').doc(providerId).get();
+  if (
+    providerFinance.exists &&
+    !String(providerFinance.data()?.subMerchantKey ?? '').trim() &&
+    isApprovedFinanceProfile(providerFinance.data() ?? {})
+  ) {
+    // Approved usta whose iyzico payout account was never opened (e.g. approved
+    // before approval started doing it automatically): open it now instead of
+    // blocking the customer.
+    try {
+      await ensureIyzicoSubMerchantForUid(providerId);
+      providerFinance = await db().collection('providerFinancePrivate').doc(providerId).get();
+    } catch (error) {
+      console.error('IYZICO_CHECKOUT_AUTO_SUBMERCHANT_FAILED', {providerId, message: error instanceof Error ? error.message : String(error)});
+    }
+  }
   const subMerchantKey = String(providerFinance.data()?.subMerchantKey ?? '').trim();
+  console.log('IYZICO_CHECKOUT_DEBUG_FINANCE', {
+    providerFinanceExists: providerFinance.exists,
+    hasSubMerchantKey: Boolean(subMerchantKey),
+    financeStatus: providerFinance.data()?.status ?? null,
+    approvalStatus: providerFinance.data()?.approvalStatus ?? null,
+  });
   if (!providerFinance.exists || !subMerchantKey) {
+    await notifyFinanceProfileIncomplete({ providerId });
     throw new HttpsError('failed-precondition', 'Ustanın iyzico ödeme hesabı hazır değil.');
   }
   if (job.isTestData === true) {
@@ -157,10 +205,20 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
   } else {
     assertLiveFinanceOwnership(providerFinance.data() ?? {}, providerId);
   }
-  if (!isApprovedFinanceProfile(providerFinance.data() ?? {})) {
+  const approvedProfile = isApprovedFinanceProfile(providerFinance.data() ?? {});
+  console.log('IYZICO_CHECKOUT_DEBUG_APPROVAL', { approvedProfile });
+  if (!approvedProfile) {
+    await notifyFinanceProfileIncomplete({ providerId });
     throw new HttpsError('failed-precondition', 'Ustanın vergi ve ödeme profili henüz onaylanmadı.');
   }
   const config = readIyzicoConfig();
+  console.log('IYZICO_CONFIG_DEBUG', {
+    baseUrl: config.baseUrl,
+    environment: config.environment,
+    callbackUrl: config.callbackUrl,
+    hasApiKey: Boolean(config.apiKey),
+    hasSecretKey: Boolean(config.secretKey),
+  });
   assertIyzicoConfigured(config);
   const paymentEnvironment = assertIyzicoEnvironmentForRecord(
     config,
@@ -180,7 +238,9 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
   }
 
   const providerMinor = moneyToMinor(readProviderAmountFromOffer(offer));
-  const pricing = calculateCleanzaPricing(providerMinor / 100, await readFinanceConfig());
+  const pricing = calculateCleanzaPricing(providerMinor / 100, await readFinanceConfig(), {
+    isEmergency: job.isEmergency === true,
+  });
   const grossMinor = moneyToMinor(pricing.customerTotal);
   const platformMinor = grossMinor - providerMinor;
   assertMoneyEquation(grossMinor, platformMinor, providerMinor);
@@ -205,6 +265,24 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
     };
   }
 
+  // Buyer data is checked BEFORE the init lease is taken: a missing field used
+  // to leave the payment locked in initialization_pending for the lease window.
+  console.log('IYZICO_CHECKOUT_DEBUG_USER_FIELDS', {
+    hasFullName: Boolean((user as Record<string, unknown>).fullName),
+    hasIdentityNumber: Boolean((user as Record<string, unknown>).identityNumber),
+    hasPhoneNumber: Boolean((user as Record<string, unknown>).phoneNumber),
+    hasEmail: Boolean((user as Record<string, unknown>).email),
+    hasVerifiedAddress: Boolean((user as Record<string, unknown>).verifiedAddress),
+    hasCity: Boolean((user as Record<string, unknown>).city),
+  });
+  const fullName = required(user, 'fullName', 'Ödeme için ad soyad bilgisi gereklidir.');
+  const { name, surname } = splitName(fullName);
+  const identityNumber = required(user, 'identityNumber', 'Ödeme için doğrulanmış kimlik bilgisi gereklidir.');
+  const phone = required(user, 'phoneNumber', 'Ödeme için doğrulanmış telefon gereklidir.');
+  const email = required(user, 'email', 'Ödeme için doğrulanmış e-posta gereklidir.');
+  const address = required(user, 'verifiedAddress', 'Ödeme için doğrulanmış fatura adresi gereklidir.');
+  const city = required(user, 'city', 'Ödeme için şehir bilgisi gereklidir.');
+
   const leaseUntil = admin.firestore.Timestamp.fromMillis(Date.now() + 120000);
   const acquired = await db().runTransaction(async (transaction) => {
     const current = await transaction.get(paymentRef);
@@ -228,14 +306,6 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
   if (!acquired) {
     return {paymentIntentId: paymentId, paymentPageUrl: null, state: 'initialization_pending', idempotent: true};
   }
-
-  const fullName = required(user, 'fullName', 'Ödeme için ad soyad bilgisi gereklidir.');
-  const { name, surname } = splitName(fullName);
-  const identityNumber = required(user, 'identityNumber', 'Ödeme için doğrulanmış kimlik bilgisi gereklidir.');
-  const phone = required(user, 'phoneNumber', 'Ödeme için doğrulanmış telefon gereklidir.');
-  const email = required(user, 'email', 'Ödeme için doğrulanmış e-posta gereklidir.');
-  const address = required(user, 'verifiedAddress', 'Ödeme için doğrulanmış fatura adresi gereklidir.');
-  const city = required(user, 'city', 'Ödeme için şehir bilgisi gereklidir.');
 
   const now = admin.firestore.FieldValue.serverTimestamp();
   const conversationId = `conv_${paymentId}`;
@@ -275,6 +345,14 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
     basketItems: [{ id: paymentId, name: String(job.title ?? 'Cleanza Hizmeti'), category1: 'Hizmet', itemType: Iyzipay.BASKET_ITEM_TYPE.VIRTUAL, price: minorToMoney(grossMinor), subMerchantKey, subMerchantPrice: minorToMoney(providerMinor) }],
   });
   if (result.status !== 'success' || !result.token || !result.paymentPageUrl) {
+    console.log('IYZICO_CHECKOUT_DEBUG_REJECTED', {
+      status: result.status,
+      errorCode: (result as Record<string, unknown>).errorCode,
+      errorMessage: (result as Record<string, unknown>).errorMessage,
+      errorGroup: (result as Record<string, unknown>).errorGroup,
+      hasToken: Boolean(result.token),
+      hasPaymentPageUrl: Boolean(result.paymentPageUrl),
+    });
     await paymentRef.update({ state: 'failed', updatedAt: now });
     throw new HttpsError('failed-precondition', 'Ödeme sayfası başlatılamadı. Lütfen tekrar deneyin.');
   }

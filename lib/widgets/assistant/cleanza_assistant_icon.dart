@@ -9,16 +9,18 @@ class CleanzaAssistantIcon extends StatelessWidget {
   const CleanzaAssistantIcon({
     super.key,
     this.size = 26,
-    this.iconColor = AppTheme.accentMustard,
-    this.sparkleColor = AppTheme.textCream,
+    this.iconColor,
+    this.sparkleColor,
   });
 
   final double size;
-  final Color iconColor;
-  final Color sparkleColor;
+  final Color? iconColor;
+  final Color? sparkleColor;
 
   @override
   Widget build(BuildContext context) {
+    final iconColor = this.iconColor ?? AppTheme.accentMustard;
+    final sparkleColor = this.sparkleColor ?? AppTheme.textCream;
     return SizedBox(
       width: size,
       height: size,

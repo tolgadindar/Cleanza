@@ -1,11 +1,18 @@
 import 'models/job_intake_models.dart';
 import 'pest_control_intake_schema.dart';
 
-/// Builds the ordered wizard steps for a category (max 3 questions per details screen).
+/// Builds the ordered wizard steps for a category (max 6 questions per details screen).
+///
+/// 2026-10-03 funnel simplification (ad traffic was at risk of dropping off at
+/// a 10-step wizard): the separate "Mekan ve erişim" (kat/asansör/park) and
+/// "Kısa açıklama" steps were removed, and details screens now hold up to 6
+/// questions. The description is derived from the answers
+/// (JobIntakeState.ensureDescription); floor/elevator/parking are optional
+/// (the backend never required them).
 class JobIntakeFlow {
   JobIntakeFlow._();
 
-  static const int maxQuestionsPerScreen = 3;
+  static const int maxQuestionsPerScreen = 6;
 
   static List<WizardStepDefinition> buildSteps({
     required JobIntakeCategoryConfig config,
@@ -65,27 +72,14 @@ class JobIntakeFlow {
             'Ustanın doğru teklif verebilmesi için en az 1 fotoğraf veya video eklemelisin.',
       ),
       const WizardStepDefinition(
-        kind: WizardStepKind.locationAddress,
-        title: 'İş nerede yapılacak?',
-        helperText: 'İl, ilçe ve açık adres bilgisini gir.',
-      ),
-      const WizardStepDefinition(
-        kind: WizardStepKind.locationSite,
-        title: 'Mekan ve erişim',
-        helperText:
-            'Kat, asansör ve park bilgisi ustanın hazırlığı için gerekli.',
-      ),
-      const WizardStepDefinition(
         kind: WizardStepKind.scheduling,
         title: 'Ne zaman yapılmalı?',
         helperText: 'Aciliyet ve tercih ettiğin zaman aralığını seç.',
       ),
-      WizardStepDefinition(
-        kind: WizardStepKind.description,
-        title: 'Kısa açıklama',
-        helperText:
-            config.descriptionHelper ??
-            'Ustanın bilmesi gereken özel detayları yaz. Örnek: Ürün hazır, tavanda eski avize var, sadece montaj istiyorum.',
+      const WizardStepDefinition(
+        kind: WizardStepKind.locationAddress,
+        title: 'İş nerede yapılacak?',
+        helperText: 'Kayıtlı adreslerinden birini seç veya yeni adres ekle.',
       ),
       const WizardStepDefinition(
         kind: WizardStepKind.summary,

@@ -83,7 +83,7 @@ class IntakeSchedulingStep extends StatelessWidget {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.dark(
+            colorScheme: ColorScheme.dark(
               primary: AppTheme.accentMustard,
               onPrimary: Colors.black,
               surface: AppTheme.surfaceOlive,
@@ -143,13 +143,13 @@ class IntakeSchedulingStep extends StatelessWidget {
                 current: preferredDate,
                 onPicked: onPreferredDateChanged,
               ),
-              icon: const Icon(
+              icon: Icon(
                 Icons.calendar_month,
                 color: AppTheme.accentMustard,
               ),
               label: Text(
                 _formatDate(preferredDate),
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
               ),
               style: OutlinedButton.styleFrom(
                 side: BorderSide(
@@ -181,7 +181,7 @@ class IntakeSchedulingStep extends StatelessWidget {
               current: alternativeDate,
               onPicked: onAlternativeDateChanged,
             ),
-            icon: const Icon(
+            icon: Icon(
               Icons.event_available,
               color: AppTheme.accentMustard,
             ),
@@ -189,7 +189,7 @@ class IntakeSchedulingStep extends StatelessWidget {
               alternativeDate == null
                   ? 'Alternatif tarih ekle'
                   : _formatDate(alternativeDate),
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
             ),
             style: OutlinedButton.styleFrom(
               side: BorderSide(

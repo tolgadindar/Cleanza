@@ -82,7 +82,7 @@ class DiscoveryReportSummarySection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Keşif Raporu Özeti',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -102,7 +102,7 @@ class DiscoveryReportSummarySection extends StatelessWidget {
           ],
           if (steps.isNotEmpty) ...[
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Gerekli iş adımları',
               style: TextStyle(
                 color: AppTheme.accentMustard,
@@ -114,7 +114,7 @@ class DiscoveryReportSummarySection extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   '• $s',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontSize: 13,
                   ),
@@ -124,7 +124,7 @@ class DiscoveryReportSummarySection extends StatelessWidget {
           ],
           if (measurementRows.isNotEmpty) ...[
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Ölçüler',
               style: TextStyle(
                 color: AppTheme.accentMustard,
@@ -136,7 +136,7 @@ class DiscoveryReportSummarySection extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   '• $row',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontSize: 13,
                   ),
@@ -148,7 +148,7 @@ class DiscoveryReportSummarySection extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               'Sıradaki açık iş: $nextOpen',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,

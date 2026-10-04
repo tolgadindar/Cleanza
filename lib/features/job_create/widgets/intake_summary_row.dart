@@ -70,7 +70,7 @@ class IntakeSummaryRow extends StatelessWidget {
       fontSize: 14,
       height: 1.35,
     );
-    final valueStyle = const TextStyle(
+    final valueStyle = TextStyle(
       color: AppTheme.textCream,
       fontSize: 14,
       height: 1.4,

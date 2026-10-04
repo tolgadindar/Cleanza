@@ -51,7 +51,10 @@ class ProviderJobMatcher {
 
   static ProviderJobMatchResult evaluate(UserModel provider, JobCard job) {
     final reason = explainHiddenReason(provider, job);
-    return ProviderJobMatchResult(visible: reason == null, hiddenReason: reason);
+    return ProviderJobMatchResult(
+      visible: reason == null,
+      hiddenReason: reason,
+    );
   }
 
   static List<JobCard> filterVisibleJobs({
@@ -61,7 +64,9 @@ class ProviderJobMatcher {
   }) {
     if (provider == null) return const [];
 
-    debugPrint('PROVIDER_JOB_MATCH_STARTED providerId=${provider.uid} rawCount=${rawJobs.length}');
+    debugPrint(
+      'PROVIDER_JOB_MATCH_STARTED providerId=${provider.uid} rawCount=${rawJobs.length}',
+    );
 
     final visible = JobVisibilityService.filterVisibleJobsForProvider(
       provider: provider,
@@ -77,17 +82,51 @@ class ProviderJobMatcher {
     return visible;
   }
 
-  static List<JobCard> filterRecentOpenJobs(List<JobCard> rawJobs, {DateTime? now}) {
+  /// Provider home feed: every open job in the provider's city, own-area jobs
+  /// first and flagged in [ProviderJobBrowseFeed.ownAreaJobIds]. Bidding stays
+  /// restricted to own-area jobs (see [JobVisibilityService.canProviderOffer]).
+  static ProviderJobBrowseFeed filterBrowsableJobs({
+    required UserModel? provider,
+    required List<JobCard> rawJobs,
+    DateTime? now,
+  }) {
+    return JobVisibilityService.filterBrowsableJobsForProvider(
+      provider: provider,
+      rawJobs: rawJobs,
+      now: now,
+    );
+  }
+
+  /// Read-only "jobs in your city" preview for a registered-but-unapproved usta.
+  static List<JobCard> previewJobsForPendingProvider({
+    required UserModel? provider,
+    required List<JobCard> rawJobs,
+    DateTime? now,
+  }) {
+    return JobVisibilityService.previewJobsForPendingProvider(
+      provider: provider,
+      rawJobs: rawJobs,
+      now: now,
+    );
+  }
+
+  static List<JobCard> filterRecentOpenJobs(
+    List<JobCard> rawJobs, {
+    DateTime? now,
+  }) {
     final anchor = now ?? DateTime.now();
     final filtered = <JobCard>[];
 
     for (final job in rawJobs) {
       if (!isWithinListingWindow(job, now: anchor)) continue;
-      if (!isOpenJobStatus(job.firestoreStatus) && !job.isOpenForOffers) continue;
+      if (!isOpenJobStatus(job.firestoreStatus) && !job.isOpenForOffers)
+        continue;
       filtered.add(job);
     }
 
-    filtered.sort((a, b) => resolveListingDate(b).compareTo(resolveListingDate(a)));
+    filtered.sort(
+      (a, b) => resolveListingDate(b).compareTo(resolveListingDate(a)),
+    );
     return filtered;
   }
 
@@ -96,19 +135,17 @@ class ProviderJobMatcher {
   }
 
   static String? resolveServiceCity(UserModel provider) {
-    return ProviderJobMatchHelpers.getProviderServiceAreas(provider)
-            .map((area) => area.city)
-            .whereType<String>()
-            .firstOrNull ??
+    return ProviderJobMatchHelpers.getProviderServiceAreas(
+          provider,
+        ).map((area) => area.city).whereType<String>().firstOrNull ??
         provider.serviceCity ??
         provider.city;
   }
 
   static List<String> resolveServiceDistricts(UserModel provider) {
-    return ProviderJobMatchHelpers.getProviderServiceAreas(provider)
-        .map((area) => area.district)
-        .whereType<String>()
-        .toList(growable: false);
+    return ProviderJobMatchHelpers.getProviderServiceAreas(
+      provider,
+    ).map((area) => area.district).whereType<String>().toList(growable: false);
   }
 
   static bool hasServiceAreaConfigured(UserModel provider) {
@@ -131,10 +168,18 @@ class ProviderJobMatcher {
     if (!kDebugMode) return;
 
     debugPrint('[ProviderFeed] providerUid=${provider?.uid ?? 'null'}');
-    debugPrint('[ProviderFeed] providerStatus=${provider?.providerStatus ?? 'null'}');
-    debugPrint('[ProviderFeed] providerRole=${provider?.resolvedProviderRoleKey ?? 'null'}');
-    debugPrint('[ProviderFeed] canReceiveJobs=${provider?.resolvedCanReceiveJobs}');
-    debugPrint('[ProviderFeed] canSubmitOffers=${provider?.resolvedCanSubmitOffers}');
+    debugPrint(
+      '[ProviderFeed] providerStatus=${provider?.providerStatus ?? 'null'}',
+    );
+    debugPrint(
+      '[ProviderFeed] providerRole=${provider?.resolvedProviderRoleKey ?? 'null'}',
+    );
+    debugPrint(
+      '[ProviderFeed] canReceiveJobs=${provider?.resolvedCanReceiveJobs}',
+    );
+    debugPrint(
+      '[ProviderFeed] canSubmitOffers=${provider?.resolvedCanSubmitOffers}',
+    );
     debugPrint(
       '[ProviderFeed] providerCategories=${provider == null ? 'null' : resolveProviderCategories(provider)}',
     );

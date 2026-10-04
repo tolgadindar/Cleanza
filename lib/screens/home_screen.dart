@@ -5,6 +5,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../core/errors/safe_user_error.dart';
 import '../models/address_model.dart';
 import '../screens/address_screen.dart';
 // Detay sayfası importu
@@ -73,10 +75,31 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen>
     with WorkspaceLegalGateMixin {
+  static const _guestCityKey = 'guest_customer_city';
+  static const _guestDistrictKey = 'guest_customer_district';
+
   int _selectedIndex = 0;
+  String? _guestCity;
+  String? _guestDistrict;
   Widget? _nestedPage;
   String? _nestedTitle;
   bool _startedNested = false;
+  // 'active_job' renders its own embedded Navigator (see
+  // _buildBodyContent's 'active_job' case) so JobDetailScreen /
+  // PaymentPendingScreen etc. can push/pop without losing the tab's list
+  // state. Those pushed screens carry their own full CleanzaWorkspaceAppBar
+  // (they're also reachable standalone, e.g. from notifications), which
+  // duplicated the shell's own persistent app bar whenever one was pushed.
+  // Track that inner Navigator's depth so the shell can hide its redundant
+  // bar while a pushed screen — which already has its own back/home/account
+  // chrome — is showing.
+  bool _activeJobEmbeddedPushed = false;
+  late final _activeJobNavObserver = _DepthNavigatorObserver(
+    onDepthChanged: (hasPushed) {
+      if (!mounted || _activeJobEmbeddedPushed == hasPushed) return;
+      setState(() => _activeJobEmbeddedPushed = hasPushed);
+    },
+  );
 
   List<WorkspaceDestination> get _destinations =>
       WorkspaceDestinationCatalog.forKind(WorkspaceKind.customer);
@@ -84,6 +107,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   @override
   void initState() {
     super.initState();
+    unawaited(_restoreGuestLocation());
     final initialId = widget.initialDestinationId?.trim();
     if (initialId != null && initialId.isNotEmpty) {
       final idx = _destinations.indexWhere((d) => d.id == initialId);
@@ -103,6 +127,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           personaRole: 'customer',
         ),
       );
+    });
+  }
+
+  Future<void> _restoreGuestLocation() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _guestCity = preferences.getString(_guestCityKey);
+      _guestDistrict = preferences.getString(_guestDistrictKey);
+    });
+  }
+
+  Future<void> _saveGuestLocation({
+    required String city,
+    required String district,
+  }) async {
+    final preferences = await SharedPreferences.getInstance();
+    await Future.wait([
+      preferences.setString(_guestCityKey, city),
+      preferences.setString(_guestDistrictKey, district),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _guestCity = city;
+      _guestDistrict = district;
     });
   }
 
@@ -130,6 +179,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (_nestedPage != null) {
       _clearNested();
     }
+    // Leaving the tab unmounts its embedded Navigator (the switch in
+    // _buildBodyContent returns a different widget), which resets its
+    // stack back to the root screen — keep the shell's own bar-visibility
+    // state in sync so it doesn't stay hidden on return.
+    if (_activeJobEmbeddedPushed) _activeJobEmbeddedPushed = false;
     setState(() => _selectedIndex = index);
   }
 
@@ -161,6 +215,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   // --- STATE DEĞİŞKENLERİ ---
   final TextEditingController _searchController = TextEditingController();
+  // Hero CTA "Ücretsiz Teklif Al" bu anahtarla kategori ızgarasına kaydırır —
+  // yeni bir ekran/akış eklemeden, zaten birincil aksiyon olan kategori
+  // seçimine en hızlı şekilde yönlendirir.
+  final GlobalKey _categoryGridKey = GlobalKey();
   String _searchKeyword = "";
   Timer? _searchDebounce;
   final _integrityService = CustomerIntegrityService();
@@ -338,6 +396,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       case 'active_job':
         return Navigator(
           key: const ValueKey('customer_active_job_nav'),
+          observers: [_activeJobNavObserver],
           onGenerateRoute: (_) => MaterialPageRoute<void>(
             builder: (_) => const CustomerActiveFlowScreen(embedded: true),
           ),
@@ -379,6 +438,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         },
         title: _titleForSelected(),
         showBack: _isDetailDestination,
+        showAppBar: !_activeJobEmbeddedPushed,
         canPopNested: _isDetailDestination,
         onBack: _onShellBack,
         actions: [
@@ -431,6 +491,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final usesBottomBar =
         ShellBreakpoints.modeForWidth(MediaQuery.sizeOf(context).width) ==
         ShellNavMode.bottomBar;
+    final heroPadding = usesBottomBar ? 18.w : 18.0;
+    final heroTitleSize = usesBottomBar ? 20.sp : 28.0;
+    final heroBodySize = usesBottomBar ? 13.sp : 14.0;
+    final heroSearchGap = usesBottomBar ? 18.h : 8.0;
+    final sectionTitleSize = usesBottomBar ? 19.sp : 28.0;
+    final sectionBodySize = usesBottomBar ? 13.sp : 16.0;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -441,7 +507,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             // --- BAŞLIK BLOĞU: renkli, degradeli kart içinde ---
             Container(
               width: double.infinity,
-              padding: EdgeInsets.all(18.w),
+              padding: EdgeInsets.all(heroPadding),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(24),
                 gradient: LinearGradient(
@@ -486,7 +552,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         Text(
                           'Hangi hizmete ihtiyacınız var?',
                           style: TextStyle(
-                            fontSize: 22.sp,
+                            fontSize: heroTitleSize,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.textCream,
                           ),
@@ -495,7 +561,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         Text(
                           'Burada işiniz kayıtlı, güvenli ve kontrol altında.',
                           style: TextStyle(
-                            fontSize: 14.sp,
+                            fontSize: heroBodySize,
                             color: AppTheme.secondaryGrey,
                           ),
                         ),
@@ -583,46 +649,41 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           },
                         ),
 
-                        SizedBox(height: 20.h),
+                        SizedBox(height: heroSearchGap),
                         _buildSearchBar(),
+                        SizedBox(height: 14.h),
+                        _buildPrimaryCta(),
                       ],
                     ),
                   ],
                 ),
               ),
             ),
-            SizedBox(height: 24.h),
+            SizedBox(height: usesBottomBar ? 24.h : 16),
 
             if (!isSearching) ...[
-              // Sıralama: müşteri önce güven unsurlarını (Cleanza güvencesi)
-              // ve acil usta çağırma seçeneğini görür; kategori ızgarası
-              // (zaten arama çubuğuyla erişilebilir olduğu için) en altta.
-              CustomerHomeSections.trustCards(),
-              SizedBox(height: 24.h),
-              _buildEmergencyCard(),
-              SizedBox(height: 16.h),
-              _buildActiveEmergencyRequests(ref),
-              SizedBox(height: 24.h),
-              CustomerHomeSections.priceResearchEntry(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const CustomerPriceResearchScreen(),
-                  ),
-                ),
-              ),
-              _buildCampaignBanner(),
-              SizedBox(height: 28.h),
+              // İlk ziyaretçi önce "hangi hizmeti alabilirim?" sorusunun
+              // cevabını görür. Güven ve destek anlatısı kategori seçiminden
+              // hemen sonra gelir; böylece ana aksiyon ekranın altına itilmez.
               Text(
-                'Hizmet kategorileri',
+                'Hangi konuda desteğe ihtiyacınız var?',
                 style: TextStyle(
-                  fontSize: 18.sp,
+                  fontSize: sectionTitleSize,
                   fontWeight: FontWeight.bold,
                   color: AppTheme.textCream,
                 ),
               ),
+              SizedBox(height: 6.h),
+              Text(
+                'Kategorinizi seçin, ihtiyacınızı birkaç adımda anlatın.',
+                style: TextStyle(
+                  fontSize: sectionBodySize,
+                  color: AppTheme.textCream.withValues(alpha: 0.72),
+                ),
+              ),
               SizedBox(height: 16.h),
               Consumer(
+                key: _categoryGridKey,
                 builder: (context, ref, _) {
                   final categoriesAsync = ref.watch(categoriesProvider);
                   return categoriesAsync.when(
@@ -630,11 +691,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       final sourceCategories = categories.isEmpty
                           ? getDefaultCategories()
                           : categories;
-                      final availabilityAsync = ref.watch(
-                        customerCategoryAvailabilityProvider,
-                      );
                       final availabilityMap =
-                          availabilityAsync.valueOrNull ?? const {};
+                          ref
+                              .watch(customerCategoryAvailabilityProvider)
+                              .valueOrNull ??
+                          const {};
                       return _buildCategoryGrid(
                         sourceCategories,
                         availabilityMap: availabilityMap,
@@ -650,7 +711,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         categoryAvailabilityServiceProvider,
                       ),
                     ),
-                    error: (err, stack) => _buildCategoryGrid(
+                    error: (_, __) => _buildCategoryGrid(
                       getDefaultCategories(),
                       availabilityMap: const {},
                       availabilityService: ref.read(
@@ -660,6 +721,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   );
                 },
               ),
+              SizedBox(height: 26.h),
+              // Kategori seçiminin hemen ardından güven inşa eder — rakip
+              // pazaryerlerinde (ör. Armut) standart olan "3 adımda nasıl
+              // çalışır" kalıbı; aksiyonu geciktirmeden tereddüdü azaltır.
+              CustomerHomeSections.howItWorks(),
+              SizedBox(height: 26.h),
+              _buildCustomerValueSection(),
+              SizedBox(height: 24.h),
+              _buildEmergencyCard(),
+              SizedBox(height: 16.h),
+              _buildActiveEmergencyRequests(ref),
+              SizedBox(height: 24.h),
+              CustomerHomeSections.priceResearchEntry(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const CustomerPriceResearchScreen(),
+                  ),
+                ),
+              ),
+              _buildCampaignBanner(),
             ] else ...[
               Consumer(
                 builder: (context, ref, _) {
@@ -701,7 +783,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           children: [
                             Text(
                               _searchError!,
-                              style: const TextStyle(color: AppTheme.textCream),
+                              style: TextStyle(color: AppTheme.textCream),
                             ),
                             SizedBox(height: 12.h),
                             OutlinedButton(
@@ -801,6 +883,114 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   // --- WIDGET PARÇALARI ---
 
+  Widget _buildCustomerValueSection() {
+    const values = <({IconData icon, String title, String body})>[
+      (
+        icon: Icons.fact_check_outlined,
+        title: 'Kayıtlı ve kanıtlı süreç',
+        body:
+            'İşin aşamalarını, teklifleri ve teslim kanıtlarını tek yerde takip edin.',
+      ),
+      (
+        icon: Icons.account_balance_wallet_outlined,
+        title: 'Kontrollü ödeme',
+        body: 'Ödeme iş tamamlanana kadar güvenli akışta tutulur.',
+      ),
+      (
+        icon: Icons.verified_user_outlined,
+        title: 'Doğrulanmış ustalar',
+        body:
+            'İhtiyacınıza uygun, belgeleri ve yetkinliği incelenmiş ustalarla ilerleyin.',
+      ),
+      (
+        icon: Icons.support_agent_outlined,
+        title: 'Süreç boyunca destek',
+        body: 'Başlangıçtan teslimata kadar Cleanza desteği yanınızda.',
+      ),
+    ];
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(18.w),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: AppTheme.accentMustard.withValues(alpha: 0.32),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Neden Cleanza?',
+            style: TextStyle(
+              color: AppTheme.textCream,
+              fontSize: 18.sp,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          SizedBox(height: 4.h),
+          Text(
+            'Sadece usta bulmayın; işinizi baştan sona kontrollü yönetin.',
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.72),
+              fontSize: 12.5.sp,
+              height: 1.35,
+            ),
+          ),
+          SizedBox(height: 16.h),
+          for (final value in values) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentMustard.withValues(alpha: 0.13),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    value.icon,
+                    color: AppTheme.accentMustard,
+                    size: 22,
+                  ),
+                ),
+                SizedBox(width: 12.w),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        value.title,
+                        style: TextStyle(
+                          color: AppTheme.textCream,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5.sp,
+                        ),
+                      ),
+                      SizedBox(height: 3.h),
+                      Text(
+                        value.body,
+                        style: TextStyle(
+                          color: AppTheme.textCream.withValues(alpha: 0.68),
+                          fontSize: 11.5.sp,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (value != values.last) SizedBox(height: 14.h),
+          ],
+        ],
+      ),
+    );
+  }
+
   // --- GÜNCELLENEN HEADER METODU ---
   Widget _buildHeader(WidgetRef ref) {
     // Ayrı Consumer: kullanıcı profili (foto/isim/konum) güncellemeleri
@@ -856,13 +1046,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                         );
                                       },
                                   errorBuilder: (context, error, stackTrace) =>
-                                      const Icon(
+                                      Icon(
                                         Icons.person,
                                         color: AppTheme.textCream,
                                         size: 30,
                                       ),
                                 )
-                              : const Icon(
+                              : Icon(
                                   Icons.person,
                                   color: AppTheme.textCream,
                                   size: 30,
@@ -930,7 +1120,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                               final location =
                                   user?.district != null && user?.city != null
                                   ? "${user!.district}, ${user.city}"
-                                  : (user?.city ?? "Konum: İl/İlçe seçin");
+                                  : (_guestDistrict != null
+                                        ? "$_guestDistrict, İzmir"
+                                        : (user?.city ??
+                                              "Konum: İzmir ilçesi seçin"));
                               return Row(
                                 children: [
                                   Icon(
@@ -1018,9 +1211,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 ],
               ),
             ),
-
-            // SAĞ KISIM: Bildirim İkonu
-            const NotificationBellButton(),
           ],
         );
       },
@@ -1052,10 +1242,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             color: AppTheme.textCream.withOpacity(0.6),
             fontSize: 14,
           ),
-          prefixIcon: const Icon(
-            Icons.search_rounded,
-            color: AppTheme.accentMustard,
-          ),
+          prefixIcon: Icon(Icons.search_rounded, color: AppTheme.accentMustard),
           border: InputBorder.none,
           contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           suffixIcon: _searchController.text.isNotEmpty
@@ -1067,6 +1254,72 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   }),
                 )
               : null,
+        ),
+      ),
+    );
+  }
+
+  // Hero'daki birincil aksiyon: yeni bir akış eklemek yerine, zaten var olan
+  // kategori ızgarasına kaydırır — rakip pazaryerlerinde üst katlanmada yer
+  // alan büyük, tek ve net "Teklif Al" CTA'sının karşılığı.
+  Widget _buildPrimaryCta() {
+    return Material(
+      color: AppTheme.accentMustard,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          final targetContext = _categoryGridKey.currentContext;
+          if (targetContext != null) {
+            Scrollable.ensureVisible(
+              targetContext,
+              duration: const Duration(milliseconds: 420),
+              curve: Curves.easeInOut,
+              alignment: 0.05,
+            );
+          }
+        },
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 14.h),
+          child: Row(
+            children: [
+              Icon(
+                Icons.flash_on_rounded,
+                color: AppTheme.backgroundOlive,
+                size: 22,
+              ),
+              SizedBox(width: 10.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Ücretsiz Teklif Al',
+                      style: TextStyle(
+                        color: AppTheme.backgroundOlive,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15.sp,
+                      ),
+                    ),
+                    SizedBox(height: 2.h),
+                    Text(
+                      'Birkaç adımda anlat, onaylı ustalar teklif versin.',
+                      style: TextStyle(
+                        color: AppTheme.backgroundOlive.withValues(alpha: 0.8),
+                        fontSize: 11.5.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.arrow_forward_rounded,
+                color: AppTheme.backgroundOlive,
+                size: 20,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1109,7 +1362,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       color: AppTheme.accentMustard,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Text(
+                    child: Text(
                       "%20 İNDİRİM",
                       style: TextStyle(
                         color: AppTheme.backgroundOlive,
@@ -1119,7 +1372,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                   ),
                   SizedBox(height: 8.h),
-                  const Text(
+                  Text(
                     "İlk Hizmetinde\nTanışma Fırsatı",
                     style: TextStyle(
                       color: AppTheme.textCream,
@@ -1241,7 +1494,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 color: AppTheme.surfaceOlive,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.flash_on_rounded,
                 color: AppTheme.accentMustard,
                 size: 28,
@@ -1252,7 +1505,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Acil Usta Çağır',
                     style: TextStyle(
                       color: AppTheme.textCream,
@@ -1288,8 +1541,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   ) async {
     try {
       final user = ref.read(currentUserModelProvider).value;
-      final city = user?.city?.trim();
-      final district = user?.district?.trim();
+      final city = (user?.city ?? _guestCity)?.trim();
+      final district = (user?.district ?? _guestDistrict)?.trim();
       if (city == null ||
           city.length < 2 ||
           district == null ||
@@ -1366,15 +1619,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       );
     }
 
+    final isCompactGrid = MediaQuery.sizeOf(context).width < 720;
+
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: list.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: isCompactGrid ? 3 : 5,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
-        childAspectRatio: 0.85,
+        childAspectRatio: isCompactGrid ? 0.85 : 1.02,
       ),
       itemBuilder: (context, index) {
         final cat = list[index];
@@ -1490,10 +1745,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       ],
                     ),
                   ),
-                  SizedBox(
-                    height: 58.h,
+                  Container(
+                    height: isCompactGrid ? 58.h : 62,
+                    decoration: BoxDecoration(
+                      color: AppTheme.backgroundOlive.withValues(alpha: 0.96),
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(15),
+                      ),
+                      border: Border(
+                        top: BorderSide(
+                          color: AppTheme.accentMustard.withValues(alpha: 0.3),
+                        ),
+                      ),
+                    ),
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 6.w),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isCompactGrid ? 6.w : 10,
+                      ),
                       child: Center(
                         child: Text(
                           cat['name']?.toString() ?? '',
@@ -1501,10 +1769,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
+                            // Sabit beyaz, açık temada (arka plan da açık
+                            // renge dönüyor) yazıyı görünmez kılıyordu — bu
+                            // konteynerin kendi arka planıyla (backgroundOlive)
+                            // birlikte temaya göre değişen rengi kullan.
                             color: AppTheme.textCream,
-                            fontSize: 13.sp,
+                            fontSize: isCompactGrid ? 13.sp : 16,
                             height: 1.12,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w900,
                             letterSpacing: 0.1,
                           ),
                         ),
@@ -1557,7 +1829,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           backgroundColor: AppTheme.accentMustard.withOpacity(0.2),
           child: Text(
             displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U',
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.bold,
             ),
@@ -1565,7 +1837,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         ),
         title: Text(
           displayName,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.bold,
             color: AppTheme.textCream,
           ),
@@ -1582,11 +1854,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.star, color: AppTheme.accentMustard, size: 16),
+            Icon(Icons.star, color: AppTheme.accentMustard, size: 16),
             SizedBox(width: 4.w),
             Text(
               rating.toStringAsFixed(1),
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.bold,
                 color: AppTheme.textCream,
               ),
@@ -1661,7 +1933,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       "Konum Seç",
                       style: TextStyle(
                         fontSize: 20,
@@ -1670,7 +1942,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: AppTheme.textCream),
+                      icon: Icon(Icons.close, color: AppTheme.textCream),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
@@ -1841,7 +2113,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         SizedBox(width: 12.w),
                         Expanded(
                           child: Text(
-                            "İl / İlçe Değiştir",
+                            "İzmir İlçesi Seç",
                             style: TextStyle(
                               color: AppTheme.textCream,
                               fontWeight: FontWeight.w600,
@@ -1893,15 +2165,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               city: user?.city,
               district: user?.district,
             );
-            final currentCity = location.city ?? 'İstanbul';
-            final currentDistrict = location.district ?? '';
-
-            final cities = TurkishCities.allCities;
+            const currentCity = 'İzmir';
+            final currentDistrict = location.city == currentCity
+                ? (location.district ?? '')
+                : (_guestCity == currentCity
+                      ? (_guestDistrict?.trim() ?? '')
+                      : '');
             final districtsForSelectedCity = TurkishCities.districtsForCity(
               currentCity,
             );
 
-            String selectedCity = currentCity;
+            const selectedCity = currentCity;
             String selectedDistrict = currentDistrict.isNotEmpty
                 ? currentDistrict
                 : (districtsForSelectedCity.isNotEmpty
@@ -1917,8 +2191,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          "İl / İlçe Seç",
+                        Text(
+                          "İzmir İlçe Seç",
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
@@ -1926,80 +2200,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(
-                            Icons.close,
-                            color: AppTheme.textCream,
-                          ),
+                          icon: Icon(Icons.close, color: AppTheme.textCream),
                           onPressed: () => Navigator.pop(context),
                         ),
                       ],
                     ),
                     SizedBox(height: 20.h),
 
-                    // Şehir Seçimi
-                    const Text(
-                      "Şehir",
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.textCream,
-                      ),
-                    ),
-                    SizedBox(height: 8.h),
-                    SizedBox(
-                      height: 200,
-                      child: ListView.builder(
-                        itemCount: cities.length,
-                        itemBuilder: (context, index) {
-                          final city = cities[index];
-                          final isSelected = city == selectedCity;
-                          return InkWell(
-                            onTap: () {
-                              setModalState(() {
-                                selectedCity = city;
-                                final districts =
-                                    TurkishCities.districtsForCity(city);
-                                selectedDistrict = districts.isNotEmpty
-                                    ? districts.first
-                                    : '';
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 12,
-                              ),
-                              margin: const EdgeInsets.only(bottom: 4),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? kNavyBlue
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: isSelected
-                                      ? kNavyBlue
-                                      : AppTheme.secondaryGrey.withOpacity(0.3),
-                                ),
-                              ),
-                              child: Text(
-                                city,
-                                style: TextStyle(
-                                  color: AppTheme.textCream,
-                                  fontWeight: isSelected
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-
-                    SizedBox(height: 16.h),
-
                     // İlçe Seçimi
-                    const Text(
+                    Text(
                       "İlçe",
                       style: TextStyle(
                         fontSize: 14,
@@ -2088,6 +2297,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                   type: FeedbackType.success,
                                 );
                               }
+                            } else {
+                              await _saveGuestLocation(
+                                city: selectedCity,
+                                district: selectedDistrict,
+                              );
+                              ref.invalidate(
+                                customerCategoryAvailabilityProvider,
+                              );
+                              if (context.mounted) {
+                                Navigator.pop(context);
+                                showThemedSnackBar(
+                                  context,
+                                  "Konum kaydedildi!",
+                                  type: FeedbackType.success,
+                                );
+                              }
                             }
                           } catch (e) {
                             if (context.mounted) {
@@ -2106,7 +2331,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        child: const Text(
+                        child: Text(
                           "Konumu Kaydet",
                           style: TextStyle(
                             color: AppTheme.backgroundOlive,
@@ -2128,6 +2353,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   void _showMultiAddressPicker(WidgetRef ref) {
     final currentUserAsync = ref.read(currentUserModelProvider.future);
+    // Misafirde listCustomerSavedAddresses her zaman 'unauthenticated' ile
+    // reddeder (kayıtlı adresler bir hesaba ait) — bu durumda çağrıyı hiç
+    // yapmadan boş listeyle devam ediyoruz ki aşağıdaki FutureBuilder
+    // sonsuza kadar dönmesin ve misafir doğrudan İl/İlçe + yeni adres
+    // formuna geçebilsin.
+    final savedAddressesFuture = FirebaseAuth.instance.currentUser == null
+        ? Future.value(<String, dynamic>{'addresses': []})
+        : _integrityService.listSavedAddresses();
 
     showModalBottomSheet(
       context: context,
@@ -2144,10 +2377,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           top: 20,
         ),
         child: FutureBuilder<List<dynamic>>(
-          future: Future.wait([
-            currentUserAsync,
-            _integrityService.listSavedAddresses(),
-          ]),
+          future: Future.wait([currentUserAsync, savedAddressesFuture]),
           builder: (context, snapshot) {
             if (!snapshot.hasData) {
               return const Padding(
@@ -2190,7 +2420,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       "Konum Seçiniz",
                       style: TextStyle(
                         fontSize: 20,
@@ -2199,7 +2429,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: AppTheme.textCream),
+                      icon: Icon(Icons.close, color: AppTheme.textCream),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
@@ -2251,7 +2481,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                   );
                                 }
                               } catch (e) {
-                                // Hata sessizce geçilebilir veya loglanabilir
+                                if (context.mounted) {
+                                  showThemedSnackBar(
+                                    context,
+                                    SafeUserError.messageFor(
+                                      e,
+                                      fallback:
+                                          SafeUserError.generalActionFailure,
+                                    ),
+                                    type: FeedbackType.error,
+                                  );
+                                }
                               }
                             } else {
                               Navigator.pop(context);
@@ -2332,15 +2572,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                     child: Row(
                       children: [
-                        const Icon(
-                          Icons.location_on,
-                          color: AppTheme.accentMustard,
-                        ),
+                        Icon(Icons.location_on, color: AppTheme.accentMustard),
                         SizedBox(width: 12.w),
                         Expanded(
                           child: Text(
                             "$currentDistrict, $currentCity (Varsayılan)",
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppTheme.textCream,
                               fontWeight: FontWeight.bold,
                             ),
@@ -2383,14 +2620,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                 color: AppTheme.secondaryGrey.withOpacity(0.2),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.edit_location_alt,
                                 color: AppTheme.textCream,
                                 size: 20,
                               ),
                             ),
                             SizedBox(width: 12.w),
-                            const Text(
+                            Text(
                               "Adresleri Yönet / Yeni Ekle",
                               style: TextStyle(
                                 color: AppTheme.textCream,
@@ -2479,7 +2716,7 @@ class _ActiveEmergencyHomeCard extends StatelessWidget {
                   color: AppTheme.accentMustard.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.flash_on_rounded,
                   color: AppTheme.accentMustard,
                 ),
@@ -2491,7 +2728,7 @@ class _ActiveEmergencyHomeCard extends StatelessWidget {
                   children: [
                     Text(
                       EmergencyJobUx.waitingTitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.textCream,
                         fontWeight: FontWeight.w700,
                         fontSize: 15,
@@ -2508,7 +2745,7 @@ class _ActiveEmergencyHomeCard extends StatelessWidget {
                     SizedBox(height: 6.h),
                     Text(
                       EmergencyJobUx.waitingStatusLabel,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.accentMustard,
                         fontWeight: FontWeight.w600,
                         fontSize: 12,
@@ -2590,10 +2827,7 @@ class CampaignDetailScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Icon(
-                        Icons.lock_outline,
-                        color: AppTheme.accentMustard,
-                      ),
+                      Icon(Icons.lock_outline, color: AppTheme.accentMustard),
                       SizedBox(width: 8.w),
                       Text(
                         "Güvenli Kasada Ödeme",
@@ -2615,7 +2849,7 @@ class CampaignDetailScreen extends StatelessWidget {
                   SizedBox(height: 12.h),
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.verified_user_outlined,
                         color: AppTheme.accentMustard,
                       ),
@@ -2829,7 +3063,7 @@ class ChatListScreen extends ConsumerWidget {
             backgroundColor: AppTheme.accentMustard.withOpacity(0.18),
             child: Text(
               name[0],
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.bold,
                 color: AppTheme.textCream,
               ),
@@ -2853,7 +3087,7 @@ class ChatListScreen extends ConsumerWidget {
       ),
       title: Text(
         name,
-        style: const TextStyle(
+        style: TextStyle(
           fontWeight: FontWeight.bold,
           color: AppTheme.textCream,
         ),
@@ -2902,6 +3136,36 @@ class ChatListScreen extends ConsumerWidget {
         );
       },
     );
+  }
+}
+
+/// Reports whether an embedded [Navigator] has anything pushed beyond its
+/// root route, so an ancestor shell can hide chrome that would otherwise
+/// duplicate the pushed screen's own app bar.
+class _DepthNavigatorObserver extends NavigatorObserver {
+  _DepthNavigatorObserver({required this.onDepthChanged});
+
+  final ValueChanged<bool> onDepthChanged;
+  int _depth = 0;
+
+  void _report() => onDepthChanged(_depth > 0);
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (previousRoute != null) _depth++;
+    _report();
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (_depth > 0) _depth--;
+    _report();
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (previousRoute != null && _depth > 0) _depth--;
+    _report();
   }
 }
 

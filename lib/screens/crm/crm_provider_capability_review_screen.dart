@@ -9,6 +9,7 @@ import '../../core/crm/crm_permission_guard.dart';
 import '../../core/services/provider_document_status.dart';
 import '../../core/services/service_catalog.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/users/public_display_name.dart';
 import '../../models/staff_model.dart';
 
 /// One provider's merged review state — account approval, category-specific
@@ -121,15 +122,20 @@ String categoryLabel(String categoryId) {
   return config?.serviceName ?? categoryId;
 }
 
+// Solid (not alpha-blended) fill deliberately — a semi-transparent chip
+// over a background that itself changes color between day/night (CRM
+// surfaces do) shifts the *effective* backdrop, so a fixed white70 label
+// that read fine on dark olive goes near-invisible on a light day-mode
+// backdrop. A solid blueGrey.shade700 stays legible either way.
 Widget testDataBadge() => Container(
   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
   decoration: BoxDecoration(
-    color: Colors.blueGrey.withValues(alpha: 0.3),
+    color: Colors.blueGrey.shade700,
     borderRadius: BorderRadius.circular(4),
   ),
   child: const Text(
     'TEST',
-    style: TextStyle(color: Colors.white70, fontSize: 10),
+    style: TextStyle(color: Colors.white, fontSize: 10),
   ),
 );
 
@@ -227,8 +233,7 @@ class _CrmProviderCapabilityReviewScreenState
         }
         final summary = _ProviderReviewSummary(
           providerId: id,
-          name: (userData['legalFullName'] ?? userData['displayName'] ?? id)
-              .toString(),
+          name: PublicDisplayName.fullLegalNameFromMap(userData, fallback: id),
           isTestData: userData['isTestData'] == true,
           accountStatus: userData['providerStatus']?.toString(),
           primaryCategory:
@@ -384,7 +389,7 @@ class _CrmProviderCapabilityReviewScreenState
                         ? 'Sıkı mod: onaysız usta regulated işe teklif veremez.'
                         : 'Geçiş (grandfather) modu: kapı henüz kimseyi engellemiyor, '
                               'belgesiz ustalar da teklif verebilir.',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.w600,
                       fontSize: 13,
@@ -464,7 +469,7 @@ class _CrmProviderCapabilityReviewScreenState
                   Expanded(
                     child: Text(
                       summary.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.textCream,
                         fontWeight: FontWeight.w600,
                       ),
@@ -472,7 +477,7 @@ class _CrmProviderCapabilityReviewScreenState
                   ),
                   if (summary.isTestData) testDataBadge(),
                   const SizedBox(width: 4),
-                  const Icon(
+                  Icon(
                     Icons.chevron_right,
                     color: AppTheme.textCream,
                     size: 20,
@@ -723,11 +728,11 @@ class _CrmProviderReviewDetailScreenState
               children: [
                 _buildAccountSection(),
                 const SizedBox(height: 20),
-                const Divider(color: AppTheme.secondaryGrey),
+                Divider(color: AppTheme.secondaryGrey),
                 const SizedBox(height: 12),
                 _buildGeneralDocsSection(),
                 const SizedBox(height: 20),
-                const Divider(color: AppTheme.secondaryGrey),
+                Divider(color: AppTheme.secondaryGrey),
                 const SizedBox(height: 12),
                 _buildCapabilitySection(),
               ],
@@ -737,7 +742,7 @@ class _CrmProviderReviewDetailScreenState
 
   Widget _sectionTitle(String text) => Text(
     text,
-    style: const TextStyle(
+    style: TextStyle(
       color: AppTheme.textCream,
       fontWeight: FontWeight.bold,
       fontSize: 15,
@@ -828,6 +833,24 @@ class _CrmProviderReviewDetailScreenState
                   ],
                 ],
               ),
+            ] else if (status == 'approved') ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  OutlinedButton(
+                    onPressed: busy ? null : () => _reviewAccount('approved'),
+                    child: const Text('Belgeleri Yeniden Onayla'),
+                  ),
+                  if (busy) ...[
+                    const SizedBox(width: 8),
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ],
+                ],
+              ),
             ],
           ],
         ),
@@ -900,7 +923,7 @@ class _CrmProviderReviewDetailScreenState
                     children: [
                       Text(
                         ProviderDocumentType.label(docType),
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.textCream,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1019,7 +1042,7 @@ class _CrmProviderReviewDetailScreenState
               subcategoryLabel != null && subcategoryLabel.isNotEmpty
                   ? '${categoryLabel(categoryId)} — $subcategoryLabel'
                   : categoryLabel(categoryId),
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontWeight: FontWeight.w600,
               ),

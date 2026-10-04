@@ -136,7 +136,7 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
               future: _emergencyCandidatesResult,
               builder: (context, snapshot) {
                 if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(
+                  return Center(
                     child: CircularProgressIndicator(
                       color: AppTheme.accentMustard,
                     ),
@@ -169,7 +169,7 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
                   future: _result,
                   builder: (context, snapshot) {
                     if (snapshot.connectionState != ConnectionState.done) {
-                      return const Center(
+                      return Center(
                         child: CircularProgressIndicator(
                           color: AppTheme.accentMustard,
                         ),
@@ -313,7 +313,7 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
               Text(
                 'Ortam: $_environment'
                 '${_testRunId != null && _testRunId!.isNotEmpty ? ' • testRun bağlamı aktif' : ' • testRun bağlamı yok'}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.secondaryGrey,
                   fontSize: 11,
                 ),
@@ -351,7 +351,7 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
               provider.displayName.isEmpty
                   ? 'İsimsiz usta'
                   : provider.displayName,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontWeight: FontWeight.w700,
               ),
@@ -359,7 +359,7 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
             const SizedBox(height: 4),
             Text(
               '${provider.primaryCategory} • ${provider.serviceCity} • ${provider.serviceDistricts.join(', ')}',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.secondaryGrey,
                 fontSize: 12,
               ),
@@ -369,7 +369,7 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
               'Müsaitlik: ${provider.availableNow ? 'Müsait' : 'Meşgul'} • '
               'Acil yetki: ${provider.emergencyCapable ? 'Var' : 'Yok'} • '
               'Aktif iş: ${provider.activeJobCount}',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.secondaryGrey,
                 fontSize: 12,
               ),
@@ -402,7 +402,7 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        const Text(
+        Text(
           'Sıralı Adaylar',
           style: TextStyle(
             color: AppTheme.textCream,
@@ -419,7 +419,7 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
         const SizedBox(height: 16),
         Text(
           'Hariç Tutulan Ustalar (${exclusions.length})',
-          style: const TextStyle(
+          style: TextStyle(
             color: AppTheme.textCream,
             fontWeight: FontWeight.w700,
           ),
@@ -445,7 +445,7 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
               children: [
                 Text(
                   '#${candidate['rank']} ${candidate['rankLabel'] ?? ''}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.accentMustard,
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
@@ -454,7 +454,7 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
                 const Spacer(),
                 Text(
                   '${candidate['estimatedArrivalMinutes'] ?? '—'} dk tahmini varış',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.secondaryGrey,
                     fontSize: 12,
                   ),
@@ -466,7 +466,7 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
               (candidate['displayName'] as String?)?.isNotEmpty == true
                   ? candidate['displayName'] as String
                   : 'İsimsiz usta',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textCream,
                 fontWeight: FontWeight.w700,
               ),
@@ -505,12 +505,12 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
           (exclusion['displayName'] as String?)?.isNotEmpty == true
               ? exclusion['displayName'] as String
               : 'İsimsiz usta',
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
         ),
         subtitle: Text(
           'Hariç tutulma nedeni: ${exclusion['exclusionReason'] ?? 'belirtilmedi'} • '
           'Aktif iş: ${exclusion['activeJobCount'] ?? '—'}',
-          style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+          style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
         ),
       ),
     );
@@ -664,10 +664,10 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
           ],
         ),
       );
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Operasyon konumu erişimi reddedildi.')),
+          SnackBar(content: Text('Operasyon konumu alınamadı: $e')),
         );
       }
     }

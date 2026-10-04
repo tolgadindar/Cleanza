@@ -184,9 +184,17 @@ List<UserModel> filterProviders(
 }
 
 bool isTestJob(JobCard job) {
+  // isMockPayment/mock-provider catches jobs that went through the internal
+  // mock payment stub, but misses legacy QA fixtures (pre-dating
+  // create_customer_job_request.ts always stamping isTestData) that used
+  // real iyzico sandbox mode instead — those only carry the isTestData
+  // marker, or predate the marker entirely. Every job created through the
+  // live flow always has isTestData explicitly true or false, so a missing
+  // value here only ever means an old pre-convention test fixture.
   return job.isMockPayment ||
       job.paymentProvider == 'mock' ||
-      job.paymentStatus == PaymentStatus.mockPaid;
+      job.paymentStatus == PaymentStatus.mockPaid ||
+      job.isTestData != false;
 }
 
 List<JobCard> excludeTestJobs(List<JobCard> jobs, {required bool showTestData}) {

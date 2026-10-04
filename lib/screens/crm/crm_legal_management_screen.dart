@@ -108,7 +108,7 @@ class _CrmLegalManagementScreenState extends State<CrmLegalManagementScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Doğrulanmış şirket kimliği',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -124,7 +124,7 @@ class _CrmLegalManagementScreenState extends State<CrmLegalManagementScreen> {
           _statusRow('Hukuki e-posta', verifiedComplete),
           _statusRow('Destek telefonu', verifiedComplete),
           const Divider(),
-          const Text(
+          Text(
             'Bekleyen yayın alanları',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -146,7 +146,7 @@ class _CrmLegalManagementScreenState extends State<CrmLegalManagementScreen> {
                   ? Colors.greenAccent
                   : Colors.orange,
             ),
-            title: const Text(
+            title: Text(
               'ETBİS onayı',
               style: TextStyle(color: AppTheme.textCream),
             ),
@@ -172,7 +172,7 @@ class _CrmLegalManagementScreenState extends State<CrmLegalManagementScreen> {
             ),
           ),
           const Divider(),
-          const Text(
+          Text(
             'Sözleşme motoru şablonları (acceptance gate içeriği)',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -194,7 +194,7 @@ class _CrmLegalManagementScreenState extends State<CrmLegalManagementScreen> {
             child: const Text('Sözleşme Şablonlarını Yenile'),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Aktif belgeler',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -207,7 +207,7 @@ class _CrmLegalManagementScreenState extends State<CrmLegalManagementScreen> {
               child: ListTile(
                 title: Text(
                   doc.title,
-                  style: const TextStyle(color: AppTheme.textCream),
+                  style: TextStyle(color: AppTheme.textCream),
                 ),
                 subtitle: Text(
                   '${doc.version}\nHash: ${doc.checksum.substring(0, 12)}…\n'
@@ -216,7 +216,7 @@ class _CrmLegalManagementScreenState extends State<CrmLegalManagementScreen> {
                     color: AppTheme.textCream.withValues(alpha: 0.65),
                   ),
                 ),
-                trailing: const Icon(
+                trailing: Icon(
                   Icons.preview,
                   color: AppTheme.accentMustard,
                 ),
@@ -242,7 +242,7 @@ class _CrmLegalManagementScreenState extends State<CrmLegalManagementScreen> {
         complete ? Icons.check_circle : Icons.warning_amber,
         color: complete ? Colors.greenAccent : Colors.orange,
       ),
-      title: Text(label, style: const TextStyle(color: AppTheme.textCream)),
+      title: Text(label, style: TextStyle(color: AppTheme.textCream)),
       subtitle: complete
           ? null
           : Text(

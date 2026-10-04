@@ -91,7 +91,9 @@ export async function submitProviderOfferHandler(request: CallableRequest) {
   // exists (previously enforced only client-side).
   await assertProviderCanSubmitOffer({ providerId, provider, job });
 
-  const pricing = calculateCleanzaPricing(price);
+  const pricing = calculateCleanzaPricing(price, undefined, {
+    isEmergency: job.isEmergency === true,
+  });
   const offerRef = db().collection('offers').doc();
   // Public offer doc is readable by any signed-in user (firestore.rules
   // `offers/{offerId}: allow read: if isSignedIn()`) — internal revenue

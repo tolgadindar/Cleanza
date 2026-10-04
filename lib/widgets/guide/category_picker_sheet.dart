@@ -28,7 +28,7 @@ class CategoryPickerSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'Hizmet kategorisi seçin',
               style: TextStyle(
                 color: AppTheme.textCream,
@@ -37,7 +37,7 @@ class CategoryPickerSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Talebiniz için doğru kategoriyi seçerek devam edin.',
               style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
             ),
@@ -50,9 +50,9 @@ class CategoryPickerSheet extends StatelessWidget {
                     ListTile(
                       title: Text(
                         label,
-                        style: const TextStyle(color: AppTheme.textCream),
+                        style: TextStyle(color: AppTheme.textCream),
                       ),
-                      trailing: const Icon(
+                      trailing: Icon(
                         Icons.chevron_right,
                         color: AppTheme.accentMustard,
                       ),

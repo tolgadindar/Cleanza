@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../../core/shell/workspace_destinations.dart';
 
+import '../../core/errors/safe_user_error.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/customer_integrity_service.dart';
 import '../../services/price_research_service.dart';
@@ -60,9 +61,12 @@ class _CustomerPriceEstimatesHistoryScreenState
         ];
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       setState(() {
-        _error = 'Geçmiş yüklenemedi.';
+        _error = SafeUserError.messageFor(
+          e,
+          fallback: SafeUserError.generalActionFailure,
+        );
         _loading = false;
       });
     }
@@ -95,13 +99,13 @@ class _CustomerPriceEstimatesHistoryScreenState
                   tileColor: AppTheme.surfaceOlive,
                   title: Text(
                     title,
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                   ),
                   subtitle: Text(
                     subtitle,
-                    style: const TextStyle(color: AppTheme.secondaryGrey),
+                    style: TextStyle(color: AppTheme.secondaryGrey),
                   ),
-                  trailing: const Icon(
+                  trailing: Icon(
                     Icons.chevron_right,
                     color: AppTheme.textCream,
                   ),

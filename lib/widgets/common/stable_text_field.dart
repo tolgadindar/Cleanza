@@ -80,7 +80,7 @@ class _StableTextFieldState extends State<StableTextField> {
       inputFormatters: widget.isNumber
           ? [FilteringTextInputFormatter.digitsOnly]
           : null,
-      style: widget.style ?? const TextStyle(color: AppTheme.textCream),
+      style: widget.style ?? TextStyle(color: AppTheme.textCream),
       decoration: decoration,
       onChanged: widget.onChanged,
     );

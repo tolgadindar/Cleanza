@@ -124,7 +124,7 @@ class _TeamSystemTestCenterScreenState
                 const SizedBox(height: 8),
                 Text(
                   _reason!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.accentMustard,
                     fontWeight: FontWeight.w700,
                     height: 1.4,
@@ -137,7 +137,7 @@ class _TeamSystemTestCenterScreenState
           DropdownButtonFormField<String>(
             value: _scenario,
             dropdownColor: AppTheme.surfaceOlive,
-            style: const TextStyle(color: AppTheme.textCream),
+            style: TextStyle(color: AppTheme.textCream),
             items: _scenarios
                 .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                 .toList(),
@@ -307,15 +307,15 @@ class _TeamSystemTestCenterScreenState
               color: Colors.black26,
               child: Text(
                 _diag.toString(),
-                style: const TextStyle(
-                  color: Colors.white70,
+                style: TextStyle(
+                  color: AppTheme.textCream.withValues(alpha: 0.7),
                   fontFamily: 'monospace',
                   fontSize: 11,
                 ),
               ),
             ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Kontrol listesi',
             style: TextStyle(
               color: AppTheme.textCream,

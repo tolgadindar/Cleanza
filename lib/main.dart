@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -12,6 +14,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import 'core/auth/auth_persistence.dart';
 import 'core/auth/login_preferences.dart';
 import 'core/auth/phone_auth_service.dart';
 import 'core/error/error_handler.dart';
@@ -21,20 +24,27 @@ import 'core/firebase/app_check_debug_stub.dart'
 import 'core/firebase/firestore_bootstrap.dart';
 import 'core/locality/locality_service.dart';
 import 'core/legal/release/legal_release_route_handler.dart';
+import 'services/analytics_service.dart';
+import 'widgets/legal/cookie_consent_banner.dart';
 import 'core/routing/app_routes.dart';
 import 'core/routing/auth_route_guard.dart';
 import 'core/routing/web_admin_route_listener.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/cleanza_design_tokens.dart';
+import 'core/theme/theme_mode_controller.dart';
 import 'widgets/design_system/cleanza_dialogs.dart';
 import 'firebase_options.dart';
 import 'l10n/app_localizations.dart';
 import 'screens/app_startup_router.dart';
 import 'screens/crm/crm_access_denied_panel.dart';
 import 'screens/chat_detail_screen.dart';
+import 'screens/force_update_screen.dart';
 import 'screens/job_detail_screen.dart';
 import 'screens/payment_pending_screen.dart';
+import 'services/app_version_gate_service.dart';
 import 'services/push_notification_service.dart';
+import 'services/site_presence_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -49,6 +59,25 @@ void main() async {
     SemanticsBinding.instance.ensureSemantics();
   }
   AppRoutes.captureStartupRoute();
+
+  // Locality picker data (~1MB Turkey city/district/neighborhood JSON) is
+  // only needed once a customer reaches an address screen — nothing at
+  // startup reads it. It used to be `await`ed here, blocking the first
+  // frame on parsing the whole file every single launch. Firing it off
+  // unawaited lets it load in the background; by the time any screen
+  // actually calls LocalityService.getCities()/etc. (always several user
+  // actions into a session), it has almost certainly already finished.
+  unawaited(LocalityService.ensureLoaded());
+
+  // Independent of Firebase entirely (SharedPreferences only) — start
+  // these now so they run concurrently with the Firebase/App Check/
+  // reCAPTCHA network round trips below instead of adding to them
+  // sequentially. Awaited just before runApp(), since routing/theme on
+  // the first frame depend on their results.
+  final localPrefsInit = Future.wait([
+    LoginPreferences.hasCompletedOnboarding(),
+    ThemeModeController.instance.initialize(),
+  ]);
 
   // Firebase Hosting'in "**/.*" yoksayma kuralı nokta ile başlayan dosyaları
   // deploy'a hiç dahil etmiyor (negation ile geçersiz kılınamadı) — bu yüzden
@@ -65,6 +94,12 @@ void main() async {
   }
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // Web only — reasserts the user's saved "remember me" persistence mode
+  // before the widget tree's first authStateChanges() listener attaches.
+  // Previously defined but never called anywhere, so a web session that
+  // was ever set to SESSION persistence (remember-me off) had no path back
+  // to LOCAL on a later sign-in from a fresh page load.
+  await AuthPersistence.configureFromSavedPreference();
   try {
     await configureFirebaseAppCheck();
   } on AppCheckConfigurationException catch (e) {
@@ -73,7 +108,14 @@ void main() async {
     }
     debugPrint('[AppCheck] configuration skipped in non-release: $e');
   }
-  await LocalityService.ensureLoaded();
+  // Warm the App Check attestation token now instead of leaving it to the
+  // first admin-enforced callable (enforceAppCheck: true) to request one —
+  // Play Integrity/DeviceCheck round trips can take seconds on a slow
+  // connection, and that first callable is otherwise the one that races an
+  // unready token, surfacing as a confusing "Sunucu yanıtı alınamadı" on the
+  // CRM screen. Fire-and-forget: a failure here just leaves the token cold,
+  // same as before this change; it must never block or fail startup.
+  unawaited(FirebaseAppCheck.instance.getToken().catchError((_) => null));
   print(
     '[main] Firebase initialized projectId=${Firebase.app().options.projectId}',
   );
@@ -95,7 +137,31 @@ void main() async {
   }
 
   await FirestoreBootstrap.initialize();
-  await LoginPreferences.hasCompletedOnboarding();
+  // Was running sequentially after everything above; already running
+  // concurrently since the top of main() (see localPrefsInit), so this
+  // just waits for whatever's left of it.
+  await localPrefsInit;
+
+  // Android-only hard version gate: below system_settings/appVersionGate's
+  // minBuildNumber, the whole app is replaced by ForceUpdateScreen instead
+  // of CleanzaApp — nothing Firebase-auth/routing-related ever builds, so
+  // there's nothing to leak through. Web always serves the latest build on
+  // reload, so it's never gated. Fails open (treated as up-to-date) on any
+  // read error — must never strand users offline.
+  AppVersionGateResult? versionGate;
+  if (!kIsWeb) {
+    versionGate = await AppVersionGateService.check();
+    if (versionGate.status == AppVersionGateStatus.forceUpdate) {
+      runApp(ForceUpdateScreen(
+        message: versionGate.message!,
+        playStoreUrl: versionGate.playStoreUrl!,
+      ));
+      return;
+    }
+  }
+  // Anonymous "kaç kişi şu an sitede" heartbeat — fire-and-forget, must
+  // never block or fail startup. See site_presence_service.dart.
+  SitePresenceService.instance.start();
 
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
@@ -115,10 +181,50 @@ void main() async {
 
   runApp(const ProviderScope(child: CleanzaApp()));
 
+  if (versionGate != null &&
+      versionGate.status == AppVersionGateStatus.softUpdate) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = PushNotificationService.instance.navigatorKey.currentContext;
+      if (ctx == null) return;
+      final messenger = ScaffoldMessenger.of(ctx);
+      messenger.showMaterialBanner(
+        MaterialBanner(
+          content: Text(versionGate!.message ?? 'Yeni bir Cleanza güncellemesi mevcut.'),
+          actions: [
+            TextButton(
+              onPressed: () {
+                messenger.hideCurrentMaterialBanner();
+                launchUrl(
+                  Uri.parse(versionGate!.playStoreUrl!),
+                  mode: LaunchMode.externalApplication,
+                );
+              },
+              child: const Text('Güncelle'),
+            ),
+            TextButton(
+              onPressed: messenger.hideCurrentMaterialBanner,
+              child: const Text('Kapat'),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
   Future.microtask(() async {
     try {
       final pushService = PushNotificationService.instance;
       await pushService.initialize();
+      // FCM token is only requested/saved once we know who's signed in —
+      // without this, fcmToken never gets written to users/{uid} and every
+      // push path (campaigns, job alerts, admin alerts) silently has no
+      // device to deliver to (found 2026-10-01: initializeForUser had no
+      // call site anywhere in the app).
+      FirebaseAuth.instance.authStateChanges().listen((user) {
+        if (user != null) {
+          unawaited(pushService.initializeForUser(user.uid));
+        }
+      });
     } catch (e) {
       debugPrint('Notification init error: $e');
     }
@@ -140,11 +246,19 @@ class _CleanzaAppState extends State<CleanzaApp> {
       AppRouteController.instance.refreshFromBrowser();
     });
     AppRouteController.instance.addListener(_handleRouteRefresh);
+    // Day/night switches need a full remount (see the MaterialApp key
+    // below), not just a setState — a plain rebuild wouldn't re-run every
+    // already-mounted screen's build() to pick up the new AppTheme colors.
+    ThemeModeController.instance.addListener(_handleRouteRefresh);
+    // Kayıtlı çerez izni varsa Firebase Analytics + Meta Pixel'i açılışta
+    // başlat (aksi halde Pixel ancak bir sonraki analitik olayda yüklenirdi).
+    unawaited(AnalyticsService.instance.syncConsent());
   }
 
   @override
   void dispose() {
     AppRouteController.instance.removeListener(_handleRouteRefresh);
+    ThemeModeController.instance.removeListener(_handleRouteRefresh);
     super.dispose();
   }
 
@@ -267,6 +381,12 @@ class _CleanzaAppState extends State<CleanzaApp> {
           listenable: AppRouteController.instance,
           builder: (context, _) {
             return MaterialApp(
+              // Changes only when day/night mode actually flips — forces
+              // Flutter to fully remount the Navigator/every screen so none
+              // of them keep rendering stale AppTheme colors after a
+              // switch. A plain route-refresh rebuild keeps the same key,
+              // so normal navigation state is unaffected.
+              key: ValueKey(AppThemeMode.brightness.value),
               title: 'Cleanza',
               debugShowCheckedModeBanner: false,
               localizationsDelegates: const [
@@ -346,6 +466,12 @@ class _CleanzaAppState extends State<CleanzaApp> {
                           );
                         },
                       ),
+                    const Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: CookieConsentBanner(),
+                    ),
                   ],
                 );
               },

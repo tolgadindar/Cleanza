@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../../core/shell/workspace_destinations.dart';
 
+import '../../core/errors/safe_user_error.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/job_create/job_intake_wizard_screen.dart';
 import '../../services/customer_integrity_service.dart';
@@ -89,9 +90,12 @@ class _CustomerPriceResearchScreenState
         };
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       setState(() {
-        _error = 'Kayıtlı tahmin yüklenemedi.';
+        _error = SafeUserError.messageFor(
+          e,
+          fallback: SafeUserError.generalActionFailure,
+        );
         _loading = false;
       });
     }
@@ -123,9 +127,12 @@ class _CustomerPriceResearchScreenState
         _estimate = data;
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       setState(() {
-        _error = 'Tahmin alınamadı. Bilgileri kontrol edip tekrar deneyin.';
+        _error = SafeUserError.messageFor(
+          e,
+          fallback: SafeUserError.generalRequestFailure,
+        );
         _loading = false;
       });
     }
@@ -160,12 +167,19 @@ class _CustomerPriceResearchScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Fiyat tahmini kaydedildi.')),
       );
-    } catch (_) {
+    } catch (e) {
       setState(() => _saving = false);
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Kayıt başarısız.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              SafeUserError.messageFor(
+                e,
+                fallback: SafeUserError.generalActionFailure,
+              ),
+            ),
+          ),
+        );
       }
     }
   }
@@ -294,14 +308,14 @@ class _CustomerPriceResearchScreenState
             const SizedBox(height: 8),
             Text(
               'Güven: ${_estimate?['confidence'] ?? _estimate?['estimateConfidence'] ?? 'orta'}',
-              style: const TextStyle(color: AppTheme.secondaryGrey),
+              style: TextStyle(color: AppTheme.secondaryGrey),
             ),
             const SizedBox(height: 8),
             Text(_estimate?['estimateExplanation']?.toString() ?? ''),
             const SizedBox(height: 8),
             Text(
               _nonBinding,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w600,
                 color: AppTheme.textCream,
               ),

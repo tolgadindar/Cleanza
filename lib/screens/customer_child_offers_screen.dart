@@ -34,7 +34,7 @@ class CustomerChildOffersScreen extends ConsumerWidget {
     final offersAsync = ref.watch(jobOffersProvider(childJobId));
 
     return childAsync.when(
-      loading: () => const Scaffold(
+      loading: () => Scaffold(
         backgroundColor: AppTheme.backgroundOlive,
         body: Center(
           child: CircularProgressIndicator(color: AppTheme.accentMustard),
@@ -47,7 +47,7 @@ class CustomerChildOffersScreen extends ConsumerWidget {
           title: 'Teklifler',
         ),
         body: Center(
-          child: Text('$e', style: const TextStyle(color: AppTheme.textCream)),
+          child: Text('$e', style: TextStyle(color: AppTheme.textCream)),
         ),
       ),
       data: (child) {
@@ -58,7 +58,7 @@ class CustomerChildOffersScreen extends ConsumerWidget {
               workspace: WorkspaceKind.customer,
               title: 'Teklifler',
             ),
-            body: const Center(
+            body: Center(
               child: Text(
                 'İş bulunamadı.',
                 style: TextStyle(color: AppTheme.textCream),
@@ -88,7 +88,7 @@ class CustomerChildOffersScreen extends ConsumerWidget {
                 title: '$title Teklifleri',
               ),
               body: offersAsync.when(
-                loading: () => const Center(
+                loading: () => Center(
                   child: CircularProgressIndicator(
                     color: AppTheme.accentMustard,
                   ),
@@ -96,7 +96,7 @@ class CustomerChildOffersScreen extends ConsumerWidget {
                 error: (e, _) => Center(
                   child: Text(
                     'Teklifler yüklenemedi: $e',
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                   ),
                 ),
                 data: (offers) {
@@ -109,7 +109,7 @@ class CustomerChildOffersScreen extends ConsumerWidget {
                   }).toList();
 
                   if (pending.isEmpty) {
-                    return const Center(
+                    return Center(
                       child: Padding(
                         padding: EdgeInsets.all(24),
                         child: Text(
@@ -139,7 +139,7 @@ class CustomerChildOffersScreen extends ConsumerWidget {
                               color: Colors.orangeAccent.withValues(alpha: 0.5),
                             ),
                           ),
-                          child: const Column(
+                          child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
@@ -269,7 +269,7 @@ class _OfferBlock extends ConsumerWidget {
                   'Teklif: ${JobTimestampFormatter.exact(created)}',
                 if (duration != null) 'Süre: $duration',
               ].join(' · '),
-              style: const TextStyle(color: Colors.white38, fontSize: 12),
+              style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.38), fontSize: 12),
             ),
           ),
         ],

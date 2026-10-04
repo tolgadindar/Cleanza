@@ -80,18 +80,18 @@ class _ProviderEquipmentScreenState
       backgroundColor: AppTheme.backgroundOlive,
       appBar: const CleanzaWorkspaceAppBar(title: 'Ekipmanlarım'),
       body: userAsync.when(
-        loading: () => const Center(
+        loading: () => Center(
           child: CircularProgressIndicator(color: AppTheme.accentMustard),
         ),
         error: (e, _) => Center(
           child: Text(
             'Profil yüklenemedi: $e',
-            style: const TextStyle(color: AppTheme.textCream),
+            style: TextStyle(color: AppTheme.textCream),
           ),
         ),
         data: (user) {
           if (user == null) {
-            return const Center(
+            return Center(
               child: Text(
                 'Giriş yapmalısınız',
                 style: TextStyle(color: AppTheme.textCream),
@@ -146,7 +146,7 @@ class _ProviderEquipmentScreenState
                 for (final (config, equipment) in groups) ...[
                   Text(
                     config.serviceName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.w700,
                       fontSize: 15,
@@ -164,7 +164,7 @@ class _ProviderEquipmentScreenState
                       }),
                       title: Text(
                         item,
-                        style: const TextStyle(color: AppTheme.textCream),
+                        style: TextStyle(color: AppTheme.textCream),
                       ),
                       activeColor: AppTheme.accentMustard,
                       controlAffinity: ListTileControlAffinity.leading,

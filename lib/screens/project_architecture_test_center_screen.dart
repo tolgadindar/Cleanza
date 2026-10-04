@@ -92,7 +92,7 @@ class _ProjectArchitectureTestCenterScreenState
           backgroundColor: AppTheme.surfaceOlive,
           foregroundColor: AppTheme.textCream,
         ),
-        body: const Center(
+        body: Center(
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
@@ -185,7 +185,7 @@ class _ProjectArchitectureTestCenterScreenState
                   const SizedBox(height: 8),
                   Text(
                     'Akış nedeni: $_blockReason',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.accentMustard,
                       fontWeight: FontWeight.w600,
                     ),
@@ -315,7 +315,7 @@ class _ProjectArchitectureTestCenterScreenState
               title: 'Son Onarım Özeti',
               child: Text(
                 _repairResult.toString(),
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontSize: 11,
                   height: 1.35,
@@ -337,7 +337,7 @@ class _ProjectArchitectureTestCenterScreenState
                         c,
                         discoveryReport: parent?.discoveryReport,
                       ),
-                      style: const TextStyle(color: AppTheme.textCream),
+                      style: TextStyle(color: AppTheme.textCream),
                     ),
                     subtitle: Text(
                       [
@@ -357,7 +357,7 @@ class _ProjectArchitectureTestCenterScreenState
                     ),
                   ),
                 if (children.isEmpty)
-                  const Text(
+                  Text(
                     'Henüz iş paketi yok.',
                     style: TextStyle(color: AppTheme.textCream),
                   ),
@@ -386,7 +386,7 @@ class _ProjectArchitectureTestCenterScreenState
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w800,
             ),
@@ -403,7 +403,7 @@ class _ProjectArchitectureTestCenterScreenState
       padding: const EdgeInsets.only(bottom: 4),
       child: Text(
         '$k: $v',
-        style: const TextStyle(color: AppTheme.textCream, fontSize: 13),
+        style: TextStyle(color: AppTheme.textCream, fontSize: 13),
       ),
     );
   }

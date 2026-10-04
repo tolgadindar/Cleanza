@@ -298,6 +298,17 @@ const ROLE_DEFAULTS = {
         'schedule.manage',
         'schedule.reschedule',
         'schedule.backup_activate',
+        // Without these, this role — the one createProviderApplicationCase
+        // (crm_workspace.ts) auto-assigns provider_onboarding cases to — could
+        // be assigned a case but couldn't see it: CrmPermissionGuard.canReadCases
+        // / canViewTasks require cases.read/tasks.read specifically, not just
+        // crm.access (Kayıtlarım/Görevlerim tabs stay hidden without them).
+        'cases.read',
+        'cases.create',
+        'cases.update',
+        'tasks.read',
+        'tasks.create',
+        'tasks.complete',
     ],
     emergency_dispatch_agent: [
         'crm.access',

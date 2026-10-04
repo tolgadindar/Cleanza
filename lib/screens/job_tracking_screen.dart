@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../core/shell/workspace_destinations.dart';
+import '../core/theme/app_theme.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -212,9 +213,9 @@ class _JobTrackingScreenState extends ConsumerState<JobTrackingScreen> {
                           SizedBox(height: 10.h),
                           Row(
                             children: [
-                              const CircleAvatar(
+                              CircleAvatar(
                                 radius: 24,
-                                backgroundColor: Colors.grey,
+                                backgroundColor: AppTheme.secondaryGrey,
                                 child: Icon(Icons.person, color: Colors.white),
                               ),
                               SizedBox(width: 12.w),

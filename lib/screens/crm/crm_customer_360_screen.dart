@@ -54,7 +54,7 @@ class _CrmCustomer360ScreenState extends State<CrmCustomer360Screen> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
+            return Center(
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
             );
           }
@@ -83,7 +83,7 @@ class _CrmCustomer360ScreenState extends State<CrmCustomer360Screen> {
             children: [
               Text(
                 identity['fullName']?.toString() ?? '—',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -92,24 +92,24 @@ class _CrmCustomer360ScreenState extends State<CrmCustomer360Screen> {
               Text(
                 '${identity['firstName'] ?? ''} ${identity['lastName'] ?? ''}'
                     .trim(),
-                style: const TextStyle(color: AppTheme.secondaryGrey),
+                style: TextStyle(color: AppTheme.secondaryGrey),
               ),
               const SizedBox(height: 8),
               Text(
                 'Telefon: ${identity['phoneNumber'] ?? '—'}',
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
               ),
               Text(
                 'E-posta: ${identity['email'] ?? '—'}',
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
               ),
               Text(
                 'Hesap: ${data['accountStatus'] ?? '—'}',
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
               ),
               if (warnings.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'Kimlik uyarıları',
                   style: TextStyle(
                     color: AppTheme.accentMustard,
@@ -119,7 +119,7 @@ class _CrmCustomer360ScreenState extends State<CrmCustomer360Screen> {
                 for (final w in warnings)
                   Text(
                     '• $w',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.secondaryGrey,
                       fontSize: 12,
                     ),
@@ -128,12 +128,12 @@ class _CrmCustomer360ScreenState extends State<CrmCustomer360Screen> {
               const SizedBox(height: 16),
               Text(
                 'Ödeme özeti: emanette ${payment['paidHeld'] ?? 0}, serbest ${payment['released'] ?? 0}',
-                style: const TextStyle(color: AppTheme.textCream),
+                style: TextStyle(color: AppTheme.textCream),
               ),
               const SizedBox(height: 16),
               Text(
                 'Aktif işler (${activeJobs.length})',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.accentMustard,
                   fontWeight: FontWeight.bold,
                 ),
@@ -143,11 +143,11 @@ class _CrmCustomer360ScreenState extends State<CrmCustomer360Screen> {
                   dense: true,
                   title: Text(
                     job['title']?.toString() ?? job['id']?.toString() ?? 'İş',
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                   ),
                   subtitle: Text(
                     '${job['status'] ?? ''} • ${job['paymentState'] ?? ''}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.secondaryGrey,
                       fontSize: 11,
                     ),
@@ -156,7 +156,7 @@ class _CrmCustomer360ScreenState extends State<CrmCustomer360Screen> {
               const SizedBox(height: 16),
               Text(
                 'Destek kayıtları (${supportCases.length})',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.accentMustard,
                   fontWeight: FontWeight.bold,
                 ),
@@ -166,11 +166,11 @@ class _CrmCustomer360ScreenState extends State<CrmCustomer360Screen> {
                   dense: true,
                   title: Text(
                     c['subject']?.toString() ?? 'Kayıt',
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                   ),
                   subtitle: Text(
                     c['status']?.toString() ?? '',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.secondaryGrey,
                       fontSize: 11,
                     ),

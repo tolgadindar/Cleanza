@@ -139,7 +139,7 @@ class JobDetailScreen extends ConsumerWidget {
             SizedBox(height: 12.h),
             Text(
               job.title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
                 color: AppTheme.textCream,
@@ -157,7 +157,7 @@ class JobDetailScreen extends ConsumerWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.location_on_outlined,
                     color: AppTheme.accentMustard,
                   ),
@@ -165,7 +165,7 @@ class JobDetailScreen extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       locationText,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w600,
                         color: AppTheme.textCream,
                       ),
@@ -235,13 +235,13 @@ class JobDetailScreen extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.groups_3, color: AppTheme.accentMustard),
+                    Icon(Icons.groups_3, color: AppTheme.accentMustard),
                     SizedBox(width: 12.w),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Proje / Ekip İşi',
                             style: TextStyle(
                               color: AppTheme.textCream,
@@ -334,11 +334,11 @@ class JobDetailScreen extends ConsumerWidget {
                     MaterialPageRoute(builder: (_) => const ContractScreen()),
                   );
                 },
-                icon: const Icon(
+                icon: Icon(
                   Icons.description_outlined,
                   color: AppTheme.accentMustard,
                 ),
-                label: const Text(
+                label: Text(
                   'Sözleşme / Haklar',
                   style: TextStyle(color: AppTheme.textCream),
                 ),
@@ -372,7 +372,7 @@ class JobDetailScreen extends ConsumerWidget {
   Widget _buildSectionTitle(String title) {
     return Text(
       title,
-      style: const TextStyle(
+      style: TextStyle(
         fontWeight: FontWeight.bold,
         fontSize: 16,
         color: AppTheme.textCream,
@@ -384,7 +384,7 @@ class JobDetailScreen extends ConsumerWidget {
     BuildContext context,
     String serviceName,
   ) {
-    const Color kNavyBlue = AppTheme.textCream;
+    final Color kNavyBlue = AppTheme.textCream;
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
@@ -442,7 +442,7 @@ class JobDetailScreen extends ConsumerWidget {
 
                   Text(
                     serviceName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
                       color: kNavyBlue,
@@ -477,14 +477,14 @@ class JobDetailScreen extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
+                      Text(
                         "Toplam Tutar",
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           color: AppTheme.textCream,
                         ),
                       ),
-                      const Text(
+                      Text(
                         "₺750",
                         style: TextStyle(
                           fontSize: 20,
@@ -506,7 +506,7 @@ class JobDetailScreen extends ConsumerWidget {
   Widget _detailChip(IconData icon, String label) {
     return Chip(
       avatar: Icon(icon, size: 16, color: AppTheme.accentMustard),
-      label: Text(label, style: const TextStyle(color: AppTheme.textCream)),
+      label: Text(label, style: TextStyle(color: AppTheme.textCream)),
       backgroundColor: AppTheme.surfaceOlive,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
@@ -745,7 +745,7 @@ class JobDetailScreen extends ConsumerWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: Colors.grey),
+        Icon(icon, size: 20, color: AppTheme.secondaryGrey),
         SizedBox(width: 12.w),
         Expanded(
           child: Column(
@@ -758,8 +758,8 @@ class JobDetailScreen extends ConsumerWidget {
               SizedBox(height: 2.h),
               Text(
                 value,
-                style: const TextStyle(
-                  color: Colors.black87,
+                style: TextStyle(
+                  color: AppTheme.textCream,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -828,7 +828,7 @@ class JobDetailScreen extends ConsumerWidget {
                 children: [
                   Text(
                     PublicDisplayName.forProvider(provider),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
                       color: AppTheme.textCream,
@@ -859,7 +859,7 @@ class JobDetailScreen extends ConsumerWidget {
           ],
         );
       },
-      loading: () => const Center(
+      loading: () => Center(
         child: CircularProgressIndicator(color: AppTheme.accentMustard),
       ),
       error: (_, __) => const SizedBox.shrink(),
@@ -893,7 +893,7 @@ class JobDetailScreen extends ConsumerWidget {
         ),
         child: Row(
           children: [
-            const Icon(
+            Icon(
               Icons.check_circle_outline,
               color: AppTheme.accentMustard,
             ),
@@ -933,9 +933,9 @@ class JobDetailScreen extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.radar, color: AppTheme.accentMustard),
+              Icon(Icons.radar, color: AppTheme.accentMustard),
               SizedBox(width: 8.w),
-              const Text(
+              Text(
                 "Fiziki Keşif Önerisi",
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
@@ -953,7 +953,7 @@ class JobDetailScreen extends ConsumerWidget {
           SizedBox(height: 8.h),
           Text(
             "Keşif Bedeli: ₺${job.physicalDiscoveryPrice!.toStringAsFixed(2)}",
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
               color: AppTheme.accentMustard,
@@ -1043,7 +1043,7 @@ class PaymentCheckoutScreen extends ConsumerWidget {
               ),
             ),
             SizedBox(height: 16.h),
-            const Text(
+            Text(
               "Bu tutara hizmet bedeli ve yasal vergiler dahildir.",
               style: TextStyle(color: AppTheme.textCream, fontSize: 12.5),
             ),
@@ -1125,7 +1125,7 @@ class PaymentCheckoutScreen extends ConsumerWidget {
               ),
             ),
             SizedBox(height: 12.h),
-            const Text(
+            Text(
               "Cleanza bir aracı platformdur; hizmet bağımsız sağlayıcılar tarafından sunulur.",
               style: TextStyle(color: AppTheme.textCream, fontSize: 12),
               textAlign: TextAlign.center,
@@ -1197,7 +1197,7 @@ class _CustomerOffersSectionState
               });
             return _buildOffersList(context, visibleOffers, false);
           },
-          loading: () => const Center(
+          loading: () => Center(
             child: CircularProgressIndicator(color: AppTheme.accentMustard),
           ),
           error: (err, _) => Text(
@@ -1438,7 +1438,7 @@ class _DiscoveryFixedPaymentSectionState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Bu iş için keşif gerekiyor',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -1482,7 +1482,7 @@ class _DiscoveryFixedPaymentSectionState
               padding: EdgeInsets.symmetric(vertical: 2.h),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.check_circle_outline,
                     size: 16,
                     color: AppTheme.accentMustard,
@@ -1629,7 +1629,7 @@ class _DiscoveryFixedPaymentSectionState
       if (!mounted) return;
       showThemedSnackBar(
         context,
-        'Keşif ödemesi tamamlanamadı. Bilgileriniz korundu; lütfen tekrar deneyin.',
+        SafeUserError.messageFor(e, fallback: SafeUserError.paymentFailure),
         type: FeedbackType.error,
       );
       debugPrint('[DISCOVERY_MOCK_PAY] $e');
@@ -1690,7 +1690,7 @@ class _MockPaymentSectionState extends ConsumerState<_MockPaymentSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'Test Ödeme Modu',
               style: TextStyle(
                 color: AppTheme.textCream,
@@ -1699,7 +1699,7 @@ class _MockPaymentSectionState extends ConsumerState<_MockPaymentSection> {
               ),
             ),
             SizedBox(height: 8.h),
-            const Text(
+            Text(
               'Gerçek iyzico entegrasyonu olmadan iş akışını test etmek için kullanın.',
               style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
             ),
@@ -1771,7 +1771,10 @@ class _MockPaymentSectionState extends ConsumerState<_MockPaymentSection> {
                         if (!context.mounted) return;
                         showThemedSnackBar(
                           context,
-                          'Ödeme tamamlanamadı. Bilgileriniz korundu; lütfen tekrar deneyin.',
+                          SafeUserError.messageFor(
+                            e,
+                            fallback: SafeUserError.paymentFailure,
+                          ),
                           type: FeedbackType.error,
                         );
                         debugPrint('[MOCK_PAYMENT] $e');
@@ -1829,7 +1832,7 @@ class _CrmAdminJobMetaSection extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Admin — İş Özeti',
                   style: TextStyle(
@@ -1850,18 +1853,18 @@ class _CrmAdminJobMetaSection extends ConsumerWidget {
           SizedBox(height: 10.h),
           Text(
             'Durum: ${job.firestoreStatus} • Teklif: ${job.offerStatus}',
-            style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+            style: TextStyle(color: AppTheme.textCream, fontSize: 12),
           ),
           Text(
             'Ödeme: ${job.paymentStatus.name} • Sağlayıcı: ${job.paymentProvider ?? '—'}',
-            style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+            style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
           ),
           if (job.isMockPayment ||
               job.paymentStatus == PaymentStatus.mockPaid) ...[
             Text(
               'Serbest bırakma: ${job.paymentReleaseStatus ?? '—'} • '
               'Payout: ${job.payoutStatus ?? '—'}',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.secondaryGrey,
                 fontSize: 11,
               ),
@@ -1869,16 +1872,16 @@ class _CrmAdminJobMetaSection extends ConsumerWidget {
           ],
           Text(
             'Kabul edilen teklif: ${job.acceptedOfferId ?? '—'}',
-            style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+            style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
           ),
           providerAsync.when(
-            loading: () => const Text(
+            loading: () => Text(
               'Usta kilidi kontrol ediliyor...',
               style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
             ),
             error: (_, __) => Text(
               'Usta: $providerId',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.secondaryGrey,
                 fontSize: 11,
               ),
@@ -1887,7 +1890,7 @@ class _CrmAdminJobMetaSection extends ConsumerWidget {
               'Usta: ${provider?.displayName ?? providerId ?? '—'} • '
               'Kilit: ${UserModel.parseBool(provider?.isLockedByActiveJob) == true ? 'aktif' : 'yok'} • '
               'activeJobId: ${provider?.activeJobId ?? '—'}',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.secondaryGrey,
                 fontSize: 11,
               ),
@@ -1896,7 +1899,7 @@ class _CrmAdminJobMetaSection extends ConsumerWidget {
           if (job.mockPaymentConfirmedAt != null)
             Text(
               'Mock ödeme: ${formatDateTime(job.mockPaymentConfirmedAt)}',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.secondaryGrey,
                 fontSize: 11,
               ),
@@ -1929,7 +1932,7 @@ class _CrmAdminOffersSection extends ConsumerWidget {
         ),
         SizedBox(height: 12.h),
         offersAsync.when(
-          loading: () => const Center(
+          loading: () => Center(
             child: Padding(
               padding: EdgeInsets.all(16),
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
@@ -2009,13 +2012,13 @@ class _CrmAdminOfferRow extends ConsumerWidget {
         ),
       ),
       child: providerAsync.when(
-        loading: () => const Text(
+        loading: () => Text(
           'Usta bilgisi yükleniyor...',
           style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
         ),
         error: (_, __) => Text(
           'Usta: $providerId',
-          style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+          style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
         ),
         data: (provider) {
           final roleBadge = provider == null
@@ -2031,7 +2034,7 @@ class _CrmAdminOfferRow extends ConsumerWidget {
                       provider?.displayName ??
                           offer['providerName'] as String? ??
                           providerId,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.textCream,
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
@@ -2046,7 +2049,7 @@ class _CrmAdminOfferRow extends ConsumerWidget {
               const SizedBox(height: 6),
               Text(
                 provider?.email ?? '—',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.secondaryGrey,
                   fontSize: 12,
                 ),
@@ -2054,23 +2057,23 @@ class _CrmAdminOfferRow extends ConsumerWidget {
               const SizedBox(height: 8),
               Text(
                 'Usta tutarı: ${providerAmount?.toStringAsFixed(2) ?? '—'} ₺',
-                style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+                style: TextStyle(color: AppTheme.textCream, fontSize: 12),
               ),
               Text(
                 'Müşteri toplam: ${customerTotal.toStringAsFixed(2)} ₺',
-                style: const TextStyle(color: AppTheme.textCream, fontSize: 12),
+                style: TextStyle(color: AppTheme.textCream, fontSize: 12),
               ),
               if (pricingSnapshot != null && pricingSnapshot.isNotEmpty)
                 Text(
                   'Fiyat snapshot: $pricingSnapshot',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.secondaryGrey,
                     fontSize: 11,
                   ),
                 ),
               Text(
                 'Oluşturma: ${formatDateTime(createdAt)} • Güncelleme: ${formatDateTime(updatedAt)}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.secondaryGrey,
                   fontSize: 11,
                 ),
@@ -2137,7 +2140,7 @@ class _DiscoveryOperatorRequestsSectionState
               children: [
                 Text(
                   DiscoveryFlowConstants.customerSelectOperatorTitle,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w700,
                     fontSize: 16,
@@ -2181,7 +2184,7 @@ class _DiscoveryOperatorRequestsSectionState
             children: [
               Text(
                 DiscoveryFlowConstants.customerSelectOperatorTitle,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w700,
                   fontSize: 16,
@@ -2198,7 +2201,7 @@ class _DiscoveryOperatorRequestsSectionState
               SizedBox(height: 10.h),
               if (snap.connectionState == ConnectionState.waiting &&
                   !snap.hasData)
-                const Center(
+                Center(
                   child: Padding(
                     padding: EdgeInsets.all(12),
                     child: CircularProgressIndicator(
@@ -2259,7 +2262,7 @@ class _DiscoveryOperatorRequestsSectionState
         children: [
           Text(
             name,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w600,
             ),
@@ -2267,7 +2270,7 @@ class _DiscoveryOperatorRequestsSectionState
           if (city != null && city.isNotEmpty)
             Text(
               'Bölge: $city',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.secondaryGrey,
                 fontSize: 12,
               ),
@@ -2275,7 +2278,7 @@ class _DiscoveryOperatorRequestsSectionState
           if (rating != null)
             Text(
               'Puan: ${rating.toStringAsFixed(1)}',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.secondaryGrey,
                 fontSize: 12,
               ),
@@ -2283,19 +2286,19 @@ class _DiscoveryOperatorRequestsSectionState
           if (completed > 0)
             Text(
               'Tamamlanan keşif: $completed',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.secondaryGrey,
                 fontSize: 12,
               ),
             ),
           Text(
             'Paket: $tierLabel',
-            style: const TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+            style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
           ),
           if (customerTotal != null)
             Text(
               'Keşif bedeli: ₺${customerTotal.toStringAsFixed(2)}',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.accentMustard,
                 fontSize: 13,
               ),
@@ -2303,7 +2306,7 @@ class _DiscoveryOperatorRequestsSectionState
           if (requestTime != null)
             Text(
               'İstek zamanı: $requestTime',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.secondaryGrey,
                 fontSize: 12,
               ),

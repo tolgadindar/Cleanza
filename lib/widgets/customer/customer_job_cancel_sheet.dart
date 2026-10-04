@@ -136,7 +136,7 @@ class _CustomerJobCancelSheetState extends State<CustomerJobCancelSheet> {
             widget.isReviewRequest
                 ? JobActionPolicy.requestCancelDialogTitle
                 : CustomerCancellationPolicy.confirmDialogTitle,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -167,7 +167,7 @@ class _CustomerJobCancelSheetState extends State<CustomerJobCancelSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'İptal nedeni',
             style: TextStyle(
               color: AppTheme.textCream,
@@ -183,7 +183,7 @@ class _CustomerJobCancelSheetState extends State<CustomerJobCancelSheet> {
               onChanged: (v) => setState(() => _selectedCode = v),
               title: Text(
                 reason.label,
-                style: const TextStyle(color: AppTheme.textCream, fontSize: 14),
+                style: TextStyle(color: AppTheme.textCream, fontSize: 14),
               ),
               activeColor: AppTheme.accentMustard,
               selected: selected,
@@ -195,7 +195,7 @@ class _CustomerJobCancelSheetState extends State<CustomerJobCancelSheet> {
             TextField(
               controller: _otherController,
               maxLines: 3,
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
               decoration: InputDecoration(
                 hintText: 'Kısaca açıklayın (en az 5 karakter)',
                 filled: true,

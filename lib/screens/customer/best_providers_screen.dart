@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/errors/safe_user_error.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 
@@ -72,7 +73,10 @@ class _BestProvidersScreenState extends ConsumerState<BestProvidersScreen>
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Liste yüklenemedi.';
+        _error = SafeUserError.messageFor(
+          e,
+          fallback: SafeUserError.generalActionFailure,
+        );
         _loading = false;
       });
     }
@@ -104,18 +108,18 @@ class _BestProvidersScreenState extends ConsumerState<BestProvidersScreen>
 
   Widget _buildBoard(String period) {
     if (_loading && !_cache.containsKey(period)) {
-      return const Center(
+      return Center(
         child: CircularProgressIndicator(color: AppTheme.accentMustard),
       );
     }
     if (_error != null && !_cache.containsKey(period)) {
       return Center(
-        child: Text(_error!, style: const TextStyle(color: AppTheme.textCream)),
+        child: Text(_error!, style: TextStyle(color: AppTheme.textCream)),
       );
     }
     final entries = _cache[period] ?? const [];
     if (entries.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           'Bu dönemde henüz sıralama oluşmadı.',
           style: TextStyle(color: AppTheme.secondaryGrey),
@@ -145,7 +149,7 @@ class _BestProvidersScreenState extends ConsumerState<BestProvidersScreen>
               Expanded(
                 child: Text(
                   '${entry['providerName'] ?? 'Usta'}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.textCream,
                     fontWeight: FontWeight.w700,
                   ),
@@ -153,7 +157,7 @@ class _BestProvidersScreenState extends ConsumerState<BestProvidersScreen>
               ),
               Text(
                 '${entry['completedJobs'] ?? 0} iş',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.secondaryGrey,
                   fontSize: 12,
                 ),
@@ -161,11 +165,11 @@ class _BestProvidersScreenState extends ConsumerState<BestProvidersScreen>
               const SizedBox(width: 10),
               Row(
                 children: [
-                  const Icon(Icons.star, color: AppTheme.accentMustard, size: 16),
+                  Icon(Icons.star, color: AppTheme.accentMustard, size: 16),
                   const SizedBox(width: 2),
                   Text(
                     (entry['avgRating'] as num?)?.toStringAsFixed(1) ?? '-',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.accentMustard,
                       fontWeight: FontWeight.w700,
                     ),

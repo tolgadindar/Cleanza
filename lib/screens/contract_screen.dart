@@ -21,7 +21,7 @@ class ContractScreen extends StatelessWidget {
           backgroundColor: colorScheme.background,
           foregroundColor: colorScheme.onBackground,
           elevation: 0,
-          bottom: const TabBar(
+          bottom: TabBar(
             indicatorColor: AppTheme.accentMustard,
             labelColor: AppTheme.accentMustard,
             unselectedLabelColor: Colors.grey,

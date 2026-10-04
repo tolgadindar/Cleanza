@@ -87,6 +87,103 @@ export const setInternalTeamMembership = onCall(
   },
 );
 
+/**
+ * Repricing for an already-dispatched Cleanza Ekibi job — e.g. the customer
+ * negotiated after seeing the payment screen. Only valid while payment
+ * hasn't actually started; mirrors updateProviderOffer.ts's guard for the
+ * normal (competitive-bid) offer flow, adapted to the single accepted
+ * internal_team_dispatch offer this flow creates instead of a pending one.
+ */
+export const updateInternalTeamOfferPrice = onCall(
+  { region: 'us-central1' },
+  async (request) => {
+    const ctx = await loadStaffContext(request);
+    assertStaffPermission(ctx, 'emergency.reassign');
+
+    const jobId = String(request.data?.jobId ?? '').trim();
+    const manualPrice = Number(request.data?.manualPrice);
+    if (!jobId) throw new HttpsError('invalid-argument', 'jobId gerekli.');
+    if (!Number.isFinite(manualPrice) || manualPrice <= 0) {
+      throw new HttpsError('invalid-argument', 'Geçerli bir fiyat girilmeli.');
+    }
+
+    const FieldValue = adminFieldValue();
+    const jobRef = db().collection('jobs').doc(jobId);
+    let offerId = '';
+    let oldAmount = 0;
+    let newAmount = 0;
+
+    await db().runTransaction(async (tx) => {
+      const jobSnap = await tx.get(jobRef);
+      if (!jobSnap.exists) throw new HttpsError('not-found', 'İş bulunamadı.');
+      const job = jobSnap.data() as Record<string, unknown>;
+
+      if (job.dispatchedToInternalTeam !== true) {
+        throw new HttpsError(
+          'failed-precondition',
+          'Bu iş Cleanza Ekibi\'ne yönlendirilmemiş.',
+        );
+      }
+      const paymentStatus = String(job.paymentStatus ?? '').trim();
+      if (paymentStatus && paymentStatus !== 'pending') {
+        throw new HttpsError(
+          'failed-precondition',
+          'Ödeme başladıktan sonra fiyat güncellenemez.',
+        );
+      }
+
+      offerId = String(job.acceptedOfferId ?? job.selectedOfferId ?? '');
+      if (!offerId) {
+        throw new HttpsError('failed-precondition', 'Bu işe bağlı teklif bulunamadı.');
+      }
+      const offerRef = db().collection('offers').doc(offerId);
+      const offerSnap = await tx.get(offerRef);
+      if (!offerSnap.exists) throw new HttpsError('not-found', 'Teklif bulunamadı.');
+      const offer = offerSnap.data() as Record<string, unknown>;
+      if (offer.offerType !== 'internal_team_dispatch') {
+        throw new HttpsError(
+          'failed-precondition',
+          'Bu teklif Cleanza Ekibi yönlendirmesi değil.',
+        );
+      }
+
+      oldAmount = Number(offer.price ?? 0);
+      const pricing = calculateCleanzaPricing(manualPrice);
+      newAmount = pricing.providerAmount;
+      const publicFields = pricingFieldsForCustomer(pricing);
+
+      tx.update(offerRef, {
+        price: pricing.providerAmount,
+        ...publicFields,
+        updatedAt: FieldValue.serverTimestamp(),
+        editHistory: FieldValue.arrayUnion([
+          {
+            oldAmount,
+            newAmount,
+            changedAt: FieldValue.serverTimestamp(),
+            changedBy: ctx.uid,
+          },
+        ]),
+      });
+      tx.update(jobRef, {
+        agreedPrice: pricing.providerAmount,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    });
+
+    await writeStaffAudit({
+      eventType: 'internal_team_offer_price_updated',
+      actorUid: ctx.uid,
+      jobId,
+      offerId,
+      oldAmount,
+      newAmount,
+    });
+
+    return { ok: true, jobId, offerId };
+  },
+);
+
 export const dispatchJobToInternalTeam = onCall(
   { region: 'us-central1' },
   async (request) => {
@@ -213,5 +310,159 @@ export const dispatchJobToInternalTeam = onCall(
       offerId: offerRef.id,
       status: 'payment_pending',
     };
+  },
+);
+
+export type InternalTeamReassignDecision = { ok: true } | { ok: false; message: string };
+
+/**
+ * Guard for moving an already-dispatched Cleanza Ekibi job to another team
+ * account (2026-10-03: the first real job was dispatched to a sandbox seed
+ * account with no iyzico sub-merchant, so the customer could not pay). Pure so
+ * it can be tested without Firestore. It only allows a job that has NOT started
+ * paying and only to an approved team account that can actually be paid (has an
+ * iyzico sub-merchant key), so a reassignment can never create a second dead end.
+ */
+export function evaluateInternalTeamReassign(input: {
+  job: Record<string, unknown>;
+  offer: Record<string, unknown> | undefined;
+  newProviderId: string;
+  newProvider: Record<string, unknown> | undefined;
+  newFinance: Record<string, unknown> | undefined;
+}): InternalTeamReassignDecision {
+  const fail = (message: string): InternalTeamReassignDecision => ({ ok: false, message });
+  const { job, offer, newProviderId, newProvider, newFinance } = input;
+  if (job.dispatchedToInternalTeam !== true) return fail("Bu iş Cleanza Ekibi'ne yönlendirilmemiş.");
+  if (String(job.status ?? '').trim() !== 'payment_pending') {
+    return fail('Yalnızca ödeme bekleyen işler yeniden atanabilir.');
+  }
+  const paymentStatus = String(job.paymentStatus ?? '').trim();
+  if (paymentStatus && paymentStatus !== 'pending') {
+    return fail('Ödeme başladıktan sonra usta değiştirilemez.');
+  }
+  if (!offer || offer.offerType !== 'internal_team_dispatch') {
+    return fail('Bu iş için Cleanza Ekibi teklifi bulunamadı.');
+  }
+  if (String(job.providerId ?? '') === newProviderId) return fail('İş zaten bu hesapta.');
+  if (!newProvider) return fail('Yeni usta hesabı bulunamadı.');
+  if (newProvider.isCleanzaInternalTeam !== true) return fail('Yeni hesap Cleanza Ekibi üyesi değil.');
+  if (newProvider.providerStatus !== 'approved') return fail('Yeni usta hesabı onaylı değil.');
+  const subMerchantKey = String(newFinance?.subMerchantKey ?? '').trim();
+  if (!subMerchantKey) {
+    return fail('Yeni hesabın iyzico ödeme hesabı hazır değil. Önce IBAN/vergi profilini tamamlayıp onaylayın.');
+  }
+  const jobIsTest = job.isTestData === true;
+  if (jobIsTest !== (newProvider.isTestAccount === true)) {
+    return fail('Test ve gerçek hesap ayrımı uyuşmuyor.');
+  }
+  if (!jobIsTest && newFinance?.isTestData === true) return fail('Yeni hesabın ödeme profili test verisi.');
+  return { ok: true };
+}
+
+/**
+ * Moves a payment_pending Cleanza Ekibi job (and its internal_team_dispatch
+ * offer) to another approved team account, keeping the price untouched, and
+ * swaps the active-job lock. Staff only (emergency.reassign), audited.
+ */
+export const reassignInternalTeamJob = onCall(
+  { region: 'us-central1' },
+  async (request) => {
+    const ctx = await loadStaffContext(request);
+    assertStaffPermission(ctx, 'emergency.reassign');
+
+    const jobId = String(request.data?.jobId ?? '').trim();
+    const newProviderId = String(request.data?.providerId ?? '').trim();
+    if (!jobId) throw new HttpsError('invalid-argument', 'jobId gerekli.');
+    if (!newProviderId) throw new HttpsError('invalid-argument', 'providerId gerekli.');
+
+    const FieldValue = adminFieldValue();
+    const jobRef = db().collection('jobs').doc(jobId);
+    let oldProviderId = '';
+    let offerId = '';
+
+    await db().runTransaction(async (tx) => {
+      const jobSnap = await tx.get(jobRef);
+      if (!jobSnap.exists) throw new HttpsError('not-found', 'İş bulunamadı.');
+      const job = jobSnap.data() as Record<string, unknown>;
+      oldProviderId = String(job.providerId ?? job.acceptedProviderId ?? '').trim();
+      offerId = String(job.acceptedOfferId ?? job.selectedOfferId ?? '').trim();
+
+      const offerRef = offerId ? db().collection('offers').doc(offerId) : null;
+      const newUserRef = db().collection('users').doc(newProviderId);
+      const newProviderDocRef = db().collection('providers').doc(newProviderId);
+      const oldUserRef = oldProviderId ? db().collection('users').doc(oldProviderId) : null;
+      const oldProviderDocRef = oldProviderId ? db().collection('providers').doc(oldProviderId) : null;
+
+      const [offerSnap, newUserSnap, financeSnap, oldUserSnap, oldProviderDocSnap] = await Promise.all([
+        offerRef ? tx.get(offerRef) : Promise.resolve(null),
+        tx.get(newUserRef),
+        tx.get(db().collection('providerFinancePrivate').doc(newProviderId)),
+        oldUserRef ? tx.get(oldUserRef) : Promise.resolve(null),
+        oldProviderDocRef ? tx.get(oldProviderDocRef) : Promise.resolve(null),
+      ]);
+
+      const newProvider = newUserSnap.exists ? (newUserSnap.data() as Record<string, unknown>) : undefined;
+      const decision = evaluateInternalTeamReassign({
+        job,
+        offer: offerSnap?.exists ? (offerSnap.data() as Record<string, unknown>) : undefined,
+        newProviderId,
+        newProvider,
+        newFinance: financeSnap.exists ? (financeSnap.data() as Record<string, unknown>) : undefined,
+      });
+      if (!decision.ok) throw new HttpsError('failed-precondition', decision.message);
+
+      tx.update(jobRef, {
+        providerId: newProviderId,
+        acceptedProviderId: newProviderId,
+        reassignedFromProviderId: oldProviderId || null,
+        reassignedAt: FieldValue.serverTimestamp(),
+        reassignedByUid: ctx.uid,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      tx.update(offerRef as FirebaseFirestore.DocumentReference, {
+        providerId: newProviderId,
+        providerName: String(
+          newProvider?.publicDisplayName ?? newProvider?.displayName ?? 'Cleanza Ekibi',
+        ),
+        providerEmail: String(newProvider?.email ?? ''),
+        reassignedFromProviderId: oldProviderId || null,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+
+      // Release the old account's lock only when it is still locked by THIS job.
+      const releasePayload = {
+        activeJobId: FieldValue.delete(),
+        isLockedByActiveJob: false,
+        lockReason: FieldValue.delete(),
+        updatedAt: FieldValue.serverTimestamp(),
+      };
+      if (oldUserRef && oldUserSnap?.exists && oldUserSnap.data()?.activeJobId === jobId) {
+        tx.set(oldUserRef, releasePayload, { merge: true });
+      }
+      if (oldProviderDocRef && oldProviderDocSnap?.exists && oldProviderDocSnap.data()?.activeJobId === jobId) {
+        tx.set(oldProviderDocRef, releasePayload, { merge: true });
+      }
+
+      const lockPayload = {
+        activeJobId: jobId,
+        isLockedByActiveJob: true,
+        lockReason: 'offer_accepted_payment_pending',
+        lockedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      };
+      tx.set(newUserRef, lockPayload, { merge: true });
+      tx.set(newProviderDocRef, lockPayload, { merge: true });
+    });
+
+    await writeStaffAudit({
+      eventType: 'internal_team_job_reassigned',
+      actorUid: ctx.uid,
+      jobId,
+      offerId,
+      fromProviderId: oldProviderId,
+      providerId: newProviderId,
+    });
+
+    return { ok: true, jobId, offerId, providerId: newProviderId };
   },
 );

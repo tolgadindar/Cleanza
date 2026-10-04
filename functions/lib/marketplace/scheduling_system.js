@@ -641,7 +641,16 @@ async function updateProviderAvailabilityHandler(request) {
     const uid = text(request.auth?.uid);
     if (!uid)
         throw new https_1.HttpsError('unauthenticated', 'Giriş gerekli.');
-    const providerId = text(request.data?.providerId) || uid;
+    let providerId = text(request.data?.providerId);
+    const email = text(request.data?.email).toLowerCase();
+    if (!providerId && email) {
+        const byEmail = await db().collection('users').where('email', '==', email).limit(1).get();
+        if (byEmail.empty)
+            throw new https_1.HttpsError('not-found', 'Bu e-postayla kullanıcı bulunamadı.');
+        providerId = byEmail.docs[0].id;
+    }
+    if (!providerId)
+        providerId = uid;
     const reason = text(request.data?.reason);
     const environment = requestEnvironment(request);
     const testRunId = text(request.data?.testRunId);

@@ -10,6 +10,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import '../core/services/service_catalog.dart';
 import '../core/utils/safe_dropdown.dart';
 import '../utils/turkish_cities.dart';
+import '../core/shell/android_app_promo_banner.dart';
 import '../core/theme/app_theme.dart';
 import '../utils/feedback_utils.dart';
 import '../core/trust/trust_validation.dart';
@@ -230,6 +231,10 @@ class _ProviderInterviewScreenState
   }) {
     return Column(
       children: [
+        const AndroidAppPromoBanner(
+          message:
+              "Yeni işlerden anında haberdar olmak için Cleanza Usta'yı Android'e indir.",
+        ),
         _buildStepHeader(colorScheme),
         Expanded(
           child: PageView(
@@ -676,195 +681,187 @@ class _ProviderInterviewScreenState
 
   List<Widget> _buildServiceAreaChildren(ColorScheme colorScheme) {
     return [
-          _buildInfoPanel(
-            colorScheme,
-            'Ustalar yalnızca seçtikleri hizmet bölgelerinde ve onaylı uzmanlıklarında iş alabilir.',
-          ),
-          SizedBox(height: 16.h),
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
-            decoration: BoxDecoration(
-              color: AppTheme.surfaceOlive,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: AppTheme.accentMustard.withOpacity(0.5),
-              ),
+      _buildInfoPanel(
+        colorScheme,
+        'Ustalar yalnızca seçtikleri hizmet bölgelerinde ve onaylı uzmanlıklarında iş alabilir.',
+      ),
+      SizedBox(height: 16.h),
+      Container(
+        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceOlive,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppTheme.accentMustard.withOpacity(0.5)),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.map_outlined,
+              color: AppTheme.accentMustard,
+              size: 20.sp,
             ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.map_outlined,
-                  color: AppTheme.accentMustard,
-                  size: 20.sp,
-                ),
-                SizedBox(width: 8.w),
-                Text(
-                  '${_selectedDistricts.length}/$_maxDistricts ilçe seçildi',
-                  style: TextStyle(
-                    color: colorScheme.onBackground,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14.sp,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (_districtLimitWarning != null) ...[
-            SizedBox(height: 12.h),
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.all(12.w),
-              decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.red.withOpacity(0.45)),
-              ),
-              child: Text(
-                _districtLimitWarning!,
-                style: TextStyle(
-                  color: Colors.red.shade200,
-                  fontSize: 13.sp,
-                  height: 1.4,
-                ),
+            SizedBox(width: 8.w),
+            Text(
+              '${_selectedDistricts.length}/$_maxDistricts ilçe seçildi',
+              style: TextStyle(
+                color: colorScheme.onBackground,
+                fontWeight: FontWeight.w700,
+                fontSize: 14.sp,
               ),
             ),
           ],
-          SizedBox(height: 20.h),
-          Text(
-            'İl',
-            style: TextStyle(
-              color: colorScheme.onBackground,
-              fontWeight: FontWeight.bold,
-              fontSize: 16.sp,
-            ),
+        ),
+      ),
+      if (_districtLimitWarning != null) ...[
+        SizedBox(height: 12.h),
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(12.w),
+          decoration: BoxDecoration(
+            color: Colors.red.withOpacity(0.12),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.red.withOpacity(0.45)),
           ),
-          SizedBox(height: 8.h),
-          SafeDropdownButtonFormField(
-            name: 'provider-interview-service-city',
-            value: _serviceCity,
-            normalizeAsCity: true,
-            fallbackToFirstItem: true,
-            decoration: _inputDecoration(colorScheme, label: 'Hizmet ili *'),
-            items: const [TurkishCities.defaultCity],
-            onChanged: (val) {
-              if (val == null) return;
-              setState(() {
-                _serviceCity = val;
-                final validDistricts = TurkishCities.districtsForCity(
-                  val,
-                ).toSet();
-                _selectedDistricts.removeWhere(
-                  (d) => !validDistricts.contains(d),
-                );
-              });
-            },
-          ),
-          SizedBox(height: 20.h),
-          Text(
-            'İlçe',
+          child: Text(
+            _districtLimitWarning!,
             style: TextStyle(
-              color: colorScheme.onBackground,
-              fontWeight: FontWeight.bold,
-              fontSize: 16.sp,
-            ),
-          ),
-          SizedBox(height: 4.h),
-          Text(
-            'Hizmet verebileceğin en fazla 5 ilçeyi seç. En az 1 ilçe zorunludur.',
-            style: TextStyle(
-              color: colorScheme.onSurface.withOpacity(0.75),
+              color: Colors.red.shade200,
               fontSize: 13.sp,
+              height: 1.4,
             ),
           ),
-          SizedBox(height: 12.h),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: _izmirDistricts.map((district) {
-              final selected = _selectedDistricts.contains(district);
-              final atLimit =
-                  _selectedDistricts.length >= _maxDistricts && !selected;
-              return ChoiceChip(
-                label: Text(district),
-                selected: selected,
-                onSelected: atLimit
-                    ? null
-                    : (val) => _toggleDistrict(district, val),
-                selectedColor: AppTheme.accentMustard,
-                disabledColor: AppTheme.surfaceOlive.withOpacity(0.6),
-                labelStyle: TextStyle(
-                  color: atLimit
-                      ? AppTheme.secondaryGrey
-                      : (selected
-                            ? AppTheme.backgroundOlive
-                            : AppTheme.textCream),
-                  fontWeight: FontWeight.w600,
-                ),
-                backgroundColor: AppTheme.surfaceOlive,
-                side: BorderSide(
-                  color: selected
-                      ? AppTheme.accentMustard
-                      : AppTheme.secondaryGrey.withOpacity(atLimit ? 0.2 : 0.4),
-                ),
-              );
-            }).toList(),
-          ),
-          SizedBox(height: 20.h),
-          Text(
-            'Mahalle / Hizmet Bölgesi',
-            style: TextStyle(
-              color: colorScheme.onBackground,
-              fontWeight: FontWeight.bold,
-              fontSize: 16.sp,
+        ),
+      ],
+      SizedBox(height: 20.h),
+      Text(
+        'İl',
+        style: TextStyle(
+          color: colorScheme.onBackground,
+          fontWeight: FontWeight.bold,
+          fontSize: 16.sp,
+        ),
+      ),
+      SizedBox(height: 8.h),
+      SafeDropdownButtonFormField(
+        name: 'provider-interview-service-city',
+        value: _serviceCity,
+        normalizeAsCity: true,
+        fallbackToFirstItem: true,
+        decoration: _inputDecoration(colorScheme, label: 'Hizmet ili *'),
+        items: const [TurkishCities.defaultCity],
+        onChanged: (val) {
+          if (val == null) return;
+          setState(() {
+            _serviceCity = val;
+            final validDistricts = TurkishCities.districtsForCity(val).toSet();
+            _selectedDistricts.removeWhere((d) => !validDistricts.contains(d));
+          });
+        },
+      ),
+      SizedBox(height: 20.h),
+      Text(
+        'İlçe',
+        style: TextStyle(
+          color: colorScheme.onBackground,
+          fontWeight: FontWeight.bold,
+          fontSize: 16.sp,
+        ),
+      ),
+      SizedBox(height: 4.h),
+      Text(
+        'Hizmet verebileceğin en fazla 5 ilçeyi seç. En az 1 ilçe zorunludur.',
+        style: TextStyle(
+          color: colorScheme.onSurface.withOpacity(0.75),
+          fontSize: 13.sp,
+        ),
+      ),
+      SizedBox(height: 12.h),
+      Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: _izmirDistricts.map((district) {
+          final selected = _selectedDistricts.contains(district);
+          final atLimit =
+              _selectedDistricts.length >= _maxDistricts && !selected;
+          return ChoiceChip(
+            label: Text(district),
+            selected: selected,
+            onSelected: atLimit
+                ? null
+                : (val) => _toggleDistrict(district, val),
+            selectedColor: AppTheme.accentMustard,
+            disabledColor: AppTheme.surfaceOlive.withOpacity(0.6),
+            labelStyle: TextStyle(
+              color: atLimit
+                  ? AppTheme.secondaryGrey
+                  : (selected ? AppTheme.backgroundOlive : AppTheme.textCream),
+              fontWeight: FontWeight.w600,
             ),
-          ),
-          SizedBox(height: 8.h),
-          TextField(
-            controller: _neighborhoodController,
-            maxLines: 3,
-            style: TextStyle(color: colorScheme.onSurface),
-            decoration: _inputDecoration(
-              colorScheme,
-              label: 'Mahalle veya hizmet bölgeleri *',
-              hint: 'Örn: Alsancak, Göztepe, Evka-3 (virgülle ayırabilirsin)',
+            backgroundColor: AppTheme.surfaceOlive,
+            side: BorderSide(
+              color: selected
+                  ? AppTheme.accentMustard
+                  : AppTheme.secondaryGrey.withOpacity(atLimit ? 0.2 : 0.4),
             ),
-          ),
-          _buildFieldHelper(
-            colorScheme,
-            'Gerçekten hizmet verebildiğin mahalle veya bölgeleri yaz. Cleanza eşleştirmeyi bu bilgiye göre yapar.',
-            isRequired: true,
-          ),
-          SizedBox(height: 20.h),
-          Text(
-            'Kabul Ettiğin İş Türleri',
-            style: TextStyle(
-              color: colorScheme.onBackground,
-              fontWeight: FontWeight.bold,
-              fontSize: 16.sp,
-            ),
-          ),
-          SizedBox(height: 8.h),
-          _buildJobTypeSwitch(
-            colorScheme,
-            title: 'Acil işler',
-            subtitle: 'Aynı gün veya acil müdahale gerektiren işler',
-            value: _acceptsEmergencyJobs,
-            onChanged: (v) => setState(() => _acceptsEmergencyJobs = v),
-          ),
-          _buildJobTypeSwitch(
-            colorScheme,
-            title: 'Keşif işleri',
-            subtitle: 'Yerinde keşif ve fiyatlandırma gerektiren işler',
-            value: _acceptsDiscoveryJobs,
-            onChanged: (v) => setState(() => _acceptsDiscoveryJobs = v),
-          ),
-          _buildJobTypeSwitch(
-            colorScheme,
-            title: 'Sadece planlı işler',
-            subtitle: 'Randevulu, önceden planlanmış işler',
-            value: _acceptsScheduledJobs,
-            onChanged: (v) => setState(() => _acceptsScheduledJobs = v),
-          ),
+          );
+        }).toList(),
+      ),
+      SizedBox(height: 20.h),
+      Text(
+        'Mahalle / Hizmet Bölgesi',
+        style: TextStyle(
+          color: colorScheme.onBackground,
+          fontWeight: FontWeight.bold,
+          fontSize: 16.sp,
+        ),
+      ),
+      SizedBox(height: 8.h),
+      TextField(
+        controller: _neighborhoodController,
+        maxLines: 3,
+        style: TextStyle(color: colorScheme.onSurface),
+        decoration: _inputDecoration(
+          colorScheme,
+          label: 'Mahalle veya hizmet bölgeleri *',
+          hint: 'Örn: Alsancak, Göztepe, Evka-3 (virgülle ayırabilirsin)',
+        ),
+      ),
+      _buildFieldHelper(
+        colorScheme,
+        'Gerçekten hizmet verebildiğin mahalle veya bölgeleri yaz. Cleanza eşleştirmeyi bu bilgiye göre yapar.',
+        isRequired: true,
+      ),
+      SizedBox(height: 20.h),
+      Text(
+        'Kabul Ettiğin İş Türleri',
+        style: TextStyle(
+          color: colorScheme.onBackground,
+          fontWeight: FontWeight.bold,
+          fontSize: 16.sp,
+        ),
+      ),
+      SizedBox(height: 8.h),
+      _buildJobTypeSwitch(
+        colorScheme,
+        title: 'Acil işler',
+        subtitle: 'Aynı gün veya acil müdahale gerektiren işler',
+        value: _acceptsEmergencyJobs,
+        onChanged: (v) => setState(() => _acceptsEmergencyJobs = v),
+      ),
+      _buildJobTypeSwitch(
+        colorScheme,
+        title: 'Keşif işleri',
+        subtitle: 'Yerinde keşif ve fiyatlandırma gerektiren işler',
+        value: _acceptsDiscoveryJobs,
+        onChanged: (v) => setState(() => _acceptsDiscoveryJobs = v),
+      ),
+      _buildJobTypeSwitch(
+        colorScheme,
+        title: 'Sadece planlı işler',
+        subtitle: 'Randevulu, önceden planlanmış işler',
+        value: _acceptsScheduledJobs,
+        onChanged: (v) => setState(() => _acceptsScheduledJobs = v),
+      ),
     ];
   }
 
@@ -1159,7 +1156,7 @@ class _ProviderInterviewScreenState
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppTheme.accentMustard, width: 1.5),
+        borderSide: BorderSide(color: AppTheme.accentMustard, width: 1.5),
       ),
     );
   }
@@ -1211,7 +1208,7 @@ class _ProviderInterviewScreenState
                   ? SizedBox(
                       height: 20.h,
                       width: 20.w,
-                      child: const CircularProgressIndicator(
+                      child: CircularProgressIndicator(
                         strokeWidth: 2,
                         valueColor: AlwaysStoppedAnimation<Color>(
                           AppTheme.textCream,

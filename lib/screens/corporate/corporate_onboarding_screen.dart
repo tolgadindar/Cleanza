@@ -233,7 +233,7 @@ class _CorporateOnboardingScreenState
                   children: [
                     Text(
                       'Birincil yetkili: ${primaryName.isEmpty ? 'Oturum açmış kullanıcı' : primaryName}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.textCream,
                         fontWeight: FontWeight.w700,
                         fontSize: 16,
@@ -278,7 +278,7 @@ class _CorporateOnboardingScreenState
                 ),
                 _namedFields(
                   children: [
-                    const Text(
+                    Text(
                       'Onayladığınızda kurum kaydı oluşturulur ve kurumsal kabuk açılır.',
                       style: TextStyle(color: AppTheme.textCream, height: 1.4),
                     ),
@@ -345,7 +345,7 @@ class _CorporateOnboardingScreenState
           ),
           title: Text(
             OrganizationTypes.labelTr(t),
-            style: const TextStyle(color: AppTheme.textCream),
+            style: TextStyle(color: AppTheme.textCream),
           ),
           selected: selected,
           onTap: () => setState(() => _orgType = t),
@@ -370,7 +370,7 @@ class _CorporateOnboardingScreenState
     return TextField(
       controller: c,
       maxLines: maxLines,
-      style: const TextStyle(color: AppTheme.textCream),
+      style: TextStyle(color: AppTheme.textCream),
       decoration: InputDecoration(
         labelText: label,
         labelStyle: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7)),
@@ -379,7 +379,7 @@ class _CorporateOnboardingScreenState
             color: AppTheme.textCream.withValues(alpha: 0.35),
           ),
         ),
-        focusedBorder: const OutlineInputBorder(
+        focusedBorder: OutlineInputBorder(
           borderSide: BorderSide(color: AppTheme.accentMustard),
         ),
       ),

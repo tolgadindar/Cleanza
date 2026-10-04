@@ -11,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../../models/user_model.dart';
 import '../../screens/account_settings_screen.dart';
+import '../../screens/auth/change_password_screen.dart';
 import '../../screens/legal/my_legal_documents_screen.dart';
 import '../../screens/teams/team_system_test_center_screen.dart';
 import 'workspace_switcher_sheet.dart';
@@ -89,6 +90,10 @@ class GlobalAccountMenu extends ConsumerWidget {
           value: _AccountAction.help,
           child: _Item(icon: Icons.help_outline, label: 'Yardım ve Destek'),
         ),
+        const PopupMenuItem(
+          value: _AccountAction.changePassword,
+          child: _Item(icon: Icons.lock_reset_rounded, label: 'Şifre Değiştir'),
+        ),
         if (SuperTestGate.isEligibleUser(user)) ...[
           const PopupMenuDivider(),
           const PopupMenuItem(
@@ -127,7 +132,7 @@ class GlobalAccountMenu extends ConsumerWidget {
               child: (photo == null || photo.isEmpty)
                   ? Text(
                       name.isNotEmpty ? name[0].toUpperCase() : '?',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.textCream,
                         fontWeight: FontWeight.w700,
                       ),
@@ -135,7 +140,7 @@ class GlobalAccountMenu extends ConsumerWidget {
                   : null,
             ),
             const SizedBox(width: 4),
-            const Icon(
+            Icon(
               Icons.arrow_drop_down,
               color: AppTheme.textCream,
               size: 20,
@@ -187,6 +192,11 @@ class GlobalAccountMenu extends ConsumerWidget {
           ),
         );
         break;
+      case _AccountAction.changePassword:
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const ChangePasswordScreen()),
+        );
+        break;
       case _AccountAction.testTools:
         await Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const TeamSystemTestCenterScreen()),
@@ -217,7 +227,7 @@ class GlobalAccountMenu extends ConsumerWidget {
           child: ListView(
             shrinkWrap: true,
             children: [
-              const Padding(
+              Padding(
                 padding: EdgeInsets.all(16),
                 child: Text(
                   'Test Rolünü Değiştir',
@@ -232,7 +242,7 @@ class GlobalAccountMenu extends ConsumerWidget {
                 ListTile(
                   title: Text(
                     p.labelTr,
-                    style: const TextStyle(color: AppTheme.textCream),
+                    style: TextStyle(color: AppTheme.textCream),
                   ),
                   subtitle: Text(
                     SuperTestPersonaRegistry.switchButtonLabel(p),
@@ -261,6 +271,7 @@ enum _AccountAction {
   contracts,
   notifications,
   help,
+  changePassword,
   testTools,
   switchTestRole,
   logout,
@@ -292,7 +303,7 @@ class _Header extends StatelessWidget {
           child: (photoUrl == null || photoUrl!.isEmpty)
               ? Text(
                   name[0].toUpperCase(),
-                  style: const TextStyle(color: AppTheme.textCream),
+                  style: TextStyle(color: AppTheme.textCream),
                 )
               : null,
         ),
@@ -303,7 +314,7 @@ class _Header extends StatelessWidget {
             children: [
               Text(
                 name,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontWeight: FontWeight.w700,
                 ),
@@ -318,7 +329,7 @@ class _Header extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 'Rol: $roleLabel',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.accentMustard,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isActiveProvider, isEligibleNormalProvider } from './provider_match_helpers';
+import { isActiveProvider, isEligibleNormalProvider, providerCoversLocation } from './provider_match_helpers';
 
 test('isActiveProvider: an approved provider that never set isActive stays active (regression: live provider-not-approved false rejection)', () => {
   // Reproduces the exact production diagnostic: providerStatus='approved',
@@ -57,4 +57,20 @@ test('isEligibleNormalProvider: full live-production shape (approved, documents/
     documentsApproved: true,
   });
   assert.equal(result, true);
+});
+
+test('providerCoversLocation: city-wide coverage — a provider registered for one district covers a job in a different district of the same city (early-stage low usta density)', () => {
+  const result = providerCoversLocation(
+    { uid: 'p1', serviceCity: 'İzmir', serviceDistricts: ['Bornova'] },
+    { city: 'İzmir', district: 'Konak', neighborhood: 'Kahramanlar' },
+  );
+  assert.equal(result, true);
+});
+
+test('providerCoversLocation: still rejects a job in a different city', () => {
+  const result = providerCoversLocation(
+    { uid: 'p1', serviceCity: 'İzmir', serviceDistricts: ['Konak'] },
+    { city: 'Ankara', district: 'Çankaya', neighborhood: '' },
+  );
+  assert.equal(result, false);
 });

@@ -65,7 +65,7 @@ class _CookiePreferencesPanelState extends State<CookiePreferencesPanel> {
     if (widget.compact) {
       return TextButton(
         onPressed: () => _showFullPanel(context),
-        child: const Text(
+        child: Text(
           'Çerez tercihleri',
           style: TextStyle(color: AppTheme.accentMustard, fontSize: 12),
         ),
@@ -90,7 +90,7 @@ class _CookiePreferencesPanelState extends State<CookiePreferencesPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text(
+        Text(
           'Çerez Ayarları',
           style: TextStyle(
             color: AppTheme.textCream,
@@ -110,7 +110,7 @@ class _CookiePreferencesPanelState extends State<CookiePreferencesPanel> {
         ),
         const SizedBox(height: 12),
         SwitchListTile(
-          title: const Text(
+          title: Text(
             'Analitik çerezler',
             style: TextStyle(color: AppTheme.textCream, fontSize: 14),
           ),
@@ -127,7 +127,7 @@ class _CookiePreferencesPanelState extends State<CookiePreferencesPanel> {
               setState(() => _prefs = _prefs.copyWith(analyticsEnabled: v)),
         ),
         SwitchListTile(
-          title: const Text(
+          title: Text(
             'Tercih çerezleri',
             style: TextStyle(color: AppTheme.textCream, fontSize: 14),
           ),

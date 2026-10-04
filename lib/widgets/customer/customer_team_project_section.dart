@@ -93,7 +93,7 @@ class _CustomerTeamProjectSectionState
           ),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-          return const Padding(
+          return Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
             child: Center(
               child: CircularProgressIndicator(color: AppTheme.accentMustard),
@@ -111,7 +111,7 @@ class _CustomerTeamProjectSectionState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Ekip seçildi — proje ödemesi bekleniyor',
                   style: TextStyle(
                     color: AppTheme.accentMustard,
@@ -166,7 +166,7 @@ class _CustomerTeamProjectSectionState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Ekip seçildi — proje ödemesi bekleniyor',
                   style: TextStyle(
                     color: AppTheme.accentMustard,
@@ -213,7 +213,7 @@ class _CustomerTeamProjectSectionState
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Aktif Projem — Ekip',
               style: TextStyle(
                 color: AppTheme.textCream,
@@ -234,7 +234,7 @@ class _CustomerTeamProjectSectionState
                 children: [
                   Text(
                     project.teamNameSnapshot ?? 'Ekip',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.w700,
                       fontSize: 16,
@@ -250,18 +250,18 @@ class _CustomerTeamProjectSectionState
                   Text(
                     'Durum: ${TeamProjectStatusLabels.customerFacing(project.status)} · '
                     'İlerleme: %${project.progressPercent.toStringAsFixed(0)}',
-                    style: const TextStyle(color: AppTheme.accentMustard),
+                    style: TextStyle(color: AppTheme.accentMustard),
                   ),
                   Text(
                     'Toplam: ${project.customerTotal.toStringAsFixed(0)} TL',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(
                     'Güncelleme: ${_fmt(project.updatedAt)}',
-                    style: const TextStyle(color: Colors.white38, fontSize: 11),
+                    style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.38), fontSize: 11),
                   ),
                   if (project.status != TeamProjectStatus.paymentPending) ...[
                     const SizedBox(height: 12),
@@ -351,7 +351,7 @@ class _CustomerTeamProjectSectionState
                       child: const Text('Final Teslimi Onayla'),
                     ),
                   if (project.status == TeamProjectStatus.completed) ...[
-                    const Text(
+                    Text(
                       'Projeniz Tamamlandı',
                       style: TextStyle(
                         color: AppTheme.accentMustard,
@@ -369,7 +369,7 @@ class _CustomerTeamProjectSectionState
                           ),
                       builder: (context, ratedSnap) {
                         if (ratedSnap.data == true) {
-                          return const Text(
+                          return Text(
                             'Değerlendirmeniz için teşekkürler.',
                             style: TextStyle(color: AppTheme.textCream),
                           );
@@ -415,13 +415,13 @@ class _CustomerTeamProjectSectionState
                                 context: context,
                                 builder: (ctx) => AlertDialog(
                                   backgroundColor: AppTheme.surfaceOlive,
-                                  title: const Text(
+                                  title: Text(
                                     'Sorun Bildir',
                                     style: TextStyle(color: AppTheme.textCream),
                                   ),
                                   content: TextField(
                                     controller: ctrl,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: AppTheme.textCream,
                                     ),
                                     decoration: const InputDecoration(
@@ -477,7 +477,7 @@ class _CustomerTeamProjectSectionState
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Aşamalar',
                       style: TextStyle(
                         color: AppTheme.textCream,
@@ -491,7 +491,7 @@ class _CustomerTeamProjectSectionState
                           dense: true,
                           title: Text(
                           m.title,
-                          style: const TextStyle(color: AppTheme.textCream),
+                          style: TextStyle(color: AppTheme.textCream),
                           ),
                           subtitle: Text(
                           '${_milestoneStatusLabel(m.status)} · '
@@ -542,7 +542,7 @@ class _MilestoneApprovalBlock extends ConsumerWidget {
             )
             .toList();
         if (waiting.isEmpty) {
-          return const Text(
+          return Text(
             'Aşama onayınızı bekliyor…',
             style: TextStyle(color: AppTheme.textCream),
           );
@@ -553,7 +553,7 @@ class _MilestoneApprovalBlock extends ConsumerWidget {
           children: [
             Text(
               'Onay bekleyen: ${m.title}',
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
             ),
             const SizedBox(height: 4),
             Text(
@@ -569,7 +569,7 @@ class _MilestoneApprovalBlock extends ConsumerWidget {
             TextField(
               controller: otpCtrl,
               keyboardType: TextInputType.number,
-              style: const TextStyle(color: AppTheme.textCream),
+              style: TextStyle(color: AppTheme.textCream),
               decoration: const InputDecoration(labelText: 'Onay kodu'),
             ),
             if (!project.isTestData) ...[
@@ -676,7 +676,7 @@ class TeamRatingForm extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        Text(
           'Ekibi değerlendirin',
           style: TextStyle(color: AppTheme.textCream),
         ),
@@ -699,7 +699,7 @@ class TeamRatingForm extends StatelessWidget {
           controller: reviewCtrl,
           maxLines: 3,
           enabled: !busy,
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
           decoration: InputDecoration(
             hintText: 'Deneyiminizi kısaca anlatın (opsiyonel)',
             hintStyle: TextStyle(

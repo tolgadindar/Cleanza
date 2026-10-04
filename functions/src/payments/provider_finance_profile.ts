@@ -1,10 +1,13 @@
 import * as admin from 'firebase-admin';
 import {CallableRequest, HttpsError, onCall} from 'firebase-functions/v2/https';
 import {
-  FINANCE_REVIEW_STATUSES, isApprovedFinanceProfile, isCompleteFinanceProfile, LEGAL_STATUSES,
-  maskedFinanceProfile, ProviderLegalStatus,
+  FINANCE_REVIEW_STATUSES, holderNameMatch, ibanBankName, isApprovedFinanceProfile, isCompleteFinanceProfile,
+  isValidTurkishIban, isValidTurkishIdentityNumber, LEGAL_STATUSES, maskedFinanceProfile, normalizeIban, ProviderLegalStatus,
 } from './provider_finance_private';
 import {assertStaffPermission, loadStaffContext} from '../admin/staff_permissions';
+import {IYZICO_API_KEY, IYZICO_SECRET_KEY} from './iyzico_config';
+import {notifyProviderCompanyNudge} from '../notifications/notification_triggers_helpers';
+import {ensureIyzicoSubMerchantForUid} from './iyzico_submerchant';
 
 const db = () => admin.firestore();
 const OWNER_FIELDS = new Set([
@@ -49,12 +52,63 @@ export async function listProviderFinanceReviewsHandler(request: CallableRequest
       paymentEligible: masked.paymentEligible,
       identityNumberMasked: masked.identityNumberMasked,
       ibanMasked: masked.ibanMasked,
+      ibanValid: masked.ibanValid,
+      ibanBank: masked.ibanBank,
+      holderNameMatch: holderNameMatch(data, user),
       verifiedAddress: String(data.verifiedAddress ?? ''),
       phoneNumber: String(data.phoneNumber ?? ''),
       submittedAt: data.updatedAt ?? null,
     };
   }));
   return {ok: true, reviews};
+}
+
+/**
+ * Full-roster view for admin/accounting — listProviderFinanceReviews only
+ * surfaces docs already in a pending review state, so an approved provider
+ * who never even started the form (no providerFinancePrivate doc at all)
+ * was invisible to staff. This is the "who still hasn't filled in IBAN/tax
+ * info" question the owner actually needs answered.
+ */
+export async function listAllProviderFinanceStatusesHandler(request: CallableRequest) {
+  requireAuth(request);
+  await assertAccounting(request);
+  const usersSnap = await db().collection('users')
+    .where('isProvider', '==', true)
+    .where('providerStatus', '==', 'approved')
+    .limit(300)
+    .get();
+  const financeSnaps = await db().getAll(
+    ...usersSnap.docs.map((doc) => db().collection('providerFinancePrivate').doc(doc.id)),
+  );
+  const financeById = new Map(financeSnaps.map((snap) => [snap.id, snap.data()]));
+
+  const providers = usersSnap.docs.map((doc) => {
+    const user = doc.data();
+    const finance = financeById.get(doc.id);
+    const masked = finance ? maskedFinanceProfile(finance) : null;
+    return {
+      providerId: doc.id,
+      providerName: String(
+        user.fullName ??
+          (`${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || doc.id),
+      ),
+      providerEmail: String(user.email ?? ''),
+      hasProfile: finance != null,
+      legalStatus: finance?.legalStatus ?? null,
+      reviewStatus: finance?.reviewStatus ?? 'not_started',
+      paymentEligible: masked?.paymentEligible ?? false,
+      ibanMasked: masked?.ibanMasked ?? null,
+    };
+  });
+
+  // Not-started / incomplete first — that's the actionable list for staff.
+  providers.sort((a, b) => {
+    const rank = (s: string) => (s === 'approved_for_expense_voucher' ? 2 : s === 'not_started' ? 0 : 1);
+    return rank(a.reviewStatus) - rank(b.reviewStatus);
+  });
+
+  return {ok: true, providers};
 }
 
 export async function saveProviderFinanceProfileHandler(request: CallableRequest<Record<string, unknown>>) {
@@ -70,6 +124,19 @@ export async function saveProviderFinanceProfileHandler(request: CallableRequest
   const current = (await ref.get()).data() ?? {};
   const update: Record<string, unknown> = {providerId: uid, legalStatus};
   for (const [key, value] of Object.entries(input)) if (OWNER_FIELDS.has(key)) update[key] = value;
+  if ('iban' in update) {
+    const iban = normalizeIban(update.iban);
+    if (iban && !isValidTurkishIban(iban)) {
+      throw new HttpsError('invalid-argument', 'IBAN geçersiz. TR ile başlayan 26 haneli, doğru bir IBAN girin.');
+    }
+    update.iban = iban;
+  }
+  // The gider pusulası is issued in this person's name, so a mistyped TC kimlik
+  // number would make the voucher invalid. Sandbox accounts use placeholder ids.
+  if (user.isTestData !== true && String(update.identityNumber ?? '').trim() &&
+      !isValidTurkishIdentityNumber(update.identityNumber)) {
+    throw new HttpsError('invalid-argument', 'TC Kimlik No geçersiz. Lütfen kimliğinizdeki numarayı kontrol edin.');
+  }
   if (user.isTestData === true) {
     const runId = String(user.activeSuperTestRunId ?? user.testRunId ?? '').trim();
     if (!runId) throw new HttpsError('permission-denied', 'Test izolasyonu doğrulanamadı.');
@@ -80,6 +147,7 @@ export async function saveProviderFinanceProfileHandler(request: CallableRequest
     (legalStatus === 'PERSONAL_NON_TAXPAYER' ? 'pending_accounting_review' : 'pending_document_review') :
     'information_incomplete';
   update.paymentEligible = false;
+  update.holderNameMatch = holderNameMatch({...merged, ...update}, user);
   update.updatedAt = admin.firestore.FieldValue.serverTimestamp();
   await ref.set(update, {merge: true});
   return {ok: true, profile: maskedFinanceProfile({...merged, ...update})};
@@ -98,8 +166,39 @@ export async function reviewProviderFinanceProfileHandler(request: CallableReque
   if (status === 'approved_for_expense_voucher' && legal !== 'PERSONAL_NON_TAXPAYER') throw new HttpsError('failed-precondition', 'Gider pusulası onayı yalnızca uygun bireysel hesap içindir.');
   if (status === 'approved_for_invoice' && legal === 'PERSONAL_NON_TAXPAYER') throw new HttpsError('failed-precondition', 'Bireysel hesap için fatura onayı kullanılamaz.');
   const paymentEligible = ['approved_for_invoice', 'approved_for_expense_voucher'].includes(status);
+  if (paymentEligible) {
+    const finance = snap.data() ?? {};
+    if (!isValidTurkishIban(finance.iban)) {
+      throw new HttpsError('failed-precondition', 'IBAN geçersiz. Usta IBAN bilgisini düzeltmeli.');
+    }
+    const user = (await db().collection('users').doc(providerId).get()).data() ?? {};
+    if (holderNameMatch(finance, user) === 'mismatch' && request.data?.acknowledgeHolderMismatch !== true) {
+      throw new HttpsError(
+        'failed-precondition',
+        'HOLDER_NAME_MISMATCH: Ödeme profilindeki ad soyad, hesap adıyla eşleşmiyor. IBAN başka birine ait olabilir.',
+        {reasonCode: 'holder_name_mismatch', bank: ibanBankName(finance.iban)},
+      );
+    }
+  }
   await ref.update({reviewStatus: status, paymentEligible, reviewedBy: actor, reviewedAt: admin.firestore.FieldValue.serverTimestamp(), updatedAt: admin.firestore.FieldValue.serverTimestamp()});
-  return {ok: true, reviewStatus: status, paymentEligible};
+  // Approval also opens the usta's iyzico payout account right away, so the
+  // usta never has to find and press a "prepare payout" button. Best effort:
+  // checkout retries it, and the usta's own button still works.
+  let payoutAccountReady = false;
+  if (paymentEligible) {
+    try {
+      await ensureIyzicoSubMerchantForUid(providerId);
+      payoutAccountReady = true;
+    } catch (error) {
+      console.error('FINANCE_APPROVAL_SUBMERCHANT_FAILED', {providerId, message: error instanceof Error ? error.message : String(error)});
+    }
+  }
+  if (status === 'approved_for_expense_voucher') {
+    await notifyProviderCompanyNudge({providerId, kind: 'intro'}).catch((error) =>
+      console.error('COMPANY_NUDGE_FAILED', {providerId, message: error instanceof Error ? error.message : String(error)}),
+    );
+  }
+  return {ok: true, reviewStatus: status, paymentEligible, payoutAccountReady};
 }
 
 function isStrictSandboxIdentity(user: Record<string, unknown>, runId: string): boolean {
@@ -216,8 +315,9 @@ export async function createProviderWithdrawalRequestHandler(request: CallableRe
 
 export const getProviderFinanceProfile = onCall({enforceAppCheck: true}, getProviderFinanceProfileHandler);
 export const listProviderFinanceReviews = onCall({enforceAppCheck: true}, listProviderFinanceReviewsHandler);
+export const listAllProviderFinanceStatuses = onCall({enforceAppCheck: true}, listAllProviderFinanceStatusesHandler);
 export const saveProviderFinanceProfile = onCall({enforceAppCheck: true}, saveProviderFinanceProfileHandler);
-export const reviewProviderFinanceProfile = onCall({enforceAppCheck: true}, reviewProviderFinanceProfileHandler);
+export const reviewProviderFinanceProfile = onCall({enforceAppCheck: true, secrets: [IYZICO_API_KEY, IYZICO_SECRET_KEY]}, reviewProviderFinanceProfileHandler);
 export const createProviderWithdrawalRequest = onCall({enforceAppCheck: true}, createProviderWithdrawalRequestHandler);
 export const reviewStrictSandboxCompany = onCall({enforceAppCheck: false}, reviewStrictSandboxCompanyHandler);
 export const repairStrictSandboxFinanceIsolation = onCall({enforceAppCheck: false}, repairStrictSandboxFinanceIsolationHandler);

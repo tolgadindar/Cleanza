@@ -5,11 +5,13 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../../core/shell/workspace_destinations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/errors/safe_user_error.dart';
 import '../../core/layout/customer_flow_layout.dart';
 import '../../core/legal/legal_acceptance_matrix.dart';
 import '../../core/legal/legal_prerequisite_gate.dart';
@@ -54,8 +56,14 @@ import 'widgets/intake_question_field.dart';
 import 'widgets/intake_summary_row.dart';
 import '../../screens/customer/customer_price_research_detail_screen.dart';
 import '../../services/price_research_service.dart';
+import '../../services/analytics_service.dart';
+import 'services/job_draft_media_store.dart';
+import 'services/job_draft_storage_service.dart';
 import 'services/job_media_upload_service.dart';
 import 'widgets/intake_scheduling_step.dart';
+import '../../screens/corporate/corporate_onboarding_screen.dart';
+import '../../widgets/auth/account_type_choice_sheet.dart';
+import '../../widgets/auth/phone_verification_sheet.dart';
 
 class JobIntakeWizardScreen extends ConsumerStatefulWidget {
   const JobIntakeWizardScreen({
@@ -100,6 +108,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   bool _hasSavedAddressesToReturnTo = false;
   String? _selectedSavedAddressId;
   final _transitionGuard = JobIntakeWizardTransitionGuard();
+  Timer? _draftAutosaveTimer;
+  bool _draftRestoreAttempted = false;
+  bool _summaryViewLogged = false;
   CategoryAvailabilityService get _availabilityService =>
       ref.read(categoryAvailabilityServiceProvider);
 
@@ -157,7 +168,29 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(_verifyEntryAvailability());
+      unawaited(_prefillGuestLocation().then((_) => _tryRestoreDraft()));
     });
+  }
+
+  /// Funnel simplification (2026-10-03): a guest already picked their city and
+  /// district on the home screen (HomeScreen stores them in SharedPreferences).
+  /// Prefill them here so the address step does not ask again.
+  Future<void> _prefillGuestLocation() async {
+    if (_state.city != null && _state.city!.trim().isNotEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final city = prefs.getString('guest_customer_city')?.trim();
+      final district = prefs.getString('guest_customer_district')?.trim();
+      if (!mounted || city == null || city.isEmpty) return;
+      setState(() {
+        _state.city = city;
+        if (district != null && district.isNotEmpty) {
+          _state.district = district;
+        }
+      });
+    } catch (e) {
+      debugPrint('[JobIntakeWizard] guest location prefill skipped: $e');
+    }
   }
 
   /// Runs exactly once per outstanding attempt: [initState] schedules the
@@ -236,9 +269,96 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
 
   @override
   void dispose() {
+    _draftAutosaveTimer?.cancel();
     _descriptionController.dispose();
     _floorController.dispose();
     super.dispose();
+  }
+
+  /// Debounced autosave of text/selection fields — scheduled from `build()`
+  /// via a post-frame callback so every state mutation (already followed by
+  /// `setState`) gets picked up without touching each individual mutation
+  /// call site across this 1000+ line wizard. Media bytes are saved
+  /// separately, only when they actually change (see the media step's
+  /// `onChanged`) — re-writing IndexedDB blobs on every keystroke would be
+  /// wasteful.
+  void _scheduleDraftAutosave() {
+    _draftAutosaveTimer?.cancel();
+    _draftAutosaveTimer = Timer(const Duration(milliseconds: 900), () {
+      if (!mounted) return;
+      unawaited(JobDraftStorageService.save(_state.toDraftJson()));
+    });
+  }
+
+  Future<void> _persistMediaDraft(List<PendingJobMedia> items) async {
+    for (final media in items) {
+      try {
+        final bytes = await media.readBytes();
+        await JobDraftMediaStore.save(media.id, bytes);
+      } catch (e) {
+        debugPrint(
+          '[JobIntakeWizard] draft media save failed for ${media.id}: $e',
+        );
+      }
+    }
+  }
+
+  /// Restores a previously-saved draft for this exact category (see
+  /// `JobDraftStorageService.read`) — skipped when the screen was opened
+  /// with an explicit Cleanza Rehber prefill (`initialServiceType`/
+  /// `initialAnswers`), since that's a deliberate fresh session that should
+  /// win over a stale draft.
+  Future<void> _tryRestoreDraft() async {
+    if (_draftRestoreAttempted) return;
+    _draftRestoreAttempted = true;
+    if ((widget.initialServiceType?.trim().isNotEmpty ?? false)) return;
+
+    final draft = await JobDraftStorageService.read(
+      categoryName: widget.categoryName,
+    );
+    if (draft == null || !mounted) return;
+
+    _state.applyDraftJson(draft);
+
+    final mediaRefs = JobIntakeState.draftMediaRefs(draft);
+    if (mediaRefs.isNotEmpty) {
+      final ids = mediaRefs.map((m) => m['id'] as String).toList();
+      final stored = await JobDraftMediaStore.readAll(ids);
+      final byId = {for (final s in stored) s.id: s.bytes};
+      final restoredMedia = <PendingJobMedia>[];
+      for (final ref in mediaRefs) {
+        final bytes = byId[ref['id']];
+        if (bytes == null) continue; // expired/missing — skip, don't crash
+        restoredMedia.add(
+          PendingJobMedia(
+            id: ref['id'] as String,
+            name: ref['name'] as String? ?? 'medya',
+            isVideo: ref['isVideo'] as bool? ?? false,
+            bytes: bytes,
+            contentType: ref['contentType'] as String?,
+            knownByteSize:
+                (ref['knownByteSize'] as num?)?.toInt() ?? bytes.length,
+            capturedAt: ref['capturedAt'] != null
+                ? DateTime.tryParse(ref['capturedAt'] as String)
+                : null,
+          ),
+        );
+      }
+      _state.pendingMedia = restoredMedia;
+    }
+
+    if (!mounted) return;
+    setState(() {});
+    if (kDebugMode) {
+      debugPrint('[JobIntakeWizard] draft restored for ${widget.categoryName}');
+    }
+  }
+
+  /// Called once the job is actually published — the whole point of the
+  /// draft was to survive until this moment, so it must not linger after.
+  Future<void> _clearDraft() async {
+    await JobDraftStorageService.clear();
+    await JobDraftMediaStore.clear();
   }
 
   void _logDebug() {
@@ -254,6 +374,18 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _scheduleDraftAutosave(),
+    );
+    if (!_checkingEntry &&
+        !_entryBlocked &&
+        _state.isSummaryStep &&
+        !_summaryViewLogged) {
+      _summaryViewLogged = true;
+      AnalyticsService.instance.logJobSummaryViewed(
+        category: _state.categoryConfig.label,
+      );
+    }
     if (_checkingEntry) {
       return Scaffold(
         backgroundColor: AppTheme.backgroundOlive,
@@ -280,7 +412,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
               Text(
                 _entryBlockMessage ??
                     CategoryAvailabilityInfo.normalUnavailableMessage,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textCream,
                   fontSize: 16,
                   height: 1.45,
@@ -334,7 +466,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
               ),
             ),
             if (_transitionGuard.isLocked)
-              const LinearProgressIndicator(
+              LinearProgressIndicator(
                 minHeight: 2,
                 color: AppTheme.accentMustard,
                 backgroundColor: AppTheme.surfaceOlive,
@@ -438,7 +570,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
           const SizedBox(height: 4),
           Text(
             step.title,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.bold,
               fontSize: 18,
@@ -529,7 +661,10 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         return IntakeMediaStep(
           media: _state.pendingMedia,
           uploadProgress: _uploadProgress,
-          onChanged: (items) => setState(() => _state.pendingMedia = items),
+          onChanged: (items) {
+            setState(() => _state.pendingMedia = items);
+            unawaited(_persistMediaDraft(items));
+          },
           onValidationChanged: (isValid) {
             if (_mediaValid != isValid) {
               setState(() => _mediaValid = isValid);
@@ -544,8 +679,8 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
             TextField(
               controller: _floorController,
               keyboardType: TextInputType.text,
-              style: const TextStyle(color: AppTheme.textCream),
-              decoration: const InputDecoration(
+              style: TextStyle(color: AppTheme.textCream),
+              decoration: InputDecoration(
                 labelText: 'Kaçıncı kat?',
                 filled: true,
                 fillColor: AppTheme.surfaceOlive,
@@ -592,7 +727,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         return TextField(
           controller: _descriptionController,
           maxLines: 5,
-          style: const TextStyle(color: AppTheme.textCream),
+          style: TextStyle(color: AppTheme.textCream),
           decoration: InputDecoration(
             hintText:
                 step.helperText ??
@@ -641,12 +776,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
                     : AppTheme.secondaryGrey.withValues(alpha: 0.3),
               ),
             ),
-            title: Text(
-              label,
-              style: const TextStyle(color: AppTheme.textCream),
-            ),
+            title: Text(label, style: TextStyle(color: AppTheme.textCream)),
             trailing: selected
-                ? const Icon(Icons.check_circle, color: AppTheme.accentMustard)
+                ? Icon(Icons.check_circle, color: AppTheme.accentMustard)
                 : null,
             onTap: () => setState(() {
               _state.setCategory(JobIntakeConfig.resolveCategory(label));
@@ -715,8 +847,17 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   }
 
   void _syncControllers() {
-    _state.floor = _floorController.text.trim();
-    _state.description = _descriptionController.text.trim();
+    // Only copy non-empty controller text into the state. After a draft
+    // restore the state holds the saved values but the text controllers are
+    // empty — blindly copying them used to wipe the restored floor/description
+    // (production finding 2026-10-03: "Bu bilgi ustanın doğru teklif..."
+    // error after returning to a restored draft).
+    final floorText = _floorController.text.trim();
+    if (floorText.isNotEmpty) _state.floor = floorText;
+    final descriptionText = _descriptionController.text.trim();
+    if (descriptionText.isNotEmpty) _state.description = descriptionText;
+    // Açıklama adımı kalktı; müşteri yazmadıysa cevaplardan türetilir.
+    _state.ensureDescription();
   }
 
   void _goBack() {
@@ -757,6 +898,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     }
     if (_state.isSummaryStep) return;
 
+    // Auth is asked only once, at final submit (_submitJob) — misafir artık
+    // İl/İlçe + adres dahil tüm adımları doldurabilir; üye ol/giriş ekranı
+    // "Talebi Gönder"e kadar hiç gösterilmez (kullanıcı talebi, 2026-09-30).
     final fromStep = _state.stepIndex;
     if (!_transitionGuard.tryBegin(fromStep: fromStep, direction: 'next')) {
       return;
@@ -860,7 +1004,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
           ),
           content: Text(
             message,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w600,
             ),
@@ -963,6 +1107,10 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         return;
       }
 
+      unawaited(_clearDraft());
+      AnalyticsService.instance.logJobPublished(
+        category: _state.categoryConfig.label,
+      );
       if (!mounted) return;
       showThemedSnackBar(
         context,
@@ -1035,7 +1183,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   String _priceResearchSubmitError(FirebaseFunctionsException error) {
     switch (error.code) {
       case 'unauthenticated':
-        return 'Fiyat araştırması için oturum açmanız gerekiyor.';
+        return SafeUserError.unauthenticatedMessage();
       case 'invalid-argument':
         return 'Bilgiler eksik veya geçersiz. Lütfen kontrol edip tekrar deneyin.';
       case 'permission-denied':
@@ -1114,12 +1262,44 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     _syncControllers();
     _logSubmitContext();
 
-    final authUser = FirebaseAuth.instance.currentUser;
-    final user = ref.read(currentUserModelProvider).value;
+    var authUser = FirebaseAuth.instance.currentUser;
+    var justAuthenticated = false;
     if (authUser == null) {
-      _showSubmitError('İş talebi oluşturulamadı: Oturum açmanız gerekiyor.');
-      _activeSubmitOperationId = null;
-      return;
+      // Never dead-end here — the customer may have filled all 11 steps
+      // (real production incident, 2026-09-28: session was lost mid-flow
+      // and this used to just show "oturum açmanız gerekiyor" and discard
+      // their work). Recover inline with the same phone-OTP sheet the
+      // guest quick-start uses, then retry this exact submission — nothing
+      // they entered is lost.
+      AnalyticsService.instance.logAuthGateViewed(context: 'job_submit');
+      final verified = await PhoneVerificationSheet.show(
+        context,
+        title: 'Talebi gönderebilmek için telefonunuzu doğrulayın',
+        subtitle:
+            'Girdiğiniz bilgiler korunuyor, doğrulamadan hemen sonra devam edersiniz.',
+        showGoogleOption: true,
+      );
+      authUser = FirebaseAuth.instance.currentUser;
+      if (!verified || authUser == null) {
+        _activeSubmitOperationId = null;
+        return;
+      }
+      justAuthenticated = true;
+      final authMethod =
+          authUser.providerData.any((p) => p.providerId == 'google.com')
+          ? 'google'
+          : 'phone';
+      AnalyticsService.instance.logAuthMethodSelected(method: authMethod);
+    }
+    // Right after a fresh sign-in, currentUserModelProvider's Firestore
+    // stream may not have delivered its first snapshot yet — the server
+    // already wrote the profile (verifyPhoneOtp provisions it), so a brief
+    // wait avoids a false "profil yüklenemedi" dead-end immediately after
+    // the customer just verified.
+    var user = ref.read(currentUserModelProvider).value;
+    for (var attempt = 0; user == null && attempt < 10 && mounted; attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      user = ref.read(currentUserModelProvider).value;
     }
     if (user == null) {
       _showSubmitError(
@@ -1127,6 +1307,70 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       );
       _activeSubmitOperationId = null;
       return;
+    }
+
+    // Yeni/eksik profilli müşteriye bir kez sor, mevcut tamamlanmış hesaba
+    // asla tekrar sorma (bkz. AccountTypeChoiceSheet doc yorumu, 2026-09-28).
+    final needsAccountType =
+        (user.customerType == null || user.customerType!.trim().isEmpty) &&
+        (justAuthenticated || user.profileCompleted != true);
+    if (justAuthenticated) {
+      final signupMethod =
+          authUser.providerData.any((p) => p.providerId == 'google.com')
+          ? 'google'
+          : 'phone';
+      if (needsAccountType) {
+        AnalyticsService.instance.logCustomerSignupCompleted(
+          method: signupMethod,
+        );
+        // The customer ad campaign optimises for Meta's CompleteRegistration.
+        // The guest quick-start never went through the email/Google signup
+        // that fires it, so ad conversions were invisible to Meta. This also
+        // fires Firebase `sign_up`; both are consent-gated in AnalyticsService.
+        unawaited(
+          AnalyticsService.instance.logSignUp(signupMethod, role: 'customer'),
+        );
+      } else {
+        AnalyticsService.instance.logCustomerLoginCompleted(
+          method: signupMethod,
+        );
+      }
+    }
+    if (needsAccountType) {
+      // Funnel simplification (2026-10-03): a customer who just verified
+      // their phone in this flow is not asked "Bireysel / Kurumsal" — an
+      // extra screen right before the job is created costs conversions from
+      // ad traffic. They default to 'individual'; corporate onboarding stays
+      // available from the account menu. Customers who were already signed
+      // in with an incomplete profile still get the choice sheet.
+      final choice = justAuthenticated
+          ? 'individual'
+          : await AccountTypeChoiceSheet.show(context);
+      if (!mounted) return;
+      if (choice == null) {
+        _activeSubmitOperationId = null;
+        return;
+      }
+      try {
+        await ref
+            .read(firestoreServiceProvider)
+            .setCustomerType(uid: user.uid, customerType: choice);
+      } catch (e) {
+        debugPrint('[JobIntakeWizard] setCustomerType failed: $e');
+      }
+      if (choice == 'corporate') {
+        if (!mounted) return;
+        AnalyticsService.instance.logCorporateSignupStarted();
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const CorporateOnboardingScreen()),
+        );
+        if (!mounted) return;
+        AnalyticsService.instance.logCorporateSignupCompleted();
+        ref.invalidate(currentUserModelProvider);
+        user = ref.read(currentUserModelProvider).value ?? user;
+      } else {
+        user = user.copyWith(customerType: choice);
+      }
     }
 
     final validationError = _state.validateForSubmit();
@@ -1329,6 +1573,10 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       final successMessage = result.requiresDiscovery
           ? DiscoveryFlowConstants.customerCreateMessage
           : 'İş talebiniz oluşturuldu. ${routing.fulfillmentModel.customerMessage}';
+      unawaited(_clearDraft());
+      AnalyticsService.instance.logJobPublished(
+        category: _state.categoryConfig.label,
+      );
       if (!mounted) return;
       showThemedSnackBar(context, successMessage, type: FeedbackType.success);
       if (!mounted) return;

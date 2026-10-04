@@ -18,9 +18,28 @@ describe('Usta Rehber chat (provider-facing real-LLM callable)', () => {
     assert.match(src, /action: 'provider_rehber_chat'/);
   });
 
-  it('moderates the incoming message before sending it to the model', () => {
+  it('moderates the incoming message and always records a moderation event', () => {
     assert.match(src, /moderatePlatformText\(message\)/);
-    assert.match(src, /block_message/);
+    assert.match(src, /writeModerationEvent\(\{/);
+  });
+
+  it('escalates a genuine threat to a real CRM case instead of silently continuing', () => {
+    assert.match(src, /moderation\.requiresUrgentCase/);
+    assert.match(src, /writeUrgentWorkflow\(\{/);
+  });
+
+  it('does not hard-block on the peer-to-peer bypass pattern (no human counterparty in an AI chat)', () => {
+    assert.doesNotMatch(src, /moderation\.action === 'block_message'/);
+  });
+
+  it('sends the redacted text (not raw PII) to Claude when phone/email/IBAN is detected', () => {
+    assert.match(src, /moderation\.action === 'redact_sensitive_part' \|\| moderation\.action === 'hold_for_review'/);
+    assert.match(src, /moderation\.redactedText/);
+    assert.match(src, /text: safeMessage/);
+  });
+
+  it('tells providers a failed customer payment is usually their own unfinished finance profile', () => {
+    assert.match(src, /Vergi ve Ödeme Bilgileri/);
   });
 
   it('a provider can never read or write another user\'s conversation', () => {
@@ -42,6 +61,17 @@ describe('Usta Rehber chat (provider-facing real-LLM callable)', () => {
     assert.match(src, /100\.000 TL'ye kadar %15/);
     assert.match(src, /8/);
     assert.match(src, /sabittir/);
+  });
+
+  it('routes provider applicants only to the official Android app and never promises acceptance', () => {
+    assert.match(
+      src,
+      /https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.birtakimyazilim\.cleanza&hl=tr/,
+    );
+    assert.match(src, /"Usta" hesabı oluşturmasını/);
+    assert.match(src, /Başvurunun otomatik kabul edilmediğini/);
+    assert.match(src, /Kabul veya iş garantisi verme/);
+    assert.match(src, /APK dosyası/);
   });
 
   it('the Anthropic API key is only referenced as a declared secret, never inlined', () => {
