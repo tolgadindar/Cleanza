@@ -35,6 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.systemHealthMonitor = exports.STUCK_PAYMENT_MINUTES = void 0;
 exports.evaluateSystemHealth = evaluateSystemHealth;
+exports.emailReasonText = emailReasonText;
 exports.runSystemHealthCheck = runSystemHealthCheck;
 /**
  * Silent-failure watchdog (2026-10-04). Two things went wrong without anybody
@@ -84,7 +85,9 @@ function evaluateSystemHealth(input) {
         problems.push({
             key: 'email_channel_down',
             title: 'E-posta kanalı kapalı',
-            body: 'E-posta gönderimi yapılandırılmamış, hiçbir e-posta gitmiyor. SMTP ayarlarını kontrol edin.',
+            body: 'E-posta gönderimi yapılandırılmamış, hiçbir e-posta gitmiyor. ' +
+                (input.emailMissingReason ? `Neden: ${emailReasonText(input.emailMissingReason)} ` : '') +
+                'Firebase gizli anahtarlarını (SMTP ayarları) kontrol edin.',
         });
     }
     if (!input.smsConfigured) {
@@ -95,6 +98,25 @@ function evaluateSystemHealth(input) {
         });
     }
     return problems;
+}
+/** Plain-language cause for the codes checkEmailConfigPresence() returns. */
+function emailReasonText(reason) {
+    switch (reason) {
+        case 'EMAIL_PROVIDER_missing':
+            return 'EMAIL_PROVIDER tanımlı değil (değeri "smtp" olmalı).';
+        case 'EMAIL_PROVIDER_not_smtp':
+            return 'EMAIL_PROVIDER değeri "smtp" değil (olması gereken: smtp).';
+        case 'SMTP_HOST_missing':
+            return 'SMTP_HOST eksik.';
+        case 'SMTP_USER_missing':
+            return 'SMTP_USER eksik.';
+        case 'SMTP_PASS_missing':
+            return 'SMTP_PASS eksik.';
+        case 'EMAIL_FROM_missing':
+            return 'EMAIL_FROM eksik.';
+        default:
+            return `${reason}.`;
+    }
 }
 const millis = (value) => {
     const ts = value;
@@ -118,10 +140,12 @@ async function loadRecentPayments() {
     });
 }
 async function runSystemHealthCheck(nowMs = Date.now()) {
+    const email = (0, email_provider_1.checkEmailConfigPresence)();
     const problems = evaluateSystemHealth({
         nowMs,
         payments: await loadRecentPayments(),
-        emailConfigured: (0, email_provider_1.isEmailConfigured)(),
+        emailConfigured: email.configured,
+        emailMissingReason: email.missingReason,
         smsConfigured: (0, sms_provider_1.isSmsConfigured)(),
     });
     const day = new Date(nowMs).toISOString().slice(0, 10);

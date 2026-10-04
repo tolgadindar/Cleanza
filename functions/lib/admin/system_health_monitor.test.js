@@ -32,6 +32,18 @@ const keys = (payments, email = true, sms = true) => (0, system_health_monitor_1
     (0, node_test_1.it)('ignores sandbox payments', () => {
         strict_1.default.deepEqual(keys([pay({ isTestData: true, state: 'awaiting_customer_payment', updatedAtMs: minutesAgo(500) })]), []);
     });
+    (0, node_test_1.it)('explains why e-mail is down without exposing any value', () => {
+        const [problem] = (0, system_health_monitor_1.evaluateSystemHealth)({
+            nowMs: now,
+            payments: [],
+            emailConfigured: false,
+            emailMissingReason: 'EMAIL_PROVIDER_not_smtp',
+            smsConfigured: true,
+        });
+        strict_1.default.match(problem.body, /EMAIL_PROVIDER/);
+        strict_1.default.match(problem.body, /smtp/);
+        strict_1.default.match((0, system_health_monitor_1.emailReasonText)('SMTP_PASS_missing'), /SMTP_PASS/);
+    });
     (0, node_test_1.it)('flags dead notification channels', () => {
         strict_1.default.deepEqual(keys([], false, true), ['email_channel_down']);
         strict_1.default.deepEqual(keys([], true, false), ['sms_channel_down']);

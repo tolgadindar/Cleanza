@@ -9,7 +9,7 @@
  */
 import * as admin from 'firebase-admin';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { isEmailConfigured } from '../notifications/email_provider';
+import { checkEmailConfigPresence } from '../notifications/email_provider';
 import { NOTIFICATION_CHANNEL_SECRETS } from '../notifications/notification_secrets';
 import { notifyStaffAlert } from '../notifications/notification_triggers_helpers';
 import { isSmsConfigured } from '../notifications/sms_provider';
@@ -37,6 +37,8 @@ export function evaluateSystemHealth(input: {
   nowMs: number;
   payments: HealthPayment[];
   emailConfigured: boolean;
+  /** Why e-mail is not configured (e.g. EMAIL_PROVIDER_not_smtp); a code, never a secret value. */
+  emailMissingReason?: string;
   smsConfigured: boolean;
 }): HealthProblem[] {
   const problems: HealthProblem[] = [];
@@ -73,7 +75,10 @@ export function evaluateSystemHealth(input: {
     problems.push({
       key: 'email_channel_down',
       title: 'E-posta kanalı kapalı',
-      body: 'E-posta gönderimi yapılandırılmamış, hiçbir e-posta gitmiyor. SMTP ayarlarını kontrol edin.',
+      body:
+        'E-posta gönderimi yapılandırılmamış, hiçbir e-posta gitmiyor. ' +
+        (input.emailMissingReason ? `Neden: ${emailReasonText(input.emailMissingReason)} ` : '') +
+        'Firebase gizli anahtarlarını (SMTP ayarları) kontrol edin.',
     });
   }
   if (!input.smsConfigured) {
@@ -84,6 +89,26 @@ export function evaluateSystemHealth(input: {
     });
   }
   return problems;
+}
+
+/** Plain-language cause for the codes checkEmailConfigPresence() returns. */
+export function emailReasonText(reason: string): string {
+  switch (reason) {
+    case 'EMAIL_PROVIDER_missing':
+      return 'EMAIL_PROVIDER tanımlı değil (değeri "smtp" olmalı).';
+    case 'EMAIL_PROVIDER_not_smtp':
+      return 'EMAIL_PROVIDER değeri "smtp" değil (olması gereken: smtp).';
+    case 'SMTP_HOST_missing':
+      return 'SMTP_HOST eksik.';
+    case 'SMTP_USER_missing':
+      return 'SMTP_USER eksik.';
+    case 'SMTP_PASS_missing':
+      return 'SMTP_PASS eksik.';
+    case 'EMAIL_FROM_missing':
+      return 'EMAIL_FROM eksik.';
+    default:
+      return `${reason}.`;
+  }
 }
 
 const millis = (value: unknown): number | null => {
@@ -110,10 +135,12 @@ async function loadRecentPayments(): Promise<HealthPayment[]> {
 }
 
 export async function runSystemHealthCheck(nowMs = Date.now()): Promise<HealthProblem[]> {
+  const email = checkEmailConfigPresence();
   const problems = evaluateSystemHealth({
     nowMs,
     payments: await loadRecentPayments(),
-    emailConfigured: isEmailConfigured(),
+    emailConfigured: email.configured,
+    emailMissingReason: email.missingReason,
     smsConfigured: isSmsConfigured(),
   });
   const day = new Date(nowMs).toISOString().slice(0, 10);
