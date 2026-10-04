@@ -16,8 +16,9 @@ export const EMAIL_SUPPORT = legalCompany.legalEmail;
 export const SUPPORT_PHONE_DISPLAY = legalCompany.supportPhoneDisplay;
 export const SUPPORT_PHONE_NORMALIZED = legalCompany.supportPhoneNormalized;
 
-/** Kamuya açık sosyal medya ve web WhatsApp hattı. 0850 destek hattı yalnızca
- * uygulama içindeki yetkili destek akışlarında gösterilir. */
+/** Kamuya açık sosyal medya ve web WhatsApp hattı. 0850 destek hattı (SUPPORT_PHONE_*)
+ * 4 Ekim 2026'dan itibaren yapay zekâ asistanı (ElevenLabs/Netgsm) tarafından karşılanır
+ * ve footer ile iletişim sayfasında gösterilir. */
 export const PUBLIC_WHATSAPP_DISPLAY = "0544 199 50 35";
 export const PUBLIC_WHATSAPP_NORMALIZED = "905441995035";
 export const PUBLIC_WHATSAPP_URL =

@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/routing/app_routes_browser.dart' as browser;
+import '../../services/crm_workspace_service.dart';
 import '../../services/staff_management_service.dart';
 import '../../core/crm/crm_permission_guard.dart';
 import '../../core/theme/app_theme.dart';
@@ -87,6 +90,9 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
   CrmSection _section = CrmSection.dashboard;
   CrmJobsTabPreset _jobsTab = CrmJobsTabPreset.all;
   static bool _ownerBootstrapScheduled = false;
+  static const _badgeRefreshInterval = Duration(seconds: 60);
+  Map<String, dynamic> _badgeData = const {};
+  Timer? _badgeTimer;
 
   @override
   void initState() {
@@ -97,6 +103,49 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       exposeCrmSectionNavigator(_navigateFromDebugHook);
     }
     _scheduleProtectedOwnerBootstrapOnce();
+    _loadBadges();
+    _badgeTimer = Timer.periodic(_badgeRefreshInterval, (_) => _loadBadges());
+  }
+
+  @override
+  void dispose() {
+    _badgeTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Menu badges reuse the dashboard counters; a failed refresh keeps the last
+  /// numbers instead of blanking the menu.
+  Future<void> _loadBadges() async {
+    try {
+      final data = await CrmWorkspaceService().getAgentDashboard(
+        environment: widget.staff.environment,
+        testRunId: widget.staff.testRunId,
+      );
+      if (!mounted) return;
+      setState(() => _badgeData = data);
+    } catch (e) {
+      debugPrint('[CrmShell] menu badge refresh failed: $e');
+    }
+  }
+
+  Widget _badge(CrmSection section) {
+    final count = CrmSectionX.badgeCount(section, _badgeData);
+    if (count == 0) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: CleanzaColors.accentOrange,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        count > 99 ? '99+' : '$count',
+        style: const TextStyle(
+          color: Colors.black,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
   }
 
   void _scheduleProtectedOwnerBootstrapOnce() {
@@ -220,6 +269,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       _section = section;
       if (jobsTab != null) _jobsTab = jobsTab;
     });
+    _loadBadges();
   }
 
   @override
@@ -361,7 +411,13 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       destinations: [
         for (final section in sections)
           NavigationRailDestination(
-            icon: Icon(section.icon),
+            icon: Badge(
+              isLabelVisible: CrmSectionX.badgeCount(section, _badgeData) > 0,
+              backgroundColor: CleanzaColors.accentOrange,
+              textColor: Colors.black,
+              label: Text('${CrmSectionX.badgeCount(section, _badgeData)}'),
+              child: Icon(section.icon),
+            ),
             label: Text(section.title),
           ),
       ],
@@ -395,6 +451,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
                 section.title,
                 style: TextStyle(color: AppTheme.textCream),
               ),
+              trailing: _badge(section),
               onTap: () {
                 Navigator.pop(context);
                 _go(section);

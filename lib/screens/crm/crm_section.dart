@@ -131,6 +131,23 @@ extension CrmSectionX on CrmSection {
     return ta.length - tb.length;
   }
 
+  /// Pending-work count shown as an orange badge next to the menu entry, read
+  /// from the `getAgentCrmDashboard` payload. Returns 0 (no badge) for sections
+  /// without a pending-work counter or when the payload lacks the field.
+  static int badgeCount(CrmSection section, Map<String, dynamic> dashboard) {
+    final key = switch (section) {
+      CrmSection.myQueue => 'assignedCases',
+      CrmSection.emergencyDispatch => 'emergencyCases',
+      CrmSection.supportCases => 'openCases',
+      CrmSection.tasks => 'overdueTasks',
+      CrmSection.followUps => 'overdueTasks',
+      _ => null,
+    };
+    if (key == null) return 0;
+    final value = dashboard[key];
+    return value is num && value > 0 ? value.toInt() : 0;
+  }
+
   /// Primary agent navigation (Phase 13 workspace).
   static const primaryNav = [
     CrmSection.dashboard,

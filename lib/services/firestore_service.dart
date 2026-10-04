@@ -3200,10 +3200,12 @@ class FirestoreService {
         .where('active', isEqualTo: true)
         .snapshots()
         .map((snapshot) {
-          final categories = snapshot.docs.map((doc) {
-            final data = doc.data();
-            return <String, dynamic>{'id': doc.id, ...data};
-          }).toList();
+          final categories = mergeRequiredCategories(
+            snapshot.docs.map((doc) {
+              final data = doc.data();
+              return <String, dynamic>{'id': doc.id, ...data};
+            }).toList(),
+          );
 
           categories.sort(
             (a, b) => (a['name'] as String? ?? '').compareTo(
@@ -3223,7 +3225,39 @@ class FirestoreService {
         });
   }
 
-  List<Map<String, dynamic>> _getDefaultCategories() {
+  /// Firestore `serviceTypes` bu üç çekirdek kategoriyi içermiyorsa (canlıda
+  /// 12/15 sorunu) varsayılan listeden ekler; id ya da ad eşleşirse dokunmaz.
+  static const Set<String> requiredCategoryIds = {
+    'cilingir',
+    'su_aritma',
+    'demir_dograma',
+  };
+
+  static List<Map<String, dynamic>> mergeRequiredCategories(
+    List<Map<String, dynamic>> categories,
+  ) {
+    final ids = categories.map((c) => '${c['id']}'.toLowerCase()).toSet();
+    final names = categories
+        .map((c) => '${c['name'] ?? ''}'.trim().toLowerCase())
+        .toSet();
+    final merged = [...categories];
+    for (final d in defaultCategories()) {
+      final id = '${d['id']}'.toLowerCase();
+      final name = '${d['name']}'.trim().toLowerCase();
+      if (requiredCategoryIds.contains(id) &&
+          !ids.contains(id) &&
+          !names.contains(name)) {
+        merged.add(Map<String, dynamic>.from(d));
+      }
+    }
+    return merged;
+  }
+
+  List<Map<String, dynamic>> _getDefaultCategories() => defaultCategories();
+
+  /// Tek kaynak: giriş yapmamış ziyaretçi ve Firestore hatasında kullanılan
+  /// 15 kategori (`getDefaultCategories()` de buna bağlıdır).
+  static List<Map<String, dynamic>> defaultCategories() {
     return [
       {
         'id': 'temizlik',
@@ -3287,7 +3321,7 @@ class FirestoreService {
       },
       {
         'id': 'pest_control',
-        'name': 'İlaçlama',
+        'name': 'İlaçlama / Haşere',
         'active': true,
         'icon': 'bug_report_outlined',
       },

@@ -1,3 +1,4 @@
+import 'package:cleanza/screens/crm/crm_section.dart';
 import 'package:cleanza/screens/crm/crm_shell_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -34,6 +35,27 @@ void main() {
         ),
         isFalse,
       );
+    });
+  });
+
+  group('CRM menu badges', () {
+    const data = {
+      'assignedCases': 2,
+      'emergencyCases': 1,
+      'openCases': 7,
+      'overdueTasks': 0,
+    };
+
+    test('maps pending-work counters to the matching menu entries', () {
+      expect(CrmSectionX.badgeCount(CrmSection.emergencyDispatch, data), 1);
+      expect(CrmSectionX.badgeCount(CrmSection.supportCases, data), 7);
+      expect(CrmSectionX.badgeCount(CrmSection.myQueue, data), 2);
+    });
+
+    test('zero, missing and unmapped entries show no badge', () {
+      expect(CrmSectionX.badgeCount(CrmSection.tasks, data), 0);
+      expect(CrmSectionX.badgeCount(CrmSection.supportCases, const {}), 0);
+      expect(CrmSectionX.badgeCount(CrmSection.customers, data), 0);
     });
   });
 }

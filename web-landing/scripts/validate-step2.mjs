@@ -101,9 +101,13 @@ for (const re of vendorPatterns) {
 }
 
 // Fake phones
+// Gerçek, doğrulanmış hatlar (0850 sesli asistan + WhatsApp) sahte telefon sayılmaz.
+const REAL_PHONES = [/0850[\s-]?303[\s-]?12[\s-]?35/g, /0544[\s-]?199[\s-]?50[\s-]?35/g];
+let textForPhones = text;
+for (const real of REAL_PHONES) textForPhones = textForPhones.replace(real, '');
 const phonePatterns = [/0850[\s-]?\d/gi, /\+90\s*5\d{2}/g, /0\s*5\d{2}[\s-]?\d{3}/g];
 for (const re of phonePatterns) {
-  const hits = text.match(re);
+  const hits = textForPhones.match(re);
   if (hits) results.placeholderPhones.push(...[...new Set(hits)]);
 }
 

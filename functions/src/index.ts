@@ -392,6 +392,7 @@ import {
   submitCustomerSupportCase,
   listCustomerSupportCases,
 } from './support/customer_support_case';
+import { elevenlabsPostCallWebhook } from './support/voice_call_webhook';
 import {
   recordVerifiedPriceObservation,
   calculatePriceEstimate,
@@ -581,6 +582,7 @@ export {
   createIyzicoCheckoutSession,
   createChangeOrderCheckoutSession,
   iyzicoPaymentCallback,
+  elevenlabsPostCallWebhook,
   retrieveIyzicoPaymentStatus,
   ensureIyzicoSubMerchant,
   approveIyzicoProviderRelease,

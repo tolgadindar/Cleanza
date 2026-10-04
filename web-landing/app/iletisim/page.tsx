@@ -9,6 +9,8 @@ import {
   EMAIL_SUPPORT,
   PUBLIC_WHATSAPP_DISPLAY,
   PUBLIC_WHATSAPP_URL,
+  SUPPORT_PHONE_DISPLAY,
+  SUPPORT_PHONE_NORMALIZED,
 } from "@/lib/site";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -22,7 +24,7 @@ export default function IletisimPage() {
     <PageShell breadcrumbs={[{ label: "Ana Sayfa", href: "/" }, { label: "İletişim" }]}>
       <PageTitle
         title="İletişim"
-        lead="Sorularınız için e-posta kanallarımızı kullanabilirsiniz."
+        lead="Sorularınız için telefon, WhatsApp veya e-posta kanallarımızı kullanabilirsiniz."
       />
       <div className="grid gap-6 lg:grid-cols-2">
         <Section title="E-posta" id="email">
@@ -52,10 +54,15 @@ export default function IletisimPage() {
           <a href={PUBLIC_WHATSAPP_URL} className="font-semibold text-[var(--accent)] hover:underline" rel="noopener noreferrer">
             WhatsApp: {PUBLIC_WHATSAPP_DISPLAY}
           </a>
-          <p className="mt-3 text-sm text-white/70">
-            Müşteri temsilcisi telefon hattı kamuya açık değildir; gerekli destek numarası yalnızca
-            uygulama içindeki yetkili destek akışında gösterilir.
+        </Section>
+        <Section title="Telefon" id="telefon">
+          <p>
+            Hizmet talebi ve usta başvurusu için bizi arayabilirsiniz. Aramalar yapay zekâ asistanı
+            tarafından karşılanır; görüşme kalite için kaydedilebilir. Ekibimiz size geri döner.
           </p>
+          <a href={`tel:${SUPPORT_PHONE_NORMALIZED}`} className="font-semibold text-[var(--accent)] hover:underline">
+            Telefon: {SUPPORT_PHONE_DISPLAY}
+          </a>
         </Section>
       </div>
       <Section title="İletişim formu" id="form">

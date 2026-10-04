@@ -271,83 +271,10 @@ final categoriesProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
   return firestoreService.getAllCategories();
 });
 
-// Fallback kategoriler (Provider hata durumunda kullanılır)
-List<Map<String, dynamic>> getDefaultCategories() {
-  return [
-    {
-      'id': 'temizlik',
-      'name': 'Temizlik',
-      'active': true,
-      'icon': 'cleaning_services_outlined',
-    },
-    {
-      'id': 'tesisat',
-      'name': 'Su Tesisatı',
-      'active': true,
-      'icon': 'plumbing_outlined',
-    },
-    {
-      'id': 'elektrik',
-      'name': 'Elektrik',
-      'active': true,
-      'icon': 'bolt_outlined',
-    },
-    {
-      'id': 'boya',
-      'name': 'Boya/Badana',
-      'active': true,
-      'icon': 'format_paint_outlined',
-    },
-    {
-      'id': 'montaj',
-      'name': 'Montaj',
-      'active': true,
-      'icon': 'handyman_outlined',
-    },
-    {
-      'id': 'tadilat',
-      'name': 'Tadilat',
-      'active': true,
-      'icon': 'construction_outlined',
-    },
-    {
-      'id': 'beyaz_esya',
-      'name': 'Beyaz Eşya',
-      'active': true,
-      'icon': 'kitchen_outlined',
-    },
-    {
-      'id': 'klima',
-      'name': 'Kombi ve Klima',
-      'active': true,
-      'icon': 'ac_unit_outlined',
-    },
-    {
-      'id': 'peyzaj',
-      'name': 'Peyzaj',
-      'active': true,
-      'icon': 'grass_outlined',
-    },
-    {
-      'id': 'door_window',
-      'name': 'Kapı / Pencere',
-      'active': true,
-      'icon': 'window_outlined',
-    },
-    {
-      'id': 'pest_control',
-      'name': 'İlaçlama / Haşere',
-      'active': true,
-      'icon': 'bug_report_outlined',
-    },
-    {
-      'id': 'periodic_maintenance',
-      'name': 'Periyodik Bakım',
-      'active': true,
-      'icon': 'event_repeat_outlined',
-    },
-  ];
-}
+// Fallback kategoriler (giriş yapmamış ziyaretçi / Provider hata durumu).
+// Tek kaynak: FirestoreService.defaultCategories() (15 kategori).
+List<Map<String, dynamic>> getDefaultCategories() =>
+    FirestoreService.defaultCategories();
 
 // Service types (kategori > iş türü > detay) admin yönetimli
 final serviceTypesProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {

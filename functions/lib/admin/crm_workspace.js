@@ -290,6 +290,8 @@ async function getAgentCrmDashboardHandler(request) {
             const due = d.dueAt?.toDate?.();
             return Boolean(due && due.getTime() < now && text(d.status) !== 'completed');
         }),
+        // Menu badge for "Destek Kayıtları": every case that is not resolved/closed.
+        openCases: countBy((d) => isOpen(text(d.status))),
         waitingForCustomer: countBy((d) => text(d.status) === 'waiting_for_customer'),
         waitingForProvider: countBy((d) => text(d.status) === 'waiting_for_provider'),
         waitingForInternalTeam: countBy((d) => text(d.status) === 'waiting_for_internal_team'),

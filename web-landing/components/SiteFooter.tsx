@@ -7,6 +7,8 @@ import {
   PUBLIC_WHATSAPP_DISPLAY,
   PUBLIC_WHATSAPP_URL,
   REGISTERED_LEGAL_ENTITY,
+  SUPPORT_PHONE_DISPLAY,
+  SUPPORT_PHONE_NORMALIZED,
 } from "@/lib/site";
 
 export default function SiteFooter() {
@@ -66,6 +68,7 @@ export default function SiteFooter() {
               <h3 className="mb-3 text-lg font-semibold">İletişim</h3>
               <div className="flex flex-col gap-1 text-sm text-white/75">
                 <a href={`mailto:${EMAIL_INFO}`}>{EMAIL_INFO}</a>
+                <a href={`tel:${SUPPORT_PHONE_NORMALIZED}`}>Telefon: {SUPPORT_PHONE_DISPLAY}</a>
                 <a href={PUBLIC_WHATSAPP_URL} rel="noopener noreferrer">
                   WhatsApp: {PUBLIC_WHATSAPP_DISPLAY}
                 </a>
