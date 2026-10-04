@@ -228,6 +228,16 @@
         max-width: 340px;
         margin: 0;
       }
+      #cleanza-iab-notice a#cleanza-iab-wa {
+        display: none;
+        border-radius: 14px;
+        padding: 14px 28px;
+        font-size: 15px;
+        font-weight: 700;
+        background: #25D366;
+        color: #0B2E13;
+        text-decoration: none;
+      }
       #cleanza-iab-notice button {
         margin-top: 6px;
         border: none;
@@ -240,13 +250,17 @@
       }
     </style>
     <img src="favicon.png" alt="Cleanza" />
-    <h1>Cleanza'yı tam görmek için tarayıcında aç</h1>
-    <p>
+    <h1 id="cleanza-iab-title">Cleanza'yı tam görmek için tarayıcında aç</h1>
+    <p id="cleanza-iab-text">
       Bu sayfa şu an uygulama içi bir tarayıcıda açık ve bazı bölümler
       düzgün görüntülenemiyor. Sağ üstteki
       <strong>"⋯"</strong> menüsünden <strong>"Tarayıcıda Aç"</strong>
       seçeneğini kullan, ya da aşağıdaki butona dokun.
     </p>
+    <!-- Ad traffic arrives inside the Instagram/Facebook in-app browser, where the
+         Flutter app cannot render. WhatsApp opens fine from there, so the visitor
+         can convert right now instead of having to leave first (2026-10-04). -->
+    <a id="cleanza-iab-wa" href="#" rel="noopener">WhatsApp'tan yaz</a>
     <button id="cleanza-iab-open-btn" type="button">Tarayıcıda Aç</button>
   </div>
   <script>
@@ -267,6 +281,20 @@
         return;
       }
       var notice = document.getElementById('cleanza-iab-notice');
+      var host = (location.hostname || '').toLowerCase();
+      var isProviderHost = host === 'cleanza-app-35ca2.web.app';
+      var waText = isProviderHost
+        ? "Merhaba, Cleanza'da usta olarak çalışmak istiyorum."
+        : 'Merhaba, Cleanza ile bir hizmet talebi oluşturmak istiyorum.';
+      var wa = document.getElementById('cleanza-iab-wa');
+      wa.href = 'https://wa.me/905441995035?text=' + encodeURIComponent(waText);
+      wa.style.display = 'inline-block';
+      document.getElementById('cleanza-iab-title').textContent = isProviderHost
+        ? 'Hallet, kazan.'
+        : 'Cleanzala, hallolsun.';
+      document.getElementById('cleanza-iab-text').textContent = isProviderHost
+        ? "Cleanza'da usta olarak çalışmak için WhatsApp'tan yaz, ekibimiz seni arasın. Tam başvuru formu için sayfayı tarayıcında da açabilirsin (sağ üstteki ⋯ menüsü, Tarayıcıda Aç)."
+        : "Talebini WhatsApp'tan hemen iletebilir ya da tam uygulamayı tarayıcında açabilirsin (sağ üstteki ⋯ menüsü, Tarayıcıda Aç).";
       notice.style.display = 'flex';
       document.getElementById('cleanza-iab-open-btn').addEventListener('click', function () {
         // window.open()/target=_blank is silently swallowed by Instagram's
