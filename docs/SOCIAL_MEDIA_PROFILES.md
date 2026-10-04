@@ -11,7 +11,7 @@ Kullanıcı adları (handle) değişmiyor; yalnızca görünen ad ve metinler.
 | Instagram | **Biyografi yapıldı** (146/150, kategorilerle). **Görünen ad** için Meta, değişikliğin Instagram mobil uygulamasından doğrulanmasını istiyor (Meta One), sen yapacaksın |
 | LinkedIn | Bekliyor (oturum yok) |
 | YouTube | **Yapıldı**: kanal adı "Cleanza Company" + yeni açıklama yayınlandı |
-| TikTok | Bekliyor (oturum yok) |
+| TikTok | **Yapıldı**: ad "Cleanza Company" + yeni biyografi (80/80) yayında |
 
 ## Facebook sayfası
 - **Biyografi (yapıldı):** `Cleanza Company: Cleanzala, hallolsun. Doğrulanmış usta, kayıtlı iş, iş bitince ödeme. İzmir`
@@ -37,7 +37,13 @@ Kullanıcı adları (handle) değişmiyor; yalnızca görünen ad ve metinler.
 
 ## TikTok (@cleanzaturkiye)
 - **Ad:** `Cleanza Company`
-- **Biyografi (69/80):** `Cleanza Company | Cleanzala, hallolsun. Doğrulanmış usta, kayıtlı iş.`
+- **Biyografi (yapıldı, 80/80):**
+  ```
+  Cleanzala, hallolsun.
+  Tesisat•Elektrik•Klima•Boya•Tadilat
+  İzmir | cleanza.com.tr
+  ```
+- İsim 7 günde bir değiştirilebilir (bu hafta kullanıldı).
 
 ## LinkedIn (şirket sayfası)
 - **Ad:** `Cleanza Company`
