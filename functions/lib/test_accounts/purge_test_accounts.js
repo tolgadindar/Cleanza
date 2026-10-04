@@ -127,6 +127,7 @@ exports.purgeTestAccounts = (0, https_1.onCall)({ region: 'us-central1', enforce
     if (!executing) {
         return { dryRun: true, candidates, confirmationToken: exports.PURGE_TEST_ACCOUNTS_CONFIRMATION };
     }
+    (0, staff_permissions_1.assertRecentSignIn)(request);
     if (String(request.data?.confirmationToken ?? '') !== exports.PURGE_TEST_ACCOUNTS_CONFIRMATION) {
         throw new https_1.HttpsError('failed-precondition', 'Onay jetonu gerekli.');
     }

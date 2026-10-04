@@ -59,6 +59,7 @@ const iyzico_client_1 = require("./iyzico_client");
 const phase12_domain_1 = require("./phase12_domain");
 const payment_helpers_1 = require("./payment_helpers");
 const provider_finance_private_1 = require("./provider_finance_private");
+const customer_identity_private_1 = require("./customer_identity_private");
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const Iyzipay = require('iyzipay');
 const db = () => admin.firestore();
@@ -199,7 +200,7 @@ async function createChangeOrderCheckoutSessionHandler(request) {
     }
     const fullName = required(user, 'fullName', 'Ödeme için ad soyad bilgisi gereklidir.');
     const { name, surname } = splitName(fullName);
-    const identityNumber = required(user, 'identityNumber', 'Ödeme için doğrulanmış kimlik bilgisi gereklidir.');
+    const identityNumber = required({ identityNumber: await (0, customer_identity_private_1.readCustomerIdentityNumber)(uid, user) }, 'identityNumber', 'Ödeme için doğrulanmış kimlik bilgisi gereklidir.');
     const phone = required(user, 'phoneNumber', 'Ödeme için doğrulanmış telefon gereklidir.');
     const email = required(user, 'email', 'Ödeme için doğrulanmış e-posta gereklidir.');
     const address = required(user, 'verifiedAddress', 'Ödeme için doğrulanmış fatura adresi gereklidir.');

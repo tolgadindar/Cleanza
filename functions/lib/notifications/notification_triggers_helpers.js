@@ -41,6 +41,7 @@ exports.notifyMessageReceived = notifyMessageReceived;
 exports.notifyProviderApplicationStatus = notifyProviderApplicationStatus;
 exports.notifyPaymentStatus = notifyPaymentStatus;
 exports.notifyFinanceProfileIncomplete = notifyFinanceProfileIncomplete;
+exports.notifyStaffAlert = notifyStaffAlert;
 exports.notifyPaymentReceived = notifyPaymentReceived;
 exports.notifyProviderCompanyNudge = notifyProviderCompanyNudge;
 const notification_engine_1 = require("./notification_engine");
@@ -131,6 +132,34 @@ async function paymentAlertStaffUids() {
         .catch(() => null);
     admins?.docs.forEach((doc) => uids.add(doc.id));
     return [...uids];
+}
+/**
+ * Operational alert for staff (in-app + push), sent at most once per
+ * `dedupeKey` - the marker doc is created atomically, so a repeated scheduler
+ * run never re-notifies for the same problem on the same day.
+ * Returns false when the alert was already sent.
+ */
+async function notifyStaffAlert(params) {
+    try {
+        await admin
+            .firestore()
+            .collection('systemHealthAlerts')
+            .doc(params.dedupeKey)
+            .create({ title: params.title, body: params.body, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+    }
+    catch (error) {
+        const code = error.code;
+        if (code === 6 || code === 'already-exists')
+            return false;
+        throw error;
+    }
+    const staffUids = await paymentAlertStaffUids();
+    await Promise.all(staffUids.map((uid) => (0, notification_engine_1.createNotificationForUser)(uid, 'paymentStatus', { title: params.title, body: params.body, actionRoute: '/crm/dashboard' }, { notificationId: `${params.dedupeKey}_${uid}`, channelAllowlist: ['inApp'] }).catch((error) => console.error('STAFF_ALERT_INAPP_FAILED', {
+        uid,
+        message: error instanceof Error ? error.message : String(error),
+    }))));
+    await (0, staff_alert_1.notifyStaffOfEvent)(params.title, params.body, { type: 'system_health' });
+    return true;
 }
 /**
  * A customer payment has just been verified and held. Tells all three sides

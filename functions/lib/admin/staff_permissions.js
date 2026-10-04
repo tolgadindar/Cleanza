@@ -39,6 +39,8 @@ exports.defaultPermissionsForRoleTemplate = defaultPermissionsForRoleTemplate;
 exports.mergePermissionOverrides = mergePermissionOverrides;
 exports.isStaffEmploymentActive = isStaffEmploymentActive;
 exports.sanitizeStaffProjection = sanitizeStaffProjection;
+exports.isRecentSignIn = isRecentSignIn;
+exports.assertRecentSignIn = assertRecentSignIn;
 exports.loadStaffContext = loadStaffContext;
 exports.assertStaffPermission = assertStaffPermission;
 exports.staffHasPermission = staffHasPermission;
@@ -450,6 +452,28 @@ function sanitizeStaffProjection(id, data) {
         assignedWorkloadSummary: Number(data.assignedOpenTasks ?? 0) || 0,
         lastPermissionChangeAt: data.lastPermissionChangeAt ?? null,
     };
+}
+/**
+ * Pure check: was the Firebase sign-in recent enough? `authTimeSeconds` is the
+ * ID token's `auth_time` claim (when the user last actually authenticated, not
+ * when the token was refreshed).
+ */
+function isRecentSignIn(authTimeSeconds, nowMs, maxAgeSeconds) {
+    const authTime = Number(authTimeSeconds);
+    if (!Number.isFinite(authTime) || authTime <= 0)
+        return false;
+    return nowMs - authTime * 1000 <= maxAgeSeconds * 1000;
+}
+/**
+ * Step-up guard for irreversible staff actions (permanent deletion, purging
+ * accounts): a stolen long-lived session is not enough, the operator must have
+ * signed in within the last [maxAgeSeconds] (default 15 min). Complements - does
+ * not replace - enabling multi-factor sign-in for the owner account.
+ */
+function assertRecentSignIn(request, maxAgeSeconds = 900) {
+    if (!isRecentSignIn(request.auth?.token?.auth_time, Date.now(), maxAgeSeconds)) {
+        throw new https_1.HttpsError('permission-denied', 'Güvenlik için bu işlemden önce yeniden giriş yapın (çıkış yapıp tekrar girin).', { reasonCode: 'recent_sign_in_required' });
+    }
 }
 async function loadStaffContext(request) {
     const uid = request.auth?.uid;

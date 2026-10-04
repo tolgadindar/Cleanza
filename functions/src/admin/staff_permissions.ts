@@ -433,6 +433,33 @@ export function sanitizeStaffProjection(id: string, data: Record<string, unknown
   };
 }
 
+/**
+ * Pure check: was the Firebase sign-in recent enough? `authTimeSeconds` is the
+ * ID token's `auth_time` claim (when the user last actually authenticated, not
+ * when the token was refreshed).
+ */
+export function isRecentSignIn(authTimeSeconds: unknown, nowMs: number, maxAgeSeconds: number): boolean {
+  const authTime = Number(authTimeSeconds);
+  if (!Number.isFinite(authTime) || authTime <= 0) return false;
+  return nowMs - authTime * 1000 <= maxAgeSeconds * 1000;
+}
+
+/**
+ * Step-up guard for irreversible staff actions (permanent deletion, purging
+ * accounts): a stolen long-lived session is not enough, the operator must have
+ * signed in within the last [maxAgeSeconds] (default 15 min). Complements - does
+ * not replace - enabling multi-factor sign-in for the owner account.
+ */
+export function assertRecentSignIn(request: CallableRequest, maxAgeSeconds = 900): void {
+  if (!isRecentSignIn(request.auth?.token?.auth_time, Date.now(), maxAgeSeconds)) {
+    throw new HttpsError(
+      'permission-denied',
+      'Güvenlik için bu işlemden önce yeniden giriş yapın (çıkış yapıp tekrar girin).',
+      { reasonCode: 'recent_sign_in_required' },
+    );
+  }
+}
+
 export async function loadStaffContext(request: CallableRequest): Promise<StaffContext> {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Giriş gerekli.');

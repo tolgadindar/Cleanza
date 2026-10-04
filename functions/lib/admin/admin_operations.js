@@ -66,6 +66,7 @@ const panel_admin_auth_1 = require("../test_accounts/panel_admin_auth");
 const admin_control_center_1 = require("./admin_control_center");
 const staff_permissions_1 = require("./staff_permissions");
 const izmir_district_centroids_1 = require("./izmir_district_centroids");
+const customer_identity_private_1 = require("../payments/customer_identity_private");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const MAX_QUERY_LIMIT = 100;
 function normalizeTurkishSearch(value) {
@@ -658,10 +659,13 @@ async function correctCustomerIdentity(request) {
             updatedAt: firestore_1.FieldValue.serverTimestamp(),
         };
         if (identityNumber)
-            patch.identityNumber = identityNumber;
+            patch.hasPaymentIdentity = true;
         if (verifiedAddress)
             patch.verifiedAddress = verifiedAddress;
         tx.update(ref, patch);
+        if (identityNumber) {
+            tx.set(db().collection(customer_identity_private_1.CUSTOMER_PAYMENT_PRIVATE).doc(targetId), { customerId: targetId, identityNumber, updatedAt: firestore_1.FieldValue.serverTimestamp() }, { merge: true });
+        }
         tx.create(auditRef, { actorUid: request.auth.uid, action: 'customer_identity_correction', targetType: 'customer', targetId, before: beforeProjection, after: customerIdentityProjection(targetId, { ...before, ...patch }), reason, environment, testRunId: body.testRunId ?? null, correlationId: (0, crypto_1.randomUUID)(), serverTimestamp: firestore_1.FieldValue.serverTimestamp() });
     });
     return { ok: true };

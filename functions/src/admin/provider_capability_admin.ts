@@ -11,7 +11,7 @@
 import * as admin from 'firebase-admin';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { adminFirestore, adminFieldValue } from '../test_accounts/admin_sdk';
-import { loadStaffContext, assertStaffPermission, writeStaffAudit } from './staff_permissions';
+import { loadStaffContext, assertStaffPermission, assertRecentSignIn, writeStaffAudit } from './staff_permissions';
 
 const db = () => adminFirestore();
 
@@ -375,6 +375,7 @@ export const closeProviderAccount = onCall(
       if (!ctx.isProtectedSuperAdmin && ctx.roleTemplate !== 'super_admin') {
         throw new HttpsError('permission-denied', 'Kalıcı silme yalnızca süper yönetici içindir.');
       }
+      assertRecentSignIn(request);
     } else {
       assertStaffPermission(ctx, 'providers.suspend');
     }

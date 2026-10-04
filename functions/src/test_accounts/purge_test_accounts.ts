@@ -15,7 +15,13 @@
  */
 import * as admin from 'firebase-admin';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { assertStaffPermission, loadStaffContext, PROTECTED_SUPER_ADMIN_UID, writeStaffAudit } from '../admin/staff_permissions';
+import {
+  assertRecentSignIn,
+  assertStaffPermission,
+  loadStaffContext,
+  PROTECTED_SUPER_ADMIN_UID,
+  writeStaffAudit,
+} from '../admin/staff_permissions';
 import { adminFirestore } from './admin_sdk';
 
 const db = () => adminFirestore();
@@ -105,6 +111,7 @@ export const purgeTestAccounts = onCall(
       return { dryRun: true, candidates, confirmationToken: PURGE_TEST_ACCOUNTS_CONFIRMATION };
     }
 
+    assertRecentSignIn(request);
     if (String(request.data?.confirmationToken ?? '') !== PURGE_TEST_ACCOUNTS_CONFIRMATION) {
       throw new HttpsError('failed-precondition', 'Onay jetonu gerekli.');
     }

@@ -29,7 +29,11 @@ class CustomerPaymentIdentityScreen extends StatefulWidget {
         .length;
     return {
       if (nameWords < 2) 'name',
-      if (!has('identityNumber')) 'identityNumber',
+      // The number itself is stored privately server-side; the user document
+      // only carries the non-sensitive hasPaymentIdentity flag (a legacy
+      // identityNumber is migrated away on the next checkout).
+      if (!has('identityNumber') && user['hasPaymentIdentity'] != true)
+        'identityNumber',
       if (!has('city')) 'city',
       if (!has('verifiedAddress')) 'address',
     };

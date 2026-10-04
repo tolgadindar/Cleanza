@@ -247,6 +247,7 @@ import {
 import { dispatchJobToInternalTeam, reassignInternalTeamJob, setInternalTeamMembership, updateInternalTeamOfferPrice } from './admin/internal_team_dispatch';
 import { purgeTestAccounts } from './test_accounts/purge_test_accounts';
 import { listTeamPayoutOverview, markTeamPayoutSharePaid, setTeamPayoutShares } from './admin/team_payout_shares';
+import { systemHealthMonitor } from './admin/system_health_monitor';
 import {
   sendDailyAgentActivityReport,
   sendAgentActivityReportNow,
@@ -766,6 +767,7 @@ export {
   setInternalTeamMembership,
   updateInternalTeamOfferPrice,
   sendDailyAgentActivityReport,
+  systemHealthMonitor,
   sendAgentActivityReportNow,
   providerLeaderboardCron,
   getProviderLeaderboard,

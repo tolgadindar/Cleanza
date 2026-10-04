@@ -13,6 +13,7 @@ import { assertMarketLocationAllowed } from '../admin/market_location_management
 import { membershipCanFinance, resolveOrgMembership } from '../marketplace/organization_membership';
 import { assertCumulativeBudget } from '../marketplace/corporate_recurring_system';
 import { ensureIyzicoSubMerchantForUid } from './iyzico_submerchant';
+import { readCustomerIdentityNumber } from './customer_identity_private';
 import { notifyFinanceProfileIncomplete } from '../notifications/notification_triggers_helpers';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -269,7 +270,8 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
   // to leave the payment locked in initialization_pending for the lease window.
   console.log('IYZICO_CHECKOUT_DEBUG_USER_FIELDS', {
     hasFullName: Boolean((user as Record<string, unknown>).fullName),
-    hasIdentityNumber: Boolean((user as Record<string, unknown>).identityNumber),
+    hasIdentityNumber: (user as Record<string, unknown>).hasPaymentIdentity === true ||
+      Boolean((user as Record<string, unknown>).identityNumber),
     hasPhoneNumber: Boolean((user as Record<string, unknown>).phoneNumber),
     hasEmail: Boolean((user as Record<string, unknown>).email),
     hasVerifiedAddress: Boolean((user as Record<string, unknown>).verifiedAddress),
@@ -277,7 +279,11 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
   });
   const fullName = required(user, 'fullName', 'Ödeme için ad soyad bilgisi gereklidir.');
   const { name, surname } = splitName(fullName);
-  const identityNumber = required(user, 'identityNumber', 'Ödeme için doğrulanmış kimlik bilgisi gereklidir.');
+  const identityNumber = required(
+    { identityNumber: await readCustomerIdentityNumber(uid, user as Record<string, unknown>) },
+    'identityNumber',
+    'Ödeme için doğrulanmış kimlik bilgisi gereklidir.',
+  );
   const phone = required(user, 'phoneNumber', 'Ödeme için doğrulanmış telefon gereklidir.');
   const email = required(user, 'email', 'Ödeme için doğrulanmış e-posta gereklidir.');
   const address = required(user, 'verifiedAddress', 'Ödeme için doğrulanmış fatura adresi gereklidir.');

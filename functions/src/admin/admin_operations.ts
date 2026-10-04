@@ -6,6 +6,7 @@ import { assertPanelAdmin } from '../test_accounts/panel_admin_auth';
 import { assertEnvironmentIsolation } from './admin_control_center';
 import { assertStaffPermission, loadStaffContext, PermissionScope } from './staff_permissions';
 import { resolveIzmirDistrictCentroid } from './izmir_district_centroids';
+import { CUSTOMER_PAYMENT_PRIVATE } from '../payments/customer_identity_private';
 
 type Json = Record<string, unknown>;
 type Environment = 'sandbox' | 'live';
@@ -607,9 +608,16 @@ export async function correctCustomerIdentity(request: CallableRequest): Promise
       normalizedFullName: normalizeTurkishSearch(`${firstName} ${lastName}`),
       updatedAt: FieldValue.serverTimestamp(),
     };
-    if (identityNumber) patch.identityNumber = identityNumber;
+    if (identityNumber) patch.hasPaymentIdentity = true;
     if (verifiedAddress) patch.verifiedAddress = verifiedAddress;
     tx.update(ref, patch);
+    if (identityNumber) {
+      tx.set(
+        db().collection(CUSTOMER_PAYMENT_PRIVATE).doc(targetId),
+        { customerId: targetId, identityNumber, updatedAt: FieldValue.serverTimestamp() },
+        { merge: true },
+      );
+    }
     tx.create(auditRef, { actorUid: request.auth!.uid, action: 'customer_identity_correction', targetType: 'customer', targetId, before: beforeProjection, after: customerIdentityProjection(targetId, { ...before, ...patch }), reason, environment, testRunId: body.testRunId ?? null, correlationId: randomUUID(), serverTimestamp: FieldValue.serverTimestamp() });
   });
   return { ok: true };

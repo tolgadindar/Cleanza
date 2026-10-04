@@ -50,6 +50,7 @@ const market_location_management_1 = require("../admin/market_location_managemen
 const organization_membership_1 = require("../marketplace/organization_membership");
 const corporate_recurring_system_1 = require("../marketplace/corporate_recurring_system");
 const iyzico_submerchant_1 = require("./iyzico_submerchant");
+const customer_identity_private_1 = require("./customer_identity_private");
 const notification_triggers_helpers_1 = require("../notifications/notification_triggers_helpers");
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const Iyzipay = require('iyzipay');
@@ -279,7 +280,8 @@ async function createIyzicoCheckoutSessionHandler(request) {
     // to leave the payment locked in initialization_pending for the lease window.
     console.log('IYZICO_CHECKOUT_DEBUG_USER_FIELDS', {
         hasFullName: Boolean(user.fullName),
-        hasIdentityNumber: Boolean(user.identityNumber),
+        hasIdentityNumber: user.hasPaymentIdentity === true ||
+            Boolean(user.identityNumber),
         hasPhoneNumber: Boolean(user.phoneNumber),
         hasEmail: Boolean(user.email),
         hasVerifiedAddress: Boolean(user.verifiedAddress),
@@ -287,7 +289,7 @@ async function createIyzicoCheckoutSessionHandler(request) {
     });
     const fullName = required(user, 'fullName', 'Ödeme için ad soyad bilgisi gereklidir.');
     const { name, surname } = splitName(fullName);
-    const identityNumber = required(user, 'identityNumber', 'Ödeme için doğrulanmış kimlik bilgisi gereklidir.');
+    const identityNumber = required({ identityNumber: await (0, customer_identity_private_1.readCustomerIdentityNumber)(uid, user) }, 'identityNumber', 'Ödeme için doğrulanmış kimlik bilgisi gereklidir.');
     const phone = required(user, 'phoneNumber', 'Ödeme için doğrulanmış telefon gereklidir.');
     const email = required(user, 'email', 'Ödeme için doğrulanmış e-posta gereklidir.');
     const address = required(user, 'verifiedAddress', 'Ödeme için doğrulanmış fatura adresi gereklidir.');

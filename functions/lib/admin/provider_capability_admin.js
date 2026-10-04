@@ -329,6 +329,7 @@ exports.closeProviderAccount = (0, https_1.onCall)({ region: 'us-central1', enfo
         if (!ctx.isProtectedSuperAdmin && ctx.roleTemplate !== 'super_admin') {
             throw new https_1.HttpsError('permission-denied', 'Kalıcı silme yalnızca süper yönetici içindir.');
         }
+        (0, staff_permissions_1.assertRecentSignIn)(request);
     }
     else {
         (0, staff_permissions_1.assertStaffPermission)(ctx, 'providers.suspend');

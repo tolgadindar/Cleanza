@@ -22,6 +22,7 @@ import { createIyzicoClient, initializeCheckoutForm } from './iyzico_client';
 import { assertMoneyEquation, isStrictIsolatedTest, minorToMoney, moneyToMinor } from './phase12_domain';
 import { resolveClientIp } from './payment_helpers';
 import { assertLiveFinanceOwnership, assertPrivateFinanceIsolation, isApprovedFinanceProfile } from './provider_finance_private';
+import { readCustomerIdentityNumber } from './customer_identity_private';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const Iyzipay = require('iyzipay');
@@ -191,7 +192,11 @@ export async function createChangeOrderCheckoutSessionHandler(
 
   const fullName = required(user, 'fullName', 'Ödeme için ad soyad bilgisi gereklidir.');
   const { name, surname } = splitName(fullName);
-  const identityNumber = required(user, 'identityNumber', 'Ödeme için doğrulanmış kimlik bilgisi gereklidir.');
+  const identityNumber = required(
+    { identityNumber: await readCustomerIdentityNumber(uid, user as Record<string, unknown>) },
+    'identityNumber',
+    'Ödeme için doğrulanmış kimlik bilgisi gereklidir.',
+  );
   const phone = required(user, 'phoneNumber', 'Ödeme için doğrulanmış telefon gereklidir.');
   const email = required(user, 'email', 'Ödeme için doğrulanmış e-posta gereklidir.');
   const address = required(user, 'verifiedAddress', 'Ödeme için doğrulanmış fatura adresi gereklidir.');

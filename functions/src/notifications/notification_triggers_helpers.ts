@@ -132,6 +132,48 @@ async function paymentAlertStaffUids(): Promise<string[]> {
 }
 
 /**
+ * Operational alert for staff (in-app + push), sent at most once per
+ * `dedupeKey` - the marker doc is created atomically, so a repeated scheduler
+ * run never re-notifies for the same problem on the same day.
+ * Returns false when the alert was already sent.
+ */
+export async function notifyStaffAlert(params: {
+  dedupeKey: string;
+  title: string;
+  body: string;
+}): Promise<boolean> {
+  try {
+    await admin
+      .firestore()
+      .collection('systemHealthAlerts')
+      .doc(params.dedupeKey)
+      .create({ title: params.title, body: params.body, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+  } catch (error) {
+    const code = (error as { code?: number | string }).code;
+    if (code === 6 || code === 'already-exists') return false;
+    throw error;
+  }
+  const staffUids = await paymentAlertStaffUids();
+  await Promise.all(
+    staffUids.map((uid) =>
+      createNotificationForUser(
+        uid,
+        'paymentStatus',
+        { title: params.title, body: params.body, actionRoute: '/crm/dashboard' },
+        { notificationId: `${params.dedupeKey}_${uid}`, channelAllowlist: ['inApp'] },
+      ).catch((error) =>
+        console.error('STAFF_ALERT_INAPP_FAILED', {
+          uid,
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      ),
+    ),
+  );
+  await notifyStaffOfEvent(params.title, params.body, { type: 'system_health' });
+  return true;
+}
+
+/**
  * A customer payment has just been verified and held. Tells all three sides
  * (customer, usta, staff) once; every send is best-effort so a notification
  * problem can never undo or fail the already-verified payment. Notification ids

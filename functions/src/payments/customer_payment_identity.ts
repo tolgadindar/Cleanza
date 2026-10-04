@@ -1,6 +1,7 @@
 import * as admin from 'firebase-admin';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { isValidTurkishIdentityNumber } from './provider_finance_private';
+import { readCustomerIdentityNumber, storeCustomerIdentityNumber } from './customer_identity_private';
 
 const db = () => admin.firestore();
 
@@ -42,7 +43,11 @@ export async function setMyPaymentIdentityHandler(
   const existingFirst = existingParts.length > 1 ? existingParts.slice(0, -1).join(' ') : '';
   const firstName = pick('firstName', existing.firstName ?? existingFirst, 'Ad zorunludur.');
   const lastName = pick('lastName', existing.lastName ?? existingLast, 'Soyad zorunludur.');
-  const identityNumber = pick('identityNumber', existing.identityNumber, 'TC Kimlik No zorunludur.');
+  const identityNumber = pick(
+    'identityNumber',
+    await readCustomerIdentityNumber(uid, existing),
+    'TC Kimlik No zorunludur.',
+  );
   const verifiedAddress = pick('verifiedAddress', existing.verifiedAddress, 'Fatura adresi zorunludur.');
   const city = pick('city', existing.city, 'Şehir zorunludur.');
 
@@ -70,7 +75,6 @@ export async function setMyPaymentIdentityHandler(
     firstName,
     lastName,
     fullName,
-    identityNumber,
     verifiedAddress,
     city,
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),

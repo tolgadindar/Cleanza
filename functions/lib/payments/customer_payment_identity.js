@@ -38,6 +38,7 @@ exports.setMyPaymentIdentityHandler = setMyPaymentIdentityHandler;
 const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
 const provider_finance_private_1 = require("./provider_finance_private");
+const customer_identity_private_1 = require("./customer_identity_private");
 const db = () => admin.firestore();
 function requireAuth(request) {
     if (!request.auth)
@@ -76,7 +77,7 @@ async function setMyPaymentIdentityHandler(request) {
     const existingFirst = existingParts.length > 1 ? existingParts.slice(0, -1).join(' ') : '';
     const firstName = pick('firstName', existing.firstName ?? existingFirst, 'Ad zorunludur.');
     const lastName = pick('lastName', existing.lastName ?? existingLast, 'Soyad zorunludur.');
-    const identityNumber = pick('identityNumber', existing.identityNumber, 'TC Kimlik No zorunludur.');
+    const identityNumber = pick('identityNumber', await (0, customer_identity_private_1.readCustomerIdentityNumber)(uid, existing), 'TC Kimlik No zorunludur.');
     const verifiedAddress = pick('verifiedAddress', existing.verifiedAddress, 'Fatura adresi zorunludur.');
     const city = pick('city', existing.city, 'Şehir zorunludur.');
     if (!/^\d{11}$/.test(identityNumber)) {
@@ -93,7 +94,6 @@ async function setMyPaymentIdentityHandler(request) {
         firstName,
         lastName,
         fullName,
-        identityNumber,
         verifiedAddress,
         city,
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),

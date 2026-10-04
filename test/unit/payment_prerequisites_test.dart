@@ -22,6 +22,16 @@ void main() {
       expect(missing, {'name'});
     });
 
+    test('the private-storage flag counts as having the identity number', () {
+      final missing = CustomerPaymentIdentityScreen.missingFields({
+        'fullName': 'Ismail Kaya',
+        'hasPaymentIdentity': true,
+        'city': 'İzmir',
+        'verifiedAddress': 'Alsancak Mah. 1. Sokak No 5',
+      });
+      expect(missing, isEmpty);
+    });
+
     test('complete account asks for nothing', () {
       expect(
         CustomerPaymentIdentityScreen.missingFields({
