@@ -78,3 +78,17 @@ android/key.properties
 **/*.jks
 **/*.keystore
 
+
+# Local tool caches / scratch (large, regenerable)
+.codex-media-tools/
+.codex_tmp/
+.pnpm-store/
+.tmp_meta_upload/
+tmp/
+functions/.phase18-account-build/
+functions/.phase18-audit/
+functions/deploy-log.txt
+android/upload-cert-new.pem
+
+# Video production media (large; keep scripts/docs, not renders)
+social_media/2026-10-04-ekran-videolari/
