@@ -13,7 +13,11 @@ export const PRODUCTION_CREATE_JOB_RATE_LIMIT = {
   windowSeconds: 3600,
 } as const;
 
-export const PRODUCTION_MAX_OPEN_CUSTOMER_JOBS = 10;
+// Raised 10 -> 25 (16 Kasım 2026, Tolga'nın talimatı): 10 bir gerçek
+// müşteriyi (ör. birden fazla ev/ofis işi olan, ya da platformu yoğun
+// kullanan bir hesabı) kolayca tıkıyordu. Hâlâ sınırlı (spam/kötüye
+// kullanım koruması kalkmıyor), sadece eşik gevşetildi.
+export const PRODUCTION_MAX_OPEN_CUSTOMER_JOBS = 25;
 
 /** Elevated limits for approved sandbox test accounts only. */
 export const SANDBOX_CREATE_JOB_RATE_LIMIT = {

@@ -6,9 +6,14 @@ import { adminFirestore } from '../test_accounts/admin_sdk';
 
 import { maxOpenJobsForUser } from '../test_accounts/approved_sandbox_test_policy';
 
-/** Default caps when no user context is available (production). */
-export const MAX_OPEN_CUSTOMER_JOBS_SANDBOX = 10;
-export const MAX_OPEN_CUSTOMER_JOBS_LIVE = 10;
+/**
+ * Default caps when no user context is available (production). The real
+ * per-call limit normally comes from `maxOpenJobsForUser` below, which
+ * reads `approved_sandbox_test_policy.ts`'s PRODUCTION/SANDBOX constants —
+ * keep this fallback in sync with those (raised 10 -> 25, 16 Kasım 2026).
+ */
+export const MAX_OPEN_CUSTOMER_JOBS_SANDBOX = 100;
+export const MAX_OPEN_CUSTOMER_JOBS_LIVE = 25;
 
 /** Terminal / closed statuses — not counted toward open limit. */
 export const CUSTOMER_JOB_TERMINAL_STATUSES = new Set([
