@@ -15,7 +15,7 @@ import {
   retrieveIyzicoPaymentStatus,
 } from './payments/payment_status';
 import { ensureIyzicoSubMerchant } from './payments/iyzico_submerchant';
-import { approveIyzicoProviderRelease } from './payments/iyzico_release';
+import { approveIyzicoProviderRelease, adminReleaseJobPayout } from './payments/iyzico_release';
 import { setMyPaymentIdentity } from './payments/customer_payment_identity';
 import { listStaffPayments, reconcileIyzicoPayment } from './payments/reconcile_iyzico_payment';
 import { verifyIyzicoPaymentForJob } from './payments/payment_verification';
@@ -30,7 +30,7 @@ import {
   reviewStrictSandboxCompany,
   repairStrictSandboxFinanceIsolation,
 } from './payments/provider_finance_profile';
-import {createExpenseVoucher, advanceExpenseVoucher, getExpenseVoucherPrintDocument, listMyExpenseVouchers} from './payments/expense_voucher';
+import {createExpenseVoucher, advanceExpenseVoucher, getExpenseVoucherPrintDocument, listMyExpenseVouchers, listPayoutDocuments} from './payments/expense_voucher';
 import {
   notifyJobCreated,
   notifyJobStatusChanged,
@@ -47,6 +47,9 @@ import {
   sendTestEmailNotification,
 } from './notifications/dispatch_notification_callable';
 import { processNotificationReminders } from './notifications/reminder_worker';
+import { providerOnboardingNurtureCron, adminRunProviderOnboardingNurture } from './marketplace/provider_onboarding_nurture';
+import { providerFinanceNurtureCron, adminRunProviderFinanceNurture } from './payments/provider_finance_nurture';
+import { customerOnboardingNurtureCron, adminRunCustomerOnboardingNurture } from './marketplace/customer_onboarding_nurture';
 import { repairAllUserNotificationSettings } from './notifications/repair_notification_settings_callable';
 import { NOTIFICATION_CHANNEL_SECRETS } from './notifications/notification_secrets';
 import { notifyStaffOfEvent } from './notifications/staff_alert';
@@ -222,6 +225,7 @@ import {
 import { createOrganization, inviteOrganizationMember } from './marketplace/organization_system';
 import { getCorporateJobInvoiceData } from './marketplace/corporate_invoice';
 import { getJobInvoiceRecord } from './marketplace/job_invoice';
+import { listCustomerInvoiceHelperItems, markCustomerInvoiceHandled } from './marketplace/customer_invoice_helper';
 import {
   createMaintenancePlan,
   setMaintenancePlanStatus,
@@ -240,6 +244,7 @@ import {
   listProviderCapabilityRequests,
   setRegulatedWorkGateMode,
   setProviderAccountStatus,
+  adminBackfillPendingProviderStatus,
   closeProviderAccount,
   setVerificationDocumentStatus,
   adminReleaseProviderActiveJobLock,
@@ -253,6 +258,11 @@ import {
   sendAgentActivityReportNow,
 } from './admin/agent_activity_report';
 import {
+  sendCrmWeeklyRedTeamReport,
+  sendCrmWeeklyRedTeamReportNow,
+} from './admin/crm_weekly_report';
+import { processPendingProviderApplicationCases } from './admin/crm_backlog_sweep';
+import {
   applyLeaderboardRewardsCron,
   getProviderLeaderboard,
   listPendingLeaderboardRewards,
@@ -261,6 +271,9 @@ import {
   providerLeaderboardCron,
   settleLeaderboardRebatesCron,
 } from './growth/provider_leaderboard';
+import { trackMetaServerEvent } from './growth/meta_conversions_api';
+import { getGrowthDashboardSnapshot } from './growth/growth_dashboard';
+import { sendDailyGrowthReport, sendDailyGrowthReportNow } from './growth/daily_growth_report';
 import {
   acknowledgeRegulatedReport,
   submitMaintenanceVisitReport,
@@ -275,6 +288,7 @@ import {
   adminGlobalSearch,
   listAdminApprovedProviders,
   listAdminCustomers,
+  listAdminAllUsers,
   getAdminProviderMap,
   getAdminEmergencyCandidates,
   correctAdminCustomerIdentity,
@@ -317,6 +331,7 @@ import {
   resolveCrmCase,
   reopenCrmCase,
   getCrmCaseDetail,
+  logCaseManualContact,
   listCrmCases,
   createCrmTask,
   completeCrmTask,
@@ -326,6 +341,9 @@ import {
   createProviderApplicationCase,
   createCorporateOnboardingCase,
   createCustomerSatisfactionCase,
+  adminTriggerSatisfactionCall,
+  adminTriggerCustomAiCall,
+  resolveCrmCaseAutomation,
 } from './admin/crm_workspace';
 import {
   getProviderCalendar,
@@ -391,8 +409,15 @@ import {
 import {
   submitCustomerSupportCase,
   listCustomerSupportCases,
+  processPendingCustomerSupportCases,
 } from './support/customer_support_case';
-import { elevenlabsPostCallWebhook } from './support/voice_call_webhook';
+import { backfillVoiceRecordingUrls, elevenlabsPostCallWebhook } from './support/voice_call_webhook';
+import { ELEVENLABS_API_KEY } from './support/voice_outbound_satisfaction_call';
+import {
+  elevenLabsListVoices,
+  elevenLabsSynthesizeNarration,
+} from './support/marketing_narration_tts';
+import { adminCorrectProviderCategories } from './admin/provider_category_correction';
 import {
   recordVerifiedPriceObservation,
   calculatePriceEstimate,
@@ -444,6 +469,7 @@ export {
   adminGlobalSearch,
   listAdminApprovedProviders,
   listAdminCustomers,
+  listAdminAllUsers,
   getAdminProviderMap,
   getAdminEmergencyCandidates,
   correctAdminCustomerIdentity,
@@ -480,12 +506,19 @@ export {
   resolveCrmCase,
   reopenCrmCase,
   getCrmCaseDetail,
+  logCaseManualContact,
   listCrmCases,
   createCrmTask,
   completeCrmTask,
   listCrmTasks,
   reassignSuspendedAgentWork,
   getSupervisorCrmSnapshot,
+  adminTriggerSatisfactionCall,
+  adminTriggerCustomAiCall,
+  resolveCrmCaseAutomation,
+  elevenLabsListVoices,
+  elevenLabsSynthesizeNarration,
+  adminCorrectProviderCategories,
   getProviderCalendar,
   updateProviderAvailability,
   getJobSchedulingOptions,
@@ -540,6 +573,7 @@ export {
   getProviderDisputeProjection,
   submitCustomerSupportCase,
   listCustomerSupportCases,
+  processPendingCustomerSupportCases,
   getAdminDisputeOverview,
   recordVerifiedPriceObservation,
   calculatePriceEstimate,
@@ -583,9 +617,11 @@ export {
   createChangeOrderCheckoutSession,
   iyzicoPaymentCallback,
   elevenlabsPostCallWebhook,
+  backfillVoiceRecordingUrls,
   retrieveIyzicoPaymentStatus,
   ensureIyzicoSubMerchant,
   approveIyzicoProviderRelease,
+  adminReleaseJobPayout,
   setMyPaymentIdentity,
   reconcileIyzicoPayment,
   listStaffPayments,
@@ -603,10 +639,17 @@ export {
   advanceExpenseVoucher,
   getExpenseVoucherPrintDocument,
   listMyExpenseVouchers,
+  listPayoutDocuments,
   createInAppNotification,
   dispatchNotification,
   cancelNotificationReminders,
   processNotificationReminders,
+  providerOnboardingNurtureCron,
+  adminRunProviderOnboardingNurture,
+  providerFinanceNurtureCron,
+  adminRunProviderFinanceNurture,
+  customerOnboardingNurtureCron,
+  adminRunCustomerOnboardingNurture,
   repairAllUserNotificationSettings,
   sendTestEmailNotification,
   seedSimpleTestAccounts,
@@ -744,6 +787,8 @@ export {
   inviteOrganizationMember,
   getCorporateJobInvoiceData,
   getJobInvoiceRecord,
+  listCustomerInvoiceHelperItems,
+  markCustomerInvoiceHandled,
   createMaintenancePlan,
   setMaintenancePlanStatus,
   generateMaintenanceOccurrence,
@@ -758,6 +803,7 @@ export {
   listProviderCapabilityRequests,
   setRegulatedWorkGateMode,
   setProviderAccountStatus,
+  adminBackfillPendingProviderStatus,
   closeProviderAccount,
   setVerificationDocumentStatus,
   adminReleaseProviderActiveJobLock,
@@ -771,6 +817,9 @@ export {
   sendDailyAgentActivityReport,
   systemHealthMonitor,
   sendAgentActivityReportNow,
+  sendCrmWeeklyRedTeamReport,
+  sendCrmWeeklyRedTeamReportNow,
+  processPendingProviderApplicationCases,
   providerLeaderboardCron,
   getProviderLeaderboard,
   applyLeaderboardRewardsCron,
@@ -778,6 +827,10 @@ export {
   listPendingLeaderboardRewards,
   markLeaderboardRewardPaid,
   markLeaderboardRebateSettled,
+  trackMetaServerEvent,
+  getGrowthDashboardSnapshot,
+  sendDailyGrowthReport,
+  sendDailyGrowthReportNow,
   submitJobReview,
   submitPestApplicationReport,
   submitMaintenanceVisitReport,
@@ -1119,7 +1172,7 @@ export const onOfferCreated = onDocumentCreated(
 });
 
 export const onJobStatusUpdated = onDocumentUpdated(
-  { document: 'jobs/{jobId}', secrets: [...NOTIFICATION_CHANNEL_SECRETS] },
+  { document: 'jobs/{jobId}', secrets: [...NOTIFICATION_CHANNEL_SECRETS, ELEVENLABS_API_KEY] },
   async (event) => {
   const before = event.data?.before.data();
   const after = event.data?.after.data();

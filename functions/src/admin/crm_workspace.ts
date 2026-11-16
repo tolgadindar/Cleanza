@@ -1,7 +1,16 @@
-import { createHash, randomUUID } from 'crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'crypto';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
+import { defineSecret } from 'firebase-functions/params';
+import { CallableRequest, HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import { adminFirestore } from '../test_accounts/admin_sdk';
+import {
+  ELEVENLABS_API_KEY,
+  satisfactionCaseId,
+  triggerCustomOutboundCall,
+  triggerProviderApplicationInterviewCall,
+  triggerSatisfactionCall,
+} from '../support/voice_outbound_satisfaction_call';
+import { normalizePhoneE164 } from '../identity/phone_verification_core';
 import { assertEnvironmentIsolation } from './admin_control_center';
 import { createNotificationForUser } from '../notifications/notification_engine';
 import {
@@ -30,7 +39,7 @@ export const CRM_CASE_TYPES = [
   'customer_request', 'provider_request', 'job_problem', 'payment_question',
   'cancellation', 'refund_request', 'correction_required', 'quality_problem',
   'dispute', 'emergency', 'accounting_review', 'technical_problem', 'complaint',
-  'corporate_onboarding', 'customer_satisfaction_call',
+  'corporate_onboarding', 'customer_satisfaction_call', 'custom_ai_call',
 ] as const;
 
 export const CRM_CASE_STATUSES = [
@@ -230,7 +239,72 @@ function caseProjection(id: string, data: Json): Json {
     updatedAt: data.updatedAt,
     resolvedAt: data.resolvedAt,
     isLocked: data.isLocked === true,
+    // 2026-10-12 red-team denetimi: bu alanlar Firestore'da zaten yazılıyordu
+    // (voice_call_webhook.ts, voice_outbound_satisfaction_call.ts) ama bu
+    // projeksiyon onları süzüyordu — "arandı mı?" sorusuna CRM'den hiç
+    // cevap verilemiyordu çünkü veri vardı, ekrana gelmiyordu.
+    source: data.source,
+    voiceConversationId: data.voiceConversationId,
+    recordingUrl: data.recordingUrl,
+    outboundCallTriggered: data.outboundCallTriggered === true,
+    outboundCallAt: data.outboundCallAt,
+    outboundCallConversationId: data.outboundCallConversationId,
+    outboundCallCompletedAt: data.outboundCallCompletedAt,
+    lastManualContactAt: data.lastManualContactAt,
+    lastManualContactKind: data.lastManualContactKind,
   });
+}
+
+/**
+ * Owner request 2026-10-16 (live, while reviewing the CRM "Destek Kayıtları"
+ * screen): "başvuran ismi ve mesleği gözüksün, İsimsiz başvuru istemiyorum" —
+ * a case's `subject` froze the applicant's name as of case-creation time
+ * (often blank then, see phone_otp.ts's root-cause fix for why), so a name
+ * added to the user doc later never showed up. Joins the CURRENT name/trade
+ * off `users/{providerId or customerId}` at read time instead, so it stays
+ * correct even after a backfill or a later profile edit. Read-only, bounded
+ * by the caller's own case-list limit.
+ */
+async function joinApplicantInfo(cases: Json[]): Promise<Json[]> {
+  const ids = Array.from(
+    new Set(cases.map((c) => text(c.providerId) || text(c.customerId)).filter(Boolean)),
+  );
+  if (ids.length === 0) return cases;
+  const snaps = await Promise.all(ids.map((id) => db().collection('users').doc(id).get()));
+  const byId = new Map(snaps.map((s) => [s.id, (s.data() ?? {}) as Json]));
+  return cases.map((c) => {
+    const personId = text(c.providerId) || text(c.customerId);
+    const person = personId ? byId.get(personId) : undefined;
+    if (!person) return c;
+    return {
+      ...c,
+      applicantName: text(person.fullName) || text(person.displayName) || text(person.firstName) || '',
+      applicantProfession: text(person.primaryCategory) || text(person.profession) || '',
+      // Owner request 2026-10-18: the new "Özel AI Araması" screen should
+      // open pre-filled from a case instead of staff retyping the number —
+      // reuses this same join rather than a second users/{id} read.
+      applicantPhone: normalizePhoneE164(text(person.phoneNumberE164 ?? person.phoneNumber)) || '',
+    };
+  });
+}
+
+/**
+ * Owner request 2026-10-19: "chat ai sistem içerisinde gezinsin, chatgpt
+ * gibi davranmasın" — when staff open the Rehber chat from inside a
+ * specific case (caseId passed on the request), fetch that case's current
+ * full detail synchronously before calling Claude, instead of only the
+ * generic top-5-per-category snapshot. Same `cases.read` gate as every
+ * other case read path.
+ */
+export async function getCaseSummaryCore(ctx: StaffContext, caseId: string): Promise<Json | null> {
+  assertStaffPermission(ctx, 'cases.read');
+  if (!caseId) return null;
+  const snap = await db().collection('crm_cases').doc(caseId).get();
+  if (!snap.exists) return null;
+  const data = snap.data() as Json;
+  assertSandboxCtx(ctx, data, ctx.testRunId, ctx.environment);
+  const [withApplicant] = await joinApplicantInfo([caseProjection(snap.id, data)]);
+  return withApplicant;
 }
 
 export async function loadAgentsForQueue(queue: string, testRunId: string): Promise<Array<{ id: string; workload: number }>> {
@@ -543,6 +617,11 @@ async function createSystemCase(params: {
   const corr = correlationId();
   const deterministicProviderCaseId = caseType === 'provider_request'
     ? `provider_application_${createHash('sha256').update(source).digest('hex').slice(0, 32)}`
+    // Satisfaction case id is derived from jobId (not a source hash) so the
+    // outbound AI call trigger and its post-call webhook can both compute
+    // the same doc id from jobId alone, without passing a caseId around.
+    : caseType === 'customer_satisfaction_call' && params.jobId
+    ? satisfactionCaseId(params.jobId)
     : '';
   const ref = deterministicProviderCaseId
     ? db().collection('crm_cases').doc(deterministicProviderCaseId)
@@ -761,7 +840,141 @@ export async function createCustomerSatisfactionCase(
     tags: ['customer_satisfaction'],
     source: `job_completed_auto:${jobId}`,
   });
+
+  // Real jobs only — never place an actual phone call for a sandbox/test job.
+  if (environment === 'live') {
+    void triggerSatisfactionCall({ jobId, customerId, job });
+  }
 }
+
+/**
+ * Manual retrigger for a job that completed BEFORE the outbound AI call
+ * existed (2026-10-10) — the automatic path only fires on the live
+ * `completed` status transition, so an already-completed job never gets a
+ * second chance at it. Ensures the CRM case exists (idempotent, same as the
+ * automatic path) before placing the call, so the case doc always has its
+ * full standard fields rather than just the 3 the call itself writes.
+ */
+export const adminTriggerSatisfactionCall = onCall(
+  { secrets: [ELEVENLABS_API_KEY] },
+  async (request: CallableRequest<{ jobId?: string }>) => {
+  const ctx = await loadStaffContext(request);
+  assertStaffPermission(ctx, 'jobs.force_closure');
+
+  const jobId = text(request.data?.jobId);
+  if (!jobId) throw new HttpsError('invalid-argument', 'jobId gerekli.');
+
+  const jobSnap = await db().collection('jobs').doc(jobId).get();
+  if (!jobSnap.exists) throw new HttpsError('not-found', 'İş bulunamadı.');
+  const job = jobSnap.data() as Json;
+  const customerId = text(job.customerId ?? job.userId);
+  if (!customerId) throw new HttpsError('failed-precondition', 'İşe bağlı müşteri bulunamadı.');
+
+  await createCustomerSatisfactionCase(jobId, job);
+  return { ok: true };
+});
+
+/**
+ * Owner request 2026-10-18: "konusunu ben belirleyeyim, AI ona göre
+ * konuşsun" — a free-form outbound AI call. Staff give a target phone (or a
+ * known customer/provider uid to look the phone up from) plus a plain-text
+ * topic/instruction; Elif uses that text as her talking points for the call
+ * instead of one of the fixed purposes the other triggers use. Creates its
+ * own case up front (there's nothing to attach to — unlike satisfaction/
+ * onboarding/interview, this call doesn't exist until a staff member starts
+ * it) so there's a case_id to echo back on; the shared outbound-call webhook
+ * path (voice_call_webhook.ts) auto-resolves it once the call concludes,
+ * same as every other outbound call type.
+ */
+export const adminTriggerCustomAiCall = onCall(
+  { secrets: [ELEVENLABS_API_KEY] },
+  async (
+    request: CallableRequest<{
+      toNumber?: string;
+      targetName?: string;
+      topic?: string;
+      customerId?: string;
+      providerId?: string;
+    }>,
+  ) => {
+    const ctx = await loadStaffContext(request);
+    assertStaffPermission(ctx, 'cases.create');
+
+    const topic = text(request.data?.topic);
+    if (!topic) throw new HttpsError('invalid-argument', 'Aramanın konusu/talimatı gerekli.');
+    if (topic.length > 2000) {
+      throw new HttpsError('invalid-argument', 'Talimat metni çok uzun (en fazla 2000 karakter).');
+    }
+
+    const customerId = text(request.data?.customerId);
+    const providerId = text(request.data?.providerId);
+    let toNumber = normalizePhoneE164(text(request.data?.toNumber));
+    let targetName = text(request.data?.targetName);
+
+    if (!toNumber && (customerId || providerId)) {
+      const userSnap = await db().collection('users').doc(customerId || providerId).get();
+      const user = (userSnap.data() ?? {}) as Json;
+      toNumber = normalizePhoneE164(text(user.phoneNumberE164 ?? user.phoneNumber));
+      targetName = targetName || text(user.fullName) || text(user.displayName);
+    }
+    if (!toNumber) throw new HttpsError('invalid-argument', 'Aranacak telefon numarası bulunamadı.');
+
+    const caseRef = db().collection('crm_cases').doc();
+    await caseRef.set({
+      caseId: caseRef.id,
+      caseNumber: await nextCaseNumber(),
+      caseType: 'custom_ai_call',
+      priority: 'normal',
+      status: 'waiting_for_internal_team',
+      customerId: customerId || null,
+      providerId: providerId || null,
+      jobId: null,
+      assignedAgentId: null,
+      assignedTeam: 'customer_support',
+      queue: 'customer_support',
+      subject: `Özel AI araması: ${topic.slice(0, 80)}`,
+      description: topic,
+      tags: ['voice_ai', 'custom_call'],
+      source: 'voice_ai_outbound_custom',
+      environment: 'live',
+      isTestData: false,
+      testRunId: null,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+      resolvedAt: null,
+      resolutionCode: null,
+      isLocked: false,
+      createdByStaffId: ctx.staffId,
+    });
+    await appendCaseActivity({
+      caseId: caseRef.id,
+      action: 'case_created',
+      actorStaffId: ctx.staffId,
+      actorRole: ctx.roleTemplate,
+      targetType: 'case',
+      targetId: caseRef.id,
+      metadata: { source: 'voice_ai_outbound_custom' },
+      environment: 'live',
+      testRunId: '',
+      correlation: correlationId(),
+    });
+
+    const callResult = await triggerCustomOutboundCall({
+      caseId: caseRef.id,
+      targetName: targetName || 'Kullanıcı',
+      toNumber,
+      topic,
+    });
+    if (!callResult.ok) {
+      throw new HttpsError(
+        'failed-precondition',
+        'Arama başlatılamadı — saat 09.00-19.00 dışında olabilir ya da AI arama özelliği kapalı. Kayıt oluşturuldu, CRM\'den tekrar deneyebilirsiniz.',
+      );
+    }
+
+    return { ok: true, caseId: caseRef.id };
+  },
+);
 
 export async function updateCrmCaseHandler(request: CallableRequest) {
   const ctx = await loadStaffContext(request);
@@ -860,17 +1073,25 @@ export async function assignCrmCaseHandler(request: CallableRequest) {
   return { ok: true, caseId, assignedAgentId };
 }
 
-export async function addCrmCaseNoteHandler(request: CallableRequest) {
-  const ctx = await loadStaffContext(request);
+/**
+ * Shared by the staff-facing callable and the CRM Rehber tool-use loop
+ * (crm_rehber_chat.ts) — owner request 2026-10-19: "önemsiz durumları AI
+ * kendi halletsin", starting with the lowest-risk action there is, an
+ * internal note (never customer/usta-visible, fully reversible). Same
+ * permission check either way — the AI can never note something the signed-
+ * in staff member couldn't already note themselves.
+ */
+export async function addCaseNoteCore(
+  ctx: StaffContext,
+  caseId: string,
+  note: string,
+): Promise<{ ok: true; caseId: string }> {
   assertStaffPermission(ctx, 'cases.update');
-  const caseId = text(request.data?.caseId);
-  const note = text(request.data?.note);
   if (!caseId || !note) throw new HttpsError('invalid-argument', 'Kayıt ve not gerekli.');
   const snap = await db().collection('crm_cases').doc(caseId).get();
   if (!snap.exists) throw new HttpsError('not-found', 'Kayıt bulunamadı.');
   const current = snap.data() as Json;
-  assertSandboxCtx(ctx, current, text(request.data?.testRunId) || ctx.testRunId, requestEnvironment(request, ctx));
-  const corr = correlationId();
+  assertSandboxCtx(ctx, current, ctx.testRunId, ctx.environment);
   await appendCaseActivity({
     caseId,
     action: 'note_added',
@@ -881,9 +1102,66 @@ export async function addCrmCaseNoteHandler(request: CallableRequest) {
     metadata: { notePreview: note.slice(0, 120) },
     environment: ctx.environment,
     testRunId: text(current.testRunId),
-    correlation: corr,
+    correlation: correlationId(),
   });
   return { ok: true, caseId };
+}
+
+export async function addCrmCaseNoteHandler(request: CallableRequest) {
+  const ctx = await loadStaffContext(request);
+  return addCaseNoteCore(ctx, text(request.data?.caseId), text(request.data?.note));
+}
+
+async function writeCaseResolution(params: {
+  caseId: string;
+  current: Json;
+  resolutionCode: string;
+  actorStaffId: string;
+  actorRole: string;
+  environment: Environment;
+  extraMetadata?: Json;
+}): Promise<{ ok: true; caseId: string; status: string; idempotent?: boolean }> {
+  const { caseId, current, resolutionCode, actorStaffId, actorRole, environment, extraMetadata } = params;
+  if (['resolved', 'closed'].includes(text(current.status))) {
+    return { ok: true, caseId, idempotent: true, status: text(current.status) };
+  }
+  const ref = db().collection('crm_cases').doc(caseId);
+  await ref.update({
+    status: 'resolved',
+    resolutionCode,
+    resolvedAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+  await appendCaseActivity({
+    caseId,
+    action: 'resolution',
+    actorStaffId,
+    actorRole,
+    targetType: 'case',
+    targetId: caseId,
+    metadata: { resolutionCode, ...extraMetadata },
+    environment,
+    testRunId: text(current.testRunId),
+    correlation: correlationId(),
+  });
+  if (text(current.caseType) === 'security_threat' && text(current.correlationId)) {
+    const linkedRiskEvents = await db()
+      .collection('ai_risk_events')
+      .where('correlationId', '==', text(current.correlationId))
+      .where('status', '==', 'open')
+      .get();
+    await Promise.all(
+      linkedRiskEvents.docs.map((doc) =>
+        doc.ref.update({
+          status: 'resolved',
+          resolutionCode,
+          resolvedByCaseId: caseId,
+          resolvedAt: FieldValue.serverTimestamp(),
+        }),
+      ),
+    );
+  }
+  return { ok: true, caseId, status: 'resolved' };
 }
 
 export async function resolveCrmCaseHandler(request: CallableRequest) {
@@ -897,30 +1175,130 @@ export async function resolveCrmCaseHandler(request: CallableRequest) {
   if (!snap.exists) throw new HttpsError('not-found', 'Kayıt bulunamadı.');
   const current = snap.data() as Json;
   assertSandboxCtx(ctx, current, text(request.data?.testRunId) || ctx.testRunId, requestEnvironment(request, ctx));
-  if (['resolved', 'closed'].includes(text(current.status))) {
-    return { ok: true, caseId, idempotent: true, status: current.status };
-  }
-  const corr = correlationId();
-  await ref.update({
-    status: 'resolved',
-    resolutionCode,
-    resolvedAt: FieldValue.serverTimestamp(),
-    updatedAt: FieldValue.serverTimestamp(),
-  });
-  await appendCaseActivity({
+  return writeCaseResolution({
     caseId,
-    action: 'resolution',
+    current,
+    resolutionCode,
     actorStaffId: ctx.staffId,
     actorRole: ctx.roleTemplate,
-    targetType: 'case',
-    targetId: caseId,
-    metadata: { resolutionCode },
     environment: ctx.environment,
-    testRunId: text(current.testRunId),
-    correlation: corr,
   });
-  return { ok: true, caseId, status: 'resolved' };
 }
+
+/**
+ * Owner request 2026-10-18: "destek kayıtları neden kendi kendine
+ * kapanmıyor işlem yapıldıktan sonra" — the automated outbound-call flows
+ * (satisfaction, provider onboarding, provider application interview) only
+ * ever marked a case "contacted"; a human had to open every single one and
+ * press the manual resolve button. Shared entry point for a system actor
+ * (the ElevenLabs post-call webhook) to auto-resolve a case once the
+ * underlying automated action has actually concluded. Never throws —
+ * callers are a webhook that must keep responding 200 either way.
+ */
+export async function resolveCrmCaseSystemCore(params: {
+  caseId: string;
+  resolutionCode: string;
+  extraMetadata?: Json;
+}): Promise<{ ok: true; caseId: string; status: string; idempotent?: boolean } | { ok: false }> {
+  const { caseId, resolutionCode, extraMetadata } = params;
+  try {
+    const ref = db().collection('crm_cases').doc(caseId);
+    const snap = await ref.get();
+    if (!snap.exists) return { ok: false };
+    const current = snap.data() as Json;
+    const environment: Environment = text(current.environment) === 'sandbox' ? 'sandbox' : 'live';
+    return await writeCaseResolution({
+      caseId,
+      current,
+      resolutionCode,
+      actorStaffId: 'system',
+      actorRole: 'system',
+      environment,
+      extraMetadata,
+    });
+  } catch (error) {
+    console.error('CRM_CASE_SYSTEM_RESOLVE_FAILED', {
+      caseId,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return { ok: false };
+  }
+}
+
+export const CRM_AUTOMATION_KEY = defineSecret('CRM_AUTOMATION_KEY');
+
+/**
+ * Owner request 2026-11-16: CRM Nöbetçisi (ofis automation, personal ADC,
+ * read-only elsewhere) needs a way to close support cases it already
+ * confirmed were handled (e.g. a call was made and the matter settled)
+ * without bypassing authorization/audit like a raw Firestore write would.
+ * Narrow on purpose: a shared-secret HTTPS endpoint (same pattern as the
+ * ElevenLabs webhook), never usable on security_threat/message_abuse/dispute
+ * cases (those stay human-only via resolveCrmCaseHandler), and requires the
+ * caller to state the evidence in `note` — logged on the activity record.
+ */
+const AUTOMATION_EXCLUDED_CASE_TYPES = new Set(['security_threat', 'message_abuse', 'dispute']);
+const AUTOMATION_ALLOWED_RESOLUTION_CODES = new Set(['support_call_handled']);
+
+function safeEqualStrings(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
+
+export const resolveCrmCaseAutomation = onRequest(
+  { cors: false, invoker: 'public', secrets: [CRM_AUTOMATION_KEY] },
+  async (req, res) => {
+    if (req.method !== 'POST') {
+      res.status(405).send('method_not_allowed');
+      return;
+    }
+    const providedKey = text(req.header('x-ofis-automation-key'));
+    if (!providedKey || !safeEqualStrings(providedKey, CRM_AUTOMATION_KEY.value())) {
+      res.status(401).json({ error: 'unauthorized' });
+      return;
+    }
+    const body = (req.body ?? {}) as Json;
+    const caseId = text(body.caseId);
+    const resolutionCode = text(body.resolutionCode);
+    const note = text(body.note);
+    if (!caseId || !AUTOMATION_ALLOWED_RESOLUTION_CODES.has(resolutionCode) || !note) {
+      res.status(400).json({ error: 'invalid_request' });
+      return;
+    }
+    const ref = db().collection('crm_cases').doc(caseId);
+    const snap = await ref.get();
+    if (!snap.exists) {
+      res.status(404).json({ error: 'not_found' });
+      return;
+    }
+    const current = snap.data() as Json;
+    if (AUTOMATION_EXCLUDED_CASE_TYPES.has(text(current.caseType))) {
+      res.status(403).json({ error: 'case_type_requires_human' });
+      return;
+    }
+    try {
+      const environment: Environment = text(current.environment) === 'sandbox' ? 'sandbox' : 'live';
+      const result = await writeCaseResolution({
+        caseId,
+        current,
+        resolutionCode,
+        actorStaffId: 'ofis_automation',
+        actorRole: 'automation',
+        environment,
+        extraMetadata: { note, source: 'crm_nobetcisi' },
+      });
+      res.status(200).json(result);
+    } catch (error) {
+      console.error('CRM_CASE_AUTOMATION_RESOLVE_FAILED', {
+        caseId,
+        message: error instanceof Error ? error.message : String(error),
+      });
+      res.status(500).json({ error: 'internal' });
+    }
+  },
+);
 
 export async function reopenCrmCaseHandler(request: CallableRequest) {
   const ctx = await loadStaffContext(request);
@@ -953,6 +1331,68 @@ export async function reopenCrmCaseHandler(request: CallableRequest) {
   return { ok: true, caseId, status: 'reopened' };
 }
 
+/**
+ * 2026-10-12 red-team denetimi: "hangi ustaya/müşteriye ne yapıldı — arandı
+ * mı, SMS atıldı mı, orijinal talebi neydi" sorularına CRM'den cevap
+ * verilemiyordu. `notifications` koleksiyonunda `relatedCaseId` alanı yok
+ * (onlarca gönderim noktasını değiştirmeden eklenecek kadar invaziv), bu
+ * yüzden case'in customerId/providerId'sine göre o kişiye giden TÜM
+ * bildirim geçmişini (sadece bu case'e değil) dolaylı eşleştirerek
+ * getiriyoruz — staff için "bu kişiye son zamanlarda ne gönderildi"
+ * sorusuna da cevap verir. `where+orderBy` farklı alanlarda composite index
+ * ister (expense_voucher.ts'teki 2026-10-07 INTERNAL hatası incident'i) —
+ * onun yerine sıralamayı burada, bellekte yapıyoruz.
+ */
+async function loadCaseContactHistory(data: Json): Promise<{
+  contactHistory: Json[];
+  originalRequest: Json | null;
+}> {
+  const contactUserId = text(data.customerId) || text(data.providerId);
+  const [notificationsSnap, supportSnap] = await Promise.all([
+    contactUserId
+      ? db().collection('notifications').where('userId', '==', contactUserId).limit(80).get()
+      : Promise.resolve(null),
+    text(data.caseId)
+      ? db().collection('customer_support_cases').where('caseId', '==', text(data.caseId)).limit(1).get()
+      : Promise.resolve(null),
+  ]);
+
+  const contactHistory = (notificationsSnap?.docs ?? [])
+    .map((d) => {
+      const n = d.data() as Json;
+      return {
+        notificationId: d.id,
+        eventKey: n.eventKey,
+        title: n.title,
+        channelResults: n.channelResults,
+        createdAt: n.createdAt,
+      };
+    })
+    .sort((a, b) => {
+      const am = (a.createdAt as FirebaseFirestore.Timestamp | undefined)?.toMillis?.() ?? 0;
+      const bm = (b.createdAt as FirebaseFirestore.Timestamp | undefined)?.toMillis?.() ?? 0;
+      return bm - am;
+    })
+    .slice(0, 30)
+    .map((n) => sanitizeCrmProjection(n));
+
+  const supportDoc = supportSnap?.docs[0];
+  const originalRequest = supportDoc
+    ? sanitizeCrmProjection({
+        subject: supportDoc.data().subject,
+        description: supportDoc.data().description,
+        category: supportDoc.data().category,
+        categoryLabelTr: supportDoc.data().categoryLabelTr,
+        preferredCallback: supportDoc.data().preferredCallback,
+        callbackPhone: supportDoc.data().callbackPhone,
+        customerStatus: supportDoc.data().customerStatus,
+        createdAt: supportDoc.data().createdAt,
+      })
+    : null;
+
+  return { contactHistory, originalRequest };
+}
+
 export async function getCrmCaseDetailHandler(request: CallableRequest) {
   const ctx = await loadStaffContext(request);
   assertStaffPermission(ctx, 'cases.read');
@@ -967,10 +1407,78 @@ export async function getCrmCaseDetailHandler(request: CallableRequest) {
     .orderBy('createdAt', 'asc')
     .limit(100)
     .get();
+  const { contactHistory, originalRequest } = await loadCaseContactHistory(data);
+  const [withApplicant] = await joinApplicantInfo([caseProjection(snap.id, data)]);
   return {
-    case: caseProjection(snap.id, data),
+    case: withApplicant,
     timeline: timeline.docs.map((d) => sanitizeCrmProjection(d.data() as Json)),
+    contactHistory,
+    originalRequest,
   };
+}
+
+/**
+ * Personelin elle "aradım" / "SMS attım" / "mesaj gönderdim" diye
+ * işaretleyebilmesi için — AI aramaları otomatik loglanıyor ama insan
+ * aramalarını loglayan hiçbir mekanizma yoktu (2026-10-12 red-team
+ * denetimi). `lastManualContactAt/Kind` liste ekranında hızlı gösterim
+ * için case dokümanına da yazılır.
+ */
+/**
+ * Shared by the staff-facing callable and the CRM Rehber tool-use loop —
+ * same reasoning as addCaseNoteCore: this only RECORDS a contact that
+ * already happened (staff said "I called them"), it never sends anything
+ * itself, so it stays on the "AI can just do it" side of the line.
+ */
+export async function logManualContactCore(
+  ctx: StaffContext,
+  caseId: string,
+  kind: string,
+  note: string,
+): Promise<{ ok: true; caseId: string }> {
+  assertStaffPermission(ctx, 'cases.update');
+  if (!caseId) throw new HttpsError('invalid-argument', 'Kayıt kimliği gerekli.');
+  if (!['call', 'sms', 'message'].includes(kind)) {
+    throw new HttpsError('invalid-argument', 'kind "call", "sms" veya "message" olmalı.');
+  }
+  const trimmedNote = note.slice(0, 500);
+  const caseRef = db().collection('crm_cases').doc(caseId);
+  const snap = await caseRef.get();
+  if (!snap.exists) throw new HttpsError('not-found', 'Kayıt bulunamadı.');
+  const data = snap.data() as Json;
+  assertSandboxCtx(ctx, data, ctx.testRunId, ctx.environment);
+
+  await caseRef.set(
+    {
+      lastManualContactAt: FieldValue.serverTimestamp(),
+      lastManualContactKind: kind,
+      updatedAt: FieldValue.serverTimestamp(),
+    },
+    { merge: true },
+  );
+  await appendCaseActivity({
+    caseId,
+    action: 'manual_contact_logged',
+    actorStaffId: ctx.staffId,
+    actorRole: ctx.roleTemplate,
+    targetType: 'case',
+    targetId: caseId,
+    metadata: { kind, note: trimmedNote || null },
+    environment: ctx.environment,
+    testRunId: text(data.testRunId),
+    correlation: correlationId(),
+  });
+  return { ok: true, caseId };
+}
+
+export async function logCaseManualContactHandler(request: CallableRequest) {
+  const ctx = await loadStaffContext(request);
+  return logManualContactCore(
+    ctx,
+    text(request.data?.caseId),
+    text(request.data?.kind),
+    text(request.data?.note),
+  );
 }
 
 export async function listCrmCasesHandler(request: CallableRequest) {
@@ -989,8 +1497,9 @@ export async function listCrmCasesHandler(request: CallableRequest) {
   if (queue) query = query.where('queue', '==', queue);
   if (assignedToMe) query = query.where('assignedAgentId', '==', ctx.staffId);
   const snap = await query.limit(limit).get();
+  const projected = snap.docs.map((d) => caseProjection(d.id, d.data() as Json));
   return {
-    cases: snap.docs.map((d) => caseProjection(d.id, d.data() as Json)),
+    cases: await joinApplicantInfo(projected),
     count: snap.size,
   };
 }
@@ -1214,6 +1723,7 @@ export const addCrmCaseNote = onCall(addCrmCaseNoteHandler);
 export const resolveCrmCase = onCall(resolveCrmCaseHandler);
 export const reopenCrmCase = onCall(reopenCrmCaseHandler);
 export const getCrmCaseDetail = onCall(getCrmCaseDetailHandler);
+export const logCaseManualContact = onCall(logCaseManualContactHandler);
 export const listCrmCases = onCall(listCrmCasesHandler);
 export const createCrmTask = onCall(createCrmTaskHandler);
 export const completeCrmTask = onCall(completeCrmTaskHandler);
