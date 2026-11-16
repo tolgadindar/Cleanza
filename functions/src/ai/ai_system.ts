@@ -38,6 +38,7 @@ import {
   scopePilotRowsToCity,
   type ReadinessStatus,
 } from './pilot_core';
+import { writeUrgentWorkflow } from '../messaging/platform_message_system';
 
 type Json = Record<string, unknown>;
 const db = () => adminFirestore();
@@ -446,15 +447,18 @@ export async function moderatePlatformMessageHandler(request: CallableRequest) {
     createdAt: FieldValue.serverTimestamp(),
   });
   if (mod.requiresUrgentCase) {
-    await db().collection('ai_risk_events').doc().set({
-      riskType: 'threat',
-      severity: 'critical',
-      sourceModerationId: ref.id,
-      status: 'open',
+    // Bu yol daha önce sadece 'ai_risk_events' yazıyordu, 'crm_cases' hiç
+    // açılmıyordu — gerçek bir tehdit hiçbir personelin kuyruğuna düşmüyordu.
+    // messaging/platform_message_system.ts'teki aynı mantığı (ikisini birden
+    // yazan writeUrgentWorkflow) burada da kullanıyoruz, tekrar yazmıyoruz.
+    await writeUrgentWorkflow({
+      moderationEventId: ref.id,
+      actorId: uid,
       environment,
-      testRunId: testRunId ?? null,
-      correlationId: corr,
-      createdAt: FieldValue.serverTimestamp(),
+      testRunId: testRunId || undefined,
+      correlation: corr,
+      sourceType,
+      preview: mod.redactedText.slice(0, 280),
     });
   }
   const safeExplanation = mod.action === 'block_message'
