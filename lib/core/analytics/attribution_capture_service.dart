@@ -65,11 +65,38 @@ class AttributionCaptureService {
     }
   }
 
+  /// Stores attribution that did not come from the page URL — the Android
+  /// Play install referrer (see InstallReferrerService). Same record shape and
+  /// the same first-touch rule as the web capture: an existing record is kept.
+  static Future<void> storeExternal(
+    Map<String, String> params, {
+    required String funnel,
+    required String landingPath,
+  }) async {
+    if (params.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final existing = prefs.getString(_prefsKey);
+      if (existing != null && existing.isNotEmpty) return;
+      await prefs.setString(
+        _prefsKey,
+        jsonEncode({
+          ...params,
+          'funnel': funnel,
+          'capturedAt': DateTime.now().toIso8601String(),
+          'landingPath': landingPath,
+        }),
+      );
+    } catch (e) {
+      debugPrint('[AttributionCaptureService] storeExternal failed: $e');
+    }
+  }
+
   /// The stored attribution record, or null if none was ever captured.
   /// Used when creating a job/account so the click can be joined to the
-  /// eventual conversion.
+  /// eventual conversion. Web URL captures and Android install-referrer
+  /// captures share the same store.
   static Future<Map<String, String>?> read() async {
-    if (!kIsWeb) return null;
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_prefsKey);

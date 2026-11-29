@@ -9,6 +9,7 @@ import {
   type Environment,
   type ModerationAction,
 } from '../ai/ai_core';
+import { routeCaseQueue } from '../admin/crm_workspace';
 import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
 import { observeAppCheckToken } from '../security/app_check_policy';
 import { adminFirestore } from '../test_accounts/admin_sdk';
@@ -157,6 +158,8 @@ export async function writeUrgentWorkflow(params: {
   environment: Environment;
   testRunId?: string;
   correlation: string;
+  sourceType: string;
+  preview: string;
 }): Promise<void> {
   await db().collection('ai_risk_events').doc().set({
     riskType: 'threat',
@@ -171,10 +174,22 @@ export async function writeUrgentWorkflow(params: {
     correlationId: params.correlation,
     createdAt: FieldValue.serverTimestamp(),
   });
+  const queue = routeCaseQueue('security_threat', 'urgent');
   await db().collection('crm_cases').add({
     caseType: 'security_threat',
     priority: 'urgent',
     status: 'open',
+    subject: `Güvenlik incelemesi: ${params.sourceType}`,
+    description: [
+      `Kaynak: ${params.sourceType}`,
+      `Aktör: ${params.actorId}`,
+      `Moderasyon kaydı: ${params.moderationEventId}`,
+      '',
+      `Tetikleyen metin (redakte): ${params.preview || '—'}`,
+    ].join('\n'),
+    assignedTeam: queue,
+    queue,
+    tags: ['security_threat', `source:${params.sourceType}`],
     sourceModerationId: params.moderationEventId,
     actorId: params.actorId,
     environment: params.environment,
@@ -240,6 +255,8 @@ export async function sendPlatformMessageHandler(request: CallableRequest) {
       environment,
       testRunId,
       correlation,
+      sourceType: 'platform_chat',
+      preview: mod.redactedText.slice(0, 280),
     });
   }
 

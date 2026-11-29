@@ -154,7 +154,7 @@ export function evaluateGuestCustomerPhoneAccount(
   return { allowed: !isProviderAccount };
 }
 
-function sanitizeDisplayName(raw: unknown): string {
+export function sanitizeDisplayName(raw: unknown): string {
   return String(raw ?? '')
     .replace(/[^\p{L}\p{N} .'\-]/gu, '')
     .trim()
@@ -232,6 +232,13 @@ async function provisionProviderSession(phone: string, rawDisplayName: unknown) 
                 roles: ['provider'],
                 isProvider: true,
                 isCustomer: false,
+                // Without this, a quick-signup usta who never continues to
+                // provider_interview_screen.dart (which is the only other
+                // place that sets this) has providerStatus left unset —
+                // invisible to CRM's "Bekleyen başvurular" queue forever,
+                // since that query requires providerStatus=='pending_review'
+                // (found 2026-10-11: real signups going unseen by staff).
+                providerStatus: 'pending_review',
                 ...(displayName ? { displayName } : {}),
                 signupSource: 'provider_quick_signup',
                 createdAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -242,32 +249,68 @@ async function provisionProviderSession(phone: string, rawDisplayName: unknown) 
       ),
   );
 
-  // Best effort: mark the CRM lead registered so staff stop chasing it. Never
-  // blocks the sign-up.
-  try {
-    const leads = await db().collection('provider_quick_leads').where('phone', '==', phone).limit(5).get();
-    await Promise.all(
-      leads.docs.map((doc) =>
-        doc.ref.set(
-          {
-            status: 'registered',
-            registeredUid: uid,
-            registeredAt: admin.firestore.FieldValue.serverTimestamp(),
-          },
-          { merge: true },
-        ),
-      ),
-    );
-  } catch (error) {
+  // Best effort: mark the CRM lead registered and backfill the name/trade it
+  // already gave onto the account. Never blocks the sign-up.
+  await matchAndBackfillProviderFromLead(uid, phone, userSnap.data()).catch((error) =>
     console.error('provider quick signup: lead link failed', {
       message: error instanceof Error ? error.message : String(error),
-    });
-  }
+    }),
+  );
 
   const customToken = await guestStep('PROVIDER_CREATE_CUSTOM_TOKEN', () =>
     admin.auth().createCustomToken(uid),
   );
   return { ok: true, phone, customToken, isNewProvider: decision.isNew };
+}
+
+/**
+ * Root cause (found live 2026-10-16, CRM showing "İsimsiz başvuru" for every
+ * usta application): quick-signup is phone+SMS only — it never collects a
+ * name — while the ad lead (provider_quick_leads) DID collect name/trades,
+ * but nothing ever copied that back onto the new users doc once the lead
+ * signed up by phone. No staff left to notice the gap and patch it by hand,
+ * so it never closed. Called both at signup time (above) and from the CRM
+ * backlog sweep (crm_backlog_sweep.ts) for providers who signed up before
+ * this fix existed. Marks matching leads "registered" either way; only
+ * writes name/category onto the user doc when it doesn't already have one.
+ */
+export async function matchAndBackfillProviderFromLead(
+  uid: string,
+  phone: string,
+  existingUser: Record<string, unknown> | undefined,
+): Promise<void> {
+  const leads = await db().collection('provider_quick_leads').where('phone', '==', phone).limit(5).get();
+  if (leads.empty) return;
+  const leadWithName = leads.docs.find((doc) => sanitizeDisplayName(doc.data().fullName));
+  const existingName =
+    sanitizeDisplayName(existingUser?.fullName) || sanitizeDisplayName(existingUser?.displayName);
+  const existingCategory = String(existingUser?.primaryCategory ?? '').trim();
+  const userBackfill: Record<string, unknown> = {};
+  if (leadWithName && !existingName) {
+    const leadName = sanitizeDisplayName(leadWithName.data().fullName);
+    userBackfill.fullName = leadName;
+    userBackfill.displayName = leadName;
+  }
+  if (leadWithName && !existingCategory) {
+    const trades = (leadWithName.data().trades as unknown[] | undefined) ?? [];
+    const firstTrade = typeof trades[0] === 'string' ? trades[0].trim() : '';
+    if (firstTrade) userBackfill.primaryCategory = firstTrade;
+  }
+  await Promise.all([
+    ...leads.docs.map((doc) =>
+      doc.ref.set(
+        {
+          status: 'registered',
+          registeredUid: uid,
+          registeredAt: admin.firestore.FieldValue.serverTimestamp(),
+        },
+        { merge: true },
+      ),
+    ),
+    ...(Object.keys(userBackfill).length > 0
+      ? [db().collection('users').doc(uid).set(userBackfill, { merge: true })]
+      : []),
+  ]);
 }
 
 export async function verifyPhoneOtpHandler(request: CallableRequest) {

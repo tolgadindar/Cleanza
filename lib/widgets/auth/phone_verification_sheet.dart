@@ -359,6 +359,36 @@ class _PhoneVerificationSheetState
         ),
       ],
       const SizedBox(height: 20),
+      // Google leads here, phone follows (2026-10-26: red-team flagged the
+      // mandatory SMS wait as a drop-off risk for ad traffic that just spent
+      // several minutes on the intake wizard). Phone stays fully available
+      // for users without a Google account — nothing is removed, just
+      // reordered.
+      if (widget.showGoogleOption) ...[
+        buildGoogleSignInButton(enabled: !_busy),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: Divider(color: AppTheme.textCream.withValues(alpha: 0.15)),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text(
+                'veya telefon numarasıyla',
+                style: TextStyle(
+                  color: AppTheme.textCream.withValues(alpha: 0.55),
+                  fontSize: 12,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Divider(color: AppTheme.textCream.withValues(alpha: 0.15)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+      ],
       Container(
         decoration: BoxDecoration(
           color: AppTheme.surfaceOlive,
@@ -419,31 +449,6 @@ class _PhoneVerificationSheetState
                 ),
         ),
       ),
-      if (widget.showGoogleOption) ...[
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: Divider(color: AppTheme.textCream.withValues(alpha: 0.15)),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Text(
-                'veya',
-                style: TextStyle(
-                  color: AppTheme.textCream.withValues(alpha: 0.55),
-                  fontSize: 12,
-                ),
-              ),
-            ),
-            Expanded(
-              child: Divider(color: AppTheme.textCream.withValues(alpha: 0.15)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        buildGoogleSignInButton(enabled: !_busy),
-      ],
     ];
   }
 

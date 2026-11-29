@@ -228,6 +228,14 @@ class JobActionPolicy {
 
     if (isAwaitingProviderOtp(job)) {
       // Provider drives OTP; customer waits (banner). Primary via resolver.
+      // Ama shouldShowLateStagePolicyBanner (aynı canCustomerRequestCancelReview
+      // kontrolü) bu durumda da true dönebiliyor — banner "İptal talebi
+      // oluşturabilirsiniz" diyor ama düğme hiç yoktu, çıkmaz sokaktı
+      // (2026-10-07, canlı iş ile doğrulandı). Banner'ın vaat ettiği eylemi
+      // burada da ekle.
+      if (canCustomerRequestCancelReview(job, actorUid: actorUid)) {
+        actions.add(JobCustomerAction.requestCancelReview);
+      }
     } else if (status == JobStatusValue.completed ||
         status == JobStatusValue.projectCompleted) {
       if (canCreateComplaint(job)) {

@@ -1043,6 +1043,15 @@ export const onJobCreated = onDocumentCreated(
   const category = job.category;
   const city = job.city;
 
+  if (job.cleanzaManaged === true) {
+    await notifyStaffOfEvent(
+      'Cleanza Halletsin Talebi',
+      `${city || ''} ${category || ''}: ustaları arayıp fiyat sunmanız bekleniyor.`.trim(),
+      { type: 'new_job', jobId: event.params.jobId },
+    ).catch((error) => console.error('notifyStaffOfEvent(cleanza_managed) failed', error));
+    return;
+  }
+
   let query: FirebaseFirestore.Query = db
     .collection('users')
     .where('userType', '==', 'provider')

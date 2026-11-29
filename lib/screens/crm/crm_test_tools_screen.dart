@@ -74,11 +74,21 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
   bool _loading = false;
   bool _showTechnicalDetails = false;
   String? _error;
+
+  // TestAccountConstants.password throws UnsupportedError in release builds
+  // (by design — test passwords must never ship in production JS). The
+  // _loginAsTest buttons below are a no-op there: the error lands in _error,
+  // far enough down the page that staff saw "nothing happens" and kept
+  // retrying. Disable them in release and say why, instead of failing silently.
+  static const bool _testLoginAvailable = !kReleaseMode;
   List<Map<String, dynamic>> _results = const [];
   String? _matchDiagnosticText;
   Map<String, dynamic>? _prelaunchDryRun;
   Map<String, dynamic>? _prelaunchResult;
   bool _prelaunchConfirmChecked = false;
+  Map<String, dynamic>? _voiceBackfillResult;
+  Map<String, dynamic>? _pendingSupportResult;
+  Map<String, dynamic>? _pendingProviderApplicationResult;
 
   Future<void> _repairStuckDiscovery() async {
     setState(() {
@@ -181,6 +191,106 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = 'Eşleşme kontrolü başarısız: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _runVoiceRecordingBackfill() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+      _voiceBackfillResult = null;
+    });
+    try {
+      final callable = FirebaseFunctions.instanceFor(
+        region: 'us-central1',
+      ).httpsCallable('backfillVoiceRecordingUrls');
+      final response = await callable.call();
+      final data = Map<String, dynamic>.from(response.data as Map);
+      if (!mounted) return;
+      setState(() => _voiceBackfillResult = data);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${data['scanned'] ?? 0} tarandı, ${data['updated'] ?? 0} güncellendi.',
+          ),
+          backgroundColor: AppTheme.accentMustard,
+        ),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message ?? 'Geçmiş veri eşleştirme başarısız');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = 'Geçmiş veri eşleştirme başarısız: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _runProcessPendingSupportCases() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+      _pendingSupportResult = null;
+    });
+    try {
+      final callable = FirebaseFunctions.instanceFor(
+        region: 'us-central1',
+      ).httpsCallable('processPendingCustomerSupportCases');
+      final response = await callable.call();
+      final data = Map<String, dynamic>.from(response.data as Map);
+      if (!mounted) return;
+      setState(() => _pendingSupportResult = data);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${data['scanned'] ?? 0} tarandı — ${data['calledCount'] ?? 0} arandı, '
+            '${data['messagedCount'] ?? 0} mesaj/bildirim gönderildi.',
+          ),
+          backgroundColor: AppTheme.accentMustard,
+        ),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message ?? 'Bekleyen destek kayıtları işlenemedi');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = 'Bekleyen destek kayıtları işlenemedi: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _runProcessPendingProviderApplications() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+      _pendingProviderApplicationResult = null;
+    });
+    try {
+      final callable = FirebaseFunctions.instanceFor(
+        region: 'us-central1',
+      ).httpsCallable('processPendingProviderApplicationCases');
+      final response = await callable.call();
+      final data = Map<String, dynamic>.from(response.data as Map);
+      if (!mounted) return;
+      setState(() => _pendingProviderApplicationResult = data);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${data['scanned'] ?? 0} tarandı — ${data['calledCount'] ?? 0} usta adayı arandı.',
+          ),
+          backgroundColor: AppTheme.accentMustard,
+        ),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message ?? 'Usta başvuru mülakatları işlenemedi');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = 'Usta başvuru mülakatları işlenemedi: $e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -695,7 +805,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton(
-                  onPressed: _loading
+                  onPressed: (_loading || !_testLoginAvailable)
                       ? null
                       : () => _loginAsTest(
                           targetEmail: TestAccountConstants.customerEmail,
@@ -711,7 +821,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(
-                  onPressed: _loading
+                  onPressed: (_loading || !_testLoginAvailable)
                       ? null
                       : () => _loginAsTest(
                           targetEmail: TestAccountConstants.providerEmail,
@@ -727,7 +837,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(
-                  onPressed: _loading
+                  onPressed: (_loading || !_testLoginAvailable)
                       ? null
                       : () => _loginAsTest(
                           targetEmail: TestAccountConstants.discoveryEmail,
@@ -741,6 +851,17 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                   ),
                   child: const Text('Keşif Ustası Olarak Test Et'),
                 ),
+                if (!_testLoginAvailable) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Bu butonlar yalnızca yerel geliştirme ortamında (localhost) çalışır — '
+                    'test şifreleri production derlemesine dahil edilmez.',
+                    style: TextStyle(
+                      color: AppTheme.textCream.withValues(alpha: 0.6),
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(
@@ -900,7 +1021,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton(
-                  onPressed: _loading
+                  onPressed: (_loading || !_testLoginAvailable)
                       ? null
                       : () => _loginAsTest(
                           targetEmail: TestAccountConstants.superTestEmail,
@@ -914,6 +1035,17 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
                   ),
                   child: const Text('Süper Test Hesabına Geç'),
                 ),
+                if (!_testLoginAvailable)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Yalnızca yerel geliştirme ortamında çalışır (localhost).',
+                      style: TextStyle(
+                        color: AppTheme.textCream.withValues(alpha: 0.6),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: _loading
@@ -1012,6 +1144,111 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
             const SizedBox(height: 12),
             _prelaunchSummaryCard(_prelaunchResult!, title: 'Sıfırlama sonucu'),
           ],
+          const SizedBox(height: 16),
+          _sectionCard(
+            title: 'Destek Kaydı Geçmiş Veri Bakımı',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Ses kaydı linki (recordingUrl) alanı 12.10.2026\'da eklendi — '
+                  'bu tarihten önceki sesli YZ aramalarında mevcut '
+                  'konuşma kimliğinden yeniden hesaplanır (ElevenLabs\'a tekrar '
+                  'istek atılmaz, tahmin yapılmaz). Ayrıca kaç usta onboarding '
+                  'araması kaydı bulunduğunu da gösterir — bugün tüm kademelerde '
+                  '"call" kapalı olduğu için bu sayı 0 çıkması beklenir.',
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.8),
+                    height: 1.35,
+                    fontSize: 12.5,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                FilledButton(
+                  onPressed: _loading ? null : _runVoiceRecordingBackfill,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.accentMustard,
+                    foregroundColor: AppTheme.backgroundOlive,
+                  ),
+                  child: const Text('Ses Kaydı Linklerini Geçmişe Doldur'),
+                ),
+                if (_voiceBackfillResult != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Tarandı: ${_voiceBackfillResult!['scanned'] ?? '—'} · '
+                    'Güncellendi: ${_voiceBackfillResult!['updated'] ?? '—'} · '
+                    'Usta onboarding arama kaydı: '
+                    '${_voiceBackfillResult!['providerOnboardingCallCasesFound'] ?? '—'}',
+                    style: TextStyle(color: AppTheme.textCream, height: 1.4),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Text(
+                  'Bekleyen destek kayıtlarını şimdi işle: geri arama isteyeni '
+                  'AI arar, istemeyene AI otomatik bildirim/SMS gönderir. '
+                  'Zaten aranmış/mesaj atılmış kayıtlara dokunmaz — birden '
+                  'fazla kez basmak güvenlidir.',
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.8),
+                    height: 1.35,
+                    fontSize: 12.5,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                FilledButton(
+                  onPressed: _loading ? null : _runProcessPendingSupportCases,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.accentMustard,
+                    foregroundColor: AppTheme.backgroundOlive,
+                  ),
+                  child: const Text('Bekleyen Destek Kayıtlarını Şimdi İşle'),
+                ),
+                if (_pendingSupportResult != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Tarandı: ${_pendingSupportResult!['scanned'] ?? '—'} · '
+                    'Arandı: ${_pendingSupportResult!['calledCount'] ?? '—'} · '
+                    'Mesaj/bildirim: ${_pendingSupportResult!['messagedCount'] ?? '—'} · '
+                    'Telefon eksik: ${_pendingSupportResult!['skippedNoPhoneCount'] ?? '—'}',
+                    style: TextStyle(color: AppTheme.textCream, height: 1.4),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Text(
+                  'Bekleyen usta/keşif operatörü başvuru mülakatlarını şimdi '
+                  'ara: her başvuru kaydı için mevcut telefon numarasını '
+                  'kullanıcı profilinden tazeleyip AI mülakat araması yapar. '
+                  'Zaten aranmış kayıtlara dokunmaz — birden fazla kez basmak '
+                  'güvenlidir.',
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.8),
+                    height: 1.35,
+                    fontSize: 12.5,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                FilledButton(
+                  onPressed: _loading
+                      ? null
+                      : _runProcessPendingProviderApplications,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.accentMustard,
+                    foregroundColor: AppTheme.backgroundOlive,
+                  ),
+                  child: const Text('Bekleyen Usta Başvuru Mülakatlarını Şimdi Ara'),
+                ),
+                if (_pendingProviderApplicationResult != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Tarandı: ${_pendingProviderApplicationResult!['scanned'] ?? '—'} · '
+                    'Arandı: ${_pendingProviderApplicationResult!['calledCount'] ?? '—'} · '
+                    'Telefon eksik: ${_pendingProviderApplicationResult!['skippedNoPhoneCount'] ?? '—'}',
+                    style: TextStyle(color: AppTheme.textCream, height: 1.4),
+                  ),
+                ],
+              ],
+            ),
+          ),
           const SizedBox(height: 16),
           _sectionCard(
             title: 'Gelişmiş Teknik Araçlar',

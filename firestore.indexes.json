@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "messages",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "chatId", "order": "ASCENDING" },
+        { "fieldPath": "timestamp", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "expenseVouchersPrivate",
       "queryScope": "COLLECTION",
       "fields": [
@@ -275,6 +283,14 @@
       "fields": [
         { "fieldPath": "isTestData", "order": "ASCENDING" },
         { "fieldPath": "testRunId", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "adminAuditEvents",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "eventType", "order": "ASCENDING" },
+        { "fieldPath": "serverTimestamp", "order": "ASCENDING" }
       ]
     },
     {

@@ -1,15 +1,19 @@
 void ensureMetaPixelInitialized() {}
 
-void trackMetaCompleteRegistration({
+String? trackMetaCompleteRegistration({
   required String method,
   required String role,
-}) {}
+}) => null;
 
-void trackMetaJobCreated({
+String? trackMetaJobCreated({
   required String category,
   required bool requiresDiscovery,
-}) {}
+}) => null;
 
-void trackMetaProviderLead() {}
+String? trackMetaProviderLead() => null;
 
 void trackMetaProviderContact() {}
+
+void trackMetaJobIntentShown() {}
+
+({String? fbp, String? fbc}) readMetaFbCookies() => (fbp: null, fbc: null);

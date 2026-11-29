@@ -211,6 +211,8 @@ async function createChangeOrderCheckoutSessionHandler(request) {
     await paymentRef.set({
         grossMinor,
         platformCommissionMinor: platformMinor,
+        platformFeeNetMinor: (0, phase12_domain_1.moneyToMinor)(pricing.platformFeeNet),
+        platformFeeVatMinor: (0, phase12_domain_1.moneyToMinor)(pricing.platformFeeVat),
         providerAmountMinor: providerMinor,
         currency: 'TRY',
         provider: 'iyzico',

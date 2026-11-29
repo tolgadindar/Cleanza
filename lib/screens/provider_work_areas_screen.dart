@@ -6,13 +6,29 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/auth_provider.dart';
+import '../features/auth/controller/firestore_provider.dart';
+import '../utils/feedback_utils.dart';
+import '../utils/turkish_cities.dart';
 import 'address_screen.dart';
 
-class ProviderWorkAreasScreen extends ConsumerWidget {
+class ProviderWorkAreasScreen extends ConsumerStatefulWidget {
   const ProviderWorkAreasScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProviderWorkAreasScreen> createState() =>
+      _ProviderWorkAreasScreenState();
+}
+
+class _ProviderWorkAreasScreenState
+    extends ConsumerState<ProviderWorkAreasScreen> {
+  static const int _maxDistricts = 5;
+
+  Set<String> _selectedDistricts = {};
+  bool _initialized = false;
+  bool _isSaving = false;
+
+  @override
+  Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final currentUserAsync = ref.watch(currentUserModelProvider);
 
@@ -36,7 +52,15 @@ class ProviderWorkAreasScreen extends ConsumerWidget {
           final city = user.city ?? "";
           final district = user.district ?? "";
           final address = user.address ?? "";
-          final serviceAreas = user.serviceAreas ?? [];
+          final serviceCity =
+              TurkishCities.normalizeCity(user.serviceCity) ??
+              TurkishCities.defaultCity;
+
+          if (!_initialized) {
+            _initialized = true;
+            _selectedDistricts = (user.serviceDistricts ?? const <String>[])
+                .toSet();
+          }
 
           return SingleChildScrollView(
             padding: EdgeInsets.all(24.w),
@@ -172,74 +196,97 @@ class ProviderWorkAreasScreen extends ConsumerWidget {
                     color: colorScheme.onBackground,
                   ),
                 ),
+                SizedBox(height: 4.h),
+                Text(
+                  "Hizmet verebileceğin en fazla $_maxDistricts ilçeyi seç.",
+                  style: TextStyle(
+                    color: colorScheme.onBackground.withOpacity(0.75),
+                    fontSize: 13,
+                  ),
+                ),
                 SizedBox(height: 12.h),
 
-                if (serviceAreas.isEmpty)
-                  Container(
-                    padding: EdgeInsets.all(24.w),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surfaceOlive,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppTheme.secondaryGrey.withOpacity(0.3),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: TurkishCities.districtsForCity(serviceCity).map((
+                    district,
+                  ) {
+                    final selected = _selectedDistricts.contains(district);
+                    final atLimit =
+                        _selectedDistricts.length >= _maxDistricts &&
+                        !selected;
+                    return ChoiceChip(
+                      label: Text(district),
+                      selected: selected,
+                      onSelected: atLimit
+                          ? null
+                          : (value) {
+                              setState(() {
+                                if (value) {
+                                  _selectedDistricts.add(district);
+                                } else {
+                                  _selectedDistricts.remove(district);
+                                }
+                              });
+                            },
+                      selectedColor: AppTheme.accentMustard,
+                      disabledColor: AppTheme.surfaceOlive.withOpacity(0.6),
+                      labelStyle: TextStyle(
+                        color: atLimit
+                            ? AppTheme.secondaryGrey
+                            : (selected
+                                  ? AppTheme.backgroundOlive
+                                  : colorScheme.onSurface),
+                        fontWeight: FontWeight.w600,
+                      ),
+                      backgroundColor: AppTheme.surfaceOlive,
+                      side: BorderSide(
+                        color: selected
+                            ? AppTheme.accentMustard
+                            : AppTheme.secondaryGrey.withOpacity(
+                                atLimit ? 0.2 : 0.4,
+                              ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                SizedBox(height: 20.h),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _isSaving
+                        ? null
+                        : () => _saveDistricts(user.uid, serviceCity),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colorScheme.primary,
+                      foregroundColor: colorScheme.onPrimary,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.location_off,
-                          size: 48,
-                          color: AppTheme.secondaryGrey,
-                        ),
-                        SizedBox(height: 12.h),
-                        Text(
-                          "Henüz çalışma bölgesi eklenmemiş",
-                          style: TextStyle(
-                            color: colorScheme.onSurface.withOpacity(0.8),
-                            fontSize: 14,
+                    child: _isSaving
+                        ? SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                colorScheme.onPrimary,
+                              ),
+                            ),
+                          )
+                        : Text(
+                            "Kaydet (${_selectedDistricts.length} seçili)",
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.onPrimary,
+                            ),
                           ),
-                          textAlign: TextAlign.center,
-                        ),
-                        SizedBox(height: 8.h),
-                        Text(
-                          "Ana adresiniz çalışma bölgeniz olarak kullanılacak",
-                          style: TextStyle(
-                            color: colorScheme.onSurface.withOpacity(0.6),
-                            fontSize: 12,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: serviceAreas.map((area) {
-                      return Chip(
-                        label: Text(area),
-                        backgroundColor: AppTheme.primaryOlive.withOpacity(
-                          0.18,
-                        ),
-                        labelStyle: TextStyle(
-                          color: colorScheme.onSurface,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                          side: BorderSide(
-                            color: AppTheme.accentMustard.withOpacity(0.5),
-                          ),
-                        ),
-                      );
-                    }).toList(),
                   ),
+                ),
               ],
             ),
           );
@@ -248,5 +295,50 @@ class ProviderWorkAreasScreen extends ConsumerWidget {
         error: (_, __) => Center(child: Text("Hata oluştu")),
       ),
     );
+  }
+
+  Future<void> _saveDistricts(String uid, String serviceCity) async {
+    if (_selectedDistricts.isEmpty) {
+      showThemedSnackBar(
+        context,
+        'En az 1 ilçe seçmelisiniz.',
+        type: FeedbackType.warning,
+      );
+      return;
+    }
+
+    setState(() => _isSaving = true);
+    try {
+      final firestoreService = ref.read(firestoreServiceProvider);
+      final user = ref.read(currentUserModelProvider).value;
+      if (user == null) throw Exception("Kullanıcı bulunamadı");
+
+      final districts = _selectedDistricts.toList();
+      final serviceAreas = districts.map((d) => '$serviceCity/$d').toList();
+
+      final updatedUser = user.copyWith(
+        serviceCity: serviceCity,
+        serviceDistricts: districts,
+        serviceAreas: serviceAreas,
+        updatedAt: DateTime.now(),
+      );
+
+      await firestoreService.updateUser(updatedUser);
+      ref.invalidate(currentUserModelProvider);
+
+      if (mounted) {
+        showThemedSnackBar(
+          context,
+          "${districts.length} çalışma bölgesi kaydedildi!",
+          type: FeedbackType.success,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        showThemedSnackBar(context, "Hata: $e", type: FeedbackType.error);
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 }

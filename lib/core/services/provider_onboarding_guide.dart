@@ -23,6 +23,10 @@ class ProviderOnboardingGuide {
   static const String providerLink =
       '$providerHost/?utm_source=whatsapp&utm_medium=crm&utm_campaign=usta_onboarding';
 
+  /// Static player page (web/usta-egitim.html) — shown on the usta landing,
+  /// the post-application screen, the Akademi guide tab and the CRM follow-up.
+  static const String trainingVideoUrl = '$providerHost/usta-egitim.html';
+
   static String get requiredDocumentsText => ProviderDocumentType.alwaysRequired
       .map(ProviderDocumentType.label)
       .join(', ');
@@ -64,6 +68,9 @@ class ProviderOnboardingGuide {
       'Başlamak için sırayla:',
       for (var i = 0; i < steps.length; i++)
         '${i + 1}) ${steps[i].title}${i == 0 ? ': $providerLink' : ''}',
+      '',
+      'Adımları 90 saniyelik videoda izleyebilirsiniz: '
+          '$trainingVideoUrl?utm_source=whatsapp&utm_medium=crm',
       '',
       'Takıldığınız yerde bu mesaja yazmanız yeterli.',
     ];

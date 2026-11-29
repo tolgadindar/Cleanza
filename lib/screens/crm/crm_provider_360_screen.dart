@@ -119,6 +119,7 @@ class _CrmProvider360ScreenState extends State<CrmProvider360Screen> {
                 approvalStatus: data['approvalStatus']?.toString(),
                 suspensionStatus: data['suspensionStatus']?.toString(),
                 onChanged: _reload,
+                onDeleted: () => Navigator.of(context).pop(true),
               ),
             ],
           );

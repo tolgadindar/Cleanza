@@ -555,8 +555,8 @@ class _CorporateHomeDashboardHost extends StatelessWidget {
         return StreamBuilder<List<MaintenanceOccurrence>>(
           stream: recurring.watchOccurrences(orgId),
           builder: (context, occSnap) {
-            return FutureBuilder<List<Map<String, dynamic>>>(
-              future: recurring.listOrgJobs(orgId),
+            return StreamBuilder<List<Map<String, dynamic>>>(
+              stream: recurring.watchOrgJobs(orgId),
               builder: (context, jobSnap) {
                 return FutureBuilder<List<CorporateReportRecord>>(
                   future: RegulatedReportService().listOrgReports(orgId),

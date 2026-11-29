@@ -70,6 +70,49 @@ describe('ai core', () => {
     assert.equal(r.riskLevel, 'clear');
   });
 
+  it('"doldurdum" is not a false-positive threat match for "oldur"', () => {
+    const r = moderatePlatformText('tüm profilimi doldurdum');
+    assert.equal(r.action, 'allow');
+    assert.equal(r.riskLevel, 'clear');
+    assert.ok(!r.deterministicHits.includes('threat'));
+  });
+
+  it('"soldurdum" is not a false-positive threat match for "oldur"', () => {
+    const r = moderatePlatformText('bahçedeki çiçekleri soldurdum');
+    assert.ok(!r.deterministicHits.includes('threat'));
+  });
+
+  it('diacritic-less threat form at a word start is still caught', () => {
+    const r = moderatePlatformText('Seni oldururum');
+    assert.equal(r.riskLevel, 'critical');
+    assert.ok(r.deterministicHits.includes('threat'));
+  });
+
+  it('"şiddetli yağmur" is not a false-positive threat match for "şiddet"', () => {
+    const r = moderatePlatformText('Şiddetli yağmur yüzünden su kaçağı oldu');
+    assert.ok(!r.deterministicHits.includes('threat'));
+  });
+
+  it('"tehdit değil" explicit negation is not flagged as a threat', () => {
+    const r = moderatePlatformText('Bu bir tehdit değil, sadece soruyorum');
+    assert.ok(!r.deterministicHits.includes('threat'));
+  });
+
+  it('bare "şiddet" without the adjectival suffix is still caught', () => {
+    const r = moderatePlatformText('Bana şiddet uyguladı');
+    assert.ok(r.deterministicHits.includes('threat'));
+  });
+
+  it('threat patterns give the same result on repeated calls (no shared regex state)', () => {
+    // Regression test: a `g`-flagged module-level RegExp keeps `lastIndex`
+    // across calls, so a real threat right after another message could be
+    // missed. Calling moderatePlatformText twice must not change the result.
+    moderatePlatformText('Merhaba, yarın gelebilir misiniz?');
+    const r = moderatePlatformText('Seni öldürürüm');
+    assert.equal(r.riskLevel, 'critical');
+    assert.ok(r.deterministicHits.includes('threat'));
+  });
+
   it('stale recommendation is denied', () => {
     const r = validateRecommendationExecution({
       recommendationType: 'suggest_case_update',

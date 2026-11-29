@@ -27,6 +27,14 @@ class CrmPermissionGuard {
   static bool canViewCustomers(StaffModel staff) =>
       _has(staff, 'customers.read') || staff.isAdminRole;
 
+  /// "Tüm Kullanıcılar" directory — anyone who can already see either
+  /// customer or provider contact details can see the combined list.
+  static bool canViewAllUsers(StaffModel staff) =>
+      canViewCustomers(staff) ||
+      _has(staff, 'providers.read') ||
+      staff.canApproveProviders ||
+      staff.isAdminRole;
+
   static bool canViewPayments(StaffModel staff) =>
       _has(staff, 'payments.read_masked') || staff.isAdminRole;
 
@@ -243,6 +251,7 @@ class CrmPermissionGuard {
       'myQueue' => canReadCases(staff) || canViewTasks(staff),
       'customers' => canViewCustomers(staff),
       'providers' => _has(staff, 'providers.read') || staff.canApproveProviders,
+      'allUsers' => canViewAllUsers(staff),
       'providerMap' => canViewProviderMap(staff),
       'jobs' || 'offers' => canViewJobs(staff),
       'projectDesk' => canViewProjectDesk(staff),
@@ -252,6 +261,7 @@ class CrmPermissionGuard {
       'followUps' => canFollowUps(staff),
       'disputes' => canDisputes(staff) || canReadCases(staff),
       'pricingGrowth' => canPricingRead(staff),
+      'conversionAnalysis' => canGrowthAnalytics(staff),
       'broadcastMessaging' => canMessagingRead(staff),
       'qualityControl' => canQualityControl(staff),
       'scheduling' => canViewSchedule(staff),
@@ -263,6 +273,7 @@ class CrmPermissionGuard {
       'taskQueue' => canAssignTasks(staff) || canViewJobs(staff),
       'accounting' => canViewAccounting(staff),
       'payments' => canViewPayments(staff),
+      'customerInvoiceHelper' => canViewAccounting(staff),
       'securityAudit' => canViewAuditLogs(staff),
       'legalManagement' =>
         staff.isAdminRole || staff.isProtectedSuperAdmin || _has(staff, 'legal_publish'),
@@ -273,6 +284,7 @@ class CrmPermissionGuard {
       'leaderboardRewards' => canGrowthAnalytics(staff),
       'systemHealth' => staff.isAdminRole || staff.isProtectedSuperAdmin,
       'testTools' => staff.isAdminRole || staff.isProtectedSuperAdmin,
+      'customAiCall' => canManageCases(staff),
       _ => canViewJobs(staff),
     };
   }

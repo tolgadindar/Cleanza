@@ -51,6 +51,42 @@ const pilot_core_1 = require("./pilot_core");
         strict_1.default.equal(r.action, 'allow');
         strict_1.default.equal(r.riskLevel, 'clear');
     });
+    (0, node_test_1.it)('"doldurdum" is not a false-positive threat match for "oldur"', () => {
+        const r = (0, ai_core_1.moderatePlatformText)('tüm profilimi doldurdum');
+        strict_1.default.equal(r.action, 'allow');
+        strict_1.default.equal(r.riskLevel, 'clear');
+        strict_1.default.ok(!r.deterministicHits.includes('threat'));
+    });
+    (0, node_test_1.it)('"soldurdum" is not a false-positive threat match for "oldur"', () => {
+        const r = (0, ai_core_1.moderatePlatformText)('bahçedeki çiçekleri soldurdum');
+        strict_1.default.ok(!r.deterministicHits.includes('threat'));
+    });
+    (0, node_test_1.it)('diacritic-less threat form at a word start is still caught', () => {
+        const r = (0, ai_core_1.moderatePlatformText)('Seni oldururum');
+        strict_1.default.equal(r.riskLevel, 'critical');
+        strict_1.default.ok(r.deterministicHits.includes('threat'));
+    });
+    (0, node_test_1.it)('"şiddetli yağmur" is not a false-positive threat match for "şiddet"', () => {
+        const r = (0, ai_core_1.moderatePlatformText)('Şiddetli yağmur yüzünden su kaçağı oldu');
+        strict_1.default.ok(!r.deterministicHits.includes('threat'));
+    });
+    (0, node_test_1.it)('"tehdit değil" explicit negation is not flagged as a threat', () => {
+        const r = (0, ai_core_1.moderatePlatformText)('Bu bir tehdit değil, sadece soruyorum');
+        strict_1.default.ok(!r.deterministicHits.includes('threat'));
+    });
+    (0, node_test_1.it)('bare "şiddet" without the adjectival suffix is still caught', () => {
+        const r = (0, ai_core_1.moderatePlatformText)('Bana şiddet uyguladı');
+        strict_1.default.ok(r.deterministicHits.includes('threat'));
+    });
+    (0, node_test_1.it)('threat patterns give the same result on repeated calls (no shared regex state)', () => {
+        // Regression test: a `g`-flagged module-level RegExp keeps `lastIndex`
+        // across calls, so a real threat right after another message could be
+        // missed. Calling moderatePlatformText twice must not change the result.
+        (0, ai_core_1.moderatePlatformText)('Merhaba, yarın gelebilir misiniz?');
+        const r = (0, ai_core_1.moderatePlatformText)('Seni öldürürüm');
+        strict_1.default.equal(r.riskLevel, 'critical');
+        strict_1.default.ok(r.deterministicHits.includes('threat'));
+    });
     (0, node_test_1.it)('stale recommendation is denied', () => {
         const r = (0, ai_core_1.validateRecommendationExecution)({
             recommendationType: 'suggest_case_update',

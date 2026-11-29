@@ -7,6 +7,7 @@ import { assertEnvironmentIsolation } from './admin_control_center';
 import { assertStaffPermission, loadStaffContext, PermissionScope } from './staff_permissions';
 import { resolveIzmirDistrictCentroid } from './izmir_district_centroids';
 import { CUSTOMER_PAYMENT_PRIVATE } from '../payments/customer_identity_private';
+import { documentsApproved as resolveDocumentsApproved, ProviderUserDoc } from '../marketplace/provider_match_helpers';
 
 type Json = Record<string, unknown>;
 type Environment = 'sandbox' | 'live';
@@ -154,7 +155,13 @@ export function providerMapProjection(id: string, data: Json): Json {
     capacityRemaining: Math.max(0, capacity - activeJobs),
     providerTier: String(data.providerTier ?? data.tier ?? ''),
     rating: Number(data.ratingAverage ?? data.rating ?? 0),
-    documentsValid: data.documentsApproved === true && data.documentsExpired !== true,
+    // Was a bare `data.documentsApproved === true` check — real staff
+    // approval sets `providerStatus: 'approved'` directly and never writes
+    // that flat flag, so every genuinely-approved usta was silently missing
+    // from the map. Reuse the same canonical check the real job-matching
+    // path already relies on (resolve_service_availability.ts), 2026-10-28.
+    documentsValid:
+      resolveDocumentsApproved({ ...data, uid: id } as ProviderUserDoc) && data.documentsExpired !== true,
     teamId: String(data.activeTeamId ?? data.teamId ?? ''),
     vehicleCapability: data.hasVehicle === true,
     equipmentCapabilities: stringList(data.equipmentCapabilities),
@@ -382,7 +389,7 @@ export function isCustomerUser(data: Json): boolean {
   return data.isCustomer === true || data.userType === 'customer' || roles.includes('customer');
 }
 
-function isApprovedProviderUser(data: Json): boolean {
+export function isApprovedProviderUser(data: Json): boolean {
   return data.isProvider === true
     && data.providerStatus === 'approved'
     && data.isProviderApproved === true;
@@ -459,16 +466,63 @@ export async function listAdminCustomersHandler(request: CallableRequest): Promi
   return { environment, bounded: true, limit, customers };
 }
 
+/// CRM "Tüm Kullanıcılar" directory — customers and providers in one unmasked
+/// contact list (name, phone, city/district). Gated on customers.read, the
+/// same unmasked-contact sensitivity listAdminCustomers already uses.
+export async function listAdminAllUsersHandler(request: CallableRequest): Promise<Json> {
+  await assertAdminPermission(request, 'customers.read');
+  const body = (request.data ?? {}) as Json;
+  const environment = environmentFrom(body);
+  const isTest = environment === 'sandbox';
+  const limit = Math.min(Math.max(Number(body.limit ?? 100), 1), MAX_QUERY_LIMIT);
+  const snap = await db().collection('users')
+    .orderBy('createdAt', 'desc')
+    .limit(MAX_QUERY_LIMIT)
+    .get();
+  const users = snap.docs
+    .filter((doc) => matchesEnvironmentScope(doc.data(), isTest))
+    .slice(0, limit)
+    .map((doc) => {
+      const data = doc.data();
+      const identity = customerIdentityProjection(doc.id, data);
+      const isCustomer = isCustomerUser(data);
+      const isProvider = isAnyProviderUser(data);
+      const userType = isCustomer && isProvider
+        ? 'both'
+        : isCustomer
+          ? 'customer'
+          : isProvider
+            ? 'provider'
+            : 'other';
+      return {
+        id: doc.id,
+        fullName: identity.fullName,
+        phoneNumber: identity.phoneNumber,
+        email: identity.email,
+        city: String(data.city ?? data.serviceCity ?? ''),
+        district: String(data.district ?? ''),
+        userType,
+        createdAt: identity.createdAt,
+      };
+    });
+  return { environment, bounded: true, limit, users };
+}
+
 export async function getProviderMapData(request: CallableRequest): Promise<Json> {
   await assertAdminPermission(request, 'provider_map.read');
   const body = (request.data ?? {}) as Json;
   const environment = environmentFrom(body);
   const testRunId = String(body.testRunId ?? '').trim() || undefined;
   const limit = Math.min(Math.max(Number(body.limit ?? 50), 1), MAX_QUERY_LIMIT);
+  // `.where('isTestData', '==', environment === 'sandbox')` excludes docs
+  // where the field was never set — real live ustas approved before
+  // isTestData existed (or via a path that never wrote it) silently
+  // vanished from the map even though they're genuinely live and approved.
+  // Same trap already fixed in searchAdminRecords; scope in-memory instead
+  // (matchesEnvironmentScope), same convention (2026-10-28).
   const snap = await db().collection('users')
-    .where('isTestData', '==', environment === 'sandbox')
     .where('providerStatus', '==', 'approved')
-    .limit(limit).get();
+    .limit(MAX_QUERY_LIMIT).get();
   const filters: ProviderMapFilters = {
     city: String(body.city ?? '') || undefined,
     district: String(body.district ?? '') || undefined,
@@ -477,11 +531,13 @@ export async function getProviderMapData(request: CallableRequest): Promise<Json
     availableOnly: body.availableOnly === true,
     emergencyOnly: body.emergencyOnly === true,
   };
-  const providers = snap.docs.filter((doc) => matchesRequestedTestRun(doc.data(), testRunId)).map((doc) => {
+  const providers = snap.docs
+    .filter((doc) => matchesEnvironmentScope(doc.data(), environment === 'sandbox'))
+    .filter((doc) => matchesRequestedTestRun(doc.data(), testRunId)).map((doc) => {
     const data = doc.data();
     assertEnvironmentIsolation(data, environment, testRunId);
     return providerMapProjection(doc.id, data);
-  }).filter((provider) => matchesProviderMapFilters(provider, filters));
+  }).filter((provider) => matchesProviderMapFilters(provider, filters)).slice(0, limit);
   const coverage: Record<string, { total: number; available: number; emergency: number; categories: Record<string, number> }> = {};
   for (const provider of providers) {
     for (const neighborhood of provider.serviceNeighborhoods as string[]) {
@@ -513,10 +569,11 @@ export async function getEmergencyCandidates(request: CallableRequest): Promise<
   const jobLat = jobCentroid instanceof GeoPoint ? jobCentroid.latitude : Number((jobCentroid as Json | undefined)?.lat);
   const jobLng = jobCentroid instanceof GeoPoint ? jobCentroid.longitude : Number((jobCentroid as Json | undefined)?.lng);
   const providersSnap = await db().collection('users')
-    .where('isTestData', '==', environment === 'sandbox')
     .where('providerStatus', '==', 'approved')
     .limit(MAX_QUERY_LIMIT).get();
-  const projected: Json[] = providersSnap.docs.filter((doc) => matchesRequestedTestRun(doc.data(), testRunId)).map((doc) => {
+  const projected: Json[] = providersSnap.docs
+    .filter((doc) => matchesEnvironmentScope(doc.data(), environment === 'sandbox'))
+    .filter((doc) => matchesRequestedTestRun(doc.data(), testRunId)).map((doc) => {
     const data = doc.data();
     assertEnvironmentIsolation(data, environment, testRunId);
     const provider = providerMapProjection(doc.id, data);
@@ -826,6 +883,7 @@ export async function repairJobTestDataFlag(request: CallableRequest): Promise<J
 export const adminGlobalSearch = onCall({ enforceAppCheck: true }, searchAdminRecords);
 export const listAdminApprovedProviders = onCall({ enforceAppCheck: true }, listApprovedProvidersHandler);
 export const listAdminCustomers = onCall({ enforceAppCheck: true }, listAdminCustomersHandler);
+export const listAdminAllUsers = onCall({ enforceAppCheck: true }, listAdminAllUsersHandler);
 export const getAdminProviderMap = onCall({ enforceAppCheck: true }, getProviderMapData);
 export const getAdminEmergencyCandidates = onCall({ enforceAppCheck: true }, getEmergencyCandidates);
 export const correctAdminCustomerIdentity = onCall({ enforceAppCheck: true }, correctCustomerIdentity);

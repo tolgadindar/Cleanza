@@ -10,6 +10,7 @@ import '../../core/services/master_category_catalog.dart';
 import '../../core/services/periodic_maintenance_catalog.dart';
 import '../../services/corporate_recurring_service.dart';
 import '../../core/errors/safe_user_error.dart';
+import 'corporate_category_thumb.dart';
 
 /// Corporate home dashboard: open / approval / projects / maintenance / reports.
 class CorporateDashboardBody extends StatelessWidget {
@@ -119,6 +120,13 @@ class CorporateDashboardBody extends StatelessWidget {
               .map(
                 (r) => ListTile(
                   contentPadding: EdgeInsets.zero,
+                  leading: r.categoryId.isEmpty
+                      ? null
+                      : CorporateCategoryThumb(
+                          categoryId: r.categoryId,
+                          size: 44,
+                          fallbackIcon: Icons.description_outlined,
+                        ),
                   title: Text(
                     '${_reportKindLabel(r.kind)} · ${_categoryLabel(r.categoryId)}',
                   ),
@@ -205,6 +213,9 @@ class _Section extends StatelessWidget {
           ...items.map(
             (i) => ListTile(
               contentPadding: EdgeInsets.zero,
+              leading: i.categoryId != null
+                  ? CorporateCategoryThumb(categoryId: i.categoryId!, size: 44)
+                  : null,
               title: Text(i.title),
               subtitle: Text(
                 [
@@ -339,18 +350,20 @@ class _CorporateRequestsBodyState extends State<CorporateRequestsBody> {
         Text('Kategori', style: theme.textTheme.titleMedium),
         Wrap(
           spacing: 8,
+          runSpacing: 8,
           children:
-              [
-                'elektrik',
-                'tesisat',
-                'temizlik',
-                'pest_control',
-                'periodic_maintenance',
-              ].map((c) {
+              const {
+                'elektrik': 'Elektrik',
+                'tesisat': 'Su Tesisatı',
+                'temizlik': 'Temizlik',
+                'pest_control': 'Haşere Kontrolü',
+                'periodic_maintenance': 'Periyodik Bakım',
+              }.entries.map((e) {
                 return ChoiceChip(
-                  label: Text(c),
-                  selected: _categoryId == c,
-                  onSelected: (_) => setState(() => _categoryId = c),
+                  avatar: CorporateCategoryThumb(categoryId: e.key, size: 24),
+                  label: Text(e.value),
+                  selected: _categoryId == e.key,
+                  onSelected: (_) => setState(() => _categoryId = e.key),
                 );
               }).toList(),
         ),
@@ -433,6 +446,16 @@ class CorporateReportsBody extends StatelessWidget {
           ...reports.map(
             (r) => Card(
               child: ListTile(
+                leading: r.categoryId.isNotEmpty
+                    ? CorporateCategoryThumb(
+                        categoryId: r.categoryId,
+                        size: 44,
+                        fallbackIcon: Icons.description_outlined,
+                      )
+                    : const CorporateIconThumb(
+                        icon: Icons.description_outlined,
+                        size: 44,
+                      ),
                 title: Text(
                   '${_reportKindLabel(r.kind)} · ${_categoryLabel(r.categoryId)}',
                 ),

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import CookieConsentBanner from "@/components/CookieConsentBanner";
 import JsonLd from "@/components/JsonLd";
 import { EMAIL_INFO, EMAIL_SUPPORT, PRODUCT_NAME, REGISTERED_LEGAL_ENTITY, SITE_URL } from "@/lib/site";
 
@@ -95,6 +96,7 @@ export default function RootLayout({
       <body className="antialiased">
         <JsonLd data={[organizationJsonLd, websiteJsonLd]} />
         {children}
+        <CookieConsentBanner />
       </body>
     </html>
   );

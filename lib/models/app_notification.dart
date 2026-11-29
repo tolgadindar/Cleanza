@@ -121,6 +121,8 @@ class AppNotification {
         return 'Yeni usta başvurusu';
       case 'jobStatusChanged':
         return 'İş durumu';
+      case 'reviewRequest':
+        return 'Değerlendirme';
       case 'marketing':
         return 'Kampanya';
       default:

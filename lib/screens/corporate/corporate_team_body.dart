@@ -4,6 +4,25 @@ import 'package:flutter/material.dart';
 import '../../core/corporate/organization_roles.dart';
 import '../../models/organization_model.dart';
 import '../../services/organization_service.dart';
+import 'corporate_category_thumb.dart';
+
+IconData _roleIcon(String role) {
+  switch (role) {
+    case OrganizationRoles.organizationOwner:
+      return Icons.workspace_premium_outlined;
+    case OrganizationRoles.organizationAdmin:
+      return Icons.admin_panel_settings_outlined;
+    case OrganizationRoles.approver:
+      return Icons.fact_check_outlined;
+    case OrganizationRoles.finance:
+      return Icons.account_balance_wallet_outlined;
+    case OrganizationRoles.viewer:
+      return Icons.visibility_outlined;
+    case OrganizationRoles.requester:
+    default:
+      return Icons.assignment_ind_outlined;
+  }
+}
 
 /// Real corporate team roster + invite — the first non-Super-Test entry
 /// point for adding other org members (owner/admin only).
@@ -195,7 +214,7 @@ class _CorporateTeamBodyState extends State<CorporateTeamBody> {
                 children: members.map((m) {
                   return Card(
                     child: ListTile(
-                      leading: const Icon(Icons.person_outline),
+                      leading: CorporateIconThumb(icon: _roleIcon(m.role), size: 40),
                       title: Text(m.displayName?.isNotEmpty == true ? m.displayName! : m.userId),
                       subtitle: Text(OrganizationRoles.labelTr(m.role)),
                     ),

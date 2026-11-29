@@ -338,6 +338,14 @@ final jobReviewsProvider = StreamProvider.family<List<ReviewModel>, String>((
   return firestoreService.getJobReviews(jobId);
 });
 
+// Müşterinin daha önce değerlendirdiği işler. Ana sayfadaki değerlendirme
+// çağrısı yalnızca henüz yorumlanmamış son tamamlanan işi göstermelidir.
+final customerReviewsProvider =
+    StreamProvider.family<List<ReviewModel>, String>((ref, customerId) {
+      final firestoreService = ref.watch(firestoreServiceProvider);
+      return firestoreService.getCustomerReviews(customerId);
+    });
+
 // Provider Average Rating Provider
 final providerAverageRatingProvider = FutureProvider.family<double, String>((
   ref,
@@ -413,23 +421,19 @@ final providerWithdrawableBalanceProvider =
     });
 
 // Provider Lifetime Earnings (gross total, never reduced by withdrawals)
-final providerLifetimeEarningsProvider =
-    FutureProvider.family<double, String>((ref, providerId) async {
-      final access = ref.watch(providerDashboardAccessProvider);
-      if (shouldSkipProviderDashboardQuery(
-            access,
-            'providerLifetimeEarnings',
-          ) ||
-          access.userId != providerId) {
-        return 0;
-      }
-      logProviderDashboardQueryStarted(
-        'providerLifetimeEarnings',
-        providerId,
-      );
-      final firestoreService = ref.watch(firestoreServiceProvider);
-      return firestoreService.getProviderLifetimeEarnings(providerId);
-    });
+final providerLifetimeEarningsProvider = FutureProvider.family<double, String>((
+  ref,
+  providerId,
+) async {
+  final access = ref.watch(providerDashboardAccessProvider);
+  if (shouldSkipProviderDashboardQuery(access, 'providerLifetimeEarnings') ||
+      access.userId != providerId) {
+    return 0;
+  }
+  logProviderDashboardQueryStarted('providerLifetimeEarnings', providerId);
+  final firestoreService = ref.watch(firestoreServiceProvider);
+  return firestoreService.getProviderLifetimeEarnings(providerId);
+});
 
 // Provider Completed Jobs Count
 final providerCompletedJobsCountProvider = FutureProvider.family<int, String>((

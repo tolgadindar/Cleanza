@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/auth/dashboard_access.dart';
 import '../../core/errors/safe_user_error.dart';
 import '../../services/academy_service.dart';
+import '../../widgets/provider/provider_training_video_card.dart';
 
 class ProviderAcademyScreen extends ConsumerStatefulWidget {
   const ProviderAcademyScreen({super.key});
@@ -254,14 +255,17 @@ class _ProviderAcademyScreenState extends ConsumerState<ProviderAcademyScreen> {
       _status?['optionalCourses'] as List? ?? const [],
     );
     final all = [..._catalogCourses, ...optional];
-    if (all.isEmpty) {
-      return const Center(child: Text('Henüz eğitim kılavuzu bulunmuyor.'));
-    }
     return ListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: all.length,
+      itemCount: all.length + 1,
       itemBuilder: (context, index) {
-        final course = all[index];
+        if (index == 0) {
+          return const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: ProviderTrainingVideoCard(),
+          );
+        }
+        final course = all[index - 1];
         final title = '${course['title'] ?? course['courseId']}';
         final description = '${course['description'] ?? ''}'.trim();
         final modules = List<Map<String, dynamic>>.from(

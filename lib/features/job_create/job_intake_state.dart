@@ -55,12 +55,27 @@ class JobIntakeState {
 
   String description = '';
   String? extraNotes;
+
+  /// "Cleanza Halletsin": Cleanza calls providers and quotes the job itself.
+  bool cleanzaManaged = false;
   double? budgetMin;
   double? budgetMax;
   List<PendingJobMedia> pendingMedia = [];
 
   WizardStepDefinition get currentStep => steps[stepIndex];
   int get totalSteps => steps.length;
+
+  /// Weighted progress (0..1) for the progress bar — see
+  /// [WizardStepDefinition.weight]. Falls back to the flat stepIndex/total
+  /// ratio if, implausibly, every step has zero weight.
+  double get progressFraction {
+    final totalWeight = steps.fold<int>(0, (sum, s) => sum + s.weight);
+    if (totalWeight <= 0) return (stepIndex + 1) / totalSteps;
+    final completedWeight = steps
+        .take(stepIndex + 1)
+        .fold<int>(0, (sum, s) => sum + s.weight);
+    return completedWeight / totalWeight;
+  }
   bool get isFirstStep => stepIndex == 0;
   bool get isSummaryStep => currentStep.kind == WizardStepKind.summary;
 
@@ -763,6 +778,7 @@ class JobIntakeState {
     'invoiceNeeded': invoiceNeeded,
     'description': description,
     'extraNotes': extraNotes,
+    'cleanzaManaged': cleanzaManaged,
     'budgetMin': budgetMin,
     'budgetMax': budgetMax,
     'mediaRefs': pendingMedia
@@ -815,6 +831,7 @@ class JobIntakeState {
     invoiceNeeded = json['invoiceNeeded'] as String?;
     description = json['description'] as String? ?? '';
     extraNotes = json['extraNotes'] as String?;
+    cleanzaManaged = json['cleanzaManaged'] == true;
     budgetMin = (json['budgetMin'] as num?)?.toDouble();
     budgetMax = (json['budgetMax'] as num?)?.toDouble();
     if (stepIndex >= steps.length) stepIndex = steps.length - 1;

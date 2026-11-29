@@ -1,45 +1,73 @@
+import 'dart:convert';
 import 'dart:js_interop';
 
 @JS('cleanzaMetaInitialize')
 external JSBoolean _cleanzaMetaInitialize();
 
 @JS('cleanzaMetaCompleteRegistration')
-external void _cleanzaMetaCompleteRegistration(JSString method, JSString role);
+external JSString? _cleanzaMetaCompleteRegistration(
+  JSString method,
+  JSString role,
+);
 
 @JS('cleanzaMetaJobCreated')
-external void _cleanzaMetaJobCreated(
+external JSString? _cleanzaMetaJobCreated(
   JSString category,
   JSBoolean requiresDiscovery,
 );
 
 @JS('cleanzaMetaProviderLead')
-external void _cleanzaMetaProviderLead();
+external JSString? _cleanzaMetaProviderLead();
 
 @JS('cleanzaMetaProviderContact')
 external void _cleanzaMetaProviderContact();
 
-void trackMetaProviderLead() {
-  _cleanzaMetaProviderLead();
-}
+@JS('cleanzaMetaJobIntentShown')
+external void _cleanzaMetaJobIntentShown();
+
+@JS('cleanzaMetaGetFbCookies')
+external JSString _cleanzaMetaGetFbCookies();
 
 void trackMetaProviderContact() {
   _cleanzaMetaProviderContact();
+}
+
+void trackMetaJobIntentShown() {
+  _cleanzaMetaJobIntentShown();
 }
 
 void ensureMetaPixelInitialized() {
   _cleanzaMetaInitialize();
 }
 
-void trackMetaCompleteRegistration({
+/// Returns the browser Pixel's event_id (for Conversions API dedup), or
+/// null if the Pixel didn't fire (not yet initialized / fbq missing).
+String? trackMetaCompleteRegistration({
   required String method,
   required String role,
 }) {
-  _cleanzaMetaCompleteRegistration(method.toJS, role.toJS);
+  return _cleanzaMetaCompleteRegistration(method.toJS, role.toJS)?.toDart;
 }
 
-void trackMetaJobCreated({
+String? trackMetaJobCreated({
   required String category,
   required bool requiresDiscovery,
 }) {
-  _cleanzaMetaJobCreated(category.toJS, requiresDiscovery.toJS);
+  return _cleanzaMetaJobCreated(category.toJS, requiresDiscovery.toJS)?.toDart;
+}
+
+String? trackMetaProviderLead() {
+  return _cleanzaMetaProviderLead()?.toDart;
+}
+
+/// Meta's own `_fbp`/`_fbc` cookies, read back for the server-side
+/// Conversions API call so match quality matches what the Pixel already has.
+({String? fbp, String? fbc}) readMetaFbCookies() {
+  try {
+    final decoded =
+        jsonDecode(_cleanzaMetaGetFbCookies().toDart) as Map<String, dynamic>;
+    return (fbp: decoded['fbp'] as String?, fbc: decoded['fbc'] as String?);
+  } catch (_) {
+    return (fbp: null, fbc: null);
+  }
 }

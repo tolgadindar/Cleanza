@@ -8,6 +8,7 @@ const notification_engine_1 = require("../notifications/notification_engine");
 const discovery_workplan_1 = require("../marketplace/discovery_workplan");
 const phase10_closure_1 = require("../marketplace/phase10_closure");
 const job_otp_delivery_1 = require("../marketplace/job_otp_delivery");
+const iyzico_release_1 = require("./iyzico_release");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const FIXED_TEST_OTP = '123456';
 /**
@@ -195,13 +196,23 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
         await db().collection('users').doc(providerId).set(lockPayload, { merge: true });
         await db().collection('providers').doc(providerId).set(lockPayload, { merge: true });
     }
+    // Gerçek (mock olmayan) ödemede hakediş otomatik serbest bırakılır — usta
+    // tarafında manuel bir "serbest bırak" düğmesi hiç bağlanmamıştı (owner
+    // kararı, 2026-10-07). Asla job kapanışını bloklamaz/başarısız etmez;
+    // başarısız olursa ödeme paid_held'de kalır, CRM Hakedişler sekmesinde
+    // görünür ve orada çözülür.
+    if (!mock) {
+        void (0, iyzico_release_1.autoReleaseIyzicoPaymentForJob)(jobId);
+    }
     await Promise.all([
         customerId
-            ? (0, notification_engine_1.createNotificationForUser)(customerId, 'paymentStatus', {
+            ? (0, notification_engine_1.createNotificationForUser)(customerId, 'reviewRequest', {
                 relatedJobId: jobId,
-                title: 'İş tamamlandı.',
-                body: 'İşiniz onaylandı ve tamamlandı.',
+                title: 'Son işinizi değerlendirmek ister misiniz?',
+                body: 'İşiniz tamamlandı. Ustanızı puanlayın ve deneyiminizi paylaşın.',
                 actionRoute: '/job_detail',
+            }, {
+                notificationId: `${customerId}_reviewRequest_${jobId}`,
             }).catch((error) => {
                 console.error('CONFIRM_JOB_OTP_CUSTOMER_NOTIFY_FAILED', { jobId, error });
             })

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../config/legal_company_config.dart';
 import '../core/errors/safe_user_error.dart';
 import '../models/address_model.dart';
 import '../screens/address_screen.dart';
@@ -13,9 +15,16 @@ import '../screens/address_screen.dart';
 import 'customer/best_providers_screen.dart';
 import 'customer/customer_price_research_screen.dart';
 import '../features/job_create/job_intake_wizard_screen.dart';
+import '../features/job_create/widgets/cleanza_halletsin_card.dart';
+import '../features/job_create/job_intake_config.dart';
 import '../features/job_create/job_intake_registry.dart';
+import '../features/job_create/services/job_draft_storage_service.dart';
+import '../core/presentation/subcategory_image_assets.dart';
+import '../widgets/assistant/cleanza_assistant_icon.dart';
 import '../widgets/assistant/cleanza_assistant_launcher.dart';
 import '../widgets/assistant/cleanza_assistant_role.dart';
+import '../widgets/customer/category_subtitle_tile.dart';
+import 'customer/cleanza_rehber_chat_screen.dart';
 // Acil Usta Ekranı importu
 import 'emergency_screen.dart';
 import 'emergency_job_waiting_screen.dart';
@@ -44,7 +53,10 @@ import '../core/users/public_display_name.dart';
 import '../utils/feedback_utils.dart';
 import '../core/marketplace/emergency_job_ux.dart';
 import '../core/marketplace/job_status_mapper.dart';
+import '../core/marketplace/customer_review_prompt_policy.dart';
+import '../core/search/category_catalog_search.dart';
 import '../core/search/customer_home_search.dart';
+import 'customer_categories_screen.dart';
 import '../core/search/marketplace_provider_search_result.dart';
 import '../core/customer/customer_saved_address_mapper.dart';
 import '../services/customer_integrity_service.dart';
@@ -52,6 +64,8 @@ import '../core/marketplace/category_availability_service.dart';
 import '../core/presentation/category_image_assets.dart';
 import '../features/customer/category_availability_provider.dart';
 import '../widgets/customer/customer_home_sections.dart';
+import '../widgets/customer/customer_job_review_section.dart';
+import '../widgets/support/support_call_chip.dart';
 import '../widgets/notification_bell_button.dart';
 import 'customer_active_flow_screen.dart';
 import 'customer_project_screen.dart';
@@ -103,6 +117,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   List<WorkspaceDestination> get _destinations =>
       WorkspaceDestinationCatalog.forKind(WorkspaceKind.customer);
+
+  /// Account/profile tab position. Looked up by id because tabs are inserted
+  /// before it (e.g. "Kategoriler"), so a hard-coded index goes stale.
+  int get _accountIndex {
+    final i = _destinations.indexWhere((d) => d.id == 'account');
+    return i >= 0 ? i : _destinations.length - 1;
+  }
 
   @override
   void initState() {
@@ -405,6 +426,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         return const CustomerProjectScreen(embedded: true);
       case 'messages':
         return const ChatListScreen();
+      case 'categories':
+        return CustomerCategoriesScreen(
+          onCategoryTap: (category, serviceType) =>
+              _openCategory(category, ref, initialServiceType: serviceType),
+        );
       case 'account':
         return const ProfileScreen();
       default:
@@ -491,16 +517,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final usesBottomBar =
         ShellBreakpoints.modeForWidth(MediaQuery.sizeOf(context).width) ==
         ShellNavMode.bottomBar;
-    final heroPadding = usesBottomBar ? 18.w : 18.0;
-    final heroTitleSize = usesBottomBar ? 20.sp : 28.0;
-    final heroBodySize = usesBottomBar ? 13.sp : 14.0;
-    final heroSearchGap = usesBottomBar ? 18.h : 8.0;
-    final sectionTitleSize = usesBottomBar ? 19.sp : 28.0;
-    final sectionBodySize = usesBottomBar ? 13.sp : 16.0;
+    // ScreenUtil'ın masaüstü/web genişliğinde `.sp/.w/.h` değerlerini büyütmesi
+    // satış katını aşağı itiyordu. Mağaza başlığı ve ilk kategori satırı her
+    // ekran boyutunda ilk bakışta görülsün diye bu bölüm sabit, kontrollü
+    // ölçüler kullanır.
+    final heroPadding = usesBottomBar ? 16.0 : 18.0;
+    final heroTitleSize = usesBottomBar ? 26.0 : 30.0;
+    final heroBodySize = usesBottomBar ? 13.0 : 14.0;
+    final heroSearchGap = usesBottomBar ? 10.0 : 8.0;
+    final sectionTitleSize = usesBottomBar ? 24.0 : 28.0;
+    final sectionBodySize = usesBottomBar ? 14.0 : 16.0;
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(24, 20, 24, usesBottomBar ? 112 : 24),
+        padding: EdgeInsets.fromLTRB(
+          usesBottomBar ? 14 : 24,
+          usesBottomBar ? 14 : 20,
+          usesBottomBar ? 14 : 24,
+          usesBottomBar ? 112 : 24,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -550,19 +585,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         _buildHeader(ref),
                         const SizedBox(height: 4),
                         Text(
-                          'Hangi hizmete ihtiyacınız var?',
+                          'Evinizdeki işi güvenle çözdürün',
                           style: TextStyle(
                             fontSize: heroTitleSize,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w800,
                             color: AppTheme.textCream,
+                            height: 1.08,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Burada işiniz kayıtlı, güvenli ve kontrol altında.',
-                          style: TextStyle(
-                            fontSize: heroBodySize,
-                            color: AppTheme.secondaryGrey,
+                        const SizedBox(height: 7),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 720),
+                          child: Text(
+                            'Hizmeti seçin, ihtiyacınızı anlatın; uygun ustaları ve teklifleri karşılaştırıp işi Cleanza üzerinden takip edin.',
+                            style: TextStyle(
+                              fontSize: heroBodySize,
+                              color: AppTheme.textCream.withValues(alpha: 0.78),
+                              height: 1.35,
+                            ),
                           ),
                         ),
 
@@ -651,37 +691,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
                         SizedBox(height: heroSearchGap),
                         _buildSearchBar(),
-                        SizedBox(height: 14.h),
+                        const SizedBox(height: 14),
                         _buildPrimaryCta(),
+                        const SizedBox(height: 14),
+                        _buildHeroTrustStrip(),
                       ],
                     ),
                   ],
                 ),
               ),
             ),
-            SizedBox(height: usesBottomBar ? 24.h : 16),
+            SizedBox(height: usesBottomBar ? 18 : 16),
 
             if (!isSearching) ...[
               // İlk ziyaretçi önce "hangi hizmeti alabilirim?" sorusunun
               // cevabını görür. Güven ve destek anlatısı kategori seçiminden
               // hemen sonra gelir; böylece ana aksiyon ekranın altına itilmez.
               Text(
-                'Hangi konuda desteğe ihtiyacınız var?',
+                'Ne yapılması gerekiyor?',
                 style: TextStyle(
                   fontSize: sectionTitleSize,
                   fontWeight: FontWeight.bold,
                   color: AppTheme.textCream,
                 ),
               ),
-              SizedBox(height: 6.h),
+              const SizedBox(height: 6),
               Text(
-                'Kategorinizi seçin, ihtiyacınızı birkaç adımda anlatın.',
+                'Kategori bilmeniz gerekmez. İhtiyacınızı doğrudan seçerek başlayın.',
                 style: TextStyle(
                   fontSize: sectionBodySize,
                   color: AppTheme.textCream.withValues(alpha: 0.72),
                 ),
               ),
-              SizedBox(height: 16.h),
+              const SizedBox(height: 10),
               Consumer(
                 key: _categoryGridKey,
                 builder: (context, ref, _) {
@@ -696,7 +738,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                               .watch(customerCategoryAvailabilityProvider)
                               .valueOrNull ??
                           const {};
-                      return _buildCategoryGrid(
+                      return _buildSalesCatalog(
                         sourceCategories,
                         availabilityMap: availabilityMap,
                         availabilityService: ref.read(
@@ -704,14 +746,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         ),
                       );
                     },
-                    loading: () => _buildCategoryGrid(
+                    loading: () => _buildSalesCatalog(
                       getDefaultCategories(),
                       availabilityMap: const {},
                       availabilityService: ref.read(
                         categoryAvailabilityServiceProvider,
                       ),
                     ),
-                    error: (_, __) => _buildCategoryGrid(
+                    error: (_, __) => _buildSalesCatalog(
                       getDefaultCategories(),
                       availabilityMap: const {},
                       availabilityService: ref.read(
@@ -721,18 +763,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   );
                 },
               ),
-              SizedBox(height: 26.h),
-              // Kategori seçiminin hemen ardından güven inşa eder — rakip
-              // pazaryerlerinde (ör. Armut) standart olan "3 adımda nasıl
-              // çalışır" kalıbı; aksiyonu geciktirmeden tereddüdü azaltır.
-              CustomerHomeSections.howItWorks(),
-              SizedBox(height: 26.h),
-              _buildCustomerValueSection(),
-              SizedBox(height: 24.h),
+              const SizedBox(height: 14),
+              const CleanzaHalletsinCard(),
+              const SizedBox(height: 12),
+              _buildDraftResumeBanner(),
+              const SizedBox(height: 12),
+              _buildSalesSteps(),
+              const SizedBox(height: 18),
+              _buildSalesTrustSection(),
+              const SizedBox(height: 18),
+              _buildCompactGuideCard(),
+              const SizedBox(height: 16),
+              _buildMoreInfoLink(),
+              SizedBox(height: 20.h),
               _buildEmergencyCard(),
               SizedBox(height: 16.h),
               _buildActiveEmergencyRequests(ref),
               SizedBox(height: 24.h),
+              _buildPendingReviewCard(ref),
               CustomerHomeSections.priceResearchEntry(
                 onTap: () => Navigator.push(
                   context,
@@ -741,7 +789,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   ),
                 ),
               ),
-              _buildCampaignBanner(),
+              SizedBox(height: 20.h),
+              const SupportCallChip(),
             ] else ...[
               Consumer(
                 builder: (context, ref, _) {
@@ -883,110 +932,42 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   // --- WIDGET PARÇALARI ---
 
-  Widget _buildCustomerValueSection() {
-    const values = <({IconData icon, String title, String body})>[
-      (
-        icon: Icons.fact_check_outlined,
-        title: 'Kayıtlı ve kanıtlı süreç',
-        body:
-            'İşin aşamalarını, teklifleri ve teslim kanıtlarını tek yerde takip edin.',
-      ),
-      (
-        icon: Icons.account_balance_wallet_outlined,
-        title: 'Kontrollü ödeme',
-        body: 'Ödeme iş tamamlanana kadar güvenli akışta tutulur.',
-      ),
-      (
-        icon: Icons.verified_user_outlined,
-        title: 'Doğrulanmış ustalar',
-        body:
-            'İhtiyacınıza uygun, belgeleri ve yetkinliği incelenmiş ustalarla ilerleyin.',
-      ),
-      (
-        icon: Icons.support_agent_outlined,
-        title: 'Süreç boyunca destek',
-        body: 'Başlangıçtan teslimata kadar Cleanza desteği yanınızda.',
-      ),
-    ];
-
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(18.w),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceOlive,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppTheme.accentMustard.withValues(alpha: 0.32),
+  /// Tanıtım sitesi ile satış uygulamasının rolünü ayırır: müşteri burada
+  /// talep oluşturur, kurumsal/marka anlatısının ayrıntısını cleanza.com.tr'de
+  /// okuyabilir.
+  Widget _buildMoreInfoLink() {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => launchUrl(
+          Uri.parse(LegalCompanyConfig.website),
+          mode: LaunchMode.externalApplication,
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Neden Cleanza?',
-            style: TextStyle(
-              color: AppTheme.textCream,
-              fontSize: 18.sp,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          SizedBox(height: 4.h),
-          Text(
-            'Sadece usta bulmayın; işinizi baştan sona kontrollü yönetin.',
-            style: TextStyle(
-              color: AppTheme.textCream.withValues(alpha: 0.72),
-              fontSize: 12.5.sp,
-              height: 1.35,
-            ),
-          ),
-          SizedBox(height: 16.h),
-          for (final value in values) ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppTheme.accentMustard.withValues(alpha: 0.13),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    value.icon,
-                    color: AppTheme.accentMustard,
-                    size: 22,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              Icon(Icons.open_in_new, size: 16, color: AppTheme.secondaryGrey),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Cleanza hakkında daha fazla bilgi: cleanza.com.tr',
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.72),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                SizedBox(width: 12.w),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        value.title,
-                        style: TextStyle(
-                          color: AppTheme.textCream,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13.5.sp,
-                        ),
-                      ),
-                      SizedBox(height: 3.h),
-                      Text(
-                        value.body,
-                        style: TextStyle(
-                          color: AppTheme.textCream.withValues(alpha: 0.68),
-                          fontSize: 11.5.sp,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (value != values.last) SizedBox(height: 14.h),
-          ],
-        ],
+              ),
+              Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: AppTheme.secondaryGrey,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1009,7 +990,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   // 1. Profil Fotoğrafı (Tıklayınca Profil Sekmesine Gider)
                   InkWell(
                     onTap: () {
-                      _onItemTapped(4); // 4. index Profil sekmesidir
+                      _onItemTapped(_accountIndex); // Hesap/Profil sekmesi
                     },
                     child: Container(
                       padding: const EdgeInsets.all(2),
@@ -1259,9 +1240,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
-  // Hero'daki birincil aksiyon: yeni bir akış eklemek yerine, zaten var olan
-  // kategori ızgarasına kaydırır — rakip pazaryerlerinde üst katlanmada yer
-  // alan büyük, tek ve net "Teklif Al" CTA'sının karşılığı.
+  // Hero'daki birincil aksiyon, kanonik iş oluşturma akışını değiştirmeden
+  // müşteriyi kategori seçimine taşır.
   Widget _buildPrimaryCta() {
     return Material(
       color: AppTheme.accentMustard,
@@ -1280,7 +1260,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           }
         },
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 14.h),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           child: Row(
             children: [
               Icon(
@@ -1288,25 +1268,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 color: AppTheme.backgroundOlive,
                 size: 22,
               ),
-              SizedBox(width: 10.w),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Ücretsiz Teklif Al',
+                      'Hizmet seç ve teklif al',
                       style: TextStyle(
                         color: AppTheme.backgroundOlive,
                         fontWeight: FontWeight.w800,
-                        fontSize: 15.sp,
+                        fontSize: 17,
                       ),
                     ),
-                    SizedBox(height: 2.h),
+                    const SizedBox(height: 2),
                     Text(
-                      'Birkaç adımda anlat, onaylı ustalar teklif versin.',
+                      'Talebinizi ücretsiz oluşturun; seçenekleri değerlendirin.',
                       style: TextStyle(
                         color: AppTheme.backgroundOlive.withValues(alpha: 0.8),
-                        fontSize: 11.5.sp,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -1325,89 +1305,377 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
-  Widget _buildCampaignBanner() {
-    return InkWell(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const CampaignDetailScreen()),
-      ),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        width: double.infinity,
-        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: AppTheme.surfaceOlive,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: AppTheme.accentMustard.withOpacity(0.6),
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: AppTheme.accentMustard.withOpacity(0.22),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppTheme.accentMustard,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      "%20 İNDİRİM",
-                      style: TextStyle(
-                        color: AppTheme.backgroundOlive,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 10,
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: 8.h),
-                  Text(
-                    "İlk Hizmetinde\nTanışma Fırsatı",
-                    style: TextStyle(
-                      color: AppTheme.textCream,
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      height: 1.2,
-                    ),
-                  ),
-                  SizedBox(height: 10.h),
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppTheme.accentMustard,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      "Fırsatı Yakala",
-                      style: TextStyle(
-                        color: AppTheme.backgroundOlive,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
+  Widget _buildHeroTrustStrip() {
+    const items = [
+      (Icons.badge_outlined, 'Usta profillerini inceleyin'),
+      (Icons.compare_arrows_rounded, 'Teklifleri karşılaştırın'),
+      (Icons.fact_check_outlined, 'İşi uygulamadan takip edin'),
+    ];
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final item in items)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: AppTheme.backgroundOlive.withValues(alpha: 0.54),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: AppTheme.textCream.withValues(alpha: 0.13),
               ),
             ),
-            Icon(
-              Icons.discount_outlined,
-              color: AppTheme.textCream.withOpacity(0.16),
-              size: 64,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(item.$1, size: 16, color: AppTheme.accentMustard),
+                const SizedBox(width: 6),
+                Text(
+                  item.$2,
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.9),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSalesSteps() {
+    const steps = [
+      (
+        Icons.grid_view_rounded,
+        '1. Hizmeti seçin',
+        'Ana kategori ve alt hizmetten ihtiyacınıza en yakın seçimi yapın.',
+      ),
+      (
+        Icons.edit_note_rounded,
+        '2. İhtiyacınızı anlatın',
+        'Detay, konum ve varsa fotoğraf ekleyerek talebinizi netleştirin.',
+      ),
+      (
+        Icons.handshake_outlined,
+        '3. Seçenekleri değerlendirin',
+        'Usta profillerini ve teklifleri inceleyip süreci uygulamadan yönetin.',
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Talep oluşturmak bu kadar kolay',
+          style: TextStyle(
+            color: AppTheme.textCream,
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 820 ? 3 : 1;
+            final width = columns == 3
+                ? (constraints.maxWidth - 24) / 3
+                : constraints.maxWidth;
+            return Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              children: [
+                for (final step in steps)
+                  SizedBox(
+                    width: width,
+                    child: Container(
+                      padding: const EdgeInsets.all(15),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceOlive,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppTheme.secondaryGrey.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: AppTheme.accentMustard.withValues(
+                                alpha: 0.16,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              step.$1,
+                              size: 21,
+                              color: AppTheme.accentMustard,
+                            ),
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  step.$2,
+                                  style: TextStyle(
+                                    color: AppTheme.textCream,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  step.$3,
+                                  style: TextStyle(
+                                    color: AppTheme.textCream.withValues(
+                                      alpha: 0.67,
+                                    ),
+                                    fontSize: 12.5,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSalesTrustSection() {
+    const items = [
+      (
+        Icons.account_circle_outlined,
+        'Karar vermeden önce profili görün',
+        'Ustanın profilini, geçmiş işlerini ve oluşmuş puan/yorumlarını inceleyin.',
+      ),
+      (
+        Icons.receipt_long_outlined,
+        'Süreç kayıt altında ilerlesin',
+        'Talep, teklif ve iş adımlarını tek çalışma alanından takip edin.',
+      ),
+      (
+        Icons.support_agent_rounded,
+        'Kararsızsanız Rehber’e sorun',
+        'Doğru kategori ve hizmet türünü seçmek için Cleanza Rehber’den destek alın.',
+      ),
+    ];
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppTheme.accentMustard.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: AppTheme.accentMustard.withValues(alpha: 0.22),
         ),
       ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Neden Cleanza üzerinden talep oluşturmalısınız?',
+            style: TextStyle(
+              color: AppTheme.textCream,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            'Sadece usta aramayın; kararınızı bilgiyle verin ve işi tek yerden yönetin.',
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.7),
+              fontSize: 13,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 14),
+          for (var index = 0; index < items.length; index++) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(items[index].$1, color: AppTheme.accentMustard, size: 21),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: RichText(
+                    text: TextSpan(
+                      style: TextStyle(
+                        color: AppTheme.textCream.withValues(alpha: 0.72),
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
+                      children: [
+                        TextSpan(
+                          text: '${items[index].$2}: ',
+                          style: TextStyle(
+                            color: AppTheme.textCream,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        TextSpan(text: items[index].$3),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (index != items.length - 1) const SizedBox(height: 11),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompactGuideCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppTheme.accentMustard.withValues(alpha: 0.28),
+        ),
+      ),
+      child: Row(
+        children: [
+          const CleanzaAssistantIcon(size: 36),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Hangi hizmeti seçmelisiniz?',
+                  style: TextStyle(
+                    color: AppTheme.textCream,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Cleanza Rehber ihtiyacınızı doğru kategoriye yönlendirsin.',
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.68),
+                    fontSize: 12.5,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const CleanzaRehberChatScreen(),
+              ),
+            ),
+            child: Text(
+              'Rehbere sor',
+              style: TextStyle(
+                color: AppTheme.accentMustard,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Resume banner for an in-progress job intake draft (`JobDraftStorageService`
+  /// autosaves every ~900ms). Without this, a customer who leaves the wizard
+  /// mid-flow — e.g. the browser/system back gesture, which closes the whole
+  /// wizard route in one pop since it isn't a named/history-tracked route —
+  /// lands back here with zero visible sign their progress survived, and has
+  /// no way to know tapping the same category again would resume it.
+  Widget _buildDraftResumeBanner() {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: JobDraftStorageService.peekAny(),
+      builder: (context, snapshot) {
+        final draft = snapshot.data;
+        if (draft == null) return const SizedBox.shrink();
+        final category = draft['categoryName'] as String? ?? '';
+        if (category.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: Material(
+            color: AppTheme.surfaceOlive,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => JobIntakeWizardScreen(categoryName: category),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.history_toggle_off,
+                      color: AppTheme.accentMustard,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Kaldığınız yerden devam edin',
+                            style: TextStyle(
+                              color: AppTheme.textCream,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '$category talebiniz yarım kaldı',
+                            style: TextStyle(
+                              color: AppTheme.textCream.withValues(alpha: 0.72),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.arrow_forward_ios,
+                      color: AppTheme.accentMustard,
+                      size: 14,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -1447,6 +1715,68 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
+  Widget _buildPendingReviewCard(WidgetRef ref) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return const SizedBox.shrink();
+
+    final jobs = ref.watch(customerJobsProvider(uid)).valueOrNull;
+    final reviews = ref.watch(customerReviewsProvider(uid)).valueOrNull;
+    if (jobs == null || reviews == null) return const SizedBox.shrink();
+
+    final job = CustomerReviewPromptPolicy.newestUnreviewed(
+      jobs: jobs,
+      reviewedJobIds: reviews.map((review) => review.jobId).toSet(),
+    );
+    if (job == null) return const SizedBox.shrink();
+    final providerId = job.acceptedProviderId ?? job.providerId!;
+
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(bottom: 24.h),
+      padding: EdgeInsets.all(18.w),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppTheme.accentMustard.withValues(alpha: 0.55),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.star_rounded, color: AppTheme.accentMustard),
+              SizedBox(width: 10.w),
+              Expanded(
+                child: Text(
+                  'Son işinizi değerlendirmek ister misiniz?',
+                  style: TextStyle(
+                    color: AppTheme.textCream,
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 8.h),
+          Text(
+            job.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: AppTheme.textCream.withValues(alpha: 0.78),
+              fontSize: 13.sp,
+            ),
+          ),
+          SizedBox(height: 14.h),
+          CustomerJobReviewSection(jobId: job.id, providerId: providerId),
+        ],
+      ),
+    );
+  }
+
   Widget _buildEmergencyCard() {
     return InkWell(
       onTap: () {
@@ -1467,13 +1797,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           MaterialPageRoute(builder: (context) => const EmergencyScreen()),
         );
       },
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
         width: double.infinity,
-        padding: EdgeInsets.all(20.w),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: AppTheme.surfaceOlive,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: AppTheme.accentMustard.withOpacity(0.8),
             width: 1.2,
@@ -1481,15 +1811,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           boxShadow: [
             BoxShadow(
               color: AppTheme.backgroundOlive.withOpacity(0.28),
-              blurRadius: 18,
-              offset: const Offset(0, 10),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
         child: Row(
           children: [
             Container(
-              padding: EdgeInsets.all(12.w),
+              padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
                 color: AppTheme.surfaceOlive,
                 shape: BoxShape.circle,
@@ -1497,10 +1827,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               child: Icon(
                 Icons.flash_on_rounded,
                 color: AppTheme.accentMustard,
-                size: 28,
+                size: 22,
               ),
             ),
-            SizedBox(width: 16.w),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1509,13 +1839,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     'Acil Usta Çağır',
                     style: TextStyle(
                       color: AppTheme.textCream,
-                      fontSize: 18,
+                      fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  SizedBox(height: 4.h),
+                  const SizedBox(height: 3),
                   Text(
-                    'Ortalama 3 saatte kapında',
+                    'Acil ihtiyacınızı anlatın, uygun ustalara iletelim.',
                     style: TextStyle(
                       color: AppTheme.textCream.withValues(alpha: 0.75),
                       fontSize: 13,
@@ -1535,69 +1865,62 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
+  /// Kategoriye dokunur dokunmaz sihirbazı açar — il/ilçe seçimi artık
+  /// burada bir ön koşul DEĞİL (2026-10-28: üç dokunuşluk bir konum
+  /// duvarıydı, "en az tıklamayla iş oluştur" talebiyle kaldırıldı).
+  /// Konum zaten bilinen bir misafir/üye için (döner ziyaretçi, hesaplı
+  /// kullanıcı) en iyi çaba ile aktif usta sayısı rozetini göstermeye devam
+  /// ediyoruz, ama bu asla giriş engeli değil — gerçek kapsama kontrolü
+  /// sihirbazın kendi adres adımında / son onayda yapılır (bkz.
+  /// FEATURE_OWNERSHIP.md "Availability checks").
   Future<void> _openCategory(
     Map<String, dynamic> category,
-    WidgetRef ref,
-  ) async {
+    WidgetRef ref, {
+    String? initialServiceType,
+  }) async {
     try {
-      final user = ref.read(currentUserModelProvider).value;
-      final city = (user?.city ?? _guestCity)?.trim();
-      final district = (user?.district ?? _guestDistrict)?.trim();
-      if (city == null ||
-          city.length < 2 ||
-          district == null ||
-          district.length < 2) {
-        showThemedSnackBar(
-          context,
-          CategoryAvailabilityInfo.locationMissingMessage,
-          type: FeedbackType.error,
-        );
-        _showLocationPicker(ref);
-        return;
-      }
-
-      final availability = await ref
-          .read(categoryAvailabilityServiceProvider)
-          .checkCategoryAvailability(
-            categoryName: category['name']?.toString() ?? '',
-            categoryId: category['id']?.toString(),
-            categoryMetadata: category,
-            city: city,
-            district: district,
-          );
-
-      if (!availability.available) {
-        debugPrint(
-          'CUSTOMER_CATEGORY_BLOCKED category=${category['name']} city=$city district=$district',
-        );
-        debugPrint(
-          'CUSTOMER_JOB_FORM_ENTRY_BLOCKED category=${category['name']}',
-        );
-        if (!mounted) return;
-        showThemedSnackBar(
-          context,
-          availability.message ??
-              CategoryAvailabilityInfo.normalUnavailableMessage,
-          type: FeedbackType.error,
-        );
-        ref.invalidate(customerCategoryAvailabilityProvider);
-        return;
-      }
-
-      if (!mounted) return;
-      debugPrint(
-        'CUSTOMER_CATEGORY_OPENED category=${category['name']} city=$city district=$district',
-      );
       final categoryId = category['id']?.toString() ?? '';
       final categoryName = category['name']?.toString() ?? '';
       final intakeConfig = JobIntakeRegistry.resolve(
         categoryId.isNotEmpty ? categoryId : categoryName,
       );
+
+      final user = ref.read(currentUserModelProvider).value;
+      final city = (user?.city ?? _guestCity)?.trim();
+      final district = (user?.district ?? _guestDistrict)?.trim();
+      int? providerCount;
+      if (city != null &&
+          city.length >= 2 &&
+          district != null &&
+          district.length >= 2) {
+        try {
+          final availability = await ref
+              .read(categoryAvailabilityServiceProvider)
+              .checkCategoryAvailability(
+                categoryName: categoryName,
+                categoryId: category['id']?.toString(),
+                categoryMetadata: category,
+                city: city,
+                district: district,
+              );
+          providerCount = availability.providerCount;
+        } catch (error) {
+          debugPrint('CUSTOMER_HOME_AVAILABILITY_BADGE_ERROR error=$error');
+        }
+      }
+
+      if (!mounted) return;
+      debugPrint(
+        'CUSTOMER_CATEGORY_OPENED category=$categoryName city=$city district=$district',
+      );
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) =>
-              JobIntakeWizardScreen(categoryName: intakeConfig.label),
+          builder: (context) => JobIntakeWizardScreen(
+            categoryName: intakeConfig.label,
+            initialServiceType: initialServiceType,
+            initialProviderCount: providerCount,
+          ),
         ),
       );
     } catch (error) {
@@ -1605,7 +1928,437 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
   }
 
+  Future<void> _showCategoryStorefront(
+    Map<String, dynamic> category,
+    WidgetRef ref,
+  ) async {
+    final name = category['name']?.toString() ?? '';
+    final config = JobIntakeConfig.resolveCategory(name);
+    final services = config.serviceTypes
+        .where((service) => service.trim().isNotEmpty)
+        .toList(growable: false);
+    final imageAsset = CategoryImageAssets.resolve(category);
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.backgroundOlive,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.82,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppTheme.secondaryGrey.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: SizedBox(
+                        width: 88,
+                        height: 88,
+                        child: imageAsset == null
+                            ? ColoredBox(
+                                color: AppTheme.surfaceOlive,
+                                child: Icon(
+                                  Icons.handyman_outlined,
+                                  color: AppTheme.accentMustard,
+                                ),
+                              )
+                            : Image.asset(imageAsset, fit: BoxFit.cover),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            style: TextStyle(
+                              color: AppTheme.textCream,
+                              fontSize: 21,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'İhtiyacınıza en yakın hizmeti seçin.',
+                            style: TextStyle(
+                              color: AppTheme.textCream.withValues(alpha: 0.68),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                // Yan yana, kaydırılabilir küçük görselli alt kategoriler
+                // (2026-11-23) — eskiden tam genişlikte, görselsiz bir liste
+                // idi. Her karo CategorySubtitleTile; tıklanınca aynı
+                // _openCategory(initialServiceType: ...) çağrısıyla, hizmet
+                // türü soru adımını atlayıp doğrudan o alt kategoriden iş
+                // açar (bkz. job_intake_wizard_screen.dart initialServiceType).
+                SizedBox(
+                  height: 126,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: services.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    itemBuilder: (context, i) {
+                      final service = services[i];
+                      return CategorySubtitleTile(
+                        label: service,
+                        imageAsset: SubcategoryImageAssets.resolve(
+                          name,
+                          service,
+                        ),
+                        onTap: () {
+                          Navigator.pop(sheetContext);
+                          _openCategory(
+                            category,
+                            ref,
+                            initialServiceType: service,
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSalesCatalog(
+    List<Map<String, dynamic>> categories, {
+    required Map<String, CategoryAvailabilityInfo> availabilityMap,
+    required CategoryAvailabilityService availabilityService,
+  }) {
+    final ordered = _orderCategoriesForHome(categories);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildQuickServiceGrid(
+          ordered,
+          availabilityMap: availabilityMap,
+          availabilityService: availabilityService,
+        ),
+        const SizedBox(height: 24),
+        Text(
+          'Tüm hizmet alanları (${ordered.length})',
+          style: TextStyle(
+            color: AppTheme.textCream,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          'Her alanın altında sunulan hizmetleri görebilir ve doğrudan seçim yapabilirsiniz.',
+          style: TextStyle(
+            color: AppTheme.textCream.withValues(alpha: 0.7),
+            fontSize: 13,
+          ),
+        ),
+        const SizedBox(height: 12),
+        _buildCategoryGrid(
+          ordered,
+          availabilityMap: availabilityMap,
+          availabilityService: availabilityService,
+        ),
+        const SizedBox(height: 20),
+        _buildAllSubcategoryDirectory(ordered),
+      ],
+    );
+  }
+
+  List<Map<String, dynamic>> _quickServiceEntries(
+    List<Map<String, dynamic>> categories,
+  ) {
+    final entries = <Map<String, dynamic>>[];
+    for (var serviceIndex = 0; serviceIndex < 2; serviceIndex++) {
+      for (final category in categories) {
+        final services =
+            JobIntakeConfig.resolveCategory(category['name']?.toString() ?? '')
+                .serviceTypes
+                .where((service) {
+                  final normalized = service.trim().toLowerCase();
+                  return normalized.isNotEmpty && normalized != 'diğer';
+                })
+                .toList(growable: false);
+        if (serviceIndex < services.length) {
+          entries.add({
+            'category': category,
+            'service': services[serviceIndex],
+          });
+        }
+        if (entries.length == 12) return entries;
+      }
+    }
+    return entries;
+  }
+
+  Widget _buildQuickServiceGrid(
+    List<Map<String, dynamic>> categories, {
+    required Map<String, CategoryAvailabilityInfo> availabilityMap,
+    required CategoryAvailabilityService availabilityService,
+  }) {
+    final entries = _quickServiceEntries(categories);
+    if (entries.isEmpty) return const SizedBox.shrink();
+    final compact = MediaQuery.sizeOf(context).width < 720;
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: entries.length,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: compact ? 1 : 4,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        childAspectRatio: compact ? 4.0 : 2.35,
+      ),
+      itemBuilder: (context, index) {
+        final category = entries[index]['category'] as Map<String, dynamic>;
+        final service = entries[index]['service'] as String;
+        final categoryName = category['name']?.toString() ?? '';
+        final availability = availabilityService.lookupAvailability(
+          availabilityMap,
+          category,
+        );
+        final disabled =
+            !availability.available &&
+            availability.badge != CategoryAvailabilityBadge.locationMissing;
+        final image = SubcategoryImageAssets.resolve(categoryName, service);
+        return InkWell(
+          onTap: disabled
+              ? () => showThemedSnackBar(
+                  context,
+                  availability.message ??
+                      CategoryAvailabilityInfo.normalUnavailableMessage,
+                  type: FeedbackType.error,
+                )
+              : () => _openCategory(category, ref, initialServiceType: service),
+          borderRadius: BorderRadius.circular(14),
+          child: Opacity(
+            opacity: disabled ? 0.55 : 1,
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceOlive,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: AppTheme.secondaryGrey.withValues(alpha: 0.22),
+                ),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: compact ? 86 : 72,
+                    height: double.infinity,
+                    child: image == null
+                        ? ColoredBox(
+                            color: AppTheme.accentMustard.withValues(
+                              alpha: 0.15,
+                            ),
+                            child: Icon(
+                              Icons.handyman_outlined,
+                              color: AppTheme.accentMustard,
+                            ),
+                          )
+                        : Image.asset(
+                            image,
+                            fit: BoxFit.cover,
+                            filterQuality: FilterQuality.medium,
+                          ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            service,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppTheme.textCream,
+                              fontSize: compact ? 15 : 13,
+                              fontWeight: FontWeight.w800,
+                              height: 1.12,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            categoryName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppTheme.textCream.withValues(alpha: 0.58),
+                              fontSize: compact ? 11.5 : 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: AppTheme.accentMustard,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAllSubcategoryDirectory(List<Map<String, dynamic>> categories) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceOlive.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppTheme.secondaryGrey.withValues(alpha: 0.2),
+        ),
+      ),
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+        iconColor: AppTheme.accentMustard,
+        collapsedIconColor: AppTheme.accentMustard,
+        title: Text(
+          'Tüm alt hizmetleri listele',
+          style: TextStyle(
+            color: AppTheme.textCream,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        subtitle: Text(
+          'Kategori kategori açın; ihtiyacınızı tek dokunuşla seçin.',
+          style: TextStyle(
+            color: AppTheme.textCream.withValues(alpha: 0.65),
+            fontSize: 12,
+          ),
+        ),
+        children: categories
+            .map((category) {
+              final categoryName = category['name']?.toString() ?? '';
+              final services = JobIntakeConfig.resolveCategory(categoryName)
+                  .serviceTypes
+                  .where((service) {
+                    final normalized = service.trim().toLowerCase();
+                    return normalized.isNotEmpty && normalized != 'diğer';
+                  })
+                  .toList(growable: false);
+              if (services.isEmpty) return const SizedBox.shrink();
+              return ExpansionTile(
+                dense: true,
+                tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+                childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+                iconColor: AppTheme.accentMustard,
+                collapsedIconColor: AppTheme.textCream.withValues(alpha: 0.55),
+                title: Text(
+                  '$categoryName (${services.length})',
+                  style: TextStyle(
+                    color: AppTheme.textCream,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: services
+                          .map((service) {
+                            return ActionChip(
+                              onPressed: () => _openCategory(
+                                category,
+                                ref,
+                                initialServiceType: service,
+                              ),
+                              backgroundColor: AppTheme.backgroundOlive
+                                  .withValues(alpha: 0.82),
+                              side: BorderSide(
+                                color: AppTheme.accentMustard.withValues(
+                                  alpha: 0.35,
+                                ),
+                              ),
+                              label: Text(
+                                service,
+                                style: TextStyle(
+                                  color: AppTheme.textCream,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            );
+                          })
+                          .toList(growable: false),
+                    ),
+                  ),
+                ],
+              );
+            })
+            .toList(growable: false),
+      ),
+    );
+  }
+
+  /// Tüm ana kategorileri ilk yüklemede gösterir. Müşteri hizmet alanının
+  /// sistemde olup olmadığını görmek için ek bir düğmeye basmak zorunda kalmaz.
   Widget _buildCategoryGrid(
+    List<Map<String, dynamic>> list, {
+    required Map<String, CategoryAvailabilityInfo> availabilityMap,
+    required CategoryAvailabilityService availabilityService,
+  }) {
+    final ordered = _orderCategoriesForHome(list);
+    return _buildCategoryGridView(
+      ordered,
+      availabilityMap: availabilityMap,
+      availabilityService: availabilityService,
+    );
+  }
+
+  /// Firestore listesi ada göre sıralı gelir; ana sayfada ilk görünenler
+  /// varsayılan (canonical) sıradaki en çok kullanılan hizmetler olsun.
+  List<Map<String, dynamic>> _orderCategoriesForHome(
+    List<Map<String, dynamic>> list,
+  ) => orderHomeCategories(list, getDefaultCategories());
+
+  Widget _buildCategoryGridView(
     List<Map<String, dynamic>> list, {
     required Map<String, CategoryAvailabilityInfo> availabilityMap,
     required CategoryAvailabilityService availabilityService,
@@ -1626,10 +2379,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       physics: const NeverScrollableScrollPhysics(),
       itemCount: list.length,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: isCompactGrid ? 3 : 5,
+        crossAxisCount: isCompactGrid ? 1 : 4,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
-        childAspectRatio: isCompactGrid ? 0.85 : 1.02,
+        childAspectRatio: isCompactGrid ? 1.42 : 0.98,
       ),
       itemBuilder: (context, index) {
         final cat = list[index];
@@ -1645,6 +2398,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         final isDisabled =
             !availability.available &&
             availability.badge != CategoryAvailabilityBadge.locationMissing;
+        final serviceTypes =
+            JobIntakeConfig.resolveCategory(cat['name']?.toString() ?? '')
+                .serviceTypes
+                .where((service) {
+                  final normalized = service.trim().toLowerCase();
+                  return normalized.isNotEmpty && normalized != 'diğer';
+                })
+                .toList(growable: false);
 
         return InkWell(
           onTap: isDisabled
@@ -1656,7 +2417,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     type: FeedbackType.error,
                   );
                 }
-              : () => _openCategory(cat, ref),
+              : () => _showCategoryStorefront(cat, ref),
           borderRadius: BorderRadius.circular(16),
           child: Opacity(
             opacity: isDisabled ? 0.55 : 1,
@@ -1713,8 +2474,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                   ),
                                 ),
                         ),
-                        if (availability.badge !=
-                            CategoryAvailabilityBadge.locationMissing)
+                        // "Aktif" ve "keşif gerekli" operasyon rozetleri
+                        // müşterinin satın alma kararına yardımcı olmuyor.
+                        // Yalnız gerçekten kullanılamayan kategori için uyarı
+                        // göster; diğer durumları kartın aksiyonu yönetir.
+                        if (availability.badge ==
+                            CategoryAvailabilityBadge.unavailable)
                           Positioned(
                             top: 6,
                             right: 6,
@@ -1746,7 +2511,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                   ),
                   Container(
-                    height: isCompactGrid ? 58.h : 62,
+                    height: isCompactGrid ? 112 : 98,
                     decoration: BoxDecoration(
                       color: AppTheme.backgroundOlive.withValues(alpha: 0.96),
                       borderRadius: const BorderRadius.vertical(
@@ -1760,26 +2525,47 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                     child: Padding(
                       padding: EdgeInsets.symmetric(
-                        horizontal: isCompactGrid ? 6.w : 10,
+                        horizontal: isCompactGrid ? 14 : 10,
                       ),
-                      child: Center(
-                        child: Text(
-                          cat['name']?.toString() ?? '',
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            // Sabit beyaz, açık temada (arka plan da açık
-                            // renge dönüyor) yazıyı görünmez kılıyordu — bu
-                            // konteynerin kendi arka planıyla (backgroundOlive)
-                            // birlikte temaya göre değişen rengi kullan.
-                            color: AppTheme.textCream,
-                            fontSize: isCompactGrid ? 13.sp : 16,
-                            height: 1.12,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.1,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            cat['name']?.toString() ?? '',
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppTheme.textCream,
+                              fontSize: 16,
+                              height: 1.12,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.1,
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 5),
+                          Text(
+                            serviceTypes.take(3).join(' • '),
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppTheme.textCream.withValues(alpha: 0.62),
+                              fontSize: isCompactGrid ? 12 : 11.5,
+                              height: 1.2,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${serviceTypes.length} hizmeti gör →',
+                            style: TextStyle(
+                              color: AppTheme.accentMustard,
+                              fontSize: isCompactGrid ? 11.5 : 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1901,7 +2687,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
-  void _showLocationPicker(WidgetRef ref) {
+  void _showLocationPicker(WidgetRef ref, {VoidCallback? onLocationSaved}) {
     final currentUserAsync = ref.read(currentUserModelProvider.future);
 
     showModalBottomSheet(
@@ -2020,7 +2806,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 InkWell(
                   onTap: () {
                     Navigator.pop(context);
-                    _onItemTapped(4); // Profil sayfasına git
+                    _onItemTapped(_accountIndex); // Profil sayfasına git
                     // Bir süre sonra adres ekranına yönlendir
                     Future.delayed(const Duration(milliseconds: 300), () {
                       Navigator.push(
@@ -2083,7 +2869,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 InkWell(
                   onTap: () {
                     Navigator.pop(context);
-                    _showCityDistrictPicker(ref);
+                    _showCityDistrictPicker(ref, onSaved: onLocationSaved);
                   },
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
@@ -2140,7 +2926,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
-  void _showCityDistrictPicker(WidgetRef ref) {
+  void _showCityDistrictPicker(WidgetRef ref, {VoidCallback? onSaved}) {
     final currentUserAsync = ref.read(currentUserModelProvider.future);
 
     showModalBottomSheet(
@@ -2296,6 +3082,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                   "Konum güncellendi!",
                                   type: FeedbackType.success,
                                 );
+                                onSaved?.call();
                               }
                             } else {
                               await _saveGuestLocation(
@@ -2312,6 +3099,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                   "Konum kaydedildi!",
                                   type: FeedbackType.success,
                                 );
+                                onSaved?.call();
                               }
                             }
                           } catch (e) {

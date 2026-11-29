@@ -53,6 +53,7 @@ import 'models/job_media_models.dart';
 import 'services/job_media_storage_errors.dart';
 import 'widgets/intake_media_step.dart';
 import 'widgets/intake_question_field.dart';
+import 'widgets/cleanza_handling_choice.dart';
 import 'widgets/intake_summary_row.dart';
 import '../../screens/customer/customer_price_research_detail_screen.dart';
 import '../../services/price_research_service.dart';
@@ -64,6 +65,20 @@ import 'widgets/intake_scheduling_step.dart';
 import '../../screens/corporate/corporate_onboarding_screen.dart';
 import '../../widgets/auth/account_type_choice_sheet.dart';
 import '../../widgets/auth/phone_verification_sheet.dart';
+import '../../core/routing/app_routes.dart';
+
+/// Leaves the wizard without emptying the navigator (ad deep links make the
+/// wizard the only route; a bare pop() showed a blank page, 2026-11-26).
+/// Falls back to the guest category picker — not '/', which on the app
+/// host is the usta landing.
+@visibleForTesting
+void leaveJobIntakeWizard(NavigatorState navigator) {
+  if (navigator.canPop()) {
+    navigator.pop();
+    return;
+  }
+  navigator.pushReplacementNamed(AppRoutes.guestJobStartRoute);
+}
 
 class JobIntakeWizardScreen extends ConsumerStatefulWidget {
   const JobIntakeWizardScreen({
@@ -72,9 +87,14 @@ class JobIntakeWizardScreen extends ConsumerStatefulWidget {
     this.initialDescription,
     this.initialServiceType,
     this.initialAnswers,
+    this.initialProviderCount,
+    this.startCleanzaManaged = false,
   });
 
   final String categoryName;
+
+  /// Opened from a "Cleanza Halletsin" entry point: preselects that option.
+  final bool startCleanzaManaged;
   final String? initialDescription;
 
   /// Cleanza Rehber sohbet akışında önceden seçilmiş hizmet türü ve
@@ -82,6 +102,13 @@ class JobIntakeWizardScreen extends ConsumerStatefulWidget {
   /// sihirbaz bu adımları atlayıp doğrudan konum adımından devam eder.
   final String? initialServiceType;
   final Map<String, dynamic>? initialAnswers;
+
+  /// Opsiyonel: açılış ekranının zaten yaptığı availability kontrolünden
+  /// gelen gerçek usta sayısı (2026-10-26 — "Doğrulanmış ustalar" sloganı
+  /// soyut kalıyordu; bu veri zaten hesaplanıyordu, sadece hiç gösterilmiyordu).
+  /// Yoksa (ör. Rehber akışı) güven notu sessizce gizlenir — asla tahmini bir
+  /// sayı uydurulmaz.
+  final int? initialProviderCount;
 
   @override
   ConsumerState<JobIntakeWizardScreen> createState() =>
@@ -109,6 +136,8 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   String? _selectedSavedAddressId;
   final _transitionGuard = JobIntakeWizardTransitionGuard();
   Timer? _draftAutosaveTimer;
+  Timer? _draftSavedIndicatorTimer;
+  bool _draftSavedIndicatorVisible = false;
   bool _draftRestoreAttempted = false;
   bool _summaryViewLogged = false;
   CategoryAvailabilityService get _availabilityService =>
@@ -137,6 +166,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     super.initState();
     final config = JobIntakeRegistry.resolve(widget.categoryName);
     _state = JobIntakeState(categoryConfig: config);
+    _state.cleanzaManaged = widget.startCleanzaManaged;
     final initialDescription = widget.initialDescription?.trim();
     if (initialDescription != null && initialDescription.isNotEmpty) {
       _descriptionController.text = initialDescription;
@@ -270,6 +300,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   @override
   void dispose() {
     _draftAutosaveTimer?.cancel();
+    _draftSavedIndicatorTimer?.cancel();
     _descriptionController.dispose();
     _floorController.dispose();
     super.dispose();
@@ -284,9 +315,21 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   /// wasteful.
   void _scheduleDraftAutosave() {
     _draftAutosaveTimer?.cancel();
-    _draftAutosaveTimer = Timer(const Duration(milliseconds: 900), () {
+    _draftAutosaveTimer = Timer(const Duration(milliseconds: 900), () async {
       if (!mounted) return;
-      unawaited(JobDraftStorageService.save(_state.toDraftJson()));
+      await JobDraftStorageService.save(_state.toDraftJson());
+      // Surfaces the autosave that already runs silently — without this, a
+      // customer has no way to know their progress survives a lost
+      // connection or an accidental back-navigation (2026-10-26 red-team
+      // finding: the resume banner fixed the *recovery* path, but nothing
+      // told the customer mid-flow that there was anything to recover).
+      if (!mounted) return;
+      setState(() => _draftSavedIndicatorVisible = true);
+      _draftSavedIndicatorTimer?.cancel();
+      _draftSavedIndicatorTimer = Timer(const Duration(seconds: 2), () {
+        if (!mounted) return;
+        setState(() => _draftSavedIndicatorVisible = false);
+      });
     });
   }
 
@@ -319,6 +362,8 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     if (draft == null || !mounted) return;
 
     _state.applyDraftJson(draft);
+    // An explicit Halletsin entry wins over what an older draft stored.
+    if (widget.startCleanzaManaged) _state.cleanzaManaged = true;
 
     final mediaRefs = JobIntakeState.draftMediaRefs(draft);
     if (mediaRefs.isNotEmpty) {
@@ -429,7 +474,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
               ),
               const SizedBox(height: 12),
               OutlinedButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: _leaveWizard,
                 child: const Text('Geri Dön'),
               ),
             ],
@@ -560,12 +605,40 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Adım ${_state.stepIndex + 1} / ${_state.totalSteps}',
-            style: TextStyle(
-              color: AppTheme.textCream.withValues(alpha: 0.7),
-              fontSize: 12,
-            ),
+          Row(
+            children: [
+              Text(
+                'Adım ${_state.stepIndex + 1} / ${_state.totalSteps}',
+                style: TextStyle(
+                  color: AppTheme.textCream.withValues(alpha: 0.7),
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(width: 8),
+              AnimatedOpacity(
+                opacity: _draftSavedIndicatorVisible ? 1 : 0,
+                duration: const Duration(milliseconds: 250),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.check_circle,
+                      size: 12,
+                      color: AppTheme.accentMustard,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      'Kaydedildi',
+                      style: TextStyle(
+                        color: AppTheme.accentMustard,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 4),
           Text(
@@ -597,9 +670,35 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
               ),
             ),
           ],
+          // Only on the very first screen, before the customer has invested
+          // any effort — this is where "Doğrulanmış ustalar" needs to stop
+          // being a slogan and become a real number, or not appear at all.
+          // Real data only: never a placeholder/estimated count.
+          if (step.kind == WizardStepKind.serviceType &&
+              (widget.initialProviderCount ?? 0) > 0) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(
+                  Icons.verified_outlined,
+                  size: 14,
+                  color: AppTheme.accentMustard,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  'Bölgende şu an ${widget.initialProviderCount} usta aktif',
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.85),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 8),
           LinearProgressIndicator(
-            value: (_state.stepIndex + 1) / _state.totalSteps,
+            value: _state.progressFraction,
             backgroundColor: AppTheme.surfaceOlive,
             color: AppTheme.accentMustard,
             minHeight: 4,
@@ -747,6 +846,13 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
             IntakeSummaryList(
               items: _state.buildSummaryItems(phoneVerified: phoneVerified),
             ),
+            if (!_state.isPriceResearchOnly) ...[
+              const SizedBox(height: 12),
+              CleanzaHandlingChoice(
+                cleanzaManaged: _state.cleanzaManaged,
+                onChanged: (v) => setState(() => _state.cleanzaManaged = v),
+              ),
+            ],
             const SizedBox(height: 8),
             Text(
               'Tam adres ustalara ödeme/kabul sonrası paylaşılır.',
@@ -860,10 +966,12 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     _state.ensureDescription();
   }
 
+  void _leaveWizard() => leaveJobIntakeWizard(Navigator.of(context));
+
   void _goBack() {
     if (_transitionGuard.isLocked) return;
     if (_state.isFirstStep) {
-      Navigator.pop(context);
+      _leaveWizard();
       return;
     }
     final fromStep = _state.stepIndex;

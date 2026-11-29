@@ -112,6 +112,8 @@ async function sendProviderRehberMessageHandler(request) {
             environment,
             testRunId: data.testRunId,
             correlation,
+            sourceType: 'provider_rehber_chat',
+            preview: moderation.redactedText.slice(0, 280),
         });
         throw new https_1.HttpsError('invalid-argument', 'Mesajınız güvenlik incelemesine alındı. Acil bir durumsa lütfen hemen 0850 303 12 35 numarasını arayın.');
     }

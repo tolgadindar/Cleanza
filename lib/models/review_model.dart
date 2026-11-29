@@ -5,6 +5,9 @@ class ReviewModel {
   final String providerId; // Yorum yapılan usta ID'si
   final String customerId; // Yorum yapan müşteri ID'si
   final String jobId; // İlgili iş ID'si
+  /// İşin o anki müşteri adının anlık görüntüsü (submitJobReview tarafından
+  /// yazılır). Null ise eski bir yorumdur — UI canlı hesap adına düşmeli.
+  final String? customerName;
   final int rating; // 1-5 arası genel puan (dimensionRatings varsa ortalaması)
   final String comment; // Yorum metni
   final DateTime createdAt;
@@ -22,6 +25,7 @@ class ReviewModel {
     required this.comment,
     required this.createdAt,
     this.dimensionRatings,
+    this.customerName,
   });
 
   // Firestore'dan veri okurken kullanılır
@@ -35,6 +39,9 @@ class ReviewModel {
       rating: map['rating'] ?? 0,
       comment: map['comment'] ?? '',
       createdAt: map['createdAt']?.toDate() ?? DateTime.now(),
+      customerName: (map['customerName'] as String?)?.trim().isNotEmpty == true
+          ? map['customerName'] as String
+          : null,
       dimensionRatings: rawDimensions is Map
           ? rawDimensions.map(
               (key, value) => MapEntry(key.toString(), (value as num).toInt()),

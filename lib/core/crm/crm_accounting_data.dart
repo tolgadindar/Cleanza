@@ -242,10 +242,15 @@ CrmAccountingReport buildAccountingReport({
       }
     }
 
+    // Tamamlanan (status == completed) ama hakedişi hâlâ ödenmemiş işler
+    // BURADA görünmeli — ödeme çıkışının asıl gerekli olduğu an tam olarak
+    // bu. Önceden "status != completed" şartı vardı, yani iş tamamlanır
+    // tamamlanmaz bu listeden düşüyordu ve muhasebe ekranında hiç
+    // görünmüyordu (2026-10-07, gerçek iki iş — KCxaamXMXlvgIyiwTG1H,
+    // qDdX9KznKHvno9Met1Gu — ile doğrulandı).
     if (JobStatusMapper.isAcceptedOrLater(job.firestoreStatus, job: job) &&
         job.payoutStatus != 'payout_paid' &&
-        job.payoutStatus != 'mock_completed' &&
-        status != JobStatusValue.completed) {
+        job.payoutStatus != 'mock_completed') {
       if (!test && snap != null) {
         pendingPayout += snap.providerPayoutAmount;
         payoutPendingRows.add(

@@ -18,6 +18,7 @@ class CrmProviderAccountActions extends StatefulWidget {
     required this.approvalStatus,
     required this.suspensionStatus,
     required this.onChanged,
+    required this.onDeleted,
   });
 
   final StaffModel staff;
@@ -25,6 +26,9 @@ class CrmProviderAccountActions extends StatefulWidget {
   final String? approvalStatus;
   final String? suspensionStatus;
   final VoidCallback onChanged;
+
+  /// Called after a permanent delete succeeded (the screen should be left).
+  final VoidCallback onDeleted;
 
   @override
   State<CrmProviderAccountActions> createState() =>
@@ -112,7 +116,11 @@ class _CrmProviderAccountActionsState extends State<CrmProviderAccountActions> {
     );
   }
 
-  Future<void> _run(String doneMessage, Future<void> Function() action) async {
+  Future<void> _run(
+    String doneMessage,
+    Future<void> Function() action, {
+    bool accountRemoved = false,
+  }) async {
     setState(() => _busy = true);
     try {
       await action();
@@ -120,7 +128,9 @@ class _CrmProviderAccountActionsState extends State<CrmProviderAccountActions> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(doneMessage)));
-      widget.onChanged();
+      // A deleted account can no longer be loaded (server answers 404), so leave
+      // the screen instead of reloading it into an error card.
+      (accountRemoved ? widget.onDeleted : widget.onChanged)();
     } on FirebaseFunctionsException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -183,7 +193,7 @@ class _CrmProviderAccountActionsState extends State<CrmProviderAccountActions> {
         'reason': reason,
         'mode': permanent ? 'delete' : 'close',
       });
-    });
+    }, accountRemoved: permanent);
   }
 
   @override

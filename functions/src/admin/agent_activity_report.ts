@@ -19,6 +19,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 
 import { adminFirestore, adminFieldValue } from '../test_accounts/admin_sdk';
 import { sendEmailNotification } from '../notifications/email_provider';
+import { NOTIFICATION_EMAIL_SECRETS } from '../notifications/notification_secrets';
 import { loadStaffContext } from './staff_permissions';
 
 const db = () => adminFirestore();
@@ -251,7 +252,7 @@ export async function sendAgentActivityReportCore(
  * Funda's typical working hours so the report reflects a full day's work.
  */
 export const sendDailyAgentActivityReport = onSchedule(
-  { schedule: '0 21 * * *', timeZone: 'Europe/Istanbul' },
+  { schedule: '0 21 * * *', timeZone: 'Europe/Istanbul', secrets: [...NOTIFICATION_EMAIL_SECRETS] },
   async () => {
     const rangeEnd = new Date();
     const rangeStart = new Date(rangeEnd.getTime() - 24 * 60 * 60 * 1000);
@@ -264,7 +265,7 @@ export const sendDailyAgentActivityReport = onSchedule(
  * admin), since this can email the owner's own inbox on request.
  */
 export const sendAgentActivityReportNow = onCall(
-  { region: 'us-central1' },
+  { region: 'us-central1', secrets: [...NOTIFICATION_EMAIL_SECRETS] },
   async (request) => {
     const ctx = await loadStaffContext(request);
     if (!ctx.isProtectedSuperAdmin) {

@@ -6,6 +6,7 @@ import '../../core/crm/crm_permission_guard.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/staff_model.dart';
 import '../../services/ai_service.dart';
+import '../../services/crm_workspace_service.dart';
 import '../../widgets/assistant/llm_chat_view.dart';
 
 /// CRM Rehber — personel/admin tarafı serbest sohbet (gerçek LLM yanıtı).
@@ -51,6 +52,7 @@ class CrmRehberChatScreen extends StatelessWidget {
     }
 
     final service = AiService();
+    final workspaceService = CrmWorkspaceService();
     return LlmChatView(
       embedded: embedded,
       title: 'CRM Rehber',
@@ -64,6 +66,35 @@ class CrmRehberChatScreen extends StatelessWidget {
             testRunId: testRunId,
           ),
       inputHint: 'Bir vaka ya da öncelik sor...',
+      // Owner request 2026-10-19: CRM Rehber may suggest a low-stakes action
+      // at the end of its reply; staff press "Uygula" to actually run it —
+      // these call the exact same callables the manual case-detail buttons
+      // use, so the AI can never do anything staff couldn't already do.
+      onApplyAction: (action) async {
+        final actionCaseId = action['caseId']?.toString() ?? '';
+        if (actionCaseId.isEmpty) {
+          throw 'Vaka kimliği eksik';
+        }
+        switch (action['type']) {
+          case 'add_internal_note':
+            await workspaceService.addCaseNote(
+              caseId: actionCaseId,
+              note: action['note']?.toString() ?? '',
+              testRunId: testRunId,
+            );
+            return;
+          case 'mark_manual_contact':
+            await workspaceService.logManualContact(
+              caseId: actionCaseId,
+              kind: action['kind']?.toString() ?? '',
+              note: action['note']?.toString(),
+              testRunId: testRunId,
+            );
+            return;
+          default:
+            throw 'Bilinmeyen işlem';
+        }
+      },
     );
   }
 }

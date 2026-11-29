@@ -5,6 +5,31 @@ import '../../core/services/periodic_maintenance_catalog.dart';
 import '../../models/corporate_maintenance_plan.dart';
 import '../../services/corporate_recurring_service.dart';
 import '../../core/errors/safe_user_error.dart';
+import 'corporate_category_thumb.dart';
+
+/// Plan types are facility kinds (ev/ofis/otel/depo), not service-catalog
+/// trades, so there's no CategoryImageAssets photo for them — a plain icon
+/// per facility type instead.
+IconData _planTypeIcon(String planTypeId) {
+  switch (planTypeId) {
+    case 'home_maintenance':
+      return Icons.home_outlined;
+    case 'seasonal_maintenance':
+      return Icons.wb_sunny_outlined;
+    case 'apartment_site_maintenance':
+      return Icons.apartment_outlined;
+    case 'office_branch_maintenance':
+      return Icons.store_mall_directory_outlined;
+    case 'hospitality_business_maintenance':
+      return Icons.hotel_outlined;
+    case 'warehouse_facility_maintenance':
+      return Icons.warehouse_outlined;
+    case 'technical_system_maintenance':
+      return Icons.precision_manufacturing_outlined;
+    default:
+      return Icons.event_repeat_outlined;
+  }
+}
 
 /// Corporate maintenance plans — create, pause/cancel, generate occurrence.
 class CorporateMaintenancePlansBody extends StatefulWidget {
@@ -149,6 +174,10 @@ class _CorporateMaintenancePlansBodyState
           children: PeriodicMaintenanceCatalog.planTypes.map((p) {
             final selected = _planTypeId == p.planTypeId;
             return ChoiceChip(
+              avatar: CorporateIconThumb(
+                icon: _planTypeIcon(p.planTypeId),
+                size: 24,
+              ),
               label: Text(p.displayNameTr),
               selected: selected,
               onSelected: (_) {
@@ -245,6 +274,10 @@ class _CorporateMaintenancePlansBodyState
                 children: plans.map((p) {
                   return Card(
                     child: ListTile(
+                      leading: CorporateIconThumb(
+                        icon: _planTypeIcon(p.planTypeId),
+                        size: 40,
+                      ),
                       title: Text(p.displayName ?? p.planTypeId),
                       subtitle: Text(
                         '${p.status.labelTr} · sonraki: ${p.nextOccurrenceUtc.toIso8601String().substring(0, 10)} · ${p.schedule.interval.labelTr}',

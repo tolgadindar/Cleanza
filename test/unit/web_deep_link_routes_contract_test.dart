@@ -1,5 +1,9 @@
 import 'dart:io';
 
+import 'package:cleanza/core/auth/app_mode.dart';
+import 'package:cleanza/core/routing/app_routes.dart';
+import 'package:cleanza/core/routing/post_login_route_resolver.dart';
+import 'package:cleanza/models/user_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -27,7 +31,9 @@ void main() {
     test('price research resolves to CustomerPriceResearchScreen', () {
       expect(resolver, contains("reason: 'deep-link price research'"));
       expect(
-        File('lib/core/routing/post_login_route_resolver.dart').readAsStringSync(),
+        File(
+          'lib/core/routing/post_login_route_resolver.dart',
+        ).readAsStringSync(),
         contains('CustomerPriceResearchScreen'),
       );
     });
@@ -38,20 +44,88 @@ void main() {
       expect(mainDart, contains('AppRoutes.providerEntryRoute'));
     });
 
+    test(
+      'public corporate acquisition route uses canonical corporate login',
+      () {
+        expect(routes, contains("corporateEntryRoute = '/corporate-entry'"));
+        expect(routes, contains('corporateEntryRoute'));
+        expect(mainDart, contains('AppRoutes.corporateEntryRoute'));
+        final guard = File(
+          'lib/core/routing/auth_route_guard.dart',
+        ).readAsStringSync();
+        expect(guard, contains("LoginScreen(userType: 'corporate')"));
+        expect(
+          siteTs,
+          contains(r'corporateEntry: `${CUSTOMER_APP_URL}/#/corporate-entry`'),
+        );
+        final postLogin = File(
+          'lib/core/routing/post_login_route_resolver.dart',
+        ).readAsStringSync();
+        expect(postLogin, contains('path == AppRoutes.corporateEntryRoute'));
+        expect(postLogin, contains('mode: AppUserMode.corporate'));
+        expect(postLogin, contains('path == AppRoutes.guestJobStartRoute'));
+        expect(postLogin, contains('requestedRoute: AppRoutes.jobCreateRoute'));
+      },
+    );
+
     test('landing CTAs use canonical deep links', () {
-      expect(siteTs, contains(r'priceResearch: `${APP_URL}/#/price-research`'));
+      expect(
+        siteTs,
+        contains(r'priceResearch: `${CUSTOMER_APP_URL}/#/price-research`'),
+      );
       expect(siteTs, contains(r'providerEntry: `${APP_URL}/#/provider-entry`'));
+      expect(
+        siteTs,
+        contains(r'guestJobStart: `${CUSTOMER_APP_URL}/#/guest-job-start`'),
+      );
       expect(siteTs, isNot(contains('[REGISTERED_LEGAL_ENTITY_NAME]')));
 
-      final fiyat = File('web-landing/app/fiyat-arastir/page.tsx').readAsStringSync();
+      final fiyat = File(
+        'web-landing/app/fiyat-arastir/page.tsx',
+      ).readAsStringSync();
       expect(fiyat, contains('APP_LINKS.priceResearch'));
     });
 
-    test('pending return route preserves protected deep links through login', () {
-      final guard = File('lib/core/routing/auth_route_guard.dart').readAsStringSync();
-      final postAuth = File('lib/core/routing/post_auth_navigation.dart').readAsStringSync();
-      expect(guard, contains('PendingReturnRoute.save'));
-      expect(postAuth, contains('PendingReturnRoute.consume'));
+    test(
+      'pending return route preserves protected deep links through login',
+      () {
+        final guard = File(
+          'lib/core/routing/auth_route_guard.dart',
+        ).readAsStringSync();
+        final postAuth = File(
+          'lib/core/routing/post_auth_navigation.dart',
+        ).readAsStringSync();
+        expect(guard, contains('PendingReturnRoute.save'));
+        expect(postAuth, contains('PendingReturnRoute.consume'));
+      },
+    );
+
+    test('signed-in provider-capable user keeps customer CTA intent', () {
+      final dualRoleUser = UserModel(
+        uid: 'dual-role-customer-cta',
+        email: 'dual-role@example.test',
+        userType: 'provider',
+        isCustomer: true,
+        isProvider: true,
+        providerStatus: 'approved',
+        interviewCompleted: true,
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      );
+      final providerFallback = PostLoginRouteResolver.resolveForMode(
+        dualRoleUser,
+        mode: AppUserMode.provider,
+      );
+
+      final decision = PostLoginRouteResolver.applyRequestedRoute(
+        providerFallback,
+        requestedRoute: AppRoutes.guestJobStartRoute,
+      );
+
+      expect(decision.route, AppRoutes.customerHomeRoute);
+      expect(decision.selectedMode, AppUserMode.customer);
+      expect(decision.shellHint?.openNestedOnStart?.route, 'job_create');
+      expect(decision.requestedDeepLink, AppRoutes.jobCreateRoute);
     });
   });
 }

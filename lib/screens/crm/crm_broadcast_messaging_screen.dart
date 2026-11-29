@@ -39,6 +39,10 @@ class _CrmBroadcastMessagingScreenState
 
   final Set<String> _selectedChannels = {'inApp'};
   String _audienceType = 'all';
+  // Safe default: commercial/marketing-gated. Staff must explicitly tick
+  // this per campaign to confirm there is no sales/discount/campaign
+  // content before it bypasses marketing consent — see broadcast_campaign.ts.
+  bool _isNonCommercial = false;
   bool _drafting = false;
   bool _sending = false;
   String? _error;
@@ -71,6 +75,7 @@ class _CrmBroadcastMessagingScreenState
         body: body,
         channels: _selectedChannels.toList(),
         audienceType: _audienceType,
+        isCommercial: !_isNonCommercial,
       );
       setState(() => _draft = result);
     } catch (e) {
@@ -90,7 +95,11 @@ class _CrmBroadcastMessagingScreenState
         title: const Text('Kampanyayı gönder'),
         content: Text(
           '$targeted alıcıya, ${_selectedChannels.map((c) => _channelLabels[c]).join(', ')} '
-          'kanal(lar)ından gönderilecek. Bu işlem geri alınamaz. Onaylıyor musunuz?',
+          'kanal(lar)ından gönderilecek.\n\n'
+          '${_isNonCommercial ? 'Bu kampanya TİCARİ DEĞİL (bilgilendirme/kutlama) olarak '
+                'işaretli — pazarlama onayı olmayan alıcılara da gidecek.' : 'Bu kampanya ticari/pazarlama '
+                'olarak gönderilecek — sadece pazarlama onayı veren alıcılara ulaşır.'}\n\n'
+          'Bu işlem geri alınamaz. Onaylıyor musunuz?',
         ),
         actions: [
           TextButton(
@@ -111,17 +120,29 @@ class _CrmBroadcastMessagingScreenState
       _error = null;
     });
     try {
-      await _service.sendBroadcastCampaign(
+      final result = await _service.sendBroadcastCampaign(
         campaignId: draft['campaignId'] as String,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Kampanya gönderildi.')));
+      final sent = result['sent'] ?? 0;
+      final skipped = result['skipped'] ?? 0;
+      final failed = result['failed'] ?? 0;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            skipped == 0 && failed == 0
+                ? 'Kampanya gönderildi: $sent kişiye ulaştı.'
+                : 'Kampanya tamamlandı: $sent ulaştı, $skipped onay vermediği için '
+                      'atlandı, $failed hata aldı.',
+          ),
+          duration: const Duration(seconds: 6),
+        ),
+      );
       setState(() {
         _draft = null;
         _titleController.clear();
         _bodyController.clear();
+        _isNonCommercial = false;
       });
     } catch (e) {
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
@@ -213,6 +234,26 @@ class _CrmBroadcastMessagingScreenState
                           ),
                         )
                         .toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: _isNonCommercial,
+                    onChanged: (v) => setState(() {
+                      _isNonCommercial = v ?? false;
+                      _draft = null;
+                    }),
+                    title: const Text(
+                      'Bu ticari değil, bilgilendirme/kutlama mesajı '
+                      '(bayram kutlaması, hizmet duyurusu vb.)',
+                    ),
+                    subtitle: const Text(
+                      'İşaretlerseniz pazarlama onayı olmayan kullanıcılara da '
+                      'gider. Kampanya, indirim, satış çağrısı içeren mesajlarda '
+                      'işaretlemeyin — bu alanlar için pazarlama onayı gerekir.',
+                      style: TextStyle(fontSize: 12),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   if (_error != null)
@@ -314,12 +355,15 @@ class _HistoryList extends StatelessWidget {
             final data = d.data();
             final status = data['status'] as String? ?? 'draft';
             final stats = data['stats'] as Map<String, dynamic>?;
+            final skipped = stats?['skipped'] ?? 0;
             return Card(
               child: ListTile(
                 title: Text(data['title'] as String? ?? '—'),
                 subtitle: Text(
                   'Durum: $status · Hedeflenen: ${data['targetedCount'] ?? 0}'
-                  '${stats != null ? ' · Gönderilen: ${stats['sent'] ?? 0} · Hata: ${stats['failed'] ?? 0}' : ''}',
+                  '${stats != null ? ' · Gönderilen: ${stats['sent'] ?? 0}'
+                        ' · Onaysız atlandı: $skipped'
+                        ' · Hata: ${stats['failed'] ?? 0}' : ''}',
                 ),
               ),
             );

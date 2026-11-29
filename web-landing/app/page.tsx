@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import CtaButton from "@/components/CtaButton";
+import HizmetBulWidget from "@/components/HizmetBulWidget";
 import { Section } from "@/components/ContentBlocks";
 import JsonLd from "@/components/JsonLd";
 import PageShell from "@/components/PageShell";
@@ -54,27 +55,6 @@ export default function HomePage() {
     <PageShell>
       <JsonLd data={[faqJsonLd, androidAppJsonLd]} />
 
-      <aside
-        aria-label="Cleanza Android uygulaması"
-        className="sticky top-[89px] z-40 -mx-3 -mt-10 mb-8 flex flex-col gap-3 rounded-b-2xl border-x border-b border-[var(--accent)]/70 bg-[#25332a]/95 px-4 py-3 shadow-2xl shadow-black/35 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:px-5"
-      >
-        <div className="flex items-start gap-3">
-          <span
-            aria-hidden="true"
-            className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-lg font-black text-[#25332a]"
-          >
-            ↓
-          </span>
-          <div>
-            <p className="font-bold text-white">Cleanza şimdi Google Play&apos;de</p>
-            <p className="text-sm text-white/75">Hizmet almak veya usta olarak katılmak için hemen indir.</p>
-          </div>
-        </div>
-        <CtaButton href={GOOGLE_PLAY_URL} trackingRole="provider">
-          Hemen İndir
-        </CtaButton>
-      </aside>
-
       <section className="backdrop-card relative mb-10 overflow-hidden rounded-3xl p-8 sm:p-12">
         <div className="absolute inset-0 bg-gradient-to-r from-[var(--accent)]/15 via-transparent to-white/5" />
         <div className="relative flex flex-col gap-6">
@@ -96,22 +76,62 @@ export default function HomePage() {
             diğer kategori–ilçe eşleşmeleri uygunluk doğrulandıkça kademeli olarak eklenir.
           </p>
           <div className="flex flex-wrap gap-3">
-            <CtaButton href={APP_LINKS.customerLogin} trackingRole="customer">Hizmet Al</CtaButton>
-            <CtaButton href={APP_LINKS.providerEntry} variant="secondary" trackingRole="provider">
-              Usta Olarak Katıl
+            <CtaButton href={APP_LINKS.guestJobStart} trackingRole="customer">
+              Ücretsiz Talep Oluştur
             </CtaButton>
-            <CtaButton href={GOOGLE_PLAY_URL} variant="ghost" trackingRole="provider">
-              Android Uygulamasını İndir
-            </CtaButton>
-            <CtaButton href={APP_LINKS.priceResearch} variant="ghost" trackingRole="pricing">
-              Fiyat Araştır
+            <CtaButton href="/kurumsal" external={false} variant="secondary" trackingRole="corporate">
+              Kurumsal Çözümler
             </CtaButton>
           </div>
-          <p className="text-xs text-white/60">
-            Fiyat araştırması uygulamada Cleanza Rehber üzerinden yapılır; otomatik iş talebi oluşturulmaz.
+          <p className="text-xs text-white/65">
+            Kayıt olmadan başlayın; talebinizi yayınlamadan önce telefonunuzu doğrulayın.
           </p>
         </div>
       </section>
+
+      <div className="mb-8 grid gap-4 sm:grid-cols-2">
+        <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">
+            Kararı karşılaştırarak vermek isteyenlere
+          </p>
+          <h2 className="mt-2 text-lg font-bold text-white">Teklifleri karşılaştır</h2>
+          <p className="mt-1 text-sm text-white/75">
+            Fiyatın yanında nelerin dahil olduğunu ve işin ne zaman yapılacağını gör. Birden fazla
+            ustadan gelen teklifi karşılaştırıp sen seç.
+          </p>
+          <CtaButton href={APP_LINKS.guestJobStart} trackingRole="customer">İhtiyacımı anlatayım →</CtaButton>
+        </div>
+        <div className="rounded-2xl border border-[var(--accent)]/40 bg-white/5 p-5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">
+            Aramaya daha az zaman ayırmak isteyenlere
+          </p>
+          <h2 className="mt-2 text-lg font-bold text-white">Cleanza yönlendirsin</h2>
+          <p className="mt-1 text-sm text-white/75">
+            Ne yapılacağını anlat; sabit fiyatlı kategorilerde Cleanza Rehber seni doğrudan uygun
+            hizmete yönlendirsin, karşılaştırmayla uğraşma.
+          </p>
+          <a href="#hizmet-bul-input" className="mt-3 inline-block font-semibold text-[var(--accent)] hover:underline">
+            Aşağıdan hemen dene ↓
+          </a>
+        </div>
+      </div>
+
+      <div className="mb-10 rounded-2xl border border-[var(--accent)] bg-white/5 p-5">
+        <h2 className="text-xl font-bold text-white">Cleanza Halletsin</h2>
+        <p className="mt-1 max-w-2xl text-sm text-white/80">
+          Teklif beklemek istemiyorsan talebini aç ve son adımda &quot;Cleanza Halletsin&quot;i seç.
+          Ustaları biz arayalım, fiyatı sana biz sunalım.
+        </p>
+        <div className="mt-3">
+          <CtaButton href={APP_LINKS.guestJobStart} trackingRole="customer">
+            Cleanza Halletsin →
+          </CtaButton>
+        </div>
+      </div>
+
+      <div className="mb-10">
+        <HizmetBulWidget />
+      </div>
 
       <div className="grid gap-8 lg:grid-cols-2">
         <Section title="Müşteri için nasıl çalışır?" id="customer-flow">
@@ -141,11 +161,53 @@ export default function HomePage() {
       </div>
 
       <div className="mt-8">
+        <Section title="Cleanza'yı farklı kılan" id="farkimiz">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {[
+              {
+                title: "Yapay zeka destekli anlık yönlendirme",
+                desc: "Cleanza Rehber, ihtiyacını yazman yeter — doğru kategoriyi ve süreci anında anlatır, beklemeye gerek kalmaz.",
+              },
+              {
+                title: "Teklif karşılaştırma, tek taraflı fiyat dayatması değil",
+                desc: "Teklif bazlı kategorilerde birden fazla ustadan gelen teklifi karşılaştırırsın; sabit fiyatlı kategorilerde fiyat baştan nettir.",
+              },
+              {
+                title: "Ödeme iş onaylanana kadar güvende",
+                desc: "Uygun işlerde ödeme, iş tamamlanıp onaylanana kadar güvence altında tutulur; kanıt fotoğrafı ve onay adımları kayıt altındadır.",
+              },
+              {
+                title: "Adresin, iş kesinleşene kadar gizli",
+                desc: "Tam adresin, ödeme/onay aşamasına gelmeden ustayla paylaşılmaz.",
+              },
+              {
+                title: "Belgeli usta denetimi",
+                desc: "Riskli/düzenlemeye tabi kategorilerde (elektrik, gaz/kombi, ilaçlama vb.) usta mesleki yeterlilik belgesi olmadan teklif veremez.",
+              },
+              {
+                title: "Kontrollü, İzmir odaklı büyüme",
+                desc: "Tüm Türkiye'ye aynı anda değil; kapasitesi doğrulanan kategori–ilçe eşleşmeleri kademeli açılır — kalite hız uğruna feda edilmez.",
+              },
+            ].map((item) => (
+              <div key={item.title} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                <p className="font-semibold text-white">{item.title}</p>
+                <p className="mt-1 text-sm text-white/75">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </Section>
+      </div>
+
+      <div className="mt-8">
         <Section title="Güven ve güvenlik" id="trust">
           <ul className="list-disc space-y-2 pl-5">
             <li>Doğrulanmış usta başvuru ve belge inceleme süreci</li>
             <li>Platform içi mesajlaşma ve moderasyon kuralları</li>
-            <li>Onay sonrası güvenli ödeme akışı (uygun işlerde)</li>
+            <li>
+              <strong>iyzico güvencesiyle ödeme</strong> — kart bilgileriniz Cleanza&apos;ya değil,
+              BDDK lisanslı, PCI-DSS sertifikalı iyzico altyapısına gider; uygun işlerde ödeme iş
+              tamamlanıp onaylanana kadar güvence altında tutulur.
+            </li>
             <li>İş kanıtları ve tamamlama onayı adımları</li>
             <li>Şikâyet, uyuşmazlık ve hasar bildirimi kanalları</li>
           </ul>
@@ -161,30 +223,37 @@ export default function HomePage() {
       <div className="mt-8">
         <Section title="Hizmet kategorileri" id="services">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {SERVICE_CATEGORIES.map((cat) => (
-              <article key={cat.id} className="group overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-                <div className="relative aspect-[10/7] overflow-hidden bg-[var(--card)]">
-                  <Image
-                    src={cat.image}
-                    alt={`${cat.name} hizmeti`}
-                    fill
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    className="object-cover transition duration-300 group-hover:scale-[1.03]"
-                  />
-                </div>
-                <div className="p-4">
-                  <h3 className="font-semibold text-white">
-                    {cat.slug ? (
-                      <Link href={`/hizmetler/${cat.slug}`} className="hover:text-[var(--accent)] hover:underline">
-                        {cat.name}
-                      </Link>
-                    ) : cat.name}
-                  </h3>
-                  <p className="mt-1 text-sm text-white/75">{cat.summary}</p>
-                  {!cat.slug && <p className="mt-2 text-xs font-semibold text-[var(--accent)]">Kademeli pilot kapsamı</p>}
-                </div>
-              </article>
-            ))}
+            {SERVICE_CATEGORIES.map((cat) => {
+              const cardBody = (
+                <>
+                  <div className="relative aspect-[10/7] overflow-hidden bg-[var(--card)]">
+                    <Image
+                      src={cat.image}
+                      alt={`${cat.name} hizmeti`}
+                      fill
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      className="object-cover transition duration-300 group-hover:scale-[1.03]"
+                    />
+                  </div>
+                  <div className="p-4">
+                    <h3 className="font-semibold text-white group-hover:text-[var(--accent)]">{cat.name}</h3>
+                    <p className="mt-1 text-sm text-white/75">{cat.summary}</p>
+                    {!cat.slug && <p className="mt-2 text-xs font-semibold text-[var(--accent)]">Kademeli pilot kapsamı</p>}
+                  </div>
+                </>
+              );
+              const cardClassName =
+                "group block overflow-hidden rounded-2xl border border-white/10 bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]";
+              return cat.slug ? (
+                <Link key={cat.id} href={`/hizmetler/${cat.slug}`} className={cardClassName}>
+                  {cardBody}
+                </Link>
+              ) : (
+                <article key={cat.id} className={cardClassName}>
+                  {cardBody}
+                </article>
+              );
+            })}
           </div>
           <p className="mt-4 text-sm text-white/70">
             15 kategori platform kapsamındadır. Talep açılabilirliği adres, kategori belgesi ve anlık onaylı usta kapasitesine göre uygulamada doğrulanır.
@@ -250,6 +319,34 @@ export default function HomePage() {
             Tüm SSS →
           </Link>
         </Section>
+      </div>
+
+      <div className="mt-8">
+        <div className="backdrop-card relative overflow-hidden rounded-3xl p-8 text-center sm:p-10">
+          <div className="absolute inset-0 bg-gradient-to-r from-[var(--accent)]/15 via-transparent to-white/5" />
+          <div className="relative flex flex-col items-center gap-4">
+            <h2 className="text-2xl font-bold text-white sm:text-3xl">Hemen başlayın</h2>
+            <div className="flex flex-wrap justify-center gap-3">
+              <CtaButton href={APP_LINKS.guestJobStart} trackingRole="customer">
+                Kayıt Olmadan Talep Oluştur
+              </CtaButton>
+              <CtaButton href={APP_LINKS.guestJobStart} variant="secondary" trackingRole="customer">Hizmet Al</CtaButton>
+              <CtaButton href={APP_LINKS.providerEntry} variant="secondary" trackingRole="provider">
+                Usta Olarak Katıl
+              </CtaButton>
+              <CtaButton href={GOOGLE_PLAY_URL} variant="ghost" trackingRole="provider">
+                Android Uygulamasını İndir
+              </CtaButton>
+              <CtaButton href={APP_LINKS.priceResearch} variant="ghost" trackingRole="pricing">
+                Fiyat Araştır
+              </CtaButton>
+            </div>
+            <p className="max-w-xl text-xs text-white/60">
+              Kayıt olmadan talep oluşturma yalnızca telefon doğrulaması ister. Fiyat araştırması
+              uygulamada Cleanza Rehber üzerinden yapılır; otomatik iş talebi oluşturulmaz.
+            </p>
+          </div>
+        </div>
       </div>
 
       <p className="mt-8 text-center text-xs text-white/50">

@@ -797,7 +797,20 @@ class _JobRow extends StatelessWidget {
                   ),
                 ],
               ),
-              if (JobStatusMapper.isOpenForOffers(job.firestoreStatus)) ...[
+              if (job.cleanzaManaged && !job.dispatchedToInternalTeam) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'CLEANZA HALLETSİN — ustaları arayıp fiyat sunun',
+                  style: TextStyle(
+                    color: AppTheme.accentMustard,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+              if (JobStatusMapper.isOpenForOffers(job.firestoreStatus) ||
+                  (job.cleanzaManaged &&
+                      job.firestoreStatus == 'discovery_request_open')) ...[
                 const SizedBox(height: 6),
                 Align(
                   alignment: Alignment.centerRight,

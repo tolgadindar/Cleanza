@@ -72,6 +72,12 @@ export const EVENT_COPY: Record<NotificationEventKey, EventCopy> = {
     smsBody: 'Cleanza: İşiniz tamamlandı, onay kodunu girerek kapatmayı unutmayın.',
     actionRoute: '/job_detail',
   },
+  reviewRequest: {
+    title: 'Son işinizi değerlendirmek ister misiniz?',
+    body: 'Deneyiminizi puanlayın; yorumunuz hem ustanıza hem de diğer müşterilere yol göstersin.',
+    emailSubject: 'Cleanza Company | Son işinizi değerlendirin',
+    actionRoute: '/job_detail',
+  },
   providerBusinessTip: {
     title: 'Şirket açmayı düşünür müsün?',
     body:
@@ -99,10 +105,54 @@ export const EVENT_COPY: Record<NotificationEventKey, EventCopy> = {
     // exactly where to go from there (Kazançlarım → Vergi Ayarları).
     actionRoute: '/provider-home',
   },
+  providerOnboardingReminder: {
+    title: 'Usta başvurunuza bir adım kaldı',
+    body:
+      'Belgelerinizi yükleyip ekibimizin başvurunuzu incelemesini sağlayın — ' +
+      'iş tekliflerini ancak belgeleriniz onaylandıktan sonra görebilirsiniz.',
+    emailSubject: 'Cleanza Company | Usta başvurunuza bir adım kaldı',
+    smsBody:
+      'Cleanza: Usta başvurunuza bir adım kaldı. Belgelerinizi yükleyin, '
+      + 'ekibimiz hemen incelesin: https://cleanza-app-35ca2.web.app',
+    actionRoute: '/provider_home',
+  },
+  customerOnboardingReminder: {
+    title: 'İlk işinizi oluşturmaya ne dersiniz?',
+    body:
+      'Cleanza\'da henüz bir iş talebi oluşturmadınız. İhtiyacınızı birkaç ' +
+      'adımda anlatın, doğrulanmış ustalar size teklif versin.',
+    emailSubject: 'Cleanza Company | İlk işinizi oluşturmaya ne dersiniz?',
+    smsBody:
+      'Cleanza: Henüz bir iş talebi oluşturmadınız. İhtiyacınızı anlatın, '
+      + 'doğrulanmış ustalar teklif versin: https://www.cleanza.com.tr',
+    actionRoute: '/home',
+  },
+  providerOfferSuspended: {
+    title: 'Teklif verme geçici olarak durduruldu',
+    body:
+      'Başvurunuzu 8 gündür tamamlamadığınız için teklif verme özelliğiniz geçici olarak ' +
+      'durduruldu. Eksik belgelerinizi yükleyin, ekibimiz incelesin ve yeniden açalım.',
+    emailSubject: 'Cleanza Company | Teklif verme geçici olarak durduruldu',
+    smsBody:
+      'Cleanza: Başvurunuzu tamamlamadığınız için teklif verme özelliğiniz durduruldu. ' +
+      'Belgelerinizi yükleyin: https://cleanza-app-35ca2.web.app',
+    actionRoute: '/provider_home',
+  },
+  customerSupportCaseReceived: {
+    title: 'Destek talebiniz alındı',
+    body: 'Destek talebiniz ekibimize ulaştı, en kısa sürede dönüş yapacağız.',
+    emailSubject: 'Cleanza Company | Destek talebiniz alındı',
+    smsBody: 'Cleanza: Destek talebiniz alındı, ekibimiz inceliyor ve en kısa sürede dönüş yapacağız.',
+    actionRoute: '/support_case_detail',
+  },
   marketing: {
     title: 'Cleanza',
     body: 'Cleanza duyurusu',
     isMarketing: true,
+  },
+  broadcastAnnouncement: {
+    title: 'Cleanza',
+    body: 'Cleanza duyurusu',
   },
 };
 

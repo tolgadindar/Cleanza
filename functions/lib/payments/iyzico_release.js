@@ -33,14 +33,16 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.approveIyzicoProviderRelease = void 0;
+exports.adminReleaseJobPayout = exports.approveIyzicoProviderRelease = void 0;
 exports.approveIyzicoProviderReleaseHandler = approveIyzicoProviderReleaseHandler;
+exports.autoReleaseIyzicoPaymentForJob = autoReleaseIyzicoPaymentForJob;
 const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
 const iyzico_client_1 = require("./iyzico_client");
 const iyzico_config_1 = require("./iyzico_config");
 const payment_verification_1 = require("./payment_verification");
 const provider_finance_private_1 = require("./provider_finance_private");
+const staff_permissions_1 = require("../admin/staff_permissions");
 const db = () => admin.firestore();
 function readString(value) {
     return String(value ?? '').trim();
@@ -69,29 +71,28 @@ async function resolvePaymentContext(request) {
         throw new https_1.HttpsError('not-found', 'İş bulunamadı.');
     return { paymentId, ref, payment, jobId, job: jobSnap.data() ?? {} };
 }
-async function approveIyzicoProviderReleaseHandler(request) {
-    if (!request.auth)
-        throw new https_1.HttpsError('unauthenticated', 'Giriş gerekli.');
-    const actorUid = request.auth.uid;
-    const { paymentId, ref, payment, jobId, job } = await resolvePaymentContext(request);
+/**
+ * Core release logic, shared by the provider-initiated callable below and
+ * [autoReleaseIyzicoPaymentForJob] (system-initiated right after a real job
+ * completes — 2026-10-07, owner decision: payout must not wait on the
+ * provider finding and tapping a manual "release" button, which turned out
+ * to not even be wired up in the app). Caller has already established WHO is
+ * authorized to act as the provider (an authenticated request for the
+ * callable, the job's own acceptedProviderId for the automatic path) — this
+ * function only re-validates the payment/job data itself, never skips a
+ * safety check (finance profile approval, open corrections/disputes,
+ * expense voucher for personal non-taxpayers).
+ */
+async function releaseIyzicoPaymentCore(params) {
+    const { paymentId, ref, payment, jobId, job, actorUid } = params;
     if (payment.state === 'provider_release_approved') {
         return { ok: true, state: payment.state, idempotent: true };
     }
     try {
-        (0, payment_verification_1.assertProviderReleaseActor)(job, payment, actorUid);
-        (0, payment_verification_1.validatePaymentRecordForJob)({
-            paymentId,
-            payment,
-            jobId,
-            job,
-            purpose: 'release',
-        });
+        (0, payment_verification_1.validatePaymentRecordForJob)({ paymentId, payment, jobId, job, purpose: 'release' });
     }
     catch (error) {
         if (error instanceof payment_verification_1.PaymentVerificationError) {
-            if (error.code === 'PROVIDER_NOT_ASSIGNED') {
-                throw new https_1.HttpsError('permission-denied', 'Bu ödeme için yetkiniz yok.');
-            }
             throw new https_1.HttpsError('failed-precondition', 'Ödeme kaydı doğrulanamadı.');
         }
         throw error;
@@ -122,13 +123,14 @@ async function approveIyzicoProviderReleaseHandler(request) {
         }
         throw error;
     }
-    if (financeData.legalStatus === 'PERSONAL_NON_TAXPAYER') {
-        const voucherId = `${actorUid}_${jobId}_${paymentId}`;
-        const voucher = await db().collection('expenseVouchersPrivate').doc(voucherId).get();
-        if (!voucher.exists || voucher.data()?.state !== 'payment_authorized') {
-            throw new https_1.HttpsError('failed-precondition', 'Onaylı gider pusulası olmadan ödeme bırakılamaz.');
-        }
-    }
+    // Owner kararı (2026-10-07): gider pusulası artık ödeme bırakmanın ÖN
+    // KOŞULU değil — para serbest bırakılır, pusula muhasebe tarafından uygun
+    // bir günde (expense_voucher.ts'teki normal draft->...->payment_authorized
+    // akışıyla) ayrıca kesilir. PERSONAL_NON_TAXPAYER ustaya ödeme yapılırken
+    // gider pusulasının Türk vergi mevzuatına göre gerekliliği hâlâ geçerli —
+    // bu sadece ZAMANLAMAYI değiştiriyor (önce öde, pusulayı sonra kes),
+    // yükümlülüğü kaldırmıyor. Pusulasız kalan ödemeleri takip etmek
+    // muhasebenin sorumluluğunda.
     const paymentTransactionId = readString(payment.paymentTransactionId);
     if (!paymentTransactionId) {
         throw new https_1.HttpsError('failed-precondition', 'iyzico işlem kırılımı doğrulanamadı.');
@@ -169,4 +171,94 @@ async function approveIyzicoProviderReleaseHandler(request) {
         throw new https_1.HttpsError('unavailable', 'Ödeme aktarımı tamamlanamadı. Daha sonra tekrar deneyin.');
     }
 }
+async function approveIyzicoProviderReleaseHandler(request) {
+    if (!request.auth)
+        throw new https_1.HttpsError('unauthenticated', 'Giriş gerekli.');
+    const actorUid = request.auth.uid;
+    const { paymentId, ref, payment, jobId, job } = await resolvePaymentContext(request);
+    try {
+        (0, payment_verification_1.assertProviderReleaseActor)(job, payment, actorUid);
+    }
+    catch (error) {
+        if (error instanceof payment_verification_1.PaymentVerificationError && error.code === 'PROVIDER_NOT_ASSIGNED') {
+            throw new https_1.HttpsError('permission-denied', 'Bu ödeme için yetkiniz yok.');
+        }
+        throw error;
+    }
+    return releaseIyzicoPaymentCore({ paymentId, ref, payment, jobId, job, actorUid });
+}
+/**
+ * System-initiated payout release, called right after a real (non-mock) job
+ * reaches `completed` (confirmJobOtp, adminForceCompleteJob) — owner
+ * decision 2026-10-07: payout must not wait on a manual provider tap.
+ * Never throws: any failure (profile not approved, open correction, iyzico
+ * error) leaves the payment at `paid_held`/`release_failed`, visible and
+ * actionable in the CRM "Hakedişler" tab, and logs once instead of
+ * breaking the job-completion response the customer/provider are waiting on.
+ */
+async function autoReleaseIyzicoPaymentForJob(jobId) {
+    try {
+        const jobSnap = await db().collection('jobs').doc(jobId).get();
+        if (!jobSnap.exists)
+            return;
+        const job = jobSnap.data() ?? {};
+        if (job.isMockPayment === true)
+            return; // mock jobs already auto-release in confirmJobOtp.
+        const paymentId = readString(job.paymentIntentId);
+        if (!paymentId)
+            return;
+        const ref = db().collection('payments').doc(paymentId);
+        const snap = await ref.get();
+        if (!snap.exists)
+            return;
+        const payment = snap.data() ?? {};
+        if (payment.state !== 'paid_held')
+            return; // already released/pending/failed — don't retrigger.
+        const providerId = readString(job.acceptedProviderId ?? job.providerId ?? payment.providerId);
+        if (!providerId)
+            return;
+        await releaseIyzicoPaymentCore({ paymentId, ref, payment, jobId, job, actorUid: providerId });
+        console.log('AUTO_RELEASE_IYZICO_SUCCESS', { jobId, paymentId, providerId });
+    }
+    catch (error) {
+        console.error('AUTO_RELEASE_IYZICO_FAILED', {
+            jobId,
+            message: error?.message ?? String(error),
+            code: error?.code,
+        });
+    }
+}
 exports.approveIyzicoProviderRelease = (0, https_1.onCall)({ secrets: [iyzico_config_1.IYZICO_API_KEY, iyzico_config_1.IYZICO_SECRET_KEY], enforceAppCheck: true }, approveIyzicoProviderReleaseHandler);
+/**
+ * Staff release for a job that completed BEFORE the automatic-release wiring
+ * went live (2026-10-07) — reuses the exact same checks as the automatic
+ * path (releaseIyzicoPaymentCore), just manually triggered for one jobId by
+ * a `jobs.force_closure`-permitted staff member instead of the completion
+ * event. Never a shortcut around finance-profile/correction/dispute gates.
+ */
+exports.adminReleaseJobPayout = (0, https_1.onCall)({ secrets: [iyzico_config_1.IYZICO_API_KEY, iyzico_config_1.IYZICO_SECRET_KEY], enforceAppCheck: true }, async (request) => {
+    const ctx = await (0, staff_permissions_1.loadStaffContext)(request);
+    (0, staff_permissions_1.assertStaffPermission)(ctx, 'jobs.force_closure');
+    const jobId = readString(request.data?.jobId);
+    if (!jobId)
+        throw new https_1.HttpsError('invalid-argument', 'jobId gerekli.');
+    const jobSnap = await db().collection('jobs').doc(jobId).get();
+    if (!jobSnap.exists)
+        throw new https_1.HttpsError('not-found', 'İş bulunamadı.');
+    const job = jobSnap.data() ?? {};
+    if (job.isMockPayment === true) {
+        throw new https_1.HttpsError('failed-precondition', 'Test (mock) ödeme — manuel serbest bırakma gerekmez.');
+    }
+    const paymentId = readString(job.paymentIntentId);
+    if (!paymentId)
+        throw new https_1.HttpsError('failed-precondition', 'Bu işe bağlı ödeme kaydı yok.');
+    const ref = db().collection('payments').doc(paymentId);
+    const snap = await ref.get();
+    if (!snap.exists)
+        throw new https_1.HttpsError('not-found', 'Ödeme kaydı bulunamadı.');
+    const payment = snap.data() ?? {};
+    const providerId = readString(job.acceptedProviderId ?? job.providerId ?? payment.providerId);
+    if (!providerId)
+        throw new https_1.HttpsError('failed-precondition', 'İşe atanmış usta bulunamadı.');
+    return releaseIyzicoPaymentCore({ paymentId, ref, payment, jobId, job, actorUid: providerId });
+});

@@ -85,4 +85,14 @@ class WizardStepDefinition {
   final String? helperText;
   final List<IntakeQuestion> questions;
   final int chunkIndex;
+
+  /// Relative effort for this step, used to weight the progress bar instead
+  /// of a flat 1/totalSteps (2026-10-26 red-team finding: "Adım 3/7" looked
+  /// identical whether the step held 1 question or 6, understating effort
+  /// on short steps and overstating it on long ones). A detailsChunk's
+  /// weight is its question count; every other step kind (media, scheduling,
+  /// location, summary, ...) still takes real customer time without being
+  /// modeled as questions, so it gets a flat weight comparable to a small
+  /// question chunk rather than counting as 0.
+  int get weight => questions.isNotEmpty ? questions.length : 2;
 }

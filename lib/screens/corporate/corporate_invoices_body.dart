@@ -5,6 +5,7 @@ import '../../core/corporate/organization_roles.dart';
 import '../../models/organization_model.dart';
 import '../../services/corporate_invoice_pdf_service.dart';
 import '../../services/organization_service.dart';
+import 'corporate_category_thumb.dart';
 
 /// Paid corporate jobs with a downloadable internal invoice/receipt PDF —
 /// NOT an official e-Fatura (see corporate_invoice.ts on the backend for
@@ -97,9 +98,19 @@ class _CorporateInvoicesBodyState extends State<CorporateInvoicesBody> {
                 children: jobs.map((j) {
                   final jobId = j['id']?.toString() ?? '';
                   final busy = _generating.contains(jobId);
+                  final category = j['category']?.toString();
                   return Card(
                     child: ListTile(
-                      leading: const Icon(Icons.receipt_long_outlined),
+                      leading: (category == null || category.isEmpty)
+                          ? const CorporateIconThumb(
+                              icon: Icons.receipt_long_outlined,
+                              size: 40,
+                            )
+                          : CorporateCategoryThumb(
+                              categoryId: category,
+                              size: 40,
+                              fallbackIcon: Icons.receipt_long_outlined,
+                            ),
                       title: Text(j['title']?.toString() ?? j['category']?.toString() ?? jobId),
                       subtitle: Text('İş No: $jobId'),
                       trailing: busy

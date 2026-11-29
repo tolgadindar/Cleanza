@@ -155,19 +155,19 @@ class CustomerHomeSections {
 
   static Widget priceResearchEntry({required VoidCallback onTap}) {
     return Padding(
-      padding: EdgeInsets.only(bottom: 16.h),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Material(
         color: AppTheme.surfaceOlive,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           child: Padding(
-            padding: EdgeInsets.all(16.w),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               children: [
                 Icon(Icons.price_change, color: AppTheme.accentMustard),
-                SizedBox(width: 12.w),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     'Fiyat Aralığını Öğren',

@@ -26,6 +26,8 @@ import {
   assertPestProviderEligible,
 } from './regulated_credentials';
 import { assertRegulatedWorkEligible } from './regulated_work_gate';
+import { isCompleteFinanceProfile } from '../payments/provider_finance_private';
+import { adminFirestore } from '../test_accounts/admin_sdk';
 
 type Json = Record<string, unknown>;
 
@@ -101,6 +103,24 @@ export async function assertProviderCanSubmitOffer(input: {
       code: 'badge-required',
       reasonCode: trustResult.code,
     });
+  }
+
+  // Owner decision 2026-11-02: a provider who hasn't registered IBAN/company
+  // info can get an offer accepted and complete the job, then payment fails
+  // at the payout step because there's nowhere to send the money (observed
+  // in production). Self-reported-complete is the bar here (legal status +
+  // every required field for that status filled in), not staff-approved —
+  // that stronger bar already gates withdrawals and invoice/voucher status
+  // via isApprovedFinanceProfile (provider_finance_profile.ts); requiring
+  // full staff review before a provider can even bid would block first-offer
+  // liquidity for every new provider while staff catch up on reviews.
+  const financeSnap = await adminFirestore().collection('providerFinancePrivate').doc(providerId).get();
+  if (!isCompleteFinanceProfile(financeSnap.data() ?? {})) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Teklif verebilmek için önce IBAN ve şirket/vergi bilgilerinizi Vergi Ayarları\'ndan kaydetmelisiniz.',
+      { code: 'finance-profile-incomplete' },
+    );
   }
 
   // No-ops (ok: true) when the job isn't pest/periodic-regulated.

@@ -808,7 +808,8 @@ class FirestoreService {
       // Korumalı sahip hesabı hem staff hem de kalıcı canlı müşteri olarak
       // kullanılabildiği için (bkz. clearOwnTestAccountFlag) bu tek hesap
       // için istisna — diğer tüm personel hesapları için engel aynen sürer.
-      if (uid != StaffModel.protectedSuperAdminUid && await isActiveStaff(uid)) {
+      if (uid != StaffModel.protectedSuperAdminUid &&
+          await isActiveStaff(uid)) {
         throw Exception('Bu işlem için müşteri hesabı gerekir.');
       }
 
@@ -1111,7 +1112,8 @@ class FirestoreService {
       if (uid == null || uid != customerId) {
         throw Exception('Bu işlem için müşteri hesabı gerekir.');
       }
-      if (uid != StaffModel.protectedSuperAdminUid && await isActiveStaff(uid)) {
+      if (uid != StaffModel.protectedSuperAdminUid &&
+          await isActiveStaff(uid)) {
         throw Exception('Bu işlem için müşteri hesabı gerekir.');
       }
 
@@ -1410,6 +1412,7 @@ class FirestoreService {
         'siteConditions': intakeState.buildSiteConditions(),
         'discoveryData': intakeState.buildAnswersPayload(),
         'requiresDiscovery': requiresDiscovery,
+        if (intakeState.cleanzaManaged) 'cleanzaManaged': true,
         'discoveryType': flowDecision.discoveryType.key,
         'requestType': flowDecision.requestType.key,
         'routingDecision': flowDecision.toRoutingDecisionMap(),
@@ -3200,6 +3203,18 @@ class FirestoreService {
         .where('active', isEqualTo: true)
         .snapshots()
         .map((snapshot) {
+          // Found 2026-10-11: `serviceTypes` is empty in production, so the
+          // raw snapshot is always empty — but mergeRequiredCategories([])
+          // still returns its 3 "always required" categories (Çilingir, Su
+          // Arıtma, Demir Doğrama), which made the OLD `categories.isEmpty`
+          // check below false and skipped the full 15-category fallback
+          // entirely. Every real usta picking a specialty in "Hizmet
+          // Alanlarım" saw only those 3 — Elektrik, Montaj and the other 12
+          // were simply never offered. Check the RAW snapshot instead.
+          if (snapshot.docs.isEmpty) {
+            return _getDefaultCategories();
+          }
+
           final categories = mergeRequiredCategories(
             snapshot.docs.map((doc) {
               final data = doc.data();
@@ -3212,10 +3227,6 @@ class FirestoreService {
               b['name'] as String? ?? '',
             ),
           );
-
-          if (categories.isEmpty) {
-            return _getDefaultCategories();
-          }
 
           return categories;
         })
@@ -3835,6 +3846,11 @@ class FirestoreService {
     required String body,
     required List<String> channels,
     required String audienceType,
+    // Defaults true (commercial/marketing-gated) — pass false only for a
+    // campaign staff have confirmed carries no sales/discount/campaign
+    // content, which routes through the always-on transactional channel
+    // instead of requiring marketing consent. See broadcast_campaign.ts.
+    bool isCommercial = true,
   }) async {
     try {
       final result = await FirebaseFunctions.instance
@@ -3844,6 +3860,7 @@ class FirestoreService {
             'body': body,
             'channels': channels,
             'audienceType': audienceType,
+            'isCommercial': isCommercial,
           });
       return Map<String, dynamic>.from(result.data as Map);
     } on FirebaseFunctionsException catch (error) {
@@ -4100,12 +4117,9 @@ class FirestoreService {
     required String periodType,
     String view = 'customer',
   }) async {
-    final result = await FirebaseFunctions.instanceFor(
-      region: 'us-central1',
-    ).httpsCallable('getProviderLeaderboard').call(<String, dynamic>{
-      'periodType': periodType,
-      'view': view,
-    });
+    final result = await FirebaseFunctions.instanceFor(region: 'us-central1')
+        .httpsCallable('getProviderLeaderboard')
+        .call(<String, dynamic>{'periodType': periodType, 'view': view});
     return Map<String, dynamic>.from(result.data as Map);
   }
 
@@ -4132,6 +4146,20 @@ class FirestoreService {
           return snapshot.docs.map((doc) {
             return ReviewModel.fromMap(doc.data(), doc.id);
           }).toList();
+        });
+  }
+
+  Stream<List<ReviewModel>> getCustomerReviews(String customerId) {
+    return _firestore
+        .collection('reviews')
+        .where('customerId', isEqualTo: customerId)
+        .snapshots()
+        .map((snapshot) {
+          final reviews = snapshot.docs
+              .map((doc) => ReviewModel.fromMap(doc.data(), doc.id))
+              .toList();
+          reviews.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          return reviews;
         });
   }
 
@@ -4332,15 +4360,19 @@ class FirestoreService {
     String? verifiedAddress,
     String? city,
   }) async {
-    String? clean(String? v) => (v == null || v.trim().isEmpty) ? null : v.trim();
-    await FirebaseFunctions.instance.httpsCallable('setMyPaymentIdentity').call({
-      if (clean(firstName) != null) 'firstName': clean(firstName),
-      if (clean(lastName) != null) 'lastName': clean(lastName),
-      if (clean(identityNumber) != null) 'identityNumber': clean(identityNumber),
-      if (clean(verifiedAddress) != null)
-        'verifiedAddress': clean(verifiedAddress),
-      if (clean(city) != null) 'city': clean(city),
-    });
+    String? clean(String? v) =>
+        (v == null || v.trim().isEmpty) ? null : v.trim();
+    await FirebaseFunctions.instance
+        .httpsCallable('setMyPaymentIdentity')
+        .call({
+          if (clean(firstName) != null) 'firstName': clean(firstName),
+          if (clean(lastName) != null) 'lastName': clean(lastName),
+          if (clean(identityNumber) != null)
+            'identityNumber': clean(identityNumber),
+          if (clean(verifiedAddress) != null)
+            'verifiedAddress': clean(verifiedAddress),
+          if (clean(city) != null) 'city': clean(city),
+        });
   }
 
   Future<int> getProviderCompletedJobsCount(String providerId) async {

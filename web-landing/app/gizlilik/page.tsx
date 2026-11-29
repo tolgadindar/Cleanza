@@ -54,11 +54,13 @@ export default function GizlilikPage() {
         </p>
       </section>
 
-      <section>
+      <section id="cerezler">
         <h2 className="text-xl font-semibold text-white">5. Çerezler</h2>
         <p className="mt-3 text-white/85">
-          Kamu web sitesinde üçüncü taraf analitik veya pazarlama çerezi aktif değildir. Uygulama oturumu
-          için gerekli teknik çerezler kullanılabilir. Pazarlama çerezleri için önceden onay alınmaz.
+          Site işlevleri için zorunlu teknik çerezler her zaman kullanılır. İsteğe bağlı analitik
+          çerezler yalnızca sitedeki çerez bildirimi üzerinden açık onayınızla etkinleştirilir;
+          onay vermediğiniz veya reddettiğiniz sürece analitik veri toplanmaz. Üçüncü taraf
+          pazarlama çerezi için önceden onay alınmaz.
         </p>
       </section>
 

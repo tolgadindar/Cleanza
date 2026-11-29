@@ -2,10 +2,16 @@
 import legalCompany from "../../config/legal_company_config.json";
 
 export const SITE_URL = legalCompany.website;
-// The public website owns cleanza.com.tr. Until a branded application
-// subdomain is commissioned, keep customer/provider flows on Firebase's
-// stable application host so landing navigation never loops back to itself.
+// cleanza-app-35ca2.web.app is hardcoded provider-only in
+// lib/core/routing/app_host_context.dart (2026-09-28) — any logged-out
+// visitor there, on ANY path, sees ProviderQuickLeadScreen. Keep it for
+// provider links only.
 export const APP_URL = "https://cleanza-app-35ca2.web.app";
+// Customer-safe neutral host (shows the Müşteri/Usta/Kurumsal picker, not
+// the provider-only screen) — use until app.cleanza.com.tr's custom domain
+// is verified in the Firebase Hosting console, then switch this to
+// https://app.cleanza.com.tr and drop the distinction.
+export const CUSTOMER_APP_URL = "https://cleanza-d4662.web.app";
 export const GOOGLE_PLAY_URL =
   "https://play.google.com/store/apps/details?id=com.birtakimyazilim.cleanza";
 
@@ -41,13 +47,17 @@ export const COMPANY_TRADE_REGISTRY_NUMBER = legalCompany.tradeRegistryNumber;
 export const LEGAL_ENTITY_PLACEHOLDER = REGISTERED_LEGAL_ENTITY;
 
 export const APP_LINKS = {
-  customerLogin: `${APP_URL}/#/login`,
+  customerLogin: `${CUSTOMER_APP_URL}/#/login`,
   providerLogin: `${APP_URL}/#/login`,
   providerEntry: `${APP_URL}/#/provider-entry`,
-  customerHome: `${APP_URL}/#/customer-home`,
+  customerHome: `${CUSTOMER_APP_URL}/#/customer-home`,
   providerHome: `${APP_URL}/#/provider-home`,
   providerInterview: `${APP_URL}/#/provider-interview`,
-  priceResearch: `${APP_URL}/#/price-research`,
+  priceResearch: `${CUSTOMER_APP_URL}/#/price-research`,
+  /** Kayıt olmadan, yalnızca telefon doğrulamasıyla doğrudan talep akışı. */
+  guestJobStart: `${CUSTOMER_APP_URL}/#/guest-job-start`,
+  /** Mevcut kurumsal kimlik ve onboarding akışına doğrudan giriş. */
+  corporateEntry: `${CUSTOMER_APP_URL}/#/corporate-entry`,
 } as const;
 
 /** Public routes included in sitemap (excludes legal legacy paths if duplicated). */
@@ -77,6 +87,12 @@ export const PUBLIC_ROUTES: { path: string; title: string; description: string }
     path: "/ustalar-icin",
     title: "Ustalar İçin",
     description: "Cleanza platformuna usta olarak katılım süreci ve gereksinimler.",
+  },
+  {
+    path: "/kurumsal",
+    title: "Kurumsal Hizmet Yönetimi",
+    description:
+      "Şirket, site ve işletmeler için hizmet taleplerini, ekip yetkilerini, bakım planlarını ve iş geçmişini tek çalışma alanında yönetin.",
   },
   {
     path: "/nasil-calisir",

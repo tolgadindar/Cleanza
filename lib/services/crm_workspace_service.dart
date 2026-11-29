@@ -88,12 +88,52 @@ class CrmWorkspaceService {
     return Map<String, dynamic>.from(result.data as Map);
   }
 
+  /// Owner request 2026-10-18: a free-form AI call — staff write what the
+  /// call should be about, Elif talks about exactly that instead of one of
+  /// the fixed purposes (satisfaction/onboarding/interview). Either
+  /// [toNumber] or one of [customerId]/[providerId] (to look the phone up)
+  /// is required; the backend throws if neither resolves to a number.
+  Future<Map<String, dynamic>> triggerCustomAiCall({
+    required String topic,
+    String? toNumber,
+    String? targetName,
+    String? customerId,
+    String? providerId,
+  }) async {
+    final result = await _functions.httpsCallable('adminTriggerCustomAiCall').call({
+      'topic': topic,
+      if (toNumber != null && toNumber.isNotEmpty) 'toNumber': toNumber,
+      if (targetName != null && targetName.isNotEmpty) 'targetName': targetName,
+      if (customerId != null && customerId.isNotEmpty) 'customerId': customerId,
+      if (providerId != null && providerId.isNotEmpty) 'providerId': providerId,
+    });
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
   Future<Map<String, dynamic>> reopenCase({
     required String caseId,
     String? testRunId,
   }) async {
     final result = await _functions.httpsCallable('reopenCrmCase').call({
       'caseId': caseId,
+      if (testRunId != null) 'testRunId': testRunId,
+    });
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
+  /// Personelin elle "aradım / SMS attım / mesaj gönderdim" işaretlemesi —
+  /// AI aramaları otomatik loglanır, insan aramaları için bu gerekir
+  /// (2026-10-12 red-team denetimi).
+  Future<Map<String, dynamic>> logManualContact({
+    required String caseId,
+    required String kind,
+    String? note,
+    String? testRunId,
+  }) async {
+    final result = await _functions.httpsCallable('logCaseManualContact').call({
+      'caseId': caseId,
+      'kind': kind,
+      if (note != null && note.isNotEmpty) 'note': note,
       if (testRunId != null) 'testRunId': testRunId,
     });
     return Map<String, dynamic>.from(result.data as Map);

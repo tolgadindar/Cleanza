@@ -25,6 +25,7 @@ const https_1 = require("firebase-functions/v2/https");
 const firestore_1 = require("firebase-admin/firestore");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const email_provider_1 = require("../notifications/email_provider");
+const notification_secrets_1 = require("../notifications/notification_secrets");
 const staff_permissions_1 = require("./staff_permissions");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const REPORTED_EVENT_TYPES = [
@@ -208,7 +209,7 @@ async function sendAgentActivityReportCore(rangeStart, rangeEnd) {
  * Runs once a day covering the previous 24h (Europe/Istanbul). 21:00 is after
  * Funda's typical working hours so the report reflects a full day's work.
  */
-exports.sendDailyAgentActivityReport = (0, scheduler_1.onSchedule)({ schedule: '0 21 * * *', timeZone: 'Europe/Istanbul' }, async () => {
+exports.sendDailyAgentActivityReport = (0, scheduler_1.onSchedule)({ schedule: '0 21 * * *', timeZone: 'Europe/Istanbul', secrets: [...notification_secrets_1.NOTIFICATION_EMAIL_SECRETS] }, async () => {
     const rangeEnd = new Date();
     const rangeStart = new Date(rangeEnd.getTime() - 24 * 60 * 60 * 1000);
     await sendAgentActivityReportCore(rangeStart, rangeEnd);
@@ -217,7 +218,7 @@ exports.sendDailyAgentActivityReport = (0, scheduler_1.onSchedule)({ schedule: '
  * Manual trigger for testing/on-demand use — owner-only (protected super
  * admin), since this can email the owner's own inbox on request.
  */
-exports.sendAgentActivityReportNow = (0, https_1.onCall)({ region: 'us-central1' }, async (request) => {
+exports.sendAgentActivityReportNow = (0, https_1.onCall)({ region: 'us-central1', secrets: [...notification_secrets_1.NOTIFICATION_EMAIL_SECRETS] }, async (request) => {
     const ctx = await (0, staff_permissions_1.loadStaffContext)(request);
     if (!ctx.isProtectedSuperAdmin) {
         throw new https_1.HttpsError('permission-denied', 'Bu işlem yalnızca kurucu hesap için.');

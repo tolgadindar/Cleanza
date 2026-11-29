@@ -402,15 +402,20 @@ class _ActiveJobBody extends ConsumerWidget {
             const SizedBox(height: 16),
             if (!CustomerJobLifecycle.isTerminal(job.firestoreStatus))
               _guidanceBlock(
-                now: orch.nowLabel,
-                need: orch.needToDoLabel,
-                next: orch.nextStepLabel,
+                now: _simpleJobGuidance(children)?.now ?? orch.nowLabel,
+                need: _simpleJobGuidance(children)?.need ?? orch.needToDoLabel,
+                next: _simpleJobGuidance(children)?.next ?? orch.nextStepLabel,
               ),
             if (CustomerJobLifecycle.isTerminal(job.firestoreStatus)) ...[
               _CancelledSummaryCard(job: job),
             ] else ...[
               const SizedBox(height: 18),
-              _currentActionCard(context, ref, orch),
+              _currentActionCard(
+                context,
+                ref,
+                orch,
+                discoveryChildren: children,
+              ),
             ],
             const SizedBox(height: 14),
             OutlinedButton(
@@ -479,6 +484,26 @@ class _ActiveJobBody extends ConsumerWidget {
     );
   }
 
+  /// Basit (keşif/ekip paketi olmayan) işler için, orkestrasyonun hep
+  /// "Bekleyin" dediği üç durumda gerçek yönlendirme metni — null dönerse
+  /// çağıran orkestrasyonun kendi etiketlerini kullanmaya devam eder.
+  ({String now, String need, String next})? _simpleJobGuidance(
+    List<JobCard> children,
+  ) {
+    if (children.isNotEmpty) return null;
+    final st = JobStatusMapper.normalize(job.firestoreStatus);
+    final now = JobStatusMapper.turkishLabel(job.firestoreStatus, job: job);
+    switch (st) {
+      case JobStatusValue.workCompleted:
+      case JobStatusValue.correctionResubmitted:
+        return (now: now, need: 'Kaliteyi onaylayın', next: 'Onay kodu ustanıza gönderilecek');
+      case JobStatusValue.otpPending:
+        return (now: now, need: 'Ustanıza SMS\'teki kodu söyleyin', next: 'Usta kodu girince iş kapanır');
+      default:
+        return null;
+    }
+  }
+
   Widget _guidanceBlock({
     required String now,
     required String need,
@@ -535,13 +560,38 @@ class _ActiveJobBody extends ConsumerWidget {
   Widget _currentActionCard(
     BuildContext context,
     WidgetRef ref,
-    ProjectOrchestrationSnapshot orch,
-  ) {
+    ProjectOrchestrationSnapshot orch, {
+    required List<JobCard> discoveryChildren,
+  }) {
     final parallel = orch.hasParallelChoice;
-    final directive = CurrentActionResolver.fromOrchestration(orch);
 
     if (!parallel) {
       final st = JobStatusMapper.normalize(job.firestoreStatus);
+      // Basit işler (keşif/ekip paketi olmayan) için orkestrasyon motoru
+      // çocuk iş yoksa HER ZAMAN "aktif paket yok" dalına düşer ve gerçek
+      // iş durumundan bağımsız hep "Bekleyin" der — müşteri kalite onayı
+      // (work_completed) ya da OTP (otp_pending) adımını hiçbir ekranda
+      // GÖREMİYORDU (2026-10-07, canlı iş KCxaamXMXlvgIyiwTG1H ile
+      // doğrulandı). Bu üç durumda gerçek, iş-durumu bazlı yönergeyi
+      // kullan (CurrentActionResolver.fromJob, provider tarafıyla aynı
+      // kanonik kaynak — bkz. _simpleJobGuidance); başka her durumda
+      // orkestrasyon aynen kalır — çalışan akışlara dokunmadan sadece bu
+      // boşluğu kapatıyoruz.
+      final useJobDirective = _simpleJobGuidance(discoveryChildren) != null;
+      final directive = useJobDirective
+          ? CurrentActionResolver.fromJob(
+              job,
+              base: CurrentActionResolveContext(
+                actorKey: 'supertest:customer',
+                workspace: 'customer',
+                authenticatedUid: job.customerId,
+                subjectType: 'job',
+                subjectId: job.id,
+                isTestData: job.isTestData == true,
+                testRunId: job.testRunId,
+              ),
+            )
+          : CurrentActionResolver.fromOrchestration(orch);
       final awaitingProvider =
           st == JobStatusValue.providerOnTheWay ||
           st == JobStatusValue.providerArrived;
@@ -566,6 +616,9 @@ class _ActiveJobBody extends ConsumerWidget {
       );
     }
 
+    // Paralel paket seçimi yalnızca keşif/ekip projelerinde olur (her
+    // zaman çocuk işi vardır) — orkestrasyon yönergesi burada değişmedi.
+    final directive = CurrentActionResolver.fromOrchestration(orch);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),

@@ -11,9 +11,14 @@ exports.assertCustomerOpenJobLimit = assertCustomerOpenJobLimit;
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const approved_sandbox_test_policy_1 = require("../test_accounts/approved_sandbox_test_policy");
-/** Default caps when no user context is available (production). */
-exports.MAX_OPEN_CUSTOMER_JOBS_SANDBOX = 10;
-exports.MAX_OPEN_CUSTOMER_JOBS_LIVE = 10;
+/**
+ * Default caps when no user context is available (production). The real
+ * per-call limit normally comes from `maxOpenJobsForUser` below, which
+ * reads `approved_sandbox_test_policy.ts`'s PRODUCTION/SANDBOX constants —
+ * keep this fallback in sync with those (raised 10 -> 25, 16 Kasım 2026).
+ */
+exports.MAX_OPEN_CUSTOMER_JOBS_SANDBOX = 100;
+exports.MAX_OPEN_CUSTOMER_JOBS_LIVE = 25;
 /** Terminal / closed statuses — not counted toward open limit. */
 exports.CUSTOMER_JOB_TERMINAL_STATUSES = new Set([
     'completed',

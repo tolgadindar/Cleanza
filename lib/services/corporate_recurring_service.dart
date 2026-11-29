@@ -182,4 +182,20 @@ class CorporateRecurringService {
         .get();
     return snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
   }
+
+  /// Live counterpart of [listOrgJobs] — the corporate dashboard's "Açık
+  /// talepler" / "Onay bekleyen" counts used the one-shot version, so a
+  /// freshly created request only showed up after a full page reload
+  /// (nothing re-ran the fetch once the user was already on the Home tab).
+  /// Mirrors watchPlans/watchOccurrences below, which don't have this gap.
+  Stream<List<Map<String, dynamic>>> watchOrgJobs(String organizationId) {
+    return _db
+        .collection('jobs')
+        .where('organizationId', isEqualTo: organizationId)
+        .limit(50)
+        .snapshots()
+        .map(
+          (snap) => snap.docs.map((d) => {'id': d.id, ...d.data()}).toList(),
+        );
+  }
 }

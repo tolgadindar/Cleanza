@@ -6,10 +6,17 @@ import 'cleanza_assistant_icon.dart';
 enum _ChatAuthor { user, assistant }
 
 class _ChatEntry {
-  _ChatEntry(this.author, this.text) : time = DateTime.now();
+  _ChatEntry(this.author, this.text, {this.suggestedActions = const []})
+    : time = DateTime.now();
   final _ChatAuthor author;
   final String text;
   final DateTime time;
+  // Owner request 2026-10-19: CRM Rehber may suggest a low-stakes action
+  // (add a note, log a contact) at the end of its reply; `onApplyAction`
+  // being null (the customer/provider Rehber never pass it) means this is
+  // always empty for them even if a backend bug ever echoed the field back.
+  final List<Map<String, dynamic>> suggestedActions;
+  final Set<int> appliedActionIndexes = {};
 }
 
 String _formatTime(DateTime t) =>
@@ -32,6 +39,7 @@ class LlmChatView extends StatefulWidget {
     this.inputHint = 'Bir şey sor...',
     this.errorReplyText =
         'Bir sorun oldu, tekrar dener misin? Acil ise 0850 303 12 35\'ten ulaşabilirsin.',
+    this.onApplyAction,
   });
 
   /// Assistant's opening message, shown before the user sends anything.
@@ -59,6 +67,14 @@ class LlmChatView extends StatefulWidget {
 
   final String inputHint;
   final String errorReplyText;
+
+  /// Owner request 2026-10-19: "önemsiz durumları kendisi halletsin" — but
+  /// a human still presses the button. Null for every Rehber except CRM's
+  /// (customer/provider Rehber never pass this, so they can never render an
+  /// apply button even if a future backend change accidentally echoed
+  /// suggestedActions back to them). Executes one suggested action and
+  /// throws on failure — the chat shows the failure, it doesn't swallow it.
+  final Future<void> Function(Map<String, dynamic> action)? onApplyAction;
 
   @override
   State<LlmChatView> createState() => _LlmChatViewState();
@@ -115,12 +131,16 @@ class _LlmChatViewState extends State<LlmChatView> {
         conversationId: _conversationId,
       );
       if (!mounted) return;
+      final rawActions = result['suggestedActions'] as List? ?? const [];
       setState(() {
         _conversationId = result['conversationId'] as String? ?? _conversationId;
         _messages.add(
           _ChatEntry(
             _ChatAuthor.assistant,
             result['reply'] as String? ?? 'Şu anda yanıt veremiyorum.',
+            suggestedActions: rawActions
+                .map((a) => Map<String, dynamic>.from(a as Map))
+                .toList(),
           ),
         );
         _sending = false;
@@ -312,8 +332,85 @@ class _LlmChatViewState extends State<LlmChatView> {
                   : Colors.black.withValues(alpha: 0.55),
             ),
           ),
+          if (isAssistant &&
+              widget.onApplyAction != null &&
+              entry.suggestedActions.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (var i = 0; i < entry.suggestedActions.length; i++)
+                  _applyActionChip(entry, i),
+              ],
+            ),
+          ],
         ],
       ),
+    );
+  }
+
+  String _actionLabel(Map<String, dynamic> action) {
+    const contactKindTr = {
+      'call': 'Arandı',
+      'sms': 'SMS atıldı',
+      'message': 'Mesaj gönderildi',
+    };
+    switch (action['type']) {
+      case 'add_internal_note':
+        return 'Not ekle';
+      case 'mark_manual_contact':
+        return contactKindTr[action['kind']] ?? 'İletişim kaydet';
+      default:
+        return 'Uygula';
+    }
+  }
+
+  Widget _applyActionChip(_ChatEntry entry, int index) {
+    final applied = entry.appliedActionIndexes.contains(index);
+    return StatefulBuilder(
+      builder: (chipContext, setChipState) {
+        var busy = false;
+        return OutlinedButton.icon(
+          onPressed: applied || busy
+              ? null
+              : () async {
+                  setChipState(() => busy = true);
+                  try {
+                    await widget.onApplyAction!(entry.suggestedActions[index]);
+                    entry.appliedActionIndexes.add(index);
+                    if (mounted) setState(() {});
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Uygulanamadı: $e')),
+                      );
+                    }
+                  } finally {
+                    setChipState(() => busy = false);
+                  }
+                },
+          icon: Icon(
+            applied ? Icons.check_circle : Icons.bolt_outlined,
+            size: 14,
+            color: applied ? Colors.green.shade400 : AppTheme.accentMustard,
+          ),
+          label: Text(
+            applied ? 'Uygulandı' : _actionLabel(entry.suggestedActions[index]),
+            style: const TextStyle(fontSize: 12),
+          ),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppTheme.accentMustard,
+            side: BorderSide(
+              color: (applied ? Colors.green.shade400 : AppTheme.accentMustard)
+                  .withValues(alpha: 0.5),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        );
+      },
     );
   }
 

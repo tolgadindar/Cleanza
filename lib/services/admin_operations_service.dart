@@ -61,6 +61,22 @@ class AdminOperationsService {
         .toList();
   }
 
+  /// CRM "Tüm Kullanıcılar" directory — customers and providers combined,
+  /// unmasked contact fields. Backend: listAdminAllUsersHandler.
+  Future<List<Map<String, dynamic>>> listAllUsers({
+    required String environment,
+    int limit = 100,
+  }) async {
+    final response = await _functions.httpsCallable('listAdminAllUsers').call({
+      'environment': environment,
+      'limit': limit,
+    });
+    final data = Map<String, dynamic>.from(response.data as Map);
+    return (data['users'] as List? ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
   Future<AdminProviderMapResult> providerMap({
     required String environment,
     required String testRunId,

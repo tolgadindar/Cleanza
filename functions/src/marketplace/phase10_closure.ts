@@ -11,6 +11,8 @@ import { requiredAfterLabels, requiredBeforeLabels } from './category_evidence_c
 import { assertStaffPermission, loadStaffContext } from '../admin/staff_permissions';
 import { generateAndSendJobOtp } from './job_otp_delivery';
 import { NOTIFICATION_SMS_SECRETS } from '../notifications/notification_secrets';
+import { autoReleaseIyzicoPaymentForJob } from '../payments/iyzico_release';
+import { createNotificationForUser } from '../notifications/notification_engine';
 
 const db = () => adminFirestore();
 
@@ -1093,6 +1095,23 @@ export const adminForceCompleteJob = onCall(async (request) => {
   };
   await jobRef.set(jobPayload, { merge: true });
 
+  const customerId = String(job.customerId ?? job.userId ?? '').trim();
+  if (customerId) {
+    await createNotificationForUser(
+      customerId,
+      'reviewRequest',
+      {
+        relatedJobId: jobId,
+        title: 'Son işinizi değerlendirmek ister misiniz?',
+        body: 'İşiniz tamamlandı. Ustanızı puanlayın ve deneyiminizi paylaşın.',
+        actionRoute: '/job_detail',
+      },
+      { notificationId: `${customerId}_reviewRequest_${jobId}` },
+    ).catch((error) => {
+      console.error('ADMIN_FORCE_COMPLETE_REVIEW_NOTIFY_FAILED', { jobId, error });
+    });
+  }
+
   const revoked = await revokeOperationalAddressAccess(jobId, {
     ...job,
     ...jobPayload,
@@ -1109,6 +1128,12 @@ export const adminForceCompleteJob = onCall(async (request) => {
     await db().collection('users').doc(providerId).set(lockPayload, { merge: true });
     await db().collection('providers').doc(providerId).set(lockPayload, { merge: true });
   }
+
+  // Staff'ın zorunlu kapattığı gerçek işlerde de hakediş otomatik serbest
+  // bırakılır — bkz. confirm_job_otp.ts'teki aynı not (owner kararı,
+  // 2026-10-07). autoReleaseIyzicoPaymentForJob zaten mock işleri kendi
+  // içinde atlıyor, asla bu kapanışı bloklamaz.
+  void autoReleaseIyzicoPaymentForJob(jobId);
 
   await db()
     .collection('adminAuditEvents')

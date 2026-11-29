@@ -16,6 +16,7 @@ const crypto_1 = require("crypto");
 const firestore_1 = require("firebase-admin/firestore");
 const https_1 = require("firebase-functions/v2/https");
 const ai_core_1 = require("../ai/ai_core");
+const crm_workspace_1 = require("../admin/crm_workspace");
 const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const app_check_policy_1 = require("../security/app_check_policy");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
@@ -148,10 +149,22 @@ async function writeUrgentWorkflow(params) {
         correlationId: params.correlation,
         createdAt: firestore_1.FieldValue.serverTimestamp(),
     });
+    const queue = (0, crm_workspace_1.routeCaseQueue)('security_threat', 'urgent');
     await db().collection('crm_cases').add({
         caseType: 'security_threat',
         priority: 'urgent',
         status: 'open',
+        subject: `Güvenlik incelemesi: ${params.sourceType}`,
+        description: [
+            `Kaynak: ${params.sourceType}`,
+            `Aktör: ${params.actorId}`,
+            `Moderasyon kaydı: ${params.moderationEventId}`,
+            '',
+            `Tetikleyen metin (redakte): ${params.preview || '—'}`,
+        ].join('\n'),
+        assignedTeam: queue,
+        queue,
+        tags: ['security_threat', `source:${params.sourceType}`],
         sourceModerationId: params.moderationEventId,
         actorId: params.actorId,
         environment: params.environment,
@@ -209,6 +222,8 @@ async function sendPlatformMessageHandler(request) {
             environment,
             testRunId,
             correlation,
+            sourceType: 'platform_chat',
+            preview: mod.redactedText.slice(0, 280),
         });
     }
     const deliverable = deliveredText(mod.action, rawText, mod.redactedText);

@@ -8,6 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 
 import '../core/services/service_catalog.dart';
+import '../features/job_create/job_intake_config.dart';
 import '../core/utils/safe_dropdown.dart';
 import '../utils/turkish_cities.dart';
 import '../core/shell/android_app_promo_banner.dart';
@@ -47,36 +48,19 @@ class _ProviderInterviewScreenState
   static const int _maxCategories = 3;
   static const int _maxDistricts = 5;
   static const String _defaultCity = 'İzmir';
-  static const List<String> _izmirDistricts = [
-    'Konak',
-    'Bornova',
-    'Karşıyaka',
-    'Buca',
-    'Bayraklı',
-    'Karabağlar',
-    'Balçova',
-    'Narlıdere',
-    'Güzelbahçe',
-    'Çiğli',
-    'Gaziemir',
-  ];
 
   static const List<String> _stepTitles = ['Uzmanlık ve Bölge', 'Onay'];
 
-  final List<String> _categories = const [
-    'Temizlik',
-    'Su Tesisatı',
-    'Elektrik',
-    'Boya/Badana',
-    'Montaj',
-    'Tadilat',
-    'Beyaz Eşya',
-    'Kombi ve Klima',
-    'Peyzaj',
-    'Kapı / Pencere',
-    'İlaçlama',
-    'Periyodik Bakım',
-  ];
+  // Platformun tüm kategorileri (15) — tek kaynak JobIntakeConfig.
+  // Önceden burada ayrı, elle yazılmış 12'lik bir kopya vardı (Çilingir, Su
+  // Arıtma, Demir Doğrama eksik); provider_quick_lead_screen.dart'ta aynı
+  // türden kayma zaten fark edilip düzeltilmişti (2026-10-03) — bu ekran o
+  // zaman gözden kaçmış. Gerçek bir usta kayıt akışında "sadece 3 kategori
+  // görünüyor" şikayetiyle fark edildi (2026-10-07): bu Wrap (satır ~457),
+  // zaten SingleChildScrollView içinde, kaydırılınca tamamı görünüyor — 3
+  // görünmesi muhtemelen ilk satırdı. Asıl veri hatası buydu: liste kanonik
+  // 15 ile senkron değildi.
+  final List<String> _categories = JobIntakeConfig.mainCategoryLabels;
 
   final PageController _pageController = PageController();
   int _currentStep = 0;
@@ -779,7 +763,7 @@ class _ProviderInterviewScreenState
       Wrap(
         spacing: 10,
         runSpacing: 10,
-        children: _izmirDistricts.map((district) {
+        children: TurkishCities.districtsForCity(_serviceCity).map((district) {
           final selected = _selectedDistricts.contains(district);
           final atLimit =
               _selectedDistricts.length >= _maxDistricts && !selected;

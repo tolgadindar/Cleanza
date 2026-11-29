@@ -239,6 +239,13 @@ export const setProviderAccountStatus = onCall(
             canReceiveScheduledJobs: true,
             canDoDiscovery: true,
             canReceiveEmergencyJobs: true,
+            // Clears the automated 8-day no-response suspension
+            // (provider_onboarding_nurture.ts sets isActive:false if a
+            // provider never finished onboarding) — without this, a provider
+            // who gets suspended and THEN finishes their application would
+            // stay permanently blocked from bidding even after approval,
+            // since isActiveProvider() checks isActive before anything else.
+            isActive: true,
             // Scheduling's providerEligibilityFailure() (scheduling_system.ts)
             // and providerMapProjection() (admin_operations.ts) both gate
             // offer acceptance on the aggregate documentsApproved flag — no
@@ -303,6 +310,59 @@ export const setProviderAccountStatus = onCall(
   },
 );
 
+/**
+ * One-off backfill for accounts created by the provider quick-signup path
+ * (functions/src/identity/phone_otp.ts, provisionProviderSession) before the
+ * 2026-10-11 fix that made it set providerStatus on creation. Those accounts
+ * had providerStatus left completely unset, which made them invisible to
+ * CRM's "Bekleyen başvurular" queue forever (that query requires
+ * providerStatus=='pending_review' — see firestore_service.dart
+ * getPendingProviderApplications). Deliberately narrow: only moves a
+ * provider OUT of "no status at all" and INTO the review queue — refuses if
+ * the account already has any providerStatus (approved/rejected/suspended/
+ * already pending), so it can never be used to revert a reviewed decision.
+ */
+export const adminBackfillPendingProviderStatus = onCall(
+  { region: 'us-central1' },
+  async (request) => {
+    const ctx = await loadStaffContext(request);
+    assertStaffPermission(ctx, 'providers.approve');
+
+    const providerId = String(request.data?.providerId ?? '').trim();
+    if (!providerId) throw new HttpsError('invalid-argument', 'providerId gerekli.');
+
+    const ref = db().collection('users').doc(providerId);
+    const snap = await ref.get();
+    if (!snap.exists || snap.data()?.isProvider !== true) {
+      throw new HttpsError('not-found', 'Usta hesabı bulunamadı.');
+    }
+    const existingStatus = String(snap.data()?.providerStatus ?? '').trim();
+    if (existingStatus) {
+      throw new HttpsError(
+        'failed-precondition',
+        `Bu hesabın zaten bir providerStatus değeri var ('${existingStatus}') — backfill sadece boş kayıtlar içindir.`,
+      );
+    }
+
+    const FieldValue = adminFieldValue();
+    await ref.set(
+      {
+        providerStatus: 'pending_review',
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+
+    await writeStaffAudit({
+      eventType: 'provider_pending_status_backfilled',
+      actorUid: ctx.uid,
+      providerId,
+      isTestData: snap.data()?.isTestData === true,
+    });
+
+    return { ok: true };
+  },
+);
 
 // ---------------------------------------------------------------------------
 // Closing / deleting a usta account (2026-10-04, operatör talebi: "usta hesabını

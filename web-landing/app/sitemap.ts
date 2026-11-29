@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { PUBLIC_ROUTES, SITE_URL } from "@/lib/site";
 import { SERVICE_SEO_PAGES } from "@/lib/service-pages";
 
+export const dynamic = "force-static";
+
 const CONTENT_LAST_MODIFIED = new Date("2026-09-27T00:00:00+03:00");
 
 export default function sitemap(): MetadataRoute.Sitemap {

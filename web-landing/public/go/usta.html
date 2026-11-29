@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cleanza</title>
+<script>
+// Reklam/gönderi linki: sorgu parametreleri (fbclid, utm_*) '#' işaretinden ÖNCE kalmalı.
+// Firebase yönlendirmesi bunları '#/rota' sonuna ekliyor ve uygulama rotayı tanımıyordu (29 Kasım 2026).
+(function () {
+  var p = new URLSearchParams(location.search);
+  if (!p.has('utm_source')) p.set('utm_source', 'cleanza_go');
+  if (!p.has('utm_medium')) p.set('utm_medium', 'link');
+  if (!p.has('utm_campaign')) p.set('utm_campaign', 'go_usta');
+  location.replace('https://cleanza-app-35ca2.web.app/?' + p.toString() + '#/provider-entry');
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=https://cleanza-app-35ca2.web.app/#/provider-entry"></noscript>
+</head><body><p><a href="https://cleanza-app-35ca2.web.app/#/provider-entry">Devam etmek için dokunun</a></p></body></html>

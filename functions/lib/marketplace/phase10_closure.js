@@ -20,6 +20,8 @@ const category_evidence_checklist_1 = require("./category_evidence_checklist");
 const staff_permissions_1 = require("../admin/staff_permissions");
 const job_otp_delivery_1 = require("./job_otp_delivery");
 const notification_secrets_1 = require("../notifications/notification_secrets");
+const iyzico_release_1 = require("../payments/iyzico_release");
+const notification_engine_1 = require("../notifications/notification_engine");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const MAX_OTP_ATTEMPTS = 5;
 const MAX_CORRECTION_CYCLES = 2;
@@ -861,6 +863,17 @@ exports.adminForceCompleteJob = (0, https_1.onCall)(async (request) => {
         },
     };
     await jobRef.set(jobPayload, { merge: true });
+    const customerId = String(job.customerId ?? job.userId ?? '').trim();
+    if (customerId) {
+        await (0, notification_engine_1.createNotificationForUser)(customerId, 'reviewRequest', {
+            relatedJobId: jobId,
+            title: 'Son işinizi değerlendirmek ister misiniz?',
+            body: 'İşiniz tamamlandı. Ustanızı puanlayın ve deneyiminizi paylaşın.',
+            actionRoute: '/job_detail',
+        }, { notificationId: `${customerId}_reviewRequest_${jobId}` }).catch((error) => {
+            console.error('ADMIN_FORCE_COMPLETE_REVIEW_NOTIFY_FAILED', { jobId, error });
+        });
+    }
     const revoked = await revokeOperationalAddressAccess(jobId, {
         ...job,
         ...jobPayload,
@@ -876,6 +889,11 @@ exports.adminForceCompleteJob = (0, https_1.onCall)(async (request) => {
         await db().collection('users').doc(providerId).set(lockPayload, { merge: true });
         await db().collection('providers').doc(providerId).set(lockPayload, { merge: true });
     }
+    // Staff'ın zorunlu kapattığı gerçek işlerde de hakediş otomatik serbest
+    // bırakılır — bkz. confirm_job_otp.ts'teki aynı not (owner kararı,
+    // 2026-10-07). autoReleaseIyzicoPaymentForJob zaten mock işleri kendi
+    // içinde atlıyor, asla bu kapanışı bloklamaz.
+    void (0, iyzico_release_1.autoReleaseIyzicoPaymentForJob)(jobId);
     await db()
         .collection('adminAuditEvents')
         .add({

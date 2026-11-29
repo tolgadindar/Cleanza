@@ -16,6 +16,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'core/auth/auth_persistence.dart';
 import 'core/auth/login_preferences.dart';
+import 'core/analytics/install_referrer_service.dart';
 import 'core/auth/phone_auth_service.dart';
 import 'core/error/error_handler.dart';
 import 'core/firebase/app_check_bootstrap.dart';
@@ -77,6 +78,9 @@ void main() async {
   final localPrefsInit = Future.wait([
     LoginPreferences.hasCompletedOnboarding(),
     ThemeModeController.instance.initialize(),
+    // Android first launch after a Play Store ad install: which screen the ad
+    // asked for + first-touch UTM. No-op on web and on every later launch.
+    InstallReferrerService.initialize(),
   ]);
 
   // Firebase Hosting'in "**/.*" yoksayma kuralı nokta ile başlayan dosyaları
@@ -116,7 +120,7 @@ void main() async {
   // CRM screen. Fire-and-forget: a failure here just leaves the token cold,
   // same as before this change; it must never block or fail startup.
   unawaited(FirebaseAppCheck.instance.getToken().catchError((_) => null));
-  print(
+  debugPrint(
     '[main] Firebase initialized projectId=${Firebase.app().options.projectId}',
   );
 
@@ -306,6 +310,8 @@ class _CleanzaAppState extends State<CleanzaApp> {
       case AppRoutes.loginRoute:
       case AppRoutes.roleSelectionRoute:
       case AppRoutes.onboardingRoute:
+      case AppRoutes.guestJobStartRoute:
+      case AppRoutes.corporateEntryRoute:
         return _authGuardRoute(normalized);
       case AppRoutes.customerHomeRoute:
       case AppRoutes.providerHomeRoute:

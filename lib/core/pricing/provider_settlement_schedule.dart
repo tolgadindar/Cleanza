@@ -2,26 +2,27 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Usta hakediş ödeme tarihi hesaplayıcı.
 ///
-/// Gerçek iyzico "Pazaryeri Sanal POS Kullanım Sözleşmesi" hakediş
-/// koşullarına dayanır: Blokaj Oranı %100, Bloke Gün Süresi 14 gün; onay
-/// (release) sonrası bloke süresi bitince haftalık Çarşamba günü ödenir.
+/// iyzico'nun 26.10.2026'da Cleanza hesabı için güncellediği "Haftalık +7
+/// gün" hakediş modeline dayanır: Pazartesi-Pazar arası gerçekleşen
+/// işlemler bir haftalık periyot oluşturur; periyot Pazar günü 23:59'da
+/// kapanır, ardından 7 günlük bloke süresi başlar; bloke süresi
+/// tamamlanınca bakiye hesaba aktarılır (artık ayrıca bir Çarşamba günü
+/// beklemiyor — önceki 14 gün + Çarşamba modelinin yerine geçti).
 /// Yalnızca görüntüleme amaçlıdır — gerçek ödeme zamanlaması iyzico'nun
 /// kendi hakediş işlemesine bağlıdır.
 class ProviderSettlementSchedule {
   ProviderSettlementSchedule._();
 
-  static const holdDays = 14;
+  static const holdDaysAfterWeekEnd = 7;
 
   /// [releasedAt] — ödemenin ustaya bırakıldığı (release/onay) an.
-  /// Döndürülen tarih: bloke süresi bitiminden sonraki ilk Çarşamba.
+  /// Döndürülen tarih: işlemin düştüğü haftalık periyodun bitişi (o haftanın
+  /// Pazar günü) + 7 gün bloke süresi.
   static DateTime resolvePayoutDate(DateTime releasedAt) {
-    final holdEnd = DateTime(
-      releasedAt.year,
-      releasedAt.month,
-      releasedAt.day,
-    ).add(const Duration(days: holdDays));
-    final daysUntilWednesday = (DateTime.wednesday - holdEnd.weekday + 7) % 7;
-    return holdEnd.add(Duration(days: daysUntilWednesday));
+    final day = DateTime(releasedAt.year, releasedAt.month, releasedAt.day);
+    final daysUntilWeekEnd = (DateTime.sunday - day.weekday + 7) % 7;
+    final weekEnd = day.add(Duration(days: daysUntilWeekEnd));
+    return weekEnd.add(const Duration(days: holdDaysAfterWeekEnd));
   }
 
   /// `jobs/{jobId}` dokümanından ödemenin bırakıldığı anı okur — mock/sandbox

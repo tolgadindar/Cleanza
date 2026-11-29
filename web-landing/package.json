@@ -10,6 +10,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@firebase/app": "0.16.7",
+    "@firebase/functions": "0.14.0",
     "next": "16.1.1",
     "react": "19.2.3",
     "react-dom": "19.2.3"

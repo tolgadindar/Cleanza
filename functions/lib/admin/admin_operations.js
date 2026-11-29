@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.repairAdminJobTestDataFlag = exports.getAdminOperationalLocation = exports.sendAdminEmergencyInvitation = exports.adminRevertAccidentalProviderRegistration = exports.correctAdminCustomerIdentity = exports.getAdminEmergencyCandidates = exports.getAdminProviderMap = exports.listAdminCustomers = exports.listAdminApprovedProviders = exports.adminGlobalSearch = void 0;
+exports.repairAdminJobTestDataFlag = exports.getAdminOperationalLocation = exports.sendAdminEmergencyInvitation = exports.adminRevertAccidentalProviderRegistration = exports.correctAdminCustomerIdentity = exports.getAdminEmergencyCandidates = exports.getAdminProviderMap = exports.listAdminAllUsers = exports.listAdminCustomers = exports.listAdminApprovedProviders = exports.adminGlobalSearch = void 0;
 exports.normalizeTurkishSearch = normalizeTurkishSearch;
 exports.customerIdentityProjection = customerIdentityProjection;
 exports.resolveProviderCapacity = resolveProviderCapacity;
@@ -48,9 +48,11 @@ exports.matchesEnvironmentScope = matchesEnvironmentScope;
 exports.rankEmergencyCandidates = rankEmergencyCandidates;
 exports.searchAdminRecords = searchAdminRecords;
 exports.isCustomerUser = isCustomerUser;
+exports.isApprovedProviderUser = isApprovedProviderUser;
 exports.isAnyProviderUser = isAnyProviderUser;
 exports.listApprovedProvidersHandler = listApprovedProvidersHandler;
 exports.listAdminCustomersHandler = listAdminCustomersHandler;
+exports.listAdminAllUsersHandler = listAdminAllUsersHandler;
 exports.getProviderMapData = getProviderMapData;
 exports.getEmergencyCandidates = getEmergencyCandidates;
 exports.correctCustomerIdentity = correctCustomerIdentity;
@@ -67,6 +69,7 @@ const admin_control_center_1 = require("./admin_control_center");
 const staff_permissions_1 = require("./staff_permissions");
 const izmir_district_centroids_1 = require("./izmir_district_centroids");
 const customer_identity_private_1 = require("../payments/customer_identity_private");
+const provider_match_helpers_1 = require("../marketplace/provider_match_helpers");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const MAX_QUERY_LIMIT = 100;
 function normalizeTurkishSearch(value) {
@@ -202,7 +205,12 @@ function providerMapProjection(id, data) {
         capacityRemaining: Math.max(0, capacity - activeJobs),
         providerTier: String(data.providerTier ?? data.tier ?? ''),
         rating: Number(data.ratingAverage ?? data.rating ?? 0),
-        documentsValid: data.documentsApproved === true && data.documentsExpired !== true,
+        // Was a bare `data.documentsApproved === true` check — real staff
+        // approval sets `providerStatus: 'approved'` directly and never writes
+        // that flat flag, so every genuinely-approved usta was silently missing
+        // from the map. Reuse the same canonical check the real job-matching
+        // path already relies on (resolve_service_availability.ts), 2026-10-28.
+        documentsValid: (0, provider_match_helpers_1.documentsApproved)({ ...data, uid: id }) && data.documentsExpired !== true,
         teamId: String(data.activeTeamId ?? data.teamId ?? ''),
         vehicleCapability: data.hasVehicle === true,
         equipmentCapabilities: stringList(data.equipmentCapabilities),
@@ -503,16 +511,62 @@ async function listAdminCustomersHandler(request) {
     });
     return { environment, bounded: true, limit, customers };
 }
+/// CRM "Tüm Kullanıcılar" directory — customers and providers in one unmasked
+/// contact list (name, phone, city/district). Gated on customers.read, the
+/// same unmasked-contact sensitivity listAdminCustomers already uses.
+async function listAdminAllUsersHandler(request) {
+    await assertAdminPermission(request, 'customers.read');
+    const body = (request.data ?? {});
+    const environment = environmentFrom(body);
+    const isTest = environment === 'sandbox';
+    const limit = Math.min(Math.max(Number(body.limit ?? 100), 1), MAX_QUERY_LIMIT);
+    const snap = await db().collection('users')
+        .orderBy('createdAt', 'desc')
+        .limit(MAX_QUERY_LIMIT)
+        .get();
+    const users = snap.docs
+        .filter((doc) => matchesEnvironmentScope(doc.data(), isTest))
+        .slice(0, limit)
+        .map((doc) => {
+        const data = doc.data();
+        const identity = customerIdentityProjection(doc.id, data);
+        const isCustomer = isCustomerUser(data);
+        const isProvider = isAnyProviderUser(data);
+        const userType = isCustomer && isProvider
+            ? 'both'
+            : isCustomer
+                ? 'customer'
+                : isProvider
+                    ? 'provider'
+                    : 'other';
+        return {
+            id: doc.id,
+            fullName: identity.fullName,
+            phoneNumber: identity.phoneNumber,
+            email: identity.email,
+            city: String(data.city ?? data.serviceCity ?? ''),
+            district: String(data.district ?? ''),
+            userType,
+            createdAt: identity.createdAt,
+        };
+    });
+    return { environment, bounded: true, limit, users };
+}
 async function getProviderMapData(request) {
     await assertAdminPermission(request, 'provider_map.read');
     const body = (request.data ?? {});
     const environment = environmentFrom(body);
     const testRunId = String(body.testRunId ?? '').trim() || undefined;
     const limit = Math.min(Math.max(Number(body.limit ?? 50), 1), MAX_QUERY_LIMIT);
+    // `.where('isTestData', '==', environment === 'sandbox')` excludes docs
+    // where the field was never set — real live ustas approved before
+    // isTestData existed (or via a path that never wrote it) silently
+    // vanished from the map even though they're genuinely live and approved.
+    // Same trap already fixed in searchAdminRecords; scope in-memory instead
+    // (matchesEnvironmentScope), same convention (2026-10-28).
     const snap = await db().collection('users')
-        .where('isTestData', '==', environment === 'sandbox')
         .where('providerStatus', '==', 'approved')
-        .limit(limit).get();
+        .limit(MAX_QUERY_LIMIT).get();
     const filters = {
         city: String(body.city ?? '') || undefined,
         district: String(body.district ?? '') || undefined,
@@ -521,11 +575,13 @@ async function getProviderMapData(request) {
         availableOnly: body.availableOnly === true,
         emergencyOnly: body.emergencyOnly === true,
     };
-    const providers = snap.docs.filter((doc) => matchesRequestedTestRun(doc.data(), testRunId)).map((doc) => {
+    const providers = snap.docs
+        .filter((doc) => matchesEnvironmentScope(doc.data(), environment === 'sandbox'))
+        .filter((doc) => matchesRequestedTestRun(doc.data(), testRunId)).map((doc) => {
         const data = doc.data();
         (0, admin_control_center_1.assertEnvironmentIsolation)(data, environment, testRunId);
         return providerMapProjection(doc.id, data);
-    }).filter((provider) => matchesProviderMapFilters(provider, filters));
+    }).filter((provider) => matchesProviderMapFilters(provider, filters)).slice(0, limit);
     const coverage = {};
     for (const provider of providers) {
         for (const neighborhood of provider.serviceNeighborhoods) {
@@ -560,10 +616,11 @@ async function getEmergencyCandidates(request) {
     const jobLat = jobCentroid instanceof firestore_1.GeoPoint ? jobCentroid.latitude : Number(jobCentroid?.lat);
     const jobLng = jobCentroid instanceof firestore_1.GeoPoint ? jobCentroid.longitude : Number(jobCentroid?.lng);
     const providersSnap = await db().collection('users')
-        .where('isTestData', '==', environment === 'sandbox')
         .where('providerStatus', '==', 'approved')
         .limit(MAX_QUERY_LIMIT).get();
-    const projected = providersSnap.docs.filter((doc) => matchesRequestedTestRun(doc.data(), testRunId)).map((doc) => {
+    const projected = providersSnap.docs
+        .filter((doc) => matchesEnvironmentScope(doc.data(), environment === 'sandbox'))
+        .filter((doc) => matchesRequestedTestRun(doc.data(), testRunId)).map((doc) => {
         const data = doc.data();
         (0, admin_control_center_1.assertEnvironmentIsolation)(data, environment, testRunId);
         const provider = providerMapProjection(doc.id, data);
@@ -876,6 +933,7 @@ async function repairJobTestDataFlag(request) {
 exports.adminGlobalSearch = (0, https_1.onCall)({ enforceAppCheck: true }, searchAdminRecords);
 exports.listAdminApprovedProviders = (0, https_1.onCall)({ enforceAppCheck: true }, listApprovedProvidersHandler);
 exports.listAdminCustomers = (0, https_1.onCall)({ enforceAppCheck: true }, listAdminCustomersHandler);
+exports.listAdminAllUsers = (0, https_1.onCall)({ enforceAppCheck: true }, listAdminAllUsersHandler);
 exports.getAdminProviderMap = (0, https_1.onCall)({ enforceAppCheck: true }, getProviderMapData);
 exports.getAdminEmergencyCandidates = (0, https_1.onCall)({ enforceAppCheck: true }, getEmergencyCandidates);
 exports.correctAdminCustomerIdentity = (0, https_1.onCall)({ enforceAppCheck: true }, correctCustomerIdentity);

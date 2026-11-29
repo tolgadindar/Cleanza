@@ -72,4 +72,79 @@ void main() {
     expect(find.byType(NavigationRail), findsNothing);
     expect(find.byKey(const Key('cleanza_home_logo')), findsOneWidget);
   });
+
+  testWidgets('six mobile destinations keep every label visible', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const mobileDestinations = [
+      WorkspaceDestination(
+        id: 'home',
+        label: 'Ana Sayfa',
+        icon: Icons.home_outlined,
+      ),
+      WorkspaceDestination(
+        id: 'active',
+        label: 'Aktif İşim',
+        icon: Icons.work_outline,
+      ),
+      WorkspaceDestination(
+        id: 'project',
+        label: 'Projem',
+        icon: Icons.folder_outlined,
+      ),
+      WorkspaceDestination(
+        id: 'messages',
+        label: 'Mesajlar',
+        icon: Icons.chat_bubble_outline,
+      ),
+      WorkspaceDestination(
+        id: 'categories',
+        label: 'Kategoriler',
+        icon: Icons.grid_view_outlined,
+      ),
+      WorkspaceDestination(
+        id: 'account',
+        label: 'Hesap',
+        icon: Icons.person_outline,
+      ),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: AdaptiveWorkspaceShell(
+            workspace: WorkspaceKind.customer,
+            destinations: mobileDestinations,
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
+            title: 'Ana Sayfa',
+            body: const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    );
+
+    final navigationBar = tester.widget<NavigationBar>(
+      find.byType(NavigationBar),
+    );
+    expect(
+      navigationBar.labelBehavior,
+      NavigationDestinationLabelBehavior.alwaysShow,
+    );
+    for (final destination in mobileDestinations) {
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text(destination.label),
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
 }

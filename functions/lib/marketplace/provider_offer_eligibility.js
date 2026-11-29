@@ -18,6 +18,8 @@ const provider_match_helpers_1 = require("./provider_match_helpers");
 const provider_eligibility_1 = require("./provider_eligibility");
 const regulated_credentials_1 = require("./regulated_credentials");
 const regulated_work_gate_1 = require("./regulated_work_gate");
+const provider_finance_private_1 = require("../payments/provider_finance_private");
+const admin_sdk_1 = require("../test_accounts/admin_sdk");
 function text(value) {
     return String(value ?? '').trim();
 }
@@ -61,6 +63,19 @@ async function assertProviderCanSubmitOffer(input) {
             code: 'badge-required',
             reasonCode: trustResult.code,
         });
+    }
+    // Owner decision 2026-11-02: a provider who hasn't registered IBAN/company
+    // info can get an offer accepted and complete the job, then payment fails
+    // at the payout step because there's nowhere to send the money (observed
+    // in production). Self-reported-complete is the bar here (legal status +
+    // every required field for that status filled in), not staff-approved —
+    // that stronger bar already gates withdrawals and invoice/voucher status
+    // via isApprovedFinanceProfile (provider_finance_profile.ts); requiring
+    // full staff review before a provider can even bid would block first-offer
+    // liquidity for every new provider while staff catch up on reviews.
+    const financeSnap = await (0, admin_sdk_1.adminFirestore)().collection('providerFinancePrivate').doc(providerId).get();
+    if (!(0, provider_finance_private_1.isCompleteFinanceProfile)(financeSnap.data() ?? {})) {
+        throw new https_1.HttpsError('failed-precondition', 'Teklif verebilmek için önce IBAN ve şirket/vergi bilgilerinizi Vergi Ayarları\'ndan kaydetmelisiniz.', { code: 'finance-profile-incomplete' });
     }
     // No-ops (ok: true) when the job isn't pest/periodic-regulated.
     await (0, regulated_credentials_1.assertPestProviderEligible)({ providerId, job });

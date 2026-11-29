@@ -209,6 +209,7 @@ class CrmProvidersSection extends ConsumerWidget {
     final status = (lead['status'] as String?) ?? 'new';
     final contacted = status == 'contacted';
     final registered = status == 'registered';
+    final registeredUid = (lead['registeredUid'] as String?)?.trim();
     // Trade + experience come from the usta landing form (2026-10-03) so staff
     // can qualify a lead before calling; older leads simply have neither.
     final trades = (lead['trades'] is List)
@@ -219,8 +220,25 @@ class CrmProvidersSection extends ConsumerWidget {
       if (trades.isNotEmpty) trades.join(', '),
       if (experience != null && experience.isNotEmpty) '$experience yıl',
     ];
+    // "Nereden geldi": the backend already saves this on every lead
+    // (submitProviderQuickLeadHandler), the CRM just never showed it.
+    final attribution = lead['attribution'] is Map
+        ? Map<String, dynamic>.from(lead['attribution'] as Map)
+        : null;
+    final source = (attribution?['utm_source'] as String?)?.trim();
+    final campaign = (attribution?['utm_campaign'] as String?)?.trim();
+    final sourceLine = (source == null || source.isEmpty)
+        ? null
+        : 'Kaynak: $source'
+              '${(campaign != null && campaign.isNotEmpty) ? ' · $campaign' : ''}';
+    final sourceDisplay = sourceLine ?? 'Kaynak: bilinmiyor (organik/doğrudan)';
     return ListTile(
+      // The quick-leads stream rebuilds every few seconds (live Firestore
+      // listener); without a stable key Flutter can recreate this tile's
+      // Element mid-tap and the gesture never completes.
+      key: ValueKey('quick_lead_$id'),
       contentPadding: EdgeInsets.zero,
+      isThreeLine: true,
       title: Text(
         (name == null || name.isEmpty) ? 'İsimsiz başvuru' : name,
         style: TextStyle(
@@ -229,7 +247,7 @@ class CrmProvidersSection extends ConsumerWidget {
         ),
       ),
       subtitle: Text(
-        details.isEmpty ? phone : '$phone  •  ${details.join('  •  ')}',
+        '${details.isEmpty ? phone : '$phone  •  ${details.join('  •  ')}'}\n$sourceDisplay',
         style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
       ),
       trailing: Row(
@@ -246,12 +264,37 @@ class CrmProvidersSection extends ConsumerWidget {
                   : (contacted ? Colors.green : Colors.orange),
             ),
           ),
+          // "Nereye gitti": the row's own onTap kept failing to fire on a
+          // tile this live-stream rebuilds every few seconds (ListTile's
+          // InkWell loses the gesture mid-tap); a dedicated IconButton here
+          // uses the same mechanism that already works reliably for
+          // WhatsApp/Sil on this row.
+          IconButton(
+            tooltip: registeredUid == null
+                ? 'Henüz usta hesabına bağlanmadı'
+                : 'Usta hesabını aç',
+            icon: Icon(
+              Icons.chevron_right,
+              color: registeredUid == null
+                  ? AppTheme.secondaryGrey.withValues(alpha: 0.4)
+                  : AppTheme.accentMustard,
+            ),
+            onPressed: registeredUid == null
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => CrmProvider360Screen(
+                        staff: staff,
+                        providerId: registeredUid,
+                        initialName: name,
+                      ),
+                    ),
+                  ),
+          ),
           if (phone.isNotEmpty)
             IconButton(
               tooltip: 'WhatsApp\'tan yaz',
               icon: const Icon(Icons.chat, color: Color(0xFF25D366)),
-              // Pre-filled with the onboarding steps (same text the usta sees
-              // after applying) so staff doesn't retype them per lead.
               onPressed: () => _openWhatsAppChat(
                 context,
                 phone,

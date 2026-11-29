@@ -221,8 +221,17 @@ async function createNotificationForUser(userId, eventKey, payload, options) {
         }
     }
     if (smsEnabled) {
-        const phoneVerified = user.phoneVerified === true;
-        const phoneNumber = (user.phoneNumber ?? '').trim();
+        // Onboarding nudges (provider document reminders, customer first-job
+        // reminders) are informational, not OTP-security-sensitive — sent to the
+        // self-reported number from signup even if it was never OTP-verified,
+        // same as the old email-signup accounts that predate phone verification
+        // entirely (owner decision 2026-10-10: these were going fully silent on
+        // SMS otherwise). Every other event keeps the phoneVerified requirement.
+        const skipPhoneVerification = eventKey === 'providerOnboardingReminder' || eventKey === 'customerOnboardingReminder';
+        const phoneVerified = user.phoneVerified === true || skipPhoneVerification;
+        const phoneNumber = (user.phoneNumber ??
+            user.phoneNumberE164 ??
+            '').trim();
         const smsBody = options?.smsOverride ?? copy.smsBody ?? payload.body;
         if (!phoneVerified) {
             setChannelResult(channelResults, 'sms', {

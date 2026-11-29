@@ -47,13 +47,26 @@ const PHONE_PATTERNS = [
 
 const EMAIL_PATTERN = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const IBAN_PATTERN = /\bTR\d{2}\s?\d{4}\s?\d{4}\s?\d{4}\s?\d{4}\s?\d{4}\s?\d{2}\b/gi;
+// No `/g` flag on these: they're only ever used with `.test()` below, never
+// `.exec()`/`.matchAll()`. A `g`-flagged RegExp keeps `lastIndex` on the
+// object itself, so repeated `.test()` calls on these shared module-level
+// patterns advance state across unrelated messages and can silently skip a
+// real match on a later call.
 const BYPASS_PATTERNS = [
-  /whatsapp|watsap|wp\s*den|numaram[ıi]|telefonum|instagram|telegram|iban|havale|elden\s*öde|cleanza\s*d[ıi][şs]/gi,
-  /platform\s*d[ıi][şs][ıi]/gi,
+  /whatsapp|watsap|wp\s*den|numaram[ıi]|telefonum|instagram|telegram|iban|havale|elden\s*öde|cleanza\s*d[ıi][şs]/i,
+  /platform\s*d[ıi][şs][ıi]/i,
 ];
 
+// `oldur` (diacritic-less fallback for "öldür") has no word boundary, so it also
+// matched ordinary verb stems like "doldur-" (fill out) and "soldur-" (fade) —
+// e.g. "tüm profilimi doldurdum" was flagged as a critical threat. The negative
+// lookbehind keeps it matching "oldururum" at a word start (no preceding letter)
+// without matching inside a longer word.
+// `şiddet(li)`/`siddet(li)` excludes the adjectival "şiddetli" ("şiddetli yağmur",
+// "şiddetli su kaçağı") — common, benign home-services language — while still
+// catching bare "şiddet". `tehdit` excludes the explicit negation "tehdit değil".
 const THREAT_PATTERNS = [
-  /öldür|oldur|vururum|yakarım|yakarız|tehdit|şiddet|siddet|tecavüz|tecavuz/gi,
+  /öldür|(?<![a-zçğıöşüA-ZÇĞIİÖŞÜ])oldur|vururum|yakarım|yakarız|tehdit(?!\s*değil)|şiddet(?!li)|siddet(?!li)|tecavüz|tecavuz/i,
 ];
 
 export function text(value: unknown): string {

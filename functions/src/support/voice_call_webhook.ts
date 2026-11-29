@@ -1,11 +1,13 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { defineSecret } from 'firebase-functions/params';
-import { onRequest } from 'firebase-functions/v2/https';
-import { nextCaseNumber, routeCaseQueue } from '../admin/crm_workspace';
+import { CallableRequest, HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
+import { nextCaseNumber, resolveCrmCaseSystemCore, routeCaseQueue } from '../admin/crm_workspace';
+import { assertStaffPermission, loadStaffContext } from '../admin/staff_permissions';
 import { NOTIFICATION_CHANNEL_SECRETS } from '../notifications/notification_secrets';
 import { notifyStaffAlert } from '../notifications/notification_triggers_helpers';
 import { adminFirestore } from '../test_accounts/admin_sdk';
+import { satisfactionCaseId } from './voice_outbound_satisfaction_call';
 
 /**
  * ElevenLabs sesli yapay zeka ajanı (0850 hattı) görüşme bitince "post_call_transcription"
@@ -72,6 +74,48 @@ const KIND_LABEL: Record<VoiceCallKind, string> = {
   customer_request: 'Müşteri talebi',
 };
 
+/**
+ * An outbound AI satisfaction call (voice_outbound_satisfaction_call.ts)
+ * sends `job_id` as a dynamic variable when placing the call; ElevenLabs is
+ * expected to echo it back on this same post-call webhook. The exact echo
+ * path hasn't been confirmed against a real payload yet (needs live
+ * ElevenLabs credentials to verify) — checked defensively across the
+ * plausible shapes so a path mismatch degrades to "treat as inbound call"
+ * rather than silently dropping the result.
+ */
+function extractOutboundJobId(payloadData: Json): string {
+  const initData = (payloadData.conversation_initiation_client_data ?? {}) as Json;
+  const fromInitData = (initData.dynamic_variables as Json | undefined)?.job_id;
+  if (fromInitData) return text(fromInitData);
+  const metadata = (payloadData.metadata ?? {}) as Json;
+  const fromMetadata = (metadata.dynamic_variables as Json | undefined)?.job_id;
+  if (fromMetadata) return text(fromMetadata);
+  const fromTopLevel = (payloadData.dynamic_variables as Json | undefined)?.job_id;
+  return fromTopLevel ? text(fromTopLevel) : '';
+}
+
+/**
+ * Same echo pattern as `extractOutboundJobId`, generalized to `case_id` —
+ * every outbound-call trigger in voice_outbound_satisfaction_call.ts now
+ * sends it (owner request 2026-10-18: auto-close cases once the call that
+ * was placed for them actually concludes, not just mark them "contacted").
+ */
+function extractOutboundCaseId(payloadData: Json): string {
+  const initData = (payloadData.conversation_initiation_client_data ?? {}) as Json;
+  const fromInitData = (initData.dynamic_variables as Json | undefined)?.case_id;
+  if (fromInitData) return text(fromInitData);
+  const metadata = (payloadData.metadata ?? {}) as Json;
+  const fromMetadata = (metadata.dynamic_variables as Json | undefined)?.case_id;
+  if (fromMetadata) return text(fromMetadata);
+  const fromTopLevel = (payloadData.dynamic_variables as Json | undefined)?.case_id;
+  return fromTopLevel ? text(fromTopLevel) : '';
+}
+
+/** ElevenLabs konuşma geçmişi/ses kaydı linki — tüm çağrı yerlerinde aynı. */
+export function voiceRecordingUrl(conversationId: string): string {
+  return `https://elevenlabs.io/app/agents/history/${conversationId}`;
+}
+
 export function buildVoiceCase(payloadData: Json): {
   skip: boolean;
   conversationId: string;
@@ -107,7 +151,7 @@ export function buildVoiceCase(payloadData: Json): {
     'Arayan sözleri:',
     userText.slice(0, 1500),
     '',
-    `Kayıt: https://elevenlabs.io/app/agents/history/${conversationId}`,
+    `Kayıt: ${voiceRecordingUrl(conversationId)}`,
   ];
   return {
     skip,
@@ -144,6 +188,54 @@ export const elevenlabsPostCallWebhook = onRequest(
     }
 
     const db = adminFirestore();
+
+    const outboundJobId = extractOutboundJobId((body.data ?? {}) as Json);
+    const outboundCaseId =
+      extractOutboundCaseId((body.data ?? {}) as Json) ||
+      (outboundJobId ? satisfactionCaseId(outboundJobId) : '');
+    if (outboundCaseId) {
+      const outboundRef = db.collection('crm_cases').doc(outboundCaseId);
+      const outboundSnap = await outboundRef.get();
+      if (outboundSnap.exists) {
+        await outboundRef.set(
+          {
+            description: built.description,
+            voiceConversationId: built.conversationId,
+            recordingUrl: voiceRecordingUrl(built.conversationId),
+            outboundCallCompletedAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          { merge: true },
+        );
+        await db.collection('crm_case_activities').doc().set({
+          caseId: outboundCaseId,
+          action: 'customer_contacted',
+          actorStaffId: 'system',
+          actorRole: 'system',
+          metadata: { source: 'voice_ai_outbound' },
+          environment: 'live',
+          isTestData: false,
+          testRunId: null,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+        // Owner request 2026-10-18: the call concluding IS the action — the
+        // case should close itself here instead of waiting for a staff
+        // member to open it and press "Çözüldü". Idempotent/never-throws
+        // (resolveCrmCaseSystemCore), so a duplicate webhook delivery or an
+        // already-closed case is a safe no-op, not an error response.
+        await resolveCrmCaseSystemCore({
+          caseId: outboundCaseId,
+          resolutionCode: 'auto_resolved_call_completed',
+          extraMetadata: { source: 'voice_ai_outbound' },
+        });
+        res.status(200).send('outbound_call_recorded_and_resolved');
+        return;
+      }
+      // Case doc missing (deleted, or echo matched by coincidence) — fall
+      // through to the normal inbound-style handling below so the
+      // transcript still lands somewhere instead of being dropped.
+    }
+
     const ref = db.collection('crm_cases').doc(`voice_${built.conversationId}`);
     const queue = routeCaseQueue(built.kind, built.priority);
     try {
@@ -164,6 +256,7 @@ export const elevenlabsPostCallWebhook = onRequest(
         tags: ['voice_ai', 'phone', ...(built.kind === 'emergency' ? ['emergency'] : [])],
         source: 'voice_ai',
         voiceConversationId: built.conversationId,
+        recordingUrl: voiceRecordingUrl(built.conversationId),
         environment: 'live',
         isTestData: false,
         testRunId: null,
@@ -207,3 +300,70 @@ export const elevenlabsPostCallWebhook = onRequest(
     res.status(200).send('ok');
   },
 );
+
+/**
+ * One-time maintenance: `recordingUrl` only started being written to
+ * `crm_cases` on 2026-10-12 (red-team contact-history fix) — older voice-AI
+ * cases already carry `voiceConversationId` (set since the inbound/outbound
+ * flows were first built) but never got the derived URL field, so the CRM
+ * "Ses Kaydını Dinle" button is blank for them. This recomputes the URL from
+ * the existing conversation id — no guessing, no call to ElevenLabs, purely
+ * deterministic — and also reports how many `provider_onboarding_call` cases
+ * exist, since that path only creates a case once a nurture tier has
+ * `call: true`, which is not the case for any tier today (see
+ * provider_onboarding_nurture.ts TIERS) — expected count is 0 until the
+ * owner turns a tier's `call` flag on.
+ */
+export async function backfillVoiceRecordingUrlsHandler(request: CallableRequest<Record<string, unknown>>) {
+  const ctx = await loadStaffContext(request);
+  assertStaffPermission(ctx, 'cases.update');
+  if (ctx.roleTemplate !== 'super_admin') {
+    throw new HttpsError('permission-denied', 'Bu bakım işlemi yalnızca super_admin rolüne açık.');
+  }
+
+  const db = adminFirestore();
+  const snap = await db.collection('crm_cases').where('voiceConversationId', '!=', null).limit(500).get();
+
+  let scanned = 0;
+  let updated = 0;
+  const updatedCaseIds: string[] = [];
+  const batch = db.batch();
+  for (const doc of snap.docs) {
+    scanned += 1;
+    const data = doc.data();
+    const conversationId = String(data.voiceConversationId ?? '').trim();
+    if (!conversationId || data.recordingUrl) continue;
+    batch.set(doc.ref, { recordingUrl: voiceRecordingUrl(conversationId) }, { merge: true });
+    updated += 1;
+    if (updatedCaseIds.length < 20) updatedCaseIds.push(doc.id);
+  }
+  if (updated > 0) await batch.commit();
+
+  const onboardingCallSnap = await db
+    .collection('crm_cases')
+    .where('caseType', '==', 'provider_onboarding_call')
+    .limit(50)
+    .get();
+
+  const uid = String(request.auth?.uid ?? '');
+  await db.collection('adminAuditEvents').add({
+    actorUid: uid,
+    action: 'crm_backfill_voice_recording_urls',
+    targetType: 'crm_cases',
+    targetId: 'bulk',
+    reason: `${scanned} tarandı, ${updated} güncellendi.`,
+    createdAt: FieldValue.serverTimestamp(),
+  }).catch((error) => {
+    console.error('CRM_BACKFILL_AUDIT_FAILED', { uid, error });
+  });
+
+  return {
+    ok: true,
+    scanned,
+    updated,
+    updatedCaseIds,
+    providerOnboardingCallCasesFound: onboardingCallSnap.size,
+  };
+}
+
+export const backfillVoiceRecordingUrls = onCall(backfillVoiceRecordingUrlsHandler);

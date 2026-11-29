@@ -4,6 +4,7 @@ import CtaButton from "./CtaButton";
 import {
   APP_LINKS,
   EMAIL_INFO,
+  GOOGLE_PLAY_URL,
   PUBLIC_WHATSAPP_DISPLAY,
   PUBLIC_WHATSAPP_URL,
   REGISTERED_LEGAL_ENTITY,
@@ -11,11 +12,53 @@ import {
   SUPPORT_PHONE_NORMALIZED,
 } from "@/lib/site";
 
+function StoreBadge({
+  href,
+  store,
+  label,
+  disabled,
+}: {
+  href: string;
+  store: string;
+  label: string;
+  disabled?: boolean;
+}) {
+  const inner = (
+    <>
+      <span
+        aria-hidden="true"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-sm font-bold"
+      >
+        {store === "ios" ? "" : "▶"}
+      </span>
+      <span className="flex flex-col leading-tight">
+        <span className="text-[10px] uppercase tracking-wide text-white/60">{label}</span>
+        <span className="text-sm font-semibold text-white">{store === "ios" ? "App Store" : "Google Play"}</span>
+      </span>
+    </>
+  );
+  const className =
+    "inline-flex items-center gap-3 rounded-xl border border-white/15 bg-white/5 px-4 py-2 transition" +
+    (disabled ? " cursor-not-allowed opacity-50" : " hover:bg-white/10");
+  if (disabled) {
+    return (
+      <span className={className} aria-disabled="true" title="iOS sürümü yakında">
+        {inner}
+      </span>
+    );
+  }
+  return (
+    <a href={href} className={className} rel="noopener noreferrer">
+      {inner}
+    </a>
+  );
+}
+
 export default function SiteFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="mx-auto mb-12 max-w-6xl px-6">
+    <footer className="mx-auto mb-12 max-w-[90rem] px-6">
       <div className="backdrop-card relative overflow-hidden rounded-3xl p-8 sm:p-10">
         <div className="absolute inset-0 bg-gradient-to-r from-[var(--accent)]/10 via-transparent to-white/5" />
         <div className="relative flex flex-col gap-10 text-white">
@@ -28,10 +71,14 @@ export default function SiteFooter() {
               Hizmet talebi oluşturmak, teklif almak veya usta olarak başvurmak için web uygulamasını kullanın.
             </p>
             <div className="flex flex-wrap gap-3">
-              <CtaButton href={APP_LINKS.customerLogin} trackingRole="customer">Hizmet Al</CtaButton>
+              <CtaButton href={APP_LINKS.guestJobStart} trackingRole="customer">Hizmet Al</CtaButton>
               <CtaButton href={APP_LINKS.providerEntry} variant="secondary" trackingRole="provider">
                 Usta Olarak Katıl
               </CtaButton>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <StoreBadge href="#" store="ios" label="Yakında" disabled />
+              <StoreBadge href={GOOGLE_PLAY_URL} store="android" label="İndirin" />
             </div>
           </div>
 
@@ -42,6 +89,7 @@ export default function SiteFooter() {
                 <Link href="/hizmetler">Hizmetler</Link>
                 <Link href="/nasil-calisir">Nasıl Çalışır</Link>
                 <Link href="/fiyat-arastir">Fiyat Araştır</Link>
+                <Link href="/kurumsal">Kurumsal</Link>
                 <Link href="/hizmet-bolgeleri">Hizmet Bölgeleri</Link>
                 <Link href="/sss">SSS</Link>
               </nav>

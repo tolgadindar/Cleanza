@@ -693,14 +693,18 @@ class CurrentActionResolver {
           description: 'Usta düzeltme kanıtını gönderene kadar bekleyin.',
         );
       case JobStatusValue.otpPending:
-        return _exec(
+        // Usta girer, müşteri bekler (owner kararı 2026-10-07) — bu zaten
+        // job_action_policy.dart'ın `isAwaitingProviderOtp` / `visibleActions`
+        // davranışıydı ("Provider drives OTP; customer waits"); bu dal eskiden
+        // ona ters, müşteriye kendi "OTP ile onayla" eylemini veriyordu —
+        // ikisi çelişiyordu. confirmJobOtp (backend) zaten usta+müşteri
+        // ikisini de kabul ediyor, değişiklik gerekmedi.
+        return _waiting(
           ctx,
-          CurrentActionKeys.enterOtp,
-          st,
-          'OTP ile onayla',
-          'İşi OTP ile onaylayın.',
-          route: 'customer_otp',
-          otp: true,
+          actionKey: CurrentActionKeys.waitForProvider,
+          stateKey: st,
+          label: 'Onay kodu bekleniyor',
+          description: 'Usta işi tamamladı. Onay kodu bekleniyor.',
         );
       case JobStatusValue.executionModelSelectionPending:
         return _exec(
@@ -823,6 +827,25 @@ class CurrentActionResolver {
           route: 'provider_complete',
         );
       case JobStatusValue.otpPending:
+        // Usta girer (owner kararı 2026-10-07): bu dal eskiden "Müşteri
+        // onayı bekleniyor" diyordu ama job_action_policy.dart'ın
+        // isAwaitingProviderOtp/visibleActions'ı zaten "Provider drives
+        // OTP; customer waits" varsayıyordu — ikisi çelişiyordu, usta hiç
+        // net bir OTP yönergesi görmüyordu. executable:false: bu kart genel
+        // "ileri al" düğmesini tetikler (advanceJobLifecycle), OTP girişi
+        // onun işi değil — zaten var olan özel kutudan (aşağıda,
+        // _buildOtpConfirmSection) girilmeli; bu kart sadece oraya işaret
+        // eder.
+        return _directive(
+          ctx,
+          actionKey: CurrentActionKeys.enterOtp,
+          stateKey: st,
+          label: 'Onay kodunu girin',
+          description:
+              'Müşteriden aldığınız 6 haneli kodu aşağıdaki kutuya girin.',
+          executable: false,
+          otpEligible: true,
+        );
       case JobStatusValue.workCompleted:
       case JobStatusValue.correctionResubmitted:
         return _waiting(
@@ -831,7 +854,7 @@ class CurrentActionResolver {
           stateKey: st,
           label: 'Müşteri onayı bekleniyor',
           description:
-              'Müşteri kalite / OTP onayını tamamlayana kadar bekleyin.',
+              'Müşteri kalite onayını tamamlayana kadar bekleyin.',
         );
       case JobStatusValue.correctionRequired:
         return _exec(

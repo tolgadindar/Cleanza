@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.reassignInternalTeamJob = exports.dispatchJobToInternalTeam = exports.updateInternalTeamOfferPrice = exports.setInternalTeamMembership = void 0;
+exports.isDispatchableJob = isDispatchableJob;
 exports.evaluateInternalTeamReassign = evaluateInternalTeamReassign;
 /**
  * Cleanza Ekibi (il bazlı, kullanıcının kişisel olarak seçip
@@ -30,6 +31,14 @@ const DISPATCHABLE_STATUSES = new Set([
     'open',
     'ready_for_offers',
 ]);
+// A "Cleanza Halletsin" job is quoted by staff, so it may be dispatched even
+// while it still waits in the discovery queue (no operator can see it).
+function isDispatchableJob(job) {
+    const status = String(job.status ?? '').trim();
+    if (DISPATCHABLE_STATUSES.has(status))
+        return true;
+    return job.cleanzaManaged === true && status === 'discovery_request_open';
+}
 /**
  * Bir onaylı usta hesabını Cleanza Ekibi üyesi olarak işaretler/kaldırır.
  * `users/{uid}.isCleanzaInternalTeam`/`internalTeamProvince` alanları
@@ -182,7 +191,7 @@ exports.dispatchJobToInternalTeam = (0, https_1.onCall)({ region: 'us-central1' 
         throw new https_1.HttpsError('not-found', 'İş bulunamadı.');
     const job = jobSnap.data();
     const currentStatus = String(job.status ?? '').trim();
-    if (!DISPATCHABLE_STATUSES.has(currentStatus)) {
+    if (!isDispatchableJob(job)) {
         throw new https_1.HttpsError('failed-precondition', `Bu iş artık yönlendirilemez (durum: ${currentStatus || 'bilinmiyor'}).`);
     }
     const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(manualPrice);

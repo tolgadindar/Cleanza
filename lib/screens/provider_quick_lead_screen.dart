@@ -2,17 +2,22 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../widgets/provider/provider_training_video_card.dart';
+import '../widgets/support/support_call_chip.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/support_config.dart';
 import '../core/presentation/category_image_assets.dart';
+import '../core/legal/release/legal_release_document.dart';
+import '../core/legal/release/legal_release_registry.dart';
 import '../core/services/provider_onboarding_guide.dart';
 import '../features/job_create/job_intake_config.dart';
 import '../core/theme/app_theme.dart';
 import '../services/analytics_service.dart';
 import '../services/provider_quick_lead_service.dart';
 import '../utils/feedback_utils.dart';
+import 'legal/legal_release_document_screen.dart';
 import 'login_screen.dart';
 import 'provider_quick_signup_screen.dart';
 
@@ -121,39 +126,6 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
       if (_selectedTrades.contains(trade)) trade,
   ];
 
-  Future<void> _openWhatsApp() async {
-    unawaited(AnalyticsService.instance.logProviderWhatsAppTapped());
-    // The selection goes into the message so the team knows the trade
-    // without asking — a usta who taps WhatsApp straight away still tells us
-    // their trade if they picked one.
-    final trades = _orderedSelectedTrades();
-    final msg = trades.isEmpty
-        ? 'Merhaba, Cleanza\'da usta olarak çalışmak istiyorum.'
-        : 'Merhaba, Cleanza\'da usta olarak çalışmak istiyorum. '
-              'İş kollarım: ${trades.join(', ')}.';
-    final uri = Uri.parse(
-      'https://wa.me/$supportWhatsappPhone?text=${Uri.encodeComponent(msg)}',
-    );
-    try {
-      if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
-          mounted) {
-        showThemedSnackBar(
-          context,
-          'WhatsApp açılamadı.',
-          type: FeedbackType.error,
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        showThemedSnackBar(
-          context,
-          'WhatsApp açılamadı.',
-          type: FeedbackType.error,
-        );
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -190,7 +162,7 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
         const SizedBox(height: 12),
         Text(
           'İzmir’de işin kayıtlı, ödemen güvende, puanın rozete dönüşür. '
-          'Formu doldurun ya da WhatsApp\'tan yazın, ekibimiz sizi hemen arasın.',
+          'Formu doldurun, ekibimiz sizi en kısa sürede arasın.',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: AppTheme.textCream.withValues(alpha: 0.8),
@@ -200,6 +172,8 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
         ),
         const SizedBox(height: 24),
         _providerPromiseCard(),
+        const SizedBox(height: 14),
+        const ProviderTrainingVideoCard(),
         const SizedBox(height: 24),
         Text(
           'Hangi işleri yapıyorsunuz?',
@@ -271,52 +245,6 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
           ],
         ),
         const SizedBox(height: 24),
-        // Zero-typing path first — flagged by a real usta's ad comment that
-        // filling any form was a struggle. One tap, no fields. WhatsApp
-        // (not a phone call) so staff can reply whenever they have time.
-        SizedBox(
-          height: 58,
-          child: OutlinedButton.icon(
-            onPressed: _busy ? null : _openWhatsApp,
-            icon: const Icon(Icons.chat, color: Color(0xFF25D366), size: 24),
-            label: Text(
-              "WhatsApp'tan Yaz",
-              style: TextStyle(
-                color: AppTheme.accentMustard,
-                fontWeight: FontWeight.w800,
-                fontSize: 17,
-              ),
-            ),
-            style: OutlinedButton.styleFrom(
-              side: BorderSide(color: AppTheme.accentMustard, width: 1.5),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 22),
-        Row(
-          children: [
-            Expanded(
-              child: Divider(color: AppTheme.textCream.withValues(alpha: 0.18)),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(
-                'ya da formu doldurun',
-                style: TextStyle(
-                  color: AppTheme.textCream.withValues(alpha: 0.6),
-                  fontSize: 13,
-                ),
-              ),
-            ),
-            Expanded(
-              child: Divider(color: AppTheme.textCream.withValues(alpha: 0.18)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 22),
         Text(
           'Ad Soyad',
           style: TextStyle(
@@ -450,6 +378,8 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
                   ),
           ),
         ),
+        const SizedBox(height: 10),
+        _kvkkNotice(),
         const SizedBox(height: 12),
         Center(
           child: TextButton(
@@ -482,6 +412,8 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 10),
+        const SupportCallChip(label: 'Sorularınız için arayın'),
       ],
     );
   }
@@ -605,6 +537,8 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
           ),
         ),
         const SizedBox(height: 20),
+        const ProviderTrainingVideoCard(),
+        const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -746,6 +680,51 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
                   ),
                 ),
         ),
+      ],
+    );
+  }
+
+  /// The form collects name + phone, so the KVKK information notice must be
+  /// reachable before submit (2026-11-26 legal red-team finding). Informational
+  /// only — no consent checkbox; reuses the registration flow's release text.
+  Widget _kvkkNotice() {
+    final kvkk = LegalReleaseRegistry.byDocumentType(
+      LegalReleaseDocumentType.kvkkInformationNotice,
+    );
+    final style = TextStyle(
+      color: AppTheme.textCream.withValues(alpha: 0.7),
+      fontSize: 12,
+      height: 1.35,
+    );
+    return Column(
+      children: [
+        Text(
+          'Ad ve telefonunuz, başvurunuzla ilgili sizinle iletişime '
+          'geçebilmemiz için işlenir.',
+          textAlign: TextAlign.center,
+          style: style,
+        ),
+        if (kvkk != null)
+          TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => LegalReleaseDocumentScreen(entry: kvkk),
+              ),
+            ),
+            style: TextButton.styleFrom(
+              foregroundColor: AppTheme.accentMustard,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(0, 32),
+            ),
+            child: const Text(
+              'KVKK Aydınlatma Metni',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                decoration: TextDecoration.underline,
+              ),
+            ),
+          ),
       ],
     );
   }

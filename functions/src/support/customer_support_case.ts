@@ -1,7 +1,11 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { routeCaseQueue } from '../admin/crm_workspace';
+import { assertStaffPermission, loadStaffContext } from '../admin/staff_permissions';
+import { normalizePhoneE164 } from '../identity/phone_verification_core';
 import { sendEmailNotification } from '../notifications/email_provider';
+import { createNotificationForUser } from '../notifications/notification_engine';
+import { triggerCustomerSupportCallbackCall } from './voice_outbound_satisfaction_call';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 
 type Json = Record<string, unknown>;
@@ -179,6 +183,38 @@ export async function submitCustomerSupportCaseHandler(request: CallableRequest)
     updatedAt: FieldValue.serverTimestamp(),
   });
 
+  // Owner decision 2026-10-13: close the loop the red-team audit flagged —
+  // the AI voice/notification stack already exists for every other case
+  // type, so a brand-new support request should never just sit unactioned
+  // waiting for a staff member to notice it. Sandbox/test submissions are
+  // excluded (no real call, no real SMS) — only real production requests.
+  if (environment === 'live') {
+    if (preferredCallback) {
+      const toNumber = normalizePhoneE164(phone);
+      if (toNumber) {
+        void triggerCustomerSupportCallbackCall({
+          caseId: crm.caseId,
+          customerId: uid,
+          customerName: displayName,
+          toNumber,
+          subject,
+          categoryLabel: mapped.labelTr,
+        });
+      }
+    } else {
+      void createNotificationForUser(uid, 'customerSupportCaseReceived', {
+        title: 'Destek talebiniz alındı',
+        body: `${mapped.labelTr} konulu talebiniz (${crm.caseNumber}) ekibimize ulaştı, en kısa sürede dönüş yapacağız.`,
+        actionRoute: '/support_case_detail',
+      }).catch((error) =>
+        console.error('CUSTOMER_SUPPORT_ACK_NOTIFICATION_FAILED', {
+          caseId: crm.caseId,
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
+  }
+
   const crmDeepLink = `https://cleanza.com.tr/crm/cases/${crm.caseId}`;
   const emailBody = [
     `Destek talebi: ${crm.caseNumber}`,
@@ -248,6 +284,134 @@ export async function listCustomerSupportCasesHandler(request: CallableRequest) 
   return { ok: true, cases };
 }
 
+const OPEN_CASE_STATUSES = [
+  'new',
+  'assigned',
+  'in_progress',
+  'waiting_for_internal_team',
+  'waiting_for_customer',
+  'waiting_for_provider',
+  'reopened',
+];
+
+function wasContacted(caseData: Json): boolean {
+  return (
+    caseData.outboundCallTriggered === true ||
+    Boolean(caseData.lastManualContactKind) ||
+    caseData.source === 'voice_ai'
+  );
+}
+
+/**
+ * Owner request 2026-10-13: "6 adet destek kayıdı var, AI halletsin şunları
+ * derhal" — a one-time, explicitly-triggered sweep of the EXISTING backlog of
+ * un-actioned support cases, using the same per-case logic
+ * submitCustomerSupportCaseHandler now runs automatically for brand-new ones
+ * (call if callback requested, otherwise an acknowledgment notification).
+ * Deliberately NOT a cron — unlike the provider-onboarding call tier, this
+ * never runs unattended against an unknown-sized backlog; it only acts when
+ * the owner calls it, and only on cases this exact check has not already
+ * marked contacted (safe to press more than once).
+ */
+export async function processPendingCustomerSupportCasesHandler(request: CallableRequest) {
+  const ctx = await loadStaffContext(request);
+  assertStaffPermission(ctx, 'cases.update');
+  if (ctx.roleTemplate !== 'super_admin') {
+    throw new HttpsError('permission-denied', 'Bu işlem yalnızca super_admin rolüne açık.');
+  }
+
+  const openSnap = await db()
+    .collection('crm_cases')
+    .where('status', 'in', OPEN_CASE_STATUSES)
+    .limit(500)
+    .get();
+
+  const candidates = openSnap.docs
+    .map((d): Json & { id: string } => ({ id: d.id, ...(d.data() as Json) }))
+    .filter(
+      (c) =>
+        c.isTestData !== true &&
+        Array.isArray(c.tags) &&
+        (c.tags as unknown[]).includes('customer_support') &&
+        !wasContacted(c),
+    );
+
+  let calledCount = 0;
+  let messagedCount = 0;
+  let skippedNoPhoneCount = 0;
+  const processedCaseNumbers: string[] = [];
+
+  for (const crmCase of candidates) {
+    const supportSnap = await db()
+      .collection('customer_support_cases')
+      .where('caseId', '==', crmCase.id)
+      .limit(1)
+      .get();
+    if (supportSnap.empty) continue;
+    const support = supportSnap.docs[0].data() as Json;
+    const customerId = text(support.customerId);
+    if (!customerId) continue;
+
+    const preferredCallback = support.preferredCallback === true;
+    const callbackPhone = text(support.callbackPhone);
+    const toNumber = preferredCallback ? normalizePhoneE164(callbackPhone) : '';
+
+    if (preferredCallback && toNumber) {
+      const userSnap = await db().collection('users').doc(customerId).get();
+      const user = (userSnap.data() ?? {}) as Json;
+      const displayName = text(user.publicDisplayName) || text(user.displayName) || 'Müşteri';
+      void triggerCustomerSupportCallbackCall({
+        caseId: crmCase.id,
+        customerId,
+        customerName: displayName,
+        toNumber,
+        subject: text(support.subject),
+        categoryLabel: text(support.categoryLabelTr),
+      });
+      calledCount += 1;
+      processedCaseNumbers.push(text(crmCase.caseNumber) || crmCase.id);
+    } else if (preferredCallback) {
+      // Geri arama istendi ama kayıtlı telefon yok/doğrulanmamış — AI çağrı
+      // atamaz, personel yoksa da kimse elle aramaz, bu yüzden en azından
+      // bildirimle haber veriyoruz.
+      skippedNoPhoneCount += 1;
+      void createNotificationForUser(customerId, 'customerSupportCaseReceived', {
+        title: 'Destek talebiniz alındı',
+        body: `${text(support.categoryLabelTr)} konulu talebiniz (${text(support.caseNumber)}) ekibimize ulaştı, en kısa sürede dönüş yapacağız.`,
+        actionRoute: '/support_case_detail',
+      }).catch((error) =>
+        console.error('SUPPORT_BACKLOG_ACK_NOTIFICATION_FAILED', {
+          caseId: crmCase.id,
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      processedCaseNumbers.push(text(crmCase.caseNumber) || crmCase.id);
+    } else {
+      void createNotificationForUser(customerId, 'customerSupportCaseReceived', {
+        title: 'Destek talebiniz alındı',
+        body: `${text(support.categoryLabelTr)} konulu talebiniz (${text(support.caseNumber)}) ekibimize ulaştı, en kısa sürede dönüş yapacağız.`,
+        actionRoute: '/support_case_detail',
+      }).catch((error) =>
+        console.error('SUPPORT_BACKLOG_ACK_NOTIFICATION_FAILED', {
+          caseId: crmCase.id,
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      messagedCount += 1;
+      processedCaseNumbers.push(text(crmCase.caseNumber) || crmCase.id);
+    }
+  }
+
+  return {
+    ok: true,
+    scanned: candidates.length,
+    calledCount,
+    messagedCount,
+    skippedNoPhoneCount,
+    processedCaseNumbers,
+  };
+}
+
 export const submitCustomerSupportCase = onCall(
   { region: 'us-central1' },
   submitCustomerSupportCaseHandler,
@@ -255,4 +419,8 @@ export const submitCustomerSupportCase = onCall(
 export const listCustomerSupportCases = onCall(
   { region: 'us-central1' },
   listCustomerSupportCasesHandler,
+);
+export const processPendingCustomerSupportCases = onCall(
+  { region: 'us-central1' },
+  processPendingCustomerSupportCasesHandler,
 );

@@ -51,7 +51,7 @@ class TurkishCities {
     "Iğdır": ["Merkez", "Aralık", "Karakoyunlu", "Tuzluca"],
     "Isparta": ["Merkez", "Yalvaç", "Eğirdir", "Şarkikaraağaç", "Aksu", "Atabey", "Eğirdir", "Gelendost", "Gönen", "Keçiborlu", "Senirkent", "Sütçüler", "Uluborlu", "Yenişarbademli"],
     "İstanbul": ["Kadıköy", "Beşiktaş", "Şişli", "Fatih", "Üsküdar", "Maltepe", "Bakırköy", "Kartal", "Pendik", "Ümraniye", "Beyoğlu", "Sarıyer", "Zeytinburnu", "Kağıthane", "Ataşehir", "Avcılar", "Bağcılar", "Bahçelievler", "Bayrampaşa", "Beykoz", "Beylikdüzü", "Büyükçekmece", "Çatalca", "Çekmeköy", "Esenler", "Esenyurt", "Eyüpsultan", "Gaziosmanpaşa", "Güngören", "Küçükçekmece", "Sancaktepe", "Sultangazi", "Şile", "Sultangazi", "Tuzla"],
-    "İzmir": ["Bornova", "Karşıyaka", "Konak", "Buca", "Çiğli", "Gaziemir", "Bayraklı", "Bergama", "Çeşme", "Dikili", "Foça", "Karaburun", "Kemalpaşa", "Kınık", "Kiraz", "Menderes", "Menemen", "Narlıdere", "Ödemiş", "Seferihisar", "Selçuk", "Tire", "Torbalı", "Urla"],
+    "İzmir": ["Bornova", "Karşıyaka", "Konak", "Buca", "Çiğli", "Gaziemir", "Bayraklı", "Aliağa", "Balçova", "Bayındır", "Bergama", "Beydağ", "Çeşme", "Dikili", "Foça", "Güzelbahçe", "Karabağlar", "Karaburun", "Kemalpaşa", "Kınık", "Kiraz", "Menderes", "Menemen", "Narlıdere", "Ödemiş", "Seferihisar", "Selçuk", "Tire", "Torbalı", "Urla"],
     "Kahramanmaraş": ["Onikişubat", "Dulkadiroğlu", "Elbistan", "Afşin", "Andırın", "Çağlayancerit", "Ekinözü", "Göksun", "Nurhak", "Pazarcık", "Türkoğlu"],
     "Karabük": ["Merkez", "Safranbolu", "Eflani", "Eskipazar", "Ovacık", "Yenice"],
     "Karaman": ["Merkez", "Ayrancı", "Başyayla", "Ermenek", "Kazımkarabekir", "Sarıveliler"],

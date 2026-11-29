@@ -17,7 +17,7 @@ export default function PageShell({
     <>
       <SkipLink />
       <SiteHeader />
-      <main id="main-content" className="mx-auto max-w-6xl px-6 py-10">
+      <main id="main-content" className="mx-auto max-w-[90rem] px-6 py-10">
         {breadcrumbs && breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
         {children}
       </main>

@@ -6,6 +6,7 @@ import { PageTitle, Section } from "@/components/ContentBlocks";
 import PageShell from "@/components/PageShell";
 import CtaButton from "@/components/CtaButton";
 import { SERVICE_CATEGORIES } from "@/lib/services";
+import { MASTER_CATEGORIES } from "@/lib/master-categories";
 import { buildPageMetadata } from "@/lib/seo";
 import { APP_LINKS, canonicalUrl } from "@/lib/site";
 
@@ -76,6 +77,31 @@ export default function HizmetlerPage() {
       <p className="mt-4 text-sm text-white/70">
         Kategori listesi platform kapsamını gösterir; her kategori veya bölgenin aynı anda talebe açık olduğu anlamına gelmez.
       </p>
+
+      <div className="mt-10">
+        <Section title="Tüm alt kategoriler" id="alt-kategoriler">
+          <p className="text-sm text-white/70">
+            Yukarıdaki görsellerin altında yatan tam liste — talebinizi oluştururken hangi alt başlık
+            olursa olsun kapsamı açıklamanız yeterli, listeden birebir seçim şart değildir.
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {MASTER_CATEGORIES.map((cat) => (
+              <div key={cat.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                <h3 className="font-semibold text-white">{cat.name}</h3>
+                <p className="mt-1 text-xs text-white/60">{cat.description}</p>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {cat.subcategories.map((sub) => (
+                    <span key={sub} className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-white/80">
+                      {sub}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Section>
+      </div>
+
       <Section title="Hizmet talebi oluşturma">
         <p>
           Kategori seçimi ve talep detayları uygulama içinde tamamlanır. Hizmeti bizzat ifa eden taraf

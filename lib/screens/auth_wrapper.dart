@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -110,6 +111,34 @@ class AuthWrapper extends ConsumerWidget {
       return const LoginEntryScreen();
     }
 
+    // Android has no CRM deep link — the app always launches at '/', never
+    // '/crm/...' — so a staff/admin account never reached the isCrmRoute
+    // branch in build() above; it fell through to customer/provider routing
+    // below 100% of the time, even with full CRM permissions and a populated
+    // customer/provider test profile (owner's super_admin account doubles as
+    // a dual-role sandbox persona — see users/{uid}.activeTestPersona).
+    // Owner confirmed (2026-10-06): signing in on Android with an admin
+    // Google account must open CRM directly, not the customer/provider
+    // home. Web is untouched — staff there reach either surface by
+    // navigating explicitly to /crm vs the customer/provider domains, which
+    // this account's test-persona switching still relies on.
+    if (!kIsWeb) {
+      final staffResolutionAsync = ref.watch(staffRouteResolutionProvider);
+      if (staffResolutionAsync.isLoading) {
+        return const AuthLoadingScaffold();
+      }
+      final staffResolution = staffResolutionAsync.valueOrNull;
+      if (staffResolution != null && staffResolution.canAccessCrm) {
+        final decision = PostLoginRouteDecision(
+          route: staffResolution.finalRoute,
+          reason: 'Android launch, active staff => ${staffResolution.finalRoute}',
+          staffResolution: staffResolution,
+        );
+        decision.logDebug(source: 'AuthWrapper-androidStaffDirect');
+        return PostLoginRouteResolver.buildHomeWidget(decision);
+      }
+    }
+
     var effectiveSelectedMode = selectedMode;
     if (effectiveSelectedMode == null &&
         TestAccountConstants.isMatrixEmail(authUser.email)) {
@@ -144,12 +173,51 @@ class AuthWrapper extends ConsumerWidget {
     );
 
     return userAsync.when(
-      data: (userModel) => _buildUserHome(
-        userModel,
-        customerResolution,
-        effectiveSelectedMode,
-        requestedRoute,
-      ),
+      data: (userModel) {
+        if (userModel == null) {
+          // Web only reaches here (Android already returned above for any
+          // staff with CRM access). A pure staff/admin account has no
+          // users/{uid} profile by design (staff live only in staff/{uid}),
+          // so without this check a staff-only account hitting a non-CRM web
+          // route (e.g. the customer domain's '/') was treated as "no
+          // account yet" => onboarding instead of CRM.
+          final staffResolutionAsync = ref.watch(staffRouteResolutionProvider);
+          return staffResolutionAsync.when(
+            data: (staffResolution) {
+              if (staffResolution.canAccessCrm) {
+                final decision = PostLoginRouteDecision(
+                  route: staffResolution.finalRoute,
+                  reason:
+                      'authenticated staff, no users/{uid} doc, non-CRM '
+                      'route => ${staffResolution.finalRoute}',
+                  staffResolution: staffResolution,
+                );
+                decision.logDebug(source: 'AuthWrapper-nonCrmStaffFallback');
+                return PostLoginRouteResolver.buildHomeWidget(decision);
+              }
+              return _buildUserHome(
+                null,
+                customerResolution,
+                effectiveSelectedMode,
+                requestedRoute,
+              );
+            },
+            loading: () => const AuthLoadingScaffold(),
+            error: (_, __) => _buildUserHome(
+              null,
+              customerResolution,
+              effectiveSelectedMode,
+              requestedRoute,
+            ),
+          );
+        }
+        return _buildUserHome(
+          userModel,
+          customerResolution,
+          effectiveSelectedMode,
+          requestedRoute,
+        );
+      },
       loading: () => const AuthLoadingScaffold(),
       error: (error, _) => _ErrorScaffold(error: error),
     );

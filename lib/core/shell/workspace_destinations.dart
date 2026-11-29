@@ -292,6 +292,14 @@ class WorkspaceDestinationCatalog {
             icon: Icons.chat_bubble_outline,
             selectedIcon: Icons.chat_bubble,
           ),
+          // Searchable category catalog down to sub-titles; sits right before
+          // the account tab (account stays last).
+          WorkspaceDestination(
+            id: 'categories',
+            label: 'Kategoriler',
+            icon: Icons.grid_view_outlined,
+            selectedIcon: Icons.grid_view_rounded,
+          ),
           account,
         ];
       case WorkspaceKind.corporate:

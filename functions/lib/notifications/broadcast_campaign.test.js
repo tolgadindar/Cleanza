@@ -26,14 +26,24 @@ const rulesSrc = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, '..', '
         strict_1.default.match(broadcastSrc, /createBroadcastCampaignHandler[\s\S]{0,200}assertStaffPermission\(ctx, 'messaging\.manage'\)/);
         strict_1.default.match(broadcastSrc, /sendBroadcastCampaignHandler[\s\S]{0,200}assertStaffPermission\(ctx, 'messaging\.send'\)/);
     });
-    (0, node_test_1.it)('audience resolution uses the real user schema fields (accountStatus, userType) not the broken legacy `status` field', () => {
-        strict_1.default.match(broadcastSrc, /where\('accountStatus', '==', 'active'\)/);
-        strict_1.default.match(broadcastSrc, /where\('userType', '==', 'customer'\)/);
-        strict_1.default.match(broadcastSrc, /where\('userType', '==', 'provider'\)/);
+    (0, node_test_1.it)('audience resolution does not filter Firestore by the literal accountStatus/userType fields (most real user docs never set them) — it fetches and matches in memory, reusing the exact same customer/provider definition as the Müşteriler/Ustalar/Tüm Kullanıcılar admin lists instead of re-deriving its own', () => {
+        strict_1.default.doesNotMatch(broadcastSrc, /where\('accountStatus', '==', 'active'\)/);
+        strict_1.default.doesNotMatch(broadcastSrc, /where\('userType', '==', 'customer'\)/);
+        strict_1.default.doesNotMatch(broadcastSrc, /where\('userType', '==', 'provider'\)/);
         strict_1.default.doesNotMatch(broadcastSrc, /where\('status', '==', 'active'\)/);
+        strict_1.default.match(broadcastSrc, /function isActiveUser\(data: Json\)/);
+        strict_1.default.match(broadcastSrc, /data\.isActive !== false/);
+        strict_1.default.match(broadcastSrc, /import \{\s*matchesEnvironmentScope,\s*isCustomerUser,\s*isAnyProviderUser,\s*\} from '\.\.\/admin\/admin_operations'/);
+        strict_1.default.match(broadcastSrc, /isCustomerUser\(data\) && !isAnyProviderUser\(data\)/);
     });
-    (0, node_test_1.it)('sandbox/test campaigns are scoped to isTestData users only, never real ones', () => {
-        strict_1.default.match(broadcastSrc, /where\('isTestData', '==', true\)/);
+    (0, node_test_1.it)("audience query orders by createdAt, matching listAdminCustomersHandler/listAdminAllUsersHandler so a doc with no createdAt (invisible on every other admin list) can't receive a broadcast either", () => {
+        strict_1.default.match(broadcastSrc, /collection\('users'\)\s*\.orderBy\('createdAt', 'desc'\)/);
+    });
+    (0, node_test_1.it)('audience resolution requires a non-empty roles array, excluding ad hoc/manual test docs that carry only a bare userType string with no real signup fields', () => {
+        strict_1.default.match(broadcastSrc, /!Array\.isArray\(data\.roles\) \|\| data\.roles\.length === 0\) return false/);
+    });
+    (0, node_test_1.it)('sandbox/test campaigns are scoped to isTestData users only, and live campaigns exclude test/sandbox users, never the other way round', () => {
+        strict_1.default.match(broadcastSrc, /matchesEnvironmentScope\(data, isTestData\)/);
         strict_1.default.match(broadcastSrc, /isTestData = ctx\.environment === 'sandbox'/);
     });
     (0, node_test_1.it)('messaging.* scopes exist in the permission catalog', () => {
@@ -47,9 +57,35 @@ const rulesSrc = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, '..', '
         strict_1.default.match(engineSrc, /resolveChannelEnabled\(rawSettings, eventKey, 'email'\) && inAllowlist\('email'\)/);
         strict_1.default.match(engineSrc, /resolveChannelEnabled\(rawSettings, eventKey, 'sms'\) && inAllowlist\('sms'\)/);
     });
-    (0, node_test_1.it)('a campaign only sends push directly and reuses createNotificationForUser("marketing", ...) for the other channels — no parallel consent bypass', () => {
-        strict_1.default.match(broadcastSrc, /createNotificationForUser\(uid, 'marketing', \{ title, body \}, \{ channelAllowlist \}\)/);
+    (0, node_test_1.it)('a campaign only sends push directly and reuses createNotificationForUser(eventKey, ...) for the other channels — no parallel consent bypass', () => {
+        strict_1.default.match(broadcastSrc, /const notificationId = await createNotificationForUser\(uid, eventKey, \{ title, body \}, \{ channelAllowlist \}\)/);
         strict_1.default.match(broadcastSrc, /sendPushToUser\(uid, title, body/);
+    });
+    (0, node_test_1.it)("a recipient whose every requested channel is consent-gated off (createNotificationForUser returns null) counts as 'skipped', not 'sent' — the 2026-10-29 incident where a campaign reported sent === targeted and failed === 0 while nothing actually went out, because marketingSms/marketingEmail default to false and no recipient had opted in yet", () => {
+        strict_1.default.match(broadcastSrc, /type SendOutcome = 'sent' \| 'skipped' \| 'failed'/);
+        strict_1.default.match(broadcastSrc, /reachedViaEngine = notificationId !== null/);
+        strict_1.default.match(broadcastSrc, /if \(reachedViaEngine \|\| reachedViaPush\) return 'sent'/);
+        strict_1.default.match(broadcastSrc, /return 'skipped'/);
+    });
+    (0, node_test_1.it)('isCommercial defaults to true (safe/marketing-gated) on both create and send — a staff member must explicitly pass false per campaign to use the non-commercial (always-on transactional) path, so the default never silently bypasses marketing consent', () => {
+        strict_1.default.match(broadcastSrc, /const isCommercial = request\.data\?\.isCommercial !== false;/);
+        strict_1.default.match(broadcastSrc, /const isCommercial = campaign\.isCommercial !== false;/);
+        strict_1.default.match(broadcastSrc, /const eventKey = isCommercial \? 'marketing' : 'broadcastAnnouncement';/);
+        strict_1.default.match(broadcastSrc, /isCommercial,\n\s*status: 'draft'/);
+    });
+    (0, node_test_1.it)("broadcastAnnouncement is a real, registered non-marketing event key using the always-on transactional consent bucket, not a new parallel bypass mechanism", () => {
+        const typesSrc = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, 'src', 'notifications', 'notification_types.ts'), 'utf8');
+        const catalogSrc = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, 'src', 'notifications', 'event_catalog.ts'), 'utf8');
+        const defaultsSrc = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, 'src', 'notifications', 'notification_settings_defaults.ts'), 'utf8');
+        strict_1.default.match(typesSrc, /\| 'broadcastAnnouncement'/);
+        strict_1.default.match(catalogSrc, /broadcastAnnouncement: \{[\s\S]{0,80}\}/);
+        strict_1.default.doesNotMatch(catalogSrc, /broadcastAnnouncement: \{[\s\S]{0,120}isMarketing/);
+        strict_1.default.match(defaultsSrc, /broadcastAnnouncement: \{ email: true, sms: true, inApp: true \}/);
+    });
+    (0, node_test_1.it)('sendBroadcastCampaignHandler tallies sent/skipped/failed separately and persists + returns all three, instead of folding skipped into sent', () => {
+        strict_1.default.match(broadcastSrc, /let sent = 0;\s*let skipped = 0;\s*let failed = 0;/);
+        strict_1.default.match(broadcastSrc, /stats: \{ targeted: audience\.length, sent, skipped, failed \}/);
+        strict_1.default.match(broadcastSrc, /return \{ ok: true, targeted: audience\.length, sent, skipped, failed \};/);
     });
     (0, node_test_1.it)('broadcast_campaigns is locked to Admin-SDK-only writes in firestore.rules', () => {
         strict_1.default.match(rulesSrc, /match \/broadcast_campaigns\/\{campaignId\}\s*\{[\s\S]{0,200}allow create, update, delete: if false;/);

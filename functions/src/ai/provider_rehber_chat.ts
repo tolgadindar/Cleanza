@@ -132,6 +132,8 @@ export async function sendProviderRehberMessageHandler(request: CallableRequest)
       environment,
       testRunId: data.testRunId,
       correlation,
+      sourceType: 'provider_rehber_chat',
+      preview: moderation.redactedText.slice(0, 280),
     });
     throw new HttpsError(
       'invalid-argument',

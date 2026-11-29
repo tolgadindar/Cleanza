@@ -325,6 +325,8 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
     organizationId: organizationId || null,
     grossMinor,
     platformCommissionMinor: platformMinor,
+    platformFeeNetMinor: moneyToMinor(pricing.platformFeeNet),
+    platformFeeVatMinor: moneyToMinor(pricing.platformFeeVat),
     providerAmountMinor: providerMinor,
     currency: 'TRY',
     provider: 'iyzico',

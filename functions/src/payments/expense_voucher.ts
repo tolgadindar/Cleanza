@@ -2,6 +2,8 @@ import * as admin from 'firebase-admin';
 import {CallableRequest, HttpsError, onCall} from 'firebase-functions/v2/https';
 import {isApprovedFinanceProfile} from './provider_finance_private';
 import {notifyProviderCompanyNudge} from '../notifications/notification_triggers_helpers';
+import {assertStaffPermission, loadStaffContext} from '../admin/staff_permissions';
+import {LegalCompanyConfig} from '../config/legal_company_config';
 
 export const VOUCHER_STATES = ['draft', 'accounting_review', 'approved', 'issued', 'delivered_for_signature', 'signed', 'payment_authorized', 'cancelled'] as const;
 const NEXT: Record<string, string[]> = {draft: ['accounting_review', 'cancelled'], accounting_review: ['approved', 'cancelled'], approved: ['issued', 'cancelled'], issued: ['delivered_for_signature', 'cancelled'], delivered_for_signature: ['signed', 'cancelled'], signed: ['payment_authorized', 'cancelled'], payment_authorized: [], cancelled: []};
@@ -34,6 +36,12 @@ async function accountingActor(uid: string) {
   if (user.isAdmin !== true && !['admin', 'staff', 'super_admin', 'accounting'].includes(String(user.role ?? ''))) throw new HttpsError('permission-denied', 'Muhasebe yetkisi gerekli.');
 }
 
+// VUK md. 234: gider pusulası, hizmetin/malın teslim tarihinden itibaren en
+// geç 7 gün içinde düzenlenmek zorunda, aksi halde hiç düzenlenmemiş sayılır.
+// Tek kaynak burada — ne istemci ne de başka bir handler bu süreyi ayrıca
+// hesaplamaz.
+const ISSUE_DEADLINE_DAYS = 7;
+
 export async function createExpenseVoucherHandler(request: CallableRequest<Record<string, unknown>>) {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
   await accountingActor(request.auth.uid);
@@ -41,6 +49,19 @@ export async function createExpenseVoucherHandler(request: CallableRequest<Recor
   const description = String(request.data?.description ?? '').trim();
   const testRunId = String(request.data?.testRunId ?? '').trim();
   if (!providerId || !jobId || !paymentId || !description) throw new HttpsError('invalid-argument', 'Gider pusulası bağlamı eksik.');
+  // Callable RPC sadece JSON taşır — istemci bir Firestore Timestamp
+  // gönderemez. Bu yüzden istemciden düz milisaniye sayısı alınır; Timestamp
+  // dönüşümü ve 7 günlük yasal son tarih hesabı burada, sunucuda yapılır
+  // (önceki haliyle bu alan istemciden ne gelirse direkt yazılıyordu —
+  // sayı/ISO string gelince Firestore'da Timestamp OLMUYOR ve
+  // assertIssueDeadline'daki `.toMillis?.()` her zaman undefined dönüp
+  // "issued" geçişini sonsuza dek engelliyordu; hiç uçtan uca denenmemiş).
+  const serviceCompletionAtMs = Number(request.data?.serviceCompletionAtMs);
+  if (!Number.isFinite(serviceCompletionAtMs) || serviceCompletionAtMs <= 0) {
+    throw new HttpsError('invalid-argument', 'Hizmet tamamlanma tarihi geçersiz.');
+  }
+  const serviceCompletionAt = admin.firestore.Timestamp.fromMillis(serviceCompletionAtMs);
+  const issueDeadline = admin.firestore.Timestamp.fromMillis(serviceCompletionAtMs + ISSUE_DEADLINE_DAYS * 24 * 60 * 60 * 1000);
   const financeRef = admin.firestore().collection('providerFinancePrivate').doc(providerId);
   const finance = (await financeRef.get()).data() ?? {};
   if (!isApprovedFinanceProfile(finance) || finance.legalStatus !== 'PERSONAL_NON_TAXPAYER') throw new HttpsError('failed-precondition', 'Muhasebe onaylı bireysel profil gerekli.');
@@ -52,9 +73,9 @@ export async function createExpenseVoucherHandler(request: CallableRequest<Recor
     const sequenceRef = admin.firestore().collection('privateCounters').doc('expenseVoucher');
     const sequenceSnap = await tx.get(sequenceRef); const sequence = Number(sequenceSnap.data()?.value ?? 0) + 1;
     tx.set(sequenceRef, {value: sequence}, {merge: true});
-    tx.create(ref, {voucherId: id, serial: `GP-${new Date().getUTCFullYear()}-${String(sequence).padStart(8, '0')}`, sequence, providerId, providerIdentityRef: financeRef.path, jobId, paymentId, serviceDescription: description, serviceCompletionAt: request.data?.serviceCompletionAt, issueDeadline: request.data?.issueDeadline, ...totals, state: 'draft', isTestData: finance.isTestData === true, testRunId: finance.testRunId ?? null, createdAt: admin.firestore.FieldValue.serverTimestamp(), createdBy: request.auth!.uid, auditHistory: [{from: null, to: 'draft', actorId: request.auth!.uid, at: admin.firestore.Timestamp.now()}]});
+    tx.create(ref, {voucherId: id, serial: `GP-${new Date().getUTCFullYear()}-${String(sequence).padStart(8, '0')}`, sequence, providerId, providerIdentityRef: financeRef.path, jobId, paymentId, serviceDescription: description, serviceCompletionAt, issueDeadline, ...totals, state: 'draft', isTestData: finance.isTestData === true, testRunId: finance.testRunId ?? null, createdAt: admin.firestore.FieldValue.serverTimestamp(), createdBy: request.auth!.uid, auditHistory: [{from: null, to: 'draft', actorId: request.auth!.uid, at: admin.firestore.Timestamp.now()}]});
   });
-  return {ok: true, voucherId: id, state: 'draft'};
+  return {ok: true, voucherId: id, state: 'draft', issueDeadlineMs: issueDeadline.toMillis()};
 }
 
 export async function advanceExpenseVoucherHandler(request: CallableRequest<Record<string, unknown>>) {
@@ -136,10 +157,134 @@ export async function getExpenseVoucherPrintDocumentHandler(request: CallableReq
   const privileged = user.isAdmin === true || ['admin', 'staff', 'super_admin', 'accounting'].includes(String(user.role ?? ''));
   if (!privileged && data.providerId !== request.auth.uid) throw new HttpsError('permission-denied', 'Bu belge için yetkiniz yok.');
   if (!['issued', 'delivered_for_signature', 'signed', 'payment_authorized'].includes(String(data.state ?? ''))) throw new HttpsError('failed-precondition', 'Belge henüz yazdırılamaz.');
-  return {ok: true, document: {serial: data.serial, jobId: data.jobId, serviceDescription: data.serviceDescription, serviceCompletionAt: data.serviceCompletionAt, issuedAt: data.issuedAt, grossMinor: data.grossMinor, taxComponents: data.taxComponents, withheldMinor: data.withheldMinor, netPayableMinor: data.netPayableMinor, state: data.state}};
+
+  // Basılı gider pusulası VUK 234 gereği satıcının (ustanın) adı, TC kimlik
+  // no ve adresini taşımak zorunda — bu alanlar providerFinancePrivate'ta,
+  // önceki sürümde hiç dahil edilmemişti (belge özet verisi dönüyordu, ama
+  // kimlik alanları yoktu, yazdırılabilir hale hiç gelmemişti).
+  const financeSnap = data.providerId
+    ? await admin.firestore().collection('providerFinancePrivate').doc(String(data.providerId)).get()
+    : null;
+  const finance = financeSnap?.exists ? financeSnap.data() ?? {} : {};
+
+  const toMs = (v: unknown) => (v as FirebaseFirestore.Timestamp | undefined)?.toMillis?.() ?? null;
+
+  return {
+    ok: true,
+    document: {
+      serial: data.serial,
+      jobId: data.jobId,
+      serviceDescription: data.serviceDescription,
+      serviceCompletionAtMs: toMs(data.serviceCompletionAt),
+      issuedAtMs: toMs(data.issuedAt),
+      grossMinor: data.grossMinor,
+      taxComponents: data.taxComponents,
+      withheldMinor: data.withheldMinor,
+      netPayableMinor: data.netPayableMinor,
+      state: data.state,
+      provider: {
+        name: `${finance.contactName ?? ''} ${finance.contactSurname ?? ''}`.trim() || null,
+        identityNumber: finance.identityNumber ?? null,
+        address: finance.verifiedAddress ?? null,
+      },
+      payer: {
+        title: LegalCompanyConfig.legalEntityTitle,
+        taxOffice: LegalCompanyConfig.taxOffice,
+        taxNumber: LegalCompanyConfig.taxNumber,
+        address: LegalCompanyConfig.registeredAddress,
+      },
+    },
+  };
+}
+
+const ISSUED_VOUCHER_STATES = ['issued', 'delivered_for_signature', 'signed', 'payment_authorized'];
+
+/**
+ * Staff "Faturalar" view (2026-10-07): for every REAL job whose payout has
+ * actually left the platform (`payments.state == 'provider_release_approved'`
+ * — the real trigger for owing paperwork, now decoupled from the release
+ * itself, see iyzico_release.ts), show whether the required document is
+ * still outstanding. PERSONAL_NON_TAXPAYER providers need a gider pusulası
+ * (tracked in expenseVouchersPrivate); company/taxpayer providers issue
+ * their own fatura, which this app has no data model for, so those rows are
+ * informational only (tracked:false) — accounting reconciles them outside
+ * the app for now.
+ */
+export async function listPayoutDocumentsHandler(request: CallableRequest<Record<string, unknown>>) {
+  const ctx = await loadStaffContext(request);
+  assertStaffPermission(ctx, 'payments.read_masked');
+
+  const db = admin.firestore();
+  // Sıralama Firestore'da değil JS'de yapılıyor — where+orderBy farklı
+  // alanlarda composite index ister (yoktu, her çağrıda INTERNAL hatasıyla
+  // çöküyordu, 2026-10-07 canlıda tespit edildi); limit küçük olduğu için
+  // in-memory sıralamanın maliyeti önemsiz.
+  const snap = await db.collection('payments')
+    .where('state', '==', 'provider_release_approved')
+    .limit(150)
+    .get();
+  const paymentDocs = snap.docs
+    .filter((d) => d.data().isTestData !== true)
+    .sort((a, b) => {
+      const am = (a.data().releasedAt as FirebaseFirestore.Timestamp | undefined)?.toMillis?.() ?? 0;
+      const bm = (b.data().releasedAt as FirebaseFirestore.Timestamp | undefined)?.toMillis?.() ?? 0;
+      return bm - am;
+    });
+
+  const jobIds = [...new Set(paymentDocs.map((d) => String(d.data().jobId ?? '')).filter(Boolean))];
+  const providerIds = [...new Set(paymentDocs.map((d) => String(d.data().providerId ?? '')).filter(Boolean))];
+
+  const [jobSnaps, financeSnaps, voucherSnaps] = await Promise.all([
+    jobIds.length ? db.getAll(...jobIds.map((id) => db.collection('jobs').doc(id))) : Promise.resolve([]),
+    providerIds.length ? db.getAll(...providerIds.map((id) => db.collection('providerFinancePrivate').doc(id))) : Promise.resolve([]),
+    paymentDocs.length
+      ? db.getAll(...paymentDocs.map((d) => db.collection('expenseVouchersPrivate').doc(
+          voucherId(String(d.data().providerId ?? ''), String(d.data().jobId ?? ''), d.id),
+        )))
+      : Promise.resolve([]),
+  ]);
+  const jobsById = new Map(jobSnaps.map((s) => [s.id, s.data() ?? {}]));
+  const financeById = new Map(financeSnaps.map((s) => [s.id, s.data() ?? {}]));
+
+  const items = paymentDocs.map((d, i) => {
+    const payment = d.data();
+    const jobId = String(payment.jobId ?? '');
+    const providerId = String(payment.providerId ?? '');
+    const job = jobsById.get(jobId) ?? {};
+    const finance = financeById.get(providerId) ?? {};
+    const isPersonal = String(finance.legalStatus ?? '') === 'PERSONAL_NON_TAXPAYER';
+    const voucherSnap = voucherSnaps[i];
+    const voucherData = voucherSnap && voucherSnap.exists ? voucherSnap.data() ?? {} : null;
+    const voucherState = voucherData ? String(voucherData.state ?? 'draft') : null;
+    const workflow = (job.workflow ?? {}) as Record<string, unknown>;
+    const serviceCompletedAtMs =
+      (workflow.workCompletedAt as FirebaseFirestore.Timestamp | undefined)?.toMillis?.() ??
+      (job.completedAt as FirebaseFirestore.Timestamp | undefined)?.toMillis?.() ??
+      (payment.releasedAt as FirebaseFirestore.Timestamp | undefined)?.toMillis?.() ??
+      null;
+    return {
+      paymentId: d.id,
+      jobId,
+      jobTitle: String(job.title ?? job.serviceName ?? job.categoryLabel ?? ''),
+      providerId,
+      providerName: `${finance.contactName ?? ''} ${finance.contactSurname ?? ''}`.trim() || null,
+      docType: isPersonal ? 'gider_pusulasi' : 'fatura',
+      tracked: isPersonal,
+      voucherId: isPersonal ? voucherId(providerId, jobId, d.id) : null,
+      voucherState: isPersonal ? (voucherState ?? 'eksik') : null,
+      issued: isPersonal && voucherState != null && ISSUED_VOUCHER_STATES.includes(voucherState),
+      netPayableMinor: Number(payment.providerAmountMinor ?? 0),
+      grossMinor: Number(payment.grossMinor ?? 0),
+      releasedAtMs: (payment.releasedAt as FirebaseFirestore.Timestamp | undefined)?.toMillis?.() ?? null,
+      serviceCompletedAtMs,
+    };
+  });
+
+  return { ok: true, items };
 }
 
 export const createExpenseVoucher = onCall({enforceAppCheck: true}, createExpenseVoucherHandler);
 export const advanceExpenseVoucher = onCall({enforceAppCheck: true}, advanceExpenseVoucherHandler);
 export const getExpenseVoucherPrintDocument = onCall({enforceAppCheck: true}, getExpenseVoucherPrintDocumentHandler);
 export const listMyExpenseVouchers = onCall({enforceAppCheck: true}, listMyExpenseVouchersHandler);
+export const listPayoutDocuments = onCall({enforceAppCheck: true}, listPayoutDocumentsHandler);

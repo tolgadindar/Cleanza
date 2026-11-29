@@ -22,6 +22,8 @@ import '../core/marketplace/provider_home_routing.dart';
 import '../core/services/provider_document_status.dart';
 import 'provider_documents_screen.dart';
 import 'provider_portfolio_screen.dart';
+import 'tax_settings_screen.dart';
+import '../services/provider_finance_service.dart';
 import '../core/shell/android_app_promo_banner.dart';
 import '../core/marketplace/provider_job_match_helpers.dart';
 import 'provider_service_areas_screen.dart';
@@ -79,6 +81,15 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
   // null = henüz bilinmiyor (rozet gösterme); true = zorunlu eğitim eksik.
   bool? _academyMandatoryMissing;
 
+  final _financeService = ProviderFinanceService();
+  // null = henüz yüklenmedi (checklist maddesi "eksik" gösterilir, veri
+  // gelince günceller) — vergi/IBAN bilgisi providerFinancePrivate'ta,
+  // UserModel'da değil, bu yüzden diğer checklist maddeleri gibi senkron
+  // hesaplanamıyor (2026-10-12: bu madde "Profilini tamamla" listesinde hiç
+  // yoktu — ustalar vergi/IBAN'ı tamamlamadan ödeme alamıyor ama bunu
+  // görmüyorlardı).
+  ProviderFinanceProfile? _financeProfile;
+
   @override
   void initState() {
     super.initState();
@@ -97,7 +108,20 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
         ),
       );
       unawaited(_loadAcademyBadgeState());
+      unawaited(_loadFinanceProfileState());
     });
+  }
+
+  /// Checklist maddesi için: profil kaydedilmiş VE ödeme alabilir durumda mı.
+  /// Sessizce yok sayar — madde "eksik" görünür kalır, akışı engellemez.
+  Future<void> _loadFinanceProfileState() async {
+    try {
+      final profile = await _financeService.loadMaskedProfile();
+      if (!mounted) return;
+      setState(() => _financeProfile = profile);
+    } catch (_) {
+      // Checklist ipucu — sessizce yok say.
+    }
   }
 
   /// Teklif vermeden önce ustanın zorunlu Akademi eğitimini bitirip
@@ -1505,6 +1529,13 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
             hint: 'Kendini tanıt: tecrübe, uzmanlık, çalışma şeklin.',
             done: profileDone,
             onTap: () => open(const ProviderProfileScreen()),
+          ),
+          (
+            icon: Icons.account_balance_outlined,
+            title: 'Vergi ve IBAN bilgilerin',
+            hint: 'Bunlar olmadan kazancını hesabına aktaramayız.',
+            done: _financeProfile?.paymentEligible == true,
+            onTap: () => open(const TaxSettingsScreen()),
           ),
         ];
     final doneCount = items.where((i) => i.done).length;

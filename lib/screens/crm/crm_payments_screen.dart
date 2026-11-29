@@ -72,6 +72,44 @@ class _CrmPaymentsScreenState extends State<CrmPaymentsScreen> {
     return '${two(d.day)}.${two(d.month)}.${d.year} ${two(d.hour)}:${two(d.minute)}';
   }
 
+  /// Manual payout release for a job stuck at `paid_held` — normally
+  /// automatic right after job completion (2026-10-07 owner decision), but a
+  /// job that completed BEFORE that wiring went live has nothing to retrigger
+  /// it. Same gates as the automatic path (finance profile approval, no open
+  /// correction/dispute) — never a shortcut.
+  Future<void> _release(String jobId) async {
+    setState(() => _busyPayment = jobId);
+    try {
+      final result = await _functions
+          .httpsCallable('adminReleaseJobPayout')
+          .call({'jobId': jobId});
+      final data = Map<String, dynamic>.from(result.data as Map);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            data['ok'] == true
+                ? 'Para ustaya gönderildi.'
+                : 'Serbest bırakma tamamlanamadı.',
+          ),
+        ),
+      );
+      _reload();
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Serbest bırakma yapılamadı.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Serbest bırakma yapılamadı: $e')));
+    } finally {
+      if (mounted) setState(() => _busyPayment = null);
+    }
+  }
+
   Future<void> _reconcile(String paymentId) async {
     setState(() => _busyPayment = paymentId);
     try {
@@ -183,11 +221,12 @@ class _CrmPaymentsScreenState extends State<CrmPaymentsScreen> {
 
   Widget _paymentCard(Map<String, dynamic> p) {
     final paymentId = p['paymentId']?.toString() ?? '';
+    final jobId = p['jobId']?.toString() ?? '';
     final state = p['state']?.toString() ?? '';
     final (label, color) = _stateLabel(state);
     final title = p['jobTitle']?.toString() ?? '';
     final jobStatus = p['jobStatus']?.toString() ?? '';
-    final busy = _busyPayment == paymentId;
+    final busy = _busyPayment == paymentId || _busyPayment == jobId;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -264,6 +303,23 @@ class _CrmPaymentsScreenState extends State<CrmPaymentsScreen> {
                       )
                     : const Icon(Icons.sync, size: 16),
                 label: const Text("iyzico'dan yeniden doğrula"),
+              ),
+            ),
+          ],
+          if (state == 'paid_held' && jobId.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: busy ? null : () => _release(jobId),
+                icon: busy
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.send, size: 16),
+                label: const Text('Ustaya parayı gönder'),
               ),
             ),
           ],

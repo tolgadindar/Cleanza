@@ -222,7 +222,11 @@ class CanonicalPostAuthResolver {
     }
   }
 
-  static bool canAccessRoute(UserModel user, String route) {
+  static bool canAccessRoute(
+    UserModel user,
+    String route, {
+    AppUserMode? selectedMode,
+  }) {
     final path = AppRoutes.normalizePath(route);
     final actor = resolveActorRole(user);
     if (actor == null) return false;
@@ -241,7 +245,8 @@ class CanonicalPostAuthResolver {
       case AppRoutes.profileRoute:
       case AppRoutes.settingsRoute:
       case AppRoutes.accountSettingsRoute:
-        return actor == CanonicalActorRole.customer ||
+        return selectedMode == AppUserMode.customer ||
+            actor == CanonicalActorRole.customer ||
             actor == CanonicalActorRole.corporateCustomer;
       case AppRoutes.providerHomeRoute:
       case AppRoutes.providerEntryRoute:
@@ -401,7 +406,7 @@ class CanonicalPostAuthResolver {
       }
     }
 
-    if (!canAccessRoute(user, path)) {
+    if (!canAccessRoute(user, path, selectedMode: fallback.selectedMode)) {
       return PostLoginRouteDecision(
         route: AppRoutes.accessDeniedRoute,
         reason: 'unauthorized deep link $path',
@@ -447,8 +452,11 @@ class CanonicalPostAuthResolver {
 
     final shellHint = shellHintForRoute(path);
     if (shellHint != null) {
+      final shellHome = _isPrimaryHomeRoute(fallback.route)
+          ? fallback.route
+          : homeRouteFor(user);
       return PostLoginRouteDecision(
-        route: homeRouteFor(user),
+        route: shellHome,
         reason: 'deep-link shell $path',
         staffResolution: fallback.staffResolution,
         userModel: user,

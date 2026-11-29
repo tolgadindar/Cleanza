@@ -209,6 +209,8 @@ export async function createChangeOrderCheckoutSessionHandler(
     {
       grossMinor,
       platformCommissionMinor: platformMinor,
+      platformFeeNetMinor: moneyToMinor(pricing.platformFeeNet),
+      platformFeeVatMinor: moneyToMinor(pricing.platformFeeVat),
       providerAmountMinor: providerMinor,
       currency: 'TRY',
       provider: 'iyzico',

@@ -68,12 +68,12 @@ class PostLoginRouteDecision {
       return;
     }
     staffResolution?.logDebug(source: source);
-    print(
+    debugPrint(
       '[PostLoginRoute][$source] actor=${actorRole?.storageKey ?? 'null'} '
       'selectedMode=${selectedMode?.name ?? 'null'} route=$route '
       'deepLink=${requestedDeepLink ?? 'null'}',
     );
-    print('[PostLoginRoute][$source] reason: $reason');
+    debugPrint('[PostLoginRoute][$source] reason: $reason');
   }
 }
 
@@ -294,6 +294,32 @@ class PostLoginRouteResolver {
     required String requestedRoute,
   }) {
     final path = AppRoutes.normalizePath(requestedRoute);
+    // A signed-in customer may arrive from the public corporate landing.
+    // Corporate workspace access is intentionally available to every
+    // authenticated identity; membership inside the corporate shell decides
+    // onboarding versus organization selection. Do not bounce this intent
+    // back to the customer/provider mode picker.
+    if (path == AppRoutes.corporateEntryRoute && fallback.userModel != null) {
+      return resolveForMode(
+        fallback.userModel!,
+        mode: AppUserMode.corporate,
+        staffResolution: fallback.staffResolution,
+      );
+    }
+    // The public customer CTA is also valid for an already-authenticated
+    // dual-role user. Preserve the customer's intent and open the canonical
+    // nested job-create flow instead of returning to mode selection.
+    if (path == AppRoutes.guestJobStartRoute && fallback.userModel != null) {
+      final customerDecision = resolveForMode(
+        fallback.userModel!,
+        mode: AppUserMode.customer,
+        staffResolution: fallback.staffResolution,
+      );
+      return CanonicalPostAuthResolver.applyRequestedRoute(
+        customerDecision,
+        requestedRoute: AppRoutes.jobCreateRoute,
+      );
+    }
     if (!AppRoutes.isProtectedRoute(path)) return fallback;
 
     if (path == AppRoutes.crmRootRoute || path == AppRoutes.crmDashboardRoute) {

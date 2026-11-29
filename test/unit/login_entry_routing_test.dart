@@ -106,6 +106,23 @@ void main() {
       expect(find.byType(RoleSelectionScreen), findsNothing);
     });
 
+    testWidgets('/corporate-entry opens canonical corporate login', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _app(
+          const AuthGateScreen(
+            requestedRoute: AppRoutes.corporateEntryRoute,
+          ),
+          overrides: _loggedOutOverrides(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.text('KURUMSAL MÜŞTERİ GİRİŞİ'), findsOneWidget);
+    });
+
     testWidgets('public auth fallback renders LoginEntryScreen', (
       tester,
     ) async {

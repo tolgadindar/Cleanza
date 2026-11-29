@@ -124,6 +124,22 @@ function pickIntakeFields(input: Record<string, unknown>): Record<string, unknow
   return picked;
 }
 
+/**
+ * "Cleanza Halletsin": the customer asks Cleanza to collect prices itself.
+ * The job is hidden from every provider/operator feed (bids are refused via
+ * visibleToNormalProviders=false); staff quote it through
+ * dispatchJobToInternalTeam.
+ */
+export function cleanzaManagedJobPatch(requested: unknown): Record<string, unknown> {
+  if (requested !== true) return {};
+  return {
+    cleanzaManaged: true,
+    visibleToNormalProviders: false,
+    visibleToDiscoveryProviders: false,
+    visibleToDiscoveryOperators: false,
+  };
+}
+
 function removeUndefinedDeep(value: unknown): unknown {
   if (value === undefined || value === null) return undefined;
   if (Array.isArray(value)) {
@@ -519,7 +535,16 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
   const requiresDiscovery =
     clientRequiresDiscovery || availability.requiresDiscovery;
   const publicLocation = buildPublicLocationText({ city, district, neighborhood });
-  const publicName = resolvePublicName(user);
+  // Assisted-booking override (18 Kasım 2026, Tolga'nın talimatı): server-verified
+  // per-account flag, never a client-supplied one — only the one account this was
+  // enabled for (via a direct Firestore write, not reachable by any client path) can
+  // submit a job under a different customer-facing name. Every other account keeps
+  // getting its own live profile name exactly as before.
+  const assistedCustomerName =
+    user.assistedBookingEnabled === true
+      ? String(input.customerName ?? '').trim()
+      : '';
+  const publicName = assistedCustomerName || resolvePublicName(user);
   const customerEmail = String(user.email ?? request.auth.token.email ?? '').trim();
   const customerPhone = phoneVerified
     ? String(input.customerPhone ?? user.phoneNumber ?? user.phoneNumberE164 ?? '').trim()
@@ -640,6 +665,8 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
     commercialProperty: input.commercialProperty === true,
   });
   Object.assign(publicPayload, buildProjectDeskJobPatch(projectRisk));
+  // Applied last so no earlier patch can re-open a managed job to providers.
+  Object.assign(publicPayload, cleanzaManagedJobPatch(input.cleanzaManaged));
   const effectiveStatus = String(publicPayload.status ?? initialStatus);
   const effectiveOfferStatus = String(publicPayload.offerStatus ?? offerStatus);
   const privatePayload = extractPrivateCustomerData(publicPayload, uid);

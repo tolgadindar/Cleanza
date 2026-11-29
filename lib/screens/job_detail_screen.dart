@@ -51,7 +51,10 @@ import '../core/marketplace/discovery_flow_constants.dart';
 import '../core/pricing/discovery_pricing.dart';
 import '../core/errors/safe_user_error.dart';
 import '../core/orchestration/current_action_facade.dart';
+import '../core/orchestration/current_action_resolver.dart';
+import '../core/orchestration/current_action_result.dart';
 import 'contract_screen.dart';
+import 'customer_quality_review_screen.dart';
 import 'payment_pending_screen.dart';
 
 /// Müşteri / admin iş detayı — teklifler ve iş akışı.
@@ -283,6 +286,7 @@ class JobDetailScreen extends ConsumerWidget {
             CustomerJobTimeline(job: job),
             SizedBox(height: 12.h),
             CustomerJobStatusPanel(job: job),
+            _buildQualityOtpAction(context, ref, job),
             SizedBox(height: 12.h),
             _DiscoveryOperatorRequestsSection(job: job),
             _DiscoveryFixedPaymentSection(job: job),
@@ -363,6 +367,103 @@ class JobDetailScreen extends ConsumerWidget {
 
             SizedBox(height: 28.h),
             _buildOffersSection(context, ref, job),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// İş sahada bittiğinde (work_completed) müşterinin kaliteyi onaylaması,
+  /// sonra (otp_pending) ustaya söyleyeceği kodu beklemesi için tek giriş
+  /// noktası — bu ekranda hiç yoktu (2026-10-07, canlı iş ile
+  /// doğrulandı): CustomerJobStatusPanel/CustomerUniversalCancelSection
+  /// hiçbiri bu adımı göstermiyor, sadece pasif "Onay kodu bekleniyor"
+  /// banner'ı var. CurrentActionResolver.fromJob aynı kanonik kaynak —
+  /// provider ve customer_active_flow_screen.dart ile aynı karar.
+  Widget _buildQualityOtpAction(BuildContext context, WidgetRef ref, JobCard job) {
+    final st = JobStatusMapper.normalize(job.firestoreStatus);
+    if (st != JobStatusValue.workCompleted &&
+        st != JobStatusValue.otpPending &&
+        st != JobStatusValue.correctionResubmitted) {
+      return const SizedBox.shrink();
+    }
+    final directive = CurrentActionResolver.fromJob(
+      job,
+      base: CurrentActionResolveContext(
+        actorKey: 'supertest:customer',
+        workspace: 'customer',
+        authenticatedUid: job.customerId,
+        subjectType: 'job',
+        subjectId: job.id,
+        isTestData: job.isTestData == true,
+        testRunId: job.testRunId,
+      ),
+    );
+    final isApprove =
+        directive.currentPrimaryActionKey == CurrentActionKeys.approveQuality;
+    return Padding(
+      padding: EdgeInsets.only(top: 12.h),
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.all(14.w),
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceOlive,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: AppTheme.accentMustard.withValues(alpha: isApprove ? 0.7 : 0.35),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              directive.labelTr,
+              style: TextStyle(
+                color: AppTheme.textCream,
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+              ),
+            ),
+            SizedBox(height: 4.h),
+            Text(
+              directive.descriptionTr,
+              style: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.8),
+                fontSize: 13,
+                height: 1.35,
+              ),
+            ),
+            if (isApprove) ...[
+              SizedBox(height: 10.h),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () async {
+                    final changed = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => CustomerQualityReviewScreen(jobId: job.id),
+                      ),
+                    );
+                    if (changed == true) {
+                      ref.invalidate(jobByIdProvider(job.id));
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.accentMustard,
+                    foregroundColor: AppTheme.backgroundOlive,
+                    padding: EdgeInsets.symmetric(vertical: 13.h),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: const Text(
+                    'Kaliteyi onayla',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

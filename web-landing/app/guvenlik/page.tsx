@@ -30,10 +30,21 @@ export default function GuvenlikPage() {
             iletişim bilgilerinin kötüye kullanımı moderasyon kapsamındadır.
           </p>
         </Section>
-        <Section title="Ödeme koruması" id="payment">
+        <Section title="Ödeme koruması — iyzico güvencesiyle" id="payment">
           <p>
-            Onaylanan işlemlerde ödeme güvenli ödeme altyapısı üzerinden işlenir. Kart bilgileri
-            Cleanza tarafından saklanmaz. Ödeme akışı işin durumuna göre uygulama içinde gösterilir.
+            Ödemeler Cleanza&apos;nın kendi altyapısında değil, BDDK tarafından lisanslı bir ödeme
+            kuruluşu olan <strong>iyzico</strong> üzerinden işlenir. Kart bilgileriniz Cleanza&apos;ya
+            hiç ulaşmaz; doğrudan iyzico&apos;nun PCI-DSS sertifikalı güvenli altyapısında saklanır.
+          </p>
+          <ul className="list-disc space-y-2 pl-5">
+            <li>Kart numaranız ve CVV bilginiz Cleanza sunucularında tutulmaz.</li>
+            <li>Uygun işlerde ödeme, iş tamamlanıp onaylanana kadar güvence altında tutulur.</li>
+            <li>iyzico, Türkiye&apos;nin en yaygın kullanılan ödeme altyapılarından biridir ve
+              uluslararası kart şebekeleriyle (Visa, Mastercard vb.) doğrudan entegredir.</li>
+          </ul>
+          <p className="text-sm text-white/70">
+            Ödeme akışı işin durumuna göre uygulama içinde gösterilir; platform dışında ödeme
+            önerilmez veya kabul edilmez.
           </p>
         </Section>
         <Section title="İş kanıtları ve tamamlama" id="evidence">

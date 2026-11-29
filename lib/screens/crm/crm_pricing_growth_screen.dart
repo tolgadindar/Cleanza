@@ -36,8 +36,18 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
     'packages': 'Aktif Paketler',
     'campaigns': 'Kampanyalar',
     'referrals': 'Referanslar',
-    'conversion': 'Dönüşüm Analizi',
     'profitability': 'Kârlılık Riskleri',
+  };
+
+  static const _viewIcons = <String, IconData>{
+    'estimates': Icons.price_change_outlined,
+    'insufficient': Icons.data_usage_outlined,
+    'outliers': Icons.warning_amber_outlined,
+    'candidates': Icons.price_check_outlined,
+    'packages': Icons.inventory_2_outlined,
+    'campaigns': Icons.campaign_outlined,
+    'referrals': Icons.share_outlined,
+    'profitability': Icons.trending_down_outlined,
   };
 
   @override
@@ -174,9 +184,9 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
       await _load();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Kampanya oluşturulamadı: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Kampanya oluşturulamadı: $e')));
       }
     }
   }
@@ -408,9 +418,9 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
       await _load();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Kampanya güncellenemedi: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Kampanya güncellenemedi: $e')));
       }
     }
   }
@@ -443,6 +453,7 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
                     (e) => Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
+                        avatar: Icon(_viewIcons[e.key], size: 18),
                         label: Text(e.value),
                         selected: _view == e.key,
                         onSelected: (_) => setState(() => _view = e.key),
@@ -643,4 +654,5 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
       ],
     );
   }
+
 }

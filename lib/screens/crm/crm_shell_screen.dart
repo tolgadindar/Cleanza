@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/routing/app_routes_browser.dart' as browser;
+import '../../config/build_info.dart';
 import '../../services/crm_workspace_service.dart';
 import '../../services/staff_management_service.dart';
 import '../../core/crm/crm_permission_guard.dart';
@@ -17,6 +18,8 @@ import 'crm_accounting_screen.dart';
 import 'crm_agent_dashboard_screen.dart';
 import 'crm_agent_tasks_screen.dart';
 import 'crm_cases_screen.dart';
+import 'crm_custom_ai_call_screen.dart';
+import 'crm_all_users_screen.dart';
 import 'crm_customers_screen.dart';
 import 'crm_jobs_screen.dart';
 import 'crm_my_queue_screen.dart';
@@ -41,7 +44,10 @@ import 'crm_legal_management_screen.dart';
 import 'crm_market_locations_screen.dart';
 import 'crm_disputes_workspace_screen.dart';
 import 'crm_expense_voucher_reviews_screen.dart';
+import 'crm_invoices_screen.dart';
+import 'crm_customer_invoice_helper_screen.dart';
 import 'crm_pricing_growth_screen.dart';
+import 'crm_conversion_analysis_screen.dart';
 import 'crm_broadcast_messaging_screen.dart';
 import 'crm_rehber_chat_screen.dart';
 import 'crm_pilot_readiness_screen.dart';
@@ -170,6 +176,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     final mapped = switch (section.trim().toLowerCase()) {
       'customers' || 'musteriler' => CrmSection.customers,
       'providers' || 'ustalar' => CrmSection.providers,
+      'allusers' || 'all-users' || 'tumkullanicilar' => CrmSection.allUsers,
       'provider-map' ||
       'provider_map' ||
       'providermap' => CrmSection.providerMap,
@@ -197,6 +204,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     return switch (value) {
       'customers' || 'musteriler' => CrmSection.customers,
       'providers' || 'ustalar' => CrmSection.providers,
+      'allusers' || 'all-users' || 'tumkullanicilar' => CrmSection.allUsers,
       'provider-map' ||
       'provider_map' ||
       'providermap' => CrmSection.providerMap,
@@ -225,6 +233,8 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
   List<CrmSection> get _visibleSections =>
       [
             ...CrmSectionX.primaryNav,
+            if (CrmPermissionGuard.canGrowthAnalytics(widget.staff))
+              CrmSection.conversionAnalysis,
             if (CrmPermissionGuard.canSupervise(widget.staff))
               CrmSection.supervisor,
             if (CrmPermissionGuard.canViewProviderMap(widget.staff))
@@ -237,6 +247,10 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
               CrmSection.accounting,
             if (CrmPermissionGuard.canManagePayouts(widget.staff))
               CrmSection.expenseVouchers,
+            if (CrmPermissionGuard.canViewPayments(widget.staff))
+              CrmSection.invoices,
+            if (CrmPermissionGuard.canViewAccounting(widget.staff))
+              CrmSection.customerInvoiceHelper,
             if (CrmPermissionGuard.canViewAuditLogs(widget.staff))
               CrmSection.securityAudit,
             if (widget.staff.isProtectedSuperAdmin || widget.staff.isAdminRole)
@@ -255,6 +269,8 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
               CrmSection.systemHealth,
             if (widget.staff.isProtectedSuperAdmin || widget.staff.isAdminRole)
               CrmSection.testTools,
+            if (CrmPermissionGuard.canManageCases(widget.staff))
+              CrmSection.customAiCall,
           ]
           .where(
             (section) =>
@@ -457,6 +473,13 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
                 _go(section);
               },
             ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: Text(
+              'Sürüm: $kBuildId',
+              style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 11),
+            ),
+          ),
         ],
       ),
     ),
@@ -467,6 +490,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     CrmSection.myQueue => CrmMyQueueScreen(staff: widget.staff),
     CrmSection.customers => CrmCustomersScreen(staff: widget.staff),
     CrmSection.providers => CrmProvidersSection(staff: widget.staff),
+    CrmSection.allUsers => CrmAllUsersScreen(staff: widget.staff),
     CrmSection.providerMap => CrmProviderMapScreen(
       staff: widget.staff,
       mode: CrmProviderMapMode.map,
@@ -485,6 +509,9 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     ),
     CrmSection.disputes => CrmDisputesWorkspaceScreen(staff: widget.staff),
     CrmSection.pricingGrowth => CrmPricingGrowthScreen(staff: widget.staff),
+    CrmSection.conversionAnalysis => CrmConversionAnalysisScreen(
+      staff: widget.staff,
+    ),
     CrmSection.broadcastMessaging => CrmBroadcastMessagingScreen(
       staff: widget.staff,
     ),
@@ -498,6 +525,10 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     CrmSection.payments => CrmPaymentsScreen(staff: widget.staff),
     CrmSection.accounting => CrmAccountingScreen(staff: widget.staff),
     CrmSection.expenseVouchers => CrmExpenseVoucherReviewsScreen(
+      staff: widget.staff,
+    ),
+    CrmSection.invoices => CrmInvoicesScreen(staff: widget.staff),
+    CrmSection.customerInvoiceHelper => CrmCustomerInvoiceHelperScreen(
       staff: widget.staff,
     ),
     CrmSection.securityAudit => const CrmPlaceholderSection(
@@ -523,5 +554,6 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       subtitle: 'Functions, callback, kuyruk ve hata göstergeleri',
     ),
     CrmSection.testTools => const CrmTestToolsScreen(),
+    CrmSection.customAiCall => CrmCustomAiCallScreen(staff: widget.staff),
   };
 }

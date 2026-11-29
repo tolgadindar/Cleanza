@@ -29,6 +29,14 @@ const DISPATCHABLE_STATUSES = new Set([
   'ready_for_offers',
 ]);
 
+// A "Cleanza Halletsin" job is quoted by staff, so it may be dispatched even
+// while it still waits in the discovery queue (no operator can see it).
+export function isDispatchableJob(job: Record<string, unknown>): boolean {
+  const status = String(job.status ?? '').trim();
+  if (DISPATCHABLE_STATUSES.has(status)) return true;
+  return job.cleanzaManaged === true && status === 'discovery_request_open';
+}
+
 /**
  * Bir onaylı usta hesabını Cleanza Ekibi üyesi olarak işaretler/kaldırır.
  * `users/{uid}.isCleanzaInternalTeam`/`internalTeamProvince` alanları
@@ -216,7 +224,7 @@ export const dispatchJobToInternalTeam = onCall(
     const job = jobSnap.data() as Record<string, unknown>;
 
     const currentStatus = String(job.status ?? '').trim();
-    if (!DISPATCHABLE_STATUSES.has(currentStatus)) {
+    if (!isDispatchableJob(job)) {
       throw new HttpsError(
         'failed-precondition',
         `Bu iş artık yönlendirilemez (durum: ${currentStatus || 'bilinmiyor'}).`,

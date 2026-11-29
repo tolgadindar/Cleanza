@@ -173,6 +173,13 @@ class ProviderReviewsScreen extends ConsumerWidget {
     WidgetRef ref,
     ReviewModel review,
   ) {
+    // Review'un kendi sakladığı isim varsa onu kullan — işin o anki müşteri
+    // adının anlık görüntüsüdür, hesabın sonradan değişen profil adından
+    // etkilenmez. Yoksa (eski yorum) canlı hesap profiline düş.
+    final snapshotName = review.customerName;
+    if (snapshotName != null) {
+      return _buildReviewCard(context, review, snapshotName);
+    }
     final customerAsync = ref.watch(userByIdProvider(review.customerId));
 
     return customerAsync.when(
@@ -181,7 +188,25 @@ class ProviderReviewsScreen extends ConsumerWidget {
           customer,
           fallback: 'Anonim',
         );
-        final dateText =
+        return _buildReviewCard(context, review, customerName);
+      },
+      loading: () =>
+          Center(child: CircularProgressIndicator(color: AppTheme.textCream)),
+      error: (err, stack) => Center(
+        child: Text(
+          'Yorumlar yüklenemedi: $err',
+          style: TextStyle(color: AppTheme.textCream),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildReviewCard(
+    BuildContext context,
+    ReviewModel review,
+    String customerName,
+  ) {
+    final dateText =
             '${review.createdAt.day}/${review.createdAt.month}/${review.createdAt.year}';
 
         return Container(
@@ -233,52 +258,6 @@ class ProviderReviewsScreen extends ConsumerWidget {
             ],
           ),
         );
-      },
-      loading: () => ListTile(
-        leading: CircularProgressIndicator(color: AppTheme.textCream),
-        title: Text(
-          'Yükleniyor...',
-          style: TextStyle(color: AppTheme.textCream),
-        ),
-      ),
-      error: (_, __) => Container(
-        margin: const EdgeInsets.only(bottom: 16),
-        padding: EdgeInsets.all(16.w),
-        decoration: BoxDecoration(
-          color: AppTheme.surfaceOlive,
-          border: Border.all(color: AppTheme.secondaryGrey.withOpacity(0.3)),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Anonim',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: AppTheme.textCream,
-              ),
-            ),
-            SizedBox(height: 4.h),
-            Row(
-              children: List.generate(
-                5,
-                (index) => Icon(
-                  index < review.rating ? Icons.star : Icons.star_border,
-                  size: 16,
-                  color: Colors.amber,
-                ),
-              ),
-            ),
-            SizedBox(height: 8.h),
-            Text(
-              review.comment,
-              style: TextStyle(color: AppTheme.textCream),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   // NOT: Firestore entegrasyonu yapıldığında _reviewItem metodu tekrar kullanılabilir

@@ -75,7 +75,69 @@
   <meta name="facebook-domain-verification" content="2rvb6rpcxj5pakptz4e1360s7ki6t0" />
   <link rel="manifest" href="manifest.json">
 
-  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBzHpinSxwda7guPcuo8L_IGwTaCnJ7e7M" async defer></script>
+  <script>
+    (function () {
+      var host = (window.location.hostname || '').toLowerCase();
+      var isPublicCustomerHost = host === 'cleanza.com.tr' ||
+        host === 'www.cleanza.com.tr' || host === 'cleanza-landing.web.app' ||
+        host === 'localhost' || host === '127.0.0.1';
+      document.documentElement.classList.add(
+        isPublicCustomerHost ? 'cleanza-public-host' : 'cleanza-private-host'
+      );
+    })();
+  </script>
+  <style>
+    #cleanza-public-fallback {
+      min-height: 100vh;
+      padding: 28px 20px 44px;
+      background: linear-gradient(145deg, #f7f4ec 0%, #edf3eb 100%);
+      color: #243324;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .cleanza-private-host #cleanza-public-fallback { display: none; }
+    #cleanza-public-fallback .shell { width: min(100%, 1080px); margin: 0 auto; }
+    #cleanza-public-fallback .brand { display: flex; align-items: center; gap: 12px; }
+    #cleanza-public-fallback .brand img {
+      width: 58px; height: 58px; object-fit: contain; border-radius: 50%;
+      background: #fff; box-shadow: 0 8px 24px rgba(47, 62, 46, .12);
+    }
+    #cleanza-public-fallback .brand strong { font-size: 20px; }
+    #cleanza-public-fallback .hero { padding: 64px 0 34px; max-width: 760px; }
+    #cleanza-public-fallback h1 {
+      margin: 0; font-size: clamp(36px, 7vw, 68px); line-height: 1.04;
+      letter-spacing: -.035em;
+    }
+    #cleanza-public-fallback .lead {
+      margin: 20px 0 0; max-width: 660px; color: #50604f;
+      font-size: clamp(17px, 2.2vw, 21px); line-height: 1.55;
+    }
+    #cleanza-public-fallback .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+    #cleanza-public-fallback .action {
+      display: inline-flex; min-height: 52px; align-items: center; justify-content: center;
+      border-radius: 16px; padding: 0 22px; text-decoration: none; font-weight: 800;
+    }
+    #cleanza-public-fallback .action.primary { background: #f5a20a; color: #243324; }
+    #cleanza-public-fallback .action.secondary { border: 1px solid #8b9888; color: #243324; }
+    #cleanza-public-fallback h2 { margin: 26px 0 14px; font-size: 25px; }
+    #cleanza-public-fallback .categories {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;
+    }
+    #cleanza-public-fallback .category {
+      border: 1px solid #d8e0d5; border-radius: 18px; background: rgba(255,255,255,.82);
+      padding: 17px; font-weight: 750;
+    }
+    #cleanza-public-fallback .trust {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px; margin-top: 28px;
+    }
+    #cleanza-public-fallback .trust div {
+      border-radius: 18px; padding: 18px; background: #2f3e2e; color: #f7f3e8;
+    }
+    #cleanza-public-fallback .trust strong { display: block; margin-bottom: 6px; }
+    #cleanza-public-fallback .note { margin-top: 18px; color: #667364; font-size: 13px; }
+  </style>
+
+  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyCns7MZrHDi_V3-2cpQoeNLDzsc51hVRjU" async defer></script>
 
   <!-- Meta Pixel: only activated after the user has enabled analytics cookies. -->
   <script>
@@ -98,6 +160,26 @@
         return true;
       }
 
+      // Shared with the Conversions API (server-side) corroboration call in
+      // analytics_service.dart: same event_id on both sides so Meta
+      // deduplicates the browser Pixel hit against the server hit instead of
+      // double-counting a conversion that reached both.
+      function generateMetaEventId() {
+        if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+        return 'evt_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+      }
+
+      function readCookie(name) {
+        var match = document.cookie.match('(?:^|; )' + name + '=([^;]*)');
+        return match ? decodeURIComponent(match[1]) : null;
+      }
+
+      // Read by the server-side call so it can pass the same browser
+      // identifiers Meta's own Pixel already set, for match quality.
+      window.cleanzaMetaGetFbCookies = function () {
+        return JSON.stringify({ fbp: readCookie('_fbp'), fbc: readCookie('_fbc') });
+      };
+
       // Flutter calls this only after the user has explicitly enabled
       // analytics cookies. Exposing the initializer lets a consented page
       // view activate the dataset before a later conversion happens.
@@ -106,23 +188,27 @@
       };
 
       window.cleanzaMetaCompleteRegistration = function (method, role) {
-        if (!initializeMetaPixel() || typeof fbq !== 'function') return;
+        if (!initializeMetaPixel() || typeof fbq !== 'function') return null;
+        var eventId = generateMetaEventId();
         fbq('track', 'CompleteRegistration', {
           content_name: role === 'provider' ? 'provider_registration' : 'customer_registration',
           status: 'completed',
           registration_method: method
-        });
+        }, { eventID: eventId });
+        return eventId;
       };
 
       // Usta ad funnel (ustalar-icin): the usta campaign is a traffic campaign,
       // so these two events are for measurement — cost per usta application
       // and WhatsApp taps — not for optimisation. No personal data is sent.
       window.cleanzaMetaProviderLead = function () {
-        if (!initializeMetaPixel() || typeof fbq !== 'function') return;
+        if (!initializeMetaPixel() || typeof fbq !== 'function') return null;
+        var eventId = generateMetaEventId();
         fbq('track', 'Lead', {
           content_name: 'provider_application',
           status: 'submitted'
-        });
+        }, { eventID: eventId });
+        return eventId;
       };
 
       window.cleanzaMetaProviderContact = function () {
@@ -130,8 +216,21 @@
         fbq('track', 'Contact', { content_name: 'provider_whatsapp' });
       };
 
-      window.cleanzaMetaJobCreated = function (category, requiresDiscovery) {
+      // Fired when a guest customer reaches the signup gate with a priced
+      // job summary already shown — the clearest "about to convert" signal
+      // in the funnel. Lets Ads Manager build a "reached signup but didn't
+      // finish" retargeting Custom Audience, which the GA4-only funnel
+      // events (auth_gate_viewed etc.) can't do since Meta never sees them
+      // (2026-11-05 red-team finding). Measurement-only, not an ads
+      // optimisation event, so no Conversions API corroboration needed.
+      window.cleanzaMetaJobIntentShown = function () {
         if (!initializeMetaPixel() || typeof fbq !== 'function') return;
+        fbq('trackCustom', 'JobIntentShown', { content_name: 'customer_job_intent' });
+      };
+
+      window.cleanzaMetaJobCreated = function (category, requiresDiscovery) {
+        if (!initializeMetaPixel() || typeof fbq !== 'function') return null;
+        var eventId = generateMetaEventId();
         var payload = {
           content_name: 'customer_job_request',
           content_category: category,
@@ -141,10 +240,95 @@
         // Lead is a standard Meta event and can be selected as an Ads Manager
         // optimisation event. The custom event keeps Cleanza's business name
         // visible in diagnostics without including a job/user identifier.
-        fbq('track', 'Lead', payload);
-        fbq('trackCustom', 'JobCreated', payload);
+        // Same eventId on both: Meta dedups by (event_name, event_id) pair,
+        // so sharing it here causes no collision between the two names.
+        fbq('track', 'Lead', payload, { eventID: eventId });
+        fbq('trackCustom', 'JobCreated', payload, { eventID: eventId });
+        return eventId;
       };
 
+    })();
+  </script>
+
+  <!-- Google Ads conversion tag: only activated after the user has enabled
+       analytics cookies, same consent gate as the Meta Pixel above. -->
+  <script>
+    (function () {
+      var googleAdsId = 'AW-18548590476';
+      var initialized = false;
+
+      function initializeGoogleTag() {
+        if (initialized) return true;
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { window.dataLayer.push(arguments); }
+        window.gtag = gtag;
+        var tagScript = document.createElement('script');
+        tagScript.async = true;
+        tagScript.src = 'https://www.googletagmanager.com/gtag/js?id=' + googleAdsId;
+        document.head.appendChild(tagScript);
+        gtag('js', new Date());
+        gtag('config', googleAdsId);
+        initialized = true;
+        return true;
+      }
+
+      // Flutter calls this only after the user has explicitly enabled
+      // analytics cookies — mirrors window.cleanzaMetaInitialize.
+      window.cleanzaGoogleAdsInitialize = function () {
+        return initializeGoogleTag();
+      };
+
+      // label is a Google Ads conversion action's send_to value (account +
+      // conversion action, e.g. 'AW-18548590476/RqWuCOe_2a8dEIyP1IxF' for
+      // the "Kişi" lead goal) — Dart holds the label constants, this stays a
+      // thin bridge like the Meta functions above.
+      window.cleanzaGoogleAdsConversion = function (label) {
+        if (!initializeGoogleTag() || typeof window.gtag !== 'function') return;
+        window.gtag('event', 'conversion', { send_to: label });
+      };
+    })();
+  </script>
+
+  <!-- GA4, loaded directly with the real Ölçüm Kimliği — independent of
+       Firebase Analytics' dynamic measurementId lookup, which is broken at
+       the project level (Firebase's Integrations > Google Analytics link
+       returns an empty webConfig, so firebase_analytics's own gtag.js boot
+       gets id=undefined and silently sends nothing). Only activated after
+       analytics cookie consent, same gate as Meta Pixel / Google Ads above.
+       Shares window.gtag/dataLayer with the Google Ads tag above — gtag.js
+       supports multiple config() targets on one dataLayer by design. -->
+  <script>
+    (function () {
+      var ga4Id = 'G-TX7Y0PRX2K';
+      var initialized = false;
+
+      function initializeGa4() {
+        if (initialized) return true;
+        window.dataLayer = window.dataLayer || [];
+        if (typeof window.gtag !== 'function') {
+          window.gtag = function () { window.dataLayer.push(arguments); };
+        }
+        var tagScript = document.createElement('script');
+        tagScript.async = true;
+        tagScript.src = 'https://www.googletagmanager.com/gtag/js?id=' + ga4Id;
+        document.head.appendChild(tagScript);
+        window.gtag('js', new Date());
+        window.gtag('config', ga4Id, { send_page_view: true });
+        initialized = true;
+        return true;
+      }
+
+      window.cleanzaGa4Initialize = function () {
+        return initializeGa4();
+      };
+
+      // name: GA4 event name; paramsJson: JSON-encoded flat params object.
+      window.cleanzaGa4LogEvent = function (name, paramsJson) {
+        if (!initializeGa4() || typeof window.gtag !== 'function') return;
+        var params = {};
+        try { params = JSON.parse(paramsJson); } catch (e) {}
+        window.gtag('event', name, params);
+      };
     })();
   </script>
 
@@ -195,6 +379,37 @@
   </script>
 </head>
 <body>
+  <main id="cleanza-public-fallback" aria-label="Cleanza hizmet pazaryeri">
+    <div class="shell">
+      <div class="brand">
+        <img src="/assets/assets/brand/cleanza-master.png" alt="Cleanza logosu">
+        <strong>Cleanza Company</strong>
+      </div>
+      <section class="hero">
+        <h1>İhtiyacını seç.<br>Cleanzala, hallolsun.</h1>
+        <p class="lead">Ev ve iş yerindeki hizmet ihtiyacını birkaç adımda anlat; uygunluk ve hizmet bölgesi kontrolünden sonra ustalardan teklif al.</p>
+        <div class="actions">
+          <a class="action primary" href="/go/musteri.html">Hizmet talebi oluştur</a>
+          <a class="action secondary" href="/ustalar-icin">Usta olarak katıl</a>
+        </div>
+      </section>
+      <section aria-labelledby="service-title">
+        <h2 id="service-title">Hangi hizmete ihtiyacın var?</h2>
+        <div class="categories">
+          <div class="category">Tadilat</div><div class="category">Su tesisatı</div>
+          <div class="category">Elektrik</div><div class="category">Boya badana</div>
+          <div class="category">Temizlik</div><div class="category">Montaj</div>
+          <div class="category">Kapı ve pencere</div><div class="category">Periyodik bakım</div>
+        </div>
+      </section>
+      <section class="trust" aria-label="Neden Cleanza">
+        <div><strong>Kayıtlı süreç</strong>Talep, teklif ve iş adımları uygulama içinde takip edilir.</div>
+        <div><strong>Şeffaf seçim</strong>Teklifleri incelemeden seçim yapmak zorunda değilsin.</div>
+        <div><strong>Kontrollü kapsama</strong>Hizmet uygunluğu kategori, ilçe ve mevcut usta kapasitesine göre doğrulanır.</div>
+      </section>
+      <p class="note">Cleanza Company, Cleanza uygulamasının işletmecisidir. Hizmet kapsamı adres ve kategoriye göre değişebilir.</p>
+    </div>
+  </main>
   <div id="cleanza-iab-notice" style="display:none;">
     <style>
       #cleanza-iab-notice {
@@ -266,14 +481,23 @@
   <script>
     (function () {
       var ua = navigator.userAgent || '';
-      // Instagram/Facebook/TikTok/Line/WeChat in-app WebViews restrict or
-      // break WebGL — Flutter's CanvasKit renderer then paints nothing but
-      // background color (the "blank orange screen" bug). Flutter 3.44 no
-      // longer ships the DOM-based HTML renderer as a fallback, so the only
-      // robust fix is steering these visitors to a real browser before
-      // CanvasKit ever tries to boot.
+      // Instagram/Facebook/TikTok WebViews can break Flutter CanvasKit. Keep
+      // the lightweight, actionable HTML landing page visible in those
+      // browsers instead of blocking paid traffic behind a hand-off screen.
       var isInAppBrowser = /Instagram|FBAN|FBAV|FB_IAB|Line\/|MicroMessenger|TikTok|BytedanceWebview|musical_ly/i.test(ua);
+      var currentQuery = window.location.search || '';
+      document.querySelectorAll('#cleanza-public-fallback a.action').forEach(function (link) {
+        if (!currentQuery) return;
+        var url = new URL(link.href, window.location.origin);
+        var source = new URLSearchParams(currentQuery);
+        source.forEach(function (value, key) { url.searchParams.set(key, value); });
+        link.href = url.pathname + url.search + url.hash;
+      });
       if (!isInAppBrowser) {
+        window.addEventListener('flutter-first-frame', function () {
+          var fallback = document.getElementById('cleanza-public-fallback');
+          if (fallback) fallback.remove();
+        }, { once: true });
         var s = document.createElement('script');
         s.src = 'flutter_bootstrap.js';
         s.async = true;
@@ -281,36 +505,7 @@
         return;
       }
       var notice = document.getElementById('cleanza-iab-notice');
-      var host = (location.hostname || '').toLowerCase();
-      var isProviderHost = host === 'cleanza-app-35ca2.web.app';
-      var waText = isProviderHost
-        ? "Merhaba, Cleanza'da usta olarak çalışmak istiyorum."
-        : 'Merhaba, Cleanza ile bir hizmet talebi oluşturmak istiyorum.';
-      var wa = document.getElementById('cleanza-iab-wa');
-      wa.href = 'https://wa.me/905441995035?text=' + encodeURIComponent(waText);
-      wa.style.display = 'inline-block';
-      document.getElementById('cleanza-iab-title').textContent = isProviderHost
-        ? 'Hallet, kazan.'
-        : 'Cleanzala, hallolsun.';
-      document.getElementById('cleanza-iab-text').textContent = isProviderHost
-        ? "Cleanza'da usta olarak çalışmak için WhatsApp'tan yaz, ekibimiz seni arasın. Tam başvuru formu için sayfayı tarayıcında da açabilirsin (sağ üstteki ⋯ menüsü, Tarayıcıda Aç)."
-        : "Talebini WhatsApp'tan hemen iletebilir ya da tam uygulamayı tarayıcında açabilirsin (sağ üstteki ⋯ menüsü, Tarayıcıda Aç).";
-      notice.style.display = 'flex';
-      document.getElementById('cleanza-iab-open-btn').addEventListener('click', function () {
-        // window.open()/target=_blank is silently swallowed by Instagram's
-        // in-app WebView (no multi-tab concept) — an Android intent:// URL
-        // is a native OS-level redirect the WebView itself must honor, so
-        // it reliably hands off to Chrome even when JS window handling is
-        // blocked. No equivalent exists for iOS in-app browsers; those
-        // visitors still rely on the "⋯" → "Tarayıcıda Aç" instruction above.
-        var isAndroid = /Android/i.test(ua);
-        if (isAndroid) {
-          var target = location.href.replace(/^https?:\/\//, '');
-          location.href = 'intent://' + target + '#Intent;scheme=https;package=com.android.chrome;end';
-        } else {
-          window.open(location.href, '_blank');
-        }
-      });
+      if (notice) notice.remove();
     })();
   </script>
 </body>

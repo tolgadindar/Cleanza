@@ -5,6 +5,7 @@ enum CrmSection {
   myQueue,
   customers,
   providers,
+  allUsers,
   jobs,
   projectDesk,
   emergencyDispatch,
@@ -13,6 +14,7 @@ enum CrmSection {
   followUps,
   disputes,
   pricingGrowth,
+  conversionAnalysis,
   broadcastMessaging,
   qualityControl,
   scheduling,
@@ -25,6 +27,8 @@ enum CrmSection {
   payments,
   accounting,
   expenseVouchers,
+  invoices,
+  customerInvoiceHelper,
   securityAudit,
   legalManagement,
   academyManagement,
@@ -34,6 +38,7 @@ enum CrmSection {
   leaderboardRewards,
   systemHealth,
   testTools,
+  customAiCall,
 }
 
 extension CrmSectionX on CrmSection {
@@ -42,6 +47,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.myQueue => 'Benim Kuyruğum',
     CrmSection.customers => 'Müşteriler',
     CrmSection.providers => 'Ustalar',
+    CrmSection.allUsers => 'Tüm Kullanıcılar',
     CrmSection.jobs => 'İşler',
     CrmSection.projectDesk => 'Proje Masası',
     CrmSection.emergencyDispatch => 'Acil Sevk',
@@ -50,6 +56,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.followUps => 'Takipler',
     CrmSection.disputes => 'Uyuşmazlıklar',
     CrmSection.pricingGrowth => 'Fiyatlandırma ve Büyüme',
+    CrmSection.conversionAnalysis => 'Dönüşüm Analizi',
     CrmSection.broadcastMessaging => 'Toplu Mesaj',
     CrmSection.qualityControl => 'Kalite Kontrol',
     CrmSection.scheduling => 'Takvim ve Kapasite',
@@ -62,6 +69,8 @@ extension CrmSectionX on CrmSection {
     CrmSection.payments => 'Ödemeler',
     CrmSection.accounting => 'Muhasebe',
     CrmSection.expenseVouchers => 'Gider Pusulaları',
+    CrmSection.invoices => 'Faturalar',
+    CrmSection.customerInvoiceHelper => 'Müşteri E-Fatura Yardımcısı',
     CrmSection.securityAudit => 'Güvenlik ve Denetim',
     CrmSection.legalManagement => 'Hukuki Yayın',
     CrmSection.academyManagement => 'Akademi Yönetimi',
@@ -71,6 +80,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.leaderboardRewards => 'Cleanza Ligi Ödülleri',
     CrmSection.systemHealth => 'Sistem Sağlığı',
     CrmSection.testTools => 'Test Araçları',
+    CrmSection.customAiCall => 'Özel AI Araması',
   };
 
   IconData get icon => switch (this) {
@@ -78,6 +88,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.myQueue => Icons.inbox_outlined,
     CrmSection.customers => Icons.people_outline,
     CrmSection.providers => Icons.engineering_outlined,
+    CrmSection.allUsers => Icons.contacts_outlined,
     CrmSection.jobs => Icons.work_outline,
     CrmSection.projectDesk => Icons.architecture_outlined,
     CrmSection.emergencyDispatch => Icons.emergency_outlined,
@@ -86,6 +97,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.followUps => Icons.schedule_outlined,
     CrmSection.disputes => Icons.gavel_outlined,
     CrmSection.pricingGrowth => Icons.trending_up_outlined,
+    CrmSection.conversionAnalysis => Icons.insights_outlined,
     CrmSection.broadcastMessaging => Icons.campaign_outlined,
     CrmSection.qualityControl => Icons.verified_outlined,
     CrmSection.scheduling => Icons.calendar_month_outlined,
@@ -98,6 +110,8 @@ extension CrmSectionX on CrmSection {
     CrmSection.payments => Icons.payments_outlined,
     CrmSection.accounting => Icons.account_balance_wallet_outlined,
     CrmSection.expenseVouchers => Icons.receipt_long_outlined,
+    CrmSection.invoices => Icons.description_outlined,
+    CrmSection.customerInvoiceHelper => Icons.request_quote_outlined,
     CrmSection.securityAudit => Icons.security_outlined,
     CrmSection.legalManagement => Icons.gavel_outlined,
     CrmSection.academyManagement => Icons.school_outlined,
@@ -107,6 +121,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.leaderboardRewards => Icons.emoji_events_outlined,
     CrmSection.systemHealth => Icons.monitor_heart_outlined,
     CrmSection.testTools => Icons.build_outlined,
+    CrmSection.customAiCall => Icons.phone_in_talk_outlined,
   };
 
   /// Turkish alphabetical order for the CRM menu (a b c ç d ... ı i ... o ö p r
@@ -154,6 +169,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.myQueue,
     CrmSection.customers,
     CrmSection.providers,
+    CrmSection.allUsers,
     CrmSection.jobs,
     CrmSection.projectDesk,
     CrmSection.emergencyDispatch,

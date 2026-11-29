@@ -124,6 +124,11 @@ export const submitJobReview = onCall({ region: 'us-central1' }, async (request)
     jobId,
     providerId,
     customerId: uid,
+    // Snapshot of the job's own customer-facing name at review time — the
+    // provider screen prefers this over a live account lookup so a review
+    // stays attributed to whoever the job was actually for, unaffected by
+    // any later change to the submitting account's own profile name.
+    customerName: String(job.customerName ?? job.customerPublicName ?? '').trim() || null,
     rating,
     dimensionRatings: dimensionRatings ?? null,
     comment,

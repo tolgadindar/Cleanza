@@ -4,31 +4,35 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('ProviderSettlementSchedule.resolvePayoutDate', () {
-    test('14 gün sonrası zaten Çarşamba ise o gün ödenir', () {
-      // 2026-08-03 Pazartesi + 14 gün = 2026-08-17 Pazartesi... adjust below.
+    // Haftalık +7 gün modeli (iyzico güncellemesi, 26.10.2026): Pazartesi-
+    // Pazar bir periyot, periyot Pazar 23:59'da kapanır, +7 gün bloke.
+
+    test('işlem Pazartesi olursa o haftanın Pazarı + 7 gün ödenir', () {
       final released = DateTime(2026, 7, 20); // Pazartesi
-      final holdEnd = released.add(const Duration(days: 14)); // 2026-08-03 Pazartesi
-      expect(holdEnd.weekday, DateTime.monday);
       final payout = ProviderSettlementSchedule.resolvePayoutDate(released);
-      expect(payout.weekday, DateTime.wednesday);
-      expect(payout.isAfter(holdEnd) || payout.isAtSameMomentAs(holdEnd), isTrue);
+      // Haftanın Pazarı: 2026-07-26; +7 gün: 2026-08-02.
+      expect(payout, DateTime(2026, 8, 2));
     });
 
-    test('bloke bitimi tam Çarşamba düşerse aynı gün ödenir', () {
-      // Find a release date such that released + 14 days lands on a Wednesday.
-      final released = DateTime(2026, 7, 22); // Çarşamba
-      final holdEnd = released.add(const Duration(days: 14));
-      expect(holdEnd.weekday, DateTime.wednesday);
+    test('işlem Pazar olursa aynı gün periyot kapanır, +7 gün ödenir', () {
+      final released = DateTime(2026, 7, 26); // Pazar
       final payout = ProviderSettlementSchedule.resolvePayoutDate(released);
-      expect(payout, holdEnd);
+      expect(payout, DateTime(2026, 8, 2));
     });
 
-    test('payout tarihi her zaman release tarihinden en az 14 gün sonradır', () {
+    test('haftanın her günü için payout her zaman o haftanın Pazarından sonradır ve 7 gün blokaj içerir', () {
       for (var i = 0; i < 7; i++) {
-        final released = DateTime(2026, 8, 1).add(Duration(days: i));
+        final released = DateTime(2026, 8, 3).add(Duration(days: i)); // Pazartesi..Pazar
         final payout = ProviderSettlementSchedule.resolvePayoutDate(released);
-        expect(payout.difference(released).inDays, greaterThanOrEqualTo(14));
-        expect(payout.weekday, DateTime.wednesday);
+        final daysUntilWeekEnd =
+            (DateTime.sunday - released.weekday + 7) % 7;
+        final weekEnd = DateTime(
+          released.year,
+          released.month,
+          released.day,
+        ).add(Duration(days: daysUntilWeekEnd));
+        expect(weekEnd.weekday, DateTime.sunday);
+        expect(payout, weekEnd.add(const Duration(days: 7)));
       }
     });
   });

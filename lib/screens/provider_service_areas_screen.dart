@@ -21,8 +21,14 @@ class ProviderServiceAreasScreen extends ConsumerStatefulWidget {
 class _ProviderServiceAreasScreenState
     extends ConsumerState<ProviderServiceAreasScreen> {
   Set<String> _selectedCategories = {};
+  // Categories the provider already had when this screen opened. An approved
+  // provider may only ADD to this set, never remove from it — removing an
+  // already-vetted specialty (and silently replacing it with an unvetted
+  // one) would bypass the belge/document review that approval represents.
+  // A not-yet-approved provider has no lock: their application is still
+  // fully editable until staff review.
+  Set<String> _lockedCategories = {};
   bool _isSaving = false;
-  bool _isRequestingChange = false;
 
   @override
   void initState() {
@@ -30,6 +36,9 @@ class _ProviderServiceAreasScreenState
     final currentUser = ref.read(currentUserModelProvider).value;
     if (currentUser?.serviceCategories != null) {
       _selectedCategories = currentUser!.serviceCategories!.toSet();
+      if (currentUser.isApprovedProvider) {
+        _lockedCategories = Set.of(_selectedCategories);
+      }
     }
   }
 
@@ -57,26 +66,16 @@ class _ProviderServiceAreasScreenState
           }
 
           final isApproved = user.isApprovedProvider;
-          final approvedCategories = user.serviceCategories ?? const <String>[];
 
-          if (isApproved &&
-              _selectedCategories.isEmpty &&
-              approvedCategories.isNotEmpty) {
+          if (user.serviceCategories != null && _selectedCategories.isEmpty) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) {
-                setState(
-                  () => _selectedCategories = approvedCategories.toSet(),
-                );
-              }
-            });
-          } else if (!isApproved &&
-              user.serviceCategories != null &&
-              _selectedCategories.isEmpty) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) {
-                setState(
-                  () => _selectedCategories = user.serviceCategories!.toSet(),
-                );
+                setState(() {
+                  _selectedCategories = user.serviceCategories!.toSet();
+                  if (isApproved) {
+                    _lockedCategories = Set.of(_selectedCategories);
+                  }
+                });
               }
             });
           }
@@ -90,9 +89,7 @@ class _ProviderServiceAreasScreenState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isApproved
-                            ? "Onaylı Hizmet Alanlarınız"
-                            : "Uzmanlık Alanlarınızı Seçin",
+                        "Uzmanlık Alanlarınızı Seçin",
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -102,78 +99,41 @@ class _ProviderServiceAreasScreenState
                       SizedBox(height: 8.h),
                       Text(
                         isApproved
-                            ? "Onaylı hizmet alanlarınız burada görüntülenir. Değişiklik için talep oluşturabilirsiniz."
+                            ? "Onaylı uzmanlıklarınızı kaldıramazsınız, yalnızca yeni alan ekleyebilirsiniz. Eklediğiniz alan belge gerektiriyorsa, o alandaki işlere teklif verebilmek için önce belgenizi yüklemeniz gerekir."
                             : "Seçtiğiniz kategorilere göre ilanlar size gösterilecek ve müşteriler sizi bulabilecek",
                         style: TextStyle(
                           color: colorScheme.onBackground.withOpacity(0.75),
                           fontSize: 13,
                         ),
                       ),
-                      if (isApproved) ...[
-                        SizedBox(height: 16.h),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: approvedCategories.map((category) {
-                            return Chip(
-                              label: Text(category),
-                              backgroundColor: AppTheme.surfaceOlive,
-                              labelStyle: TextStyle(
-                                color: AppTheme.textCream,
-                              ),
-                            );
-                          }).toList(),
+                      SizedBox(height: 24.h),
+                      categoriesAsync.when(
+                        data: (categories) => _buildCategoryPicker(
+                          categories,
+                          colorScheme,
+                          editable: true,
                         ),
-                        SizedBox(height: 20.h),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: _isRequestingChange
-                                ? null
-                                : () => _showChangeRequestDialog(
-                                    context,
-                                    ref,
-                                    user.uid,
-                                    approvedCategories,
-                                    categoriesAsync.value ?? [],
-                                  ),
-                            icon: const Icon(Icons.edit_outlined),
-                            label: const Text(
-                              'Hizmet alanı değişikliği talep et',
+                        loading: () => Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(40.w),
+                            child: CircularProgressIndicator(
+                              color: AppTheme.textCream,
                             ),
                           ),
                         ),
-                      ] else ...[
-                        SizedBox(height: 24.h),
-                        categoriesAsync.when(
-                          data: (categories) => _buildCategoryPicker(
-                            categories,
-                            colorScheme,
-                            editable: true,
-                          ),
-                          loading: () => Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(40.w),
-                              child: CircularProgressIndicator(
-                                color: AppTheme.textCream,
-                              ),
-                            ),
-                          ),
-                          error: (err, stack) => Center(
-                            child: Text(
-                              'Kategoriler yüklenemedi: $err',
-                              style: TextStyle(color: colorScheme.error),
-                            ),
+                        error: (err, stack) => Center(
+                          child: Text(
+                            'Kategoriler yüklenemedi: $err',
+                            style: TextStyle(color: colorScheme.error),
                           ),
                         ),
-                      ],
+                      ),
                       SizedBox(height: 100.h),
                     ],
                   ),
                 ),
               ),
-              if (!isApproved)
-                Container(
+              Container(
                   padding: EdgeInsets.all(24.w),
                   decoration: BoxDecoration(
                     color: colorScheme.surface,
@@ -260,9 +220,10 @@ class _ProviderServiceAreasScreenState
         final categoryName = category['name'] as String? ?? '';
         final categoryIcon = category['icon'] as String? ?? '';
         final isSelected = _selectedCategories.contains(categoryName);
+        final isLocked = _lockedCategories.contains(categoryName);
 
         return InkWell(
-          onTap: editable
+          onTap: (editable && !isLocked)
               ? () {
                   setState(() {
                     if (isSelected) {
@@ -279,7 +240,13 @@ class _ProviderServiceAreasScreenState
                     }
                   });
                 }
-              : null,
+              : (isLocked
+                    ? () => showThemedSnackBar(
+                        context,
+                        'Onaylı bir uzmanlık alanı kaldırılamaz. Destekle iletişime geçin.',
+                        type: FeedbackType.info,
+                      )
+                    : null),
           borderRadius: BorderRadius.circular(12),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -314,7 +281,10 @@ class _ProviderServiceAreasScreenState
                     fontSize: 14,
                   ),
                 ),
-                if (isSelected) ...[
+                if (isLocked) ...[
+                  SizedBox(width: 8.w),
+                  Icon(Icons.lock_outline, color: AppTheme.textCream, size: 16),
+                ] else if (isSelected) ...[
                   SizedBox(width: 8.w),
                   Icon(
                     Icons.check_circle,
@@ -327,137 +297,6 @@ class _ProviderServiceAreasScreenState
           ),
         );
       }).toList(),
-    );
-  }
-
-  Future<void> _showChangeRequestDialog(
-    BuildContext context,
-    WidgetRef ref,
-    String uid,
-    List<String> currentCategories,
-    List<Map<String, dynamic>> categories,
-  ) async {
-    var requested = currentCategories.toSet();
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text('Hizmet Alanı Değişikliği'),
-              content: SizedBox(
-                width: double.maxFinite,
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'Talep ettiğiniz hizmet alanlarını seçin. Yönetici onayından sonra güncellenecektir.',
-                        style: TextStyle(fontSize: 13),
-                      ),
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: categories.map((category) {
-                          final name = category['name'] as String? ?? '';
-                          if (name.isEmpty) return const SizedBox.shrink();
-                          final selected = requested.contains(name);
-                          return FilterChip(
-                            label: Text(name),
-                            selected: selected,
-                            onSelected: (value) {
-                              setDialogState(() {
-                                if (value) {
-                                  if (requested.length >=
-                                      ProviderServiceLimits
-                                          .maxServiceCategories) {
-                                    showThemedSnackBar(
-                                      dialogContext,
-                                      ProviderServiceLimits.limitMessage,
-                                      type: FeedbackType.warning,
-                                    );
-                                    return;
-                                  }
-                                  requested.add(name);
-                                } else {
-                                  requested.remove(name);
-                                }
-                              });
-                            },
-                          );
-                        }).toList(),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('İptal'),
-                ),
-                ElevatedButton(
-                  onPressed: _isRequestingChange
-                      ? null
-                      : () async {
-                          if (requested.isEmpty) {
-                            showThemedSnackBar(
-                              dialogContext,
-                              'En az 1 hizmet alanı seçmelisiniz.',
-                              type: FeedbackType.warning,
-                            );
-                            return;
-                          }
-                          if (requested.length >
-                              ProviderServiceLimits.maxServiceCategories) {
-                            showThemedSnackBar(
-                              dialogContext,
-                              ProviderServiceLimits.limitMessage,
-                              type: FeedbackType.warning,
-                            );
-                            return;
-                          }
-
-                          setState(() => _isRequestingChange = true);
-                          try {
-                            await ref
-                                .read(firestoreServiceProvider)
-                                .createProviderServiceChangeRequest(
-                                  providerId: uid,
-                                  currentServiceIds: currentCategories,
-                                  requestedServiceIds: requested.toList(),
-                                );
-                            if (dialogContext.mounted) {
-                              Navigator.pop(dialogContext);
-                              showThemedSnackBar(
-                                context,
-                                'Değişiklik talebiniz alındı. İnceleme sonrası bilgilendirileceksiniz.',
-                                type: FeedbackType.success,
-                              );
-                            }
-                          } catch (e) {
-                            if (dialogContext.mounted) {
-                              showThemedSnackBar(
-                                dialogContext,
-                                '$e',
-                                type: FeedbackType.error,
-                              );
-                            }
-                          } finally {
-                            if (mounted)
-                              setState(() => _isRequestingChange = false);
-                          }
-                        },
-                  child: const Text('Talep Gönder'),
-                ),
-              ],
-            );
-          },
-        );
-      },
     );
   }
 
@@ -482,14 +321,13 @@ class _ProviderServiceAreasScreenState
       final firestoreService = ref.read(firestoreServiceProvider);
       final user = ref.read(currentUserModelProvider).value;
       if (user == null) throw Exception("Kullanıcı bulunamadı");
-      if (user.isApprovedProvider) {
-        throw Exception(
-          'Onaylı ustalar hizmet alanlarını doğrudan değiştiremez.',
-        );
-      }
+
+      // Defensive: the picker already blocks removing a locked (approved)
+      // category, but never ship a save that could drop one regardless.
+      final finalCategories = {..._selectedCategories, ..._lockedCategories};
 
       final updatedUser = user.copyWith(
-        serviceCategories: _selectedCategories.toList(),
+        serviceCategories: finalCategories.toList(),
         updatedAt: DateTime.now(),
       );
 

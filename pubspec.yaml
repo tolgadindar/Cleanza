@@ -4,7 +4,7 @@ description: "A new Flutter project."
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 1.0.7+30
+version: 1.0.7+44
 
 environment:
   sdk: ^3.8.1
@@ -55,6 +55,7 @@ dependencies:
   firebase_app_check: ^0.3.2+10
   idb_shim: ^2.9.9
   package_info_plus: ^8.1.2
+  play_install_referrer: ^0.5.0
 
 dev_dependencies:
   flutter_test:
@@ -89,6 +90,110 @@ flutter:
   assets:
     - assets/brand/
     - assets/images/
+    # Package only the optimized JPG storefront images. Directory entries
+    # would also bundle the 52 high-resolution source PNGs (about 126 MB).
+    - assets/images/subcategories/beyaz-esya/ankastre-montaj-v1.jpg
+    - assets/images/subcategories/beyaz-esya/ariza-tespiti-v1.jpg
+    - assets/images/subcategories/beyaz-esya/bulasik-makinesi-v1.jpg
+    - assets/images/subcategories/beyaz-esya/buzdolabi-v1.jpg
+    - assets/images/subcategories/beyaz-esya/camasir-makinesi-v1.jpg
+    - assets/images/subcategories/beyaz-esya/davlumbaz-v1.jpg
+    - assets/images/subcategories/beyaz-esya/firin-ocak-v1.jpg
+    - assets/images/subcategories/beyaz-esya/kurutma-makinesi-v1.jpg
+    - assets/images/subcategories/boya-badana/alci-siva-tamiri-v1.jpg
+    - assets/images/subcategories/boya-badana/dekoratif-boya-v1.jpg
+    - assets/images/subcategories/boya-badana/dis-cephe-boya-v1.jpg
+    - assets/images/subcategories/boya-badana/duvar-kagidi-v1.jpg
+    - assets/images/subcategories/boya-badana/ic-cephe-boya-v1.jpg
+    - assets/images/subcategories/boya-badana/kapi-pencere-boya-v1.jpg
+    - assets/images/subcategories/boya-badana/rutubet-kuf-onarimi-v1.jpg
+    - assets/images/subcategories/boya-badana/tavan-boya-v1.jpg
+    - assets/images/subcategories/boya-badana/tek-oda-boya-v1.jpg
+    - assets/images/subcategories/demir-dograma/demir-dograma-v1.jpg
+    - assets/images/subcategories/elektrik/ariza-v1.jpg
+    - assets/images/subcategories/elektrik/aydinlatma-v1.jpg
+    - assets/images/subcategories/elektrik/komple-tesisat-yenileme-v1.jpg
+    - assets/images/subcategories/elektrik/montaj-v1.jpg
+    - assets/images/subcategories/elektrik/onarim-v1.jpg
+    - assets/images/subcategories/elektrik/pano-yenileme-guc-artisi-v1.jpg
+    - assets/images/subcategories/elektrik/priz-anahtar-v1.jpg
+    - assets/images/subcategories/elektrik/sigorta-kacak-akim-v1.jpg
+    - assets/images/subcategories/ilaclama-hasere/ari-esek-arisi-v1.jpg
+    - assets/images/subcategories/ilaclama-hasere/fare-v1.jpg
+    - assets/images/subcategories/ilaclama-hasere/guve-v1.jpg
+    - assets/images/subcategories/ilaclama-hasere/hamam-bocegi-v1.jpg
+    - assets/images/subcategories/ilaclama-hasere/karinca-v1.jpg
+    - assets/images/subcategories/ilaclama-hasere/kene-v1.jpg
+    - assets/images/subcategories/ilaclama-hasere/pire-v1.jpg
+    - assets/images/subcategories/ilaclama-hasere/sivrisinek-v1.jpg
+    - assets/images/subcategories/ilaclama-hasere/tahtakurusu-v1.jpg
+    - assets/images/subcategories/kapi-pencere/cam-degisimi-v1.jpg
+    - assets/images/subcategories/kapi-pencere/kapi-kilidi-gobek-v1.jpg
+    - assets/images/subcategories/kapi-pencere/kapi-pencere-montaj-v1.jpg
+    - assets/images/subcategories/kapi-pencere/kapi-tamiri-v1.jpg
+    - assets/images/subcategories/kapi-pencere/mentese-kol-aksesuar-v1.jpg
+    - assets/images/subcategories/kapi-pencere/pencere-tamiri-v1.jpg
+    - assets/images/subcategories/kapi-pencere/pvc-ayari-v1.jpg
+    - assets/images/subcategories/kapi-pencere/sineklik-v1.jpg
+    - assets/images/subcategories/kombi-klima/klima-bakimi-v1.jpg
+    - assets/images/subcategories/kombi-klima/klima-demontaj-v1.jpg
+    - assets/images/subcategories/kombi-klima/klima-gaz-performans-v1.jpg
+    - assets/images/subcategories/kombi-klima/klima-montaj-v1.jpg
+    - assets/images/subcategories/kombi-klima/kombi-arizasi-v1.jpg
+    - assets/images/subcategories/kombi-klima/kombi-bakimi-v1.jpg
+    - assets/images/subcategories/kombi-klima/petek-temizligi-v1.jpg
+    - assets/images/subcategories/kombi-klima/termostat-kumanda-v1.jpg
+    - assets/images/subcategories/montaj/avize-aydinlatma-montaji-v1.jpg
+    - assets/images/subcategories/montaj/banyo-aksesuari-montaji-v1.jpg
+    - assets/images/subcategories/montaj/beyaz-esya-baglanti-montaji-v1.jpg
+    - assets/images/subcategories/montaj/mobilya-montaji-v1.jpg
+    - assets/images/subcategories/montaj/perde-kornis-montaji-v1.jpg
+    - assets/images/subcategories/montaj/raf-dolap-montaji-v1.jpg
+    - assets/images/subcategories/montaj/spor-aleti-urun-montaji-v1.jpg
+    - assets/images/subcategories/montaj/tv-unitesi-televizyon-montaji-v1.jpg
+    - assets/images/subcategories/periyodik-bakim/beyaz-esya-bakimi-v1.jpg
+    - assets/images/subcategories/periyodik-bakim/elektrik-tesisati-kontrolu-v1.jpg
+    - assets/images/subcategories/periyodik-bakim/havalandirma-bakimi-v1.jpg
+    - assets/images/subcategories/periyodik-bakim/is-yeri-periyodik-bakimi-v1.jpg
+    - assets/images/subcategories/periyodik-bakim/klima-bakimi-v1.jpg
+    - assets/images/subcategories/periyodik-bakim/kombi-bakimi-v1.jpg
+    - assets/images/subcategories/periyodik-bakim/site-apartman-teknik-bakimi-v1.jpg
+    - assets/images/subcategories/periyodik-bakim/su-tesisati-kontrolu-v1.jpg
+    - assets/images/subcategories/peyzaj/agac-budama-v1.jpg
+    - assets/images/subcategories/peyzaj/bahce-bakimi-v1.jpg
+    - assets/images/subcategories/peyzaj/bahce-temizligi-v1.jpg
+    - assets/images/subcategories/peyzaj/bitki-dikimi-v1.jpg
+    - assets/images/subcategories/peyzaj/cim-bicme-v1.jpg
+    - assets/images/subcategories/peyzaj/peyzaj-tasarim-v1.jpg
+    - assets/images/subcategories/peyzaj/sulama-sistemi-v1.jpg
+    - assets/images/subcategories/peyzaj/toprak-duzenleme-v1.jpg
+    - assets/images/subcategories/su-tesisati/boru-degisimi-v1.jpg
+    - assets/images/subcategories/su-tesisati/klozet-rezervuar-arizasi-v1.jpg
+    - assets/images/subcategories/su-tesisati/kombi-petek-tesisati-v1.jpg
+    - assets/images/subcategories/su-tesisati/komple-tesisat-yenileme-v1.jpg
+    - assets/images/subcategories/su-tesisati/lavabo-dusakabin-gideri-v1.jpg
+    - assets/images/subcategories/su-tesisati/musluk-batarya-degisimi-v1.jpg
+    - assets/images/subcategories/su-tesisati/su-aritma-filtre-montaji-v1.jpg
+    - assets/images/subcategories/su-tesisati/su-kacagi-v1.jpg
+    - assets/images/subcategories/su-tesisati/tikaniklik-acma-v1.jpg
+    - assets/images/subcategories/tadilat/alcipan-v1.jpg
+    - assets/images/subcategories/tadilat/banyo-tadilati-v1.jpg
+    - assets/images/subcategories/tadilat/duvar-kirma-orme-v1.jpg
+    - assets/images/subcategories/tadilat/fayans-seramik-v1.jpg
+    - assets/images/subcategories/tadilat/kapi-pencere-revizyonu-v1.jpg
+    - assets/images/subcategories/tadilat/komple-tadilat-v1.jpg
+    - assets/images/subcategories/tadilat/kucuk-tamirat-v1.jpg
+    - assets/images/subcategories/tadilat/mutfak-tadilati-v1.jpg
+    - assets/images/subcategories/tadilat/zemin-parke-v1.jpg
+    - assets/images/subcategories/temizlik/bos-ev-temizligi-v1.jpg
+    - assets/images/subcategories/temizlik/cam-temizligi-v1.jpg
+    - assets/images/subcategories/temizlik/ev-temizligi-v1.jpg
+    - assets/images/subcategories/temizlik/hali-kilim-temizligi-v1.jpg
+    - assets/images/subcategories/temizlik/insaat-sonrasi-temizlik-v1.jpg
+    - assets/images/subcategories/temizlik/koltuk-yatak-temizligi-v1.jpg
+    - assets/images/subcategories/temizlik/merdiven-apartman-temizligi-v1.jpg
+    - assets/images/subcategories/temizlik/ofis-temizligi-v1.jpg
+    - assets/images/subcategories/temizlik/tasinma-oncesi-sonrasi-temizlik-v1.jpg
     - assets/data/tr_localities.json
     - env.dev
     - env.prod

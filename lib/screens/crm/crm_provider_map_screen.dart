@@ -5,6 +5,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../core/crm/crm_staff_environment.dart';
 import '../../core/crm/provider_map_data.dart';
 import '../../core/theme/app_theme.dart';
+import '../../features/job_create/job_intake_config.dart';
 import '../../models/staff_model.dart';
 import '../../services/admin_operations_service.dart';
 import 'widgets/crm_dashboard_widgets.dart';
@@ -673,6 +674,70 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
     }
   }
 
+  /// Kaç usta hangi kategoriyi kapsıyor — her zaman 15 kanonik kategoriye
+  /// göre (JobIntakeConfig.mainCategoryLabels), 0 ustalı kategoriler de
+  /// dahil, en zayıftan en güçlüye sıralı. Reklam planlaması için "hangi
+  /// kategoride usta yok" sorusuna doğrudan cevap (2026-10-28).
+  Widget _categoryCoverageStrip(AdminProviderMapResult result) {
+    // Category strings aren't always written in the exact canonical
+    // spelling ("Kapı / Pencere" vs. JobIntakeConfig's "Kapı/Pencere") —
+    // compare with whitespace stripped so a usta with the data-entry
+    // variant still counts toward their real category (2026-10-28).
+    String normalize(String s) => s.replaceAll(' ', '');
+    final counts = <String, int>{
+      for (final label in JobIntakeConfig.mainCategoryLabels) label: 0,
+    };
+    final normalizedToLabel = {
+      for (final label in JobIntakeConfig.mainCategoryLabels)
+        normalize(label): label,
+    };
+    for (final provider in result.providers) {
+      final covered = <String>{
+        provider.primaryCategory,
+        ...provider.serviceCategories,
+      };
+      for (final category in covered) {
+        final label = normalizedToLabel[normalize(category)];
+        if (label != null) counts[label] = counts[label]! + 1;
+      }
+    }
+    final sorted = counts.entries.toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
+
+    Color colorFor(int count) {
+      if (count == 0) return Colors.redAccent;
+      if (count <= 2) return Colors.orangeAccent;
+      return Colors.greenAccent;
+    }
+
+    return Container(
+      width: double.infinity,
+      color: AppTheme.surfaceOlive,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final entry in sorted)
+            Chip(
+              backgroundColor: colorFor(entry.value).withValues(alpha: 0.18),
+              side: BorderSide(color: colorFor(entry.value)),
+              label: Text(
+                '${entry.key}: ${entry.value}',
+                style: TextStyle(
+                  color: colorFor(entry.value),
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                ),
+              ),
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _mapAndList(AdminProviderMapResult result) {
     final markers = result.providers
         .where((p) => p.hasSafeCentroid)
@@ -684,20 +749,39 @@ class _CrmProviderMapScreenState extends State<CrmProviderMapScreen> {
           ),
         )
         .toSet();
+    return Column(
+      children: [
+        _categoryCoverageStrip(result),
+        Expanded(child: _mapAndListBody(result, markers)),
+      ],
+    );
+  }
+
+  Widget _mapAndListBody(AdminProviderMapResult result, Set<Marker> markers) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final horizontal = constraints.maxWidth >= 900;
         final map = Stack(
           children: [
-            GoogleMap(
-              initialCameraPosition: const CameraPosition(
-                target: LatLng(38.4237, 27.1428),
-                zoom: 10,
+            // Positioned.fill + a stable key: without them the map's
+            // platform view can mount before this Stack/LayoutBuilder has
+            // settled a non-zero size (common right after the FutureBuilder
+            // flips to "done"), which crashes the Maps JS SDK's own
+            // IntersectionObserver setup on web ("parameter 1 is not of
+            // type 'Element'") and leaves the whole map+list area blank —
+            // not an empty-data state, a silent render failure (2026-10-28).
+            Positioned.fill(
+              child: GoogleMap(
+                key: const ValueKey('crm-provider-map'),
+                initialCameraPosition: const CameraPosition(
+                  target: LatLng(38.4237, 27.1428),
+                  zoom: 10,
+                ),
+                markers: markers,
+                myLocationEnabled: false,
+                myLocationButtonEnabled: false,
+                mapToolbarEnabled: false,
               ),
-              markers: markers,
-              myLocationEnabled: false,
-              myLocationButtonEnabled: false,
-              mapToolbarEnabled: false,
             ),
             if (_selected != null)
               Positioned(

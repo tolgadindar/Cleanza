@@ -38,6 +38,13 @@ class AppRoutes {
   static const String jobCreateRoute = '/job-create';
   static const String priceResearchRoute = '/price-research';
   static const String providerEntryRoute = '/provider-entry';
+  /// Public corporate acquisition entry. It reuses the canonical corporate
+  /// LoginScreen; no parallel onboarding or screen-local workflow is created.
+  static const String corporateEntryRoute = '/corporate-entry';
+  /// Kayıt olmadan, yalnızca telefon doğrulamasıyla doğrudan talep akışı —
+  /// web sitesinden derin bağlantı için (2026-11-22). Her zaman herkese
+  /// açık: GuestJobStartScreen zaten kendi telefon/OTP doğrulamasını yapar.
+  static const String guestJobStartRoute = '/guest-job-start';
   static const String accessDeniedRoute = '/access-denied';
   static const String accountInactiveRoute = '/account-inactive';
   static const String notFoundRoute = '/not-found';
@@ -76,6 +83,8 @@ class AppRoutes {
     loginRoute,
     roleSelectionRoute,
     onboardingRoute,
+    guestJobStartRoute,
+    corporateEntryRoute,
     ...legalRoutes,
   };
 
@@ -96,7 +105,13 @@ class AppRoutes {
     accountSettingsRoute,
     jobCreateRoute,
     priceResearchRoute,
-    providerEntryRoute,
+    // providerEntryRoute deliberately excluded (2026-11-22): it must stay
+    // reachable logged-out — on the provider-only web host it's the quick
+    // ad+phone application screen (ProviderQuickLeadScreen), not a gated
+    // destination. Listing it here forced AuthGateScreen's
+    // protected-without-auth branch, which renders a login form via
+    // PublicAuthEntryScreen -> resolveAccountEntryScreen() instead of
+    // _buildPublicEntry()'s host-aware ProviderQuickLeadScreen branch.
     accessDeniedRoute,
     accountInactiveRoute,
     crmRootRoute,
@@ -210,6 +225,9 @@ class AppRoutes {
       case providerEntryRoute:
       case 'provider-entry':
         return providerEntryRoute;
+      case corporateEntryRoute:
+      case 'corporate-entry':
+        return corporateEntryRoute;
       case roleSelectionRoute:
       case 'mode-selection':
         return roleSelectionRoute;
@@ -220,8 +238,9 @@ class AppRoutes {
       case 'login':
         return loginRoute;
       default:
-        if (decisionRoute.startsWith('/'))
+        if (decisionRoute.startsWith('/')) {
           return normalizeInternalRoute(decisionRoute);
+        }
         return null;
     }
   }

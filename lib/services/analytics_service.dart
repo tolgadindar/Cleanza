@@ -1,11 +1,23 @@
 import 'dart:async';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/analytics/attribution_capture_service.dart';
 import '../core/legal/release/cookie_preferences_service.dart';
+import '../core/super_test/super_test_constants.dart';
+import '../core/test_accounts/test_account_constants.dart';
+import 'ga4_bridge.dart';
+import 'google_ads_conversion_bridge.dart';
 import 'meta_conversion_bridge.dart';
+
+/// Google Ads "Kişi" conversion action (account's default lead goal,
+/// AW-18548590476) — the only conversion action configured in the account.
+/// Fired at the same points Meta's 'Lead' event fires, see
+/// phase18_analytics_privacy_contract_test.dart.
+const _googleAdsLeadConversionLabel = 'AW-18548590476/RqWuCOe_2a8dEIyP1IxF';
 
 /// Firebase Analytics Service
 /// Kullanıcı davranışlarını ve özellik kullanımını takip eder
@@ -35,12 +47,35 @@ class AnalyticsService {
 
   Future<bool> _canCollect() async {
     final preferences = await CookiePreferencesService.load();
-    final enabled = preferences.hasDecided && preferences.analyticsEnabled;
+    final enabled =
+        preferences.hasDecided &&
+        preferences.analyticsEnabled &&
+        !_isSandboxAccount();
     await _analytics.setAnalyticsCollectionEnabled(enabled);
     if (enabled && kIsWeb) {
       ensureMetaPixelInitialized();
+      ensureGoogleAdsTagInitialized();
+      ensureGa4Initialized();
     }
     return enabled;
+  }
+
+  /// Sandbox/QA accounts (Super Test, the fixed test-account matrix, and the
+  /// release.*/*.test@ roster in .claude/testing/TEST_ACTORS.md) must never
+  /// count toward real GA4/Meta conversion numbers — internal testing was
+  /// silently inflating ad-measured signups/job-created events. Email alone
+  /// is enough here: this only SUPPRESSES telemetry, it never grants a
+  /// privilege (that stays server-verified per TEST_DATA_POLICY.md).
+  bool _isSandboxAccount() {
+    final email = FirebaseAuth.instance.currentUser?.email
+        ?.trim()
+        .toLowerCase();
+    if (email == null || email.isEmpty) return false;
+    if (TestAccountConstants.isMatrixEmail(email)) return true;
+    if (SuperTestConstants.isSuperTestEmail(email)) return true;
+    if (!email.endsWith('@cleanza.com.tr')) return false;
+    return email.startsWith('release.') ||
+        email.endsWith('.test@cleanza.com.tr');
   }
 
   /// Log event
@@ -48,6 +83,7 @@ class AnalyticsService {
     try {
       if (!await _canCollect()) return;
       await _analytics.logEvent(name: name, parameters: parameters);
+      if (kIsWeb) trackGa4Event(name, parameters ?? const {});
     } catch (e) {
       // Analytics hataları uygulamayı etkilememeli
       debugPrint('Analytics error: $e');
@@ -67,7 +103,11 @@ class AnalyticsService {
         name: 'sign_up',
         parameters: {'method': method, 'role': role},
       );
-      trackMetaCompleteRegistration(method: method, role: role);
+      if (kIsWeb) {
+        trackGa4Event('sign_up', {'method': method, 'role': role});
+      }
+      final eventId = trackMetaCompleteRegistration(method: method, role: role);
+      unawaited(_sendMetaServerEvent('CompleteRegistration', eventId));
     } catch (e) {
       debugPrint('Signup analytics error: $e');
     }
@@ -80,17 +120,21 @@ class AnalyticsService {
   }) async {
     if (!await _canCollect()) return;
     try {
+      final jobCreatedParams = {
+        'job_category': category,
+        'requires_discovery': requiresDiscovery ? 'yes' : 'no',
+      };
       await _analytics.logEvent(
         name: 'job_created',
-        parameters: {
-          'job_category': category,
-          'requires_discovery': requiresDiscovery ? 'yes' : 'no',
-        },
+        parameters: jobCreatedParams,
       );
-      trackMetaJobCreated(
+      if (kIsWeb) trackGa4Event('job_created', jobCreatedParams);
+      final eventId = trackMetaJobCreated(
         category: category,
         requiresDiscovery: requiresDiscovery,
       );
+      unawaited(_sendMetaServerEvent('JobCreated', eventId));
+      if (kIsWeb) trackGoogleAdsConversion(_googleAdsLeadConversionLabel);
     } catch (e) {
       debugPrint('Job-created analytics error: $e');
     }
@@ -113,12 +157,21 @@ class AnalyticsService {
 
   Future<void> logCustomerLandingViewOnce() async {
     if (_customerLandingLogged) return;
+    // Landing widgets build before the cookie banner decision exists (the
+    // banner appears on the very same frame) — gate on _canCollect() here,
+    // not just inside logEvent(), so a build that lands before consent is
+    // decided doesn't permanently consume the "once" guard. The next
+    // rebuild (e.g. after the visitor taps Kabul et, which notifies
+    // CookiePreferencesService.revision) gets a real retry instead of
+    // silently losing the top-of-funnel event forever (2026-10-31).
+    if (!await _canCollect()) return;
     _customerLandingLogged = true;
     await logEvent('customer_landing_view', null);
   }
 
   Future<void> logProviderLandingViewOnce() async {
     if (_providerLandingLogged) return;
+    if (!await _canCollect()) return;
     _providerLandingLogged = true;
     await logEvent('provider_landing_view', null);
   }
@@ -129,8 +182,15 @@ class AnalyticsService {
   Future<void> logJobSummaryViewed({required String category}) =>
       logEvent('job_summary_viewed', {'category': category});
 
-  Future<void> logAuthGateViewed({required String context}) =>
-      logEvent('auth_gate_viewed', {'context': context});
+  /// Also fires a Meta Pixel custom event (web only) — the clearest
+  /// "about to convert" signal in the customer funnel, so Ads Manager can
+  /// build a "reached signup but didn't finish" retargeting Custom
+  /// Audience. The GA4 event alone can't power that: Meta never sees GA4
+  /// events, only its own Pixel/CAPI ones (2026-11-05 red-team finding).
+  Future<void> logAuthGateViewed({required String context}) async {
+    await logEvent('auth_gate_viewed', {'context': context});
+    if (kIsWeb) trackMetaJobIntentShown();
+  }
 
   Future<void> logAuthMethodSelected({required String method}) =>
       logEvent('auth_method_selected', {'method': method});
@@ -161,11 +221,15 @@ class AnalyticsService {
   Future<void> logProviderLeadSubmitted() async {
     if (!await _canCollect()) return;
     try {
+      final leadParams = await _withAttribution(const {});
       await _analytics.logEvent(
         name: 'provider_lead_submitted',
-        parameters: await _withAttribution(const {}),
+        parameters: leadParams,
       );
-      trackMetaProviderLead();
+      if (kIsWeb) trackGa4Event('provider_lead_submitted', leadParams);
+      final eventId = trackMetaProviderLead();
+      unawaited(_sendMetaServerEvent('Lead', eventId));
+      if (kIsWeb) trackGoogleAdsConversion(_googleAdsLeadConversionLabel);
     } catch (e) {
       debugPrint('Provider lead analytics error: $e');
     }
@@ -175,10 +239,12 @@ class AnalyticsService {
   Future<void> logProviderWhatsAppTapped() async {
     if (!await _canCollect()) return;
     try {
+      final contactParams = await _withAttribution(const {});
       await _analytics.logEvent(
         name: 'provider_whatsapp_tapped',
-        parameters: await _withAttribution(const {}),
+        parameters: contactParams,
       );
+      if (kIsWeb) trackGa4Event('provider_whatsapp_tapped', contactParams);
       trackMetaProviderContact();
     } catch (e) {
       debugPrint('Provider contact analytics error: $e');
@@ -208,6 +274,30 @@ class AnalyticsService {
     return {...params, ...attribution};
   }
 
+  // Conversions API corroboration — fires right after the browser Pixel
+  // event above, carrying the same event_id so Meta dedups the pair instead
+  // of double-counting. Only called with a non-null eventId, which only
+  // happens once the Pixel itself already fired (i.e. consent was already
+  // granted — _canCollect() gated the caller before this point). Web-only:
+  // there is no browser Pixel/fbp/fbc on Android to corroborate.
+  Future<void> _sendMetaServerEvent(String eventName, String? eventId) async {
+    if (eventId == null || !kIsWeb) return;
+    try {
+      final cookies = readMetaFbCookies();
+      await FirebaseFunctions.instance
+          .httpsCallable('trackMetaServerEvent')
+          .call({
+            'eventName': eventName,
+            'eventId': eventId,
+            'eventSourceUrl': Uri.base.toString(),
+            if (cookies.fbp != null) 'fbp': cookies.fbp,
+            if (cookies.fbc != null) 'fbc': cookies.fbc,
+          });
+    } catch (e) {
+      debugPrint('Meta CAPI server event error: $e');
+    }
+  }
+
   String _amountBand(double amount) {
     if (amount < 1000) return 'under_1000';
     if (amount < 5000) return '1000_4999';
@@ -235,6 +325,9 @@ class AnalyticsService {
   Future<void> logScreenView(String screenName) async {
     if (!await _canCollect()) return;
     await _analytics.logScreenView(screenName: screenName);
+    if (kIsWeb) {
+      trackGa4Event('screen_view', {'screen_name': screenName});
+    }
   }
 
   /// User property set (e.g., user type)

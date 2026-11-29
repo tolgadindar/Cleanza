@@ -52,8 +52,10 @@ class DefaultFirebaseOptions {
     messagingSenderId: '257449390490',
     projectId: 'cleanza-d4662',
     storageBucket: 'cleanza-d4662.firebasestorage.app',
-    androidClientId: '257449390490-5cg9c7nhl95eapi2f3aard70dkupk0o0.apps.googleusercontent.com',
-    iosClientId: '257449390490-n2drq2k188auhdtp6p50v6l71hi6tfsh.apps.googleusercontent.com',
+    androidClientId:
+        '257449390490-5cg9c7nhl95eapi2f3aard70dkupk0o0.apps.googleusercontent.com',
+    iosClientId:
+        '257449390490-n2drq2k188auhdtp6p50v6l71hi6tfsh.apps.googleusercontent.com',
     iosBundleId: 'com.birtakimyazilim.cleanza',
   );
 
@@ -64,6 +66,12 @@ class DefaultFirebaseOptions {
     projectId: 'cleanza-d4662',
     authDomain: 'cleanza-d4662.firebaseapp.com',
     storageBucket: 'cleanza-d4662.firebasestorage.app',
+    // Without this, firebase_analytics (web) fetches it at runtime from
+    // Firebase's dynamic-config endpoint — an extra network round trip that
+    // silently returns nothing if that lookup ever fails. Confirmed live
+    // (2026-10-20) in the GA4 property itself: this is its real Measurement
+    // ID (analytics.google.com, property a356977677p491387843).
+    measurementId: 'G-TX7Y0PRX2K',
   );
 
   static const FirebaseOptions android = FirebaseOptions(

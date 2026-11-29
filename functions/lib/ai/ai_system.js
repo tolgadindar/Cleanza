@@ -29,6 +29,7 @@ const create_customer_job_request_1 = require("../marketplace/create_customer_jo
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const ai_core_1 = require("./ai_core");
 const pilot_core_1 = require("./pilot_core");
+const platform_message_system_1 = require("../messaging/platform_message_system");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 let aiFailureCount = 0;
 function correlationId(prefix = 'ai') {
@@ -421,15 +422,18 @@ async function moderatePlatformMessageHandler(request) {
         createdAt: firestore_1.FieldValue.serverTimestamp(),
     });
     if (mod.requiresUrgentCase) {
-        await db().collection('ai_risk_events').doc().set({
-            riskType: 'threat',
-            severity: 'critical',
-            sourceModerationId: ref.id,
-            status: 'open',
+        // Bu yol daha önce sadece 'ai_risk_events' yazıyordu, 'crm_cases' hiç
+        // açılmıyordu — gerçek bir tehdit hiçbir personelin kuyruğuna düşmüyordu.
+        // messaging/platform_message_system.ts'teki aynı mantığı (ikisini birden
+        // yazan writeUrgentWorkflow) burada da kullanıyoruz, tekrar yazmıyoruz.
+        await (0, platform_message_system_1.writeUrgentWorkflow)({
+            moderationEventId: ref.id,
+            actorId: uid,
             environment,
-            testRunId: testRunId ?? null,
-            correlationId: corr,
-            createdAt: firestore_1.FieldValue.serverTimestamp(),
+            testRunId: testRunId || undefined,
+            correlation: corr,
+            sourceType,
+            preview: mod.redactedText.slice(0, 280),
         });
     }
     const safeExplanation = mod.action === 'block_message'

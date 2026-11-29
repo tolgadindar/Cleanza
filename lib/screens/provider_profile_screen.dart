@@ -17,6 +17,8 @@ import 'referral_invite_screen.dart';
 import 'provider_service_areas_screen.dart'; // Hizmet Alanlarım
 import 'provider_work_areas_screen.dart'; // Çalışma Bölgeleri
 import 'provider_portfolio_screen.dart'; // Portfolyo Yönetimi
+import 'provider_job_history_screen.dart';
+import 'pro_profile_screen.dart';
 import 'contract_screen.dart';
 import 'legal/public_legal_documents_screen.dart';
 import 'legal/my_legal_documents_screen.dart';
@@ -37,7 +39,6 @@ class ProviderProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final Color kNavyBlue = AppTheme.textCream;
     const Color kRed = Color(0xFFEF4444);
     const footerColor = Color(0xFF3D4F3C);
     final Uri footerUri = Uri.parse("https://cleanza.com.tr/");
@@ -140,10 +141,7 @@ class ProviderProfileScreen extends ConsumerWidget {
                         showLocation: false,
                       );
                     },
-                    child: Icon(
-                      Icons.edit_outlined,
-                      color: AppTheme.textCream,
-                    ),
+                    child: Icon(Icons.edit_outlined, color: AppTheme.textCream),
                   ),
                 ],
               ),
@@ -375,6 +373,14 @@ class ProviderProfileScreen extends ConsumerWidget {
 
             _buildMenuItem(
               context,
+              icon: Icons.history_rounded,
+              title: "İş Geçmişim",
+              subtitle: "Tamamlanan işler, kanıtlar ve puanlar",
+              color: AppTheme.textCream,
+              destination: const ProviderJobHistoryScreen(),
+            ),
+            _buildMenuItem(
+              context,
               icon: Icons.work_outline,
               title: "Hizmet Alanlarım",
               subtitle: "Uzmanlık alanlarınızı seçin",
@@ -392,10 +398,24 @@ class ProviderProfileScreen extends ConsumerWidget {
             _buildMenuItem(
               context,
               icon: Icons.photo_library_outlined,
-              title: "Portfolyo Yönetimi",
-              subtitle: "Çalışmalarınızı paylaşın",
+              title: "Öncesi / Sonrası Portfolyom",
+              subtitle: "Müşterilerin göreceği iş fotoğraflarını yönetin",
               color: AppTheme.textCream,
               destination: const ProviderPortfolioScreen(),
+            ),
+            Builder(
+              builder: (context) {
+                final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+                if (uid.isEmpty) return const SizedBox.shrink();
+                return _buildMenuItem(
+                  context,
+                  icon: Icons.visibility_outlined,
+                  title: "Müşterinin Gördüğü Profil",
+                  subtitle: "Portfolyo, puan ve yorumlarını ön izle",
+                  color: AppTheme.textCream,
+                  destination: ProProfileScreen(providerId: uid),
+                );
+              },
             ),
             _buildMenuItem(
               context,

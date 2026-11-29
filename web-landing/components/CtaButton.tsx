@@ -8,7 +8,7 @@ type CtaProps = {
   children: ReactNode;
   variant?: "primary" | "secondary" | "ghost";
   external?: boolean;
-  trackingRole?: "customer" | "provider" | "pricing";
+  trackingRole?: "customer" | "provider" | "corporate" | "pricing";
 };
 
 const base =

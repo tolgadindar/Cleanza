@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -228,20 +227,32 @@ class _AdaptiveWorkspaceShellState
           ],
         ),
         floatingActionButton: widget.floatingActionButton,
-        bottomNavigationBar: NavigationBar(
-          backgroundColor: AppTheme.surfaceOlive,
-          indicatorColor: AppTheme.accentMustard.withValues(alpha: 0.28),
-          selectedIndex: safeIndex,
-          onDestinationSelected: widget.onDestinationSelected,
-          // >5 destinations (e.g. corporate workspace's 7 tabs) wrap/overlap
-          // each other's labels at phone widths under alwaysShow — only the
-          // active tab's label is worth the space at that count.
-          labelBehavior: widget.destinations.length > 5
-              ? NavigationDestinationLabelBehavior.onlyShowSelected
-              : NavigationDestinationLabelBehavior.alwaysShow,
-          destinations: widget.destinations
-              .map((d) => d.toNavDestination())
-              .toList(),
+        bottomNavigationBar: NavigationBarTheme(
+          data: NavigationBarThemeData(
+            labelTextStyle: WidgetStateProperty.resolveWith((states) {
+              return TextStyle(
+                color: states.contains(WidgetState.selected)
+                    ? AppTheme.accentMustard
+                    : AppTheme.textCream.withValues(alpha: 0.82),
+                fontSize: widget.destinations.length > 5 ? 9.5 : 11,
+                fontWeight: states.contains(WidgetState.selected)
+                    ? FontWeight.w700
+                    : FontWeight.w600,
+              );
+            }),
+          ),
+          child: NavigationBar(
+            backgroundColor: AppTheme.surfaceOlive,
+            indicatorColor: AppTheme.accentMustard.withValues(alpha: 0.28),
+            selectedIndex: safeIndex,
+            onDestinationSelected: widget.onDestinationSelected,
+            // Navigation is recognition, not recall: every destination keeps
+            // its Turkish name visible even when the workspace has six tabs.
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            destinations: widget.destinations
+                .map((d) => d.toNavDestination())
+                .toList(),
+          ),
         ),
       );
     }

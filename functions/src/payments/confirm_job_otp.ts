@@ -15,6 +15,7 @@ import {
   revokeOperationalAddressAccess,
 } from '../marketplace/phase10_closure';
 import { hashOtpCode } from '../marketplace/job_otp_delivery';
+import { autoReleaseIyzicoPaymentForJob } from './iyzico_release';
 
 const db = () => adminFirestore();
 
@@ -251,13 +252,24 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
     await db().collection('providers').doc(providerId).set(lockPayload, { merge: true });
   }
 
+  // Gerçek (mock olmayan) ödemede hakediş otomatik serbest bırakılır — usta
+  // tarafında manuel bir "serbest bırak" düğmesi hiç bağlanmamıştı (owner
+  // kararı, 2026-10-07). Asla job kapanışını bloklamaz/başarısız etmez;
+  // başarısız olursa ödeme paid_held'de kalır, CRM Hakedişler sekmesinde
+  // görünür ve orada çözülür.
+  if (!mock) {
+    void autoReleaseIyzicoPaymentForJob(jobId);
+  }
+
   await Promise.all([
     customerId
-      ? createNotificationForUser(customerId, 'paymentStatus', {
+      ? createNotificationForUser(customerId, 'reviewRequest', {
           relatedJobId: jobId,
-          title: 'İş tamamlandı.',
-          body: 'İşiniz onaylandı ve tamamlandı.',
+          title: 'Son işinizi değerlendirmek ister misiniz?',
+          body: 'İşiniz tamamlandı. Ustanızı puanlayın ve deneyiminizi paylaşın.',
           actionRoute: '/job_detail',
+        }, {
+          notificationId: `${customerId}_reviewRequest_${jobId}`,
         }).catch((error) => {
           console.error('CONFIRM_JOB_OTP_CUSTOMER_NOTIFY_FAILED', { jobId, error });
         })

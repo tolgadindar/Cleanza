@@ -51,6 +51,16 @@ class PricingService {
     return Map<String, dynamic>.from(result.data as Map);
   }
 
+  /// CRM "Dönüşüm Analizi" tab — GA4 + Meta Ads read-only snapshot.
+  Future<Map<String, dynamic>> getGrowthDashboardSnapshot({
+    int days = 7,
+  }) async {
+    final result = await _functions
+        .httpsCallable('getGrowthDashboardSnapshot')
+        .call({'days': days});
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
   Future<Map<String, dynamic>> getFixedPriceCandidates({
     String environment = 'sandbox',
     String? testRunId,
@@ -64,8 +74,12 @@ class PricingService {
     return Map<String, dynamic>.from(result.data as Map);
   }
 
-  Future<Map<String, dynamic>> createCampaign(Map<String, dynamic> payload) async {
-    final result = await _functions.httpsCallable('createCampaign').call(payload);
+  Future<Map<String, dynamic>> createCampaign(
+    Map<String, dynamic> payload,
+  ) async {
+    final result = await _functions
+        .httpsCallable('createCampaign')
+        .call(payload);
     return Map<String, dynamic>.from(result.data as Map);
   }
 
@@ -92,7 +106,9 @@ class PricingService {
   Future<Map<String, dynamic>> updateCampaign(
     Map<String, dynamic> payload,
   ) async {
-    final result = await _functions.httpsCallable('updateCampaign').call(payload);
+    final result = await _functions
+        .httpsCallable('updateCampaign')
+        .call(payload);
     return Map<String, dynamic>.from(result.data as Map);
   }
 
@@ -130,12 +146,14 @@ class PricingService {
     required int customerPriceMinor,
     required int providerNetMinor,
   }) async {
-    final result = await _functions.httpsCallable('approveFixedPricePilot').call({
-      'candidateId': candidateId,
-      'reason': reason,
-      'customerPriceMinor': customerPriceMinor,
-      'providerNetMinor': providerNetMinor,
-    });
+    final result = await _functions
+        .httpsCallable('approveFixedPricePilot')
+        .call({
+          'candidateId': candidateId,
+          'reason': reason,
+          'customerPriceMinor': customerPriceMinor,
+          'providerNetMinor': providerNetMinor,
+        });
     return Map<String, dynamic>.from(result.data as Map);
   }
 
@@ -143,10 +161,9 @@ class PricingService {
     required String packageId,
     required String reason,
   }) async {
-    final result = await _functions.httpsCallable('pauseFixedPricePackage').call({
-      'packageId': packageId,
-      'reason': reason,
-    });
+    final result = await _functions
+        .httpsCallable('pauseFixedPricePackage')
+        .call({'packageId': packageId, 'reason': reason});
     return Map<String, dynamic>.from(result.data as Map);
   }
 
@@ -164,9 +181,9 @@ class PricingService {
 
   /// Başka birinin referans kodunun geçerli olup olmadığını doğrular.
   Future<Map<String, dynamic>> validateReferralCode(String code) async {
-    final result = await _functions
-        .httpsCallable('validateReferralCode')
-        .call({'code': code});
+    final result = await _functions.httpsCallable('validateReferralCode').call({
+      'code': code,
+    });
     return Map<String, dynamic>.from(result.data as Map);
   }
 }

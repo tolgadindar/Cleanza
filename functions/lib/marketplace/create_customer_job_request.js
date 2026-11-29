@@ -34,6 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.__createCustomerJobRequestTestHelpers = exports.createCustomerJobRequest = void 0;
+exports.cleanzaManagedJobPatch = cleanzaManagedJobPatch;
 exports.handleCreateCustomerJobRequest = handleCreateCustomerJobRequest;
 const https_1 = require("firebase-functions/v2/https");
 const admin = __importStar(require("firebase-admin"));
@@ -149,6 +150,22 @@ function pickIntakeFields(input) {
         picked[key] = value;
     }
     return picked;
+}
+/**
+ * "Cleanza Halletsin": the customer asks Cleanza to collect prices itself.
+ * The job is hidden from every provider/operator feed (bids are refused via
+ * visibleToNormalProviders=false); staff quote it through
+ * dispatchJobToInternalTeam.
+ */
+function cleanzaManagedJobPatch(requested) {
+    if (requested !== true)
+        return {};
+    return {
+        cleanzaManaged: true,
+        visibleToNormalProviders: false,
+        visibleToDiscoveryProviders: false,
+        visibleToDiscoveryOperators: false,
+    };
 }
 function removeUndefinedDeep(value) {
     if (value === undefined || value === null)
@@ -504,7 +521,15 @@ async function handleCreateCustomerJobRequest(request) {
     }
     const requiresDiscovery = clientRequiresDiscovery || availability.requiresDiscovery;
     const publicLocation = (0, job_private_data_1.buildPublicLocationText)({ city, district, neighborhood });
-    const publicName = resolvePublicName(user);
+    // Assisted-booking override (18 Kasım 2026, Tolga'nın talimatı): server-verified
+    // per-account flag, never a client-supplied one — only the one account this was
+    // enabled for (via a direct Firestore write, not reachable by any client path) can
+    // submit a job under a different customer-facing name. Every other account keeps
+    // getting its own live profile name exactly as before.
+    const assistedCustomerName = user.assistedBookingEnabled === true
+        ? String(input.customerName ?? '').trim()
+        : '';
+    const publicName = assistedCustomerName || resolvePublicName(user);
     const customerEmail = String(user.email ?? request.auth.token.email ?? '').trim();
     const customerPhone = phoneVerified
         ? String(input.customerPhone ?? user.phoneNumber ?? user.phoneNumberE164 ?? '').trim()
@@ -620,6 +645,8 @@ async function handleCreateCustomerJobRequest(request) {
         commercialProperty: input.commercialProperty === true,
     });
     Object.assign(publicPayload, (0, project_desk_core_1.buildProjectDeskJobPatch)(projectRisk));
+    // Applied last so no earlier patch can re-open a managed job to providers.
+    Object.assign(publicPayload, cleanzaManagedJobPatch(input.cleanzaManaged));
     const effectiveStatus = String(publicPayload.status ?? initialStatus);
     const effectiveOfferStatus = String(publicPayload.offerStatus ?? offerStatus);
     const privatePayload = (0, job_private_data_1.extractPrivateCustomerData)(publicPayload, uid);

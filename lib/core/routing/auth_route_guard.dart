@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/controller/auth_provider.dart';
 import '../analytics/attribution_capture_service.dart';
+import '../analytics/install_referrer_service.dart';
 import '../auth/login_preferences.dart';
 import '../../screens/login_screen.dart';
 import '../../screens/onboarding_screen.dart';
@@ -37,9 +38,6 @@ class AuthRouteGuard {
         '[AuthRouteGuard] route=$requestedRoute authUid=${authUid ?? 'null'} '
         'authEmail=${authEmail ?? 'null'} decision=$decision';
     debugPrint(message);
-    if (kDebugMode || kIsWeb) {
-      print(message);
-    }
   }
 }
 
@@ -176,8 +174,30 @@ class AuthGateScreen extends ConsumerWidget {
         return const RoleSelectionScreen();
       case AppRoutes.onboardingRoute:
         return const OnboardingScreen();
+      case AppRoutes.guestJobStartRoute:
+        // Web sitesinden ("kayıt olmadan iş aç") doğrudan bağlantı hedefi —
+        // host/platform ayrımı yok, her zaman kayıtsız hızlı talep akışı.
+        return const GuestJobStartScreen();
+      case AppRoutes.corporateEntryRoute:
+        // Public corporate acquisition link. Reuse the canonical corporate
+        // login/register flow so role resolution stays backend-authoritative.
+        return const LoginScreen(userType: 'corporate');
       case '/':
       default:
+        // Play Store reklamından gelen ilk açılış (Android, 2026-10-05):
+        // karşılama sihirbazı ve rol seçimi atlanır, reklamın istediği ekran
+        // doğrudan açılır — usta reklamı → hızlı başvuru, müşteri reklamı →
+        // misafir ana ekran (kategori → talep). Sadece o oturumda geçerli.
+        if (!kIsWeb) {
+          switch (InstallReferrerService.sessionIntent) {
+            case InstallIntent.provider:
+              return const ProviderQuickLeadScreen();
+            case InstallIntent.customer:
+              return const HomeScreen();
+            case InstallIntent.none:
+              break;
+          }
+        }
         // İlk ziyarette karşılama sihirbazını göster; bu cihazda daha önce
         // tamamlanmışsa GERÇEK müşteri ana ekranına (HomeScreen — aynen
         // authenticated müşterinin gördüğü ekran, ayrı bir "vitrin" DEĞİL)
