@@ -1287,6 +1287,16 @@ service cloud.firestore {
       allow create: if false;
     }
 
+    // "Cleanza Halletsin" customer requests (submitCustomerQuickLead, Admin SDK
+    // only). Staff read/delete; update may touch only the status field.
+    match /customer_quick_leads/{leadId} {
+      allow read, delete: if isActiveStaff();
+      allow update: if isActiveStaff()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['new', 'contacted'];
+      allow create: if false;
+    }
+
     // --- CRM CASES / TASKS (server-authoritative) ---
     match /crm_cases/{caseId} {
       allow read: if isActiveStaff() && staffHasPermission('cases.read');

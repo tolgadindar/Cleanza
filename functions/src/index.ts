@@ -83,6 +83,7 @@ import { releaseCustomerActiveFlow } from './marketplace/customer_active_flow';
 import { CUSTOMER_JOB_TERMINAL_STATUSES } from './marketplace/customer_open_jobs_policy';
 import { submitProviderOffer } from './marketplace/submit_provider_offer';
 import { submitProviderQuickLead } from './marketplace/provider_quick_lead';
+import { submitCustomerQuickLead } from './marketplace/customer_quick_lead';
 import { updateProviderOffer } from './marketplace/update_provider_offer';
 import {
   assignStrategicFieldAdvisor,
@@ -673,6 +674,7 @@ export {
   reconcileCustomerActiveFlow,
   submitProviderOffer,
   submitProviderQuickLead,
+  submitCustomerQuickLead,
   updateProviderOffer,
   listProjectDeskQueue,
   getProjectDeskCard,

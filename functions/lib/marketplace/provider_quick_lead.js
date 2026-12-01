@@ -5,6 +5,7 @@ exports.sanitizeTrades = sanitizeTrades;
 exports.sanitizeExperienceBand = sanitizeExperienceBand;
 exports.sanitizeAttribution = sanitizeAttribution;
 exports.buildLeadAlertEmail = buildLeadAlertEmail;
+exports.resolveLeadAlertRecipient = resolveLeadAlertRecipient;
 exports.submitProviderQuickLeadHandler = submitProviderQuickLeadHandler;
 /**
  * Anonymous, no-signup "I want to apply" lead capture for the Usta ad
@@ -101,7 +102,8 @@ function buildLeadAlertEmail(params) {
         ].join('\n'),
     };
 }
-async function resolveAlertRecipient() {
+/** Shared by every ad-funnel lead alert (usta + müşteri "Cleanza Halletsin"). */
+async function resolveLeadAlertRecipient() {
     try {
         const snap = await db().collection('system_settings').doc('providerLeadAlerts').get();
         const configured = String(snap.data()?.recipientEmail ?? '').trim();
@@ -113,7 +115,7 @@ async function resolveAlertRecipient() {
 }
 async function emailTeamOfNewLead(params) {
     try {
-        const toEmail = await resolveAlertRecipient();
+        const toEmail = await resolveLeadAlertRecipient();
         const { subject, body } = buildLeadAlertEmail(params);
         const result = await Promise.race([
             (0, email_provider_1.sendEmailNotification)({ toEmail, subject, body }),

@@ -846,13 +846,6 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
             IntakeSummaryList(
               items: _state.buildSummaryItems(phoneVerified: phoneVerified),
             ),
-            if (!_state.isPriceResearchOnly) ...[
-              const SizedBox(height: 12),
-              CleanzaHandlingChoice(
-                cleanzaManaged: _state.cleanzaManaged,
-                onChanged: (v) => setState(() => _state.cleanzaManaged = v),
-              ),
-            ],
             const SizedBox(height: 8),
             Text(
               'Tam adres ustalara ödeme/kabul sonrası paylaşılır.',
@@ -1556,6 +1549,23 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     } else if (legalOutcome != LegalGateOutcome.alreadySatisfied) {
       _showSubmitError('Hizmet talebi için gerekli sözleşmeleri kabul edin.');
       return;
+    }
+
+    // Last question before the job exists: offers, or Cleanza handles it.
+    // Price-research requests never go to Cleanza handling.
+    if (_state.isPriceResearchOnly) {
+      _state.cleanzaManaged = false;
+    } else if (_createdResult == null) {
+      final managed = await CleanzaHandlingSheet.show(
+        context,
+        preselectManaged: _state.cleanzaManaged,
+      );
+      if (!mounted) return;
+      if (managed == null) {
+        _activeSubmitOperationId = null;
+        return;
+      }
+      _state.cleanzaManaged = managed;
     }
 
     setState(() {

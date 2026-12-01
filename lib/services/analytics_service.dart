@@ -235,6 +235,28 @@ class AnalyticsService {
     }
   }
 
+  /// Müşteri ad funnel: the SMS-free "Cleanza Halletsin" form was submitted.
+  /// GA4 event + the Meta job-intent custom event only — deliberately NOT a
+  /// Meta `Lead`: the usta campaign optimises for `Lead`, and customer
+  /// requests firing it would train that campaign on the wrong audience.
+  /// Category only; never the name, phone or note.
+  Future<void> logCustomerQuickLeadSubmitted({required String category}) async {
+    if (!await _canCollect()) return;
+    try {
+      final params = await _withAttribution({'category': category});
+      await _analytics.logEvent(
+        name: 'customer_quick_lead_submitted',
+        parameters: params,
+      );
+      if (kIsWeb) {
+        trackGa4Event('customer_quick_lead_submitted', params);
+        trackMetaJobIntentShown();
+      }
+    } catch (e) {
+      debugPrint('Customer quick lead analytics error: $e');
+    }
+  }
+
   /// Usta ad funnel: "WhatsApp'tan Yaz" was tapped (Meta `Contact`).
   Future<void> logProviderWhatsAppTapped() async {
     if (!await _canCollect()) return;

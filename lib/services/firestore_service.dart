@@ -198,6 +198,8 @@ class FirestoreService {
       // Only an explicit isTestData:true excludes — missing/null/anything
       // else counts as a real job. See the query builders above for why.
       if (doc.data()['isTestData'] == true) continue;
+      // "Cleanza Halletsin" jobs are never listed to providers.
+      if (doc.data()['cleanzaManaged'] == true) continue;
       byId.putIfAbsent(doc.id, () => doc);
     }
     Timestamp? sortKey(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
@@ -2763,6 +2765,21 @@ class FirestoreService {
   Stream<List<Map<String, dynamic>>> getProviderQuickLeads() {
     return _firestore
         .collection('provider_quick_leads')
+        .orderBy('createdAt', descending: true)
+        .limit(50)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => {'id': doc.id, ...doc.data()})
+              .toList(),
+        );
+  }
+
+  /// "Cleanza Halletsin" requests from the SMS-free customer ad form
+  /// (submitCustomerQuickLead) — newest first, staff-only by rules.
+  Stream<List<Map<String, dynamic>>> getCustomerQuickLeads() {
+    return _firestore
+        .collection('customer_quick_leads')
         .orderBy('createdAt', descending: true)
         .limit(50)
         .snapshots()

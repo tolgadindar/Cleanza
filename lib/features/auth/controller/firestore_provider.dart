@@ -145,6 +145,16 @@ final providerQuickLeadsProvider = StreamProvider<List<Map<String, dynamic>>>((
   return firestoreService.getProviderQuickLeads();
 });
 
+final customerQuickLeadsProvider =
+    StreamProvider<List<Map<String, dynamic>>>((ref) {
+      final staff = ref.watch(currentStaffProvider).valueOrNull;
+      if (staff == null || !staff.canAccessCrm) {
+        return const Stream.empty();
+      }
+      final firestoreService = ref.watch(firestoreServiceProvider);
+      return firestoreService.getCustomerQuickLeads();
+    });
+
 // Admin CRM — canlı iş akışı (personel paneli)
 final adminLiveJobsProvider = StreamProvider<List<JobCard>>((ref) {
   final staff = ref.watch(currentStaffProvider).valueOrNull;

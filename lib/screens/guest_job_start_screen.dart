@@ -1,58 +1,117 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../core/legal/release/legal_release_document.dart';
+import '../core/legal/release/legal_release_registry.dart';
 import '../core/theme/app_theme.dart';
+import '../features/job_create/job_intake_config.dart';
 import '../features/job_create/job_intake_wizard_screen.dart';
-import '../features/job_create/widgets/cleanza_halletsin_card.dart';
+import '../services/analytics_service.dart';
+import '../services/customer_quick_lead_service.dart';
 import '../widgets/guide/category_picker_sheet.dart';
+import 'legal/legal_release_document_screen.dart';
 
-/// Kayıt olmadan hızlı iş oluşturma girişi ("kayıtsız iş oluşturma",
-/// 2026-09-28 — müşteri kaybını azaltmak için).
+/// Müşteri ad landing (`#/guest-job-start`): the SMS-free, one-screen
+/// "Cleanza Halletsin" form — service + phone (name and a short note are
+/// optional) -> submitCustomerQuickLead -> CRM "Müşteriler" tab, where staff
+/// calls, finds the usta and presents the price. It creates a lead, never a
+/// job.
 ///
-/// Telefon doğrulamasını artık burada ÖNDEN istemiyor (2026-11-22 red-team
-/// bulgusu): ana ekranın kategori ızgarası (home_screen.dart _openCategory)
-/// zaten misafiri doğrudan sihirbaza sokuyor ve asıl yükleme
-/// (job_media_upload_service.dart) ile gerçek "İş Talebini Gönder" çağrısı
-/// yalnızca _submitJob() içinde, submit anında gerçekleşiyor —
-/// job_intake_wizard_screen.dart'taki o fonksiyon zaten oturumu null
-/// bulursa aynı PhoneVerificationSheet'i o an araya sokup hiçbir veri
-/// kaybı olmadan devam ediyor (2026-09-28 prod olayının düzeltmesi). Bu
-/// ekran eskiden kategoriden hemen sonra AYRICA telefon isteyerek misafiri
-/// henüz hiçbir şey yazmadan SMS beklemeye zorluyordu — iki giriş noktası
-/// arasında gereksiz bir tutarsızlıktı. Artık ikisi de aynı, tek doğrulama
-/// noktasını (submit anı) kullanıyor.
+/// 2026-11-30: ad traffic landed on an auto-opening 15-category picker, then a
+/// 7-step wizard ending in SMS + contracts; 23 ad clicks, 0 reached the SMS
+/// step. The old path stays one tap away ("Kendim adım adım anlatayım":
+/// CategoryPickerSheet -> JobIntakeWizardScreen, whose submit still verifies
+/// the phone at submit time only).
+///
+/// The form is the screen itself, so an ad deep link that opens this as the
+/// app's only route can never end on an empty navigator (2026-11-25 blank
+/// page red-team finding).
 class GuestJobStartScreen extends StatefulWidget {
-  const GuestJobStartScreen({super.key});
+  const GuestJobStartScreen({super.key, this.leadService});
+
+  /// Test seam; production uses [CustomerQuickLeadService].
+  final CustomerQuickLeadService? leadService;
 
   @override
   State<GuestJobStartScreen> createState() => _GuestJobStartScreenState();
 }
 
 class _GuestJobStartScreenState extends State<GuestJobStartScreen> {
+  static const List<String> _categories = JobIntakeConfig.mainCategoryLabels;
+
+  late final CustomerQuickLeadService _service =
+      widget.leadService ?? CustomerQuickLeadService();
+  final _phoneController = TextEditingController();
+  final _nameController = TextEditingController();
+  final _noteController = TextEditingController();
+  String? _category;
+  bool _busy = false;
+  bool _submitted = false;
   bool _pickerOpen = false;
+  String? _error;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  void dispose() {
+    _phoneController.dispose();
+    _nameController.dispose();
+    _noteController.dispose();
+    super.dispose();
   }
 
-  Future<void> _start() async {
+  Future<void> _submit() async {
+    final category = _category;
+    final phone = _phoneController.text.trim();
+    if (category == null) {
+      setState(() => _error = 'Lütfen bir hizmet seçin.');
+      return;
+    }
+    if (phone.length != 10 || !phone.startsWith('5')) {
+      setState(
+        () => _error = 'Telefon numaranızı 5 ile başlayan 10 hane olarak girin.',
+      );
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await _service.submit(
+        category: category,
+        phone: phone,
+        fullName: _nameController.text,
+        note: _noteController.text,
+      );
+      unawaited(
+        AnalyticsService.instance
+            .logCustomerQuickLeadSubmitted(category: category)
+            .catchError((_) {}),
+      );
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _submitted = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = customerQuickLeadUserMessage(e);
+      });
+    }
+  }
+
+  /// Secondary path: the full wizard (offers from ustas). Pushed on top so
+  /// backing out of it returns to this form, never to a blank page.
+  Future<void> _openWizard() async {
     if (_pickerOpen) return;
     _pickerOpen = true;
     final category = await CategoryPickerSheet.show(context);
     _pickerOpen = false;
-    if (!mounted) return;
-    if (category == null) {
-      // Ad deep links (#/guest-job-start) open this as the app's only route:
-      // popping it there left an empty navigator — a blank white page
-      // (2026-11-25 red-team finding; the startup cookie banner closing is
-      // enough to dismiss the sheet). Only go back when there is somewhere
-      // to go back to; otherwise stay and offer the picker again.
-      if (Navigator.of(context).canPop()) Navigator.of(context).pop();
-      return;
-    }
-
-    Navigator.of(context).pushReplacement(
+    if (category == null || !mounted) return;
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => JobIntakeWizardScreen(categoryName: category),
       ),
@@ -65,55 +124,299 @@ class _GuestJobStartScreenState extends State<GuestJobStartScreen> {
       backgroundColor: AppTheme.backgroundOlive,
       body: SafeArea(
         child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Hangi hizmete ihtiyacınız var?',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppTheme.textCream,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Kayıt olmadan birkaç adımda anlatın, onaylı ustalar teklif versin.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppTheme.textCream.withValues(alpha: 0.75),
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: _start,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.accentMustard,
-                      foregroundColor: AppTheme.backgroundOlive,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: const Text(
-                      'Hizmet seç',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const CleanzaHalletsinCard(),
-              ],
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: _submitted ? _successBody() : _formBody(),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  TextStyle get _labelStyle => TextStyle(
+    color: AppTheme.textCream.withValues(alpha: 0.75),
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+  );
+
+  BoxDecoration get _fieldDecoration => BoxDecoration(
+    color: AppTheme.surfaceOlive,
+    borderRadius: BorderRadius.circular(14),
+    border: Border.all(color: AppTheme.textCream.withValues(alpha: 0.12)),
+  );
+
+  Widget _textField({
+    required Key key,
+    required TextEditingController controller,
+    required String hint,
+    int maxLines = 1,
+    int? maxLength,
+    TextCapitalization capitalization = TextCapitalization.sentences,
+  }) {
+    return Container(
+      decoration: _fieldDecoration,
+      child: TextField(
+        key: key,
+        controller: controller,
+        enabled: !_busy,
+        maxLines: maxLines,
+        textCapitalization: capitalization,
+        inputFormatters: [
+          if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
+        ],
+        style: TextStyle(color: AppTheme.textCream, fontSize: 17),
+        decoration: InputDecoration(
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 16,
+            horizontal: 18,
+          ),
+          hintText: hint,
+          hintStyle: TextStyle(
+            color: AppTheme.textCream.withValues(alpha: 0.4),
+            fontSize: 17,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _formBody() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Cleanza Halletsin',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppTheme.textCream,
+            fontSize: 26,
+            fontWeight: FontWeight.w800,
+            height: 1.3,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Hizmeti seçin, telefonunuzu bırakın. Ustaları biz arayalım, '
+          'fiyatı size biz sunalım. SMS kodu ve üyelik yok.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppTheme.textCream.withValues(alpha: 0.8),
+            fontSize: 16,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 24),
+        Text('Hangi hizmet?', style: _labelStyle),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final label in _categories)
+              ChoiceChip(
+                label: Text(label),
+                selected: _category == label,
+                onSelected: _busy
+                    ? null
+                    : (on) => setState(() {
+                        _category = on ? label : null;
+                        _error = null;
+                      }),
+              ),
+          ],
+        ),
+        const SizedBox(height: 22),
+        Text('Telefon Numarası', style: _labelStyle),
+        const SizedBox(height: 8),
+        Container(
+          decoration: _fieldDecoration,
+          child: Row(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 18, right: 6),
+                child: Text(
+                  '+90',
+                  style: TextStyle(
+                    color: AppTheme.textCream.withValues(alpha: 0.7),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Container(
+                height: 26,
+                width: 1,
+                color: AppTheme.textCream.withValues(alpha: 0.18),
+              ),
+              Expanded(
+                child: TextField(
+                  key: const Key('customer_quick_lead_phone'),
+                  controller: _phoneController,
+                  enabled: !_busy,
+                  keyboardType: TextInputType.phone,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(10),
+                  ],
+                  style: TextStyle(color: AppTheme.textCream, fontSize: 17),
+                  decoration: InputDecoration(
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: 16,
+                      horizontal: 10,
+                    ),
+                    hintText: '5XX XXX XX XX',
+                    hintStyle: TextStyle(
+                      color: AppTheme.textCream.withValues(alpha: 0.4),
+                      fontSize: 17,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text('Ad Soyad (isteğe bağlı)', style: _labelStyle),
+        const SizedBox(height: 8),
+        _textField(
+          key: const Key('customer_quick_lead_name'),
+          controller: _nameController,
+          hint: 'Örn: Ayşe Yılmaz',
+          maxLength: 120,
+          capitalization: TextCapitalization.words,
+        ),
+        const SizedBox(height: 18),
+        Text('Kısa not (isteğe bağlı)', style: _labelStyle),
+        const SizedBox(height: 8),
+        _textField(
+          key: const Key('customer_quick_lead_note'),
+          controller: _noteController,
+          hint: 'Örn: Banyo musluğu damlatıyor',
+          maxLines: 3,
+          maxLength: 500,
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 14),
+          Text(
+            _error!,
+            style: const TextStyle(color: Color(0xFFE57373), fontSize: 14),
+          ),
+        ],
+        const SizedBox(height: 22),
+        SizedBox(
+          height: 58,
+          child: ElevatedButton(
+            key: const Key('customer_quick_lead_submit'),
+            onPressed: _busy ? null : _submit,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.accentMustard,
+              foregroundColor: AppTheme.backgroundOlive,
+              disabledBackgroundColor: AppTheme.accentMustard.withValues(
+                alpha: 0.35,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: _busy
+                ? const SizedBox(
+                    height: 24,
+                    width: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text(
+                    'Beni Arayın',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _kvkkNotice(),
+        const SizedBox(height: 8),
+        Center(
+          child: TextButton(
+            key: const Key('customer_quick_lead_wizard'),
+            onPressed: _busy ? null : _openWizard,
+            child: Text(
+              'Kendim adım adım anlatayım, ustalardan teklif alayım',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppTheme.accentMustard, fontSize: 14),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _successBody() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.check_circle, color: AppTheme.accentMustard, size: 64),
+        const SizedBox(height: 16),
+        Text(
+          'Talebiniz alındı, ekibimiz sizi arayacak',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppTheme.textCream,
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            height: 1.35,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Same informational KVKK notice as the usta form
+  /// (provider_quick_lead_screen.dart `_kvkkNotice`): reachable before submit,
+  /// no consent checkbox.
+  Widget _kvkkNotice() {
+    final kvkk = LegalReleaseRegistry.byDocumentType(
+      LegalReleaseDocumentType.kvkkInformationNotice,
+    );
+    final style = TextStyle(
+      color: AppTheme.textCream.withValues(alpha: 0.7),
+      fontSize: 12,
+      height: 1.35,
+    );
+    return Column(
+      children: [
+        Text(
+          'Telefonunuz ve yazdıklarınız, talebinizle ilgili sizinle iletişime '
+          'geçebilmemiz için işlenir.',
+          textAlign: TextAlign.center,
+          style: style,
+        ),
+        if (kvkk != null)
+          TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => LegalReleaseDocumentScreen(entry: kvkk),
+              ),
+            ),
+            style: TextButton.styleFrom(
+              foregroundColor: AppTheme.accentMustard,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(0, 32),
+            ),
+            child: const Text(
+              'KVKK Aydınlatma Metni',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                decoration: TextDecoration.underline,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

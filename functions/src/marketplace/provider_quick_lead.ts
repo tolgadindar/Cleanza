@@ -103,7 +103,8 @@ export function buildLeadAlertEmail(params: {
   };
 }
 
-async function resolveAlertRecipient(): Promise<string> {
+/** Shared by every ad-funnel lead alert (usta + müşteri "Cleanza Halletsin"). */
+export async function resolveLeadAlertRecipient(): Promise<string> {
   try {
     const snap = await db().collection('system_settings').doc('providerLeadAlerts').get();
     const configured = String(snap.data()?.recipientEmail ?? '').trim();
@@ -121,7 +122,7 @@ async function emailTeamOfNewLead(params: {
   experienceBand: string | null;
 }): Promise<void> {
   try {
-    const toEmail = await resolveAlertRecipient();
+    const toEmail = await resolveLeadAlertRecipient();
     const { subject, body } = buildLeadAlertEmail(params);
     const result = await Promise.race([
       sendEmailNotification({ toEmail, subject, body }),
