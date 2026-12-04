@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#2f3e2e">
+  <title>Cleanza Halletsin - Beni Arayın</title>
+  <!--
+    Plain-HTML twin of the Flutter "Cleanza Halletsin" form (#/guest-job-start).
+    Meta/Instagram ad traffic opens inside the in-app browser, where index.html
+    never boots Flutter (see isInAppBrowser there), so the Flutter form is
+    unreachable from ads. This page needs no app: it posts straight to the same
+    callable (submitCustomerQuickLead) using the callable HTTPS protocol, and the
+    request lands in the same CRM card. Keep labels in sync with
+    JobIntakeConfig.mainCategoryLabels.
+  -->
+  <style>
+    *{box-sizing:border-box}html,body{min-height:100%;margin:0}
+    body{background:linear-gradient(145deg,#243324,#344634);color:#f7f3e8;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:20px}
+    main{width:min(100%,480px);margin:0 auto}
+    .card{background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.14);border-radius:24px;padding:24px 18px;box-shadow:0 22px 70px rgba(0,0,0,.28)}
+    .logo{display:block;width:72px;height:72px;object-fit:contain;margin:0 auto 14px;border-radius:50%;background:#fff;padding:5px}
+    h1{font-size:28px;line-height:1.15;margin:0;text-align:center}
+    .lead{color:rgba(247,243,232,.8);line-height:1.5;text-align:center;margin:10px 0 20px}
+    label,.label{display:block;font-weight:700;margin:16px 0 8px}
+    .chips{display:flex;flex-wrap:wrap;gap:8px}
+    .chips label{display:inline-block;margin:0;font-weight:400}
+    .chips input{position:absolute;opacity:0;pointer-events:none}
+    .chips span{display:inline-block;padding:9px 12px;border-radius:999px;border:1px solid rgba(247,243,232,.4);font-size:14px;cursor:pointer}
+    .chips input:checked+span{background:#f5a20a;color:#243324;border-color:#f5a20a;font-weight:700}
+    .chips input:focus-visible+span{outline:2px solid #fff}
+    .phone{display:flex;gap:8px}
+    .prefix{display:flex;align-items:center;padding:0 14px;border-radius:14px;background:rgba(0,0,0,.18);font-weight:700}
+    input[type=tel],input[type=text],textarea{width:100%;font:inherit;font-size:16px;color:#f7f3e8;background:rgba(0,0,0,.18);border:1px solid rgba(247,243,232,.3);border-radius:14px;padding:14px}
+    textarea{min-height:84px;resize:vertical}
+    .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+    .error{color:#ffb4a8;font-size:14px;min-height:20px;margin:12px 0 0}
+    button{width:100%;margin-top:14px;border:0;border-radius:16px;padding:16px 18px;font:inherit;font-weight:850;font-size:18px;background:#f5a20a;color:#243324;cursor:pointer}
+    button[disabled]{opacity:.6}
+    .note{font-size:12px;color:rgba(247,243,232,.62);text-align:center;margin:14px 0 0;line-height:1.5}
+    .note a{color:#f5a20a}
+    .done{text-align:center}
+    .done h1{margin-top:8px}
+    .wa{display:block;margin-top:16px;text-align:center;color:#f7f3e8;border:1px solid rgba(247,243,232,.4);border-radius:16px;padding:14px;text-decoration:none;font-weight:700}
+    #consent{position:fixed;left:0;right:0;bottom:0;background:#fff;color:#243324;padding:12px 16px;font-size:13px;line-height:1.45;box-shadow:0 -6px 24px rgba(0,0,0,.25);z-index:10}
+    #consent[hidden]{display:none}
+    #consent .row{display:flex;gap:8px;margin-top:10px}
+    #consent button{margin:0;padding:10px 12px;font-size:14px;border-radius:12px;font-weight:700}
+    #consent .no{background:#e7ebe4;color:#243324}
+    #consent a{color:#243324;text-decoration:underline}
+  </style>
+</head>
+<body><main><section class="card" id="form-card">
+  <img class="logo" src="/assets/assets/brand/cleanza-master.png" alt="Cleanza">
+  <h1>Cleanza Halletsin</h1>
+  <p class="lead">Hizmeti seçin, telefonunuzu bırakın. Ustaları biz arayalım, fiyatı size biz sunalım. SMS kodu ve üyelik yok.</p>
+  <form id="lead-form" novalidate>
+    <div class="label" id="cat-label">Hangi hizmet?</div>
+    <div class="chips" role="radiogroup" aria-labelledby="cat-label" id="chips"></div>
+    <label for="phone">Telefon Numarası</label>
+    <div class="phone"><span class="prefix">+90</span><input id="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="5XX XXX XX XX"></div>
+    <label for="fullName">Ad Soyad (isteğe bağlı)</label>
+    <input id="fullName" type="text" autocomplete="name" maxlength="120" placeholder="Örn: Ayşe Yılmaz">
+    <label for="note">Kısa not (isteğe bağlı)</label>
+    <textarea id="note" maxlength="500" placeholder="Örn: Banyo musluğu damlatıyor"></textarea>
+    <div class="hp" aria-hidden="true"><label for="website">Web sitesi</label><input id="website" type="text" tabindex="-1" autocomplete="off"></div>
+    <p class="error" id="error" role="alert"></p>
+    <button type="submit" id="submit">Beni Arayın</button>
+    <p class="note">Telefonunuz ve yazdıklarınız, talebinizle ilgili sizinle iletişime geçebilmemiz için işlenir. Size SMS ve yapay zekâ destekli aramayla da ulaşabiliriz. <a href="/gizlilik.html" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a></p>
+  </form>
+</section>
+<div id="consent" hidden role="dialog" aria-label="Çerez tercihi">
+  Reklam performansını ölçmek için çerez kullanmamıza izin verir misiniz? Reddederseniz form aynen çalışır. <a href="/gizlilik.html" target="_blank" rel="noopener">Ayrıntı</a>
+  <div class="row"><button type="button" class="no" id="consent-no">Reddet</button><button type="button" id="consent-yes">Kabul et</button></div>
+</div>
+<section class="card done" id="done-card" hidden>
+  <img class="logo" src="/assets/assets/brand/cleanza-master.png" alt="Cleanza">
+  <h1>Talebiniz alındı, ekibimiz sizi arayacak</h1>
+  <p class="lead">Mesai saatlerinde genellikle aynı gün dönüyoruz. Acelesi varsa WhatsApp'tan da yazabilirsiniz.</p>
+  <a class="wa" href="https://wa.me/905441995035" rel="noopener">WhatsApp'tan yaz</a>
+</section></main>
+<script>
+(function () {
+  var CATEGORIES = ['Temizlik','Su Tesisatı','Elektrik','Boya/Badana','Montaj','Tadilat','Beyaz Eşya','Kombi ve Klima','Peyzaj','Kapı/Pencere','İlaçlama / Haşere','Periyodik Bakım','Çilingir','Su Arıtma','Demir Doğrama'];
+  var ENDPOINT = 'https://us-central1-cleanza-d4662.cloudfunctions.net/submitCustomerQuickLead';
+  var chips = document.getElementById('chips');
+  CATEGORIES.forEach(function (c, i) {
+    var l = document.createElement('label');
+    l.innerHTML = '<input type="radio" name="category"><span></span>';
+    l.firstChild.value = c; l.firstChild.id = 'cat-' + i; l.lastChild.textContent = c;
+    chips.appendChild(l);
+  });
+  var q = new URLSearchParams(location.search);
+  var attribution = {};
+  ['utm_source','utm_medium','utm_campaign','utm_content'].forEach(function (k) { if (q.get(k)) attribution[k] = q.get(k); });
+  var preset = q.get('hizmet');
+  if (preset) { var m = document.querySelector('input[name=category][value="' + preset.replace(/"/g, '') + '"]'); if (m) m.checked = true; }
+
+  var form = document.getElementById('lead-form');
+  var error = document.getElementById('error');
+  var btn = document.getElementById('submit');
+  function digitsOf(v) {
+    var d = (v || '').replace(/\D/g, '');
+    if (d.indexOf('90') === 0 && d.length === 12) d = d.slice(2);
+    if (d.indexOf('0') === 0 && d.length === 11) d = d.slice(1);
+    return d;
+  }
+  function track(name, params) {
+    try { if (window.gtag) window.gtag('event', name, params || {}); } catch (e) {}
+  }
+  // Meta Pixel: same dataset id and same rule as web/index.html - it loads only
+  // after the visitor accepts analytics cookies. Ad traffic opens this page in
+  // the Instagram/Facebook in-app browser (Flutter does not boot there), so
+  // without this Meta never sees a page view or a lead.
+  var PIXEL_ID = '2168595740419823';
+  var CONSENT_KEY = 'cleanza_halletsin_analytics';
+  var pixelOn = false;
+  var intentSent = false;
+  // The customer ad set optimises on JobIntentShown: send it once, as soon as a
+  // service is selected (also right after consent, if it was picked earlier).
+  function sendIntent() {
+    if (intentSent || !pixelOn || !window.fbq || !document.querySelector('input[name=category]:checked')) return;
+    intentSent = true;
+    window.fbq('trackCustom', 'JobIntentShown', { content_name: 'customer_job_intent' });
+  }
+  function initPixel() {
+    if (pixelOn) return;
+    pixelOn = true;
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+    window.fbq('init', PIXEL_ID);
+    window.fbq('track', 'PageView');
+    sendIntent();
+  }
+  chips.addEventListener('change', sendIntent);
+  var consentBar = document.getElementById('consent');
+  var stored = null;
+  try { stored = window.localStorage.getItem(CONSENT_KEY); } catch (e) {}
+  if (stored === 'yes') initPixel();
+  else if (stored !== 'no') consentBar.hidden = false;
+  function choose(v) {
+    try { window.localStorage.setItem(CONSENT_KEY, v); } catch (e) {}
+    consentBar.hidden = true;
+    if (v === 'yes') initPixel();
+  }
+  document.getElementById('consent-yes').addEventListener('click', function () { choose('yes'); });
+  document.getElementById('consent-no').addEventListener('click', function () { choose('no'); });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    error.textContent = '';
+    var picked = document.querySelector('input[name=category]:checked');
+    var phone = digitsOf(document.getElementById('phone').value);
+    if (!picked) { error.textContent = 'Lütfen bir hizmet seçin.'; return; }
+    if (!/^5\d{9}$/.test(phone)) { error.textContent = 'Telefon numaranızı 5 ile başlayan 10 hane olarak girin.'; return; }
+    var data = { category: picked.value, phone: phone };
+    var fullName = document.getElementById('fullName').value.trim();
+    var note = document.getElementById('note').value.trim();
+    var website = document.getElementById('website').value.trim();
+    if (fullName) data.fullName = fullName;
+    if (note) data.note = note;
+    if (website) data.website = website;
+    attribution.funnel = 'halletsin_html';
+    data.attribution = attribution;
+    btn.disabled = true; btn.textContent = 'Gönderiliyor...';
+    fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: data }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (res) {
+        if (!res.ok || res.body.error) {
+          var msg = res.body.error && res.body.error.message;
+          var status = res.body.error && res.body.error.status;
+          throw new Error(status === 'INVALID_ARGUMENT' || status === 'RESOURCE_EXHAUSTED' ? msg : '');
+        }
+        track('customer_quick_lead_submitted', { category: data.category, funnel: 'halletsin_html' });
+        // Standard Lead event (no phone or name sent) so Ads Manager can count and optimise on it.
+        if (pixelOn && window.fbq) window.fbq('track', 'Lead', { content_name: 'customer_quick_lead', content_category: data.category, status: 'submitted' });
+        document.getElementById('form-card').hidden = true;
+        document.getElementById('done-card').hidden = false;
+        window.scrollTo(0, 0);
+      })
+      .catch(function (err) {
+        error.textContent = (err && err.message) || 'Talebiniz gönderilemedi. Lütfen tekrar deneyin.';
+        btn.disabled = false; btn.textContent = 'Beni Arayın';
+      });
+  });
+})();
+</script>
+</body>
+</html>

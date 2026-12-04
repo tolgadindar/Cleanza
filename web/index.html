@@ -389,7 +389,7 @@
         <h1>İhtiyacını seç.<br>Cleanzala, hallolsun.</h1>
         <p class="lead">Ev ve iş yerindeki hizmet ihtiyacını birkaç adımda anlat; uygunluk ve hizmet bölgesi kontrolünden sonra ustalardan teklif al.</p>
         <div class="actions">
-          <a class="action primary" href="/go/musteri.html">Hizmet talebi oluştur</a>
+          <a class="action primary" href="/go/halletsin.html">Hizmet talebi oluştur</a>
           <a class="action secondary" href="/ustalar-icin">Usta olarak katıl</a>
         </div>
       </section>
@@ -506,6 +506,25 @@
       }
       var notice = document.getElementById('cleanza-iab-notice');
       if (notice) notice.remove();
+      // Flutter never boots here (above), and on the app/CRM hosts the HTML
+      // fallback is hidden (.cleanza-private-host) - so ad visitors inside
+      // Instagram/Facebook saw a blank white page (2026-12-03). Send them to
+      // the static forms that work without the app, or un-hide the fallback.
+      var iabHost = (window.location.hostname || '').toLowerCase();
+      var iabHash = window.location.hash || '';
+      var iabHashQuery = iabHash.indexOf('?') >= 0 ? iabHash.slice(iabHash.indexOf('?')) : '';
+      var iabQuery = currentQuery || iabHashQuery;
+      var iabTarget = null;
+      if (iabHash.indexOf('#/provider') === 0 || iabHost.indexOf('cleanza-app-35ca2.') === 0) {
+        iabTarget = '/go/usta-basvuru';
+      } else if (iabHash.indexOf('#/guest-job-start') === 0) {
+        iabTarget = '/go/halletsin';
+      }
+      if (iabTarget) {
+        window.location.replace(iabTarget + iabQuery);
+        return;
+      }
+      document.documentElement.classList.remove('cleanza-private-host');
     })();
   </script>
 </body>
