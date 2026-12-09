@@ -10,6 +10,7 @@ import '../core/theme/app_theme.dart';
 import '../features/notifications/notification_providers.dart';
 import '../models/app_notification.dart';
 import '../utils/feedback_utils.dart';
+import '../widgets/common/linkified_text.dart';
 
 class NotificationsListScreen extends ConsumerWidget {
   const NotificationsListScreen({super.key});
@@ -282,8 +283,9 @@ class _NotificationCard extends StatelessWidget {
                       ),
                     ),
                     SizedBox(height: 6.h),
-                    Text(
+                    LinkifiedText(
                       notification.body,
+                      linkColor: AppTheme.accentMustard,
                       style: TextStyle(
                         color: AppTheme.textCream.withValues(alpha: 0.8),
                         fontSize: 13,

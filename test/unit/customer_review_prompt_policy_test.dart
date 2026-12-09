@@ -56,7 +56,7 @@ void main() {
       jobs: [
         _job(
           id: 'open',
-          status: JobStatus.open,
+          status: JobStatus.pending,
           createdAt: DateTime(2026, 10, 2),
         ),
         _job(
