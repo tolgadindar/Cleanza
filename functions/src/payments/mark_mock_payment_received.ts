@@ -3,6 +3,8 @@ import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import { isSimpleTestEmail } from '../test_accounts/panel_admin_auth';
 import { createNotificationForUser } from '../notifications/notification_engine';
+import { isProductInstallJob } from '../marketplace/product_order_core';
+import { markProductOrderPaid } from '../marketplace/product_orders';
 import {
   assertLegalRequirements,
   LegalProtectedAction,
@@ -82,6 +84,11 @@ async function assertCanMarkMockPayment(
 }
 
 export const markMockPaymentReceived = onCall(async (request) => {
+  // Giriş, iş kaydına bakmadan önce: aksi halde girişsiz biri "iş bulunamadı"
+  // ile "yetkiniz yok" farkından iş kimliklerinin varlığını öğrenebilir.
+  if (!request.auth?.uid) {
+    throw new HttpsError('unauthenticated', 'Giriş gerekli');
+  }
   const jobId = String(request.data?.jobId ?? '').trim();
   if (!jobId) {
     throw new HttpsError('invalid-argument', 'jobId gerekli');
@@ -209,6 +216,30 @@ export const markMockPaymentReceived = onCall(async (request) => {
       status: 'discovery_paid_assigned',
       paymentStatus: 'mock_paid',
     };
+  }
+
+  // Ürün + montaj siparişi: tek-aktif-iş kilidi konmaz (satıcının birçok
+  // siparişi olur); ödeme geçişi ve satıcı bildirimi sipariş modülünde.
+  if (isProductInstallJob(job)) {
+    // Gerçek (test olmayan) ürün siparişi test ödemesiyle "ödendi" sayılamaz:
+    // satıcı parası alınmamış bir ürünü takmaya gider. Yönetici dahil.
+    if (job.isTestData !== true) {
+      throw new HttpsError('permission-denied', 'Ürün siparişinde test ödemesi yalnız test siparişlerinde kullanılabilir.');
+    }
+    const outcome = await markProductOrderPaid({ jobId, mock: true });
+    if (outcome === 'cancelled') {
+      throw new HttpsError('failed-precondition', 'Sipariş iptal edilmiş.');
+    }
+    await jobRef.set(
+      {
+        paymentProvider: 'mock',
+        isMockPayment: true,
+        mockPaymentConfirmedAt: adminFieldValue().serverTimestamp(),
+      },
+      { merge: true },
+    );
+    console.log('MOCK_PAYMENT_CONFIRMED_PRODUCT_ORDER', { jobId, outcome });
+    return { ok: true, jobId, status: 'payment_received', paymentStatus: 'mock_paid' };
   }
 
   const acceptedOfferId = String(

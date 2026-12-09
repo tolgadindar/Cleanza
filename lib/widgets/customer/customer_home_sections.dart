@@ -185,6 +185,50 @@ class CustomerHomeSections {
       ),
     );
   }
+
+  /// Ürün + montaj pazaryeri girişi (Faz A: İzmir, avize).
+  static Widget installedProductsEntry({required VoidCallback onTap}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: AppTheme.surfaceOlive,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Icon(Icons.light_outlined, color: AppTheme.accentMustard),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Montaj Dahil Ürünler',
+                        style: TextStyle(
+                          color: AppTheme.textCream,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'İzmir · montaj dahil fiyat, ödeme montaja kadar güvende',
+                        style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: AppTheme.secondaryGrey),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _ServiceCard extends StatelessWidget {

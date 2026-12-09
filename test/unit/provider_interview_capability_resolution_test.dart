@@ -70,7 +70,7 @@ void main() {
       expect(config, isNotNull);
       expect(config!.serviceId, 'klima');
       expect(config.requiredProviderDocuments, isEmpty);
-      expect(config.regulatedSubcategories, hasLength(2));
+      expect(config.regulatedSubcategories, hasLength(3));
       expect(
         config.regulatedSubcategories
             .firstWhere((s) => s.id == 'kombi_dogalgaz')

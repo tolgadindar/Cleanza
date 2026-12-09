@@ -26,6 +26,7 @@ import { adminFirestore } from '../test_accounts/admin_sdk';
 import { resolveServiceConfig, RegulatedSubcategory, ServiceTypeConfig } from '../services/service_catalog';
 import { normalizeTr } from './text_normalize';
 import { toDate } from './regulated_credentials';
+import { isProviderUserDoc, productSellerAllowed } from './product_order_core';
 
 const db = () => adminFirestore();
 
@@ -266,6 +267,53 @@ export const submitProviderCapabilityRequest = onCall(
     const categoryId = String(request.data?.categoryId ?? '').trim();
     if (!categoryId) throw new HttpsError('invalid-argument', 'categoryId gerekli.');
     const subcategoryIdInput = String(request.data?.subcategoryId ?? '').trim();
+
+    // Ürün + montaj satıcısı: katalogda kategori değil, belge istemeyen bir
+    // yetki. Açık pazaryeri (sahip kararı 2026-12-08): onaylı ustanın
+    // başvurusu anında onaylanır (eski istemcilerdeki "Satıcı olarak başvur"
+    // düğmesi tek dokunuşla Ürünlerim'i açar); onaysız ustanınki 'pending'
+    // kalır; ekibin verdiği engel (reddet/askıya al) başvuruyla kalkmaz.
+    if (categoryId === 'product_seller') {
+      const userSnap = await db().collection('users').doc(uid).get();
+      const user = (userSnap.data() ?? {}) as Record<string, unknown>;
+      if (!isProviderUserDoc(user)) {
+        throw new HttpsError('permission-denied', 'Ürün satıcılığı başvurusu yalnız usta hesaplarına açıktır.');
+      }
+      const capRef = db().collection('providerCapabilities').doc(`${uid}_product_seller`);
+      const current = await capRef.get();
+      const currentStatus = current.exists ? String(current.data()?.status ?? '') : null;
+      if (currentStatus === 'approved') {
+        return { ok: true, requiresReview: false, alreadyApproved: true };
+      }
+      const verdict = productSellerAllowed(user, currentStatus);
+      if (!verdict.ok && verdict.reason === 'blocked') {
+        throw new HttpsError('failed-precondition', 'Ürün satışınız Cleanza tarafından durduruldu. Destek ile iletişime geçin.');
+      }
+      if (currentStatus === 'pending' && !verdict.ok) {
+        return { ok: true, requiresReview: true, alreadyApproved: false };
+      }
+      // Test işareti istemciden değil sunucudaki kullanıcı belgesinden gelir
+      // (product_catalog.ts ile aynı kaynak) — sahte isTestData ile gerçek
+      // bir usta test kuyruğuna, test ustası gerçek kuyruğa geçemez.
+      const isTest = user.isTestAccount === true;
+      const serverRunId = String(user.activeSuperTestRunId ?? user.testRunId ?? '').trim();
+      await capRef.set(
+        {
+          providerId: uid,
+          categoryId: 'product_seller',
+          subcategoryId: null,
+          subcategoryLabel: 'Ürün + montaj satıcısı',
+          requiredDocuments: [],
+          status: verdict.ok ? 'approved' : 'pending',
+          submittedAt: new Date(),
+          ...(verdict.ok ? { approvedAt: new Date(), approvedBy: 'open_marketplace_auto' } : {}),
+          isTestData: isTest,
+          testRunId: isTest ? serverRunId || `legal_gate_${uid}` : null,
+        },
+        { merge: true },
+      );
+      return { ok: true, requiresReview: !verdict.ok, alreadyApproved: false };
+    }
 
     const config = resolveServiceConfig({ serviceId: categoryId, categoryId });
     if (!config || DEDICATED_DOMAINS.has(config.serviceId)) {

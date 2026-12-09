@@ -11,6 +11,7 @@ import '../../core/services/service_catalog.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/users/public_display_name.dart';
 import '../../models/staff_model.dart';
+import '../../features/products/widgets/crm_product_listing_review_card.dart';
 
 /// One provider's merged review state — account approval, category-specific
 /// providerCapabilities requests, and general verificationDocuments — so the
@@ -118,6 +119,7 @@ Future<String?> _promptRejectionReason(BuildContext context) async {
 }
 
 String categoryLabel(String categoryId) {
+  if (categoryId == 'product_seller') return 'Ürün + montaj satıcısı';
   final config = ServiceCatalog.resolve(serviceId: categoryId);
   return config?.serviceName ?? categoryId;
 }
@@ -346,6 +348,7 @@ class _CrmProviderCapabilityReviewScreenState
                 const SizedBox(height: 12),
                 _buildGateModeBanner(),
                 const SizedBox(height: 20),
+                const CrmProductListingReviewCard(),
                 if (_summaries.isEmpty)
                   Center(
                     child: Padding(
@@ -1039,7 +1042,8 @@ class _CrmProviderReviewDetailScreenState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              subcategoryLabel != null && subcategoryLabel.isNotEmpty
+              subcategoryLabel != null && subcategoryLabel.isNotEmpty &&
+                      subcategoryLabel != categoryLabel(categoryId)
                   ? '${categoryLabel(categoryId)} — $subcategoryLabel'
                   : categoryLabel(categoryId),
               style: TextStyle(

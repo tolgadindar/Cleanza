@@ -9,13 +9,17 @@ import { createNotificationForUser } from '../notifications/notification_engine'
 import { unlockDependentJobsForParent } from '../marketplace/discovery_workplan';
 import {
   createFinalDeliveryRecord,
+  effectiveOtpAttempts,
   evaluateOtpEligibilityPure,
   isMockPaymentJob,
+  MAX_OTP_ATTEMPTS,
   loadOtpGateContext,
   revokeOperationalAddressAccess,
 } from '../marketplace/phase10_closure';
 import { hashOtpCode } from '../marketplace/job_otp_delivery';
 import { autoReleaseIyzicoPaymentForJob } from './iyzico_release';
+import { isProductInstallJob } from '../marketplace/product_order_core';
+import { recordProductOrderCompletion } from '../marketplace/product_orders';
 
 const db = () => adminFirestore();
 
@@ -86,7 +90,10 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
   }
 
   // Provider path still requires active lock when provider confirms.
-  if (actorIsProvider && !actorIsCustomer) {
+  // Ürün + montaj siparişinde satıcının aynı anda birçok siparişi olur;
+  // tek-aktif-iş kilidi hiç konmaz, burada da aranmaz.
+  const productOrder = isProductInstallJob(job);
+  if (actorIsProvider && !actorIsCustomer && !productOrder) {
     const lock = await readProviderLock(providerId);
     if (lock.activeJobId !== jobId || !lock.isLocked) {
       throw new HttpsError(
@@ -107,6 +114,7 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
     throw new HttpsError('failed-precondition', 'Bu iş zaten tamamlandı');
   }
 
+  const workflowForAttempts = (job.workflow as Record<string, unknown> | undefined) ?? {};
   const eligibility = evaluateOtpEligibilityPure({
     job,
     evidenceDocs: gateCtx.evidenceDocs,
@@ -117,6 +125,7 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
     actorIsCustomer,
     actorIsProvider,
     activeSuperTestRunId: activeRun,
+    otpAttempts: effectiveOtpAttempts(workflowForAttempts),
   });
 
   const workflow = (job.workflow as Record<string, unknown> | undefined) ?? {};
@@ -138,7 +147,7 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
 
   // Wrong OTP increments attempt counter even when other gates would pass.
   if (!otpMatchesHash && (acceptedCodes.size === 0 || !acceptedCodes.has(otp))) {
-    const attempts = Number(workflow.otpAttemptCount ?? 0) + 1;
+    const attempts = effectiveOtpAttempts(workflow) + 1;
     await jobRef.set(
       {
         workflow: {
@@ -150,7 +159,7 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
       },
       { merge: true },
     );
-    if (attempts >= 5) {
+    if (attempts >= MAX_OTP_ATTEMPTS) {
       throw new HttpsError(
         'resource-exhausted',
         'Onay kodu deneme limiti aşıldı. Destek ile iletişime geçin.',
@@ -217,6 +226,9 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
     progressPercent: 100,
     finalDeliveryId: delivery.finalDeliveryId,
     operationalAddressRevoked: true,
+    ...(productOrder
+      ? { productOrder: { ...((job.productOrder as Record<string, unknown>) ?? {}), stage: 'completed', completedAt: ts } }
+      : {}),
     workflow: {
       ...workflow,
       otpRequired: true,
@@ -241,7 +253,13 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
     ...jobPayload,
   });
 
-  if (providerId) {
+  if (productOrder) {
+    await recordProductOrderCompletion(jobId, job).catch((error) =>
+      console.error('CONFIRM_JOB_OTP_PRODUCT_COMPLETION_FAILED', { jobId, error }),
+    );
+  }
+
+  if (providerId && !productOrder) {
     const lockPayload = {
       activeJobId: adminFieldValue().delete(),
       isLockedByActiveJob: false,

@@ -1,0 +1,266 @@
+import 'dart:async';
+
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/errors/safe_user_error.dart';
+import '../../../core/routing/app_routes.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../screens/payment_pending_screen.dart';
+import '../../../utils/feedback_utils.dart';
+import '../../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../auth/controller/auth_provider.dart';
+import '../product_marketplace_models.dart';
+import '../product_marketplace_service.dart';
+import '../widgets/product_ui.dart';
+
+/// Tek satıcılı sepet: adetler, ilçe, sunucu fiyatı (çoklu ürün indirimi),
+/// adres + tercih edilen montaj günü → sipariş → mevcut ödeme ekranı.
+class ProductCartScreen extends ConsumerStatefulWidget {
+  const ProductCartScreen({super.key});
+
+  @override
+  ConsumerState<ProductCartScreen> createState() => _ProductCartScreenState();
+}
+
+class _ProductCartScreenState extends ConsumerState<ProductCartScreen> {
+  final _address = TextEditingController();
+  final _note = TextEditingController();
+  final _preferred = TextEditingController();
+  // Aynı sepet için tekrar basışta aynı sipariş (sunucu idempotent).
+  String _orderId = const Uuid().v4().replaceAll('-', '');
+  Map<String, dynamic>? _quote;
+  String? _quoteError;
+  bool _quoting = false;
+  bool _submitting = false;
+  String _quotedKey = '';
+  Timer? _debounce;
+  String? _uid;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _address.dispose();
+    _note.dispose();
+    _preferred.dispose();
+    super.dispose();
+  }
+
+  String _cartKey(ProductCart cart) =>
+      '$_uid|${cart.sellerId}|${cart.district}|${cart.quantities.entries.map((e) => '${e.key}:${e.value}').join(',')}';
+
+  void _scheduleQuote(ProductCart cart) {
+    final key = _cartKey(cart);
+    if (key == _quotedKey) return;
+    _quotedKey = key;
+    _orderId = const Uuid().v4().replaceAll('-', '');
+    _debounce?.cancel();
+    if (cart.isEmpty || cart.district == null || _uid == null) {
+      _quote = null;
+      _quoteError = null;
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 350), () async {
+      setState(() => _quoting = true);
+      try {
+        final q = await ref.read(productMarketplaceServiceProvider).quote(
+              sellerId: cart.sellerId!,
+              items: cart.payloadItems,
+              district: cart.district!,
+            );
+        if (!mounted || key != _quotedKey) return;
+        setState(() {
+          _quote = q;
+          _quoteError = null;
+        });
+      } catch (e) {
+        if (!mounted || key != _quotedKey) return;
+        setState(() {
+          _quote = null;
+          _quoteError = e is FirebaseFunctionsException ? (e.message ?? 'Fiyat alınamadı.') : SafeUserError.messageFor(e);
+        });
+      } finally {
+        if (mounted) setState(() => _quoting = false);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cart = ref.watch(productCartProvider);
+    final user = ref.watch(currentUserModelProvider).valueOrNull;
+    _uid = user?.uid;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scheduleQuote(cart);
+    });
+
+    return Scaffold(
+      backgroundColor: AppTheme.backgroundOlive,
+      appBar: const CleanzaWorkspaceAppBar(title: 'Sepetim'),
+      body: cart.isEmpty
+          ? Center(child: mutedText('Sepetiniz boş.'))
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                mutedText('Satıcı: ${cart.sellerName ?? '—'}'),
+                const SizedBox(height: 8),
+                ...cart.quantities.entries.map((e) {
+                  final l = cart.listings[e.key];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: SectionCard(
+                      padding: const EdgeInsets.all(8),
+                      child: Row(
+                        children: [
+                          SizedBox(width: 64, child: ProductImage(url: l?.images.firstOrNull, height: 64, radius: 8)),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(l?.title ?? e.key,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: AppTheme.textCream)),
+                          ),
+                          IconButton(
+                            onPressed: () => cart.setQuantity(e.key, e.value - 1),
+                            icon: Icon(Icons.remove_circle_outline, color: AppTheme.accentMustard),
+                          ),
+                          Text('${e.value}', style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w800)),
+                          IconButton(
+                            onPressed: e.value >= ProductMarketplace.maxQuantity
+                                ? null
+                                : () => cart.setQuantity(e.key, e.value + 1),
+                            icon: Icon(Icons.add_circle_outline, color: AppTheme.accentMustard),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+                const SizedBox(height: 8),
+                DistrictPicker(value: cart.district, onChanged: cart.setDistrict),
+                const SizedBox(height: 12),
+                _totalCard(cart, user == null),
+                const SizedBox(height: 16),
+                if (user != null) ...[
+                  titleText('Montaj adresi'),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _address,
+                    maxLines: 2,
+                    style: TextStyle(color: AppTheme.textCream),
+                    decoration: const InputDecoration(
+                      labelText: 'Açık adres (mahalle, sokak, bina, daire)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _note,
+                    style: TextStyle(color: AppTheme.textCream),
+                    decoration: const InputDecoration(
+                      labelText: 'Adres tarifi (isteğe bağlı)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _preferred,
+                    style: TextStyle(color: AppTheme.textCream),
+                    decoration: const InputDecoration(
+                      labelText: 'Tercih ettiğiniz montaj günü/saati (ör. Cumartesi öğleden sonra)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  mutedText('Tam adresiniz yalnız ödemeden sonra ve yalnız satıcıya gösterilir. '
+                      'Satıcı 24 saat içinde onaylamazsa ödemenizin tamamı iade edilir.'),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: _quote == null || _submitting || _quoting ? null : () => _submit(cart),
+                    child: _submitting
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Text('Siparişi oluştur ve öde'),
+                  ),
+                ] else
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).pushNamed(AppRoutes.loginRoute),
+                    child: const Text('Sipariş için giriş yapın'),
+                  ),
+              ],
+            ),
+    );
+  }
+
+  Widget _totalCard(ProductCart cart, bool signedOut) {
+    final q = _quote;
+    final discount = (q?['multiItemDiscount'] as num?)?.toDouble() ?? 0;
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (cart.district == null)
+            mutedText('Fiyat için ilçenizi seçin.')
+          else if (signedOut)
+            mutedText('Kesin fiyat giriş yaptıktan sonra hesaplanır.')
+          else if (_quoting && q == null)
+            const Center(child: CircularProgressIndicator())
+          else if (_quoteError != null)
+            Text(_quoteError!, style: TextStyle(color: CleanzaColors.error))
+          else if (q != null) ...[
+            Text('${q['itemCount']} ürün · montaj dahil', style: TextStyle(color: AppTheme.secondaryGrey)),
+            const SizedBox(height: 4),
+            Text(formatTry((q['customerTotal'] as num).toDouble()),
+                style: TextStyle(color: AppTheme.accentMustard, fontSize: 26, fontWeight: FontWeight.w900)),
+            if (discount > 0)
+              Text('Çoklu ürün indirimi: ${formatTry(discount)}',
+                  style: TextStyle(color: CleanzaColors.success, fontWeight: FontWeight.w700)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _submit(ProductCart cart) async {
+    final address = _address.text.trim();
+    if (address.length < 10) {
+      showThemedSnackBar(context, 'Lütfen açık adresinizi yazın.', type: FeedbackType.warning);
+      return;
+    }
+    setState(() => _submitting = true);
+    try {
+      final result = await ref.read(productMarketplaceServiceProvider).createOrder(
+            orderId: _orderId,
+            sellerId: cart.sellerId!,
+            items: cart.payloadItems,
+            district: cart.district!,
+            addressLine: address,
+            addressNote: _note.text.trim(),
+            preferredDate: _preferred.text.trim(),
+          );
+      final jobId = '${result['jobId']}';
+      final total = (_quote?['customerTotal'] as num?)?.toDouble();
+      final sellerId = cart.sellerId;
+      cart.clear();
+      if (!mounted) return;
+      await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+        builder: (_) => PaymentPendingScreen(
+          jobId: jobId,
+          acceptedOfferId: '${result['offerId']}',
+          acceptedProviderId: sellerId,
+          customerTotal: total,
+        ),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      showThemedSnackBar(
+        context,
+        e is FirebaseFunctionsException ? (e.message ?? 'Sipariş oluşturulamadı.') : SafeUserError.messageFor(e),
+        type: FeedbackType.error,
+      );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+}

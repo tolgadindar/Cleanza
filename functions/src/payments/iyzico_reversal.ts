@@ -7,17 +7,21 @@ import { assertLiveFinanceOwnership, assertPrivateFinanceIsolation } from './pro
 
 const db = () => admin.firestore();
 
-export async function reverseIyzicoPaymentHandler(request: CallableRequest<{paymentIntentId?: string; operation?: string}>) {
-  if (!request.auth) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
-  const id = String(request.data?.paymentIntentId ?? '').trim();
-  const operation = String(request.data?.operation ?? '').trim();
-  if (!id || !['cancel', 'refund'].includes(operation)) throw new HttpsError('invalid-argument', 'Geçerli ödeme ve işlem zorunludur.');
-  const ref = db().collection('payments').doc(id);
-  const snap = await ref.get();
-  if (!snap.exists) throw new HttpsError('not-found', 'Ödeme kaydı bulunamadı.');
-  const payment = snap.data() ?? {};
-  if (payment.state === 'cancelled' || payment.state === 'refunded') return {ok: true, state: payment.state, idempotent: true};
-  assertReversalAllowed(payment.state, payment.customerId === request.auth.uid);
+type ReversalOperation = 'cancel' | 'refund';
+
+/**
+ * Shared iyzico cancel/refund execution. Callers decide WHO may reverse
+ * (customer callable below, or the system path for product orders); this
+ * only re-validates the finance record and talks to iyzico.
+ */
+async function executeIyzicoReversal(params: {
+  id: string;
+  ref: FirebaseFirestore.DocumentReference;
+  payment: Record<string, unknown>;
+  operation: ReversalOperation;
+  reason?: string;
+}): Promise<{ ok: true; state: string; idempotent: boolean }> {
+  const { id, ref, payment, operation } = params;
   const providerId = String(payment.providerId ?? '');
   const finance = await db().collection('providerFinancePrivate').doc(providerId).get();
   if (!finance.exists) throw new HttpsError('failed-precondition', 'Ödeme hesabı bilgileri eksik.');
@@ -45,12 +49,66 @@ export async function reverseIyzicoPaymentHandler(request: CallableRequest<{paym
     const result: any = await callIyzico(api.create.bind(api), body);
     if (result.status !== 'success') throw new Error('reversal_failed');
     const state = operation === 'cancel' ? 'cancelled' : 'refunded';
-    await ref.update({state, reversedAt: now, updatedAt: now});
-    await db().collection('paymentAuditEvents').add({paymentIntentId: id, eventType: state, environment: paymentEnvironment, createdAt: now});
+    await ref.update({state, reversedAt: now, reversalReason: params.reason ?? null, updatedAt: now});
+    await db().collection('paymentAuditEvents').add({paymentIntentId: id, eventType: state, reason: params.reason ?? null, environment: paymentEnvironment, createdAt: now});
     return {ok: true, state, idempotent: false};
   } catch (_) {
     if (operation === 'refund') await ref.update({state: 'paid_held', updatedAt: admin.firestore.FieldValue.serverTimestamp()});
     throw new HttpsError('unavailable', 'İptal veya iade işlemi tamamlanamadı. Lütfen tekrar deneyin.');
+  }
+}
+
+export async function reverseIyzicoPaymentHandler(request: CallableRequest<{paymentIntentId?: string; operation?: string}>) {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
+  const id = String(request.data?.paymentIntentId ?? '').trim();
+  const operation = String(request.data?.operation ?? '').trim();
+  if (!id || !['cancel', 'refund'].includes(operation)) throw new HttpsError('invalid-argument', 'Geçerli ödeme ve işlem zorunludur.');
+  const ref = db().collection('payments').doc(id);
+  const snap = await ref.get();
+  if (!snap.exists) throw new HttpsError('not-found', 'Ödeme kaydı bulunamadı.');
+  const payment = snap.data() ?? {};
+  if (payment.state === 'cancelled' || payment.state === 'refunded') return {ok: true, state: payment.state, idempotent: true};
+  assertReversalAllowed(payment.state, payment.customerId === request.auth.uid);
+  // Ürün + montaj siparişi: iade yalnız sipariş akışı üzerinden (montaj
+  // öncesi iptal / usta reddi / 24 saat). Doğrudan çağrı montajdan sonra da
+  // iade almaya izin verirdi.
+  const jobId = String(payment.jobId ?? '').trim();
+  if (jobId) {
+    const job = (await db().collection('jobs').doc(jobId).get()).data() ?? {};
+    if (String(job.jobKind ?? '') === 'product_install') {
+      throw new HttpsError('failed-precondition', 'Ürün siparişi iadesi sipariş iptali üzerinden yapılır.');
+    }
+  }
+  return executeIyzicoReversal({id, ref, payment, operation: operation as ReversalOperation});
+}
+
+/**
+ * System-initiated full refund (no customer actor) — product orders cancelled
+ * before installation, rejected/expired by the seller, or a late payment that
+ * arrived for an already-cancelled order. Tries same-day `cancel` first, then
+ * `refund`. Idempotent on already-reversed payments; only `paid_held` money is
+ * ever reversed here (never released or in-flight payments).
+ */
+export async function systemRefundIyzicoPayment(
+  paymentIntentId: string,
+  reason: string,
+): Promise<{ ok: boolean; state: string; idempotent: boolean }> {
+  const id = String(paymentIntentId ?? '').trim();
+  if (!id) return {ok: false, state: 'missing', idempotent: false};
+  const ref = db().collection('payments').doc(id);
+  const snap = await ref.get();
+  if (!snap.exists) return {ok: false, state: 'missing', idempotent: false};
+  const payment = snap.data() ?? {};
+  const state = String(payment.state ?? '');
+  if (state === 'cancelled' || state === 'refunded') return {ok: true, state, idempotent: true};
+  if (state !== 'paid_held') {
+    throw new HttpsError('failed-precondition', `Ödeme bu durumda iade edilemez: ${state}`);
+  }
+  try {
+    return await executeIyzicoReversal({id, ref, payment, operation: 'cancel', reason});
+  } catch (_) {
+    const fresh = (await ref.get()).data() ?? {};
+    return executeIyzicoReversal({id, ref, payment: fresh, operation: 'refund', reason});
   }
 }
 

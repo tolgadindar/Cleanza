@@ -244,6 +244,21 @@ import { evaluateRegulatedProviderEligibility } from './marketplace/regulated_cr
 import { submitProviderCapabilityRequest } from './marketplace/regulated_work_gate';
 import { submitJobReview } from './marketplace/job_reviews';
 import {
+  autoConfirmProductOrders,
+  cancelProductOrder,
+  createProductOrder,
+  expireProductOrders,
+  markProductInstalled,
+  quoteProductOrder,
+  respondProductOrder,
+} from './marketplace/product_orders';
+import {
+  reviewProductListing,
+  setProductListingAvailability,
+  setProviderInstallZones,
+  upsertProductListing,
+} from './marketplace/product_catalog';
+import {
   setProviderCapabilityStatus,
   listProviderCapabilityRequests,
   setRegulatedWorkGateMode,
@@ -840,6 +855,17 @@ export {
   sendDailyGrowthReport,
   sendDailyGrowthReportNow,
   submitJobReview,
+  upsertProductListing,
+  setProductListingAvailability,
+  setProviderInstallZones,
+  reviewProductListing,
+  quoteProductOrder,
+  createProductOrder,
+  respondProductOrder,
+  markProductInstalled,
+  cancelProductOrder,
+  expireProductOrders,
+  autoConfirmProductOrders,
   submitPestApplicationReport,
   submitMaintenanceVisitReport,
   submitReportCorrection,
@@ -1050,6 +1076,10 @@ export const onJobCreated = onDocumentCreated(
 
   const category = job.category;
   const city = job.city;
+
+  // Ürün + montaj siparişi satıcıya doğrudan atanır; elektrikçilere "yeni
+  // iş" bildirimi gitmez. Satıcıya bildirim ödeme alınınca (product_orders.ts).
+  if (job.jobKind === 'product_install') return;
 
   if (job.cleanzaManaged === true) {
     await notifyStaffOfEvent(

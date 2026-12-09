@@ -840,6 +840,15 @@ class ServiceCatalog {
             'kombi',
           ],
         ),
+        // Ürün pazaryeri klima satış + montajı (sahip onayı 2026-12-08):
+        // F-gaz mesleki yeterlilik. Gösterge yalnız ürün siparişi kapı
+        // kaydında geçer; normal klima işi etkilenmez.
+        RegulatedSubcategory(
+          id: 'klima_fgaz',
+          label: 'Klima Satış + Montaj (F-gaz)',
+          requiredProviderDocuments: ['fgaz_mesleki_yeterlilik_belgesi'],
+          regulatedWorkIndicators: ['klima_fgaz_montaj'],
+        ),
       ],
       aliases: [
         'klima bakim',

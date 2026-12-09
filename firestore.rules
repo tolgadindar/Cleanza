@@ -401,11 +401,26 @@ service cloud.firestore {
         || jobData.paymentStatus == 'succeeded';
     }
 
+    // Usta/operatör adres erişimi iş kapandığında biter: tamamlanınca sunucu
+    // `operationalAddressRevoked` yazar (revokeOperationalAddressAccess), iptal
+    // ve diğer kapanış durumlarında da okunamaz. Müşteri ve staff etkilenmez.
+    // Durum listesi: functions/src/marketplace/customer_open_jobs_policy.ts
+    // (CUSTOMER_JOB_TERMINAL_STATUSES).
+    function isJobAddressWindowOpen(job) {
+      return job.get('operationalAddressRevoked', false) != true
+        && !(job.get('status', '') in [
+          'completed', 'cancelled', 'canceled', 'customer_cancelled',
+          'discovery_cancelled', 'project_completed', 'provider_cancelled',
+          'rejected', 'closed', 'refunded', 'dispute_resolved', 'job_closed'
+        ]);
+    }
+
     function canReadJobPrivateCustomer(jobId) {
       let job = jobDoc(jobId);
       return isJobCustomer(job)
         || isActiveStaff()
-        || (
+        || (isJobAddressWindowOpen(job) && (
+        (
           request.auth.uid == job.acceptedProviderId
           && isPaymentSuccessful(job)
         )
@@ -424,7 +439,7 @@ service cloud.firestore {
           && 'addressViewerUids' in job
           && job.addressViewerUids is list
           && request.auth.uid in job.addressViewerUids
-        );
+        )));
     }
 
     function isValidCustomerPhonePublishUpdate(jobData) {
@@ -807,11 +822,24 @@ service cloud.firestore {
         || resource.data.organizationId == ''
         || canReadCorporateJob(resource.data)
       );
+      // Ürün + montaj siparişi (jobKind 'product_install') yalnız sunucu
+      // callable'larıyla oluşur ve ilerler (createProductOrder, ödeme
+      // callback'i, respondProductOrder, markProductInstalled, iptal). İstemci
+      // create/update/delete kapalı — aksi halde müşteri ödemesiz
+      // odemeAlindi yazabilir ya da ödenmiş siparişi silebilirdi. Staff
+      // yönetim yolları açık kalır. Diğer işlerin kuralları değişmedi.
       allow create: if isSignedIn()
         && !isActiveStaff()
         && isJobOwnerOnCreate()
+        && request.resource.data.get('jobKind', '') != 'product_install'
         && (hasValidJobCreateFields() || hasValidEmergencyJobCreateFields());
-      allow update: if isSignedIn() && (
+      allow update: if isSignedIn() && resource.data.get('jobKind', '') == 'product_install' && (
+        isValidStaffCancelUpdate(resource.data) ||
+        isValidStaffAdminJobUpdate(resource.data)
+      );
+      allow update: if isSignedIn()
+        && resource.data.get('jobKind', '') != 'product_install'
+        && request.resource.data.get('jobKind', '') != 'product_install' && (
         (isJobCustomer(resource.data) && (
           isValidCustomerOfferAcceptUpdate(resource.data)
           || isValidCustomerPaymentSuccessUpdate(resource.data)
@@ -842,7 +870,8 @@ service cloud.firestore {
         ) ||
         (resource.data.status in ['pending', 'open', 'waiting_offers'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['providerId', 'status', 'updatedAt']))
       );
-      allow delete: if isSignedIn() && (
+      allow delete: if isSignedIn()
+        && resource.data.get('jobKind', '') != 'product_install' && (
         resource.data.customerId == request.auth.uid
         || ('userId' in resource.data && resource.data.userId == request.auth.uid)
       );
@@ -2095,6 +2124,69 @@ service cloud.firestore {
         )
       );
       allow create, update, delete: if false;
+    }
+
+    // Ürün + Montaj pazaryeri (Faz A). Tüm yazımlar callable'larla
+    // (product_catalog.ts / product_orders.ts, Admin SDK). Herkese açık
+    // kayıtlarda yalnız müşteri fiyatı durur; ustanın kendi tutarı
+    // `private/seller` alt belgesinde, yalnız sahibi + staff okur.
+    function isTestAccountUser() {
+      return isSignedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isTestAccount', false) == true;
+    }
+
+    match /productListings/{listingId} {
+      // Yayındaki gerçek ürün: herkes (reklamdan gelen misafir dahil).
+      // Yayındaki test ürünü: yalnız test hesapları. Diğer durumlar: sahibi + staff.
+      allow read: if (
+          resource.data.status == 'active'
+          && resource.data.get('isTestData', false) != true
+        ) || (
+          isSignedIn() && (
+            resource.data.providerId == request.auth.uid
+            || isActiveStaff()
+            || (
+              resource.data.status == 'active'
+              && resource.data.get('isTestData', false) == true
+              && isTestAccountUser()
+            )
+          )
+        );
+      allow create, update, delete: if false;
+
+      match /private/{docId} {
+        allow read: if isSignedIn() && (
+          get(/databases/$(database)/documents/productListings/$(listingId)).data.providerId == request.auth.uid
+          || isActiveStaff()
+        );
+        allow create, update, delete: if false;
+      }
+    }
+
+    match /providerInstallZones/{providerId} {
+      // İlçe → müşteri montaj fiyatı (komisyon + KDV dahil); fiyat göstermek için herkese açık.
+      allow read: if true;
+      allow create, update, delete: if false;
+
+      match /private/{docId} {
+        allow read: if isSignedIn() && (request.auth.uid == providerId || isActiveStaff());
+        allow create, update, delete: if false;
+      }
+    }
+
+    match /productOrderPrivate/{jobId} {
+      // Komisyon / usta tutarı / Cleanza net kırılımı: yalnız staff.
+      allow read: if isActiveStaff();
+      allow create, update, delete: if false;
+
+      // Müşterinin ödeyeceği toplam (komisyonsuz özet): siparişin müşterisi + staff.
+      match /customer/{docId} {
+        allow read: if isSignedIn() && (
+          resource.data.customerId == request.auth.uid
+          || isActiveStaff()
+        );
+        allow create, update, delete: if false;
+      }
     }
 
     match /reviews/{reviewId} {

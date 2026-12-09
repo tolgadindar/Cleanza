@@ -5,7 +5,10 @@ import { describe, it } from 'node:test';
 
 import {
   evaluateEvidenceComplete,
+  effectiveOtpAttempts,
   evaluateOtpEligibilityPure,
+  MAX_OTP_ATTEMPTS,
+  OTP_ATTEMPT_WINDOW_MS,
 } from './phase10_closure';
 
 const root = join(__dirname, '..', '..');
@@ -130,10 +133,28 @@ describe('Phase 10 OTP eligibility', () => {
   it('denies attempt limit', () => {
     const r = evaluateOtpEligibilityPure({
       ...base,
-      otpAttempts: 5,
+      otpAttempts: 10,
       job: { status: 'otp_pending', isMockPayment: true },
     });
     assert.equal(r.code, 'OTP_ATTEMPTS_EXCEEDED');
+  });
+
+  it('allows 9 attempts within the hour (saatlik 10)', () => {
+    const r = evaluateOtpEligibilityPure({
+      ...base,
+      otpAttempts: 9,
+      job: { status: 'otp_pending', isMockPayment: true },
+    });
+    assert.notEqual(r.code, 'OTP_ATTEMPTS_EXCEEDED');
+  });
+
+  it('resets the attempt counter after one hour without attempts', () => {
+    const now = 1_800_000_000_000;
+    assert.equal(effectiveOtpAttempts({ otpAttemptCount: 10, lastOtpAttemptAt: now - 30 * 60 * 1000 }, now), 10);
+    assert.equal(effectiveOtpAttempts({ otpAttemptCount: 10, lastOtpAttemptAt: now - OTP_ATTEMPT_WINDOW_MS }, now), 0);
+    assert.equal(effectiveOtpAttempts({ otpAttemptCount: 10, lastOtpAttemptAt: { toMillis: () => now - 10 } }, now), 10);
+    assert.equal(effectiveOtpAttempts({ otpAttemptCount: 10 }, now), 0);
+    assert.equal(MAX_OTP_ATTEMPTS, 10);
   });
 
   it('denies testRunId mismatch', () => {

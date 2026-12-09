@@ -5,6 +5,7 @@ import {
   DEFAULT_FINANCE_CONFIG,
   pricingFieldsForCustomer,
   resolveCommissionRate,
+  resolveQuantityCommissionRate,
   type FinanceConfig,
 } from './cleanza_pricing';
 
@@ -158,5 +159,39 @@ describe('pricingFieldsForCustomer — public offer doc must not leak the custom
     // providerAmount stays public — other bidding providers must still see it
     // for competitive bidding (spec §6.3).
     assert.equal(fields.providerAmount, 1000);
+  });
+});
+
+describe('ürün + montaj adet kademesi (sahip kararı 2026-12-07)', () => {
+  it('1 adet %15, 2 adet %12, 3+ adet %10', () => {
+    assert.equal(resolveQuantityCommissionRate(1), 0.15);
+    assert.equal(resolveQuantityCommissionRate(2), 0.12);
+    assert.equal(resolveQuantityCommissionRate(3), 0.1);
+    assert.equal(resolveQuantityCommissionRate(7), 0.1);
+    assert.equal(resolveQuantityCommissionRate(0), 0.15);
+  });
+
+  it('belge örneği: 1.000 TL avize + 1.000 TL montaj → müşteri 2.360 TL, usta 2.000 TL', () => {
+    const p = calculateCleanzaPricing(2000, DEFAULT_FINANCE_CONFIG, { itemCount: 1 });
+    assert.equal(p.platformFeeNet, 300);
+    assert.equal(p.platformFeeVat, 60);
+    assert.equal(p.customerTotal, 2360);
+    assert.equal(p.providerPayoutAmount, 2000);
+  });
+
+  it('2 adette komisyon %12, ustanın tutarı değişmez', () => {
+    const p = calculateCleanzaPricing(4000, DEFAULT_FINANCE_CONFIG, { itemCount: 2 });
+    assert.equal(p.platformCommissionRate, 0.12);
+    assert.equal(p.customerTotal, 4000 + 480 + 96);
+    assert.equal(p.providerPayoutAmount, 4000);
+  });
+
+  it('100.000 TL üstünde %8 korunur (oran = min)', () => {
+    const p = calculateCleanzaPricing(150000, DEFAULT_FINANCE_CONFIG, { itemCount: 3 });
+    assert.equal(p.platformCommissionRate, 0.08);
+  });
+
+  it('itemCount verilmezse mevcut davranış aynen kalır', () => {
+    assert.equal(calculateCleanzaPricing(2000).platformCommissionRate, 0.15);
   });
 });

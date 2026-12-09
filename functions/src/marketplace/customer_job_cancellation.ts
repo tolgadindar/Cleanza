@@ -144,6 +144,11 @@ export async function cancelCustomerJobHandler(request: CallableRequest) {
   if (customerId !== uid) {
     throw new HttpsError('permission-denied', 'Bu işlem için yetkiniz yok.');
   }
+  // Ürün + montaj siparişi iadeli kendi iptal yolunu kullanır
+  // (cancelProductOrder); burada iptal edilirse ödeme iadesiz kalırdı.
+  if (String(job.jobKind ?? '') === 'product_install') {
+    throw new HttpsError('failed-precondition', 'Ürün siparişi Siparişlerim ekranından iptal edilir.');
+  }
 
   const previousStatus = normalizeStatus(job.status);
   if (isTerminalStatus(previousStatus)) {

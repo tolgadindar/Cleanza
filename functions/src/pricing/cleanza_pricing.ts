@@ -34,6 +34,12 @@ export type CleanzaPricingResult = {
 
 export type CleanzaPricingOptions = {
   isEmergency?: boolean;
+  /**
+   * Ürün + montaj siparişi (jobKind 'product_install'): aynı satıcıdan toplam
+   * adet. Verilirse oran = min(tutar kademesi, adet kademesi) — bkz.
+   * resolveQuantityCommissionRate. Diğer işler bunu hiç vermez.
+   */
+  itemCount?: number;
 };
 
 // Acil iş ek ücreti — providerAmount üzerinden, ustanın payına dokunmadan
@@ -107,6 +113,19 @@ export function resolveCommissionRate(providerAmount: number): number {
     : TIERED_COMMISSION_RATE_ABOVE_THRESHOLD;
 }
 
+// Çoklu ürün indirimi (sahip kararı 2026-12-07, ürün + montaj siparişi):
+// toplam adet 1 → %15, 2 → %12, 3+ → %10. İndirim yalnız komisyondan; ustanın
+// tutarı değişmez. Tutar kademesi (%8) daha düşükse o korunur.
+const QUANTITY_COMMISSION_RATE_TWO_ITEMS = 0.12;
+const QUANTITY_COMMISSION_RATE_THREE_PLUS = 0.1;
+
+export function resolveQuantityCommissionRate(itemCount: number): number {
+  const count = Math.floor(Number(itemCount));
+  if (!Number.isFinite(count) || count <= 1) return TIERED_COMMISSION_RATE_BELOW_OR_AT_THRESHOLD;
+  if (count === 2) return QUANTITY_COMMISSION_RATE_TWO_ITEMS;
+  return QUANTITY_COMMISSION_RATE_THREE_PLUS;
+}
+
 export function calculateCleanzaPricing(
   providerAmountRaw: number,
   config: FinanceConfig = DEFAULT_FINANCE_CONFIG,
@@ -120,7 +139,13 @@ export function calculateCleanzaPricing(
   // Commission is a fixed, amount-based tier — never taken from config (see
   // resolveCommissionRate doc comment). config.platformCommissionRate is
   // kept only for backward-compatible FinanceConfig shape and is ignored.
-  const platformCommissionRate = resolveCommissionRate(providerAmount);
+  const platformCommissionRate =
+    options.itemCount != null
+      ? Math.min(
+          resolveCommissionRate(providerAmount),
+          resolveQuantityCommissionRate(options.itemCount),
+        )
+      : resolveCommissionRate(providerAmount);
   const vatRate = config.vatRate;
   const iyzicoRate = config.iyzicoRate;
   const iyzicoFixedFeeTry = config.iyzicoFixedFeeTry;

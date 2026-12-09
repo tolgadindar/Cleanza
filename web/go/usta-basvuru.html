@@ -97,6 +97,30 @@
   BANDS.forEach(function (b) { chip(bandsEl, 'radio', 'band', b[0], b[1]); });
 
   var q = new URLSearchParams(location.search);
+  // Ürün + montaj reklamı (utm_campaign=usta_urun_montaj, 2026-12-09): the ad says
+  // "ürününü montajıyla sat", so this visitor must see that same promise here, not
+  // the generic "işlere teklif ver" copy. The extra trade label reaches the CRM lead
+  // and the team alert as-is (sanitizeTrades accepts free labels; no '+').
+  if (q.get('utm_campaign') === 'usta_urun_montaj') {
+    var PRODUCT_TRADE = 'Ürün satışı ve montajı';
+    document.title = 'Cleanza - Ürününü montajıyla sat';
+    document.querySelector('#form-card h1').textContent = "Ürününü montajıyla birlikte Cleanza'da sat";
+    document.querySelector('#form-card .lead').textContent = 'Sana ödenecek ürün tutarını sen belirlersin, montaj ücretini ilçe ilçe sen yazarsın. Ustadan ücret ve komisyon alınmaz. Başvuru ücretsiz; ekibimiz seni arasın, ilk ürününü birlikte ekleyelim.';
+    var first = tradesEl.firstChild;
+    chip(tradesEl, 'checkbox', 'trade', PRODUCT_TRADE, PRODUCT_TRADE);
+    tradesEl.insertBefore(tradesEl.lastChild, first);
+    tradesEl.firstChild.firstChild.checked = true;
+    var note = document.createElement('p');
+    note.className = 'hint';
+    note.style.margin = '8px 0 0';
+    note.textContent = 'Avize, klima, kombi, beyaz eşya, su arıtma, batarya... Klima ve kombi gibi belge gerektiren işlerde belgen istenir.';
+    tradesEl.parentNode.insertBefore(note, tradesEl.nextSibling);
+    document.querySelector('#done-card .steps').innerHTML =
+      '<li>Ekibimiz seni arar, hesabını birlikte açarız.</li>' +
+      '<li>Belgelerini telefonundan fotoğraf olarak yüklersin.</li>' +
+      '<li>Onaydan sonra Ürünlerim sekmesinden ilk ürününü eklersin (istersen ekibimiz senin adına ekler).</li>' +
+      '<li>Montaj ilçelerini ve ücretlerini yazarsın; sipariş gelince montajı yaparsın.</li>';
+  }
   var attribution = {};
   ['utm_source','utm_medium','utm_campaign','utm_content'].forEach(function (k) { if (q.get(k)) attribution[k] = q.get(k); });
   var play = document.getElementById('play');

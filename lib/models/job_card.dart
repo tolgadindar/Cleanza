@@ -132,6 +132,11 @@ class JobCard {
   final bool dispatchedToInternalTeam;
   final bool cleanzaManaged;
 
+  /// `product_install` = Ürün + Montaj siparişi (teklifsiz, satıcıya doğrudan
+  /// atanmış). Bu işler kendi ekranlarında gösterilir (lib/features/products).
+  final String? jobKind;
+  bool get isProductInstallOrder => jobKind == 'product_install';
+
   /// Booked by Cleanza's own account, so staff may invite one usta
   /// (server-written, read-only on the client).
   final bool cleanzaOperationalJob;
@@ -303,6 +308,7 @@ class JobCard {
     this.agreedPrice,
     this.dispatchedToInternalTeam = false,
     this.cleanzaManaged = false,
+    this.jobKind,
     this.cleanzaOperationalJob = false,
     this.invitedProviderId,
     this.physicalDiscoveryRequested = false,
@@ -719,6 +725,7 @@ class JobCard {
       agreedPrice: map['agreedPrice']?.toDouble(),
       dispatchedToInternalTeam: map['dispatchedToInternalTeam'] as bool? ?? false,
       cleanzaManaged: map['cleanzaManaged'] == true,
+      jobKind: map['jobKind']?.toString(),
       cleanzaOperationalJob: map['cleanzaOperationalJob'] == true,
       invitedProviderId: map['invitedProviderId']?.toString(),
       physicalDiscoveryRequested:
@@ -1324,6 +1331,7 @@ class JobCard {
       dispatchedToInternalTeam:
           dispatchedToInternalTeam ?? this.dispatchedToInternalTeam,
       cleanzaManaged: cleanzaManaged ?? this.cleanzaManaged,
+      jobKind: jobKind,
       cleanzaOperationalJob:
           cleanzaOperationalJob ?? this.cleanzaOperationalJob,
       invitedProviderId: invitedProviderId ?? this.invitedProviderId,

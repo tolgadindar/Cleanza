@@ -26,6 +26,7 @@ import '../core/routing/app_routes.dart';
 import '../widgets/legal/transaction_pre_information_panel.dart';
 import '../widgets/payment/payment_success_dialog.dart';
 import 'job_detail_screen.dart';
+import '../features/products/product_marketplace_service.dart';
 
 /// Stable customer payment-pending screen — does not auto-redirect to iyzico.
 class PaymentPendingScreen extends ConsumerStatefulWidget {
@@ -52,6 +53,24 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
   var _submittingIyzicoPayment = false;
   var _openedLogged = false;
   var _preInfoConfirmed = false;
+
+  /// Ürün + montaj siparişi: müşteri toplamı teklif belgesinden değil,
+  /// `productOrderPrivate/{jobId}/customer/summary`'den gelir (agreedPrice usta tutarıdır,
+  /// müşteriye asla gösterilmez).
+  double? _productOrderTotal;
+  var _productOrderTotalRequested = false;
+
+  void _ensureProductOrderTotal(JobCard job) {
+    if (!job.isProductInstallOrder || _productOrderTotalRequested) return;
+    _productOrderTotalRequested = true;
+    ProductMarketplaceService.instance.customerTotal(job.id).then((value) {
+      if (mounted && value != null) setState(() => _productOrderTotal = value);
+    });
+  }
+
+  double _fallbackTotal(JobCard job) => job.isProductInstallOrder
+      ? (_productOrderTotal ?? widget.customerTotal ?? 0)
+      : (widget.customerTotal ?? job.agreedPrice ?? 0);
 
   @override
   void initState() {
@@ -121,8 +140,11 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
         ? const AsyncValue<UserModel?>.data(null)
         : ref.watch(userByIdProvider(providerId));
 
+    _ensureProductOrderTotal(job);
     final offersAsync = ref.watch(jobOffersProvider(job.id));
-    final customerTotal = offersAsync.maybeWhen(
+    final customerTotal = job.isProductInstallOrder
+        ? (_productOrderTotal ?? widget.customerTotal)
+        : offersAsync.maybeWhen(
       data: (offers) {
         if (offerId == null) return widget.customerTotal;
         Map<String, dynamic>? matched;
@@ -192,7 +214,9 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
                 ),
                 SizedBox(height: 8.h),
                 Text(
-                  'Teklifiniz onaylandı. Ödeme tamamlandığında usta işe başlayabilir.',
+                  job.isProductInstallOrder
+                      ? 'Siparişiniz oluşturuldu. Ödeme tamamlandığında satıcı siparişi onaylar.'
+                      : 'Teklifiniz onaylandı. Ödeme tamamlandığında usta işe başlayabilir.',
                   style: TextStyle(
                     color: AppTheme.textCream.withValues(alpha: 0.82),
                     height: 1.45,
@@ -204,7 +228,8 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
           SizedBox(height: 20.h),
           _infoTile('Durum', JobStatusMapper.turkishLabelForJob(job)),
           _infoTile('Ödeme durumu', job.paymentStatus.name),
-          if (offerId != null) _infoTile('Kabul edilen teklif', offerId),
+          if (offerId != null && !job.isProductInstallOrder)
+            _infoTile('Kabul edilen teklif', offerId),
           if (customerTotal != null && customerTotal > 0)
             _infoTile('Müşteri toplam', '₺${customerTotal.toStringAsFixed(2)}'),
           SizedBox(height: 12.h),
@@ -215,11 +240,11 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
                 child: CircularProgressIndicator(color: AppTheme.accentMustard),
               ),
             ),
-            error: (_, __) => _infoTile('Seçilen usta', providerId ?? '—'),
+            error: (_, __) => _infoTile('Seçilen usta', '—'),
             data: (provider) => _infoTile(
               'Seçilen usta',
               provider == null
-                  ? (providerId ?? '—')
+                  ? '—'
                   : PublicDisplayName.forProvider(provider),
             ),
           ),
@@ -230,7 +255,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
               role: 'customer',
               serviceTypeLabel: job.title,
               totalAmount:
-                  customerTotal ?? widget.customerTotal ?? job.agreedPrice ?? 0,
+                  customerTotal ?? _fallbackTotal(job),
               taxAmount: 0,
               platformFee: 0,
               discoveryFee: job.discoveryRequired
@@ -244,7 +269,10 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
               performanceEstimate:
                   job.scheduledDate?.toIso8601String().split('T').first ??
                   'Planlanacak',
-              providerLabel: providerId ?? '—',
+              // Ham uid değil, herkese açık usta adı.
+              providerLabel: providerAsync.valueOrNull == null
+                  ? 'Seçilen usta'
+                  : PublicDisplayName.forProvider(providerAsync.valueOrNull!),
               isDiscoveryPayment: job.discoveryRequired,
               jobId: job.id,
               offerId: offerId,
@@ -259,7 +287,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
               onConfirmed: () {
                 setState(() => _preInfoConfirmed = true);
                 final total =
-                    customerTotal ?? widget.customerTotal ?? job.agreedPrice ?? 0;
+                    customerTotal ?? _fallbackTotal(job);
                 if (iyzicoVisible.visible) {
                   _confirmIyzicoPayment(job, total, offerId);
                 } else if (mockVisible.visible) {
@@ -271,7 +299,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
           if (iyzicoVisible.visible && _preInfoConfirmed)
             _buildIyzicoCard(
               job,
-              customerTotal ?? widget.customerTotal ?? job.agreedPrice ?? 0,
+              customerTotal ?? _fallbackTotal(job),
               offerId!,
               environment: iyzicoVisible.environment!,
             ),
@@ -510,8 +538,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
           'customer.fullName': customer?.legalFullName ?? 'Müşteri',
           'provider.fullName': job.acceptedProviderId ?? 'Usta',
           'workPackage.title': job.title,
-          'offer.customerTotal': (widget.customerTotal ?? job.agreedPrice ?? 0)
-              .toStringAsFixed(2),
+          'offer.customerTotal': _fallbackTotal(job).toStringAsFixed(2),
           'materialResponsibility': 'Müşteri',
           'estimatedDuration': '—',
         },
@@ -673,6 +700,7 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: widget.jobId)),
+      // JobDetailScreen, ürün siparişini kendi sipariş ekranına yönlendirir.
     );
   }
 }

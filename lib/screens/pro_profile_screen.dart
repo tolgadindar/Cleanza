@@ -13,6 +13,7 @@ import '../utils/feedback_utils.dart';
 import 'chat_detail_screen.dart';
 import 'provider_reviews_screen.dart';
 import '../features/auth/controller/firestore_provider.dart';
+import '../features/products/widgets/provider_products_section.dart';
 
 /// Müşterinin usta profiline baktığı ekran.
 /// Tüm bilgiler Firestore'dan gelen gerçek kullanıcı verisiyle doldurulur.
@@ -277,6 +278,7 @@ class ProProfileScreen extends ConsumerWidget {
                       ),
                       SizedBox(height: 12.h),
                       _PortfolioSection(providerId: providerId),
+                      ProviderProductsSection(providerId: providerId),
                       SizedBox(height: 32.h),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,

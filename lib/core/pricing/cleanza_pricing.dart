@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 class CleanzaPricingConfig {
   const CleanzaPricingConfig({
     required this.platformCommissionRate,
@@ -162,6 +164,16 @@ class CleanzaPricing {
         : _tieredCommissionRateAboveThreshold;
   }
 
+  /// Ürün + montaj siparişi çoklu ürün kademesi — sunucu aynası
+  /// (functions/src/pricing/cleanza_pricing.ts:resolveQuantityCommissionRate):
+  /// toplam adet 1 → %15, 2 → %12, 3+ → %10. Yalnız önizleme; kesin fiyatı
+  /// `quoteProductOrder` / `createProductOrder` sunucuda hesaplar.
+  static double resolveQuantityCommissionRate(int itemCount) {
+    if (itemCount <= 1) return _tieredCommissionRateBelowOrAtThreshold;
+    if (itemCount == 2) return 0.12;
+    return 0.10;
+  }
+
   static const defaultConfig = CleanzaPricingConfig(
     platformCommissionRate: platformCommissionRate,
     vatRate: vatRate,
@@ -184,6 +196,7 @@ class CleanzaPricing {
   static CleanzaPricingResult calculate(
     double providerAmountRaw, {
     CleanzaPricingConfig config = defaultConfig,
+    int? itemCount,
   }) {
     final providerAmount = roundMoney(providerAmountRaw);
     if (providerAmount <= 0) {
@@ -198,7 +211,12 @@ class CleanzaPricing {
     // (see resolveCommissionRate doc comment). config.platformCommissionRate
     // is kept only for backward-compatible CleanzaPricingConfig shape and is
     // ignored.
-    final platformCommissionRate = resolveCommissionRate(providerAmount);
+    final platformCommissionRate = itemCount == null
+        ? resolveCommissionRate(providerAmount)
+        : math.min(
+            resolveCommissionRate(providerAmount),
+            resolveQuantityCommissionRate(itemCount),
+          );
     final platformFeeNet = roundMoney(providerAmount * platformCommissionRate);
     final platformFeeVat = roundMoney(platformFeeNet * config.vatRate);
     final subtotalBeforeIyzico = roundMoney(

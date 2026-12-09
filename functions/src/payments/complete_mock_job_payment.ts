@@ -70,6 +70,12 @@ export const completeMockJobPayment = onCall(async (request) => {
     );
   }
 
+  // Ürün + montaj siparişi kendi akışıyla (montaj fotoğrafı + kod / 3 gün)
+  // tamamlanır; bu kestirme yol onu atlayamaz.
+  if (String(job.jobKind ?? '') === 'product_install') {
+    throw new HttpsError('failed-precondition', 'Ürün siparişi bu yolla tamamlanamaz.');
+  }
+
   const status = String(job.status ?? '').trim();
 
   if (status === 'completed') {

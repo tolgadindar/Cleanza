@@ -7,6 +7,9 @@ import { mapVerifiedState, validateRetrievedPayment } from './phase12_domain';
 import { NOTIFICATION_CHANNEL_SECRETS } from '../notifications/notification_secrets';
 import { notifyPaymentReceived } from '../notifications/notification_triggers_helpers';
 import { applyChangeOrderPaymentSideEffects } from '../marketplace/phase10_closure';
+import { isProductInstallJob } from '../marketplace/product_order_core';
+import { markProductOrderPaid } from '../marketplace/product_orders';
+import { systemRefundIyzicoPayment } from './iyzico_reversal';
 
 const db = () => admin.firestore();
 
@@ -50,18 +53,37 @@ export async function settleIyzicoCheckoutByToken(token: string): Promise<Settle
     intent.environment,
   );
 
+  // Ürün + montaj siparişi: kendi "ödendi" geçişi (satıcıya 24 saat onay
+  // süresi). İptal edilmiş siparişe geç gelen ödeme tam iade edilir ve iş
+  // yeniden açılmaz. true = bildirim gönderildi / gönderilmemeli.
+  const applyProductOrderPaid = async (): Promise<boolean> => {
+    const jobSnap = await db().collection('jobs').doc(String(intent.jobId)).get();
+    if (!isProductInstallJob(jobSnap.data() ?? {})) return false;
+    const outcome = await markProductOrderPaid({ jobId: String(intent.jobId), mock: false });
+    if (outcome === 'cancelled') {
+      await systemRefundIyzicoPayment(paymentId, 'late_payment_for_cancelled_product_order').catch((error) =>
+        console.error('PRODUCT_ORDER_LATE_PAYMENT_REFUND_FAILED', { paymentId, message: error instanceof Error ? error.message : String(error) }),
+      );
+      return true;
+    }
+    await linkVerifiedPaymentToJob({ jobId: String(intent.jobId), paymentIntentId: paymentId, paymentState: 'paid_held' });
+    return true;
+  };
+
   const applyJobSideEffects = async () => {
+    if (intent.paymentType !== 'change_order' && (await applyProductOrderPaid())) return true;
     if (intent.paymentType === 'change_order') {
       await applyChangeOrderPaymentSideEffects({
         changeOrderId: String(intent.changeOrderId),
         jobId: String(intent.jobId),
       });
-      return;
+      return false;
     }
     // applyPaidJobSideEffects is a no-op once the job is already paid, so this
     // also repairs a payment that was verified but whose job update failed.
     await applyPaidJobSideEffects({ jobId: String(intent.jobId), providerId: String(intent.providerId), offerId: String(intent.offerId), purpose: 'offer_accept', providerAmount: Number(intent.providerAmountMinor) / 100, amount: Number(intent.grossMinor) / 100 });
     await linkVerifiedPaymentToJob({ jobId: String(intent.jobId), paymentIntentId: paymentId, paymentState: 'paid_held' });
+    return false;
   };
   const notifyPaid = async () => {
     const paidJob = (await db().collection('jobs').doc(String(intent.jobId)).get()).data() ?? {};
@@ -78,8 +100,7 @@ export async function settleIyzicoCheckoutByToken(token: string): Promise<Settle
   if (intent.state === 'paid_held' || intent.state === 'provider_release_approved') {
     await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: 'callback_replay_ignored', environment: paymentEnvironment, createdAt: admin.firestore.FieldValue.serverTimestamp() });
     if (intent.state === 'paid_held') {
-      await applyJobSideEffects();
-      await notifyPaid();
+      if (!(await applyJobSideEffects())) await notifyPaid();
     }
     return { ok: true, reason: 'already_settled', state: String(intent.state), paymentId };
   }
@@ -101,8 +122,7 @@ export async function settleIyzicoCheckoutByToken(token: string): Promise<Settle
   await secretDoc.ref.update({ tokenConsumedAt: now, updatedAt: now });
   await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: state === 'paid_held' ? 'payment_verified' : state === 'fraud_review' ? 'fraud_review' : 'payment_failed', environment: paymentEnvironment, createdAt: now });
   if (state === 'paid_held') {
-    await applyJobSideEffects();
-    await notifyPaid();
+    if (!(await applyJobSideEffects())) await notifyPaid();
   }
   return { ok: state === 'paid_held', reason: state === 'paid_held' ? 'settled' : `state_${state}`, state, paymentId };
 }

@@ -325,6 +325,14 @@ const SERVICES: ServiceTypeConfig[] = [
         requiredProviderDocuments: ['dogalgaz_teknik_servis_yeterlilik_belgesi'],
         regulatedWorkIndicators: ['dogalgaz', 'gaz_hatti', 'yanma_sistemi', 'kombi'],
       },
+      // Ürün pazaryeri klima satış + montajı (sahip onayı 2026-12-08):
+      // F-gaz mesleki yeterlilik. Gösterge yalnız ürün siparişi kapı
+      // kaydında geçer (product_order_core.ts), normal klima işi etkilenmez.
+      {
+        id: 'klima_fgaz', label: 'Klima Satış + Montaj (F-gaz)',
+        requiredProviderDocuments: ['fgaz_mesleki_yeterlilik_belgesi'],
+        regulatedWorkIndicators: ['klima_fgaz_montaj'],
+      },
     ],
     intakeFormSchemaId: 'intake_klima', riskLevel: 'high',
     safetyNotes: 'Gaz/elektrik güvenliği ve yükseklik riskine dikkat.',

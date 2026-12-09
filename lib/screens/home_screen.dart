@@ -67,6 +67,8 @@ import '../widgets/customer/customer_home_sections.dart';
 import '../widgets/customer/customer_job_review_section.dart';
 import '../widgets/support/support_call_chip.dart';
 import '../widgets/notification_bell_button.dart';
+import '../features/products/screens/product_catalog_screen.dart';
+import '../features/products/widgets/home_products_strip.dart';
 import 'customer_active_flow_screen.dart';
 import 'customer_project_screen.dart';
 
@@ -206,6 +208,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // state in sync so it doesn't stay hidden on return.
     if (_activeJobEmbeddedPushed) _activeJobEmbeddedPushed = false;
     setState(() => _selectedIndex = index);
+  }
+
+  void _openProductsTab() {
+    final idx = _destinations.indexWhere((d) => d.id == 'products');
+    if (idx >= 0) _onItemTapped(idx);
   }
 
   bool get _isDetailDestination {
@@ -431,6 +438,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           onCategoryTap: (category, serviceType) =>
               _openCategory(category, ref, initialServiceType: serviceType),
         );
+      case 'products':
+        return const ProductCatalogScreen(embedded: true);
       case 'account':
         return const ProfileScreen();
       default:
@@ -764,6 +773,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 },
               ),
               const SizedBox(height: 14),
+              // Yayındaki ürünlerden birkaçı; ürün yoksa hiç görünmez.
+              HomeProductsStrip(onSeeAll: _openProductsTab),
               const CleanzaHalletsinCard(),
               const SizedBox(height: 12),
               _buildDraftResumeBanner(),
@@ -788,6 +799,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     builder: (_) => const CustomerPriceResearchScreen(),
                   ),
                 ),
+              ),
+              CustomerHomeSections.installedProductsEntry(
+                onTap: () => Navigator.of(context).pushNamed('/products'),
               ),
               SizedBox(height: 20.h),
               const SupportCallChip(),

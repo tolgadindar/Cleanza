@@ -117,6 +117,46 @@ service firebase.storage {
         && (request.auth.uid == customerId || isActiveStaff());
     }
 
+    // Ürün + Montaj pazaryeri (Faz A): satıcı ürün görselleri. Yayındaki
+    // ürünler herkese açık olduğundan okuma herkese; yazma yalnız o usta,
+    // yalnız Cleanza onaylı ürün satıcısıysa, yalnız görsel ve 8 MB altı.
+    match /productListings/{providerId}/{listingKey}/{fileName} {
+      allow read: if true;
+      // Ya da CRM "usta adına ürün ekle": aktif ekip üyesi ustanın klasörüne
+      // (ilan yine upsertProductListing'de providers.approve + satıcı
+      // uygunluğu ile doğrulanır).
+      allow create: if request.auth != null
+        && (
+          (
+            request.auth.uid == providerId
+            && firestore.get(/databases/(default)/documents/providerCapabilities/$(providerId + '_product_seller')).data.status == 'approved'
+          )
+          || isActiveStaff()
+        )
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp']
+        && request.resource.size <= 8 * 1024 * 1024;
+      allow update: if false;
+      allow delete: if request.auth != null && request.auth.uid == providerId;
+    }
+
+    // Ürün siparişi "takılı ürün" fotoğrafı (markProductInstalled). Tek-aktif-iş
+    // kilidi gerektirmez; yalnız siparişe atanan satıcı, ödeme alınmış siparişte.
+    match /productOrders/{jobId}/{providerId}/{fileName} {
+      allow read: if request.auth != null && (
+        isActiveStaff()
+        || jobData(jobId).customerId == request.auth.uid
+        || jobData(jobId).acceptedProviderId == request.auth.uid
+      );
+      allow create: if request.auth != null
+        && request.auth.uid == providerId
+        && jobData(jobId).acceptedProviderId == providerId
+        && jobData(jobId).jobKind == 'product_install'
+        && jobData(jobId).isPaid == true
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp']
+        && request.resource.size <= 15 * 1024 * 1024;
+      allow update, delete: if false;
+    }
+
     // Legacy job images path
     match /jobs/{jobId}/images/{imageId} {
       allow read: if request.auth != null;

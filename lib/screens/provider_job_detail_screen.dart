@@ -64,6 +64,7 @@ import 'provider_discovery_active_screen.dart';
 import 'contract_screen.dart';
 import '../widgets/assistant/cleanza_assistant_launcher.dart';
 import '../widgets/assistant/cleanza_assistant_role.dart';
+import '../features/products/screens/seller_product_orders_screen.dart';
 
 class ProviderJobDetailScreen extends ConsumerStatefulWidget {
   final String jobId;
@@ -626,6 +627,10 @@ class _ProviderJobDetailScreenState
             ),
             body: Center(child: Text('İş bulunamadı')),
           );
+        }
+        // Ürün + montaj siparişinin kendi satıcı ekranı var.
+        if (job.isProductInstallOrder) {
+          return SellerProductOrderDetailScreen(jobId: job.id);
         }
         return _buildJobDetail(context, ref, job);
       },

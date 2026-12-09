@@ -79,6 +79,17 @@ class GlobalAccountMenu extends ConsumerWidget {
             label: 'Sözleşmelerim ve Belgelerim',
           ),
         ),
+        // Ürün + montaj pazaryeri (Faz A: İzmir, avize).
+        if (workspace == WorkspaceKind.customer)
+          const PopupMenuItem(
+            value: _AccountAction.productOrders,
+            child: _Item(icon: Icons.light_outlined, label: 'Ürün Siparişlerim'),
+          ),
+        if (workspace == WorkspaceKind.provider)
+          const PopupMenuItem(
+            value: _AccountAction.sellerProducts,
+            child: _Item(icon: Icons.storefront_outlined, label: 'Ürünlerim (Montaj Dahil Satış)'),
+          ),
         const PopupMenuItem(
           value: _AccountAction.notifications,
           child: _Item(
@@ -192,6 +203,12 @@ class GlobalAccountMenu extends ConsumerWidget {
           ),
         );
         break;
+      case _AccountAction.productOrders:
+        await Navigator.of(context).pushNamed('/my_product_orders');
+        break;
+      case _AccountAction.sellerProducts:
+        await Navigator.of(context).pushNamed('/provider_products');
+        break;
       case _AccountAction.changePassword:
         await Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const ChangePasswordScreen()),
@@ -272,6 +289,8 @@ enum _AccountAction {
   notifications,
   help,
   changePassword,
+  productOrders,
+  sellerProducts,
   testTools,
   switchTestRole,
   logout,

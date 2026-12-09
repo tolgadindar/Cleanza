@@ -46,6 +46,10 @@ import 'services/app_version_gate_service.dart';
 import 'services/push_notification_service.dart';
 import 'services/site_presence_service.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'features/products/screens/product_catalog_screen.dart';
+import 'features/products/screens/customer_product_orders_screen.dart';
+import 'features/products/screens/seller_products_screen.dart';
+import 'features/products/screens/seller_product_orders_screen.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -340,6 +344,27 @@ class _CleanzaAppState extends State<CleanzaApp> {
       case AppRoutes.crmProviderReviewRoute:
       case AppRoutes.adminProviderReviewRoute:
         return _authGuardRoute(normalized);
+      // Ürün + montaj pazaryeri (Faz A: İzmir, avize).
+      case '/products':
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => const ProductCatalogScreen(),
+        );
+      case '/my_product_orders':
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => const MyProductOrdersScreen(),
+        );
+      case '/provider_products':
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => const SellerProductsScreen(),
+        );
+      case '/provider_product_orders':
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => const SellerProductOrdersScreen(),
+        );
       case '/job_detail':
         final jobId = settings.arguments as String;
         return MaterialPageRoute<void>(

@@ -87,7 +87,7 @@ void main() {
       final s = byId('klima');
       expect(s.requiredProviderDocuments, isEmpty);
       expect(s.regulatedWorkIndicators, isEmpty);
-      expect(s.regulatedSubcategories, hasLength(2));
+      expect(s.regulatedSubcategories, hasLength(3));
     });
 
     test("'Klima' subcategory needs no document", () {
@@ -104,6 +104,14 @@ void main() {
       expect(kombi.requiredProviderDocuments, isNotEmpty);
       expect(kombi.regulatedWorkIndicators, contains('dogalgaz'));
       expect(kombi.regulatedWorkIndicators, contains('kombi'));
+    });
+
+    test("'Klima Satış + Montaj (F-gaz)' requires the F-gaz document and only "
+        'the product-order indicator (normal klima work stays document-free)', () {
+      final s = byId('klima');
+      final fgaz = s.regulatedSubcategories.firstWhere((x) => x.id == 'klima_fgaz');
+      expect(fgaz.requiredProviderDocuments, ['fgaz_mesleki_yeterlilik_belgesi']);
+      expect(fgaz.regulatedWorkIndicators, ['klima_fgaz_montaj']);
     });
   });
 

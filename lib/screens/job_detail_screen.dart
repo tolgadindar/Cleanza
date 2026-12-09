@@ -56,6 +56,7 @@ import '../core/orchestration/current_action_result.dart';
 import 'contract_screen.dart';
 import 'customer_quality_review_screen.dart';
 import 'payment_pending_screen.dart';
+import '../features/products/screens/customer_product_orders_screen.dart';
 
 /// Müşteri / admin iş detayı — teklifler ve iş akışı.
 ///
@@ -105,6 +106,10 @@ class JobDetailScreen extends ConsumerWidget {
   }
 
   Widget _buildJobDetail(BuildContext context, WidgetRef ref, JobCard job) {
+    // Ürün + montaj siparişinin kendi ekranı var (teklif/usta akışı yok).
+    if (job.isProductInstallOrder) {
+      return CustomerProductOrderDetailScreen(jobId: job.id);
+    }
     final isPaid =
         job.paymentStatus == PaymentStatus.odemeAlindi ||
         job.paymentStatus == PaymentStatus.mockPaid ||

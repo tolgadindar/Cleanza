@@ -10,6 +10,8 @@ import 'provider_profile_screen.dart'; // Usta Profili
 import 'provider_offers_screen.dart'; // Teklifler Sayfası
 import 'provider_earnings_screen.dart'; // Kazanç Sayfası
 import 'chat_detail_screen.dart'; // Mesaj Detay
+import '../features/products/screens/seller_products_screen.dart';
+import '../features/products/widgets/provider_sell_promo_card.dart';
 import 'teams/provider_ekipler_hub_screen.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
@@ -270,7 +272,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
     // account is approved (shouldShowProviderPendingScreen turns false).
     final pending =
         userModel != null && userModel.shouldShowProviderPendingScreen;
-    final navIndexes = pending ? const [0, 6, 5] : const [0, 1, 2, 3, 4, 5];
+    // 7 = Ürünlerim (ürün + montaj satıcılığı; yalnız onaylı usta).
+    final navIndexes = pending ? const [0, 6, 5] : const [0, 1, 2, 3, 4, 7, 5];
     if (!navIndexes.contains(_selectedIndex)) _selectedIndex = 0;
 
     if (routeState.decision == ProviderHomeRouteDecision.loading) {
@@ -491,6 +494,12 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
             icon: Icon(Icons.hourglass_top_rounded),
             label: 'Onay',
           )
+        else if (i == 7)
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.storefront_outlined),
+            activeIcon: Icon(Icons.storefront),
+            label: 'Ürünlerim',
+          )
         else
           all[i],
     ];
@@ -511,6 +520,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
         return const ProviderEarningsScreen(); // Kazanç
       case 5:
         return const ProviderProfileScreen(); // Profil
+      case 7:
+        return const SellerProductsScreen(embedded: true); // Ürünlerim
       case 6:
         return user == null
             ? _buildJobFeed(ref)
@@ -582,6 +593,12 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // Hiç ürünü olmayan onaylı ustaya Ürünlerim daveti.
+                        if (provider != null)
+                          ProviderSellPromoCard(
+                            uid: provider.uid,
+                            isApprovedProvider: provider.isApprovedProvider,
+                          ),
                         Text(
                           'Yeni teklifler',
                           style: TextStyle(
@@ -1049,6 +1066,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
         return 'Profil';
       case 6:
         return 'Onay';
+      case 7:
+        return 'Ürünlerim';
       default:
         return 'Usta Paneli';
     }

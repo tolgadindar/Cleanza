@@ -144,6 +144,22 @@ export const submitJobReview = onCall({ region: 'us-central1' }, async (request)
     { reviewCount: FieldValue.increment(1) },
     { merge: true },
   );
+  // Ürün + montaj siparişi: puan sipariş kalemlerindeki ürünlere de işlenir
+  // (yorum yalnız tamamlanmış siparişin müşterisinden — yukarıdaki kontroller).
+  if (String(job.jobKind ?? '') === 'product_install' && Array.isArray(job.productItems)) {
+    const listingIds = new Set(
+      (job.productItems as Array<Record<string, unknown>>)
+        .map((item) => String(item.listingId ?? '').trim())
+        .filter(Boolean),
+    );
+    for (const listingId of listingIds) {
+      batch.set(
+        db().collection('productListings').doc(listingId),
+        { ratingSum: FieldValue.increment(rating), ratingCount: FieldValue.increment(1) },
+        { merge: true },
+      );
+    }
+  }
   await batch.commit();
 
   return { ok: true };

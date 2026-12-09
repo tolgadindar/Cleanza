@@ -3,6 +3,7 @@ import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../../core/shell/workspace_destinations.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../features/products/screens/seller_products_screen.dart';
 import '../../models/staff_model.dart';
 import '../../services/crm_workspace_service.dart';
 import 'widgets/crm_dashboard_widgets.dart';
@@ -113,6 +114,24 @@ class _CrmProvider360ScreenState extends State<CrmProvider360Screen> {
                 'Gider pusulası',
                 data['expenseVoucherEligible'] == true ? 'Evet' : 'Hayır',
               ),
+              const SizedBox(height: 12),
+              // Ürün + Montaj: usta fotoğraf/fiyatı WhatsApp'tan gönderir, ekip
+              // girer (sunucu providers.approve + satıcı uygunluğu doğrular).
+              if (widget.staff.hasPermission('providers.approve'))
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    key: const Key('crm-provider-products-on-behalf'),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => StaffSellerProductsScreen(
+                        providerId: widget.providerId,
+                        providerName: data['displayName']?.toString(),
+                      ),
+                    )),
+                    icon: const Icon(Icons.inventory_2_outlined),
+                    label: const Text('Ürünlerini yönet (usta adına)'),
+                  ),
+                ),
               CrmProviderAccountActions(
                 staff: widget.staff,
                 providerId: widget.providerId,

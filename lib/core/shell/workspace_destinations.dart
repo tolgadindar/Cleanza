@@ -300,6 +300,13 @@ class WorkspaceDestinationCatalog {
             icon: Icons.grid_view_outlined,
             selectedIcon: Icons.grid_view_rounded,
           ),
+          // Ürün + montaj kataloğu (lib/features/products).
+          WorkspaceDestination(
+            id: 'products',
+            label: 'Ürünler',
+            icon: Icons.storefront_outlined,
+            selectedIcon: Icons.storefront,
+          ),
           account,
         ];
       case WorkspaceKind.corporate:

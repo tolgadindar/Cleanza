@@ -8,6 +8,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import { FieldValue } from 'firebase-admin/firestore';
 import { requiredAfterLabels, requiredBeforeLabels } from './category_evidence_checklist';
+import { productInstallEvidenceOk } from './product_order_core';
 import { assertStaffPermission, loadStaffContext } from '../admin/staff_permissions';
 import { generateAndSendJobOtp } from './job_otp_delivery';
 import { NOTIFICATION_SMS_SECRETS } from '../notifications/notification_secrets';
@@ -16,7 +17,30 @@ import { createNotificationForUser } from '../notifications/notification_engine'
 
 const db = () => adminFirestore();
 
-const MAX_OTP_ATTEMPTS = 5;
+/** Saatlik onay kodu deneme hakkı (kaba kuvvete karşı; 1 saat deneme yoksa sayaç sıfırlanır). */
+export const MAX_OTP_ATTEMPTS = 10;
+export const OTP_ATTEMPT_WINDOW_MS = 60 * 60 * 1000;
+
+function timestampMillis(v: unknown): number | null {
+  if (v == null) return null;
+  if (typeof v === 'number') return v;
+  const t = v as { toMillis?: () => number; seconds?: number; _seconds?: number };
+  if (typeof t.toMillis === 'function') return t.toMillis();
+  const sec = t.seconds ?? t._seconds;
+  return typeof sec === 'number' ? sec * 1000 : null;
+}
+
+/** Pencere içindeki yanlış deneme sayısı; son denemeden 1 saat geçtiyse 0. */
+export function effectiveOtpAttempts(
+  workflow: Record<string, unknown>,
+  nowMs: number = Date.now(),
+): number {
+  const count = Number(workflow.otpAttemptCount ?? 0);
+  if (!(count > 0)) return 0;
+  const last = timestampMillis(workflow.lastOtpAttemptAt);
+  if (last == null || nowMs - last >= OTP_ATTEMPT_WINDOW_MS) return 0;
+  return count;
+}
 const MAX_CORRECTION_CYCLES = 2;
 const FINAL_DELIVERIES = 'finalDeliveries';
 const JOB_CORRECTIONS = 'jobCorrections';
@@ -62,7 +86,7 @@ function trMessage(code: OtpGateFailureCode): string {
     case 'TEST_RUN_MISMATCH':
       return 'Bu test kaydı aktif test çalıştırmasına ait değil.';
     case 'OTP_ATTEMPTS_EXCEEDED':
-      return 'Onay kodu deneme limiti aşıldı. Destek ile iletişime geçin.';
+      return 'Onay kodu deneme limiti aşıldı. 1 saat sonra tekrar deneyin veya destek ile iletişime geçin.';
     case 'OTP_ALREADY_USED':
       return 'Bu onay kodu daha önce kullanıldı.';
     case 'ALREADY_CLOSED':
@@ -104,6 +128,12 @@ export function evaluateEvidenceComplete(
   evidenceDocs: Array<Record<string, unknown>> = [],
 ): { beforeOk: boolean; afterOk: boolean; ok: boolean } {
   const workflow = workflowOf(job);
+  // Ürün + montaj siparişi: tek kanıt "takılı ürün" fotoğrafı (sahip kararı
+  // 2026-12-07). Elektrik kategorisinin 4 etiketli listesi burada aranmaz.
+  if (String(job.jobKind ?? '') === 'product_install') {
+    const afterOk = productInstallEvidenceOk(job);
+    return { beforeOk: true, afterOk, ok: afterOk };
+  }
   const beforeList = Array.isArray(workflow.beforeMedia)
     ? (workflow.beforeMedia as Array<Record<string, unknown>>)
     : [];
@@ -193,7 +223,7 @@ export function evaluateOtpEligibilityPure(params: {
     };
   }
 
-  const attempts = Number(params.otpAttempts ?? workflow.otpAttemptCount ?? 0);
+  const attempts = Number(params.otpAttempts ?? effectiveOtpAttempts(workflow));
   if (attempts >= MAX_OTP_ATTEMPTS) {
     return {
       ok: false,
