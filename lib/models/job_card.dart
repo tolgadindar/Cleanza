@@ -131,6 +131,13 @@ class JobCard {
   final double? agreedPrice; // Usta ve müşteri anlaştığında
   final bool dispatchedToInternalTeam;
   final bool cleanzaManaged;
+
+  /// Booked by Cleanza's own account, so staff may invite one usta
+  /// (server-written, read-only on the client).
+  final bool cleanzaOperationalJob;
+
+  /// The only usta who may see and bid on a managed job (server-written).
+  final String? invitedProviderId;
   final bool physicalDiscoveryRequested;
   final double? physicalDiscoveryPrice;
   final bool requiresDiscovery;
@@ -296,6 +303,8 @@ class JobCard {
     this.agreedPrice,
     this.dispatchedToInternalTeam = false,
     this.cleanzaManaged = false,
+    this.cleanzaOperationalJob = false,
+    this.invitedProviderId,
     this.physicalDiscoveryRequested = false,
     this.physicalDiscoveryPrice,
     this.requiresDiscovery = false,
@@ -710,6 +719,8 @@ class JobCard {
       agreedPrice: map['agreedPrice']?.toDouble(),
       dispatchedToInternalTeam: map['dispatchedToInternalTeam'] as bool? ?? false,
       cleanzaManaged: map['cleanzaManaged'] == true,
+      cleanzaOperationalJob: map['cleanzaOperationalJob'] == true,
+      invitedProviderId: map['invitedProviderId']?.toString(),
       physicalDiscoveryRequested:
           map['physicalDiscoveryRequested'] as bool? ?? false,
       physicalDiscoveryPrice: map['physicalDiscoveryPrice']?.toDouble(),
@@ -1143,6 +1154,8 @@ class JobCard {
     double? agreedPrice,
     bool? dispatchedToInternalTeam,
     bool? cleanzaManaged,
+    bool? cleanzaOperationalJob,
+    String? invitedProviderId,
     bool? physicalDiscoveryRequested,
     double? physicalDiscoveryPrice,
     bool? requiresDiscovery,
@@ -1311,6 +1324,9 @@ class JobCard {
       dispatchedToInternalTeam:
           dispatchedToInternalTeam ?? this.dispatchedToInternalTeam,
       cleanzaManaged: cleanzaManaged ?? this.cleanzaManaged,
+      cleanzaOperationalJob:
+          cleanzaOperationalJob ?? this.cleanzaOperationalJob,
+      invitedProviderId: invitedProviderId ?? this.invitedProviderId,
       physicalDiscoveryRequested:
           physicalDiscoveryRequested ?? this.physicalDiscoveryRequested,
       physicalDiscoveryPrice:

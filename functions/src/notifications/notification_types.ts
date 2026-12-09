@@ -2,6 +2,8 @@ export type NotificationEventKey =
   | 'jobCreated'
   | 'offerReceived'
   | 'offerAccepted'
+  /** Staff invited one usta to a "Cleanza Halletsin" job. */
+  | 'jobInvitation'
   | 'jobStatusChanged'
   | 'messageReceived'
   | 'providerApplicationReceived'

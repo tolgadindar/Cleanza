@@ -176,8 +176,11 @@ async function pushTeamOfNewLead(params: {
   }
 }
 
-/** Never throws and never delays the applicant more than ALERT_TIMEOUT_MS. */
-async function alertTeamOfNewLead(params: {
+/**
+ * Never throws and never delays the applicant more than ALERT_TIMEOUT_MS.
+ * Also used by customer_quick_lead.ts for ustas who used the customer form.
+ */
+export async function alertTeamOfNewLead(params: {
   leadId: string;
   fullName: string;
   phone: string;

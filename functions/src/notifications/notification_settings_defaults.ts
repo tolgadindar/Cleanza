@@ -13,6 +13,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationPreferences = {
   jobCreated: { email: true, sms: false, inApp: true },
   offerReceived: { email: true, sms: true, inApp: true },
   offerAccepted: { email: true, sms: true, inApp: true },
+  jobInvitation: { email: true, sms: true, inApp: true },
   jobStatusChanged: { email: true, sms: true, inApp: true },
   messageReceived: { email: false, sms: false, inApp: true },
   providerApplicationReceived: { email: false, sms: false, inApp: true },

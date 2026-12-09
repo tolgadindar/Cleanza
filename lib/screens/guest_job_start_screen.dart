@@ -12,6 +12,7 @@ import '../services/analytics_service.dart';
 import '../services/customer_quick_lead_service.dart';
 import '../widgets/guide/category_picker_sheet.dart';
 import 'legal/legal_release_document_screen.dart';
+import 'provider_quick_lead_screen.dart';
 
 /// Müşteri ad landing (`#/guest-job-start`): the SMS-free, one-screen
 /// "Cleanza Halletsin" form — service + phone (name and a short note are
@@ -210,6 +211,30 @@ class _GuestJobStartScreenState extends State<GuestJobStartScreen> {
             height: 1.45,
           ),
         ),
+        const SizedBox(height: 8),
+        // Ustalar müşteri reklamından gelip bu formu iş başvurusu sanıyordu
+        // (2026-12-06); same exit as web/go/halletsin.html.
+        Center(
+          child: TextButton(
+            key: const Key('customer_quick_lead_usta_link'),
+            onPressed: _busy
+                ? null
+                : () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ProviderQuickLeadScreen(),
+                      ),
+                    ),
+            child: Text(
+              'Usta mısınız? İş başvurusu için buraya dokunun',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppTheme.accentMustard,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
         const SizedBox(height: 24),
         Text('Hangi hizmet?', style: _labelStyle),
         const SizedBox(height: 10),
@@ -391,7 +416,8 @@ class _GuestJobStartScreenState extends State<GuestJobStartScreen> {
       children: [
         Text(
           'Telefonunuz ve yazdıklarınız, talebinizle ilgili sizinle iletişime '
-          'geçebilmemiz için işlenir.',
+          'geçebilmemiz için işlenir. Size SMS ve yapay zekâ destekli '
+          'aramayla da ulaşabiliriz.',
           textAlign: TextAlign.center,
           style: style,
         ),

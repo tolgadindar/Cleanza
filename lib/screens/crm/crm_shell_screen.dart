@@ -15,6 +15,7 @@ import '../../models/staff_model.dart';
 import 'crm_payments_screen.dart';
 import 'crm_access_gate.dart';
 import 'crm_accounting_screen.dart';
+import '../../features/auth/controller/firestore_provider.dart';
 import 'crm_agent_dashboard_screen.dart';
 import 'crm_agent_tasks_screen.dart';
 import 'crm_cases_screen.dart';
@@ -98,6 +99,9 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
   static bool _ownerBootstrapScheduled = false;
   static const _badgeRefreshInterval = Duration(seconds: 60);
   Map<String, dynamic> _badgeData = const {};
+
+  /// Dashboard counters plus live quick-lead counts; rebuilt every build.
+  Map<String, dynamic> _menuBadgeData = const {};
   Timer? _badgeTimer;
 
   @override
@@ -135,7 +139,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
   }
 
   Widget _badge(CrmSection section) {
-    final count = CrmSectionX.badgeCount(section, _badgeData);
+    final count = CrmSectionX.badgeCount(section, _menuBadgeData);
     if (count == 0) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -290,6 +294,15 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
 
   @override
   Widget build(BuildContext context) {
+    _menuBadgeData = {
+      ..._badgeData,
+      CrmSectionX.halletsinNewLeadsKey: CrmSectionX.newQuickLeadCount(
+        ref.watch(customerQuickLeadsProvider).valueOrNull,
+      ),
+      CrmSectionX.providerQuickLeadsNewKey: CrmSectionX.newQuickLeadCount(
+        ref.watch(providerQuickLeadsProvider).valueOrNull,
+      ),
+    };
     final visibleSections = _visibleSections;
     if (visibleSections.isNotEmpty && !visibleSections.contains(_section)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -428,10 +441,10 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
         for (final section in sections)
           NavigationRailDestination(
             icon: Badge(
-              isLabelVisible: CrmSectionX.badgeCount(section, _badgeData) > 0,
+              isLabelVisible: CrmSectionX.badgeCount(section, _menuBadgeData) > 0,
               backgroundColor: CleanzaColors.accentOrange,
               textColor: Colors.black,
-              label: Text('${CrmSectionX.badgeCount(section, _badgeData)}'),
+              label: Text('${CrmSectionX.badgeCount(section, _menuBadgeData)}'),
               child: Icon(section.icon),
             ),
             label: Text(section.title),
@@ -486,7 +499,10 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
   );
 
   Widget _body() => switch (_section) {
-    CrmSection.dashboard => CrmAgentDashboardScreen(staff: widget.staff),
+    CrmSection.dashboard => CrmAgentDashboardScreen(
+      staff: widget.staff,
+      onOpenSection: (section) => _go(section),
+    ),
     CrmSection.myQueue => CrmMyQueueScreen(staff: widget.staff),
     CrmSection.customers => CrmCustomersScreen(staff: widget.staff),
     CrmSection.providers => CrmProvidersSection(staff: widget.staff),

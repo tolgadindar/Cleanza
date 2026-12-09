@@ -13,6 +13,7 @@ import '../../models/job_card.dart';
 import 'crm_dashboard_data.dart';
 import 'crm_job_detail_screen.dart';
 import 'crm_section.dart';
+import 'widgets/crm_cleanza_invite.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 
 class CrmJobsScreen extends ConsumerStatefulWidget {
@@ -238,9 +239,68 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
           onUpdateInternalTeamPrice: () =>
               _updateInternalTeamPrice(tabJobs[index]),
           onReassignInternalTeam: () => _reassignInternalTeam(tabJobs[index]),
+          onInviteProvider: () => _inviteProvider(tabJobs[index]),
         ),
       ),
     );
+  }
+
+  /// Cleanza's own "Halletsin" booking: pick the one usta who may see it and
+  /// bid (functions/src/marketplace/cleanza_job_invite.ts).
+  Future<void> _inviteProvider(JobCard job) async {
+    List<CrmInviteCandidate> candidates;
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .where('providerStatus', isEqualTo: 'approved')
+          .get();
+      candidates = [
+        for (final d in snap.docs)
+          CrmInviteCandidate.fromUserDoc(d.id, d.data()),
+      ];
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Ustalar yüklenemedi: $e')));
+      return;
+    }
+
+    if (!mounted) return;
+    final providerId = await showDialog<String>(
+      context: context,
+      builder: (_) =>
+          CrmInviteProviderDialog(job: job, candidates: candidates),
+    );
+    if (providerId == null) return;
+
+    try {
+      final result = await FirebaseFunctions.instanceFor(region: 'us-central1')
+          .httpsCallable('inviteProviderToCleanzaJob')
+          .call(<String, dynamic>{'jobId': job.id, 'providerId': providerId});
+      if (!mounted) return;
+      final notified = (result.data as Map?)?['notified'] == true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            notified
+                ? 'Usta davet edildi ve bilgilendirildi.'
+                : 'Usta davet edildi ancak bildirim gönderilemedi — arayın.',
+          ),
+        ),
+      );
+      _refresh();
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Usta davet edilemedi.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Usta davet edilemedi: $e')));
+    }
   }
 
   /// Cleanza Ekibi'ne (bkz. crm_internal_team_screen.dart) manuel fiyatla
@@ -650,6 +710,7 @@ class _JobRow extends StatelessWidget {
     required this.onDispatchToInternalTeam,
     required this.onUpdateInternalTeamPrice,
     required this.onReassignInternalTeam,
+    required this.onInviteProvider,
   });
 
   final JobCard job;
@@ -657,6 +718,7 @@ class _JobRow extends StatelessWidget {
   final VoidCallback onDispatchToInternalTeam;
   final VoidCallback onUpdateInternalTeamPrice;
   final VoidCallback onReassignInternalTeam;
+  final VoidCallback onInviteProvider;
 
   @override
   Widget build(BuildContext context) {
@@ -800,11 +862,36 @@ class _JobRow extends StatelessWidget {
               if (job.cleanzaManaged && !job.dispatchedToInternalTeam) ...[
                 const SizedBox(height: 6),
                 Text(
-                  'CLEANZA HALLETSİN — ustaları arayıp fiyat sunun',
+                  !job.cleanzaOperationalJob
+                      ? 'CLEANZA HALLETSİN — ustaları arayıp fiyat sunun'
+                      : job.invitedProviderId == null
+                      ? 'CLEANZA İŞİ — henüz usta davet edilmedi'
+                      : 'CLEANZA İŞİ — usta davet edildi',
                   style: TextStyle(
                     color: AppTheme.accentMustard,
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+              if (canInviteProviderToJob(job)) ...[
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: onInviteProvider,
+                    icon: const Icon(Icons.person_add_alt, size: 16),
+                    label: Text(
+                      job.invitedProviderId == null
+                          ? 'Ustayı Davet Et'
+                          : 'Davetli Ustayı Değiştir',
+                    ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.accentMustard,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                   ),
                 ),
               ],

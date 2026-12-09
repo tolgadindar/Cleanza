@@ -1,8 +1,19 @@
 import 'package:cleanza/screens/guest_job_start_screen.dart';
+import 'package:cleanza/screens/provider_quick_lead_screen.dart';
 import 'package:cleanza/services/customer_quick_lead_service.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _PushRecorder extends NavigatorObserver {
+  final pushed = <Route<dynamic>>[];
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    pushed.add(route);
+  }
+}
 
 class _FakeLeadService extends CustomerQuickLeadService {
   final calls = <Map<String, String?>>[];
@@ -26,13 +37,19 @@ class _FakeLeadService extends CustomerQuickLeadService {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  Future<_FakeLeadService> pumpForm(WidgetTester tester) async {
+  Future<_FakeLeadService> pumpForm(
+    WidgetTester tester, {
+    NavigatorObserver? observer,
+  }) async {
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final service = _FakeLeadService();
     await tester.pumpWidget(
-      MaterialApp(home: GuestJobStartScreen(leadService: service)),
+      MaterialApp(
+        home: GuestJobStartScreen(leadService: service),
+        navigatorObservers: [if (observer != null) observer],
+      ),
     );
     await tester.pumpAndSettle();
     return service;
@@ -57,7 +74,10 @@ void main() {
   testWidgets('secondary path opens the category picker; dismissing keeps the form',
       (tester) async {
     await pumpForm(tester);
-    await tester.tap(find.byKey(const Key('customer_quick_lead_wizard')));
+    final wizard = find.byKey(const Key('customer_quick_lead_wizard'));
+    await tester.ensureVisible(wizard);
+    await tester.pumpAndSettle();
+    await tester.tap(wizard);
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
 
@@ -91,6 +111,27 @@ void main() {
       find.text('Telefon numaranızı 5 ile başlayan 10 hane olarak girin.'),
       findsOneWidget,
     );
+    expect(service.calls, isEmpty);
+  });
+
+  testWidgets('usta link opens the usta application form, sends no lead',
+      (tester) async {
+    final recorder = _PushRecorder();
+    final service = await pumpForm(tester, observer: recorder);
+    recorder.pushed.clear();
+    final link = find.byKey(const Key('customer_quick_lead_usta_link'));
+    await tester.ensureVisible(link);
+    await tester.pumpAndSettle();
+    await tester.tap(link);
+    await tester.pump();
+
+    expect(recorder.pushed, hasLength(1));
+    final route = recorder.pushed.single as MaterialPageRoute<void>;
+    final ctx = tester.element(find.byType(GuestJobStartScreen));
+    expect(route.builder(ctx), isA<ProviderQuickLeadScreen>());
+    // ProviderQuickLeadScreen needs a Firebase app (callable service) that
+    // the widget-test environment does not have; only the push is under test.
+    expect(tester.takeException(), isA<FirebaseException>());
     expect(service.calls, isEmpty);
   });
 

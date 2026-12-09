@@ -482,3 +482,120 @@ export async function triggerProviderApplicationInterviewCall(params: {
     });
   }
 }
+
+/**
+ * "Cleanza Halletsin" lead follow-up call (customer_lead_follow_up.ts) — same
+ * Elif agent, 0850 number and 09:00-19:00 rule (placeOutboundCall) as every
+ * other automated call. Unlike triggerCustomOutboundCall it writes no
+ * crm_cases doc (a lead is not a case) and its instructions are a fixed
+ * template: only the canonical service label goes in, never the visitor's
+ * free text (name/note) — the form is public, so that text is untrusted.
+ */
+export async function triggerCustomerLeadFollowUpCall(params: {
+  leadId: string;
+  toNumber: string;
+  serviceLabel: string;
+  attempt: number;
+}): Promise<{ ok: boolean; conversationId?: string }> {
+  const { leadId, toNumber, serviceLabel, attempt } = params;
+  const result = await placeOutboundCall({
+    logContext: { leadId, kind: 'customer_lead_follow_up', attempt },
+    toNumber,
+    dynamicVariables: {
+      call_purpose: 'custom',
+      call_topic: `${serviceLabel} talebiniz`,
+      case_id: `lead_${leadId}`,
+      customer_name: '',
+      custom_instructions: customerLeadFollowUpInstructions(serviceLabel),
+    },
+  });
+  return result.ok ? { ok: true, conversationId: result.conversationId } : { ok: false };
+}
+
+const CONVERSATION_URL = 'https://api.elevenlabs.io/v1/convai/conversations/';
+
+// A voicemail / operator announcement is transcribed as a "user" turn and the
+// SIP call_result still says "answered" (seen live: a secretary service), and
+// the agent has no voicemail_detection tool, so the words are all there is.
+const MACHINE_PHRASES = [
+  'telesekreter',
+  'sekreter servisi',
+  'sesli mesaj',
+  // Not bare "mesajınız": a customer may say "mesajınız geldi" about our SMS.
+  'mesajınız kaydedil',
+  'mesajınızı bırak',
+  'mesaj bırak',
+  'sinyal sesi',
+  'bip sesi',
+  'kayıt süresi',
+  'aradığınız kişi',
+  'aradığınız numara',
+  'aradığınız abone',
+  'ulaşılamıyor',
+  'cevap veremiyor',
+  'kapsama alanı',
+];
+const GREETING_ONLY_WORDS = ['alo', 'efendim'];
+
+/**
+ * True only on positive proof that a person answered AND said something:
+ * metadata.phone_call.call_result is "answered" (documented values: answered,
+ * voicemail, busy, no_answer, failed) and the transcript holds a real user
+ * turn. Everything else, including a shape we don't recognise, is false —
+ * owner rule 2026-12-08: "Müşteri kaçırılmayacak!"
+ */
+export function wasCustomerReached(conversation: unknown): boolean {
+  const body = (conversation ?? {}) as {
+    metadata?: { phone_call?: { call_result?: unknown } | null } | null;
+    transcript?: unknown;
+  };
+  if (body.metadata?.phone_call?.call_result !== 'answered') return false;
+  if (!Array.isArray(body.transcript)) return false;
+  const said = body.transcript
+    .filter((turn: Json) => turn?.role === 'user')
+    .map((turn: Json) => text(turn.message).toLocaleLowerCase('tr-TR'));
+  if (said.some((line) => MACHINE_PHRASES.some((phrase) => line.includes(phrase)))) return false;
+  // "..." is the platform's silence marker; a bare "alo" is not a conversation.
+  return said.some((line) =>
+    (line.match(/\p{L}+/gu) ?? []).some((word) => !GREETING_ONLY_WORDS.includes(word)),
+  );
+}
+
+/** `unreadable` = our API key may not read results at all (HTTP 401/403). */
+export type CallResult = 'reached' | 'not_reached' | 'unreadable';
+
+/**
+ * Asks ElevenLabs how an earlier follow-up call went (read-only, no webhook
+ * needed). Never throws; a passing failure (timeout, 404, 5xx) counts as not
+ * reached.
+ */
+export async function fetchCallResult(leadId: string, conversationId: string): Promise<CallResult> {
+  try {
+    const response = await fetch(`${CONVERSATION_URL}${encodeURIComponent(conversationId)}`, {
+      headers: { 'xi-api-key': ELEVENLABS_API_KEY.value() },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      console.error('VOICE_CALL_RESULT_UNAVAILABLE', { leadId, status: response.status });
+      return response.status === 401 || response.status === 403 ? 'unreadable' : 'not_reached';
+    }
+    return wasCustomerReached(await response.json()) ? 'reached' : 'not_reached';
+  } catch (error) {
+    console.error('VOICE_CALL_RESULT_UNAVAILABLE', {
+      leadId,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return 'not_reached';
+  }
+}
+
+export function customerLeadFollowUpInstructions(serviceLabel: string): string {
+  return [
+    "Cleanza'dan arayan yapay zekâ asistanı olduğunu söyle.",
+    `${serviceLabel} talebinin alındığını bildir.`,
+    'Uygun keşif/görüşme gününü ve işin temel bilgilerini sor.',
+    'Fiyat ve süre sözü verme.',
+    'Ekibimizin arayacağını söyle.',
+    'Kişi böyle bir talep açmadığını söylerse özür dile, bir daha aranmayacağını belirt ve görüşmeyi kibarca bitir.',
+  ].join(' ');
+}

@@ -1,15 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/staff_model.dart';
 import '../../services/crm_workspace_service.dart';
+import 'crm_section.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 import 'widgets/live_visitors_card.dart';
 
 class CrmAgentDashboardScreen extends StatefulWidget {
-  const CrmAgentDashboardScreen({super.key, required this.staff});
+  const CrmAgentDashboardScreen({
+    super.key,
+    required this.staff,
+    this.onOpenSection,
+  });
 
   final StaffModel staff;
+
+  /// Opens another CRM section (the shell's navigation); null hides the taps.
+  final void Function(CrmSection section)? onOpenSection;
 
   @override
   State<CrmAgentDashboardScreen> createState() => _CrmAgentDashboardScreenState();
@@ -69,6 +79,8 @@ class _CrmAgentDashboardScreenState extends State<CrmAgentDashboardScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              CrmNewLeadsRow(onOpenSection: widget.onOpenSection),
+              const SizedBox(height: 16),
               const LiveVisitorsCard(),
               const SizedBox(height: 16),
               Text(
@@ -113,6 +125,105 @@ class _KpiCard extends StatelessWidget {
                 style: TextStyle(color: AppTheme.accentMustard, fontSize: 24, fontWeight: FontWeight.bold),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// New, not-yet-called requests from the two SMS-free ad forms. Live from the
+/// same providers as the CRM cards (Müşteriler > "Halletsin talepleri",
+/// Ustalar > hızlı başvurular); tapping opens that section.
+class CrmNewLeadsRow extends ConsumerWidget {
+  const CrmNewLeadsRow({super.key, this.onOpenSection});
+
+  final void Function(CrmSection section)? onOpenSection;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final halletsin = CrmSectionX.newQuickLeadCount(
+      ref.watch(customerQuickLeadsProvider).valueOrNull,
+    );
+    final usta = CrmSectionX.newQuickLeadCount(
+      ref.watch(providerQuickLeadsProvider).valueOrNull,
+    );
+    final open = onOpenSection;
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      children: [
+        _LeadCountCard(
+          key: const Key('crm_new_halletsin_leads'),
+          label: 'Yeni Halletsin talebi',
+          count: halletsin,
+          onTap: open == null ? null : () => open(CrmSection.customers),
+        ),
+        _LeadCountCard(
+          key: const Key('crm_new_provider_quick_leads'),
+          label: 'Yeni usta başvurusu',
+          count: usta,
+          onTap: open == null ? null : () => open(CrmSection.providers),
+        ),
+      ],
+    );
+  }
+}
+
+class _LeadCountCard extends StatelessWidget {
+  const _LeadCountCard({
+    super.key,
+    required this.label,
+    required this.count,
+    this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 200,
+      child: Card(
+        color: count > 0
+            ? AppTheme.accentMustard.withValues(alpha: 0.18)
+            : AppTheme.surfaceOlive,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: TextStyle(
+                          color: AppTheme.secondaryGrey,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '$count',
+                        style: TextStyle(
+                          color: AppTheme.accentMustard,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (onTap != null)
+                  Icon(Icons.chevron_right, color: AppTheme.secondaryGrey),
+              ],
+            ),
           ),
         ),
       ),

@@ -191,15 +191,36 @@ class FirestoreService {
   }
 
   List<QueryDocumentSnapshot<Map<String, dynamic>>> _mergeProviderOpenJobDocs(
-    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
-  ) {
+    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs, {
+    bool includeCleanzaManaged = false,
+    String? viewerUid,
+  }) => mergeOpenJobDocs(
+    docs,
+    includeCleanzaManaged: includeCleanzaManaged,
+    viewerUid: viewerUid,
+  );
+
+  /// Dedupes + sorts (newest first) the docs of the open-job queries.
+  /// Explicit `isTestData: true` docs are always dropped. "Cleanza Halletsin"
+  /// (`cleanzaManaged: true`) jobs are dropped by default — they are never
+  /// listed to providers — except for the one usta staff invited
+  /// (`invitedProviderId == viewerUid`), and kept for the staff CRM stream
+  /// (`_watchAdminLiveJobQueries`), where staff dispatch them.
+  @visibleForTesting
+  static List<QueryDocumentSnapshot<Map<String, dynamic>>> mergeOpenJobDocs(
+    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs, {
+    required bool includeCleanzaManaged,
+    String? viewerUid,
+  }) {
     final byId = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
     for (final doc in docs) {
       // Only an explicit isTestData:true excludes — missing/null/anything
       // else counts as a real job. See the query builders above for why.
       if (doc.data()['isTestData'] == true) continue;
-      // "Cleanza Halletsin" jobs are never listed to providers.
-      if (doc.data()['cleanzaManaged'] == true) continue;
+      if (!includeCleanzaManaged && doc.data()['cleanzaManaged'] == true) {
+        final invited = doc.data()['invitedProviderId'];
+        if (viewerUid == null || invited != viewerUid) continue;
+      }
       byId.putIfAbsent(doc.id, () => doc);
     }
     Timestamp? sortKey(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
@@ -222,7 +243,7 @@ class FirestoreService {
   }
 
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-  _fetchProviderOpenJobDocs() async {
+  _fetchProviderOpenJobDocs({String? viewerUid}) async {
     final collected = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
 
     Future<void> runQuery(
@@ -261,11 +282,11 @@ class FirestoreService {
       );
     }
 
-    return _mergeProviderOpenJobDocs(collected.values);
+    return _mergeProviderOpenJobDocs(collected.values, viewerUid: viewerUid);
   }
 
-  Future<Set<String>> _fetchProviderOpenJobDocIds() async {
-    final docs = await _fetchProviderOpenJobDocs();
+  Future<Set<String>> _fetchProviderOpenJobDocIds({String? viewerUid}) async {
+    final docs = await _fetchProviderOpenJobDocs(viewerUid: viewerUid);
     return docs.map((doc) => doc.id).toSet();
   }
 
@@ -326,7 +347,7 @@ class FirestoreService {
         ...byStatusFallback.values,
         ...byVisibleNormal.values,
         ...byVisibleNormalFallback.values,
-      ]);
+      ], viewerUid: viewerUid);
       controller.add(_mapProviderOpenJobDocs(docs, viewerUid: viewerUid));
     }
 
@@ -1822,6 +1843,8 @@ class FirestoreService {
     attentionFallbackSub;
 
     void emitMerged() {
+      // Staff CRM stream: managed ("Cleanza Halletsin") jobs must show here —
+      // staff are the ones who dispatch them.
       final docs = _mergeProviderOpenJobDocs([
         ...byStatus.values,
         ...byRecent.values,
@@ -1830,7 +1853,7 @@ class FirestoreService {
         ...byActiveWorkflowFallback.values,
         ...byAttention.values,
         ...byAttentionFallback.values,
-      ]);
+      ], includeCleanzaManaged: true);
       final jobs = _mapAdminLiveJobDocs(docs);
       debugPrint('ADMIN_LIVE_JOBS_STREAM_COUNT count=${jobs.length}');
       controller.add(jobs);
@@ -2081,7 +2104,9 @@ class FirestoreService {
     final rawJob = JobCard.fromMap(raw);
     final mappedJob = _mapJobForViewer(raw, viewerUid: provider.uid);
 
-    final fetchedIds = await _fetchProviderOpenJobDocIds();
+    final fetchedIds = await _fetchProviderOpenJobDocIds(
+      viewerUid: provider.uid,
+    );
     final fetchedByQuery = fetchedIds.contains(rawJob.id);
     debugPrint(
       'PROVIDER_OPEN_JOBS_QUERY_DIAGNOSTIC jobId=${rawJob.id} fetched=$fetchedByQuery '

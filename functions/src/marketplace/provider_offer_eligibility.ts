@@ -36,10 +36,28 @@ function text(value: unknown): string {
 }
 
 /**
+ * "Cleanza Halletsin" access rule (owner decision 2026-12-03): a managed job is
+ * closed to every usta except the single one staff invited
+ * (cleanza_job_invite.ts). Returns true when `providerId` is that invitee, false
+ * for an ordinary job, and throws for everyone else. Pure, so
+ * submitProviderOffer can re-run it inside its transaction.
+ */
+export function assertCleanzaManagedAccess(providerId: string, job: Json): boolean {
+  if (job.cleanzaManaged !== true) return false;
+  const invited = text(job.invitedProviderId);
+  if (invited && invited === providerId) return true;
+  throw new HttpsError(
+    'failed-precondition',
+    'Bu iş Cleanza tarafından yürütülüyor; teklif verilemez.',
+    { code: 'cleanza-managed-job' },
+  );
+}
+
+/**
  * Throws HttpsError('failed-precondition', ..., { code }) on any denial.
  * `code` values: provider-not-approved | category-not-authorized |
  * outside-service-area | badge-required | license-required |
- * discovery-only-job.
+ * discovery-only-job | cleanza-managed-job.
  */
 export async function assertProviderCanSubmitOffer(input: {
   providerId: string;
@@ -49,7 +67,11 @@ export async function assertProviderCanSubmitOffer(input: {
   const { providerId, job } = input;
   const provider = input.provider as ProviderUserDoc;
 
-  if (job.visibleToNormalProviders === false) {
+  // A managed job keeps visibleToNormalProviders=false even after the invite
+  // (older app builds stay blind), so the invitee skips only that one check.
+  const isInvitee = assertCleanzaManagedAccess(providerId, job);
+
+  if (!isInvitee && job.visibleToNormalProviders === false) {
     throw new HttpsError(
       'failed-precondition',
       'Bu iş yalnızca keşif operatörü sürecine açık; normal teklif verilemez.',

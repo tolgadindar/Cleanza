@@ -10,6 +10,44 @@ import 'crm_dashboard_widgets.dart';
 
 const _collection = 'customer_quick_leads';
 
+const _followUpReasons = {
+  'status_changed': 'arandı olarak işaretlendi',
+  'deleted': 'talep silindi',
+  'opt_out': 'vazgeçti',
+  'disabled': 'özellik kapalı',
+  'provider_intent': 'usta başvurusu',
+  'phone_recent': 'aynı numara son 7 günde takip edildi',
+  'flood': 'yoğunluk anında geldi',
+  'before_enabled': 'özellik açılmadan önce geldi',
+  'too_old': 'geç fark edildi',
+  'not_new': 'zaten arandı',
+  'no_phone': 'telefon yok',
+  'finished': 'tamamlandı',
+};
+
+/// Shown on a request the server flagged as an usta application.
+const halletsinProviderIntentLine =
+    'USTA BAŞVURUSU (müşteri değil) · Ustalar > Hızlı Başvurular\'a da eklendi';
+
+/// One-line state of the automatic follow-up (customer_lead_follow_up.ts),
+/// written server-side under `followUp`; null when there is none.
+String? halletsinFollowUpSummary(Object? raw) {
+  if (raw is! Map) return null;
+  final state = raw['state'];
+  final sms = (raw['smsCount'] as num?)?.toInt() ?? 0;
+  final calls = (raw['callCount'] as num?)?.toInt() ?? 0;
+  final counts = 'SMS $sms · Arama $calls';
+  final reasonKey = raw['reason'] as String?;
+  final reason = _followUpReasons[reasonKey] ?? reasonKey ?? '';
+  return switch (state) {
+    'active' => 'Otomatik takip sürüyor: $counts',
+    'done' => 'Otomatik takip bitti: $counts',
+    'stopped' => 'Otomatik takip durdu ($reason): $counts',
+    'skipped' => 'Otomatik takip yok ($reason)',
+    _ => null,
+  };
+}
+
 /// CRM "Müşteriler" tab, top: requests from the SMS-free "Cleanza Halletsin"
 /// customer ad form (submitCustomerQuickLead). Staff calls / WhatsApps, finds
 /// the usta and presents the price. Same interaction pattern as the usta
@@ -75,6 +113,10 @@ class CrmHalletsinLeadsCard extends ConsumerWidget {
     final sourceLine = source.isEmpty
         ? 'Kaynak: bilinmiyor (organik/doğrudan)'
         : 'Kaynak: $source${campaign.isEmpty ? '' : ' · $campaign'}';
+    final followUp = halletsinFollowUpSummary(lead['followUp']);
+    // Set server-side (customer_quick_lead.ts detectProviderIntent): an usta
+    // used the customer form; the row was also copied to the usta list.
+    final providerIntent = lead['providerIntent'] == true;
     return ListTile(
       // Live stream: a stable key keeps taps from being lost mid-rebuild.
       key: ValueKey('halletsin_lead_$id'),
@@ -88,7 +130,13 @@ class CrmHalletsinLeadsCard extends ConsumerWidget {
         ),
       ),
       subtitle: Text(
-        [phone, if (note.isNotEmpty) 'Not: $note', sourceLine].join('\n'),
+        [
+          if (providerIntent) halletsinProviderIntentLine,
+          phone,
+          if (note.isNotEmpty) 'Not: $note',
+          sourceLine,
+          if (followUp != null) followUp,
+        ].join('\n'),
         style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
       ),
       trailing: Row(

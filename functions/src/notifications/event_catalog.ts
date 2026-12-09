@@ -32,6 +32,13 @@ export const EVENT_COPY: Record<NotificationEventKey, EventCopy> = {
       'Cleanza: Teklifiniz kabul edildi. İş detaylarını kontrol ederek müşteriye zamanında dönüş yapın.',
     actionRoute: '/provider_job_detail',
   },
+  jobInvitation: {
+    title: 'Cleanza size bir iş teklifi açtı',
+    body: 'Cleanza sizi bir işe davet etti. İşi inceleyip teklifinizi gönderin.',
+    emailSubject: 'Cleanza Company | Size özel iş daveti',
+    smsBody: 'Cleanza: Sizi bir işe davet ettik. Uygulamada işi inceleyip teklifinizi gönderin.',
+    actionRoute: '/provider_job_detail',
+  },
   messageReceived: {
     title: 'Yeni mesajınız var',
     body: 'Cleanza üzerinden yeni bir mesaj aldınız.',

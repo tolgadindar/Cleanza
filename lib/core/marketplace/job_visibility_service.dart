@@ -338,6 +338,8 @@ class JobVisibilityService {
     final preview = <JobCard>[];
     for (final job in rawJobs) {
       if (job.customerId == provider.uid) continue;
+      // "Cleanza Halletsin" jobs are never previewed (invitees are approved).
+      if (job.cleanzaManaged) continue;
       if (!isWithinListingWindow(job, now: now)) continue;
       if (JobStatusMapper.isTerminal(job.firestoreStatus, job: job)) continue;
       if (!_normalStatusOpen(job)) continue;
@@ -432,6 +434,15 @@ class JobVisibilityService {
             SuperTestPersonaX.tryParse(effective.activeTestPersona),
       );
       if (!bypass) return 'own_job';
+    }
+
+    // "Cleanza Halletsin": closed to every usta (discovery operators included)
+    // except the one staff invited. The job keeps visibleToNormalProviders=false
+    // so older builds stay blind; for the invitee only, treat it as open. Every
+    // other gate below still applies.
+    if (job.cleanzaManaged) {
+      if (job.invitedProviderId != effective.uid) return 'cleanza_managed';
+      job = job.copyWith(visibleToNormalProviders: true);
     }
 
     // Çatışma kuralı: keşfi yapan operatör dönüştürülen uygulama işine bakamaz.

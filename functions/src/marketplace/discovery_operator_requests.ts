@@ -97,6 +97,10 @@ export const submitDiscoveryOperatorRequest = onCall(async (request) => {
   if (!jobSnap.exists) throw new HttpsError('not-found', 'İş bulunamadı');
   const job = jobSnap.data() as Record<string, unknown>;
 
+  if (job.cleanzaManaged === true) {
+    throw new HttpsError('failed-precondition', 'Bu iş Cleanza tarafından yürütülüyor');
+  }
+
   if (!isOpenForOperatorRequests(job)) {
     throw new HttpsError('failed-precondition', 'Bu keşif talebi artık kabul isteği almıyor');
   }
@@ -568,7 +572,12 @@ export const repairStuckDiscoveryJobs = onCall(async (request) => {
   // Test-only: açık keşif talebi alanlarını kanonikleştir (istek uydurma yok).
   const isTest =
     job.isTestData === true && String(job.testRunId ?? '').trim().length > 0;
-  if (isTest && (job.requiresDiscovery === true || job.discoveryRequired === true)) {
+  // Never for "Cleanza Halletsin" jobs: this repair would re-open them to operators.
+  if (
+    isTest &&
+    job.cleanzaManaged !== true &&
+    (job.requiresDiscovery === true || job.discoveryRequired === true)
+  ) {
     const patch: Record<string, unknown> = {};
     const curStatus = String(job.status ?? '');
     const openLike =

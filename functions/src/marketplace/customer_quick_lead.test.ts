@@ -4,7 +4,14 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import {
   buildCustomerLeadAlertEmail,
+  buildCustomerLeadFloodEmail,
+  clientIpFromRequest,
   CUSTOMER_QUICK_LEADS_COLLECTION,
+  detectProviderIntent,
+  foldTurkish,
+  GLOBAL_ALERT_LIMIT_PER_HOUR,
+  hashClientIp,
+  IP_LIMIT_PER_HOUR,
   MAX_OPEN_LEADS_PER_PHONE,
   sanitizeCategory,
   sanitizeFreeText,
@@ -30,18 +37,49 @@ describe('müşteri ad funnel: "Cleanza Halletsin" quick lead', () => {
     assert.equal(sanitizeFreeText('a'.repeat(900), 500).length, 500);
   });
 
-  it('alert email carries the service, WhatsApp link and campaign', () => {
+  it('alert email carries the service and campaign but no personal data', () => {
     const { subject, body } = buildCustomerLeadAlertEmail({
       category: 'Tadilat',
-      phone: '+905321234567',
-      fullName: '',
-      note: '',
       attribution: { utm_source: 'meta', utm_campaign: 'musteri_izmir' },
     });
     assert.match(subject, /Tadilat/);
-    assert.match(body, /https:\/\/wa\.me\/905321234567/);
-    assert.match(body, /belirtmedi/);
     assert.match(body, /meta \/ kampanya: musteri_izmir/);
+    assert.match(body, /Halletsin talepleri/);
+    assert.doesNotMatch(body, /wa\.me|\+90|Telefon:|Ad soyad:|Not:/);
+    const flood = buildCustomerLeadFloodEmail(GLOBAL_ALERT_LIMIT_PER_HOUR);
+    assert.match(flood.body, /30/);
+  });
+
+  it('reads the client IP from x-forwarded-for, never a constant fallback', () => {
+    const req = (headers: Record<string, string>, ip?: string) =>
+      ({ rawRequest: { headers, ip } }) as unknown as Parameters<typeof clientIpFromRequest>[0];
+    assert.equal(clientIpFromRequest(req({ 'x-forwarded-for': '1.2.3.4, 10.0.0.1' })), '1.2.3.4');
+    assert.equal(clientIpFromRequest(req({}, '5.6.7.8')), '5.6.7.8');
+    assert.equal(clientIpFromRequest(req({})), null);
+    assert.equal(clientIpFromRequest({ rawRequest: undefined } as never), null);
+  });
+
+  it('stores the IP only as a stable salted hash', () => {
+    const h = hashClientIp('1.2.3.4');
+    assert.equal(h, hashClientIp('1.2.3.4'));
+    assert.notEqual(h, hashClientIp('1.2.3.5'));
+    assert.equal(h.length, 32);
+    assert.doesNotMatch(h, /1\.2\.3\.4/);
+  });
+
+  it('rate limits per IP before saving and mutes alerts past the hourly ceiling', () => {
+    assert.equal(IP_LIMIT_PER_HOUR, 5);
+    assert.equal(GLOBAL_ALERT_LIMIT_PER_HOUR, 30);
+    const handler = src.slice(src.indexOf('export async function submitCustomerQuickLeadHandler'));
+    const ipCheck = handler.indexOf('ipCount > IP_LIMIT_PER_HOUR');
+    const save = handler.indexOf('await col.add(');
+    assert.ok(ipCheck > 0 && ipCheck < save, 'IP limit runs before the lead is written');
+    assert.match(handler, /'resource-exhausted'/);
+    assert.match(handler, /if \(!alertsSuppressed\)/);
+    assert.match(handler, /alertSuppressed: true/);
+    // Honeypot short-circuits before anything is read or written.
+    const honeypot = handler.indexOf('request.data?.website');
+    assert.ok(honeypot > 0 && honeypot < handler.indexOf('col.where('));
   });
 
   it('never creates a job — only the customer_quick_leads collection', () => {
@@ -60,7 +98,10 @@ describe('müşteri ad funnel: "Cleanza Halletsin" quick lead', () => {
   it('alerts reuse the shared recipient owner instead of copying it', () => {
     assert.match(providerSrc, /export async function resolveLeadAlertRecipient\(/);
     assert.doesNotMatch(providerSrc, /function resolveAlertRecipient\(/);
-    assert.match(src, /import \{ resolveLeadAlertRecipient, sanitizeAttribution \} from '\.\/provider_quick_lead'/);
+    assert.match(
+      src,
+      /import \{[^}]*\bresolveLeadAlertRecipient,[^}]*\bsanitizeAttribution,[^}]*\} from '\.\/provider_quick_lead'/,
+    );
     for (const fn of ['async function emailTeam', 'async function pushTeam']) {
       const start = src.indexOf(fn);
       assert.ok(start >= 0, fn);
@@ -68,6 +109,48 @@ describe('müşteri ad funnel: "Cleanza Halletsin" quick lead', () => {
       assert.match(body, /try \{[\s\S]*\} catch \(error\)/);
       assert.match(body, /ALERT_TIMEOUT_MS/);
     }
+  });
+
+  it('recognises an usta applying through the customer form (2026-12-06)', () => {
+    for (const usta of [
+      'FAYANSCIYIM',
+      'Fayansçıyım',
+      'boya ustasıyım',
+      'Ustayım, iş arıyorum',
+      'Başvuru yapmak istiyorum',
+      '10 yıldır tesisat işi yapıyorum',
+      'Elektrikçiyiz, 3 kişilik ekibiz',
+      'fayansçılık yapıyorum',
+      'Sizinle çalışmak istiyorum',
+    ]) {
+      assert.equal(detectProviderIntent(usta), true, usta);
+    }
+    for (const customer of [
+      'Banyo musluğu damlatıyor',
+      'Usta arıyorum, acil',
+      'Boyacı lazım, 3+1 daire',
+      'Fayans yaptırmak istiyorum',
+      'Elektrikçi bu hafta gelebilir mi',
+      'Hafta sonu yapabilir misiniz',
+      '',
+    ]) {
+      assert.equal(detectProviderIntent(customer), false, customer);
+    }
+    assert.equal(detectProviderIntent('', 'Boya Ustasıyım'), true);
+    assert.equal(foldTurkish('FAYANSÇIYIM'), 'fayansciyim');
+  });
+
+  it('flags the usta row, skips the customer alert and forwards it to the usta list', () => {
+    const handler = src.slice(src.indexOf('export async function submitCustomerQuickLeadHandler'));
+    assert.match(handler, /detectProviderIntent\(note, fullName\)/);
+    assert.match(handler, /providerIntent \? \{ providerIntent: true \} : \{\}/);
+    assert.match(handler, /if \(providerIntent\) \{[\s\S]*forwardToProviderLeads\([\s\S]*\} else if \(!alertsSuppressed\)/);
+    const forward = src.slice(src.indexOf('async function forwardToProviderLeads'));
+    assert.match(forward, /collection\(PROVIDER_QUICK_LEADS_COLLECTION\)/);
+    assert.match(forward, /where\('phone', '==', params\.phone\)/);
+    assert.match(forward, /source: 'halletsin_form'/);
+    assert.match(forward, /try \{[\s\S]*\} catch \(error\)/);
+    assert.match(providerSrc, /export async function alertTeamOfNewLead\(/);
   });
 
   it('is registered and bounded', () => {

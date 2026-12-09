@@ -11,6 +11,9 @@
     callable (submitCustomerQuickLead) using the callable HTTPS protocol, and the
     request lands in the same CRM card. Keep labels in sync with
     JobIntakeConfig.mainCategoryLabels.
+    Ad links: /go/halletsin?hizmet=<label>&utm_source=...&utm_campaign=... - the
+    service is preselected and the UTM fields are saved with the request.
+    GA4 + Meta Pixel load only after the visitor accepts analytics cookies.
   -->
   <style>
     *{box-sizing:border-box}html,body{min-height:100%;margin:0}
@@ -46,12 +49,19 @@
     #consent button{margin:0;padding:10px 12px;font-size:14px;border-radius:12px;font-weight:700}
     #consent .no{background:#e7ebe4;color:#243324}
     #consent a{color:#243324;text-decoration:underline}
+    .usta{display:block;margin:0 0 18px;padding:12px 14px;border-radius:14px;border:1px dashed rgba(245,162,10,.7);color:#f5a20a;text-align:center;text-decoration:none;font-weight:700;font-size:15px;line-height:1.4}
+    .usta-check{margin:12px 0 0;padding:14px;border-radius:14px;background:rgba(245,162,10,.14);border:1px solid rgba(245,162,10,.6);line-height:1.45}
+    .usta-check[hidden]{display:none}
+    .usta-check .go{display:block;margin-top:10px;padding:13px;border-radius:12px;background:#f5a20a;color:#243324;text-align:center;text-decoration:none;font-weight:800}
+    .usta-check .stay{margin-top:8px;padding:12px;font-size:15px;background:transparent;color:#f7f3e8;border:1px solid rgba(247,243,232,.4)}
   </style>
 </head>
 <body><main><section class="card" id="form-card">
   <img class="logo" src="/assets/assets/brand/cleanza-master.png" alt="Cleanza">
   <h1>Cleanza Halletsin</h1>
   <p class="lead">Hizmeti seçin, telefonunuzu bırakın. Ustaları biz arayalım, fiyatı size biz sunalım. SMS kodu ve üyelik yok.</p>
+  <!-- Ustalar müşteri reklamından gelip bu formu iş başvurusu sanıyordu (2026-12-06). -->
+  <a class="usta" id="usta-link" href="/go/usta-basvuru">Usta mısınız? Bu form hizmet almak isteyenler için.<br>İş başvurusu için buraya dokunun →</a>
   <form id="lead-form" novalidate>
     <div class="label" id="cat-label">Hangi hizmet?</div>
     <div class="chips" role="radiogroup" aria-labelledby="cat-label" id="chips"></div>
@@ -63,18 +73,23 @@
     <textarea id="note" maxlength="500" placeholder="Örn: Banyo musluğu damlatıyor"></textarea>
     <div class="hp" aria-hidden="true"><label for="website">Web sitesi</label><input id="website" type="text" tabindex="-1" autocomplete="off"></div>
     <p class="error" id="error" role="alert"></p>
+    <div class="usta-check" id="usta-check" hidden role="alert">
+      <strong>Usta olarak iş mi arıyorsunuz?</strong> Bu form hizmet almak isteyenler içindir. Usta başvurusu ayrı bir formdan yapılır ve ücretsizdir.
+      <a class="go" id="usta-check-go" href="/go/usta-basvuru">Usta başvuru formuna geç</a>
+      <button type="button" class="stay" id="usta-check-stay">Hayır, hizmet almak istiyorum, gönder</button>
+    </div>
     <button type="submit" id="submit">Beni Arayın</button>
     <p class="note">Telefonunuz ve yazdıklarınız, talebinizle ilgili sizinle iletişime geçebilmemiz için işlenir. Size SMS ve yapay zekâ destekli aramayla da ulaşabiliriz. <a href="/gizlilik.html" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a></p>
   </form>
 </section>
 <div id="consent" hidden role="dialog" aria-label="Çerez tercihi">
-  Reklam performansını ölçmek için çerez kullanmamıza izin verir misiniz? Reddederseniz form aynen çalışır. <a href="/gizlilik.html" target="_blank" rel="noopener">Ayrıntı</a>
+  Reklam ve site ölçümü için çerez kullanmamıza izin verir misiniz? Reddederseniz form aynen çalışır. <a href="/gizlilik.html" target="_blank" rel="noopener">Ayrıntı</a>
   <div class="row"><button type="button" class="no" id="consent-no">Reddet</button><button type="button" id="consent-yes">Kabul et</button></div>
 </div>
 <section class="card done" id="done-card" hidden>
   <img class="logo" src="/assets/assets/brand/cleanza-master.png" alt="Cleanza">
-  <h1>Talebiniz alındı, ekibimiz sizi arayacak</h1>
-  <p class="lead">Mesai saatlerinde genellikle aynı gün dönüyoruz. Acelesi varsa WhatsApp'tan da yazabilirsiniz.</p>
+  <h1 id="done-title">Talebiniz alındı, ekibimiz sizi arayacak</h1>
+  <p class="lead" id="done-text">Mesai saatlerinde genellikle aynı gün dönüyoruz. Acelesi varsa WhatsApp'tan da yazabilirsiniz.</p>
   <a class="wa" href="https://wa.me/905441995035" rel="noopener">WhatsApp'tan yaz</a>
 </section></main>
 <script>
@@ -88,11 +103,47 @@
     l.firstChild.value = c; l.firstChild.id = 'cat-' + i; l.lastChild.textContent = c;
     chips.appendChild(l);
   });
+
+  // --- Campaign attribution -------------------------------------------------
+  // Ad link -> (redirects keep the query) -> this page. The UTM fields and the
+  // preset service are kept in sessionStorage so a reload or a detour through
+  // another static page does not lose them; they are saved with the request
+  // (backend keeps utm_source/medium/campaign/content + funnel only).
+  var UTM_KEYS = ['utm_source','utm_medium','utm_campaign','utm_content'];
+  var STORE_KEY = 'cleanza_halletsin_attr';
   var q = new URLSearchParams(location.search);
   var attribution = {};
-  ['utm_source','utm_medium','utm_campaign','utm_content'].forEach(function (k) { if (q.get(k)) attribution[k] = q.get(k); });
-  var preset = q.get('hizmet');
-  if (preset) { var m = document.querySelector('input[name=category][value="' + preset.replace(/"/g, '') + '"]'); if (m) m.checked = true; }
+  UTM_KEYS.forEach(function (k) { var v = q.get(k); if (v) attribution[k] = v; });
+  var preset = q.get('hizmet') || '';
+  if (!attribution.utm_source) {
+    // Untagged visit: record what is still known instead of "bilinmiyor".
+    var refHost = '';
+    try { refHost = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
+    if (q.get('fbclid')) { attribution.utm_source = 'meta'; attribution.utm_medium = 'fbclid_etiketsiz'; }
+    else if (q.get('gclid')) { attribution.utm_source = 'google'; attribution.utm_medium = 'gclid_etiketsiz'; }
+    else if (refHost && refHost !== location.hostname) { attribution.utm_source = refHost; attribution.utm_medium = 'referral'; }
+  }
+  try {
+    var saved = JSON.parse(window.sessionStorage.getItem(STORE_KEY) || 'null') || {};
+    var tagged = UTM_KEYS.some(function (k) { return !!q.get(k); });
+    // Tagged query wins; otherwise the first tagged/derived values of this session stay.
+    if (!tagged && saved.a && saved.a.utm_source) attribution = saved.a;
+    if (!preset && saved.h) preset = saved.h;
+    window.sessionStorage.setItem(STORE_KEY, JSON.stringify({ a: attribution, h: preset }));
+  } catch (e) {}
+
+  // ?hizmet=Elektrik preselects the service (case/diacritic tolerant).
+  function fold(s) {
+    return (s || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g')
+      .replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[^a-z0-9]/g, '');
+  }
+  var presetLabel = '';
+  if (preset) {
+    var wanted = fold(preset);
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=category]'), function (input) {
+      if (!presetLabel && fold(input.value) === wanted) { input.checked = true; presetLabel = input.value; }
+    });
+  }
 
   var form = document.getElementById('lead-form');
   var error = document.getElementById('error');
@@ -103,21 +154,81 @@
     if (d.indexOf('0') === 0 && d.length === 11) d = d.slice(1);
     return d;
   }
-  function track(name, params) {
-    try { if (window.gtag) window.gtag('event', name, params || {}); } catch (e) {}
+  function withAttribution(params) {
+    UTM_KEYS.forEach(function (k) { if (attribution[k]) params[k] = attribution[k]; });
+    return params;
   }
-  // Meta Pixel: same dataset id and same rule as web/index.html - it loads only
-  // after the visitor accepts analytics cookies. Ad traffic opens this page in
-  // the Instagram/Facebook in-app browser (Flutter does not boot there), so
-  // without this Meta never sees a page view or a lead.
+
+  // --- Ustalar: this is the customer form ------------------------------------
+  // Usta links keep the campaign fields, so CRM > Ustalar shows which customer
+  // ad brought the usta.
+  var ustaHref = '/go/usta-basvuru';
+  try {
+    var uq = new URLSearchParams(withAttribution({})).toString();
+    if (uq) ustaHref += '?' + uq;
+  } catch (e) {}
+  document.getElementById('usta-link').href = ustaHref;
+  document.getElementById('usta-check-go').href = ustaHref;
+  // Same phrases as detectProviderIntent in functions/src/marketplace/
+  // customer_quick_lead.ts (keep in sync): first-person trade claims and job
+  // seeking ("fayansçıyım", "iş arıyorum"), never "usta arıyorum".
+  var USTA_PATTERNS = [/\busta(yim|yiz|siyim|siyiz)\b/, /\b[a-z]+c[iu]y[iu][mz]\b/, /\b[a-z]+c[iu]l[iu]k yap/,
+    /\bis ar(iyorum|iyoruz)\b/, /\bis (istiyorum|ver(in|ir misiniz))\b/, /\bbasvur/, /\bcalismak ist/,
+    /\bcalisabilir(im|iz)\b/, /\busta olarak\b/, /\b(yapiyorum|yapiyoruz|yapabilirim|yapabiliriz)\b/];
+  function foldTr(s) {
+    return (s || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g')
+      .replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/â/g, 'a');
+  }
+  function looksLikeUsta() {
+    return Array.prototype.some.call(arguments, function (t) {
+      var f = foldTr(t);
+      return !!f && USTA_PATTERNS.some(function (p) { return p.test(f); });
+    });
+  }
+  var ustaBox = document.getElementById('usta-check');
+  var ustaAsked = false;
+  document.getElementById('usta-check-stay').addEventListener('click', function () {
+    ustaBox.hidden = true;
+    btn.hidden = false;
+    btn.click();
+  });
+
+  // --- Measurement: only after the visitor accepts analytics cookies ----------
+  // Same ids and the same consent rule as web/index.html. Never sends the phone,
+  // name or note: only the service label, the funnel and the campaign fields.
+  var GA4_ID = 'G-TX7Y0PRX2K';
   var PIXEL_ID = '2168595740419823';
   var CONSENT_KEY = 'cleanza_halletsin_analytics';
+  var analyticsOn = false;
   var pixelOn = false;
   var intentSent = false;
-  // The customer ad set optimises on JobIntentShown: send it once, as soon as a
-  // service is selected (also right after consent, if it was picked earlier).
+  var userPicked = false;
+  function track(name, params) {
+    if (!analyticsOn || typeof window.gtag !== 'function') return;
+    try { window.gtag('event', name, params || {}); } catch (e) {}
+  }
+  function initGa4() {
+    if (analyticsOn) return;
+    analyticsOn = true;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { window.dataLayer.push(arguments); };
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA4_ID;
+    document.head.appendChild(s);
+    window.gtag('js', new Date());
+    window.gtag('config', GA4_ID, { send_page_view: true });
+    // Form opened (once per page load). A request is counted separately, below,
+    // and only after the server has saved it.
+    track('customer_quick_lead_form_view', withAttribution({ funnel: 'halletsin_html', preset_category: presetLabel || '(yok)' }));
+  }
+  // Meta: the customer ad set optimises on JobIntentShown. Sent once, when the
+  // visitor picks a service themselves or when a request is saved - not for a
+  // service that was only preselected by the ad link. Deliberately NO Meta
+  // `Lead` here: the usta campaign optimises on `Lead` (see
+  // AnalyticsService.logCustomerQuickLeadSubmitted).
   function sendIntent() {
-    if (intentSent || !pixelOn || !window.fbq || !document.querySelector('input[name=category]:checked')) return;
+    if (intentSent || !pixelOn || !window.fbq) return;
     intentSent = true;
     window.fbq('trackCustom', 'JobIntentShown', { content_name: 'customer_job_intent' });
   }
@@ -127,23 +238,31 @@
     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
     window.fbq('init', PIXEL_ID);
     window.fbq('track', 'PageView');
-    sendIntent();
+    if (userPicked) sendIntent();
   }
-  chips.addEventListener('change', sendIntent);
+  chips.addEventListener('change', function () { userPicked = true; sendIntent(); });
   var consentBar = document.getElementById('consent');
   var stored = null;
   try { stored = window.localStorage.getItem(CONSENT_KEY); } catch (e) {}
-  if (stored === 'yes') initPixel();
+  function enableMeasurement() { initGa4(); initPixel(); }
+  if (stored === 'yes') enableMeasurement();
   else if (stored !== 'no') consentBar.hidden = false;
   function choose(v) {
     try { window.localStorage.setItem(CONSENT_KEY, v); } catch (e) {}
     consentBar.hidden = true;
-    if (v === 'yes') initPixel();
+    if (v === 'yes') enableMeasurement();
   }
   document.getElementById('consent-yes').addEventListener('click', function () { choose('yes'); });
   document.getElementById('consent-no').addEventListener('click', function () { choose('no'); });
+
+  // --- Submit ---------------------------------------------------------------
+  var submitting = false;
+  var TIMEOUT_MS = 20000;
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    // Double tap / Enter while a request is in flight: one request only. (The
+    // backend also merges a repeat for the same phone + service.)
+    if (submitting) return;
     error.textContent = '';
     var picked = document.querySelector('input[name=category]:checked');
     var phone = digitsOf(document.getElementById('phone').value);
@@ -153,29 +272,55 @@
     var fullName = document.getElementById('fullName').value.trim();
     var note = document.getElementById('note').value.trim();
     var website = document.getElementById('website').value.trim();
+    // Asked once: "Hayır, hizmet almak istiyorum" sends the form as it is.
+    if (!ustaAsked && looksLikeUsta(note, fullName)) {
+      ustaAsked = true;
+      ustaBox.hidden = false;
+      btn.hidden = true; // one choice at a time: the two buttons in the box
+      ustaBox.scrollIntoView({ block: 'center' });
+      return;
+    }
     if (fullName) data.fullName = fullName;
     if (note) data.note = note;
     if (website) data.website = website;
-    attribution.funnel = 'halletsin_html';
-    data.attribution = attribution;
+    data.attribution = withAttribution({ funnel: 'halletsin_html' });
+    submitting = true;
     btn.disabled = true; btn.textContent = 'Gönderiliyor...';
-    fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: data }) })
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, TIMEOUT_MS) : null;
+    fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: data }), signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j || {} }; }); })
       .then(function (res) {
-        if (!res.ok || res.body.error) {
+        if (timer) clearTimeout(timer);
+        if (!res.ok || res.body.error || !res.body.result) {
           var msg = res.body.error && res.body.error.message;
           var status = res.body.error && res.body.error.status;
-          throw new Error(status === 'INVALID_ARGUMENT' || status === 'RESOURCE_EXHAUSTED' ? msg : '');
+          // Only the server's own validation / rate-limit text is shown as is.
+          var failure = new Error('lead_not_saved');
+          failure.userMessage = status === 'INVALID_ARGUMENT' || status === 'RESOURCE_EXHAUSTED' ? msg : '';
+          throw failure;
         }
-        track('customer_quick_lead_submitted', { category: data.category, funnel: 'halletsin_html' });
-        // Standard Lead event (no phone or name sent) so Ads Manager can count and optimise on it.
-        if (pixelOn && window.fbq) window.fbq('track', 'Lead', { content_name: 'customer_quick_lead', content_category: data.category, status: 'submitted' });
+        // Counted only when the server saved a NEW request (not a repeat of an
+        // open one). This is a call-back request, not a published job.
+        if (res.body.result.leadId && !res.body.result.duplicate) {
+          track('customer_quick_lead_submitted', withAttribution({ category: data.category, funnel: 'halletsin_html' }));
+          sendIntent();
+        }
+        if (res.body.result.providerIntent) {
+          // The server read it as an usta application and passed it to the usta team.
+          document.getElementById('done-title').textContent = 'Başvurunuz alındı';
+          document.getElementById('done-text').textContent = 'Usta başvurunuzu ilgili ekibimize ilettik, sizi arayacağız. Başvuru ücretsizdir.';
+        }
         document.getElementById('form-card').hidden = true;
         document.getElementById('done-card').hidden = false;
         window.scrollTo(0, 0);
       })
       .catch(function (err) {
-        error.textContent = (err && err.message) || 'Talebiniz gönderilemedi. Lütfen tekrar deneyin.';
+        if (timer) clearTimeout(timer);
+        // Network errors, timeouts and unreadable replies get the generic text
+        // (never the browser's raw "Failed to fetch").
+        error.textContent = (err && err.userMessage) || 'Talebiniz gönderilemedi. Lütfen tekrar deneyin.';
+        submitting = false;
         btn.disabled = false; btn.textContent = 'Beni Arayın';
       });
   });

@@ -146,11 +146,24 @@ extension CrmSectionX on CrmSection {
     return ta.length - tb.length;
   }
 
+  /// Badge keys filled client-side (not by `getAgentCrmDashboard`) from the
+  /// live `customerQuickLeadsProvider` / `providerQuickLeadsProvider` streams.
+  static const halletsinNewLeadsKey = 'halletsinNewLeads';
+  static const providerQuickLeadsNewKey = 'providerQuickLeadsNew';
+
+  /// Quick leads (Halletsin or usta) not yet called: status 'new' or missing.
+  static int newQuickLeadCount(List<Map<String, dynamic>>? leads) {
+    if (leads == null) return 0;
+    return leads.where((l) => ((l['status'] as String?) ?? 'new') == 'new').length;
+  }
+
   /// Pending-work count shown as an orange badge next to the menu entry, read
   /// from the `getAgentCrmDashboard` payload. Returns 0 (no badge) for sections
   /// without a pending-work counter or when the payload lacks the field.
   static int badgeCount(CrmSection section, Map<String, dynamic> dashboard) {
     final key = switch (section) {
+      CrmSection.customers => halletsinNewLeadsKey,
+      CrmSection.providers => providerQuickLeadsNewKey,
       CrmSection.myQueue => 'assignedCases',
       CrmSection.emergencyDispatch => 'emergencyCases',
       CrmSection.supportCases => 'openCases',

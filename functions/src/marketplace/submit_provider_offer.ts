@@ -11,7 +11,7 @@ import { adminFirestore } from '../test_accounts/admin_sdk';
 import { assertProviderCanSubmitOffer as assertPhoneVerifiedForOffer, text } from '../identity/phone_verification_core';
 import { resolveServiceConfigOrFallback } from '../services/service_catalog';
 import { isProjectDeskMarketplaceBlocked } from './project_desk_core';
-import { assertProviderCanSubmitOffer } from './provider_offer_eligibility';
+import { assertCleanzaManagedAccess, assertProviderCanSubmitOffer } from './provider_offer_eligibility';
 
 const db = () => adminFirestore();
 
@@ -112,6 +112,8 @@ export async function submitProviderOfferHandler(request: CallableRequest) {
     const jobSnapTx = await tx.get(jobRef);
     if (!jobSnapTx.exists) throw new HttpsError('not-found', 'İş bulunamadı.');
     const jobTx = jobSnapTx.data() as Record<string, unknown>;
+    // Staff may have invited a different usta since the read above.
+    assertCleanzaManagedAccess(providerId, jobTx);
 
     const assignedProviderTx = text(jobTx.providerId);
     if (assignedProviderTx && assignedProviderTx !== providerId) {

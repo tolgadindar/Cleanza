@@ -85,7 +85,9 @@ import { CUSTOMER_JOB_TERMINAL_STATUSES } from './marketplace/customer_open_jobs
 import { submitProviderOffer } from './marketplace/submit_provider_offer';
 import { submitProviderQuickLead } from './marketplace/provider_quick_lead';
 import { submitCustomerQuickLead } from './marketplace/customer_quick_lead';
+import { customerLeadFollowUpCron } from './marketplace/customer_lead_follow_up';
 import { updateProviderOffer } from './marketplace/update_provider_offer';
+import { inviteProviderToCleanzaJob } from './marketplace/cleanza_job_invite';
 import {
   assignStrategicFieldAdvisor,
   decideProjectDeskCase,
@@ -677,7 +679,9 @@ export {
   submitProviderOffer,
   submitProviderQuickLead,
   submitCustomerQuickLead,
+  customerLeadFollowUpCron,
   updateProviderOffer,
+  inviteProviderToCleanzaJob,
   listProjectDeskQueue,
   getProjectDeskCard,
   assignStrategicFieldAdvisor,
