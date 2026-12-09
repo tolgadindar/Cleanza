@@ -7,3 +7,7 @@ import 'app_routes_platform.dart'
 
 String? readBrowserQueryParam(String key) =>
     platform.readBrowserQueryParamImpl(key);
+
+/// Açılış adresindeki derin bağlantı parametresini bir kez verir (web).
+String? takeStartupQueryParam(String key) =>
+    platform.takeStartupQueryParamImpl(key);

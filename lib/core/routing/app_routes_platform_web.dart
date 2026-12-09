@@ -29,6 +29,28 @@ void writeBrowserRouteImpl(String route) {
   html.window.history.replaceState(null, '', newUrl);
 }
 
+/// Açılış adresinin hash sorgusu ([captureStartupQueryImpl] ile saklanır).
+/// Navigator ilk rotayı parametresiz bildirip adresi değiştirdiği için
+/// (`#/crm?section=urunler` → `#/crm/dashboard`) derin bağlantı parametreleri
+/// sonradan okunamıyordu.
+Map<String, String> _startupQuery = const {};
+
+void captureStartupQueryImpl() {
+  final hash = html.window.location.hash.trim();
+  final q = hash.indexOf('?');
+  _startupQuery = q < 0 ? const {} : Map.of(Uri.splitQueryString(hash.substring(q + 1)));
+}
+
+/// Açılış parametresini bir kez verir, sonra siler (sonraki adres
+/// değişiklikleri kullanıcıyı o bölüme geri atmasın).
+String? takeStartupQueryParamImpl(String key) {
+  if (!_startupQuery.containsKey(key)) return null;
+  final copy = Map.of(_startupQuery);
+  final value = copy.remove(key);
+  _startupQuery = copy;
+  return value;
+}
+
 String? readBrowserQueryParamImpl(String key) {
   final hash = html.window.location.hash.trim();
   final queryStart = hash.indexOf('?');

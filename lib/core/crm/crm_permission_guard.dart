@@ -124,6 +124,13 @@ class CrmPermissionGuard {
   static bool canReviewProviderCapabilities(StaffModel staff) =>
       _has(staff, 'providers.approve') || staff.isAdminRole;
 
+  /// CRM "Ürünler" takibi (salt okuma; onay/red ayrıca
+  /// [canReviewProviderCapabilities] ister). Usta okuyabilen görür.
+  static bool canViewProducts(StaffModel staff) =>
+      _has(staff, 'providers.read') ||
+      staff.canApproveProviders ||
+      canReviewProviderCapabilities(staff);
+
   /// Cleanza Ekibi (il bazlı güvenilir iç ekip) üyelik yönetimi + işleri
   /// manuel fiyatla doğrudan yönlendirme. Backend'de aynı, önceden
   /// tanımlı-ama-kullanılmayan 'emergency.reassign' izniyle korunur
@@ -280,6 +287,7 @@ class CrmPermissionGuard {
       'academyManagement' => canAcademyContentManage(staff),
       'academyCertifications' => canAcademyCertificationsManage(staff),
       'providerCapabilityReview' => canReviewProviderCapabilities(staff),
+      'products' => canViewProducts(staff),
       'internalTeam' => canManageInternalTeam(staff),
       'leaderboardRewards' => canGrowthAnalytics(staff),
       'systemHealth' => staff.isAdminRole || staff.isProtectedSuperAdmin,

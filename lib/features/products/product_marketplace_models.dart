@@ -332,6 +332,13 @@ class ProductListing {
     this.usedDetails,
     this.rejectionReason,
     this.approvedAt,
+    this.createdAt,
+    this.submittedAt,
+    this.updatedAt,
+    this.reviewedAt,
+    this.reviewedBy,
+    this.createdByStaffUid,
+    this.lastEditedByStaffUid,
   });
 
   final String id;
@@ -358,6 +365,18 @@ class ProductListing {
   final UsedProductDetails? usedDetails;
   final String? rejectionReason;
   final DateTime? approvedAt;
+
+  /// Zaman çizelgesi (CRM Ürünler takibi): ilk ekleme, son onaya gönderim,
+  /// son değişiklik, son onay/red ve kararı veren personel.
+  final DateTime? createdAt;
+  final DateTime? submittedAt;
+  final DateTime? updatedAt;
+  final DateTime? reviewedAt;
+  final String? reviewedBy;
+
+  /// Ürünü ekip "usta adına" eklediyse / son düzenlediyse personel uid'i.
+  final String? createdByStaffUid;
+  final String? lastEditedByStaffUid;
 
   bool get isUsed => condition == 'used';
 
@@ -391,8 +410,21 @@ class ProductListing {
       condition: d['condition'] == 'used' ? 'used' : 'new',
       usedDetails: UsedProductDetails.fromMap(d['usedDetails']),
       rejectionReason: d['rejectionReason']?.toString(),
-      approvedAt: (d['approvedAt'] as Timestamp?)?.toDate(),
+      approvedAt: _ts(d['approvedAt']),
+      createdAt: _ts(d['createdAt']),
+      submittedAt: _ts(d['submittedAt']),
+      updatedAt: _ts(d['updatedAt']),
+      reviewedAt: _ts(d['reviewedAt']),
+      reviewedBy: _nonEmpty(d['reviewedBy']),
+      createdByStaffUid: _nonEmpty(d['createdByStaffUid']),
+      lastEditedByStaffUid: _nonEmpty(d['lastEditedByStaffUid']),
     );
+  }
+
+  static DateTime? _ts(dynamic v) => v is Timestamp ? v.toDate() : null;
+  static String? _nonEmpty(dynamic v) {
+    final t = v?.toString().trim() ?? '';
+    return t.isEmpty ? null : t;
   }
 }
 

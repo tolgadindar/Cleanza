@@ -164,6 +164,7 @@ class AppRoutes {
 
   static void captureStartupRoute() {
     if (!kIsWeb) return;
+    browser.captureStartupQueryImpl();
     debugPrint(
       'AppRoutes.captureStartupRoute route=${readWebRouteFromBrowser()}',
     );

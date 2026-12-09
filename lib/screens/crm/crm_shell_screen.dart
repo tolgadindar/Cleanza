@@ -38,6 +38,7 @@ import 'crm_staff_management_screen.dart';
 import 'crm_academy_certifications_screen.dart';
 import 'crm_academy_management_screen.dart';
 import 'crm_provider_capability_review_screen.dart';
+import 'crm_products_screen.dart';
 import 'crm_internal_team_screen.dart';
 import 'crm_leaderboard_rewards_screen.dart';
 import 'crm_test_tools_screen.dart';
@@ -185,6 +186,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       'provider_map' ||
       'providermap' => CrmSection.providerMap,
       'jobs' || 'isler' => CrmSection.jobs,
+      'products' || 'urunler' || 'ürünler' => CrmSection.products,
       'staff' ||
       'staffmanagement' ||
       'calisanlar' ||
@@ -201,8 +203,10 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
 
   CrmSection? _sectionFromBrowserQuery() {
     if (!kIsWeb) return null;
-    final value = browser
-        .readBrowserQueryParam('section')
+    // Açılış adresindeki `?section=` (Navigator adresi yeniden yazınca
+    // kaybolur) bir kez kullanılır; sonra canlı hash sorgusu.
+    final value = (browser.takeStartupQueryParam('section') ??
+            browser.readBrowserQueryParam('section'))
         ?.trim()
         .toLowerCase();
     return switch (value) {
@@ -213,6 +217,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       'provider_map' ||
       'providermap' => CrmSection.providerMap,
       'jobs' || 'isler' => CrmSection.jobs,
+      'products' || 'urunler' || 'ürünler' => CrmSection.products,
       'staff' ||
       'staffmanagement' ||
       'staff_management' ||
@@ -265,6 +270,8 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
               CrmSection.academyCertifications,
             if (CrmPermissionGuard.canReviewProviderCapabilities(widget.staff))
               CrmSection.providerCapabilityReview,
+            if (CrmPermissionGuard.canViewProducts(widget.staff))
+              CrmSection.products,
             if (CrmPermissionGuard.canManageInternalTeam(widget.staff))
               CrmSection.internalTeam,
             if (CrmPermissionGuard.canGrowthAnalytics(widget.staff))
@@ -561,6 +568,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     CrmSection.providerCapabilityReview => CrmProviderCapabilityReviewScreen(
       staff: widget.staff,
     ),
+    CrmSection.products => CrmProductsScreen(staff: widget.staff),
     CrmSection.internalTeam => CrmInternalTeamScreen(staff: widget.staff),
     CrmSection.leaderboardRewards => CrmLeaderboardRewardsScreen(
       staff: widget.staff,

@@ -6,6 +6,33 @@ import '../product_marketplace_models.dart';
 import '../product_marketplace_service.dart';
 import 'product_ui.dart';
 
+/// Red nedeni sorar (satıcıya gösterilir, zorunlu). Vazgeçilirse null.
+/// CRM Ürünler takibi de aynı diyaloğu kullanır.
+Future<String?> askProductRejectReason(BuildContext context) {
+  final controller = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Ürünü reddet'),
+      content: TextField(
+        controller: controller,
+        maxLines: 3,
+        decoration: const InputDecoration(hintText: 'Satıcıya gösterilecek neden (zorunlu)'),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
+        FilledButton(
+          onPressed: () {
+            final v = controller.text.trim();
+            if (v.isNotEmpty) Navigator.pop(ctx, v);
+          },
+          child: const Text('Reddet'),
+        ),
+      ],
+    ),
+  );
+}
+
 /// CRM: onay bekleyen takılı ürünler (Usta Belge Onayı ekranının üstünde).
 /// Onay/red sunucuda `reviewProductListing` (providers.approve yetkisi).
 class CrmProductListingReviewCard extends StatelessWidget {
@@ -50,28 +77,7 @@ class _PendingListingTileState extends State<_PendingListingTile> {
   Future<void> _decide(bool approve) async {
     String? reason;
     if (!approve) {
-      final controller = TextEditingController();
-      reason = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Ürünü reddet'),
-          content: TextField(
-            controller: controller,
-            maxLines: 3,
-            decoration: const InputDecoration(hintText: 'Satıcıya gösterilecek neden (zorunlu)'),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
-            FilledButton(
-              onPressed: () {
-                final v = controller.text.trim();
-                if (v.isNotEmpty) Navigator.pop(ctx, v);
-              },
-              child: const Text('Reddet'),
-            ),
-          ],
-        ),
-      );
+      reason = await askProductRejectReason(context);
       if (reason == null) return;
     }
     setState(() => _busy = true);

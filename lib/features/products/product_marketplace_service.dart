@@ -273,6 +273,59 @@ class ProductMarketplaceService {
       .snapshots()
       .map((s) => s.docs.map(ProductListing.fromDoc).toList());
 
+  /// CRM "Ürünler" takibi: tüm ilanlar (her durum). Kural: personel okur.
+  /// Pilot ölçeğinde istemci tarafı süzme yeterli; 500'e yaklaşınca sunucu
+  /// tarafı sayfalama gerekir (ekran bunu uyarı olarak gösterir).
+  static const int crmListingLimit = 500;
+
+  Stream<List<ProductListing>> watchAllListingsForCrm() => _db
+      .collection('productListings')
+      .limit(crmListingLimit)
+      .snapshots()
+      .map((s) => s.docs.map(ProductListing.fromDoc).toList());
+
+  /// En az bir ilçeye montaj fiyatı girmiş satıcılar (yoksa ürünü satılamaz).
+  Stream<Set<String>> watchSellersWithInstallZones() => _db
+      .collection('providerInstallZones')
+      .limit(crmListingLimit)
+      .snapshots()
+      .map((s) => s.docs
+          .where((d) => InstallZones.fromMap(d.id, d.data()).customerFees.values.any((v) => v > 0))
+          .map((d) => d.id)
+          .toSet());
+
+  /// CRM: satıcının bütün ürün siparişleri (ödenmeden iptal olanlar dahil).
+  Stream<List<ProductOrderView>> watchSellerOrdersForStaff(String uid) => _db
+      .collection('jobs')
+      .where('jobKind', isEqualTo: ProductMarketplace.jobKind)
+      .where('acceptedProviderId', isEqualTo: uid)
+      .limit(100)
+      .snapshots()
+      .map(_sortedOrders);
+
+  /// Personel uid → görünen ad (yoksa e-posta). Kural `staff/{uid}` okumayı
+  /// yalnız yöneticiye ve kişinin kendisine açar; okunamazsa null döner ve
+  /// ekran kısa kimliği gösterir. Oturum boyunca önbellekte tutulur.
+  final Map<String, Future<String?>> _staffNames = {};
+
+  Future<String?> staffDisplayName(String uid) => _staffNames.putIfAbsent(uid, () async {
+        try {
+          final d = (await _db.collection('staff').doc(uid).get()).data();
+          if (d == null) return null;
+          return staffLabelFromDoc(d);
+        } catch (_) {
+          return null;
+        }
+      });
+
+  static String? staffLabelFromDoc(Map<String, dynamic> d) {
+    for (final k in const ['displayName', 'fullName', 'name', 'corporateEmail', 'email']) {
+      final v = d[k]?.toString().trim() ?? '';
+      if (v.isNotEmpty) return v;
+    }
+    return null;
+  }
+
   Future<void> reviewListing(String listingId, {required bool approve, String? reason}) =>
       _call('reviewProductListing', {
         'listingId': listingId,
