@@ -52,6 +52,7 @@ const corporate_recurring_system_1 = require("../marketplace/corporate_recurring
 const iyzico_submerchant_1 = require("./iyzico_submerchant");
 const customer_identity_private_1 = require("./customer_identity_private");
 const notification_triggers_helpers_1 = require("../notifications/notification_triggers_helpers");
+const product_order_core_1 = require("../marketplace/product_order_core");
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const Iyzipay = require('iyzipay');
 const db = () => admin.firestore();
@@ -129,16 +130,44 @@ async function createIyzicoCheckoutSessionHandler(request) {
     const offerId = String(request.data?.offerId ?? '').trim();
     if (!jobId || !offerId)
         throw new https_1.HttpsError('invalid-argument', 'İş ve teklif bilgisi zorunludur.');
-    const [jobSnap, offerSnap, userSnap] = await Promise.all([
+    const [jobSnap, userSnap] = await Promise.all([
         db().collection('jobs').doc(jobId).get(),
-        db().collection('offers').doc(offerId).get(),
         db().collection('users').doc(uid).get(),
     ]);
-    if (!jobSnap.exists || !offerSnap.exists)
+    if (!jobSnap.exists)
         throw new https_1.HttpsError('not-found', 'Ödeme kapsamı bulunamadı.');
     const job = jobSnap.data() ?? {};
-    const offer = offerSnap.data() ?? {};
     const user = userSnap.data() ?? {};
+    // Ürün + montaj siparişi: teklif kaydı yok (acceptedOfferId = product_<jobId>);
+    // usta tutarı ve adet sunucuya özel productOrderPrivate/{jobId}'den okunur.
+    const productOrder = (0, product_order_core_1.isProductInstallJob)(job);
+    let offer;
+    let productItemCount;
+    if (productOrder) {
+        if (offerId !== (0, product_order_core_1.productOrderOfferId)(jobId))
+            throw new https_1.HttpsError('failed-precondition', 'Sipariş ödeme kapsamı doğrulanamadı.');
+        if (String(job.status ?? '') !== 'payment_pending' || (0, product_order_core_1.productOrderStage)(job) !== 'awaiting_payment') {
+            throw new https_1.HttpsError('failed-precondition', 'Sipariş ödeme beklemiyor.');
+        }
+        const privateSnap = await db().collection('productOrderPrivate').doc(jobId).get();
+        if (!privateSnap.exists)
+            throw new https_1.HttpsError('not-found', 'Ödeme kapsamı bulunamadı.');
+        const orderPrivate = privateSnap.data() ?? {};
+        productItemCount = Number(orderPrivate.itemCount ?? 1);
+        offer = {
+            jobId,
+            providerId: job.acceptedProviderId,
+            providerAmount: orderPrivate.providerAmount,
+            isTestData: job.isTestData === true,
+            testRunId: job.testRunId ?? null,
+        };
+    }
+    else {
+        const offerSnap = await db().collection('offers').doc(offerId).get();
+        if (!offerSnap.exists)
+            throw new https_1.HttpsError('not-found', 'Ödeme kapsamı bulunamadı.');
+        offer = offerSnap.data() ?? {};
+    }
     const organizationId = String(job.organizationId ?? '').trim();
     if (organizationId) {
         // Corporate job — any finance-authorized org member may pay, not just the requester.
@@ -254,6 +283,7 @@ async function createIyzicoCheckoutSessionHandler(request) {
     const providerMinor = (0, phase12_domain_1.moneyToMinor)((0, cleanza_pricing_1.readProviderAmountFromOffer)(offer));
     const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(providerMinor / 100, await (0, finance_config_1.readFinanceConfig)(), {
         isEmergency: job.isEmergency === true,
+        ...(productItemCount != null ? { itemCount: productItemCount } : {}),
     });
     const grossMinor = (0, phase12_domain_1.moneyToMinor)(pricing.customerTotal);
     const platformMinor = grossMinor - providerMinor;
@@ -354,7 +384,7 @@ async function createIyzicoCheckoutSessionHandler(request) {
         enabledInstallments: [1, 2, 3, 6, 9],
         buyer: { id: uid, name, surname, gsmNumber: phone, email, identityNumber, registrationAddress: address, ip: (0, payment_helpers_1.resolveClientIp)(request.rawRequest), city, country: 'Turkey' },
         billingAddress: { contactName: fullName, city, country: 'Turkey', address },
-        basketItems: [{ id: paymentId, name: String(job.title ?? 'Cleanza Hizmeti'), category1: 'Hizmet', itemType: Iyzipay.BASKET_ITEM_TYPE.VIRTUAL, price: (0, phase12_domain_1.minorToMoney)(grossMinor), subMerchantKey, subMerchantPrice: (0, phase12_domain_1.minorToMoney)(providerMinor) }],
+        basketItems: [{ id: paymentId, name: String(job.title ?? 'Cleanza Hizmeti'), category1: productOrder ? 'Ürün ve Montaj' : 'Hizmet', itemType: Iyzipay.BASKET_ITEM_TYPE.VIRTUAL, price: (0, phase12_domain_1.minorToMoney)(grossMinor), subMerchantKey, subMerchantPrice: (0, phase12_domain_1.minorToMoney)(providerMinor) }],
     });
     if (result.status !== 'success' || !result.token || !result.paymentPageUrl) {
         console.log('IYZICO_CHECKOUT_DEBUG_REJECTED', {

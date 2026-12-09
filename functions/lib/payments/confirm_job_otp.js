@@ -9,6 +9,8 @@ const discovery_workplan_1 = require("../marketplace/discovery_workplan");
 const phase10_closure_1 = require("../marketplace/phase10_closure");
 const job_otp_delivery_1 = require("../marketplace/job_otp_delivery");
 const iyzico_release_1 = require("./iyzico_release");
+const product_order_core_1 = require("../marketplace/product_order_core");
+const product_orders_1 = require("../marketplace/product_orders");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const FIXED_TEST_OTP = '123456';
 /**
@@ -68,7 +70,10 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
         throw new https_1.HttpsError('permission-denied', 'Bu işlem için yetkiniz yok');
     }
     // Provider path still requires active lock when provider confirms.
-    if (actorIsProvider && !actorIsCustomer) {
+    // Ürün + montaj siparişinde satıcının aynı anda birçok siparişi olur;
+    // tek-aktif-iş kilidi hiç konmaz, burada da aranmaz.
+    const productOrder = (0, product_order_core_1.isProductInstallJob)(job);
+    if (actorIsProvider && !actorIsCustomer && !productOrder) {
         const lock = await readProviderLock(providerId);
         if (lock.activeJobId !== jobId || !lock.isLocked) {
             throw new https_1.HttpsError('failed-precondition', 'Bu iş için aktif kilit bulunamadı');
@@ -81,6 +86,7 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
     if (gateCtx.hasFinalDelivery && String(job.status) === 'completed') {
         throw new https_1.HttpsError('failed-precondition', 'Bu iş zaten tamamlandı');
     }
+    const workflowForAttempts = job.workflow ?? {};
     const eligibility = (0, phase10_closure_1.evaluateOtpEligibilityPure)({
         job,
         evidenceDocs: gateCtx.evidenceDocs,
@@ -91,6 +97,7 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
         actorIsCustomer,
         actorIsProvider,
         activeSuperTestRunId: activeRun,
+        otpAttempts: (0, phase10_closure_1.effectiveOtpAttempts)(workflowForAttempts),
     });
     const workflow = job.workflow ?? {};
     const mock = (0, phase10_closure_1.isMockPaymentJob)(job);
@@ -109,7 +116,7 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
     const otpMatchesHash = storedHash.length > 0 && (0, job_otp_delivery_1.hashOtpCode)(jobId, otp) === storedHash;
     // Wrong OTP increments attempt counter even when other gates would pass.
     if (!otpMatchesHash && (acceptedCodes.size === 0 || !acceptedCodes.has(otp))) {
-        const attempts = Number(workflow.otpAttemptCount ?? 0) + 1;
+        const attempts = (0, phase10_closure_1.effectiveOtpAttempts)(workflow) + 1;
         await jobRef.set({
             workflow: {
                 ...workflow,
@@ -118,7 +125,7 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
             },
             updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
         }, { merge: true });
-        if (attempts >= 5) {
+        if (attempts >= phase10_closure_1.MAX_OTP_ATTEMPTS) {
             throw new https_1.HttpsError('resource-exhausted', 'Onay kodu deneme limiti aşıldı. Destek ile iletişime geçin.');
         }
         console.log('CONFIRM_JOB_OTP_WRONG', { jobId, uid, attempts });
@@ -165,6 +172,9 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
         progressPercent: 100,
         finalDeliveryId: delivery.finalDeliveryId,
         operationalAddressRevoked: true,
+        ...(productOrder
+            ? { productOrder: { ...(job.productOrder ?? {}), stage: 'completed', completedAt: ts } }
+            : {}),
         workflow: {
             ...workflow,
             otpRequired: true,
@@ -186,7 +196,10 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
         ...job,
         ...jobPayload,
     });
-    if (providerId) {
+    if (productOrder) {
+        await (0, product_orders_1.recordProductOrderCompletion)(jobId, job).catch((error) => console.error('CONFIRM_JOB_OTP_PRODUCT_COMPLETION_FAILED', { jobId, error }));
+    }
+    if (providerId && !productOrder) {
         const lockPayload = {
             activeJobId: (0, admin_sdk_1.adminFieldValue)().delete(),
             isLockedByActiveJob: false,

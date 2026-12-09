@@ -4,6 +4,7 @@ exports.DEFAULT_FINANCE_CONFIG = exports.CURRENCY = exports.PRICING_VERSION = vo
 exports.normalizeFinanceConfig = normalizeFinanceConfig;
 exports.roundMoney = roundMoney;
 exports.resolveCommissionRate = resolveCommissionRate;
+exports.resolveQuantityCommissionRate = resolveQuantityCommissionRate;
 exports.calculateCleanzaPricing = calculateCleanzaPricing;
 exports.pricingFieldsForFirestore = pricingFieldsForFirestore;
 exports.pricingFieldsForCustomer = pricingFieldsForCustomer;
@@ -65,6 +66,19 @@ function resolveCommissionRate(providerAmount) {
         ? TIERED_COMMISSION_RATE_BELOW_OR_AT_THRESHOLD
         : TIERED_COMMISSION_RATE_ABOVE_THRESHOLD;
 }
+// Çoklu ürün indirimi (sahip kararı 2026-12-07, ürün + montaj siparişi):
+// toplam adet 1 → %15, 2 → %12, 3+ → %10. İndirim yalnız komisyondan; ustanın
+// tutarı değişmez. Tutar kademesi (%8) daha düşükse o korunur.
+const QUANTITY_COMMISSION_RATE_TWO_ITEMS = 0.12;
+const QUANTITY_COMMISSION_RATE_THREE_PLUS = 0.1;
+function resolveQuantityCommissionRate(itemCount) {
+    const count = Math.floor(Number(itemCount));
+    if (!Number.isFinite(count) || count <= 1)
+        return TIERED_COMMISSION_RATE_BELOW_OR_AT_THRESHOLD;
+    if (count === 2)
+        return QUANTITY_COMMISSION_RATE_TWO_ITEMS;
+    return QUANTITY_COMMISSION_RATE_THREE_PLUS;
+}
 function calculateCleanzaPricing(providerAmountRaw, config = exports.DEFAULT_FINANCE_CONFIG, options = {}) {
     const providerAmount = roundMoney(providerAmountRaw);
     if (!Number.isFinite(providerAmount) || providerAmount <= 0) {
@@ -73,7 +87,9 @@ function calculateCleanzaPricing(providerAmountRaw, config = exports.DEFAULT_FIN
     // Commission is a fixed, amount-based tier — never taken from config (see
     // resolveCommissionRate doc comment). config.platformCommissionRate is
     // kept only for backward-compatible FinanceConfig shape and is ignored.
-    const platformCommissionRate = resolveCommissionRate(providerAmount);
+    const platformCommissionRate = options.itemCount != null
+        ? Math.min(resolveCommissionRate(providerAmount), resolveQuantityCommissionRate(options.itemCount))
+        : resolveCommissionRate(providerAmount);
     const vatRate = config.vatRate;
     const iyzicoRate = config.iyzicoRate;
     const iyzicoFixedFeeTry = config.iyzicoFixedFeeTry;

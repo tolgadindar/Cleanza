@@ -1,9 +1,15 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.submitCustomerQuickLead = exports.MAX_OPEN_LEADS_PER_PHONE = exports.CUSTOMER_QUICK_LEADS_COLLECTION = void 0;
+exports.submitCustomerQuickLead = exports.GLOBAL_ALERT_LIMIT_PER_HOUR = exports.IP_LIMIT_PER_HOUR = exports.RATE_LIMITS_COLLECTION = exports.MAX_OPEN_LEADS_PER_PHONE = exports.CUSTOMER_QUICK_LEADS_COLLECTION = void 0;
 exports.sanitizeCategory = sanitizeCategory;
 exports.sanitizeFreeText = sanitizeFreeText;
+exports.foldTurkish = foldTurkish;
+exports.detectProviderIntent = detectProviderIntent;
 exports.buildCustomerLeadAlertEmail = buildCustomerLeadAlertEmail;
+exports.buildCustomerLeadFloodEmail = buildCustomerLeadFloodEmail;
+exports.clientIpFromRequest = clientIpFromRequest;
+exports.hashClientIp = hashClientIp;
+exports.sendLeadStillWaitingAlert = sendLeadStillWaitingAlert;
 exports.submitCustomerQuickLeadHandler = submitCustomerQuickLeadHandler;
 /**
  * Anonymous, SMS-free "Cleanza Halletsin" request for the Müşteri ad funnel:
@@ -15,6 +21,7 @@ exports.submitCustomerQuickLeadHandler = submitCustomerQuickLeadHandler;
  * 2026-11-30: ad traffic reached the 15-category picker + 7-step wizard and no
  * customer got as far as the SMS step.
  */
+const crypto_1 = require("crypto");
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
@@ -30,6 +37,20 @@ const CATEGORY_MAX = 40;
 const NAME_MAX = 120;
 const NOTE_MAX = 500;
 const ALERT_TIMEOUT_MS = 5000;
+/**
+ * Abuse limits (Güvenlik raporu 2026-12-01, B1): the endpoint is public and
+ * unauthenticated, so bound it per client IP and as a whole.
+ * - Per IP: at most IP_LIMIT_PER_HOUR new requests per hour (IP stored only
+ *   as a salted hash).
+ * - Whole form: past GLOBAL_ALERT_LIMIT_PER_HOUR new requests in an hour the
+ *   requests are still saved (a real customer is never lost) but per-request
+ *   email/push stop; one summary alert goes out instead.
+ */
+exports.RATE_LIMITS_COLLECTION = 'customer_quick_lead_limits';
+exports.IP_LIMIT_PER_HOUR = 5;
+exports.GLOBAL_ALERT_LIMIT_PER_HOUR = 30;
+const HOUR_MS = 60 * 60 * 1000;
+const IP_HASH_SALT = 'cleanza-customer-quick-lead-v1';
 /** Canonical category labels come from the app; the backend only bounds them. */
 function sanitizeCategory(raw) {
     if (typeof raw !== 'string')
@@ -42,8 +63,90 @@ function sanitizeFreeText(raw, max) {
         return '';
     return raw.replace(/\p{Cc}+/gu, ' ').trim().slice(0, max);
 }
+/** Lower-case + Turkish letters to ASCII, so "FAYANSÇIYIM" and "fayanscıyım" read alike. */
+function foldTurkish(raw) {
+    return raw
+        .toLocaleLowerCase('tr')
+        .replace(/ı/g, 'i')
+        .replace(/ş/g, 's')
+        .replace(/ğ/g, 'g')
+        .replace(/ü/g, 'u')
+        .replace(/ö/g, 'o')
+        .replace(/ç/g, 'c')
+        .replace(/â/g, 'a');
+}
+/**
+ * 2026-12-06: ustalar see the customer ads ("Tadilat, fayans, küçük tamirat?")
+ * and fill this form as a job application ("Not: FAYANSÇIYIM"). These phrases
+ * are first-person trade claims or job seeking. Customer phrasing ("usta
+ * arıyorum", "boyacı lazım", "yaptırmak istiyorum", "yapabilir misiniz") must
+ * not match. Mirrored in web/go/halletsin.html (looksLikeUsta): keep in sync.
+ */
+const PROVIDER_INTENT_PATTERNS = [
+    /\busta(yim|yiz|siyim|siyiz)\b/, // ustayım, boya ustasıyım
+    /\b[a-z]+c[iu]y[iu][mz]\b/, // fayansçıyım, boyacıyım, tesisatçıyız
+    /\b[a-z]+c[iu]l[iu]k yap/, // fayansçılık yapıyorum
+    /\bis ar(iyorum|iyoruz)\b/,
+    /\bis (istiyorum|ver(in|ir misiniz))\b/,
+    /\bbasvur/, // başvuru, başvurmak
+    /\bcalismak ist/,
+    /\bcalisabilir(im|iz)\b/,
+    /\busta olarak\b/,
+    /\b(yapiyorum|yapiyoruz|yapabilirim|yapabiliriz)\b/,
+];
+/** True when the free text reads like an usta applying, not a customer asking. */
+function detectProviderIntent(...texts) {
+    return texts.some((text) => {
+        const folded = foldTurkish(text || '');
+        return folded.length > 0 && PROVIDER_INTENT_PATTERNS.some((p) => p.test(folded));
+    });
+}
+/**
+ * Copies a misfiled usta application into the usta list (CRM > Ustalar >
+ * Hızlı Başvurular) unless that phone already applied. Never throws: the
+ * customer row itself is already saved.
+ */
+async function forwardToProviderLeads(params) {
+    try {
+        const col = db().collection(provider_quick_lead_1.PROVIDER_QUICK_LEADS_COLLECTION);
+        const existing = await col.where('phone', '==', params.phone).limit(1).get();
+        if (!existing.empty)
+            return;
+        const trades = (0, provider_quick_lead_1.sanitizeTrades)([params.category]);
+        const fullName = params.fullName || 'İsimsiz (Halletsin formundan)';
+        const ref = await col.add({
+            fullName,
+            phone: params.phone,
+            source: 'halletsin_form',
+            status: 'new',
+            ...(trades.length > 0 ? { trades } : {}),
+            ...(params.attribution ? { attribution: params.attribution } : {}),
+            customerLeadId: params.customerLeadId,
+            createdAt: new Date(),
+        });
+        if (params.alert) {
+            await (0, provider_quick_lead_1.alertTeamOfNewLead)({
+                leadId: ref.id,
+                fullName,
+                phone: params.phone,
+                attribution: params.attribution,
+                trades,
+                experienceBand: null,
+            });
+        }
+    }
+    catch (error) {
+        console.error('CUSTOMER_QUICK_LEAD_PROVIDER_FORWARD_ERROR', {
+            message: error instanceof Error ? error.message : String(error),
+        });
+    }
+}
+/**
+ * Team alert email. Carries NO personal data (phone, name, note): those stay
+ * in the CRM card only (Hukuk + Güvenlik 2026-12-01: e-posta yalnız panel
+ * yönlendirmesi).
+ */
 function buildCustomerLeadAlertEmail(params) {
-    const digits = params.phone.replace(/\D/g, '');
     const campaign = params.attribution?.utm_campaign ?? 'bilinmiyor';
     const source = params.attribution?.utm_source ?? 'bilinmiyor';
     return {
@@ -52,20 +155,51 @@ function buildCustomerLeadAlertEmail(params) {
             '"Cleanza Halletsin" formundan yeni bir müşteri talebi geldi. Soğumadan arayın.',
             '',
             `Hizmet: ${params.category}`,
-            `Telefon: ${params.phone}`,
-            `Ad soyad: ${params.fullName || 'belirtmedi'}`,
-            `Not: ${params.note || 'yok'}`,
-            `WhatsApp: https://wa.me/${digits}`,
             `Kaynak: ${source} / kampanya: ${campaign}`,
             '',
-            'CRM > Müşteriler sekmesinde "Halletsin talepleri" altında görünür.',
+            'Telefon ve detaylar yalnızca CRM > Müşteriler > "Halletsin talepleri" kartında.',
         ].join('\n'),
     };
 }
-async function emailTeam(params) {
+function buildCustomerLeadFloodEmail(limit) {
+    return {
+        subject: 'Halletsin formu: olağandışı talep yoğunluğu',
+        body: [
+            `Son bir saatte ${limit} talebi aşan başvuru geldi. Bu saat içindeki diğer talepler`,
+            'kaydediliyor ama tek tek e-posta/bildirim gönderilmiyor.',
+            '',
+            'CRM > Müşteriler > "Halletsin talepleri" kartını kontrol edin; sahte talep olabilir.',
+        ].join('\n'),
+    };
+}
+/** Client IP from the callable's raw request; null when unknown (never a constant fallback). */
+function clientIpFromRequest(request) {
+    const raw = request.rawRequest;
+    const forwarded = raw?.headers?.['x-forwarded-for'];
+    const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim();
+    const ip = first || raw?.ip?.trim() || '';
+    return ip ? ip : null;
+}
+function hashClientIp(ip) {
+    return (0, crypto_1.createHash)('sha256').update(`${IP_HASH_SALT}:${ip}`).digest('hex').slice(0, 32);
+}
+/** Increments an hourly window counter; returns the count including this call. */
+async function bumpHourlyCounter(docId, now) {
+    const ref = db().collection(exports.RATE_LIMITS_COLLECTION).doc(docId);
+    return db().runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        const data = snap.exists ? snap.data() ?? {} : {};
+        const windowStart = typeof data.windowStart === 'number' ? data.windowStart : 0;
+        const fresh = now - windowStart >= HOUR_MS;
+        const count = (fresh ? 0 : Number(data.count) || 0) + 1;
+        tx.set(ref, { windowStart: fresh ? now : windowStart, count, updatedAt: new Date(now) });
+        return count;
+    });
+}
+async function emailTeam(message) {
     try {
         const toEmail = await (0, provider_quick_lead_1.resolveLeadAlertRecipient)();
-        const { subject, body } = buildCustomerLeadAlertEmail(params);
+        const { subject, body } = message;
         const result = await Promise.race([
             (0, email_provider_1.sendEmailNotification)({ toEmail, subject, body }),
             new Promise((resolve) => setTimeout(() => resolve(null), ALERT_TIMEOUT_MS)),
@@ -82,10 +216,10 @@ async function emailTeam(params) {
         });
     }
 }
-async function pushTeam(leadId, category, fullName) {
+async function pushTeam(leadId, category, title = 'Yeni müşteri talebi') {
     try {
         await Promise.race([
-            (0, staff_alert_1.notifyStaffOfEvent)('Yeni müşteri talebi', fullName ? `${category} • ${fullName}` : category, { type: 'customer_quick_lead', leadId }),
+            (0, staff_alert_1.notifyStaffOfEvent)(title, category, { type: 'customer_quick_lead', leadId }),
             new Promise((resolve) => setTimeout(resolve, ALERT_TIMEOUT_MS)),
         ]);
     }
@@ -95,6 +229,43 @@ async function pushTeam(leadId, category, fullName) {
         });
     }
 }
+const FOLLOW_UP_ALERTS = {
+    still_waiting: {
+        subject: 'Hâlâ aranmadı',
+        push: 'Talep hâlâ aranmadı',
+        detail: 'talebi 30 dakikadır "Beklemede".',
+    },
+    unreached: {
+        subject: 'Ulaşılamadı, elle arayın',
+        push: 'Ulaşılamadı, elle arayın',
+        detail: 'talebinde müşteriye ulaşılamadı; otomatik aramalar bitti.',
+    },
+    result_unreadable: {
+        subject: 'Arama sonucu okunamadı, elle kontrol edin',
+        push: 'Arama sonucu okunamadı',
+        detail: 'talebinde arama sonucu okunamadı (ElevenLabs API izni). Müşteriye ulaşılıp ulaşılmadığı bilinmiyor; otomatik aramalar durdu.',
+    },
+};
+/**
+ * Team alerts from the follow-up cron (customer_lead_follow_up.ts), no
+ * personal data: `still_waiting` = still 'new' 30 minutes after it arrived,
+ * `unreached` = the automatic calls ran out, `result_unreadable` = they were
+ * stopped because we cannot tell whether the customer was reached.
+ */
+async function sendLeadStillWaitingAlert(leadId, category, kind = 'still_waiting') {
+    const alert = FOLLOW_UP_ALERTS[kind];
+    await Promise.all([
+        emailTeam({
+            subject: `${alert.subject}: ${category}`,
+            body: [
+                `"Cleanza Halletsin" ${category} ${alert.detail}`,
+                '',
+                'CRM > Müşteriler > "Halletsin talepleri" kartından arayın ve "Arandı" olarak işaretleyin.',
+            ].join('\n'),
+        }),
+        pushTeam(leadId, category, alert.push),
+    ]);
+}
 async function submitCustomerQuickLeadHandler(request) {
     const category = sanitizeCategory(request.data?.category);
     const phone = (0, phone_verification_core_1.normalizePhoneE164)(request.data?.phone);
@@ -103,6 +274,10 @@ async function submitCustomerQuickLeadHandler(request) {
     }
     if (!phone || !(0, phone_verification_core_1.isValidTurkishMobileE164)(phone)) {
         throw new https_1.HttpsError('invalid-argument', 'Geçerli bir telefon numarası girin.');
+    }
+    // Honeypot: the plain HTML form has a hidden "website" field humans never fill.
+    if (typeof request.data?.website === 'string' && request.data.website.trim()) {
+        return { leadId: null, duplicate: false };
     }
     const fullName = sanitizeFreeText(request.data?.fullName, NAME_MAX);
     const note = sanitizeFreeText(request.data?.note, NOTE_MAX);
@@ -124,7 +299,20 @@ async function submitCustomerQuickLeadHandler(request) {
     if (open.length >= exports.MAX_OPEN_LEADS_PER_PHONE) {
         return { leadId: open[0].id, duplicate: true };
     }
+    const now = Date.now();
+    const ip = clientIpFromRequest(request);
+    if (ip) {
+        const ipCount = await bumpHourlyCounter(`ip_${hashClientIp(ip)}`, now);
+        if (ipCount > exports.IP_LIMIT_PER_HOUR) {
+            throw new https_1.HttpsError('resource-exhausted', 'Kısa sürede çok fazla talep gönderildi. Lütfen biraz sonra tekrar deneyin.');
+        }
+    }
+    const globalCount = await bumpHourlyCounter('global', now);
+    const alertsSuppressed = globalCount > exports.GLOBAL_ALERT_LIMIT_PER_HOUR;
     const attribution = (0, provider_quick_lead_1.sanitizeAttribution)(request.data?.attribution);
+    // An usta applying through the customer form: the row stays here (flagged,
+    // never auto-followed-up as a customer) and is copied to the usta list.
+    const providerIntent = detectProviderIntent(note, fullName);
     const ref = await col.add({
         category,
         phone,
@@ -132,13 +320,31 @@ async function submitCustomerQuickLeadHandler(request) {
         ...(fullName ? { fullName } : {}),
         ...(note ? { note } : {}),
         ...(attribution ? { attribution } : {}),
-        createdAt: new Date(),
+        ...(alertsSuppressed ? { alertSuppressed: true } : {}),
+        ...(providerIntent ? { providerIntent: true } : {}),
+        createdAt: new Date(now),
     });
-    await Promise.all([
-        emailTeam({ category, phone, fullName, note, attribution }),
-        pushTeam(ref.id, category, fullName),
-    ]);
-    return { leadId: ref.id, duplicate: false };
+    if (providerIntent) {
+        // The usta alert replaces the "Yeni müşteri talebi" alert.
+        await forwardToProviderLeads({
+            customerLeadId: ref.id,
+            phone,
+            fullName,
+            category,
+            attribution,
+            alert: !alertsSuppressed,
+        });
+    }
+    else if (!alertsSuppressed) {
+        await Promise.all([
+            emailTeam(buildCustomerLeadAlertEmail({ category, attribution })),
+            pushTeam(ref.id, category),
+        ]);
+    }
+    if (alertsSuppressed && globalCount === exports.GLOBAL_ALERT_LIMIT_PER_HOUR + 1) {
+        await emailTeam(buildCustomerLeadFloodEmail(exports.GLOBAL_ALERT_LIMIT_PER_HOUR));
+    }
+    return { leadId: ref.id, duplicate: false, ...(providerIntent ? { providerIntent: true } : {}) };
 }
 // Public endpoint: maxInstances bounds the cost of a flood.
 exports.submitCustomerQuickLead = (0, https_1.onCall)({ secrets: [...notification_secrets_1.NOTIFICATION_EMAIL_SECRETS], maxInstances: 5 }, submitCustomerQuickLeadHandler);

@@ -135,3 +135,32 @@ function withRates(overrides) {
         strict_1.default.equal(fields.providerAmount, 1000);
     });
 });
+(0, node_test_1.describe)('ürün + montaj adet kademesi (sahip kararı 2026-12-07)', () => {
+    (0, node_test_1.it)('1 adet %15, 2 adet %12, 3+ adet %10', () => {
+        strict_1.default.equal((0, cleanza_pricing_1.resolveQuantityCommissionRate)(1), 0.15);
+        strict_1.default.equal((0, cleanza_pricing_1.resolveQuantityCommissionRate)(2), 0.12);
+        strict_1.default.equal((0, cleanza_pricing_1.resolveQuantityCommissionRate)(3), 0.1);
+        strict_1.default.equal((0, cleanza_pricing_1.resolveQuantityCommissionRate)(7), 0.1);
+        strict_1.default.equal((0, cleanza_pricing_1.resolveQuantityCommissionRate)(0), 0.15);
+    });
+    (0, node_test_1.it)('belge örneği: 1.000 TL avize + 1.000 TL montaj → müşteri 2.360 TL, usta 2.000 TL', () => {
+        const p = (0, cleanza_pricing_1.calculateCleanzaPricing)(2000, cleanza_pricing_1.DEFAULT_FINANCE_CONFIG, { itemCount: 1 });
+        strict_1.default.equal(p.platformFeeNet, 300);
+        strict_1.default.equal(p.platformFeeVat, 60);
+        strict_1.default.equal(p.customerTotal, 2360);
+        strict_1.default.equal(p.providerPayoutAmount, 2000);
+    });
+    (0, node_test_1.it)('2 adette komisyon %12, ustanın tutarı değişmez', () => {
+        const p = (0, cleanza_pricing_1.calculateCleanzaPricing)(4000, cleanza_pricing_1.DEFAULT_FINANCE_CONFIG, { itemCount: 2 });
+        strict_1.default.equal(p.platformCommissionRate, 0.12);
+        strict_1.default.equal(p.customerTotal, 4000 + 480 + 96);
+        strict_1.default.equal(p.providerPayoutAmount, 4000);
+    });
+    (0, node_test_1.it)('100.000 TL üstünde %8 korunur (oran = min)', () => {
+        const p = (0, cleanza_pricing_1.calculateCleanzaPricing)(150000, cleanza_pricing_1.DEFAULT_FINANCE_CONFIG, { itemCount: 3 });
+        strict_1.default.equal(p.platformCommissionRate, 0.08);
+    });
+    (0, node_test_1.it)('itemCount verilmezse mevcut davranış aynen kalır', () => {
+        strict_1.default.equal((0, cleanza_pricing_1.calculateCleanzaPricing)(2000).platformCommissionRate, 0.15);
+    });
+});

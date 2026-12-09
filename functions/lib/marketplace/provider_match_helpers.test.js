@@ -66,3 +66,16 @@ const provider_match_helpers_1 = require("./provider_match_helpers");
     const result = (0, provider_match_helpers_1.providerCoversLocation)({ uid: 'p1', serviceCity: 'İzmir', serviceDistricts: ['Konak'] }, { city: 'Ankara', district: 'Çankaya', neighborhood: '' });
     strict_1.default.equal(result, false);
 });
+(0, node_test_1.default)('providerHasAnyCategory: matches display names and ids through canonical keys (CRM Toplu Mesaj category filter)', () => {
+    strict_1.default.equal((0, provider_match_helpers_1.providerHasAnyCategory)({ uid: 'a', primaryCategory: 'Su Arıtma' }, ['su_aritma']), true);
+    strict_1.default.equal((0, provider_match_helpers_1.providerHasAnyCategory)({ uid: 'b', primaryCategory: 'Kombi ve Klima' }, ['klima']), true);
+    strict_1.default.equal((0, provider_match_helpers_1.providerHasAnyCategory)({ uid: 'c', serviceCategories: ['Boya/Badana', 'Elektrik'] }, ['elektrik']), true);
+    strict_1.default.equal((0, provider_match_helpers_1.providerHasAnyCategory)({ uid: 'd', serviceIds: ['su_tesisati'] }, ['beyaz_esya', 'su_tesisati']), true);
+});
+(0, node_test_1.default)('providerHasAnyCategory: exact only — no substring spill-over, empty filter matches nobody', () => {
+    strict_1.default.equal((0, provider_match_helpers_1.providerHasAnyCategory)({ uid: 'e', primaryCategory: 'Su Tesisatı' }, ['su_aritma']), false);
+    strict_1.default.equal((0, provider_match_helpers_1.providerHasAnyCategory)({ uid: 'f', primaryCategory: 'Tadilat' }, ['banyo_tadilati']), false);
+    strict_1.default.equal((0, provider_match_helpers_1.providerHasAnyCategory)({ uid: 'g', primaryCategory: 'Boya/Badana' }, ['elektrik']), false);
+    strict_1.default.equal((0, provider_match_helpers_1.providerHasAnyCategory)({ uid: 'h' }, ['elektrik']), false);
+    strict_1.default.equal((0, provider_match_helpers_1.providerHasAnyCategory)({ uid: 'i', primaryCategory: 'Elektrik' }, []), false);
+});

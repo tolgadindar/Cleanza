@@ -5,6 +5,8 @@ const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const panel_admin_auth_1 = require("../test_accounts/panel_admin_auth");
 const notification_engine_1 = require("../notifications/notification_engine");
+const product_order_core_1 = require("../marketplace/product_order_core");
+const product_orders_1 = require("../marketplace/product_orders");
 const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 function parseTruthy(value) {
@@ -61,6 +63,11 @@ async function assertCanMarkMockPayment(request, jobData) {
     }
 }
 exports.markMockPaymentReceived = (0, https_1.onCall)(async (request) => {
+    // Giriş, iş kaydına bakmadan önce: aksi halde girişsiz biri "iş bulunamadı"
+    // ile "yetkiniz yok" farkından iş kimliklerinin varlığını öğrenebilir.
+    if (!request.auth?.uid) {
+        throw new https_1.HttpsError('unauthenticated', 'Giriş gerekli');
+    }
     const jobId = String(request.data?.jobId ?? '').trim();
     if (!jobId) {
         throw new https_1.HttpsError('invalid-argument', 'jobId gerekli');
@@ -164,6 +171,26 @@ exports.markMockPaymentReceived = (0, https_1.onCall)(async (request) => {
             status: 'discovery_paid_assigned',
             paymentStatus: 'mock_paid',
         };
+    }
+    // Ürün + montaj siparişi: tek-aktif-iş kilidi konmaz (satıcının birçok
+    // siparişi olur); ödeme geçişi ve satıcı bildirimi sipariş modülünde.
+    if ((0, product_order_core_1.isProductInstallJob)(job)) {
+        // Gerçek (test olmayan) ürün siparişi test ödemesiyle "ödendi" sayılamaz:
+        // satıcı parası alınmamış bir ürünü takmaya gider. Yönetici dahil.
+        if (job.isTestData !== true) {
+            throw new https_1.HttpsError('permission-denied', 'Ürün siparişinde test ödemesi yalnız test siparişlerinde kullanılabilir.');
+        }
+        const outcome = await (0, product_orders_1.markProductOrderPaid)({ jobId, mock: true });
+        if (outcome === 'cancelled') {
+            throw new https_1.HttpsError('failed-precondition', 'Sipariş iptal edilmiş.');
+        }
+        await jobRef.set({
+            paymentProvider: 'mock',
+            isMockPayment: true,
+            mockPaymentConfirmedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+        }, { merge: true });
+        console.log('MOCK_PAYMENT_CONFIRMED_PRODUCT_ORDER', { jobId, outcome });
+        return { ok: true, jobId, status: 'payment_received', paymentStatus: 'mock_paid' };
     }
     const acceptedOfferId = String(job.acceptedDiscoveryOfferId ?? job.acceptedOfferId ?? '').trim();
     const acceptedProviderId = String(job.acceptedDiscoveryProviderId ?? job.acceptedProviderId ?? job.providerId ?? '').trim();

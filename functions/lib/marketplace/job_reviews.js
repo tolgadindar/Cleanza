@@ -130,6 +130,16 @@ exports.submitJobReview = (0, https_1.onCall)({ region: 'us-central1' }, async (
     // see lib/core/marketplace/provider_rating_resolver.dart, which
     // previously (incorrectly) showed completed-job count instead.
     batch.set(db().collection('users').doc(providerId), { reviewCount: FieldValue.increment(1) }, { merge: true });
+    // Ürün + montaj siparişi: puan sipariş kalemlerindeki ürünlere de işlenir
+    // (yorum yalnız tamamlanmış siparişin müşterisinden — yukarıdaki kontroller).
+    if (String(job.jobKind ?? '') === 'product_install' && Array.isArray(job.productItems)) {
+        const listingIds = new Set(job.productItems
+            .map((item) => String(item.listingId ?? '').trim())
+            .filter(Boolean));
+        for (const listingId of listingIds) {
+            batch.set(db().collection('productListings').doc(listingId), { ratingSum: FieldValue.increment(rating), ratingCount: FieldValue.increment(1) }, { merge: true });
+        }
+    }
     await batch.commit();
     return { ok: true };
 });

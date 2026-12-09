@@ -102,6 +102,8 @@ async function submitProviderOfferHandler(request) {
         if (!jobSnapTx.exists)
             throw new https_1.HttpsError('not-found', 'İş bulunamadı.');
         const jobTx = jobSnapTx.data();
+        // Staff may have invited a different usta since the read above.
+        (0, provider_offer_eligibility_1.assertCleanzaManagedAccess)(providerId, jobTx);
         const assignedProviderTx = (0, phone_verification_core_1.text)(jobTx.providerId);
         if (assignedProviderTx && assignedProviderTx !== providerId) {
             throw new https_1.HttpsError('failed-precondition', 'Bu işe zaten bir usta atanmış.');

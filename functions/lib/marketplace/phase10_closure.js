@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.__phase10TestHooks = exports.markJobCancellationMockState = exports.rejectContractChangeOrder = exports.activateContractChangeOrderMockPayment = exports.acceptContractChangeOrder = exports.resolveJobIncident = exports.createJobIncident = exports.adminForceCompleteJob = exports.submitJobCorrection = exports.requestJobCorrection = exports.resendJobOtp = exports.approveJobQualityReview = exports.recordJobEvidenceStage = void 0;
+exports.__phase10TestHooks = exports.markJobCancellationMockState = exports.rejectContractChangeOrder = exports.activateContractChangeOrderMockPayment = exports.acceptContractChangeOrder = exports.resolveJobIncident = exports.createJobIncident = exports.adminForceCompleteJob = exports.submitJobCorrection = exports.requestJobCorrection = exports.resendJobOtp = exports.approveJobQualityReview = exports.recordJobEvidenceStage = exports.OTP_ATTEMPT_WINDOW_MS = exports.MAX_OTP_ATTEMPTS = void 0;
+exports.effectiveOtpAttempts = effectiveOtpAttempts;
 exports.isMockPaymentJob = isMockPaymentJob;
 exports.evaluateEvidenceComplete = evaluateEvidenceComplete;
 exports.evaluateOtpEligibilityPure = evaluateOtpEligibilityPure;
@@ -17,13 +18,37 @@ const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const firestore_1 = require("firebase-admin/firestore");
 const category_evidence_checklist_1 = require("./category_evidence_checklist");
+const product_order_core_1 = require("./product_order_core");
 const staff_permissions_1 = require("../admin/staff_permissions");
 const job_otp_delivery_1 = require("./job_otp_delivery");
 const notification_secrets_1 = require("../notifications/notification_secrets");
 const iyzico_release_1 = require("../payments/iyzico_release");
 const notification_engine_1 = require("../notifications/notification_engine");
 const db = () => (0, admin_sdk_1.adminFirestore)();
-const MAX_OTP_ATTEMPTS = 5;
+/** Saatlik onay kodu deneme hakkı (kaba kuvvete karşı; 1 saat deneme yoksa sayaç sıfırlanır). */
+exports.MAX_OTP_ATTEMPTS = 10;
+exports.OTP_ATTEMPT_WINDOW_MS = 60 * 60 * 1000;
+function timestampMillis(v) {
+    if (v == null)
+        return null;
+    if (typeof v === 'number')
+        return v;
+    const t = v;
+    if (typeof t.toMillis === 'function')
+        return t.toMillis();
+    const sec = t.seconds ?? t._seconds;
+    return typeof sec === 'number' ? sec * 1000 : null;
+}
+/** Pencere içindeki yanlış deneme sayısı; son denemeden 1 saat geçtiyse 0. */
+function effectiveOtpAttempts(workflow, nowMs = Date.now()) {
+    const count = Number(workflow.otpAttemptCount ?? 0);
+    if (!(count > 0))
+        return 0;
+    const last = timestampMillis(workflow.lastOtpAttemptAt);
+    if (last == null || nowMs - last >= exports.OTP_ATTEMPT_WINDOW_MS)
+        return 0;
+    return count;
+}
 const MAX_CORRECTION_CYCLES = 2;
 const FINAL_DELIVERIES = 'finalDeliveries';
 const JOB_CORRECTIONS = 'jobCorrections';
@@ -47,7 +72,7 @@ function trMessage(code) {
         case 'TEST_RUN_MISMATCH':
             return 'Bu test kaydı aktif test çalıştırmasına ait değil.';
         case 'OTP_ATTEMPTS_EXCEEDED':
-            return 'Onay kodu deneme limiti aşıldı. Destek ile iletişime geçin.';
+            return 'Onay kodu deneme limiti aşıldı. 1 saat sonra tekrar deneyin veya destek ile iletişime geçin.';
         case 'OTP_ALREADY_USED':
             return 'Bu onay kodu daha önce kullanıldı.';
         case 'ALREADY_CLOSED':
@@ -75,6 +100,12 @@ function hasAllLabels(list, required) {
 }
 function evaluateEvidenceComplete(job, evidenceDocs = []) {
     const workflow = workflowOf(job);
+    // Ürün + montaj siparişi: tek kanıt "takılı ürün" fotoğrafı (sahip kararı
+    // 2026-12-07). Elektrik kategorisinin 4 etiketli listesi burada aranmaz.
+    if (String(job.jobKind ?? '') === 'product_install') {
+        const afterOk = (0, product_order_core_1.productInstallEvidenceOk)(job);
+        return { beforeOk: true, afterOk, ok: afterOk };
+    }
     const beforeList = Array.isArray(workflow.beforeMedia)
         ? workflow.beforeMedia
         : [];
@@ -142,8 +173,8 @@ function evaluateOtpEligibilityPure(params) {
             reasons: ['otp_already_used'],
         };
     }
-    const attempts = Number(params.otpAttempts ?? workflow.otpAttemptCount ?? 0);
-    if (attempts >= MAX_OTP_ATTEMPTS) {
+    const attempts = Number(params.otpAttempts ?? effectiveOtpAttempts(workflow));
+    if (attempts >= exports.MAX_OTP_ATTEMPTS) {
         return {
             ok: false,
             code: 'OTP_ATTEMPTS_EXCEEDED',
@@ -1258,7 +1289,7 @@ exports.__phase10TestHooks = {
     evaluateOtpEligibilityPure,
     evaluateEvidenceComplete,
     trMessage,
-    MAX_OTP_ATTEMPTS,
+    MAX_OTP_ATTEMPTS: exports.MAX_OTP_ATTEMPTS,
     FINAL_DELIVERIES,
     JOB_CORRECTIONS,
     JOB_INCIDENTS,

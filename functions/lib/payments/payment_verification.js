@@ -93,7 +93,11 @@ function assertJobClosureForRelease(job, deliveryExists, hasOpenCorrections) {
     if (job.completedAt == null && status !== 'completed') {
         throw new PaymentVerificationError('JOB_NOT_CLOSED', 'İş kapanmadan ödeme bırakılamaz.');
     }
-    if (!jobOtpConfirmed(job)) {
+    // Ürün + montaj siparişi (yalnız jobKind 'product_install'): montajdan
+    // sonra 3 gün itirazsız geçerse sistem tamamlar (autoConfirmedAt). Diğer
+    // tüm işlerde OTP kapısı aynen geçerli.
+    const productAutoConfirmed = readString(job.jobKind) === 'product_install' && job.autoConfirmedAt != null;
+    if (!jobOtpConfirmed(job) && !productAutoConfirmed) {
         throw new PaymentVerificationError('OTP_NOT_CONFIRMED', 'OTP onayı tamamlanmadan ödeme bırakılamaz.');
     }
     if (readString(job.paymentStage) === 'dispute') {

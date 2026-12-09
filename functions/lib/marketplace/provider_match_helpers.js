@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.getProviderCategoryKeys = getProviderCategoryKeys;
 exports.getJobCategoryKeys = getJobCategoryKeys;
 exports.providerServesCategory = providerServesCategory;
+exports.providerHasAnyCategory = providerHasAnyCategory;
 exports.getProviderServiceAreas = getProviderServiceAreas;
 exports.providerHasServiceAreaConfigured = providerHasServiceAreaConfigured;
 exports.providerCoversLocation = providerCoversLocation;
@@ -84,6 +85,19 @@ function providerServesCategory(provider, job) {
         }
     }
     return false;
+}
+/**
+ * Exact category membership for staff audience filters (CRM Toplu Mesaj
+ * "kategoriye göre usta"): true when any of the provider's declared
+ * categories canonicalises to one of [categoryIds]. Unlike
+ * [providerServesCategory] there is no substring fallback, so picking
+ * "tadilat" does not also pull in "banyo_tadilati" ustas.
+ */
+function providerHasAnyCategory(provider, categoryIds) {
+    const wanted = new Set(categoryIds.map((id) => (0, category_id_registry_1.canonicalCategoryKey)(id)).filter(text_normalize_1.hasText));
+    if (wanted.size === 0)
+        return false;
+    return getProviderCategoryKeys(provider).some((key) => wanted.has((0, category_id_registry_1.canonicalCategoryKey)(key)));
 }
 function parseLocationString(raw) {
     const parts = raw

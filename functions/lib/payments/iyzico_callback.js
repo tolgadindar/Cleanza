@@ -45,6 +45,9 @@ const phase12_domain_1 = require("./phase12_domain");
 const notification_secrets_1 = require("../notifications/notification_secrets");
 const notification_triggers_helpers_1 = require("../notifications/notification_triggers_helpers");
 const phase10_closure_1 = require("../marketplace/phase10_closure");
+const product_order_core_1 = require("../marketplace/product_order_core");
+const product_orders_1 = require("../marketplace/product_orders");
+const iyzico_reversal_1 = require("./iyzico_reversal");
 const db = () => admin.firestore();
 function tokenFrom(req) {
     return typeof req.body?.token === 'string' ? req.body.token.trim() : '';
@@ -79,18 +82,36 @@ async function settleIyzicoCheckoutByToken(token) {
     const config = (0, iyzico_config_1.readIyzicoConfig)();
     (0, iyzico_config_1.assertIyzicoConfigured)(config);
     const paymentEnvironment = (0, iyzico_config_1.assertIyzicoEnvironmentForRecord)(config, intent.isTestData === true, intent.environment);
+    // Ürün + montaj siparişi: kendi "ödendi" geçişi (satıcıya 24 saat onay
+    // süresi). İptal edilmiş siparişe geç gelen ödeme tam iade edilir ve iş
+    // yeniden açılmaz. true = bildirim gönderildi / gönderilmemeli.
+    const applyProductOrderPaid = async () => {
+        const jobSnap = await db().collection('jobs').doc(String(intent.jobId)).get();
+        if (!(0, product_order_core_1.isProductInstallJob)(jobSnap.data() ?? {}))
+            return false;
+        const outcome = await (0, product_orders_1.markProductOrderPaid)({ jobId: String(intent.jobId), mock: false });
+        if (outcome === 'cancelled') {
+            await (0, iyzico_reversal_1.systemRefundIyzicoPayment)(paymentId, 'late_payment_for_cancelled_product_order').catch((error) => console.error('PRODUCT_ORDER_LATE_PAYMENT_REFUND_FAILED', { paymentId, message: error instanceof Error ? error.message : String(error) }));
+            return true;
+        }
+        await (0, payment_helpers_1.linkVerifiedPaymentToJob)({ jobId: String(intent.jobId), paymentIntentId: paymentId, paymentState: 'paid_held' });
+        return true;
+    };
     const applyJobSideEffects = async () => {
+        if (intent.paymentType !== 'change_order' && (await applyProductOrderPaid()))
+            return true;
         if (intent.paymentType === 'change_order') {
             await (0, phase10_closure_1.applyChangeOrderPaymentSideEffects)({
                 changeOrderId: String(intent.changeOrderId),
                 jobId: String(intent.jobId),
             });
-            return;
+            return false;
         }
         // applyPaidJobSideEffects is a no-op once the job is already paid, so this
         // also repairs a payment that was verified but whose job update failed.
         await (0, payment_helpers_1.applyPaidJobSideEffects)({ jobId: String(intent.jobId), providerId: String(intent.providerId), offerId: String(intent.offerId), purpose: 'offer_accept', providerAmount: Number(intent.providerAmountMinor) / 100, amount: Number(intent.grossMinor) / 100 });
         await (0, payment_helpers_1.linkVerifiedPaymentToJob)({ jobId: String(intent.jobId), paymentIntentId: paymentId, paymentState: 'paid_held' });
+        return false;
     };
     const notifyPaid = async () => {
         const paidJob = (await db().collection('jobs').doc(String(intent.jobId)).get()).data() ?? {};
@@ -106,8 +127,8 @@ async function settleIyzicoCheckoutByToken(token) {
     if (intent.state === 'paid_held' || intent.state === 'provider_release_approved') {
         await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: 'callback_replay_ignored', environment: paymentEnvironment, createdAt: admin.firestore.FieldValue.serverTimestamp() });
         if (intent.state === 'paid_held') {
-            await applyJobSideEffects();
-            await notifyPaid();
+            if (!(await applyJobSideEffects()))
+                await notifyPaid();
         }
         return { ok: true, reason: 'already_settled', state: String(intent.state), paymentId };
     }
@@ -128,8 +149,8 @@ async function settleIyzicoCheckoutByToken(token) {
     await secretDoc.ref.update({ tokenConsumedAt: now, updatedAt: now });
     await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: state === 'paid_held' ? 'payment_verified' : state === 'fraud_review' ? 'fraud_review' : 'payment_failed', environment: paymentEnvironment, createdAt: now });
     if (state === 'paid_held') {
-        await applyJobSideEffects();
-        await notifyPaid();
+        if (!(await applyJobSideEffects()))
+            await notifyPaid();
     }
     return { ok: state === 'paid_held', reason: state === 'paid_held' ? 'settled' : `state_${state}`, state, paymentId };
 }

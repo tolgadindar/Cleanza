@@ -42,6 +42,12 @@ exports.triggerProviderOnboardingCall = triggerProviderOnboardingCall;
 exports.triggerCustomerSupportCallbackCall = triggerCustomerSupportCallbackCall;
 exports.triggerCustomOutboundCall = triggerCustomOutboundCall;
 exports.triggerProviderApplicationInterviewCall = triggerProviderApplicationInterviewCall;
+exports.triggerCustomerLeadFollowUpCall = triggerCustomerLeadFollowUpCall;
+exports.triggerProviderLeadFollowUpCall = triggerProviderLeadFollowUpCall;
+exports.providerLeadFollowUpInstructions = providerLeadFollowUpInstructions;
+exports.wasCustomerReached = wasCustomerReached;
+exports.fetchCallResult = fetchCallResult;
+exports.customerLeadFollowUpInstructions = customerLeadFollowUpInstructions;
 const params_1 = require("firebase-functions/params");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
@@ -461,4 +467,145 @@ async function triggerProviderApplicationInterviewCall(params) {
             message: error instanceof Error ? error.message : String(error),
         });
     }
+}
+/**
+ * "Cleanza Halletsin" lead follow-up call (customer_lead_follow_up.ts) — same
+ * Elif agent, 0850 number and 09:00-19:00 rule (placeOutboundCall) as every
+ * other automated call. Unlike triggerCustomOutboundCall it writes no
+ * crm_cases doc (a lead is not a case) and its instructions are a fixed
+ * template: only the canonical service label goes in, never the visitor's
+ * free text (name/note) — the form is public, so that text is untrusted.
+ */
+async function triggerCustomerLeadFollowUpCall(params) {
+    const { leadId, toNumber, serviceLabel, attempt } = params;
+    const result = await placeOutboundCall({
+        logContext: { leadId, kind: 'customer_lead_follow_up', attempt },
+        toNumber,
+        dynamicVariables: {
+            call_purpose: 'custom',
+            call_topic: `${serviceLabel} talebiniz`,
+            case_id: `lead_${leadId}`,
+            customer_name: '',
+            custom_instructions: customerLeadFollowUpInstructions(serviceLabel),
+        },
+    });
+    return result.ok ? { ok: true, conversationId: result.conversationId } : { ok: false };
+}
+/**
+ * Usta ad-lead follow-up call (provider_lead_follow_up.ts): a person who filled
+ * the usta form but never opened an account. Same agent, number and 09-19 rule
+ * as every other call; no crm_cases doc (a lead is not a case). The lead's
+ * name and trades are typed on a public form, so they never reach the prompt:
+ * the instructions are a fixed template.
+ */
+async function triggerProviderLeadFollowUpCall(params) {
+    const { leadId, toNumber, attempt } = params;
+    const result = await placeOutboundCall({
+        logContext: { leadId, kind: 'provider_lead_follow_up', attempt },
+        toNumber,
+        dynamicVariables: {
+            call_purpose: 'custom',
+            call_topic: 'usta başvurunuz',
+            case_id: `provider_lead_${leadId}`,
+            customer_name: '',
+            custom_instructions: providerLeadFollowUpInstructions(),
+        },
+    });
+    return result.ok ? { ok: true, conversationId: result.conversationId } : { ok: false };
+}
+/**
+ * Script approved by the owner 2026-12-09 ("Metni onaylıyorum"); change it only
+ * with a new approval. Claims stay within what is true today (no job/earning promises).
+ */
+function providerLeadFollowUpInstructions() {
+    return [
+        "Cleanza'dan arayan yapay zekâ asistanı olduğunu söyle.",
+        "Kişinin Cleanza'ya usta olarak başvurduğunu ve başvurusunun alındığını söyle.",
+        "Hesap açmak için Play Store'da 'Cleanza' uygulamasını indirip usta girişinden 'Kayıt Ol' demesini, telefon numarası ve SMS koduyla kayıt olabileceğini anlat; şifre ve e-posta gerekmez.",
+        'Hesap onayı için kimlik, ikamet ve adli sicil belgesini uygulamadan yüklemesi gerektiğini söyle.',
+        'Ustadan üyelik ücreti veya komisyon alınmadığını söyleyebilirsin.',
+        'Avize, klima, kombi, beyaz eşya, su arıtma veya batarya gibi ürün satıyorsa, onaydan sonra uygulamadaki Ürünlerim bölümünden ekleyebileceğini, isterse ekibimizin yardım edeceğini söyle.',
+        'İş, kazanç, fiyat veya süre sözü verme.',
+        'Takıldığı bir şey olursa ekibimizin ayrıca arayacağını söyle.',
+        'Kişi böyle bir başvuru yapmadığını söylerse özür dile, bir daha aranmayacağını belirt ve görüşmeyi kibarca bitir.',
+    ].join(' ');
+}
+const CONVERSATION_URL = 'https://api.elevenlabs.io/v1/convai/conversations/';
+// A voicemail / operator announcement is transcribed as a "user" turn and the
+// SIP call_result still says "answered" (seen live: a secretary service), and
+// the agent has no voicemail_detection tool, so the words are all there is.
+const MACHINE_PHRASES = [
+    'telesekreter',
+    'sekreter servisi',
+    'sesli mesaj',
+    // Not bare "mesajınız": a customer may say "mesajınız geldi" about our SMS.
+    'mesajınız kaydedil',
+    'mesajınızı bırak',
+    'mesaj bırak',
+    'sinyal sesi',
+    'bip sesi',
+    'kayıt süresi',
+    'aradığınız kişi',
+    'aradığınız numara',
+    'aradığınız abone',
+    'ulaşılamıyor',
+    'cevap veremiyor',
+    'kapsama alanı',
+];
+const GREETING_ONLY_WORDS = ['alo', 'efendim'];
+/**
+ * True only on positive proof that a person answered AND said something:
+ * metadata.phone_call.call_result is "answered" (documented values: answered,
+ * voicemail, busy, no_answer, failed) and the transcript holds a real user
+ * turn. Everything else, including a shape we don't recognise, is false —
+ * owner rule 2026-12-08: "Müşteri kaçırılmayacak!"
+ */
+function wasCustomerReached(conversation) {
+    const body = (conversation ?? {});
+    if (body.metadata?.phone_call?.call_result !== 'answered')
+        return false;
+    if (!Array.isArray(body.transcript))
+        return false;
+    const said = body.transcript
+        .filter((turn) => turn?.role === 'user')
+        .map((turn) => text(turn.message).toLocaleLowerCase('tr-TR'));
+    if (said.some((line) => MACHINE_PHRASES.some((phrase) => line.includes(phrase))))
+        return false;
+    // "..." is the platform's silence marker; a bare "alo" is not a conversation.
+    return said.some((line) => (line.match(/\p{L}+/gu) ?? []).some((word) => !GREETING_ONLY_WORDS.includes(word)));
+}
+/**
+ * Asks ElevenLabs how an earlier follow-up call went (read-only, no webhook
+ * needed). Never throws; a passing failure (timeout, 404, 5xx) counts as not
+ * reached.
+ */
+async function fetchCallResult(leadId, conversationId) {
+    try {
+        const response = await fetch(`${CONVERSATION_URL}${encodeURIComponent(conversationId)}`, {
+            headers: { 'xi-api-key': exports.ELEVENLABS_API_KEY.value() },
+            signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) {
+            console.error('VOICE_CALL_RESULT_UNAVAILABLE', { leadId, status: response.status });
+            return response.status === 401 || response.status === 403 ? 'unreadable' : 'not_reached';
+        }
+        return wasCustomerReached(await response.json()) ? 'reached' : 'not_reached';
+    }
+    catch (error) {
+        console.error('VOICE_CALL_RESULT_UNAVAILABLE', {
+            leadId,
+            message: error instanceof Error ? error.message : String(error),
+        });
+        return 'not_reached';
+    }
+}
+function customerLeadFollowUpInstructions(serviceLabel) {
+    return [
+        "Cleanza'dan arayan yapay zekâ asistanı olduğunu söyle.",
+        `${serviceLabel} talebinin alındığını bildir.`,
+        'Uygun keşif/görüşme gününü ve işin temel bilgilerini sor.',
+        'Fiyat ve süre sözü verme.',
+        'Ekibimizin arayacağını söyle.',
+        'Kişi böyle bir talep açmadığını söylerse özür dile, bir daha aranmayacağını belirt ve görüşmeyi kibarca bitir.',
+    ].join(' ');
 }

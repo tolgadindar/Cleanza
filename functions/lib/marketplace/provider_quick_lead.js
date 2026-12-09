@@ -6,6 +6,7 @@ exports.sanitizeExperienceBand = sanitizeExperienceBand;
 exports.sanitizeAttribution = sanitizeAttribution;
 exports.buildLeadAlertEmail = buildLeadAlertEmail;
 exports.resolveLeadAlertRecipient = resolveLeadAlertRecipient;
+exports.alertTeamOfNewLead = alertTeamOfNewLead;
 exports.submitProviderQuickLeadHandler = submitProviderQuickLeadHandler;
 /**
  * Anonymous, no-signup "I want to apply" lead capture for the Usta ad
@@ -160,7 +161,10 @@ async function pushTeamOfNewLead(params) {
         });
     }
 }
-/** Never throws and never delays the applicant more than ALERT_TIMEOUT_MS. */
+/**
+ * Never throws and never delays the applicant more than ALERT_TIMEOUT_MS.
+ * Also used by customer_quick_lead.ts for ustas who used the customer form.
+ */
 async function alertTeamOfNewLead(params) {
     await Promise.all([emailTeamOfNewLead(params), pushTeamOfNewLead(params)]);
 }

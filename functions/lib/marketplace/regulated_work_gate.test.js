@@ -67,7 +67,7 @@ const { matchIndicator, matchingSubcategory, DEDICATED_DOMAINS } = regulated_wor
         (0, node_test_1.it)('top-level flat fields are empty (subcategory model applies)', () => {
             strict_1.default.ok(config);
             strict_1.default.equal(config.requiredProviderDocuments.length, 0);
-            strict_1.default.equal(config.regulatedSubcategories?.length, 2);
+            strict_1.default.equal(config.regulatedSubcategories?.length, 3);
         });
         (0, node_test_1.it)('gas/kombi job text matches the kombi_dogalgaz subcategory', () => {
             const match = matchingSubcategory({ description: 'Kombi doğal gaz hattı bakımı.', title: '' }, config.regulatedSubcategories);
@@ -78,6 +78,12 @@ const { matchIndicator, matchingSubcategory, DEDICATED_DOMAINS } = regulated_wor
         (0, node_test_1.it)('plain AC job text does not match any credentialed subcategory', () => {
             const match = matchingSubcategory({ description: 'Klima gaz dolumu ve temizliği.', title: '' }, config.regulatedSubcategories);
             strict_1.default.equal(match, null);
+        });
+        (0, node_test_1.it)('normal klima montaj işi F-gaz alt uzmanlığına düşmez; ürün kapı kaydı düşer', () => {
+            strict_1.default.equal(matchingSubcategory({ description: 'Split klima montajı, 12000 BTU.', title: 'Klima montaj' }, config.regulatedSubcategories), null);
+            const match = matchingSubcategory({ description: 'Klima montajı (klima_fgaz_montaj)', title: 'Takılı Inverter klima' }, config.regulatedSubcategories);
+            strict_1.default.equal(match?.subcategory.id, 'klima_fgaz');
+            strict_1.default.deepEqual(match?.subcategory.requiredProviderDocuments, ['fgaz_mesleki_yeterlilik_belgesi']);
         });
     });
 });

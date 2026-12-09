@@ -50,6 +50,11 @@ exports.completeMockJobPayment = (0, https_1.onCall)(async (request) => {
     if (!isMockPaymentJob(job)) {
         throw new https_1.HttpsError('failed-precondition', 'Bu işlem yalnızca test ödemeli işler için kullanılabilir');
     }
+    // Ürün + montaj siparişi kendi akışıyla (montaj fotoğrafı + kod / 3 gün)
+    // tamamlanır; bu kestirme yol onu atlayamaz.
+    if (String(job.jobKind ?? '') === 'product_install') {
+        throw new https_1.HttpsError('failed-precondition', 'Ürün siparişi bu yolla tamamlanamaz.');
+    }
     const status = String(job.status ?? '').trim();
     if (status === 'completed') {
         if (String(job.paymentReleaseStatus ?? '') === 'mock_released') {

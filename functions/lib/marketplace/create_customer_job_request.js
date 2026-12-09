@@ -156,11 +156,16 @@ function pickIntakeFields(input) {
  * The job is hidden from every provider/operator feed (bids are refused via
  * visibleToNormalProviders=false); staff quote it through
  * dispatchJobToInternalTeam.
+ *
+ * `operationalOwner` is the server-read users.assistedBookingEnabled flag
+ * (Cleanza's own booking account). Only such jobs offer the CRM "invite usta"
+ * action; inviteProviderToCleanzaJob re-checks the flag itself.
  */
-function cleanzaManagedJobPatch(requested) {
+function cleanzaManagedJobPatch(requested, operationalOwner = false) {
     if (requested !== true)
         return {};
     return {
+        ...(operationalOwner ? { cleanzaOperationalJob: true } : {}),
         cleanzaManaged: true,
         visibleToNormalProviders: false,
         visibleToDiscoveryProviders: false,
@@ -646,7 +651,7 @@ async function handleCreateCustomerJobRequest(request) {
     });
     Object.assign(publicPayload, (0, project_desk_core_1.buildProjectDeskJobPatch)(projectRisk));
     // Applied last so no earlier patch can re-open a managed job to providers.
-    Object.assign(publicPayload, cleanzaManagedJobPatch(input.cleanzaManaged));
+    Object.assign(publicPayload, cleanzaManagedJobPatch(input.cleanzaManaged, user.assistedBookingEnabled === true));
     const effectiveStatus = String(publicPayload.status ?? initialStatus);
     const effectiveOfferStatus = String(publicPayload.offerStatus ?? offerStatus);
     const privatePayload = (0, job_private_data_1.extractPrivateCustomerData)(publicPayload, uid);
