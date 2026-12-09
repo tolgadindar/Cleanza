@@ -1,4 +1,4 @@
-import { matchCategoryKeys } from './category_id_registry';
+import { canonicalCategoryKey, matchCategoryKeys } from './category_id_registry';
 import { hasText, normalizeTr } from './text_normalize';
 
 export type ProviderUserDoc = Record<string, unknown> & { uid: string };
@@ -90,6 +90,19 @@ export function providerServesCategory(
     }
   }
   return false;
+}
+
+/**
+ * Exact category membership for staff audience filters (CRM Toplu Mesaj
+ * "kategoriye göre usta"): true when any of the provider's declared
+ * categories canonicalises to one of [categoryIds]. Unlike
+ * [providerServesCategory] there is no substring fallback, so picking
+ * "tadilat" does not also pull in "banyo_tadilati" ustas.
+ */
+export function providerHasAnyCategory(provider: ProviderUserDoc, categoryIds: string[]): boolean {
+  const wanted = new Set(categoryIds.map((id) => canonicalCategoryKey(id)).filter(hasText));
+  if (wanted.size === 0) return false;
+  return getProviderCategoryKeys(provider).some((key) => wanted.has(canonicalCategoryKey(key)));
 }
 
 function parseLocationString(raw: string): LocationParts {

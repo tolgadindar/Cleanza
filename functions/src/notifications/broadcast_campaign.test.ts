@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { classifyRecipient, tallyResults } from './broadcast_campaign';
 
 const root = join(__dirname, '..', '..');
 const broadcastSrc = readFileSync(
@@ -76,15 +77,46 @@ describe('broadcast campaigns: permission-gated bulk messaging replaces the inse
   });
 
   it('a campaign only sends push directly and reuses createNotificationForUser(eventKey, ...) for the other channels — no parallel consent bypass', () => {
-    assert.match(broadcastSrc, /const notificationId = await createNotificationForUser\(uid, eventKey, \{ title, body \}, \{ channelAllowlist \}\)/);
-    assert.match(broadcastSrc, /sendPushToUser\(uid, title, body/);
+    assert.match(broadcastSrc, /const notificationId = await createNotificationForUser\(uid, eventKey, payload, \{ channelAllowlist \}\)/);
+    assert.match(broadcastSrc, /sendPushToUser\(\s*uid,\s*title,\s*body,/);
   });
 
   it("a recipient whose every requested channel is consent-gated off (createNotificationForUser returns null) counts as 'skipped', not 'sent' — the 2026-10-29 incident where a campaign reported sent === targeted and failed === 0 while nothing actually went out, because marketingSms/marketingEmail default to false and no recipient had opted in yet", () => {
     assert.match(broadcastSrc, /type SendOutcome = 'sent' \| 'skipped' \| 'failed'/);
     assert.match(broadcastSrc, /reachedViaEngine = notificationId !== null/);
-    assert.match(broadcastSrc, /if \(reachedViaEngine \|\| reachedViaPush\) return 'sent'/);
-    assert.match(broadcastSrc, /return 'skipped'/);
+    assert.equal(classifyRecipient(true, null), 'sent');
+    assert.equal(classifyRecipient(false, null), 'skipped');
+  });
+
+  it("push counts as reaching a recipient only when FCM accepted it (status 'sent'); no_token is skipped and failed is failed — 2026-12-09: every push attempt used to count, so '54/54 sent' hid users with no token or an expired one", () => {
+    assert.equal(classifyRecipient(false, 'sent'), 'sent');
+    assert.equal(classifyRecipient(false, 'no_token'), 'skipped');
+    assert.equal(classifyRecipient(false, 'failed'), 'failed');
+    // Another channel got through: the recipient is reached, the push detail stays honest.
+    assert.equal(classifyRecipient(true, 'failed'), 'sent');
+    assert.equal(classifyRecipient(true, 'no_token'), 'sent');
+    // The push result is read, not ignored.
+    assert.match(broadcastSrc, /push = result\.status;/);
+    assert.doesNotMatch(broadcastSrc, /reachedViaPush = true/);
+  });
+
+  it('stats keep targeted/sent/skipped/failed and add a per-channel push breakdown that adds up', () => {
+    const tally = tallyResults([
+      { outcome: 'sent', push: 'sent' },
+      { outcome: 'skipped', push: 'no_token' },
+      { outcome: 'skipped', push: 'no_token' },
+      { outcome: 'failed', push: 'failed' },
+      { outcome: 'sent', push: 'failed' }, // reached through in-app
+      { outcome: 'skipped', push: null }, // no push channel, consent off
+      { outcome: 'failed', push: null }, // threw
+    ]);
+    assert.deepEqual(tally, {
+      sent: 2,
+      skipped: 3,
+      failed: 2,
+      push: { sent: 1, noToken: 2, failed: 2 },
+    });
+    assert.equal(tally.sent + tally.skipped + tally.failed, 7);
   });
 
   it('isCommercial defaults to true (safe/marketing-gated) on both create and send — a staff member must explicitly pass false per campaign to use the non-commercial (always-on transactional) path, so the default never silently bypasses marketing consent', () => {
@@ -105,12 +137,27 @@ describe('broadcast campaigns: permission-gated bulk messaging replaces the inse
   });
 
   it('sendBroadcastCampaignHandler tallies sent/skipped/failed separately and persists + returns all three, instead of folding skipped into sent', () => {
-    assert.match(broadcastSrc, /let sent = 0;\s*let skipped = 0;\s*let failed = 0;/);
-    assert.match(broadcastSrc, /stats: \{ targeted: audience\.length, sent, skipped, failed \}/);
-    assert.match(broadcastSrc, /return \{ ok: true, targeted: audience\.length, sent, skipped, failed \};/);
+    assert.match(broadcastSrc, /const \{ sent, skipped, failed, push \} = tallyResults\(results\);/);
+    assert.match(broadcastSrc, /stats: \{ targeted: audience\.length, sent, skipped, failed, push \}/);
+    assert.match(broadcastSrc, /return \{ ok: true, targeted: audience\.length, sent, skipped, failed, push \};/);
   });
 
   it('broadcast_campaigns is locked to Admin-SDK-only writes in firestore.rules', () => {
     assert.match(rulesSrc, /match \/broadcast_campaigns\/\{campaignId\}\s*\{[\s\S]{0,200}allow create, update, delete: if false;/);
+  });
+  it('"kategoriye göre usta" filter: only narrows the providers audience, uses the exact canonical category helper, and is stored on the draft so send re-resolves the same audience', () => {
+    assert.match(broadcastSrc, /if \(audienceType !== 'providers' \|\| !Array\.isArray\(raw\)\) return \[\];/);
+    assert.match(broadcastSrc, /providerHasAnyCategory\(\{ \.\.\.data, uid: d\.id \}, serviceCategories\)/);
+    assert.match(broadcastSrc, /serviceCategories,\s*actionRoute,\s*isCommercial,\s*status: 'draft'/);
+    assert.match(broadcastSrc, /parseServiceCategories\(campaign\.serviceCategories, audienceType\)/);
+    assert.equal((broadcastSrc.match(/resolveAudience\(audienceType, isTestData, serviceCategories\)/g) ?? []).length, 2);
+  });
+  it('tap target: only allowlisted routes, stored on the draft, re-validated at send, and carried to both the in-app card (actionRoute) and push (data.route)', () => {
+    assert.match(broadcastSrc, /BROADCAST_ACTION_ROUTES = \['\/provider_products', '\/products'\] as const/);
+    assert.match(broadcastSrc, /parseActionRoute\(request\.data\?\.actionRoute\)/);
+    assert.match(broadcastSrc, /parseActionRoute\(campaign\.actionRoute\)/);
+    assert.match(broadcastSrc, /serviceCategories,\s*actionRoute,\s*isCommercial,/);
+    assert.match(broadcastSrc, /\{ title, body, actionRoute \}/);
+    assert.match(broadcastSrc, /\{ type: 'marketing', route: actionRoute \}/);
   });
 });

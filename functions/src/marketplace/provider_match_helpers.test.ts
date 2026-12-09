@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isActiveProvider, isEligibleNormalProvider, providerCoversLocation } from './provider_match_helpers';
+import { isActiveProvider, isEligibleNormalProvider, providerCoversLocation, providerHasAnyCategory } from './provider_match_helpers';
 
 test('isActiveProvider: an approved provider that never set isActive stays active (regression: live provider-not-approved false rejection)', () => {
   // Reproduces the exact production diagnostic: providerStatus='approved',
@@ -73,4 +73,19 @@ test('providerCoversLocation: still rejects a job in a different city', () => {
     { city: 'Ankara', district: 'Çankaya', neighborhood: '' },
   );
   assert.equal(result, false);
+});
+
+test('providerHasAnyCategory: matches display names and ids through canonical keys (CRM Toplu Mesaj category filter)', () => {
+  assert.equal(providerHasAnyCategory({ uid: 'a', primaryCategory: 'Su Arıtma' }, ['su_aritma']), true);
+  assert.equal(providerHasAnyCategory({ uid: 'b', primaryCategory: 'Kombi ve Klima' }, ['klima']), true);
+  assert.equal(providerHasAnyCategory({ uid: 'c', serviceCategories: ['Boya/Badana', 'Elektrik'] }, ['elektrik']), true);
+  assert.equal(providerHasAnyCategory({ uid: 'd', serviceIds: ['su_tesisati'] }, ['beyaz_esya', 'su_tesisati']), true);
+});
+
+test('providerHasAnyCategory: exact only — no substring spill-over, empty filter matches nobody', () => {
+  assert.equal(providerHasAnyCategory({ uid: 'e', primaryCategory: 'Su Tesisatı' }, ['su_aritma']), false);
+  assert.equal(providerHasAnyCategory({ uid: 'f', primaryCategory: 'Tadilat' }, ['banyo_tadilati']), false);
+  assert.equal(providerHasAnyCategory({ uid: 'g', primaryCategory: 'Boya/Badana' }, ['elektrik']), false);
+  assert.equal(providerHasAnyCategory({ uid: 'h' }, ['elektrik']), false);
+  assert.equal(providerHasAnyCategory({ uid: 'i', primaryCategory: 'Elektrik' }, []), false);
 });

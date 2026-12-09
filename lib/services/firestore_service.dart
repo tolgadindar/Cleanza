@@ -3888,6 +3888,12 @@ class FirestoreService {
     required String body,
     required List<String> channels,
     required String audienceType,
+    // Only used with audienceType 'providers': canonical serviceIds to narrow
+    // to; empty = every usta. The backend ignores it for other audiences.
+    List<String> serviceCategories = const [],
+    // Page opened when the recipient taps the notification/push; must be one
+    // of BROADCAST_ACTION_ROUTES (broadcast_campaign.ts), null = none.
+    String? actionRoute,
     // Defaults true (commercial/marketing-gated) — pass false only for a
     // campaign staff have confirmed carries no sales/discount/campaign
     // content, which routes through the always-on transactional channel
@@ -3902,6 +3908,8 @@ class FirestoreService {
             'body': body,
             'channels': channels,
             'audienceType': audienceType,
+            'serviceCategories': serviceCategories,
+            'actionRoute': actionRoute,
             'isCommercial': isCommercial,
           });
       return Map<String, dynamic>.from(result.data as Map);

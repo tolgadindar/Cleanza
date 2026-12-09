@@ -169,8 +169,19 @@ class PushNotificationService {
       _navigateToJobDetail(data['jobId']!);
     } else if (data.containsKey('chatId')) {
       _navigateToChatDetail(data['chatId']!);
+    } else if (broadcastTapRoutes.contains(data['route'])) {
+      // CRM Toplu Mesaj tap target — same allowlist as the backend
+      // (BROADCAST_ACTION_ROUTES in broadcast_campaign.ts).
+      navigatorKey.currentState?.pushNamed(data['route']!);
     }
   }
+
+  /// Pages a broadcast push may open; mirrors BROADCAST_ACTION_ROUTES in
+  /// functions/src/notifications/broadcast_campaign.ts.
+  static const Set<String> broadcastTapRoutes = {
+    '/provider_products',
+    '/products',
+  };
 
   Future<void> handleInitialMessage() async {
     final initialMessage = await _messaging.getInitialMessage();

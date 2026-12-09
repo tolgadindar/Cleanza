@@ -2,10 +2,23 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/crm/crm_permission_guard.dart';
+import '../../core/services/service_catalog.dart';
 import '../../models/staff_model.dart';
 import '../../services/firestore_service.dart';
 import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../../core/shell/workspace_destinations.dart';
+
+/// Push kırılımı (sendBroadcastCampaign `push`): iletilen / cihaz kaydı
+/// (token) olmayan / hata. Push kanalı seçilmemişse boş döner.
+String broadcastPushSummary(Object? raw) {
+  if (raw is! Map) return '';
+  int count(String key) => (raw[key] as num?)?.toInt() ?? 0;
+  final sent = count('sent');
+  final noToken = count('noToken');
+  final failed = count('failed');
+  if (sent + noToken + failed == 0) return '';
+  return 'Push: $sent iletildi, $noToken cihaz kaydı yok, $failed hata';
+}
 
 class CrmBroadcastMessagingScreen extends StatefulWidget {
   const CrmBroadcastMessagingScreen({super.key, required this.staff});
@@ -39,6 +52,25 @@ class _CrmBroadcastMessagingScreenState
 
   final Set<String> _selectedChannels = {'inApp'};
   String _audienceType = 'all';
+  // "Tüm ustalar" altında kategori daraltması; boş = tüm ustalar.
+  // Canonical serviceId'ler — backend broadcast_campaign.ts aynı anahtarlarla
+  // providerHasAnyCategory ile eşler.
+  final Set<String> _serviceCategories = {};
+
+  /// Dokununca açılacak sayfa — backend BROADCAST_ACTION_ROUTES ile aynı
+  /// liste ('' = hiçbir sayfa açılmaz).
+  static const _actionRouteLabels = <String, String>{
+    '': 'Hiçbiri',
+    '/provider_products': 'Ürünlerim (usta)',
+    '/products': 'Ürün kataloğu (müşteri)',
+  };
+  String _actionRoute = '';
+
+  /// Usta kategorileri: katalogdaki normal-usta hizmetleri (operatör
+  /// hizmetleri hariç), katalog sırasıyla.
+  static final List<ServiceTypeConfig> _providerServices = ServiceCatalog.all
+      .where((s) => s.allowedProviderRoles.contains('provider_normal'))
+      .toList(growable: false);
   // Safe default: commercial/marketing-gated. Staff must explicitly tick
   // this per campaign to confirm there is no sales/discount/campaign
   // content before it bypasses marketing consent — see broadcast_campaign.ts.
@@ -75,6 +107,10 @@ class _CrmBroadcastMessagingScreenState
         body: body,
         channels: _selectedChannels.toList(),
         audienceType: _audienceType,
+        serviceCategories: _audienceType == 'providers'
+            ? (_serviceCategories.toList()..sort())
+            : const [],
+        actionRoute: _actionRoute.isEmpty ? null : _actionRoute,
         isCommercial: !_isNonCommercial,
       );
       setState(() => _draft = result);
@@ -83,6 +119,16 @@ class _CrmBroadcastMessagingScreenState
     } finally {
       if (mounted) setState(() => _drafting = false);
     }
+  }
+
+  /// Onay penceresi için seçili usta kategorileri (filtre yoksa boş).
+  String _categorySummary() {
+    if (_audienceType != 'providers' || _serviceCategories.isEmpty) return '';
+    final names = _providerServices
+        .where((s) => _serviceCategories.contains(s.serviceId))
+        .map((s) => s.serviceName)
+        .join(', ');
+    return 'Yalnız şu kategorilerdeki ustalar: $names\n\n';
   }
 
   Future<void> _confirmAndSend() async {
@@ -96,6 +142,8 @@ class _CrmBroadcastMessagingScreenState
         content: Text(
           '$targeted alıcıya, ${_selectedChannels.map((c) => _channelLabels[c]).join(', ')} '
           'kanal(lar)ından gönderilecek.\n\n'
+          '${_categorySummary()}'
+          '${_actionRoute.isEmpty ? '' : 'Dokununca açılacak sayfa: ${_actionRouteLabels[_actionRoute]}\n\n'}'
           '${_isNonCommercial ? 'Bu kampanya TİCARİ DEĞİL (bilgilendirme/kutlama) olarak '
                 'işaretli — pazarlama onayı olmayan alıcılara da gidecek.' : 'Bu kampanya ticari/pazarlama '
                 'olarak gönderilecek — sadece pazarlama onayı veren alıcılara ulaşır.'}\n\n'
@@ -127,13 +175,13 @@ class _CrmBroadcastMessagingScreenState
       final sent = result['sent'] ?? 0;
       final skipped = result['skipped'] ?? 0;
       final failed = result['failed'] ?? 0;
+      final pushSummary = broadcastPushSummary(result['push']);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            skipped == 0 && failed == 0
-                ? 'Kampanya gönderildi: $sent kişiye ulaştı.'
-                : 'Kampanya tamamlandı: $sent ulaştı, $skipped onay vermediği için '
-                      'atlandı, $failed hata aldı.',
+            '${skipped == 0 && failed == 0 ? 'Kampanya gönderildi: $sent kişiye ulaştı.' : 'Kampanya tamamlandı: $sent ulaştı, $skipped atlandı '
+                      '(onay ya da push cihazı yok), $failed hata aldı.'}'
+            '${pushSummary.isEmpty ? '' : ' $pushSummary.'}',
           ),
           duration: const Duration(seconds: 6),
         ),
@@ -229,6 +277,58 @@ class _CrmBroadcastMessagingScreenState
                             selected: _audienceType == e.key,
                             onSelected: (_) => setState(() {
                               _audienceType = e.key;
+                              _draft = null;
+                            }),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  if (_audienceType == 'providers') ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _serviceCategories.isEmpty
+                          ? 'Usta kategorisi (seçilmezse tüm ustalar)'
+                          : 'Usta kategorisi (${_serviceCategories.length} seçili)',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: _providerServices
+                          .map(
+                            (s) => FilterChip(
+                              key: ValueKey('broadcast-cat-${s.serviceId}'),
+                              label: Text(s.serviceName),
+                              selected:
+                                  _serviceCategories.contains(s.serviceId),
+                              onSelected: (selected) => setState(() {
+                                if (selected) {
+                                  _serviceCategories.add(s.serviceId);
+                                } else {
+                                  _serviceCategories.remove(s.serviceId);
+                                }
+                                _draft = null;
+                              }),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Text(
+                    'Dokununca açılacak sayfa',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    children: _actionRouteLabels.entries
+                        .map(
+                          (e) => ChoiceChip(
+                            key: ValueKey('broadcast-route-${e.key}'),
+                            label: Text(e.value),
+                            selected: _actionRoute == e.key,
+                            onSelected: (_) => setState(() {
+                              _actionRoute = e.key;
                               _draft = null;
                             }),
                           ),
@@ -356,14 +456,16 @@ class _HistoryList extends StatelessWidget {
             final status = data['status'] as String? ?? 'draft';
             final stats = data['stats'] as Map<String, dynamic>?;
             final skipped = stats?['skipped'] ?? 0;
+            final pushSummary = broadcastPushSummary(stats?['push']);
             return Card(
               child: ListTile(
                 title: Text(data['title'] as String? ?? '—'),
                 subtitle: Text(
                   'Durum: $status · Hedeflenen: ${data['targetedCount'] ?? 0}'
-                  '${stats != null ? ' · Gönderilen: ${stats['sent'] ?? 0}'
-                        ' · Onaysız atlandı: $skipped'
-                        ' · Hata: ${stats['failed'] ?? 0}' : ''}',
+                  '${stats != null ? ' · Ulaşan: ${stats['sent'] ?? 0}'
+                        ' · Atlandı: $skipped'
+                        ' · Hata: ${stats['failed'] ?? 0}' : ''}'
+                  '${pushSummary.isEmpty ? '' : '\n$pushSummary'}',
                 ),
               ),
             );
