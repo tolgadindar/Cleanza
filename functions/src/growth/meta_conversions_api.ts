@@ -28,6 +28,24 @@ function clean(value: unknown, maxLen: number): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+/**
+ * event_source_url goes to Meta together with IP + user-agent, so it must not
+ * carry campaign/click identifiers (utm_*, fbclid, gclid …) or any other query
+ * string. Keeps origin + path + the Flutter hash route (without a query part
+ * inside the hash). Non-https / unparsable input yields null (field omitted).
+ */
+export function sanitizeEventSourceUrl(raw: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:') return null;
+    const hashRoute = url.hash.split('?')[0];
+    return `${url.origin}${url.pathname}${hashRoute}`;
+  } catch {
+    return null;
+  }
+}
+
 export type MetaCapiSendResult = {
   status: 'sent' | 'failed' | 'config_missing';
   reason?: string;
@@ -53,6 +71,9 @@ export async function sendMetaCapiEvent(params: {
     return { status: 'config_missing', reason: 'meta_capi_access_token_not_configured' };
   }
 
+  // Defence in depth: every caller gets the sanitised URL, not just the callable.
+  const eventSourceUrl = sanitizeEventSourceUrl(params.eventSourceUrl);
+
   const userData: Record<string, string> = {};
   if (params.fbp) userData.fbp = params.fbp;
   if (params.fbc) userData.fbc = params.fbc;
@@ -66,7 +87,7 @@ export async function sendMetaCapiEvent(params: {
         event_time: Math.floor(Date.now() / 1000),
         event_id: params.eventId,
         action_source: 'website',
-        ...(params.eventSourceUrl ? { event_source_url: params.eventSourceUrl } : {}),
+        ...(eventSourceUrl ? { event_source_url: eventSourceUrl } : {}),
         user_data: userData,
       },
     ],
@@ -108,7 +129,16 @@ export async function trackMetaServerEventHandler(request: CallableRequest) {
     throw new HttpsError('invalid-argument', 'Geçersiz event');
   }
 
-  const eventSourceUrl = clean(request.data?.eventSourceUrl, 300);
+  // Consent gate (server side). Consent lives in the visitor's browser, so the
+  // server cannot look it up; the client must attest it explicitly. A missing
+  // or non-true flag means NO outbound Meta call and no IP/UA/cookie handling.
+  // Honest limit: a hand-crafted request can still lie — this closes the
+  // "any anonymous call forwards IP+UA to Meta" hole, it is not proof of consent.
+  if (request.data?.consentGranted !== true) {
+    return { status: 'consent_missing' as const };
+  }
+
+  const eventSourceUrl = sanitizeEventSourceUrl(clean(request.data?.eventSourceUrl, 300));
   const fbp = clean(request.data?.fbp, 120);
   const fbc = clean(request.data?.fbc, 120);
   const clientUserAgent = clean(request.rawRequest?.headers?.['user-agent'] as string | undefined, 300);

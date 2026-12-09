@@ -32,5 +32,66 @@ void main() {
       final result = await AttributionCaptureService.read();
       expect(result, isNull);
     });
+
+    // --- Consent gate (Hukuk 2026-12-04): no device storage before opt-in ---
+    final landing = Uri.parse(
+      'https://www.cleanza.com.tr/?utm_source=meta&utm_campaign=x&fbclid=F&gclid=G',
+    );
+
+    test('captureForUri stores NOTHING when no cookie decision exists', () async {
+      final outcome = await AttributionCaptureService.captureForUri(
+        landing,
+        funnel: 'customer',
+      );
+      expect(outcome, isNull);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('cleanza_attribution_v1'), isNull);
+    });
+
+    test('captureForUri stores NOTHING when analytics was declined', () async {
+      SharedPreferences.setMockInitialValues({
+        'cleanza_cookie_analytics': false,
+        'cleanza_cookie_decided': true,
+      });
+      final outcome = await AttributionCaptureService.captureForUri(
+        landing,
+        funnel: 'customer',
+      );
+      expect(outcome, isNull);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('cleanza_attribution_v1'), isNull);
+    });
+
+    test('captureForUri stores the record once analytics was accepted', () async {
+      SharedPreferences.setMockInitialValues({
+        'cleanza_cookie_analytics': true,
+        'cleanza_cookie_decided': true,
+      });
+      final outcome = await AttributionCaptureService.captureForUri(
+        landing,
+        funnel: 'customer',
+      );
+      expect(outcome, isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('cleanza_attribution_v1'), contains('utm_source'));
+    });
+
+    test('utmFromUri keeps utm_* only — never gclid/fbclid — and stores nothing', () async {
+      final utm = AttributionCaptureService.utmFromUri(landing, funnel: 'customer');
+      expect(utm, {
+        'utm_source': 'meta',
+        'utm_campaign': 'x',
+        'funnel': 'customer',
+      });
+      expect(
+        AttributionCaptureService.utmFromUri(
+          Uri.parse('https://www.cleanza.com.tr/?fbclid=F'),
+          funnel: 'customer',
+        ),
+        isNull,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getKeys(), isEmpty);
+    });
   });
 }

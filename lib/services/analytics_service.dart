@@ -56,6 +56,11 @@ class AnalyticsService {
       ensureMetaPixelInitialized();
       ensureGoogleAdsTagInitialized();
       ensureGa4Initialized();
+      // UTM/click ids are only persisted on the device after consent.
+      unawaited(AttributionCaptureService.captureFromCurrentUrl());
+    } else if (kIsWeb) {
+      // Consent absent or withdrawn: drop anything stored earlier.
+      unawaited(AttributionCaptureService.clearStored());
     }
     return enabled;
   }
@@ -305,12 +310,18 @@ class AnalyticsService {
   Future<void> _sendMetaServerEvent(String eventName, String? eventId) async {
     if (eventId == null || !kIsWeb) return;
     try {
+      // The callable refuses events without an explicit consent attestation
+      // (server cannot read the browser's cookie choice). Re-check here so the
+      // flag is only ever sent while consent is actually on.
+      final preferences = await CookiePreferencesService.load();
+      if (!(preferences.hasDecided && preferences.analyticsEnabled)) return;
       final cookies = readMetaFbCookies();
       await FirebaseFunctions.instance
           .httpsCallable('trackMetaServerEvent')
           .call({
             'eventName': eventName,
             'eventId': eventId,
+            'consentGranted': true,
             'eventSourceUrl': Uri.base.toString(),
             if (cookies.fbp != null) 'fbp': cookies.fbp,
             if (cookies.fbc != null) 'fbc': cookies.fbc,

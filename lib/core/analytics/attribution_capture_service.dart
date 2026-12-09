@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../legal/release/cookie_preferences_service.dart';
 import '../routing/app_host_context.dart';
 
 /// First-touch UTM/click-id attribution capture (2026-09-28) — reads the
@@ -40,28 +41,73 @@ class AttributionCaptureService {
   /// Safe to call on every route build; only does real work once.
   static Future<void> captureFromCurrentUrl() async {
     if (!kIsWeb || _capturedThisSession) return;
-    _capturedThisSession = true;
+    final funnel = AppHostContext.isProviderOnlyHost ? 'provider' : 'customer';
+    final stored = await captureForUri(Uri.base, funnel: funnel);
+    // Only "consumed" once consent allowed the attempt — before the cookie
+    // decision this must stay retryable (syncConsent re-calls it on accept).
+    if (stored != null) _capturedThisSession = true;
+  }
 
-    final query = Uri.base.queryParameters;
-    final found = <String, String>{
-      for (final key in _trackedParams)
-        if ((query[key] ?? '').trim().isNotEmpty) key: query[key]!.trim(),
-    };
-    if (found.isEmpty) return; // Nothing to capture from this landing.
+  /// Consent-gated core of [captureFromCurrentUrl] (also the unit-test seam).
+  /// Returns null when consent is missing (nothing is written), otherwise
+  /// whether a record was written. UTM and click ids are device storage, so
+  /// they need the same explicit opt-in as the analytics cookies (Hukuk,
+  /// 2026-12-04). Before consent the form-submission path uses
+  /// [utmFromUri] instead, which stores nothing.
+  @visibleForTesting
+  static Future<bool?> captureForUri(Uri uri, {required String funnel}) async {
+    final consent = await CookiePreferencesService.load();
+    if (!(consent.hasDecided && consent.analyticsEnabled)) return null;
+
+    final found = _trackedFrom(uri);
+    if (found.isEmpty) return false; // Nothing to capture from this landing.
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      final funnel = AppHostContext.isProviderOnlyHost ? 'provider' : 'customer';
       final record = {
         ...found,
         'funnel': funnel,
         'capturedAt': DateTime.now().toIso8601String(),
-        'landingPath': Uri.base.path,
+        'landingPath': uri.path,
       };
       await prefs.setString(_prefsKey, jsonEncode(record));
       debugPrint('[AttributionCaptureService] captured funnel=$funnel keys=${found.keys}');
+      return true;
     } catch (e) {
       debugPrint('[AttributionCaptureService] capture failed: $e');
+      return false;
+    }
+  }
+
+  static Map<String, String> _trackedFrom(Uri uri) {
+    final query = uri.queryParameters;
+    return {
+      for (final key in _trackedParams)
+        if ((query[key] ?? '').trim().isNotEmpty) key: query[key]!.trim(),
+    };
+  }
+
+  /// utm_* of [uri] only — no gclid/fbclid, nothing stored. Used to attach
+  /// campaign labels to a form the visitor actively submits, without consent
+  /// to device storage (the value goes only to our own database).
+  static Map<String, String>? utmFromUri(Uri uri, {required String funnel}) {
+    final utm = {
+      for (final e in _trackedFrom(uri).entries)
+        if (e.key.startsWith('utm_')) e.key: e.value,
+    };
+    if (utm.isEmpty) return null;
+    return {...utm, 'funnel': funnel};
+  }
+
+  /// Removes the stored record (consent withdrawn/absent). Web only — the
+  /// Android install-referrer record is a separate, flagged item.
+  static Future<void> clearStored() async {
+    if (!kIsWeb) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.containsKey(_prefsKey)) await prefs.remove(_prefsKey);
+    } catch (e) {
+      debugPrint('[AttributionCaptureService] clear failed: $e');
     }
   }
 
@@ -100,7 +146,15 @@ class AttributionCaptureService {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_prefsKey);
-      if (raw == null || raw.isEmpty) return null;
+      if (raw == null || raw.isEmpty) {
+        // No stored record (no consent / nothing captured): the visitor's own
+        // form submission may still carry the landing URL's utm_* labels.
+        if (!kIsWeb) return null;
+        return utmFromUri(
+          Uri.base,
+          funnel: AppHostContext.isProviderOnlyHost ? 'provider' : 'customer',
+        );
+      }
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       return decoded.map((k, v) => MapEntry(k, v.toString()));
     } catch (e) {
