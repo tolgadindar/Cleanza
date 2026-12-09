@@ -1,0 +1,638 @@
+/**
+ * "Usta karşılama" — the hourly digital worker for the usta funnel. Owner
+ * approval to build: 2026-12-09 ("Evet, kur"), after 40 ad leads sat in the
+ * CRM uncalled and 13 accounts waited for approval with nobody assigned.
+ * Turning it on is a separate decision: system_settings/providerLeadFollowUp
+ * `enabled`, default OFF.
+ *
+ * It only fills the gaps the existing automations leave (never duplicates them):
+ *   - provider_document_nudge.ts: 2 SMS to a lead, ~15-min SMS to a new account
+ *   - provider_onboarding_nurture.ts: day 1 SMS, day 3/7 Elif call, day 8 suspend
+ *     — but only while the usta is missing the interview or documents
+ *   - phone_otp.ts matchAndBackfillProviderFromLead: links a lead at quick signup
+ *
+ * Hourly run (providerLeadFollowUpCron):
+ *   1. Link repair: a lead still "new" whose phone already has a provider
+ *      account is linked (same canonical matchAndBackfillProviderFromLead).
+ *   2. Lead calls: a lead with no account gets Elif call #1 two hours after the
+ *      form, call #2 the next business day (>= 20 h later) if #1 did not reach
+ *      a person. Mon-Sat 09-19 only, at most 2 calls per lead, daily ceiling.
+ *      Result is read back from ElevenLabs (fetchCallResult) before deciding.
+ *   3. Approval tasks: an usta whose interview + documents are complete and who
+ *      has waited 12 h in pending_review gets one CRM task "Belgeleri tamam,
+ *      onaylayın" (the nurture cron explicitly skips this case).
+ *   4. Product tasks: an approved usta in a product category with no listing
+ *      3 days after approval gets one CRM task "usta adına ürün ekleyin".
+ * Daily 09:00 digest (providerLeadFollowUpDigestCron): email + ownerReports doc
+ * + one staff push, listing who is stuck where and whom to call by hand.
+ *
+ * Safety: approval stays human (tasks only, never auto-approve); leads created
+ * before `enabledAt` are never called unless the owner sets `backlogFrom`;
+ * every call is claimed in a transaction first so a retry or an overlapping run
+ * never calls twice; no name or phone in logs, only ids; CRM tasks use
+ * deterministic ids so each is created once.
+ */
+import { createHash } from 'crypto';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { matchAndBackfillProviderFromLead } from '../identity/phone_otp';
+import { phoneIdentityKey } from '../identity/phone_identity_registry';
+import { normalizePhoneE164 } from '../identity/phone_verification_core';
+import { sendEmailNotification } from '../notifications/email_provider';
+import { NOTIFICATION_CHANNEL_SECRETS } from '../notifications/notification_secrets';
+import { notifyStaffOfEvent } from '../notifications/staff_alert';
+import {
+  CallResult,
+  ELEVENLABS_API_KEY,
+  fetchCallResult,
+  triggerProviderLeadFollowUpCall,
+} from '../support/voice_outbound_satisfaction_call';
+import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
+import { missingDocumentLabels } from './provider_document_nudge';
+import { PROVIDER_QUICK_LEADS_COLLECTION, resolveLeadAlertRecipient } from './provider_quick_lead';
+
+const db = () => adminFirestore();
+type Json = Record<string, unknown>;
+
+export const SETTINGS_DOC = 'providerLeadFollowUp';
+export const DAILY_LIMITS_COLLECTION = 'provider_lead_follow_up_limits';
+
+export const MINUTE_MS = 60 * 1000;
+export const HOUR_MS = 60 * MINUTE_MS;
+export const DAY_MS = 24 * HOUR_MS;
+const ISTANBUL_OFFSET_MS = 3 * HOUR_MS; // Türkiye: UTC+3 all year
+
+export const FIRST_CALL_AFTER_MS = 2 * HOUR_MS;
+export const SECOND_CALL_MIN_GAP_MS = 20 * HOUR_MS;
+/** Second call not before this Istanbul hour (first business slot of the next day). */
+export const SECOND_CALL_EARLIEST_HOUR = 10;
+/** Gives a call's result time to arrive before it is read. */
+export const RESULT_READ_DELAY_MS = 30 * MINUTE_MS;
+export const MAX_CALLS_PER_LEAD = 2;
+/** A lead older than this is no longer called (it goes to the digest instead). */
+export const LEAD_MAX_AGE_MS = 21 * DAY_MS;
+export const CALL_CLAIM_MS = 10 * MINUTE_MS;
+export const DEFAULT_DAILY_CALL_CAP = 10;
+export const APPROVAL_TASK_AFTER_MS = 12 * HOUR_MS;
+export const PRODUCT_TASK_AFTER_MS = 3 * DAY_MS;
+/** Product marketplace opened to all approved ustas (2026-12-08). */
+export const PRODUCT_MARKETPLACE_LAUNCH_MS = Date.parse('2026-12-08T09:00:00Z');
+const MAX_CALLS_PER_RUN = 5;
+const MAX_TASKS_PER_RUN = 20;
+
+/** Text matched against an usta's categories (labels or ids) — the product services in product_order_core.ts. */
+const PRODUCT_CATEGORY_KEYWORDS = [
+  'elektrik', 'klima', 'kombi', 'beyaz', 'arıtma', 'aritma', 'su tesisat', 'su_tesisat',
+  'çilingir', 'cilingir', 'montaj', 'marangoz', 'dolap', 'avize', 'ürün',
+];
+
+export type FollowUpSettings = {
+  enabled: boolean;
+  enabledAtMs: number | null;
+  backlogFromMs: number | null;
+  dailyCallCap: number;
+  taskAssigneeStaffId: string;
+};
+
+export function millisOf(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  if (value instanceof Date) return value.getTime();
+  const t = value as { toMillis?: () => number } | null | undefined;
+  return t && typeof t.toMillis === 'function' ? t.toMillis() : null;
+}
+
+export function readSettings(data: Json | undefined): FollowUpSettings {
+  const d = data ?? {};
+  const cap = Number(d.dailyCallCap);
+  return {
+    enabled: d.enabled === true,
+    enabledAtMs: millisOf(d.enabledAt),
+    backlogFromMs: millisOf(d.backlogFrom),
+    dailyCallCap: Number.isInteger(cap) && cap >= 0 && cap <= 50 ? cap : DEFAULT_DAILY_CALL_CAP,
+    taskAssigneeStaffId: typeof d.taskAssigneeStaffId === 'string' ? d.taskAssigneeStaffId.trim() : '',
+  };
+}
+
+/** Leads created on/after this are eligible for calls. */
+export function eligibleFromMs(settings: FollowUpSettings): number | null {
+  const candidates = [settings.enabledAtMs, settings.backlogFromMs].filter((v): v is number => v != null);
+  return candidates.length > 0 ? Math.min(...candidates) : null;
+}
+
+function istanbulParts(nowMs: number): { hour: number; weekday: number; dayKey: string } {
+  const d = new Date(nowMs + ISTANBUL_OFFSET_MS);
+  return { hour: d.getUTCHours(), weekday: d.getUTCDay(), dayKey: d.toISOString().slice(0, 10) };
+}
+
+/** Mon-Sat 09:00-19:00 Istanbul (placeOutboundCall also enforces 09-19). */
+export function isCallWindow(nowMs: number): boolean {
+  const { hour, weekday } = istanbulParts(nowMs);
+  return weekday !== 0 && hour >= 9 && hour < 19;
+}
+
+export function istanbulDayKey(nowMs: number): string {
+  return istanbulParts(nowMs).dayKey;
+}
+
+export type CallRecord = { at: number; conversationId: string | null; result: CallResult | null };
+
+export function callsOf(lead: Json): CallRecord[] {
+  const raw = ((lead.followUp as Json | undefined)?.calls as unknown[] | undefined) ?? [];
+  return raw
+    .map((c) => c as Json)
+    .map((c) => ({
+      at: millisOf(c.at) ?? 0,
+      conversationId: typeof c.conversationId === 'string' && c.conversationId ? c.conversationId : null,
+      result: (['reached', 'not_reached', 'unreadable'] as const).find((r) => r === c.result) ?? null,
+    }));
+}
+
+export type LeadDecision =
+  | { kind: 'call'; attempt: number }
+  | { kind: 'read_result'; index: number }
+  | { kind: 'wait' }
+  | { kind: 'end'; state: 'reached' | 'unreached' | 'skipped'; reason: string };
+
+/**
+ * Pure decision for one lead that still has no account (link repair runs first).
+ * `pendingClaimMs`: an in-flight claim from an earlier run, if any.
+ */
+export function decideLead(lead: Json, settings: FollowUpSettings, nowMs: number): LeadDecision {
+  const followUp = (lead.followUp as Json | undefined) ?? {};
+  if (followUp.state === 'reached' || followUp.state === 'unreached' || followUp.state === 'skipped') {
+    return { kind: 'wait' }; // already finished; caller skips these
+  }
+  if (lead.status !== 'new' || lead.registeredUid) return { kind: 'end', state: 'skipped', reason: 'not_new' };
+  if (followUp.optOut === true) return { kind: 'end', state: 'skipped', reason: 'opt_out' };
+  const createdAt = millisOf(lead.createdAt);
+  const from = eligibleFromMs(settings);
+  if (createdAt == null || from == null || createdAt < from) {
+    return { kind: 'end', state: 'skipped', reason: 'before_enrollment' };
+  }
+  if (!normalizePhoneE164(lead.phone)) return { kind: 'end', state: 'skipped', reason: 'no_phone' };
+
+  const calls = callsOf(lead);
+  const claimAt = millisOf(followUp.claimAt);
+  if (claimAt != null && nowMs - claimAt < CALL_CLAIM_MS) return { kind: 'wait' };
+
+  // Read back every earlier call's result before deciding the next step.
+  for (let i = 0; i < calls.length; i += 1) {
+    const call = calls[i];
+    if (call.result != null) continue;
+    if (!call.conversationId) {
+      calls[i] = { ...call, result: 'not_reached' };
+      continue;
+    }
+    if (nowMs - call.at < RESULT_READ_DELAY_MS) return { kind: 'wait' };
+    return { kind: 'read_result', index: i };
+  }
+  if (calls.some((c) => c.result === 'reached')) return { kind: 'end', state: 'reached', reason: 'reached' };
+  // Results cannot be read at all (API key without permission): never call
+  // blind again, hand the lead to a human (same owner rule as customer leads).
+  if (calls.some((c) => c.result === 'unreadable')) return { kind: 'end', state: 'unreached', reason: 'unreadable' };
+  if (calls.length >= MAX_CALLS_PER_LEAD) return { kind: 'end', state: 'unreached', reason: 'max_calls' };
+  if (nowMs - createdAt > LEAD_MAX_AGE_MS) return { kind: 'end', state: 'unreached', reason: 'too_old' };
+  if (!isCallWindow(nowMs)) return { kind: 'wait' };
+
+  if (calls.length === 0) {
+    return nowMs - createdAt >= FIRST_CALL_AFTER_MS ? { kind: 'call', attempt: 1 } : { kind: 'wait' };
+  }
+  const last = calls[calls.length - 1];
+  if (nowMs - last.at < SECOND_CALL_MIN_GAP_MS) return { kind: 'wait' };
+  if (istanbulParts(nowMs).hour < SECOND_CALL_EARLIEST_HOUR) return { kind: 'wait' };
+  return { kind: 'call', attempt: calls.length + 1 };
+}
+
+export function userCategoriesText(user: Json): string {
+  const list = [user.primaryCategory, ...(Array.isArray(user.serviceCategories) ? user.serviceCategories : [])];
+  return list
+    .filter((v): v is string => typeof v === 'string')
+    .join(' ')
+    .toLocaleLowerCase('tr-TR');
+}
+
+export function isProductCategoryUsta(user: Json): boolean {
+  const cats = userCategoriesText(user);
+  return PRODUCT_CATEGORY_KEYWORDS.some((k) => cats.includes(k));
+}
+
+function isApproved(user: Json): boolean {
+  return user.isProviderApproved === true || user.providerStatus === 'approved';
+}
+
+function isBlocked(user: Json): boolean {
+  const status = String(user.providerStatus ?? '');
+  return status === 'suspended' || status === 'rejected' || status === 'closed';
+}
+
+function interviewDone(user: Json): boolean {
+  if (user.interviewCompleted === true) return true;
+  return Array.isArray(user.serviceCategories) && user.serviceCategories.length > 0;
+}
+
+/** Pending usta with nothing left to upload, waiting for a human decision. */
+export function needsApprovalTask(user: Json, nowMs: number): boolean {
+  if (user.userType !== 'provider' || user.isTestData === true) return false;
+  if (isApproved(user) || isBlocked(user)) return false;
+  if (String(user.providerStatus ?? '') !== 'pending_review') return false;
+  if (!interviewDone(user) || missingDocumentLabels(user).length > 0) return false;
+  const since = millisOf(user.updatedAt) ?? millisOf(user.createdAt);
+  return since != null && nowMs - since >= APPROVAL_TASK_AFTER_MS;
+}
+
+/** Approved product-category usta, 3 days past approval (or launch), still without a listing. */
+export function needsProductTask(user: Json, listingCount: number, nowMs: number): boolean {
+  if (user.userType !== 'provider' || user.isTestData === true) return false;
+  if (!isApproved(user) || isBlocked(user) || listingCount > 0) return false;
+  if (!isProductCategoryUsta(user)) return false;
+  const approvedAt = millisOf(user.providerApprovedAt) ?? millisOf(user.approvedAt) ?? 0;
+  const start = Math.max(approvedAt, PRODUCT_MARKETPLACE_LAUNCH_MS);
+  return nowMs - start >= PRODUCT_TASK_AFTER_MS;
+}
+
+export function displayNameOf(user: Json): string {
+  for (const key of ['fullName', 'displayName', 'firstName']) {
+    const v = user[key];
+    if (typeof v === 'string' && v.trim()) return v.trim().slice(0, 80);
+  }
+  return 'İsimsiz usta';
+}
+
+export function taskId(kind: 'approval' | 'product', uid: string): string {
+  return `pf_${kind}_${createHash('sha256').update(uid).digest('hex').slice(0, 24)}`;
+}
+
+// ---------------------------------------------------------------- I/O below
+
+async function loadSettings(nowMs: number): Promise<FollowUpSettings> {
+  const ref = db().collection('system_settings').doc(SETTINGS_DOC);
+  const snap = await ref.get();
+  const settings = readSettings(snap.data());
+  if (settings.enabled && settings.enabledAtMs == null) {
+    // First run after the owner switched it on: stamp the enrollment start.
+    await ref.set({ enabledAt: new Date(nowMs) }, { merge: true });
+    settings.enabledAtMs = nowMs;
+  }
+  return settings;
+}
+
+async function providerAccountForPhone(phone: string): Promise<{ uid: string; user: Json } | null> {
+  const claim = await db().collection('phone_identity_claims').doc(phoneIdentityKey(phone)).get();
+  const uid = claim.exists && claim.data()?.status === 'active' ? String(claim.data()?.uid ?? '') : '';
+  if (!uid) return null;
+  const userSnap = await db().collection('users').doc(uid).get();
+  const user = (userSnap.data() ?? {}) as Json;
+  return userSnap.exists && user.userType === 'provider' ? { uid, user } : null;
+}
+
+async function claimDailyCall(nowMs: number, cap: number): Promise<boolean> {
+  const ref = db().collection(DAILY_LIMITS_COLLECTION).doc(istanbulDayKey(nowMs));
+  return db().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const used = Number(snap.data()?.calls) || 0;
+    if (used >= cap) return false;
+    tx.set(ref, { calls: used + 1, updatedAt: new Date(nowMs) }, { merge: true });
+    return true;
+  });
+}
+
+type RunStats = { linked: number; called: number; ended: number; approvalTasks: number; productTasks: number };
+
+async function runLeads(settings: FollowUpSettings, nowMs: number, stats: RunStats): Promise<void> {
+  const snap = await db().collection(PROVIDER_QUICK_LEADS_COLLECTION).where('status', '==', 'new').limit(300).get();
+  let callsLeft = MAX_CALLS_PER_RUN;
+  for (const doc of snap.docs) {
+    const lead = doc.data() as Json;
+    if (lead.isTestData === true) continue;
+    const followUp = (lead.followUp as Json | undefined) ?? {};
+    const phone = normalizePhoneE164(lead.phone);
+
+    // 1. Link repair — the account exists, the lead just never got linked.
+    // Runs for finished leads too: an usta Elif could not reach may sign up later.
+    if (phone) {
+      const account = await providerAccountForPhone(phone);
+      if (account) {
+        await matchAndBackfillProviderFromLead(account.uid, phone, account.user);
+        stats.linked += 1;
+        console.log('PROVIDER_LEAD_FOLLOW_UP_LINKED', { leadId: doc.id, providerId: account.uid });
+        continue;
+      }
+    }
+    if (['reached', 'unreached', 'skipped'].includes(String(followUp.state))) continue;
+
+    // 2. Calls.
+    const decision = decideLead(lead, settings, nowMs);
+    if (decision.kind === 'wait') continue;
+    if (decision.kind === 'end') {
+      await doc.ref.set(
+        { followUp: { state: decision.state, endReason: decision.reason, endedAt: new Date(nowMs) } },
+        { merge: true },
+      );
+      stats.ended += 1;
+      continue;
+    }
+    if (decision.kind === 'read_result') {
+      const calls = callsOf(lead);
+      const call = calls[decision.index];
+      const result = await fetchCallResult(doc.id, call.conversationId ?? '');
+      calls[decision.index] = { ...call, result };
+      await doc.ref.set({ followUp: { calls: calls.map(toStored) } }, { merge: true });
+      console.log('PROVIDER_LEAD_FOLLOW_UP_RESULT', { leadId: doc.id, attempt: decision.index + 1, result });
+      continue;
+    }
+    if (callsLeft <= 0 || !phone) continue;
+
+    // Claim the step first: an overlapping run or retry never calls twice.
+    const claimed = await db().runTransaction(async (tx) => {
+      const fresh = await tx.get(doc.ref);
+      const current = (fresh.data() ?? {}) as Json;
+      const freshDecision = decideLead(current, settings, nowMs);
+      if (freshDecision.kind !== 'call' || freshDecision.attempt !== decision.attempt) return false;
+      tx.set(doc.ref, { followUp: { claimAt: new Date(nowMs), state: 'active' } }, { merge: true });
+      return true;
+    });
+    if (!claimed) continue;
+    if (!(await claimDailyCall(nowMs, settings.dailyCallCap))) {
+      await doc.ref.set({ followUp: { claimAt: adminFieldValue().delete() } }, { merge: true });
+      console.log('PROVIDER_LEAD_FOLLOW_UP_DAILY_CAP', { leadId: doc.id });
+      callsLeft = 0;
+      continue;
+    }
+    callsLeft -= 1;
+    const placed = await triggerProviderLeadFollowUpCall({ leadId: doc.id, toNumber: phone, attempt: decision.attempt });
+    const calls = callsOf(lead);
+    // A call that could not be placed still counts as an attempt (result
+    // not_reached): it never loops, and the lead ends in the digest for a human.
+    calls.push({ at: nowMs, conversationId: placed.conversationId ?? null, result: placed.ok ? null : 'not_reached' });
+    await doc.ref.set(
+      { followUp: { calls: calls.map(toStored), claimAt: adminFieldValue().delete(), lastCallAt: new Date(nowMs) } },
+      { merge: true },
+    );
+    stats.called += 1;
+    console.log('PROVIDER_LEAD_FOLLOW_UP_CALL', { leadId: doc.id, attempt: decision.attempt, placed: placed.ok });
+  }
+}
+
+function toStored(call: CallRecord): Json {
+  return { at: new Date(call.at), conversationId: call.conversationId, result: call.result };
+}
+
+async function createTaskOnce(params: {
+  id: string;
+  title: string;
+  description: string;
+  providerId: string;
+  priority: 'high' | 'normal';
+  assignee: string;
+  nowMs: number;
+}): Promise<boolean> {
+  const ref = db().collection('crm_tasks').doc(params.id);
+  try {
+    await ref.create({
+      taskId: ref.id,
+      title: params.title,
+      description: params.description,
+      priority: params.priority,
+      status: 'open',
+      assignedAgentId: params.assignee,
+      assignedTeam: 'provider_operations',
+      customerId: null,
+      providerId: params.providerId,
+      jobId: null,
+      caseId: null,
+      dueAt: new Date(params.nowMs + DAY_MS),
+      reminderAt: null,
+      environment: 'live',
+      isTestData: false,
+      testRunId: null,
+      createdByStaffId: 'system',
+      source: 'provider_lead_follow_up',
+      createdAt: adminFieldValue().serverTimestamp(),
+      updatedAt: adminFieldValue().serverTimestamp(),
+      completedAt: null,
+      completionNote: null,
+    });
+    return true;
+  } catch (error) {
+    // ALREADY_EXISTS (code 6): the task was created on an earlier run.
+    if ((error as { code?: number }).code === 6) return false;
+    throw error;
+  }
+}
+
+async function runTasks(settings: FollowUpSettings, nowMs: number, stats: RunStats): Promise<void> {
+  let left = MAX_TASKS_PER_RUN;
+  const pending = await db().collection('users').where('providerStatus', '==', 'pending_review').limit(300).get();
+  for (const doc of pending.docs) {
+    if (left <= 0) return;
+    const user = doc.data() as Json;
+    if (!needsApprovalTask(user, nowMs)) continue;
+    const name = displayNameOf(user);
+    const created = await createTaskOnce({
+      id: taskId('approval', doc.id),
+      title: `Usta onayı bekliyor: ${name}`,
+      description:
+        'Kategori ve belgeler tamam, başvuru 12 saattir onay bekliyor. CRM > Usta Belge Onayı ekranından ' +
+        'belgeleri kontrol edip onaylayın ya da eksik varsa ustaya bildirin.',
+      providerId: doc.id,
+      priority: 'high',
+      assignee: settings.taskAssigneeStaffId,
+      nowMs,
+    });
+    if (created) {
+      left -= 1;
+      stats.approvalTasks += 1;
+      await notifyStaffOfEvent('Usta onayı bekliyor', `${name} • belgeler tamam`, {
+        type: 'provider_approval_task',
+        providerId: doc.id,
+      }).catch(() => undefined);
+    }
+  }
+
+  const approved = await db().collection('users').where('providerStatus', '==', 'approved').limit(300).get();
+  for (const doc of approved.docs) {
+    if (left <= 0) return;
+    const user = doc.data() as Json;
+    if (!needsProductTask(user, 0, nowMs)) continue; // cheap checks first
+    const listings = await db().collection('productListings').where('providerId', '==', doc.id).limit(1).get();
+    if (!needsProductTask(user, listings.size, nowMs)) continue;
+    const name = displayNameOf(user);
+    const created = await createTaskOnce({
+      id: taskId('product', doc.id),
+      title: `Ürün ekleme yardımı: ${name}`,
+      description:
+        'Onaylı usta, ürün satılabilen bir kategoride ama hiç ürünü yok. Arayın; sattığı ürünlerin ' +
+        "fotoğraf ve fiyatlarını WhatsApp'tan isteyin, CRM > Usta 360 > 'usta adına ürün ekle' ile girin.",
+      providerId: doc.id,
+      priority: 'normal',
+      assignee: settings.taskAssigneeStaffId,
+      nowMs,
+    });
+    if (created) {
+      left -= 1;
+      stats.productTasks += 1;
+    }
+  }
+}
+
+export async function runProviderLeadFollowUp(nowMs: number): Promise<RunStats | null> {
+  const settings = await loadSettings(nowMs);
+  if (!settings.enabled) return null;
+  const stats: RunStats = { linked: 0, called: 0, ended: 0, approvalTasks: 0, productTasks: 0 };
+  await runLeads(settings, nowMs, stats);
+  await runTasks(settings, nowMs, stats);
+  console.log('PROVIDER_LEAD_FOLLOW_UP_RUN', stats);
+  return stats;
+}
+
+export const providerLeadFollowUpCron = onSchedule(
+  {
+    schedule: 'every 60 minutes',
+    timeZone: 'Europe/Istanbul',
+    secrets: [ELEVENLABS_API_KEY],
+  },
+  async () => {
+    await runProviderLeadFollowUp(Date.now());
+  },
+);
+
+// ---------------------------------------------------------------- digest
+
+export type DigestInput = {
+  dayKey: string;
+  newLeads24h: number;
+  waitingLeads: Array<{ name: string; phone: string; state: string }>;
+  unreachedLeads: Array<{ name: string; phone: string }>;
+  pendingApproval: Array<{ name: string; ready: boolean }>;
+  approvedNoProduct: string[];
+};
+
+function leadStateLabel(lead: Json): string {
+  const calls = callsOf(lead);
+  if (calls.length === 0) return 'henüz aranmadı';
+  if (calls.some((c) => c.result === 'reached')) return "Elif ulaştı, hesap açması bekleniyor";
+  return `Elif ${calls.length} kez aradı, ulaşamadı`;
+}
+
+export function buildDigest(input: DigestInput): { subject: string; body: string; pushBody: string } {
+  const ready = input.pendingApproval.filter((p) => p.ready);
+  const lines: string[] = [
+    `Usta takip özeti — ${input.dayKey}`,
+    '',
+    `Son 24 saatte yeni başvuru: ${input.newLeads24h}`,
+    `Hesap açmamış başvuru: ${input.waitingLeads.length}`,
+    `Elle aranması gereken (Elif ulaşamadı): ${input.unreachedLeads.length}`,
+    `Onay bekleyen usta hesabı: ${input.pendingApproval.length} (belgesi tamam: ${ready.length})`,
+    `Onaylı ama ürünü olmayan ürün ustası: ${input.approvedNoProduct.length}`,
+  ];
+  if (input.unreachedLeads.length > 0) {
+    lines.push('', 'ELLE ARAYIN (Elif ulaşamadı):');
+    for (const l of input.unreachedLeads.slice(0, 30)) lines.push(`- ${l.name} ${l.phone} https://wa.me/${l.phone.replace(/\D/g, '')}`);
+  }
+  if (ready.length > 0) {
+    lines.push('', 'BELGESİ TAMAM, ONAYINIZI BEKLİYOR (CRM > Usta Belge Onayı):');
+    for (const p of ready.slice(0, 30)) lines.push(`- ${p.name}`);
+  }
+  const missing = input.pendingApproval.filter((p) => !p.ready);
+  if (missing.length > 0) {
+    lines.push('', 'Hesap açmış, belge/kategori eksik (SMS ve Elif hatırlatıyor):');
+    for (const p of missing.slice(0, 30)) lines.push(`- ${p.name}`);
+  }
+  if (input.approvedNoProduct.length > 0) {
+    lines.push('', "ÜRÜN EKLEME YARDIMI (CRM > Usta 360 > 'usta adına ürün ekle'):");
+    for (const n of input.approvedNoProduct.slice(0, 30)) lines.push(`- ${n}`);
+  }
+  if (input.waitingLeads.length > 0) {
+    lines.push('', 'Hesap açmamış başvurular:');
+    for (const l of input.waitingLeads.slice(0, 50)) lines.push(`- ${l.name} ${l.phone} — ${l.state}`);
+  }
+  return {
+    subject: `Usta takip: ${input.unreachedLeads.length} elle arama, ${ready.length} onay bekliyor`,
+    body: lines.join('\n'),
+    pushBody:
+      `${input.unreachedLeads.length} başvuru elle aranmalı, ${ready.length} usta onay bekliyor, ` +
+      `${input.approvedNoProduct.length} ustaya ürün yardımı.`,
+  };
+}
+
+async function collectDigest(nowMs: number): Promise<DigestInput> {
+  const leadsSnap = await db().collection(PROVIDER_QUICK_LEADS_COLLECTION).where('status', '==', 'new').limit(300).get();
+  const waitingLeads: DigestInput['waitingLeads'] = [];
+  const unreachedLeads: DigestInput['unreachedLeads'] = [];
+  for (const doc of leadsSnap.docs) {
+    const lead = doc.data() as Json;
+    if (lead.isTestData === true) continue;
+    const name = typeof lead.fullName === 'string' ? lead.fullName.slice(0, 80) : 'İsimsiz';
+    const phone = typeof lead.phone === 'string' ? lead.phone : '';
+    if ((lead.followUp as Json | undefined)?.state === 'unreached') unreachedLeads.push({ name, phone });
+    else waitingLeads.push({ name, phone, state: leadStateLabel(lead) });
+  }
+  const recentSnap = await db()
+    .collection(PROVIDER_QUICK_LEADS_COLLECTION)
+    .where('createdAt', '>=', new Date(nowMs - DAY_MS))
+    .limit(300)
+    .get();
+
+  const pendingSnap = await db().collection('users').where('providerStatus', '==', 'pending_review').limit(300).get();
+  const pendingApproval = pendingSnap.docs
+    .map((d) => d.data() as Json)
+    .filter((u) => u.userType === 'provider' && u.isTestData !== true && !isApproved(u))
+    .map((u) => ({ name: displayNameOf(u), ready: interviewDone(u) && missingDocumentLabels(u).length === 0 }));
+
+  const approvedSnap = await db().collection('users').where('providerStatus', '==', 'approved').limit(300).get();
+  const approvedNoProduct: string[] = [];
+  for (const doc of approvedSnap.docs) {
+    const user = doc.data() as Json;
+    if (user.userType !== 'provider' || user.isTestData === true || !isProductCategoryUsta(user)) continue;
+    const listings = await db().collection('productListings').where('providerId', '==', doc.id).limit(1).get();
+    if (listings.empty) approvedNoProduct.push(displayNameOf(user));
+  }
+
+  return {
+    dayKey: istanbulDayKey(nowMs),
+    newLeads24h: recentSnap.docs.filter((d) => d.data().isTestData !== true).length,
+    waitingLeads,
+    unreachedLeads,
+    pendingApproval,
+    approvedNoProduct,
+  };
+}
+
+export const providerLeadFollowUpDigestCron = onSchedule(
+  {
+    schedule: '0 9 * * *',
+    timeZone: 'Europe/Istanbul',
+    secrets: [...NOTIFICATION_CHANNEL_SECRETS],
+  },
+  async () => {
+    const nowMs = Date.now();
+    const settings = await loadSettings(nowMs);
+    if (!settings.enabled) return;
+    const digest = buildDigest(await collectDigest(nowMs));
+    const recipientEmail = await resolveLeadAlertRecipient();
+    const emailResult = await sendEmailNotification({
+      toEmail: recipientEmail,
+      subject: digest.subject,
+      body: digest.body,
+    }).catch((error) => ({ status: 'failed', errorMessage: error instanceof Error ? error.message : String(error) }));
+    // Always also stored, so the digest exists even when email is down.
+    await db()
+      .collection('ownerReports')
+      .doc(`usta-takip-${istanbulDayKey(nowMs)}`)
+      .set({
+        kind: 'provider_lead_follow_up_digest',
+        subject: digest.subject,
+        body: digest.body,
+        recipientEmail,
+        emailStatus: (emailResult as { status?: string }).status ?? 'unknown',
+        createdAt: adminFieldValue().serverTimestamp(),
+      });
+    await notifyStaffOfEvent('Usta takip özeti', digest.pushBody, { type: 'provider_lead_follow_up_digest' }).catch(
+      () => undefined,
+    );
+    console.log('PROVIDER_LEAD_FOLLOW_UP_DIGEST', { emailStatus: (emailResult as { status?: string }).status });
+  },
+);

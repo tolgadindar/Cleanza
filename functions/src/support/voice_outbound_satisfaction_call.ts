@@ -512,6 +512,51 @@ export async function triggerCustomerLeadFollowUpCall(params: {
   return result.ok ? { ok: true, conversationId: result.conversationId } : { ok: false };
 }
 
+/**
+ * Usta ad-lead follow-up call (provider_lead_follow_up.ts): a person who filled
+ * the usta form but never opened an account. Same agent, number and 09-19 rule
+ * as every other call; no crm_cases doc (a lead is not a case). The lead's
+ * name and trades are typed on a public form, so they never reach the prompt:
+ * the instructions are a fixed template.
+ */
+export async function triggerProviderLeadFollowUpCall(params: {
+  leadId: string;
+  toNumber: string;
+  attempt: number;
+}): Promise<{ ok: boolean; conversationId?: string }> {
+  const { leadId, toNumber, attempt } = params;
+  const result = await placeOutboundCall({
+    logContext: { leadId, kind: 'provider_lead_follow_up', attempt },
+    toNumber,
+    dynamicVariables: {
+      call_purpose: 'custom',
+      call_topic: 'usta başvurunuz',
+      case_id: `provider_lead_${leadId}`,
+      customer_name: '',
+      custom_instructions: providerLeadFollowUpInstructions(),
+    },
+  });
+  return result.ok ? { ok: true, conversationId: result.conversationId } : { ok: false };
+}
+
+/**
+ * Script approved by the owner 2026-12-09 ("Metni onaylıyorum"); change it only
+ * with a new approval. Claims stay within what is true today (no job/earning promises).
+ */
+export function providerLeadFollowUpInstructions(): string {
+  return [
+    "Cleanza'dan arayan yapay zekâ asistanı olduğunu söyle.",
+    "Kişinin Cleanza'ya usta olarak başvurduğunu ve başvurusunun alındığını söyle.",
+    "Hesap açmak için Play Store'da 'Cleanza' uygulamasını indirip usta girişinden 'Kayıt Ol' demesini, telefon numarası ve SMS koduyla kayıt olabileceğini anlat; şifre ve e-posta gerekmez.",
+    'Hesap onayı için kimlik, ikamet ve adli sicil belgesini uygulamadan yüklemesi gerektiğini söyle.',
+    'Ustadan üyelik ücreti veya komisyon alınmadığını söyleyebilirsin.',
+    'Avize, klima, kombi, beyaz eşya, su arıtma veya batarya gibi ürün satıyorsa, onaydan sonra uygulamadaki Ürünlerim bölümünden ekleyebileceğini, isterse ekibimizin yardım edeceğini söyle.',
+    'İş, kazanç, fiyat veya süre sözü verme.',
+    'Takıldığı bir şey olursa ekibimizin ayrıca arayacağını söyle.',
+    'Kişi böyle bir başvuru yapmadığını söylerse özür dile, bir daha aranmayacağını belirt ve görüşmeyi kibarca bitir.',
+  ].join(' ');
+}
+
 const CONVERSATION_URL = 'https://api.elevenlabs.io/v1/convai/conversations/';
 
 // A voicemail / operator announcement is transcribed as a "user" turn and the

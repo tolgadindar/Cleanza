@@ -232,6 +232,7 @@ class CrmProvidersSection extends ConsumerWidget {
         : 'Kaynak: $source'
               '${(campaign != null && campaign.isNotEmpty) ? ' · $campaign' : ''}';
     final sourceDisplay = sourceLine ?? 'Kaynak: bilinmiyor (organik/doğrudan)';
+    final followUpLine = quickLeadFollowUpLabel(lead);
     return ListTile(
       // The quick-leads stream rebuilds every few seconds (live Firestore
       // listener); without a stable key Flutter can recreate this tile's
@@ -247,7 +248,8 @@ class CrmProvidersSection extends ConsumerWidget {
         ),
       ),
       subtitle: Text(
-        '${details.isEmpty ? phone : '$phone  •  ${details.join('  •  ')}'}\n$sourceDisplay',
+        '${details.isEmpty ? phone : '$phone  •  ${details.join('  •  ')}'}\n$sourceDisplay'
+        '${followUpLine == null ? '' : '\n$followUpLine'}',
         style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
       ),
       trailing: Row(
@@ -341,4 +343,28 @@ class CrmProvidersSection extends ConsumerWidget {
       },
     );
   }
+}
+
+/// One-line state of the automatic usta follow-up (backend
+/// `functions/src/marketplace/provider_lead_follow_up.ts`, field `followUp`),
+/// or null when the lead was never in it.
+String? quickLeadFollowUpLabel(Map<String, dynamic> lead) {
+  final followUp = lead['followUp'];
+  if (followUp is! Map) return null;
+  final state = followUp['state'];
+  final calls = followUp['calls'] is List
+      ? (followUp['calls'] as List).whereType<Map>().toList()
+      : const <Map>[];
+  final reached = calls.any((c) => c['result'] == 'reached');
+  if (reached || state == 'reached') {
+    return 'Elif ulaştı, hesap açması bekleniyor';
+  }
+  if (state == 'unreached') {
+    return calls.isEmpty
+        ? 'Elif arayamadı — elle arayın'
+        : 'Elif ${calls.length} kez aradı, ulaşamadı — elle arayın';
+  }
+  if (state == 'skipped') return null;
+  if (calls.isNotEmpty) return 'Elif ${calls.length} kez aradı';
+  return state == 'active' ? 'Elif arıyor' : null;
 }

@@ -49,6 +49,7 @@ import {
 import { processNotificationReminders } from './notifications/reminder_worker';
 import { providerOnboardingNurtureCron, adminRunProviderOnboardingNurture } from './marketplace/provider_onboarding_nurture';
 import { providerDocumentNudgeCron } from './marketplace/provider_document_nudge';
+import { providerLeadFollowUpCron, providerLeadFollowUpDigestCron } from './marketplace/provider_lead_follow_up';
 import { providerFinanceNurtureCron, adminRunProviderFinanceNurture } from './payments/provider_finance_nurture';
 import { customerOnboardingNurtureCron, adminRunCustomerOnboardingNurture } from './marketplace/customer_onboarding_nurture';
 import { repairAllUserNotificationSettings } from './notifications/repair_notification_settings_callable';
@@ -665,6 +666,8 @@ export {
   processNotificationReminders,
   providerOnboardingNurtureCron,
   providerDocumentNudgeCron,
+  providerLeadFollowUpCron,
+  providerLeadFollowUpDigestCron,
   adminRunProviderOnboardingNurture,
   providerFinanceNurtureCron,
   adminRunProviderFinanceNurture,
