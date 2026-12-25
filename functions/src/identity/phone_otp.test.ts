@@ -111,8 +111,12 @@ describe('P0: registration phone OTP (Netgsm-backed) — replaces Firebase phone
     });
 
     it('grants no approval or privilege - approval stays with staff', () => {
+      // 'pending_review' only puts a new usta in the CRM "waiting" queue (owner,
+      // Oct 2026). It is not an approval; no other status may be written here.
+      const code = providerBody.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+      assert.deepEqual(code.match(/providerStatus\b[^,\n]*/g), ["providerStatus: 'pending_review'"]);
+      assert.doesNotMatch(code, /['"]approved['"]/);
       for (const forbidden of [
-        'providerStatus',
         'isProviderApproved',
         'documentsApproved',
         'interviewCompleted',
@@ -175,7 +179,12 @@ describe('P0: registration phone OTP (Netgsm-backed) — replaces Firebase phone
 
     it('marks the CRM lead registered best-effort (never blocks the sign-up)', () => {
       assert.match(providerBody, /status: 'registered'/);
-      assert.match(providerBody, /try \{[\s\S]*provider_quick_leads[\s\S]*\} catch \(error\)/);
+      assert.match(providerBody, /provider_quick_leads/);
+      // The failure is caught and only logged, so the sign-up goes on.
+      assert.match(
+        providerBody,
+        /await matchAndBackfillProviderFromLead\(uid, phone, userSnap\.data\(\)\)\.catch\(\(error\) =>\s*console\.error\(/,
+      );
     });
   });
 

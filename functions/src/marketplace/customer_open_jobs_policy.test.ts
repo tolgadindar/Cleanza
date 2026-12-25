@@ -14,7 +14,8 @@ import {
 describe('customer open jobs policy', () => {
   it('allows up to configured sandbox max', () => {
     assert.equal(maxOpenCustomerJobs('sandbox'), MAX_OPEN_CUSTOMER_JOBS_SANDBOX);
-    assert.equal(MAX_OPEN_CUSTOMER_JOBS_SANDBOX, 10);
+    // The fallback must stay in step with the policy the server actually uses.
+    assert.equal(MAX_OPEN_CUSTOMER_JOBS_SANDBOX, SANDBOX_MAX_OPEN_CUSTOMER_JOBS);
   });
 
   it('elevates open-job cap for approved sandbox users only', () => {

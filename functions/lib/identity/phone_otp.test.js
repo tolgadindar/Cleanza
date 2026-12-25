@@ -84,8 +84,12 @@ const src = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, 'src', 'iden
             strict_1.default.doesNotMatch(authedBranch, /request\.data\?\.role/);
         });
         (0, node_test_1.it)('grants no approval or privilege - approval stays with staff', () => {
+            // 'pending_review' only puts a new usta in the CRM "waiting" queue (owner,
+            // Oct 2026). It is not an approval; no other status may be written here.
+            const code = providerBody.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+            strict_1.default.deepEqual(code.match(/providerStatus\b[^,\n]*/g), ["providerStatus: 'pending_review'"]);
+            strict_1.default.doesNotMatch(code, /['"]approved['"]/);
             for (const forbidden of [
-                'providerStatus',
                 'isProviderApproved',
                 'documentsApproved',
                 'interviewCompleted',
@@ -138,7 +142,9 @@ const src = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, 'src', 'iden
         });
         (0, node_test_1.it)('marks the CRM lead registered best-effort (never blocks the sign-up)', () => {
             strict_1.default.match(providerBody, /status: 'registered'/);
-            strict_1.default.match(providerBody, /try \{[\s\S]*provider_quick_leads[\s\S]*\} catch \(error\)/);
+            strict_1.default.match(providerBody, /provider_quick_leads/);
+            // The failure is caught and only logged, so the sign-up goes on.
+            strict_1.default.match(providerBody, /await matchAndBackfillProviderFromLead\(uid, phone, userSnap\.data\(\)\)\.catch\(\(error\) =>\s*console\.error\(/);
         });
     });
     (0, node_test_1.describe)('customer guest quick-start never signs in a usta or staff account', () => {

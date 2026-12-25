@@ -117,7 +117,6 @@
     .chips button,.wa{border-color:#809785;color:#254832}
     #batch{margin:12px 0;padding:10px 12px;background:#eff6ee;border-radius:14px}
     #batch button{min-height:44px;flex:1;padding:8px 4px}
-    #support{font-size:14px;margin-top:10px}
     #batch #mix{width:100%;margin:10px 0 0;background:white;color:#235838;border:1px solid #548968;font-weight:700}
     #picker{border:0;border-radius:20px;padding:0;color:#213c2c;width:min(94vw,500px);max-width:none}
     #picker::backdrop{background:#11281eb3}
@@ -207,7 +206,6 @@
       <div id="quotes" role="group" aria-label="İlçeye göre montaj dahil fiyatlar"></div>
       <p class="hint" id="assurance">Ödeme iyzico üzerinden yapılır. Usta 24 saat içinde siparişi onaylamazsa ödemenizin tamamı iade edilir.</p>
     </div>
-    <a class="wa" id="support" target="_blank" rel="noopener noreferrer" hidden>Ölçü veya toplu sipariş için WhatsApp’tan sor</a>
     <p class="text" id="description"></p>
     <ul class="facts" id="facts"></ul>
 
@@ -682,10 +680,6 @@
         })));
       $('batch-note').textContent = quantity + ' adet, her biri için montaj dahil: ' + tl(d.total);
     } else if (basket) $('batch-note').textContent = unitsOf(basket.lines)+' adet · Tek randevu · '+tl(basket.total);
-    $('support').hidden = !ready || ordering || (!!$('district').value && !d);
-    $('support').href = 'https://wa.me/905441995035?text=' + encodeURIComponent(
-      'Merhaba, ' + (basket ? describe(basket.lines).join(', ') : quantity+' × '+page.listing.title) + ' için ölçü ve montaj bilgisi alabilir miyim? ' +
-      (d ? d.name + '. ' : '') + location.origin + '/go/urun?id=' + encodeURIComponent(listingId));
     // No district chosen: the whole range, cheapest to dearest district, both
     // from the server (owner, 19 Dec 2026). A server from before sends no
     // `toPrice` and gets the old "X TL'den başlayan".
@@ -758,7 +752,6 @@
   }
 
   function openOrder() {
-    $('support').hidden = true;
     $('assurance').hidden = true;
     ordering = true;
     $('order').hidden = false;
@@ -950,9 +943,6 @@
   }
 
   $('phone').addEventListener('input', () => { $('code-step').hidden = true; $('submit').hidden = false; });
-  $('support').addEventListener('click', () => {
-    if (measuring) window.gtag('event','product_support_click',{item_id:listingId,quantity});
-  });
   $('district').addEventListener('change', () => {
     const hadBasket = !!basket;
     if (hadBasket && !window.confirm('İlçeyi değiştirirseniz ek modeller sepetten çıkacak. Devam edilsin mi?')) {
