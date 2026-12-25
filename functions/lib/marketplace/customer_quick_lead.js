@@ -1,6 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.submitCustomerQuickLead = exports.GLOBAL_ALERT_LIMIT_PER_HOUR = exports.IP_LIMIT_PER_HOUR = exports.RATE_LIMITS_COLLECTION = exports.MAX_OPEN_LEADS_PER_PHONE = exports.CUSTOMER_QUICK_LEADS_COLLECTION = void 0;
+exports.submitCustomerQuickLead = exports.PRODUCT_WAITLIST_CATEGORY = exports.PRODUCT_WAITLIST_SOURCE = exports.GLOBAL_ALERT_LIMIT_PER_HOUR = exports.IP_LIMIT_PER_HOUR = exports.RATE_LIMITS_COLLECTION = exports.MAX_OPEN_LEADS_PER_PHONE = exports.CUSTOMER_QUICK_LEADS_COLLECTION = void 0;
+exports.readProductWaitlist = readProductWaitlist;
+exports.productWaitlistNote = productWaitlistNote;
 exports.sanitizeCategory = sanitizeCategory;
 exports.sanitizeFreeText = sanitizeFreeText;
 exports.foldTurkish = foldTurkish;
@@ -24,11 +26,13 @@ exports.submitCustomerQuickLeadHandler = submitCustomerQuickLeadHandler;
 const crypto_1 = require("crypto");
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const callable_regions_1 = require("../config/callable_regions");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
 const email_provider_1 = require("../notifications/email_provider");
 const notification_secrets_1 = require("../notifications/notification_secrets");
 const staff_alert_1 = require("../notifications/staff_alert");
 const provider_quick_lead_1 = require("./provider_quick_lead");
+const product_order_core_1 = require("./product_order_core");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 exports.CUSTOMER_QUICK_LEADS_COLLECTION = 'customer_quick_leads';
 /** Open ('new') requests one phone may hold before further ones are ignored. */
@@ -51,6 +55,39 @@ exports.IP_LIMIT_PER_HOUR = 5;
 exports.GLOBAL_ALERT_LIMIT_PER_HOUR = 30;
 const HOUR_MS = 60 * 60 * 1000;
 const IP_HASH_SALT = 'cleanza-customer-quick-lead-v1';
+/**
+ * Waitlist of the product page (web/go/urun.html, 2026-12-19): a buyer whose
+ * district has no install yet leaves a phone instead of being sent to
+ * WhatsApp. Not an order and not a call-now request: the row sits in the same
+ * CRM list marked by `source`, raises no team alert and is never followed up
+ * by SMS or the AI call (customer_lead_follow_up.ts skips it).
+ */
+exports.PRODUCT_WAITLIST_SOURCE = 'urun_bekleme';
+exports.PRODUCT_WAITLIST_CATEGORY = 'Ürün bekleme listesi';
+/** The district must be one of the 30 of İzmir and the product id well formed; nothing is read yet. */
+function readProductWaitlist(data) {
+    const district = String(data?.district ?? '').trim();
+    const listingId = String(data?.listingId ?? '').trim();
+    if (!(0, product_order_core_1.izmirDistricts)().includes(district)) {
+        throw new https_1.HttpsError('invalid-argument', 'Lütfen ilçenizi seçin.');
+    }
+    if (!/^[A-Za-z0-9_-]{4,128}$/.test(listingId)) {
+        throw new https_1.HttpsError('invalid-argument', 'Ürün bulunamadı.');
+    }
+    return { district, listingId };
+}
+/** What the CRM card shows: the product's own title (read here, never taken from the visitor) and the district. */
+function productWaitlistNote(title, district) {
+    return sanitizeFreeText(`Bekleme listesi: ${title.slice(0, 160)} · İlçe: ${district}`, NOTE_MAX);
+}
+/** Only a product that is on the public pages can be waited for. */
+async function waitlistProductTitle(listingId) {
+    const listing = (await db().collection('productListings').doc(listingId).get()).data();
+    if (!listing || listing.isTestData === true || String(listing.status ?? '') !== 'active') {
+        throw new https_1.HttpsError('invalid-argument', 'Ürün bulunamadı.');
+    }
+    return String(listing.title ?? '').trim();
+}
 /** Canonical category labels come from the app; the backend only bounds them. */
 function sanitizeCategory(raw) {
     if (typeof raw !== 'string')
@@ -267,7 +304,8 @@ async function sendLeadStillWaitingAlert(leadId, category, kind = 'still_waiting
     ]);
 }
 async function submitCustomerQuickLeadHandler(request) {
-    const category = sanitizeCategory(request.data?.category);
+    const waitlist = request.data?.source === exports.PRODUCT_WAITLIST_SOURCE ? readProductWaitlist(request.data) : null;
+    const category = waitlist ? exports.PRODUCT_WAITLIST_CATEGORY : sanitizeCategory(request.data?.category);
     const phone = (0, phone_verification_core_1.normalizePhoneE164)(request.data?.phone);
     if (!category) {
         throw new https_1.HttpsError('invalid-argument', 'Lütfen bir hizmet seçin.');
@@ -280,11 +318,16 @@ async function submitCustomerQuickLeadHandler(request) {
         return { leadId: null, duplicate: false };
     }
     const fullName = sanitizeFreeText(request.data?.fullName, NAME_MAX);
-    const note = sanitizeFreeText(request.data?.note, NOTE_MAX);
+    const note = waitlist
+        ? productWaitlistNote(await waitlistProductTitle(waitlist.listingId), waitlist.district)
+        : sanitizeFreeText(request.data?.note, NOTE_MAX);
     const col = db().collection(exports.CUSTOMER_QUICK_LEADS_COLLECTION);
     const open = (await col.where('phone', '==', phone).limit(50).get()).docs.filter((doc) => doc.data().status === 'new');
     // Double-tap / retry for the same service: keep one row, fill the gaps only.
-    const same = open.find((doc) => doc.data().category === category);
+    // On the waitlist the same product in the same district is one row.
+    const same = open.find((doc) => doc.data().category === category &&
+        (!waitlist ||
+            (doc.data().listingId === waitlist.listingId && doc.data().district === waitlist.district)));
     if (same) {
         const current = same.data();
         const patch = {};
@@ -312,11 +355,14 @@ async function submitCustomerQuickLeadHandler(request) {
     const attribution = (0, provider_quick_lead_1.sanitizeAttribution)(request.data?.attribution);
     // An usta applying through the customer form: the row stays here (flagged,
     // never auto-followed-up as a customer) and is copied to the usta list.
-    const providerIntent = detectProviderIntent(note, fullName);
+    const providerIntent = !waitlist && detectProviderIntent(note, fullName);
     const ref = await col.add({
         category,
         phone,
         status: 'new',
+        ...(waitlist
+            ? { source: exports.PRODUCT_WAITLIST_SOURCE, district: waitlist.district, listingId: waitlist.listingId }
+            : {}),
         ...(fullName ? { fullName } : {}),
         ...(note ? { note } : {}),
         ...(attribution ? { attribution } : {}),
@@ -336,15 +382,20 @@ async function submitCustomerQuickLeadHandler(request) {
         });
     }
     else if (!alertsSuppressed) {
-        await Promise.all([
-            emailTeam(buildCustomerLeadAlertEmail({ category, attribution })),
-            pushTeam(ref.id, category),
-        ]);
+        // A waitlist row is not a "call before it cools" request: it waits in the CRM list.
+        if (!waitlist) {
+            await Promise.all([
+                emailTeam(buildCustomerLeadAlertEmail({ category, attribution })),
+                pushTeam(ref.id, category),
+            ]);
+        }
     }
     if (alertsSuppressed && globalCount === exports.GLOBAL_ALERT_LIMIT_PER_HOUR + 1) {
         await emailTeam(buildCustomerLeadFloodEmail(exports.GLOBAL_ALERT_LIMIT_PER_HOUR));
     }
     return { leadId: ref.id, duplicate: false, ...(providerIntent ? { providerIntent: true } : {}) };
 }
-// Public endpoint: maxInstances bounds the cost of a flood.
-exports.submitCustomerQuickLead = (0, https_1.onCall)({ secrets: [...notification_secrets_1.NOTIFICATION_EMAIL_SECRETS], maxInstances: 5 }, submitCustomerQuickLeadHandler);
+// Public endpoint: maxInstances bounds the cost of a flood. In both regions
+// since 2026-12-19: the product page calls the European copy like its other
+// callables, /go/halletsin and the app keep calling us-central1.
+exports.submitCustomerQuickLead = (0, https_1.onCall)({ region: callable_regions_1.PRODUCT_PAGE_CALLABLE_REGIONS, secrets: [...notification_secrets_1.NOTIFICATION_EMAIL_SECRETS], maxInstances: 5 }, submitCustomerQuickLeadHandler);

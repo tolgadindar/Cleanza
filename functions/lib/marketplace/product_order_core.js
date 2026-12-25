@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PRODUCT_INSTALLED_EVIDENCE_LABEL = exports.CANCEL_LOCK_TTL_MS = exports.BLOCKING_SELLER_CAPABILITY_STATUSES = exports.PRODUCT_LISTING_STATUSES = exports.MAX_USED_DEFECTS_LENGTH = exports.MAX_USED_USAGE_MONTHS = exports.MAX_USED_WARRANTY_MONTHS = exports.MIN_USED_WARRANTY_MONTHS = exports.PRODUCT_CONDITIONS = exports.PRODUCT_TYPES = exports.PRODUCT_SERVICES = exports.AVIZE_SUBTYPES = exports.MAX_INSTALL_FEE = exports.MAX_UNIT_PRICE = exports.MAX_LINE_QUANTITY = exports.MAX_ORDER_LINES = exports.MAX_LISTING_IMAGES = exports.MIN_LISTING_IMAGES = exports.AUTO_CONFIRM_DAYS = exports.AUTO_CONFIRM_DAY_MS = exports.UNPAID_ORDER_TTL_MS = exports.SELLER_RESPONSE_WINDOW_MS = exports.PRODUCT_ORDER_OFFER_PREFIX = exports.DEFAULT_PRODUCT_TYPE = exports.PRODUCT_PILOT_CITY = exports.PRODUCT_SELLER_CAPABILITY = exports.PRODUCT_INSTALL_JOB_KIND = void 0;
+exports.PRODUCT_INSTALLED_EVIDENCE_LABEL = exports.INSTALL_OVERDUE_AFTER_MS = exports.SELLER_LAST_REMINDER_BEFORE_DEADLINE_MS = exports.SELLER_REMINDER_AFTER_PAID_MS = exports.INSTALL_LIMIT_DAYS = exports.MAX_SELLER_RESCHEDULES = exports.CANCEL_LOCK_TTL_MS = exports.ORDER_ATTRIBUTION_MAX_LENGTH = exports.ORDER_ATTRIBUTION_KEYS = exports.BLOCKING_SELLER_CAPABILITY_STATUSES = exports.PRODUCT_LISTING_STATUSES = exports.MAX_USED_DEFECTS_LENGTH = exports.MAX_USED_USAGE_MONTHS = exports.MAX_USED_WARRANTY_MONTHS = exports.MIN_USED_WARRANTY_MONTHS = exports.PRODUCT_CONDITIONS = exports.PRODUCT_TYPES = exports.PRODUCT_SERVICES = exports.AVIZE_SUBTYPES = exports.MAX_INSTALL_FEE = exports.MAX_UNIT_PRICE = exports.MAX_LINE_QUANTITY = exports.MAX_ORDER_LINES = exports.MAX_LISTING_IMAGES = exports.MIN_LISTING_IMAGES = exports.AUTO_CONFIRM_DAYS = exports.AUTO_CONFIRM_DAY_MS = exports.UNPAID_ORDER_TTL_MS = exports.SELLER_RESPONSE_WINDOW_MS = exports.PRODUCT_ORDER_OFFER_PREFIX = exports.DEFAULT_PRODUCT_TYPE = exports.PRODUCT_PILOT_CITY = exports.PRODUCT_SELLER_CAPABILITY = exports.PRODUCT_INSTALL_JOB_KIND = void 0;
 exports.listingCondition = listingCondition;
 exports.productTypeServiceId = productTypeServiceId;
 exports.listingProductType = listingProductType;
@@ -11,8 +11,11 @@ exports.productOrderServiceName = productOrderServiceName;
 exports.isOwnStorageObjectUrl = isOwnStorageObjectUrl;
 exports.isProviderUserDoc = isProviderUserDoc;
 exports.productSellerAllowed = productSellerAllowed;
+exports.orderAttribution = orderAttribution;
 exports.isCancelInProgress = isCancelInProgress;
 exports.izmirDistricts = izmirDistricts;
+exports.productCity = productCity;
+exports.productDistricts = productDistricts;
 exports.isProductInstallJob = isProductInstallJob;
 exports.productOrderOfferId = productOrderOfferId;
 exports.productOrderStage = productOrderStage;
@@ -25,8 +28,19 @@ exports.computeProductOrderQuote = computeProductOrderQuote;
 exports.canCustomerCancelProductOrder = canCustomerCancelProductOrder;
 exports.canSellerRespond = canSellerRespond;
 exports.canMarkInstalled = canMarkInstalled;
+exports.endOfIstanbulDayAfter = endOfIstanbulDayAfter;
+exports.latestInstallMs = latestInstallMs;
+exports.checkSellerReschedule = checkSellerReschedule;
+exports.canSellerWithdraw = canSellerWithdraw;
+exports.sellerSeesBuyerAddress = sellerSeesBuyerAddress;
 exports.isSellerResponseExpired = isSellerResponseExpired;
 exports.isUnpaidOrderExpired = isUnpaidOrderExpired;
+exports.isQuietHourInIstanbul = isQuietHourInIstanbul;
+exports.sellerLastReminderDueMs = sellerLastReminderDueMs;
+exports.resolveSellerReminder = resolveSellerReminder;
+exports.isInstallOverdue = isInstallOverdue;
+exports.autoConfirmClockStartMs = autoConfirmClockStartMs;
+exports.smsCodeIsDeliveryAcceptance = smsCodeIsDeliveryAcceptance;
 exports.resolveAutoConfirmAction = resolveAutoConfirmAction;
 exports.productInstallEvidenceOk = productInstallEvidenceOk;
 /**
@@ -45,6 +59,7 @@ exports.productInstallEvidenceOk = productInstallEvidenceOk;
 const https_1 = require("firebase-functions/v2/https");
 const cleanza_pricing_1 = require("../pricing/cleanza_pricing");
 const izmir_district_centroids_1 = require("../admin/izmir_district_centroids");
+const tr_provinces_1 = require("../admin/tr_provinces");
 const provider_match_helpers_1 = require("./provider_match_helpers");
 exports.PRODUCT_INSTALL_JOB_KIND = 'product_install';
 exports.PRODUCT_SELLER_CAPABILITY = 'product_seller';
@@ -82,6 +97,7 @@ exports.PRODUCT_SERVICES = {
     cilingir: 'Çilingir',
     montaj: 'Montaj',
     marangoz_dolap: 'Marangoz / Dolap',
+    demir_dograma: 'Demir Doğrama',
 };
 /**
  * Ürün kategorisi → hizmet + alt türler. Elektrik türleri sahip onayı
@@ -222,6 +238,32 @@ exports.PRODUCT_TYPES = {
         subTypes: ['duvar_rafi', 'kitaplik', 'banyo_rafi'],
         allowsUsed: true,
     },
+    // Mobilya + ev eşyası (sahip onayı 2026-12-12: spotçu / mobilyacı satıcılar,
+    // sıfır + 2. el, teslim + kurulum). Yatak ve halı gibi tekstil yok: 2. el izni
+    // tür bazında, hijyen türleri kapalı kalır.
+    mobilya: {
+        label: 'Mobilya',
+        serviceId: 'montaj',
+        subTypes: [
+            'koltuk_takimi',
+            'kose_koltuk',
+            'yemek_masasi',
+            'sandalye',
+            'sehpa',
+            'tv_unitesi',
+            'calisma_masasi',
+            'baza_karyola',
+            'cocuk_genc_odasi',
+            'diger',
+        ],
+        allowsUsed: true,
+    },
+    ev_esyasi: {
+        label: 'Ev Eşyası',
+        serviceId: 'montaj',
+        subTypes: ['televizyon', 'kucuk_ev_aleti', 'ayna', 'dekorasyon', 'diger'],
+        allowsUsed: true,
+    },
     // --- Marangoz / Dolap ---
     ic_kapi: {
         label: 'İç Kapı',
@@ -234,6 +276,20 @@ exports.PRODUCT_TYPES = {
         serviceId: 'marangoz_dolap',
         subTypes: ['gardirop', 'mutfak_dolabi', 'banyo_dolabi', 'vestiyer', 'ayakkabilik'],
         allowsUsed: true,
+    },
+    // --- Demir doğrama (sahip 2026-12-21: demir kapı yapıp satan ustalar; ısmarlama
+    // üretim, yalnız sıfır) ---
+    demir_kapi: {
+        label: 'Demir Kapı',
+        serviceId: 'demir_dograma',
+        subTypes: ['bina_giris_kapisi', 'bahce_kapisi', 'garaj_kapisi', 'diger'],
+        allowsUsed: false,
+    },
+    demir_korkuluk: {
+        label: 'Korkuluk & Ferforje',
+        serviceId: 'demir_dograma',
+        subTypes: ['balkon_korkulugu', 'merdiven_korkulugu', 'pencere_demiri', 'ferforje', 'diger'],
+        allowsUsed: false,
     },
 };
 exports.PRODUCT_CONDITIONS = ['new', 'used'];
@@ -350,6 +406,31 @@ function productSellerAllowed(user, capabilityStatus) {
         return { ok: true };
     return { ok: false, reason: 'not_approved' };
 }
+/**
+ * Which ad an order came from: the campaign labels of the landing link, and of
+ * the Meta click id only that there was one. Nothing about the buyer, so the
+ * product page sends it whatever the cookie answer was. Only these keys, only
+ * [A-Za-z0-9_.-], at most 100 characters each; everything else is dropped.
+ */
+exports.ORDER_ATTRIBUTION_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+exports.ORDER_ATTRIBUTION_MAX_LENGTH = 100;
+function orderAttribution(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+        return null;
+    const input = raw;
+    const found = {};
+    for (const key of exports.ORDER_ATTRIBUTION_KEYS) {
+        const value = input[key];
+        if (typeof value !== 'string')
+            continue;
+        const clean = value.slice(0, 1000).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, exports.ORDER_ATTRIBUTION_MAX_LENGTH);
+        if (clean)
+            found[key] = clean;
+    }
+    if (input.fbclid === true)
+        found.fbclid = true;
+    return Object.keys(found).length > 0 ? found : null;
+}
 exports.CANCEL_LOCK_TTL_MS = 10 * 60 * 1000;
 function isCancelInProgress(job, nowMs) {
     const order = (job.productOrder ?? {});
@@ -358,6 +439,21 @@ function isCancelInProgress(job, nowMs) {
 }
 function izmirDistricts() {
     return Object.keys(izmir_district_centroids_1.IZMIR_DISTRICT_CENTROIDS);
+}
+/**
+ * The province a listing or a seller's install zones belong to. Sellers are
+ * collected from all of Türkiye (owner, 2026-12-21); records from the İzmir
+ * pilot carry 'İzmir' or nothing, and nothing means İzmir.
+ */
+function productCity(raw) {
+    return (0, tr_provinces_1.canonicalProvince)(raw) ?? exports.PRODUCT_PILOT_CITY;
+}
+/** The districts a seller in that province can install in; none for a non-province. */
+function productDistricts(city) {
+    const province = (0, tr_provinces_1.canonicalProvince)(city);
+    if (!province)
+        return [];
+    return province === exports.PRODUCT_PILOT_CITY ? izmirDistricts() : [...tr_provinces_1.TR_PROVINCES_DISTRICTS[province]];
 }
 function isProductInstallJob(job) {
     return String(job?.jobKind ?? '') === exports.PRODUCT_INSTALL_JOB_KIND;
@@ -480,12 +576,12 @@ function normalizeProductListingInput(raw, providerId) {
         ...normalizeUsedDetails(raw, typeConfig),
     };
 }
-/** İlçe → montaj ücreti. Boş / 0 = o ilçeye gitmiyor (kayda girmez). */
-function normalizeInstallZoneFees(raw) {
+/** İlçe → montaj ücreti. Boş / 0 = o ilçeye gitmiyor (kayda girmez). İlçeler satıcının ilinden olmalı. */
+function normalizeInstallZoneFees(raw, city = exports.PRODUCT_PILOT_CITY) {
     if (raw == null || typeof raw !== 'object' || Array.isArray(raw)) {
         throw new https_1.HttpsError('invalid-argument', 'Montaj bölgeleri geçersiz.');
     }
-    const allowed = new Set(izmirDistricts());
+    const allowed = new Set(productDistricts(city));
     const out = {};
     for (const [district, fee] of Object.entries(raw)) {
         if (!allowed.has(district)) {
@@ -544,11 +640,125 @@ function canSellerRespond(stage) {
 function canMarkInstalled(stage) {
     return stage === 'accepted';
 }
+/** How many times a seller may move the install time after accepting. */
+exports.MAX_SELLER_RESCHEDULES = 2;
+/**
+ * A distance sale is performed within 30 days of the order (Mesafeli
+ * Sözleşmeler Yönetmeliği md. 16/1). The install days on offer, the seller's
+ * approval and a later date change all stop there.
+ */
+exports.INSTALL_LIMIT_DAYS = 30;
+/** The last millisecond of the Nth day after [ms]'s day, Istanbul time (UTC+3 all year). */
+function endOfIstanbulDayAfter(ms, days) {
+    const day = 24 * 60 * 60 * 1000;
+    const offset = 3 * 60 * 60 * 1000;
+    return (Math.floor((ms + offset) / day) + days + 1) * day - offset - 1;
+}
+function latestInstallMs(orderedAtMs) {
+    return endOfIstanbulDayAfter(orderedAtMs, exports.INSTALL_LIMIT_DAYS);
+}
+/**
+ * After accepting, a seller who cannot make the agreed time used to have no
+ * way to say so in the app. They may now move the install time, to a time
+ * still ahead and at most 30 days after the order, at most MAX_SELLER_RESCHEDULES times (the
+ * buyer is told each time and may cancel for a full refund); or step back
+ * from the order, which refunds the buyer in full.
+ */
+function checkSellerReschedule(params) {
+    if (params.stage !== 'accepted')
+        return 'stage';
+    if (params.reschedulesUsed >= exports.MAX_SELLER_RESCHEDULES)
+        return 'limit';
+    if (!(params.newAtMs > params.nowMs) || params.newAtMs > latestInstallMs(params.orderedAtMs || params.nowMs))
+        return 'date';
+    return 'ok';
+}
+/** Stepping back is open between accepting and marking the product installed. */
+function canSellerWithdraw(stage) {
+    return stage === 'accepted';
+}
+/**
+ * The buyer's full address and phone open to the seller when the seller
+ * accepts the order, not when the buyer pays: a seller could otherwise read
+ * the address of a paid order and then refuse it. Mirrored in firestore.rules
+ * (isProductOrderAwaitingSeller).
+ */
+function sellerSeesBuyerAddress(stage) {
+    return stage === 'accepted' || stage === 'installed';
+}
 function isSellerResponseExpired(sellerDeadlineMs, nowMs) {
     return sellerDeadlineMs > 0 && nowMs >= sellerDeadlineMs;
 }
 function isUnpaidOrderExpired(createdAtMs, nowMs) {
     return createdAtMs > 0 && nowMs - createdAtMs >= exports.UNPAID_ORDER_TTL_MS;
+}
+const HOUR_MS = 60 * 60 * 1000;
+/** Europe/Istanbul is UTC+3 all year. */
+const ISTANBUL_OFFSET_MS = 3 * HOUR_MS;
+exports.SELLER_REMINDER_AFTER_PAID_MS = 3 * HOUR_MS;
+exports.SELLER_LAST_REMINDER_BEFORE_DEADLINE_MS = 4 * HOUR_MS;
+exports.INSTALL_OVERDUE_AFTER_MS = 24 * HOUR_MS;
+const QUIET_FROM_HOUR = 22;
+const QUIET_UNTIL_HOUR = 8;
+const LAST_REMINDER_EVENING_HOUR = 20;
+/** No reminder SMS between 22:00 and 08:00 Istanbul time. */
+function isQuietHourInIstanbul(ms) {
+    const hour = new Date(ms + ISTANBUL_OFFSET_MS).getUTCHours();
+    return hour >= QUIET_FROM_HOUR || hour < QUIET_UNTIL_HOUR;
+}
+/**
+ * When the last "your order is about to lapse" reminder is due: four hours
+ * before the deadline, or, when that falls in the night, at 20:00 the evening
+ * before, so a seller whose deadline is at 02:00 still hears about it awake.
+ */
+function sellerLastReminderDueMs(deadlineMs) {
+    const due = deadlineMs - exports.SELLER_LAST_REMINDER_BEFORE_DEADLINE_MS;
+    if (!isQuietHourInIstanbul(due))
+        return due;
+    const local = new Date(due + ISTANBUL_OFFSET_MS);
+    const evening = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), LAST_REMINDER_EVENING_HOUR);
+    const sameDay = local.getUTCHours() >= QUIET_FROM_HOUR;
+    return (sameDay ? evening : evening - 24 * HOUR_MS) - ISTANBUL_OFFSET_MS;
+}
+/**
+ * A paid order waits 24 hours for the seller. One push and one SMS at payment
+ * is all the seller used to get: a missed message meant a lost sale and a
+ * buyer refunded after a day of waiting. Reminder 1 comes three hours after
+ * payment, reminder 2 (the last) as in sellerLastReminderDueMs; never at night.
+ */
+function resolveSellerReminder(params) {
+    const { paidAtMs, deadlineMs, nowMs, remindersSent } = params;
+    if (!(deadlineMs > 0) || nowMs >= deadlineMs || isQuietHourInIstanbul(nowMs))
+        return 'none';
+    if (remindersSent < 2 && nowMs >= sellerLastReminderDueMs(deadlineMs))
+        return 'remind_2';
+    if (remindersSent < 1 && paidAtMs > 0 && nowMs - paidAtMs >= exports.SELLER_REMINDER_AFTER_PAID_MS)
+        return 'remind_1';
+    return 'none';
+}
+/** Accepted, the install time passed a day ago, still not marked installed. */
+function isInstallOverdue(scheduledAtMs, nowMs) {
+    return scheduledAtMs > 0 && nowMs - scheduledAtMs >= exports.INSTALL_OVERDUE_AFTER_MS;
+}
+/**
+ * The three silent days start when the product could have been installed: a
+ * seller who marks an order installed before the agreed install time does not
+ * start the clock early (the buyer's code still completes the order at once).
+ */
+function autoConfirmClockStartMs(installedAtMs, scheduledAtMs) {
+    return installedAtMs > 0 ? Math.max(installedAtMs, scheduledAtMs) : 0;
+}
+/**
+ * The buyer's SMS says "Memnunsaniz kodu ustaya verin": handing the code to
+ * the seller is the buyer's approval of the delivery. So when the seller types
+ * the code that was sent to the buyer's phone, the order completes without the
+ * buyer's in-app "Teslimatı onayla" step. That step only exists in the app, and
+ * a buyer who ordered on the static product page has no app, so the seller's
+ * code entry used to fail every time and the order waited three days.
+ * Not for a buyer confirming in the app themself, and not for test codes.
+ */
+function smsCodeIsDeliveryAcceptance(params) {
+    return params.isProductOrder && params.actorIsProvider && !params.actorIsCustomer && params.matchedSmsCode;
 }
 /**
  * 3 gün sessizlik kuralı (yalnız product_install): 1. ve 2. gün hatırlatma,

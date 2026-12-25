@@ -62,6 +62,70 @@ const originalFetch = globalThis.fetch;
         strict_1.default.equal(result.results, 3);
         strict_1.default.equal(result.actionsBreakdown?.length, 3);
     });
+    // The exact body Meta returned on 2026-12-14 08:00 (trimmed): HTTP 400 with
+    // Graph error code 2, and — misleadingly — is_transient:false.
+    const transientBody = JSON.stringify({
+        error: { message: 'Service temporarily unavailable', code: 2, type: 'OAuthException', is_transient: false },
+    });
+    (0, node_test_1.it)('Meta Graph: a transient failure (HTTP 400 + code 2) is retried and the later good answer is used', async () => {
+        let calls = 0;
+        globalThis.fetch = (async () => {
+            calls++;
+            return calls < 3
+                ? new Response(transientBody, { status: 400 })
+                : new Response(JSON.stringify({ data: [{ spend: '239.46' }] }), { status: 200 });
+        });
+        const res = await (0, growth_dashboard_1.fetchMetaGraphWithRetry)('https://graph.facebook.test/x', [0, 0]);
+        strict_1.default.equal(res.status, 200);
+        strict_1.default.equal(calls, 3);
+        strict_1.default.equal((await res.json()).data[0].spend, '239.46');
+    });
+    (0, node_test_1.it)('Meta Graph: gives up after the configured retries and hands back the last failure with a readable body', async () => {
+        let calls = 0;
+        globalThis.fetch = (async () => {
+            calls++;
+            return new Response(transientBody, { status: 400 });
+        });
+        const res = await (0, growth_dashboard_1.fetchMetaGraphWithRetry)('https://graph.facebook.test/x', [0, 0]);
+        strict_1.default.equal(res.status, 400);
+        strict_1.default.equal(calls, 3);
+        strict_1.default.match(await res.text(), /Service temporarily unavailable/);
+    });
+    (0, node_test_1.it)('Meta Graph: a network error is retried, then rethrown once the retries are used up', async () => {
+        let calls = 0;
+        globalThis.fetch = (async () => {
+            calls++;
+            throw new Error('socket hang up');
+        });
+        await strict_1.default.rejects((0, growth_dashboard_1.fetchMetaGraphWithRetry)('https://graph.facebook.test/x', [0]), /socket hang up/);
+        strict_1.default.equal(calls, 2);
+    });
+    (0, node_test_1.it)('Meta Ads: a real 400 (expired token) is NOT retried — one call, reported as http_400', async () => {
+        process.env.META_ADS_READ_TOKEN = 'fake-token';
+        let calls = 0;
+        globalThis.fetch = (async () => {
+            calls++;
+            return new Response(JSON.stringify({ error: { message: 'Error validating access token', code: 190, type: 'OAuthException' } }), { status: 400 });
+        });
+        const result = await (0, growth_dashboard_1.fetchMetaAdsSnapshot)(1);
+        strict_1.default.equal(result.status, 'failed');
+        strict_1.default.equal(result.reason, 'http_400');
+        strict_1.default.equal(calls, 1);
+    });
+    (0, node_test_1.it)('Meta Ads: the snapshot itself rides out one transient failure (real 2 s wait) instead of losing the day', async () => {
+        process.env.META_ADS_READ_TOKEN = 'fake-token';
+        let calls = 0;
+        globalThis.fetch = (async () => {
+            calls++;
+            return calls === 1
+                ? new Response(transientBody, { status: 400 })
+                : new Response(JSON.stringify({ data: [{ spend: '239.46', impressions: '4225' }] }), { status: 200 });
+        });
+        const result = await (0, growth_dashboard_1.fetchMetaAdsSnapshot)(1);
+        strict_1.default.equal(result.status, 'ok');
+        strict_1.default.equal(result.spend, 239.46);
+        strict_1.default.equal(calls, 2);
+    });
     (0, node_test_1.it)('GA4: never throws — a missing/unauthorized service account surfaces as a graceful status, not an exception', async () => {
         const result = await (0, growth_dashboard_1.fetchGa4Snapshot)(7);
         strict_1.default.ok(['ok', 'config_missing', 'failed'].includes(result.status));

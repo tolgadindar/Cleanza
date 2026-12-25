@@ -34,56 +34,20 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.adminRunProviderOnboardingNurture = exports.providerOnboardingNurtureCron = void 0;
+exports.pickNextTier = pickNextTier;
 const admin = __importStar(require("firebase-admin"));
 const scheduler_1 = require("firebase-functions/v2/scheduler");
 const https_1 = require("firebase-functions/v2/https");
 const notification_engine_1 = require("../notifications/notification_engine");
 const notification_secrets_1 = require("../notifications/notification_secrets");
+const voice_outbound_no_answer_1 = require("../support/voice_outbound_no_answer");
 const voice_outbound_satisfaction_call_1 = require("../support/voice_outbound_satisfaction_call");
-const phone_verification_core_1 = require("../identity/phone_verification_core");
 const staff_permissions_1 = require("../admin/staff_permissions");
+const provider_outreach_1 = require("./provider_outreach");
+const provider_outreach_policy_1 = require("./provider_outreach_policy");
 const db = () => admin.firestore();
 function text(value) {
     return String(value ?? '').trim();
-}
-// Mirrors lib/core/services/provider_document_status.dart's
-// ProviderDocumentType.alwaysRequired — canonical list lives there; this is
-// the minimal server-side check needed to know whether to keep nagging
-// (category-specific belge requirements aren't checked here, only the
-// always-required three every usta needs regardless of specialty).
-const ALWAYS_REQUIRED_DOCS = [
-    { id: 'identity_document', label: 'Kimlik Belgesi' },
-    { id: 'residence_address_document', label: 'İkamet Adresi Belgesi' },
-    { id: 'criminal_record_document', label: 'Adli Sicil Kaydı' },
-];
-function isProviderApproved(user) {
-    const status = text(user.providerStatus);
-    return (user.isProviderApproved === true ||
-        status === 'approved' ||
-        user.providerTier === 'approved' ||
-        (user.canReceiveJobs === true && user.canSubmitOffers === true));
-}
-function isProviderBlocked(user) {
-    const status = text(user.providerStatus);
-    return status === 'suspended' || status === 'rejected' || status === 'closed';
-}
-function missingRequiredDocs(user) {
-    const docs = user.verificationDocuments ?? {};
-    return ALWAYS_REQUIRED_DOCS.filter((d) => !docs[d.id]);
-}
-// Mirrors lib/models/user_model.dart's `needsProviderInterview` getter — a
-// provider created via the phone-OTP quick-signup (provider_quick_signup_screen
-// / provisionProviderSession) has no category/city at all until they complete
-// ProviderInterviewScreen, which the post-login router already re-opens
-// automatically next time they sign back in (canonical_post_auth_resolver.dart).
-// Found 2026-10-11: this earlier stage wasn't checked here at all, so a
-// quick-signup provider who never returned to finish the interview was both
-// invisible in the CRM queue (separate fix) AND never nudged by this cron.
-function missingInterview(user) {
-    if (user.interviewCompleted === true)
-        return false;
-    const categories = user.serviceCategories;
-    return !categories || categories.length === 0;
 }
 const PROVIDER_HOST = 'https://cleanza-app-35ca2.web.app';
 // Minimum spacing between two reminders to the same provider, regardless of
@@ -91,63 +55,68 @@ const PROVIDER_HOST = 'https://cleanza-app-35ca2.web.app';
 // back-to-back h1/d1/d3/d7 cascade (two calls included) that hit real
 // people on 2026-10-11.
 const MIN_HOURS_BETWEEN_REMINDERS = 20;
-// Owner decision 2026-10-13: a full, explicit 8-day escalation — 1 day SMS,
-// 3 day call, 7 day call, 8 day auto-suspend (see SUSPEND_AFTER_HOURS below).
-// Scoped to providers who registered from this moment on — never the
-// existing backlog, which is exactly what cascaded into back-to-back calls
-// on 2026-10-11. Applies to every tier below AND the 8-day suspension.
+// Owner decision 2026-10-13: a full, explicit 8-day escalation ending in an
+// auto-suspend (see SUSPEND_AFTER_HOURS below). Scoped to providers who
+// registered from this moment on — never the existing backlog, which is
+// exactly what cascaded into back-to-back calls on 2026-10-11. Applies to
+// every tier below AND the 8-day suspension.
 const SCHEDULE_LAUNCH_MS = Date.parse('2026-10-13T15:57:45Z');
-// Owner decision 2026-10-11: no contact in the first two days, then a
-// graduated schedule. Revised 2026-10-12 ("unutmasın ama zorbalık yapma").
-// Replaced 2026-10-13 (owner) with the explicit day-by-day spec below: 1 day
-// SMS, 3 day call, 7 day call, then an 8-day auto-suspend of bidding if the
-// provider still hasn't responded (see runProviderOnboardingNurture).
+const reminderBody = (s) => s.needsInterview
+    ? 'Cleanza hesabını oluşturdun! Uygulamayı açıp hizmet kategorini ve ' +
+        'şehrini seçerek başvurunu tamamla — iş tekliflerini ancak bu ' +
+        'adımdan sonra görebilirsin.'
+    : `${s.missingDocsText} yükleyip ekibimizin başvurunu incelemesini ` +
+        'sağla — iş tekliflerini ancak belgelerin onaylandıktan sonra görebilirsin.';
+const reminderSms = (s) => s.needsInterview
+    ? `Cleanza: Uygulamayı açıp kategori/şehir bilginizi girerek başvurunuzu tamamlayın: ${PROVIDER_HOST}`
+    : `Cleanza: ${s.missingDocsText} yükleyin, başvurunuz incelensin: ${PROVIDER_HOST}`;
+// Written reminders only (push/email/SMS): day 1, 3 and 7. Phone calls are not
+// tiers: they follow provider_outreach_policy.ts (owner, 2026-12-10). The
+// d3Call/d7Call keys are kept so nobody who already got them gets them again;
+// they no longer promise a call.
 const TIERS = [
     {
         key: 'd1',
         afterHours: 24,
         title: 'Belgelerini yüklemeyi unutma',
-        body: (s) => s.needsInterview
-            ? 'Cleanza hesabını oluşturdun! Uygulamayı açıp hizmet kategorini ve ' +
-                'şehrini seçerek başvurunu tamamla — iş tekliflerini ancak bu ' +
-                'adımdan sonra görebilirsin.'
-            : `${s.missingDocsText} yükleyip ekibimizin başvurunu incelemesini ` +
-                'sağla — iş tekliflerini ancak belgelerin onaylandıktan sonra görebilirsin.',
-        smsBody: (s) => s.needsInterview
-            ? `Cleanza: Uygulamayı açıp kategori/şehir bilginizi girerek başvurunuzu tamamlayın: ${PROVIDER_HOST}`
-            : `Cleanza: ${s.missingDocsText} yükleyin, başvurunuz incelensin: ${PROVIDER_HOST}`,
-        call: false,
+        body: reminderBody,
+        smsBody: reminderSms,
         minCreatedAtMs: SCHEDULE_LAUNCH_MS,
     },
     {
         key: 'd3Call',
         afterHours: 72,
         title: 'Başvurunuzu tamamlamanıza yardımcı olalım',
-        body: (s) => s.needsInterview
-            ? 'Ekibimiz sizi arayıp hizmet kategorinizi ve şehrinizi seçmenize ' +
-                'yardımcı olacak.'
-            : `Ekibimiz sizi arayıp ${s.missingDocsText} yüklemenize yardımcı olacak.`,
-        smsBody: (s) => s.needsInterview
-            ? `Cleanza: Başvurunuzu tamamlamanıza yardımcı olmak için sizi arıyoruz. Uygulamayı da açabilirsiniz: ${PROVIDER_HOST}`
-            : `Cleanza: ${s.missingDocsText} yüklemenize yardımcı olmak için sizi arıyoruz: ${PROVIDER_HOST}`,
-        call: true,
+        body: reminderBody,
+        smsBody: reminderSms,
+        businessHoursOnly: true,
         minCreatedAtMs: SCHEDULE_LAUNCH_MS,
     },
     {
         key: 'd7Call',
         afterHours: 168,
         title: 'Başvurunuz hâlâ beklemede',
-        body: (s) => s.needsInterview
-            ? 'Son bir hatırlatma: kategori ve şehir bilginizi girmeden başvurunuz ' +
-                'tamamlanmıyor. Sizi tekrar arıyoruz.'
-            : `Son bir hatırlatma: ${s.missingDocsText} hâlâ eksik. Sizi tekrar arıyoruz.`,
-        smsBody: (s) => s.needsInterview
-            ? `Cleanza: Başvurunuz hâlâ beklemede, sizi arıyoruz. Kategori/şehir bilginizi de girebilirsiniz: ${PROVIDER_HOST}`
-            : `Cleanza: Başvurunuz hâlâ beklemede, sizi arıyoruz. ${s.missingDocsText} eksik: ${PROVIDER_HOST}`,
-        call: true,
+        body: reminderBody,
+        smsBody: reminderSms,
+        businessHoursOnly: true,
         minCreatedAtMs: SCHEDULE_LAUNCH_MS,
     },
 ];
+/** Which written reminder (if any) a still-incomplete usta gets on this run. */
+function pickNextTier(input) {
+    const { createdAtMs, nowMs, sentTiers, lastSentMs } = input;
+    const hoursElapsed = (nowMs - createdAtMs) / (1000 * 60 * 60);
+    const inHours = (0, voice_outbound_satisfaction_call_1.isWithinIstanbulBusinessHours)(new Date(nowMs));
+    const next = TIERS.find((t) => hoursElapsed >= t.afterHours &&
+        !sentTiers.has(t.key) &&
+        (t.minCreatedAtMs === undefined || createdAtMs >= t.minCreatedAtMs) &&
+        (!t.businessHoursOnly || inHours));
+    if (!next)
+        return null;
+    if (lastSentMs && (nowMs - lastSentMs) / (1000 * 60 * 60) < MIN_HOURS_BETWEEN_REMINDERS)
+        return null;
+    return next;
+}
 // Owner decision 2026-10-13: if a provider still hasn't responded 8 days
 // after signup (no interview, or documents still missing), automatically
 // stop them from submitting offers — `isActive: false` is the existing,
@@ -155,44 +124,78 @@ const TIERS = [
 // (provider_match_helpers.ts), which isEligibleNormalProvider /
 // isEligibleDiscoveryProvider both depend on — so this reuses the real
 // server-side bid gate (provider_offer_eligibility.ts) instead of inventing
-// a parallel one. Scoped by minCreatedAtMs the same way as the call tiers:
+// a parallel one. Scoped by SCHEDULE_LAUNCH_MS the same way as the tiers:
 // never retroactively deactivates the existing backlog.
 const SUSPEND_AFTER_HOURS = 192;
 /**
+ * The moment automatic application calls went live: written by the first run
+ * after deploy, then fixed. Only later sign-ups are called by this cron; older
+ * ones only when the office asks (providerOutreachAutomation).
+ */
+async function loadInstantCallFromMs(nowMs) {
+    const ref = db().collection('system_settings').doc('providerOnboardingNurture');
+    return db().runTransaction(async (tx) => {
+        const stored = (await tx.get(ref)).data()?.instantCallFrom;
+        if (stored?.toMillis)
+            return stored.toMillis();
+        tx.set(ref, { instantCallFrom: admin.firestore.Timestamp.fromMillis(nowMs) }, { merge: true });
+        return nowMs;
+    });
+}
+async function loadProviderDocs(nowMs, onlyProviderId) {
+    const users = db().collection('users');
+    if (onlyProviderId) {
+        const snap = await users.doc(onlyProviderId).get();
+        return snap.exists ? [snap] : [];
+    }
+    const [providers, newUsers] = await Promise.all([
+        users.where('userType', '==', 'provider').limit(300).get(),
+        // Sign-ups of the last week, so a new usta is never lost behind that limit.
+        users
+            .where('createdAt', '>=', admin.firestore.Timestamp.fromMillis(nowMs - 7 * 24 * 3600000))
+            .limit(300)
+            .get(),
+    ]);
+    const byId = new Map(providers.docs.map((d) => [d.id, d]));
+    for (const d of newUsers.docs) {
+        if (d.data().userType === 'provider')
+            byId.set(d.id, d);
+    }
+    return [...byId.values()];
+}
+/**
  * Finds providers stuck between "registered" and "approved" — either still
  * missing the category/city interview, or past that but missing the
- * always-required documents — and escalates: day 1 SMS, day 3 call, day 7
- * call, day 8 auto-suspend of bidding (owner spec, 2026-10-13). Immediate
- * contact at application time is handled elsewhere (createNotificationForUser
- * fires on the pending_review transition itself, see
- * notifyProviderApplicationStatus / onUserProviderStatusUpdated) — this cron
- * only covers the days-later escalation for providers who still haven't
- * responded. `onboardingReminderTiersSent` on the user doc prevents
- * re-sending a tier already delivered; `isActive` (once set false) prevents
- * re-suspending.
+ * always-required documents — and:
+ *   - phones new sign-ups as the calling rules allow (first after the owner's
+ *     head start, then at most three more times; provider_outreach_policy.ts),
+ *   - sends written reminders on day 1, 3 and 7,
+ *   - suspends bidding on day 8 (owner spec, 2026-10-13).
+ * `onboardingReminderTiersSent` on the user doc prevents re-sending a reminder;
+ * `isActive` (once set false) prevents re-suspending.
  *
- * Shared by the hourly cron and the staff-callable manual trigger below —
+ * Shared by the 5-minute cron and the staff-callable manual trigger below —
  * `onlyProviderId` scopes a run to one provider for that manual/test case;
  * omitted, it processes every eligible provider same as the cron.
  */
 async function runProviderOnboardingNurture(onlyProviderId) {
-    const snapshot = onlyProviderId
-        ? await db().collection('users').doc(onlyProviderId).get().then((snap) => ({
-            docs: snap.exists ? [snap] : [],
-            size: snap.exists ? 1 : 0,
-        }))
-        : await db().collection('users').where('userType', '==', 'provider').limit(300).get();
     const now = Date.now();
+    const instantCallFromMs = await loadInstantCallFromMs(now);
+    const docs = await loadProviderDocs(now, onlyProviderId);
+    let manualCalls;
     let sent = 0;
-    for (const doc of snapshot.docs) {
+    for (const doc of docs) {
         const user = doc.data();
-        if (isProviderApproved(user) || isProviderBlocked(user))
+        if ((0, provider_outreach_1.isProviderApproved)(user) || (0, provider_outreach_1.isProviderBlocked)(user))
             continue;
-        const needsInterview = missingInterview(user);
+        // A second record of an usta who is active under another account.
+        if (user.duplicateOfUid)
+            continue;
+        const needsInterview = (0, provider_outreach_1.missingInterview)(user);
         // Checking docs before the interview is even done would nag about the
         // wrong missing step — a quick-signup provider has no documents UI
         // until after they pick a category, so the interview gap always wins.
-        const missingDocs = needsInterview ? [] : missingRequiredDocs(user);
+        const missingDocs = needsInterview ? [] : (0, provider_outreach_1.missingRequiredDocs)(user);
         if (!needsInterview && missingDocs.length === 0)
             continue; // nothing missing, staff review pending — different problem
         const createdAt = user.createdAt;
@@ -205,9 +208,7 @@ async function runProviderOnboardingNurture(onlyProviderId) {
         // still fine, but a months-old dead lead should stay quiet forever.
         if (hoursElapsed > 24 * 30)
             continue;
-        if (createdAtMs >= SCHEDULE_LAUNCH_MS &&
-            hoursElapsed >= SUSPEND_AFTER_HOURS &&
-            user.isActive !== false) {
+        if (createdAtMs >= SCHEDULE_LAUNCH_MS && hoursElapsed >= SUSPEND_AFTER_HOURS && user.isActive !== false) {
             try {
                 await doc.ref.set({
                     isActive: false,
@@ -229,79 +230,79 @@ async function runProviderOnboardingNurture(onlyProviderId) {
                 });
             }
         }
-        const sentTiers = new Set(user.onboardingReminderTiersSent ?? []);
-        const nextTier = TIERS.find((t) => hoursElapsed >= t.afterHours &&
-            !sentTiers.has(t.key) &&
-            (t.minCreatedAtMs === undefined || createdAtMs >= t.minCreatedAtMs) &&
-            // A call-tier reached outside business hours is left unsent (not
-            // consumed) so the next in-hours cron tick delivers it — the push/
-            // SMS half of a call tier shouldn't fire hours before the call does.
-            (!t.call || (0, voice_outbound_satisfaction_call_1.isWithinIstanbulBusinessHours)()));
-        if (!nextTier)
-            continue;
         const lastSentAt = user.lastOnboardingReminderAt;
-        const lastSentMs = lastSentAt?.toMillis?.();
-        if (lastSentMs && (now - lastSentMs) / (1000 * 60 * 60) < MIN_HOURS_BETWEEN_REMINDERS)
-            continue;
-        const missingText = missingDocs.map((d) => d.label).join(', ');
-        const state = { needsInterview, missingDocsText: missingText };
-        const providerName = text(user.firstName) || text(user.displayName) || 'Usta';
-        try {
-            await (0, notification_engine_1.createNotificationForUser)(doc.id, 'providerOnboardingReminder', {
-                title: nextTier.title,
-                body: nextTier.body(state),
-                actionRoute: '/provider_home',
-            }, {
-                smsOverride: nextTier.smsBody(state),
-                channelAllowlist: nextTier.channelAllowlist,
-            });
-            await doc.ref.set({
-                onboardingReminderTiersSent: admin.firestore.FieldValue.arrayUnion(nextTier.key),
-                lastOnboardingReminderAt: admin.firestore.FieldValue.serverTimestamp(),
-            }, { merge: true });
-            if (nextTier.call) {
-                const toNumber = (0, phone_verification_core_1.normalizePhoneE164)(user.phoneNumberE164 ?? user.phoneNumber);
-                if (toNumber) {
-                    void (0, voice_outbound_satisfaction_call_1.triggerProviderOnboardingCall)({
-                        providerId: doc.id,
-                        providerName,
-                        toNumber,
-                        missingDocumentsText: missingText,
-                    });
-                }
+        const nextTier = pickNextTier({
+            createdAtMs,
+            nowMs: now,
+            sentTiers: new Set(user.onboardingReminderTiersSent ?? []),
+            lastSentMs: lastSentAt?.toMillis?.(),
+        });
+        if (nextTier) {
+            const state = { needsInterview, missingDocsText: missingDocs.map((d) => d.label).join(', ') };
+            try {
+                await (0, notification_engine_1.createNotificationForUser)(doc.id, 'providerOnboardingReminder', { title: nextTier.title, body: nextTier.body(state), actionRoute: '/provider_home' }, { smsOverride: nextTier.smsBody(state), channelAllowlist: nextTier.channelAllowlist });
+                await doc.ref.set({
+                    onboardingReminderTiersSent: admin.firestore.FieldValue.arrayUnion(nextTier.key),
+                    lastOnboardingReminderAt: admin.firestore.FieldValue.serverTimestamp(),
+                }, { merge: true });
+                sent += 1;
+                console.log('PROVIDER_ONBOARDING_REMINDER_SENT', { providerId: doc.id, tier: nextTier.key });
             }
-            sent += 1;
-            console.log('PROVIDER_ONBOARDING_REMINDER_SENT', { providerId: doc.id, tier: nextTier.key });
+            catch (error) {
+                console.error('PROVIDER_ONBOARDING_REMINDER_FAILED', {
+                    providerId: doc.id,
+                    tier: nextTier.key,
+                    message: error instanceof Error ? error.message : String(error),
+                });
+            }
         }
-        catch (error) {
-            console.error('PROVIDER_ONBOARDING_REMINDER_FAILED', {
-                providerId: doc.id,
-                tier: nextTier.key,
-                message: error instanceof Error ? error.message : String(error),
-            });
+        // Owner 2026-12-09: "Gelen her usta anında aransın" — never the backlog.
+        // 2026-12-24: the owner phones first; the rules hold Elif back for an hour.
+        if (createdAtMs >= instantCallFromMs && (0, provider_outreach_policy_1.isWithinOutreachWindow)(now)) {
+            try {
+                manualCalls ?? (manualCalls = await (0, provider_outreach_1.loadManualCalls)(now));
+                const result = await (0, provider_outreach_1.requestProviderCall)({
+                    providerId: doc.id,
+                    reason: 'belge_eksik',
+                    nowMs: now,
+                    manualCalls,
+                });
+                if (result.called)
+                    sent += 1;
+            }
+            catch (error) {
+                console.error('PROVIDER_ONBOARDING_CALL_FAILED', {
+                    providerId: doc.id,
+                    message: error instanceof Error ? error.message : String(error),
+                });
+            }
         }
     }
     console.log('PROVIDER_ONBOARDING_NURTURE_RUN_DONE', {
-        checked: snapshot.docs.length,
+        checked: docs.length,
         sent,
         onlyProviderId: onlyProviderId ?? null,
     });
-    return { checked: snapshot.docs.length, sent };
+    return { checked: docs.length, sent };
 }
 exports.providerOnboardingNurtureCron = (0, scheduler_1.onSchedule)({
-    schedule: 'every 60 minutes',
+    // 5 minutes so a call goes out soon after it falls due. A cron rather than a
+    // sign-up trigger: it already handles "outside calling hours, call later".
+    schedule: 'every 5 minutes',
     timeZone: 'Europe/Istanbul',
+    timeoutSeconds: 300,
     secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS, voice_outbound_satisfaction_call_1.ELEVENLABS_API_KEY],
 }, async () => {
+    // Rides on this 5-minute cron: closes Elif calls whose result never came.
+    await (0, voice_outbound_no_answer_1.sweepUnansweredOutboundCases)(Date.now()).catch((error) => console.error('VOICE_NO_ANSWER_SWEEP_FAILED', error instanceof Error ? error.message : String(error)));
     await runProviderOnboardingNurture();
 });
 /**
  * Staff-only manual trigger — lets CRM/ops re-run or test onboarding
- * reminders without waiting for the hourly cron tick. With `providerId`,
+ * reminders without waiting for the next cron tick. With `providerId`,
  * scopes to that one usta; omitted, runs the exact same full batch as the
- * cron. Ignores nothing about the tiering itself — still requires enough
- * hours to have elapsed since signup and still skips a tier already sent;
- * it only skips the wait for the next cron invocation.
+ * cron. Ignores nothing about the tiering or the calling rules; it only skips
+ * the wait for the next cron invocation.
  */
 exports.adminRunProviderOnboardingNurture = (0, https_1.onCall)({ secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS, voice_outbound_satisfaction_call_1.ELEVENLABS_API_KEY] }, async (request) => {
     const ctx = await (0, staff_permissions_1.loadStaffContext)(request);

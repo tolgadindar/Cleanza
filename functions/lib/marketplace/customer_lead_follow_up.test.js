@@ -58,6 +58,9 @@ const active = (over = {}) => ({
         };
         strict_1.default.equal(reason(freshLead({ alertSuppressed: true })), 'flood');
         strict_1.default.equal(reason(freshLead({ providerIntent: true })), 'provider_intent');
+        // The product page's waitlist asked for no call: no SMS, no AI call (19 Dec).
+        strict_1.default.equal(reason(freshLead({ source: 'urun_bekleme' })), 'product_waitlist');
+        strict_1.default.equal(reason(freshLead({ source: 'baska' })), 'enroll');
         strict_1.default.equal(reason(freshLead({ status: 'contacted' })), 'not_new');
         strict_1.default.equal(reason(freshLead(), NOON_ISH + customer_lead_follow_up_1.DAY_MS), 'phone_recent');
         strict_1.default.equal(reason(freshLead({ followUp: active() })), 'already_has_follow_up');
@@ -84,6 +87,24 @@ const active = (over = {}) => ({
         strict_1.default.equal((0, customer_lead_follow_up_1.nextDueAfter)(1, created, NOON_ISH), NOON_ISH);
         strict_1.default.equal((0, customer_lead_follow_up_1.nextDueAfter)(2, created, NOON_ISH), NOON_ISH + customer_lead_follow_up_1.HOUR_MS);
         strict_1.default.equal((0, customer_lead_follow_up_1.nextDueAfter)(3, created, NOON_ISH), NOON_ISH + customer_lead_follow_up_1.HOUR_MS);
+    });
+    (0, node_test_1.it)('Elif call #1 waits for the owner: 60 minutes of 09:00-19:00 time', () => {
+        const ist = (stamp) => Date.parse(`${stamp}:00+03:00`);
+        const due = (created, now, step = 2) => (0, customer_lead_follow_up_1.decideStep)({ ...freshLead({ createdAt: ist(created) }), followUp: active({ step, nextActionAt: ist(now) }) }, ist(now));
+        strict_1.default.deepEqual(due('2026-12-02T14:00', '2026-12-02T14:30'), {
+            kind: 'defer', until: ist('2026-12-02T15:00'), reason: 'owner_head_start',
+        });
+        strict_1.default.deepEqual(due('2026-12-02T14:00', '2026-12-02T15:00'), { kind: 'run', action: 'call_1' });
+        // Overnight: not at 09:00 sharp, even for a request already waiting with the old due time.
+        strict_1.default.deepEqual(due('2026-12-02T22:00', '2026-12-03T09:00'), {
+            kind: 'defer', until: ist('2026-12-03T10:00'), reason: 'owner_head_start',
+        });
+        strict_1.default.deepEqual(due('2026-12-02T22:00', '2026-12-03T10:00'), { kind: 'run', action: 'call_1' });
+        // The 30-minute team re-alert is now the owner's reminder and does not wait.
+        strict_1.default.deepEqual(due('2026-12-02T14:00', '2026-12-02T14:30', 1), { kind: 'run', action: 'team_realert' });
+        // Marked as called: no Elif call at all.
+        const handled = { ...freshLead({ status: 'contacted' }), followUp: active({ step: 2 }) };
+        strict_1.default.equal((0, customer_lead_follow_up_1.decideStep)(handled, NOON_ISH).kind, 'stop');
     });
     (0, node_test_1.it)('stops when the request is handled, deleted or opted out', () => {
         strict_1.default.deepEqual((0, customer_lead_follow_up_1.decideStep)(null, NOON_ISH), { kind: 'stop', reason: 'deleted' });
@@ -193,6 +214,10 @@ const active = (over = {}) => ({
         for (let i = 0; f.state === 'active' && i < 40; i++) {
             const now = f.nextActionAt + customer_lead_follow_up_1.MINUTE_MS;
             const d = (0, customer_lead_follow_up_1.decideStep)({ ...freshLead(), followUp: f }, now);
+            if (d.kind === 'defer' && d.reason === 'owner_head_start') {
+                f.nextActionAt = d.until;
+                continue;
+            }
             strict_1.default.equal(d.kind, 'run', JSON.stringify(d));
             ran.push([d.action, now]);
             for (const [key, value] of Object.entries((0, customer_lead_follow_up_1.advanceFields)(f.step, NOON_ISH, now))) {

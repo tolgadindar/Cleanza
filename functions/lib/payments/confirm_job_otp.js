@@ -145,7 +145,13 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
     const isTestData = job.isTestData === true ||
         mock ||
         String(job.testRunId ?? '').trim().length > 0;
-    if (customerId) {
+    const acceptedBySmsCode = (0, product_order_core_1.smsCodeIsDeliveryAcceptance)({
+        isProductOrder: productOrder,
+        actorIsProvider,
+        actorIsCustomer,
+        matchedSmsCode: otpMatchesHash,
+    });
+    if (customerId && !acceptedBySmsCode) {
         await (0, legal_acceptance_assert_1.assertLegalRequirements)({
             uid: customerId,
             actionKey: legal_acceptance_assert_1.LegalProtectedAction.customerFinalDelivery,
@@ -183,6 +189,8 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
             customerOtpConfirmedAt: ts,
             completedAt: ts,
             finalDeliveryId: delivery.finalDeliveryId,
+            // How the buyer approved the delivery, kept for a later dispute.
+            ...(acceptedBySmsCode ? { deliveryAcceptedVia: 'sms_code_given_to_seller' } : {}),
         },
     };
     if (mock) {

@@ -88,8 +88,12 @@ const PROVIDER_HOST = 'https://cleanza-app-35ca2.web.app';
 // fail with netgsm_20 (seen live 2026-12-07 with 168/178-char texts). Keep every
 // text <= SMS_MAX_CHARS; Tolga approved these shortened texts on 2026-12-07.
 exports.SMS_MAX_CHARS = 150;
-exports.LEAD_SMS = 'Cleanza: Usta başvurunuz alındı. Kimlik, ikamet ve adli sicil belgenizi ' +
-    `uygulamadan yükleyin, başvurunuz incelensin: ${PROVIDER_HOST}`;
+// 2026-12-09 (Tolga approved): first contact asks for the account, not the
+// documents — the old "upload ID, residence and criminal record" text left
+// almost every lead without an account. Documents follow from the account SMS
+// and the onboarding nurture.
+exports.LEAD_SMS = 'Cleanza: Usta başvurun alındı. Telefonunla 1 dakikada hesabını aç, ' +
+    `bölgendeki işleri gör. Belgeleri sonra yüklersin: ${PROVIDER_HOST}`;
 // Same labels as provider_onboarding_nurture.ts ALWAYS_REQUIRED_DOCS
 // (canonical list: lib/core/services/provider_document_status.dart).
 const ALWAYS_REQUIRED_DOCS = [

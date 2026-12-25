@@ -199,7 +199,7 @@ async function createNotificationForUser(userId, eventKey, payload, options) {
         }
         else {
             (0, email_provider_1.checkEmailConfigPresence)();
-            const subject = copy.emailSubject ?? payload.title;
+            const subject = payload.emailSubject ?? copy.emailSubject ?? payload.title;
             const result = await (0, email_provider_1.sendEmailNotification)({
                 toEmail,
                 subject,

@@ -46,6 +46,7 @@ const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const cleanza_pricing_1 = require("../pricing/cleanza_pricing");
 const finance_config_1 = require("../pricing/finance_config");
 const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
+const phone_identity_registry_1 = require("../identity/phone_identity_registry");
 const team_execution_1 = require("./team_execution");
 const team_leader_authority_1 = require("./team_leader_authority");
 const provider_team_membership_1 = require("./provider_team_membership");
@@ -730,12 +731,14 @@ exports.inviteTeamMember = (0, https_1.onCall)(async (request) => {
             const phoneSnap = await db()
                 .collection('users')
                 .where('phoneNumber', '==', invitedPhone)
-                .limit(1)
+                .limit(5)
                 .get();
-            if (phoneSnap.empty) {
+            // The usta's own account, never their separate buyer account (same phone).
+            const invited = phoneSnap.docs.find((doc) => !(0, phone_identity_registry_1.isSeparateBuyerUid)(doc.id));
+            if (!invited) {
                 throw new https_1.HttpsError('not-found', 'Kullanıcı bulunamadı veya davet gönderilemedi');
             }
-            invitedUserId = phoneSnap.docs[0].id;
+            invitedUserId = invited.id;
         }
         else {
             throw new https_1.HttpsError('invalid-argument', 'E-posta veya telefon gerekli');

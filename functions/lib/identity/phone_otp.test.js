@@ -50,7 +50,7 @@ const src = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, 'src', 'iden
         strict_1.default.ok(sendCallIndex < refSetIndex, 'the challenge/cooldown doc must only be written after a successful send');
     });
     (0, node_test_1.it)('sendPhoneOtp declares the Netgsm secrets it needs at runtime', () => {
-        strict_1.default.match(src, /onCall\(\{ secrets: \[\.\.\.NOTIFICATION_SMS_SECRETS\] \}, sendPhoneOtpHandler\)/);
+        strict_1.default.match(src, /sendPhoneOtp = onCall\(\s*\{ region: PRODUCT_PAGE_CALLABLE_REGIONS, secrets: \[\.\.\.NOTIFICATION_SMS_SECRETS\] \},\s*sendPhoneOtpHandler,\s*\)/);
     });
     (0, node_test_1.it)('both callables are registered in index.ts', () => {
         const indexSrc = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, 'src', 'index.ts'), 'utf8');
@@ -78,7 +78,7 @@ const src = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, 'src', 'iden
         const providerBody = src.slice(src.indexOf('async function provisionProviderSession'), src.indexOf('export async function verifyPhoneOtpHandler'));
         (0, node_test_1.it)('is only taken for an explicit role=provider on the anonymous path', () => {
             strict_1.default.match(verifyBody, /request\.data\?\.role \?\? ''\)\.trim\(\) === 'provider'/);
-            strict_1.default.match(verifyBody, /return provisionProviderSession\(phone, request\.data\?\.displayName\)/);
+            strict_1.default.match(verifyBody, /return provisionProviderSession\(phone, request\.data\?\.displayName, request\.data\?\.email\)/);
             // The authenticated (uid) branch never reads `role`.
             const authedBranch = verifyBody.slice(0, verifyBody.indexOf('} else {'));
             strict_1.default.doesNotMatch(authedBranch, /request\.data\?\.role/);
@@ -101,7 +101,7 @@ const src = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, 'src', 'iden
         });
         (0, node_test_1.it)('creates the profile fields only for a brand-new account, never overwrites an existing usta', () => {
             strict_1.default.match(providerBody, /\.\.\.\(decision\.isNew\s*\?\s*\{/);
-            strict_1.default.match(providerBody, /claimVerifiedPhoneIdentity\(\{ uid, phoneE164: phone, roles: \['provider'\] \}\)/);
+            strict_1.default.match(providerBody, /claimVerifiedPhoneIdentity\(\{ uid, phoneE164: phone, roles: \['provider'\], proven: true \}\)/);
         });
         (0, node_test_1.it)('mints a customToken and keeps the customer guest path untouched', () => {
             strict_1.default.match(providerBody, /createCustomToken\(uid\)/);
@@ -171,5 +171,9 @@ const src = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, 'src', 'iden
         strict_1.default.match(challengeBlock, /allow read, write: if false/);
         const verifiedBlock = rulesSrc.slice(rulesSrc.indexOf('match /phoneOtpVerified/'), rulesSrc.indexOf('match /phoneOtpVerified/') + 150);
         strict_1.default.match(verifiedBlock, /allow write: if false/);
+        // Belge kimliği telefon numarası: kayıt akışı tek belge okur, listeleme kapalı.
+        strict_1.default.match(verifiedBlock, /allow get: if true/);
+        strict_1.default.match(verifiedBlock, /allow list: if false/);
+        strict_1.default.doesNotMatch(verifiedBlock, /allow read/);
     });
 });

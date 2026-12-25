@@ -37,6 +37,7 @@ exports.STAFF_MANAGEMENT_PERMISSIONS = exports.ROLE_TEMPLATES = exports.PERMISSI
 exports.permissionsMapFromScopes = permissionsMapFromScopes;
 exports.defaultPermissionsForRoleTemplate = defaultPermissionsForRoleTemplate;
 exports.mergePermissionOverrides = mergePermissionOverrides;
+exports.resolvePermissionsForUpdate = resolvePermissionsForUpdate;
 exports.isStaffEmploymentActive = isStaffEmploymentActive;
 exports.sanitizeStaffProjection = sanitizeStaffProjection;
 exports.isRecentSignIn = isRecentSignIn;
@@ -164,6 +165,8 @@ exports.PERMISSION_SCOPES = [
     'project.approve_payment_plan',
     'project.advisor.view_assigned',
     'project.advisor.recommend',
+    // Seller-firm prospects: the sales caller's queue (seller_prospect_queue.ts).
+    'seller_prospects.work',
 ];
 exports.ROLE_TEMPLATES = [
     'super_admin',
@@ -176,6 +179,7 @@ exports.ROLE_TEMPLATES = [
     'quality_control_agent',
     'read_only_auditor',
     'strategic_field_advisor',
+    'seller_outreach_agent',
 ];
 exports.STAFF_MANAGEMENT_PERMISSIONS = [
     'staff.read',
@@ -377,6 +381,8 @@ const ROLE_DEFAULTS = {
         'project.advisor.view_assigned',
         'project.advisor.recommend',
     ],
+    // The sales caller who rings back the firms Elif found hot (owner, 2026-12-12).
+    seller_outreach_agent: ['crm.access', 'seller_prospects.work'],
 };
 function permissionsMapFromScopes(scopes) {
     const map = {};
@@ -405,6 +411,35 @@ function mergePermissionOverrides(template, overrides) {
             merged[scope] = false;
     }
     return merged;
+}
+/**
+ * Permissions to store when an admin saves the permissions form.
+ *
+ * Same role: the stored overrides stay and the submitted switches apply on top.
+ *
+ * Role changed: start from the new role's defaults. The form always submits
+ * every switch, so the old role's permissions used to ride along as
+ * "overrides" and a role change changed nothing (2026-12-13: an account moved
+ * to the seller caller role kept 83 manager permissions and still could not
+ * open its own queue). Only a switch the admin actually flipped in this save -
+ * one that differs from what was stored - carries over to the new role.
+ */
+function resolvePermissionsForUpdate(args) {
+    const stored = args.stored && typeof args.stored === 'object' ? args.stored : {};
+    const submitted = args.submitted && typeof args.submitted === 'object' ? args.submitted : {};
+    const next = String(args.nextRoleTemplate ?? '').trim();
+    if (next === String(args.currentRoleTemplate ?? '').trim()) {
+        return mergePermissionOverrides(next, { ...stored, ...submitted });
+    }
+    const flipped = {};
+    for (const scope of exports.PERMISSION_SCOPES) {
+        const value = submitted[scope];
+        if (typeof value !== 'boolean')
+            continue;
+        if (value !== (stored[scope] === true))
+            flipped[scope] = value;
+    }
+    return mergePermissionOverrides(next, flipped);
 }
 function parseTruthy(value) {
     if (value === true || value === 1)

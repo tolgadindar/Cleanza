@@ -186,6 +186,18 @@ const line = (overrides = {}) => ({
         strict_1.default.deepEqual((0, product_order_core_1.normalizeInstallZoneFees)({ Bornova: 500, Buca: '', Konak: 0 }), { Bornova: 500 });
         strict_1.default.throws(() => (0, product_order_core_1.normalizeInstallZoneFees)({ Kadıköy: 500 }));
     });
+    (0, node_test_1.it)('her ilin kendi ilçeleri; ilsiz kayıt İzmir sayılır', () => {
+        strict_1.default.deepEqual((0, product_order_core_1.productDistricts)('İzmir'), (0, product_order_core_1.izmirDistricts)());
+        strict_1.default.ok((0, product_order_core_1.productDistricts)('Ankara').includes('Çankaya'));
+        strict_1.default.ok((0, product_order_core_1.productDistricts)('istanbul').includes('Kadıköy'));
+        strict_1.default.deepEqual((0, product_order_core_1.productDistricts)('Atlantis'), []);
+        strict_1.default.equal((0, product_order_core_1.productCity)(undefined), 'İzmir');
+        strict_1.default.equal((0, product_order_core_1.productCity)('ankara'), 'Ankara');
+        strict_1.default.deepEqual((0, product_order_core_1.normalizeInstallZoneFees)({ Çankaya: 500, Mamak: 0 }, 'Ankara'), { Çankaya: 500 });
+        // Başka ilin ilçesi kabul edilmez.
+        strict_1.default.throws(() => (0, product_order_core_1.normalizeInstallZoneFees)({ Bornova: 500 }, 'Ankara'));
+        strict_1.default.throws(() => (0, product_order_core_1.normalizeInstallZoneFees)({ Çankaya: 500 }));
+    });
 });
 (0, node_test_1.describe)('sipariş yaşam döngüsü', () => {
     (0, node_test_1.it)('müşteri montajdan önce iptal edebilir, sonra edemez', () => {
@@ -330,7 +342,9 @@ const line = (overrides = {}) => ({
         strict_1.default.match(block, /match \/customer\/\{docId\}[\s\S]*?resource\.data\.customerId == request\.auth\.uid/);
         const orders = src('marketplace/product_orders.ts');
         strict_1.default.match(orders, /collection\('productOrderPrivate'\)\.doc\(jobId\)\.collection\('customer'\)\.doc\('summary'\)/);
-        const summary = orders.slice(orders.indexOf(".collection('customer').doc('summary')"), orders.indexOf('await batch.commit();', orders.indexOf(".collection('customer').doc('summary')")));
+        const write = orders.indexOf(".collection('customer').doc('summary')", orders.indexOf('...pricingFieldsForFirestore(quote.pricing)'));
+        strict_1.default.ok(write > 0);
+        const summary = orders.slice(write, orders.indexOf('await batch.commit();', write));
         strict_1.default.doesNotMatch(summary, /pricingFieldsForFirestore|providerAmount|platformFee|cleanzaNet/);
     });
     (0, node_test_1.it)('usta/operatör adres erişimi iş kapanınca (tamamlanma, iptal) biter', () => {
@@ -372,5 +386,211 @@ const line = (overrides = {}) => ({
         const block = storage.slice(storage.indexOf('match /productListings/{providerId}'), storage.indexOf('match /productOrders/{jobId}'));
         strict_1.default.match(block, /\|\| isActiveStaff\(\)\s*\)\s*&& request\.resource\.contentType in \['image\/jpeg', 'image\/png', 'image\/webp'\]\s*&& request\.resource\.size <= 8 \* 1024 \* 1024;/);
         strict_1.default.match(block, /allow delete: if request\.auth != null && request\.auth\.uid == providerId;/);
+    });
+});
+(0, node_test_1.describe)('usta gözünden: sipariş düştü, usta kaçırmasın, erken işaret parayı erken çözmesin', () => {
+    const HOUR = 60 * 60 * 1000;
+    // Istanbul is UTC+3: 13 Dec 2026 12:00 Istanbul = 09:00 UTC.
+    const istanbul = (day, hour, minute = 0) => Date.UTC(2026, 11, day, hour - 3, minute);
+    const remind = (paidAtMs, nowMs, remindersSent) => (0, product_order_core_1.resolveSellerReminder)({ paidAtMs, deadlineMs: paidAtMs + product_order_core_1.SELLER_RESPONSE_WINDOW_MS, nowMs, remindersSent });
+    (0, node_test_1.it)('gece 22:00-08:00 arası hatırlatma yok', () => {
+        strict_1.default.equal((0, product_order_core_1.isQuietHourInIstanbul)(istanbul(13, 21, 59)), false);
+        strict_1.default.equal((0, product_order_core_1.isQuietHourInIstanbul)(istanbul(13, 22)), true);
+        strict_1.default.equal((0, product_order_core_1.isQuietHourInIstanbul)(istanbul(14, 3)), true);
+        strict_1.default.equal((0, product_order_core_1.isQuietHourInIstanbul)(istanbul(14, 7, 59)), true);
+        strict_1.default.equal((0, product_order_core_1.isQuietHourInIstanbul)(istanbul(14, 8)), false);
+    });
+    (0, node_test_1.it)('gündüz ödenen sipariş: 3. saatte ilk, son 4 saatte ikinci hatırlatma, her biri bir kez', () => {
+        const paid = istanbul(13, 10);
+        strict_1.default.equal(remind(paid, istanbul(13, 12), 0), 'none');
+        strict_1.default.equal(remind(paid, istanbul(13, 13), 0), 'remind_1');
+        strict_1.default.equal(remind(paid, istanbul(13, 13, 30), 1), 'none');
+        // Deadline 14 Dec 10:00 -> four hours before is 06:00, in the night: moved to 20:00 the evening before.
+        strict_1.default.equal((0, product_order_core_1.sellerLastReminderDueMs)(paid + product_order_core_1.SELLER_RESPONSE_WINDOW_MS), istanbul(13, 20));
+        strict_1.default.equal(remind(paid, istanbul(13, 19, 30), 1), 'none');
+        strict_1.default.equal(remind(paid, istanbul(13, 20), 1), 'remind_2');
+        strict_1.default.equal(remind(paid, istanbul(13, 20, 30), 2), 'none');
+        // Deadline passed: the expiry job takes over, no reminder.
+        strict_1.default.equal(remind(paid, istanbul(14, 10), 1), 'none');
+    });
+    (0, node_test_1.it)('öğleden sonra ödenen sipariş: son hatırlatma gerçekten son 4 saatte', () => {
+        const paid = istanbul(13, 16);
+        strict_1.default.equal((0, product_order_core_1.sellerLastReminderDueMs)(paid + product_order_core_1.SELLER_RESPONSE_WINDOW_MS), istanbul(14, 12));
+        strict_1.default.equal(remind(paid, istanbul(14, 11, 30), 1), 'none');
+        strict_1.default.equal(remind(paid, istanbul(14, 12), 1), 'remind_2');
+    });
+    (0, node_test_1.it)('gece ödenen sipariş: ilk hatırlatma sabah 08:00, son hatırlatma önceki akşam 20:00 (gece yarısı değil)', () => {
+        const paid = istanbul(13, 2);
+        strict_1.default.equal(remind(paid, istanbul(13, 5), 0), 'none');
+        strict_1.default.equal(remind(paid, istanbul(13, 7, 30), 0), 'none');
+        strict_1.default.equal(remind(paid, istanbul(13, 8), 0), 'remind_1');
+        // Deadline 14 Dec 02:00 -> 22:00 the night before is quiet -> 20:00 that evening.
+        strict_1.default.equal((0, product_order_core_1.sellerLastReminderDueMs)(paid + product_order_core_1.SELLER_RESPONSE_WINDOW_MS), istanbul(13, 20));
+        strict_1.default.equal(remind(paid, istanbul(13, 20), 1), 'remind_2');
+        strict_1.default.equal(remind(paid, istanbul(13, 23), 1), 'none');
+    });
+    (0, node_test_1.it)('ilk hatırlatma hiç gitmediyse son hatırlatma yine gider; süresi olmayan siparişe dokunulmaz', () => {
+        const paid = istanbul(13, 16);
+        strict_1.default.equal(remind(paid, istanbul(14, 13), 0), 'remind_2');
+        strict_1.default.equal((0, product_order_core_1.resolveSellerReminder)({ paidAtMs: paid, deadlineMs: 0, nowMs: istanbul(13, 20), remindersSent: 0 }), 'none');
+    });
+    (0, node_test_1.it)('onaylanıp montaj saati bir gün geçen sipariş gecikmiş sayılır', () => {
+        const scheduled = istanbul(15, 9);
+        strict_1.default.equal((0, product_order_core_1.isInstallOverdue)(scheduled, scheduled + 23 * HOUR), false);
+        strict_1.default.equal((0, product_order_core_1.isInstallOverdue)(scheduled, scheduled + 24 * HOUR), true);
+        strict_1.default.equal((0, product_order_core_1.isInstallOverdue)(0, scheduled), false);
+    });
+    (0, node_test_1.it)('montaj tarihinden önce "takıldı" işaretlenirse 3 günlük otomatik tamamlama montaj tarihinden sayılır', () => {
+        const scheduled = istanbul(20, 9);
+        const markedEarly = istanbul(14, 12);
+        const start = (0, product_order_core_1.autoConfirmClockStartMs)(markedEarly, scheduled);
+        strict_1.default.equal(start, scheduled);
+        const action = (nowMs) => (0, product_order_core_1.resolveAutoConfirmAction)({ installedAtMs: start, nowMs, remindersSent: 2, hasOpenIssue: false });
+        // Three days after the early mark the order used to complete and pay out: before the install date.
+        strict_1.default.equal(action(markedEarly + 3 * product_order_core_1.AUTO_CONFIRM_DAY_MS), 'none');
+        strict_1.default.equal(action(scheduled + 3 * product_order_core_1.AUTO_CONFIRM_DAY_MS), 'complete');
+        // Marked on time or late: unchanged.
+        strict_1.default.equal((0, product_order_core_1.autoConfirmClockStartMs)(scheduled + 2 * HOUR, scheduled), scheduled + 2 * HOUR);
+        strict_1.default.equal((0, product_order_core_1.autoConfirmClockStartMs)(scheduled, 0), scheduled);
+        strict_1.default.equal((0, product_order_core_1.autoConfirmClockStartMs)(0, scheduled), 0);
+    });
+    (0, node_test_1.it)('hatırlatma, gecikme uyarısı ve personel bildirimi sipariş akışına bağlı', () => {
+        const src = (0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '..', '..', 'src', 'marketplace', 'product_orders.ts'), 'utf8');
+        strict_1.default.match(src, /if \(!isSellerResponseExpired\(millis\(order\.sellerDeadlineAt\), nowMs\)\) \{\s*await remindSellerToRespond\(/);
+        strict_1.default.match(src, /installedAtMs: autoConfirmClockStartMs\(millis\(order\.installedAt\), millis\(order\.scheduledAt\)\)/);
+        strict_1.default.match(src, /await alertOverdueInstalls\(Date\.now\(\)\)/);
+        strict_1.default.match(src, /job\.isPaid === true && params\.actor !== 'customer'\) \{\s*await notifyStaffOfEvent\(/);
+        // The reminder is marked before it is sent, and has its own notification id.
+        strict_1.default.match(src, /sellerRemindersSent: last \? 2 : 1[\s\S]{0,1500}notificationId: `\$\{jobId\}_product_seller_\$\{action\}`/);
+    });
+});
+(0, node_test_1.describe)('usta gözünden: müşterinin SMS kodu teslim onayıdır, usta telefonundan haberdar olur', () => {
+    const read = (rel) => (0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '..', '..', 'src', rel), 'utf8');
+    (0, node_test_1.it)('usta, müşteriye SMS ile giden kodu girerse uygulamadaki "Teslimatı onayla" adımı aranmaz', () => {
+        const base = { isProductOrder: true, actorIsProvider: true, actorIsCustomer: false, matchedSmsCode: true };
+        strict_1.default.equal((0, product_order_core_1.smsCodeIsDeliveryAcceptance)(base), true);
+        // Ordinary job, a buyer confirming in the app, or a test code: the rule is unchanged.
+        strict_1.default.equal((0, product_order_core_1.smsCodeIsDeliveryAcceptance)({ ...base, isProductOrder: false }), false);
+        strict_1.default.equal((0, product_order_core_1.smsCodeIsDeliveryAcceptance)({ ...base, actorIsCustomer: true }), false);
+        strict_1.default.equal((0, product_order_core_1.smsCodeIsDeliveryAcceptance)({ ...base, actorIsProvider: false }), false);
+        strict_1.default.equal((0, product_order_core_1.smsCodeIsDeliveryAcceptance)({ ...base, matchedSmsCode: false }), false);
+    });
+    (0, node_test_1.it)('confirmJobOtp: yalnız SMS koduyla eşleşen ürün siparişinde sözleşme şartı atlanır ve kayda yazılır', () => {
+        const src = read('payments/confirm_job_otp.ts');
+        strict_1.default.match(src, /matchedSmsCode: otpMatchesHash,/);
+        strict_1.default.match(src, /if \(customerId && !acceptedBySmsCode\) \{\s*await assertLegalRequirements\(/);
+        strict_1.default.match(src, /acceptedBySmsCode \? \{ deliveryAcceptedVia: 'sms_code_given_to_seller' \} : \{\}/);
+        // The wrong-code branch still comes first: a wrong code never reaches the waiver.
+        strict_1.default.ok(src.indexOf("throw new HttpsError('invalid-argument', 'Onay kodu hatalı.')") < src.indexOf('const acceptedBySmsCode'));
+        // The buyer's SMS says what handing the code over means.
+        strict_1.default.match(read('marketplace/product_orders.ts'), /Memnunsaniz kodu ustaya verin/);
+    });
+    (0, node_test_1.it)('yeni sipariş, hatırlatma, iptal ve geciken montajda ustanın telefonuna anlık bildirim gider', () => {
+        const src = read('marketplace/product_orders.ts');
+        strict_1.default.match(src, /sendPushToUser\(sellerId, title, body, \{ jobId, type: 'product_order' \}\)\.catch\(/);
+        strict_1.default.match(src, /pushSeller\(sellerId, 'Yeni ürün siparişi'/);
+        strict_1.default.match(src, /last \? 'Siparişin onay süresi doluyor' : 'Onay bekleyen siparişiniz var',\s*last \?/);
+        strict_1.default.match(src, /pushSeller\(sellerId, 'Sipariş iptal edildi'/);
+        strict_1.default.match(src, /pushSeller\(sellerId, 'Montaj tamamlandı mı\?'/);
+        // A paid order cancelled by the buyer reaches the seller by SMS too, not only the in-app bell.
+        strict_1.default.match(src, /smsOverride: smsPlain\(`Cleanza: Siparis iptal edildi \(\$\{title\}\)\. Montaja gitmeyin\.`\)/);
+    });
+});
+(0, node_test_1.describe)('usta gözünden: onaydan sonra tarih değiştirme / vazgeçme, adres onayda açılır', () => {
+    const read = (rel) => (0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '..', '..', 'src', rel), 'utf8');
+    const HOUR = 60 * 60 * 1000;
+    const now = Date.UTC(2026, 11, 14, 9);
+    const check = (over = {}) => (0, product_order_core_1.checkSellerReschedule)({ stage: 'accepted', reschedulesUsed: 0, newAtMs: now + 24 * HOUR, nowMs: now, orderedAtMs: now, ...over });
+    (0, node_test_1.it)('tarih yalnız onaylanmış siparişte, ileri bir saate, 30 gün içinde ve en fazla 2 kez değişir', () => {
+        strict_1.default.equal(product_order_core_1.MAX_SELLER_RESCHEDULES, 2);
+        strict_1.default.equal(check(), 'ok');
+        strict_1.default.equal(check({ reschedulesUsed: 1 }), 'ok');
+        strict_1.default.equal(check({ reschedulesUsed: 2 }), 'limit');
+        for (const stage of ['awaiting_payment', 'awaiting_seller', 'installed', 'completed', 'cancelled', '']) {
+            strict_1.default.equal(check({ stage }), 'stage', stage);
+        }
+        strict_1.default.equal(check({ newAtMs: now }), 'date');
+        strict_1.default.equal(check({ newAtMs: now - HOUR }), 'date');
+        // The limit is the end of the 30th Istanbul day after the order, not 30 days from today.
+        const last = Date.parse('2027-01-13T23:59:59.999+03:00');
+        strict_1.default.equal((0, product_order_core_1.latestInstallMs)(now), last);
+        strict_1.default.equal(check({ newAtMs: last }), 'ok');
+        strict_1.default.equal(check({ newAtMs: last + 1 }), 'date');
+        strict_1.default.equal(check({ newAtMs: last, nowMs: now + 20 * 24 * HOUR }), 'ok');
+        strict_1.default.equal(check({ newAtMs: last + HOUR, nowMs: now + 20 * 24 * HOUR }), 'date');
+        // An order placed just after midnight in Istanbul counts from the new day.
+        strict_1.default.equal((0, product_order_core_1.latestInstallMs)(Date.parse('2026-12-15T00:30+03:00')), Date.parse('2027-01-14T23:59:59.999+03:00'));
+        strict_1.default.equal(check({ newAtMs: Number.NaN }), 'date');
+    });
+    (0, node_test_1.it)('usta yalnız onay ile "takıldı" arasında siparişi bırakabilir', () => {
+        strict_1.default.equal((0, product_order_core_1.canSellerWithdraw)('accepted'), true);
+        for (const stage of ['awaiting_payment', 'awaiting_seller', 'installed', 'completed', 'cancelled']) {
+            strict_1.default.equal((0, product_order_core_1.canSellerWithdraw)(stage), false, stage);
+        }
+    });
+    (0, node_test_1.it)('respondProductOrder: tarih değişikliği sayılır, saat dilimi el değiştirir, müşteriye SMS gider', () => {
+        const src = read('marketplace/product_orders.ts');
+        strict_1.default.match(src, /\['accept', 'reject', 'reschedule', 'withdraw'\]\.includes\(decision\)/);
+        const fn = src.slice(src.indexOf('async function rescheduleAcceptedOrder'), src.indexOf('export const markProductInstalled'));
+        // New window is taken before the write and given back if the write fails; the old one is freed after.
+        strict_1.default.match(fn, /if \(chosen && !sameSlot && !\(await bookInstallSlot\(uid, jobId, chosen\)\)\)/);
+        strict_1.default.match(fn, /catch \(error\) \{\s*if \(chosen && !sameSlot\) await releaseInstallSlot\(uid, jobId, chosen\)/);
+        strict_1.default.match(fn, /if \(previous && !sameSlot\) await releaseInstallSlot\(uid, jobId, previous\)/);
+        // Checked again inside the transaction, with a cancel in progress winning.
+        strict_1.default.match(fn, /isCancelInProgress\(fresh, Date\.now\(\)\)\s*\? 'stage'\s*: checkSellerReschedule\(/);
+        strict_1.default.match(fn, /sellerRescheduleCount: next,/);
+        strict_1.default.match(fn, /overdueInstallAlerted: false,/);
+        strict_1.default.match(fn, /smsOverride: smsPlain\(\s*`Cleanza: Usta montaj tarihini degistirdi\. Yeni tarih: \$\{dateText\}\./);
+    });
+    (0, node_test_1.it)('usta vazgeçerse: neden zorunlu, müşteriye tam iade ve doğru metin, personele bildirim', () => {
+        const src = read('marketplace/product_orders.ts');
+        strict_1.default.match(src, /if \(decision === 'withdraw'\) \{\s*if \(!canSellerWithdraw\(stage\)\) throw/);
+        strict_1.default.match(src, /if \(why\.length < 5\) throw new HttpsError\('invalid-argument'/);
+        strict_1.default.match(src, /reason: `seller_withdrew: \$\{why\}`,\s*sellerWithdrew: true,/);
+        // The stage is checked again under the cancel lock.
+        strict_1.default.match(src, /if \(params\.sellerWithdrew === true && !canSellerWithdraw\(stage\)\) \{/);
+        strict_1.default.match(src, /'usta montaja gelemeyeceğini bildirdi\.'/);
+        strict_1.default.match(src, /Usta montaja gelemeyecegini bildirdi, siparisiniz iptal edildi\. Odemenizin tamami iade edildi\./);
+        strict_1.default.match(src, /'Usta onayladığı siparişten vazgeçti'/);
+    });
+    (0, node_test_1.it)('tam adres ödemede değil, usta onaylayınca açılır (sunucu + kural)', () => {
+        strict_1.default.equal((0, product_order_core_1.sellerSeesBuyerAddress)('awaiting_seller'), false);
+        strict_1.default.equal((0, product_order_core_1.sellerSeesBuyerAddress)('awaiting_payment'), false);
+        strict_1.default.equal((0, product_order_core_1.sellerSeesBuyerAddress)('accepted'), true);
+        strict_1.default.equal((0, product_order_core_1.sellerSeesBuyerAddress)('installed'), true);
+        strict_1.default.equal((0, product_order_core_1.sellerSeesBuyerAddress)('completed'), false);
+        strict_1.default.equal((0, product_order_core_1.sellerSeesBuyerAddress)('cancelled'), false);
+        const src = read('marketplace/product_orders.ts');
+        const paid = src.slice(src.indexOf('export async function markProductOrderPaid'), src.indexOf('async function bookRequestedSlot'));
+        strict_1.default.doesNotMatch(paid, /fullAddressHidden: false/);
+        const respond = src.slice(src.indexOf('export const respondProductOrder'), src.indexOf('async function rescheduleAcceptedOrder'));
+        strict_1.default.match(respond, /fullAddressHidden: false,\s*addressHiddenUntilPayment: false,\s*productOrder: \{\s*stage: 'accepted',/);
+        const rules = (0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '..', '..', '..', 'firestore.rules'), 'utf8').replace(/\r\n/g, '\n');
+        strict_1.default.match(rules, /function isProductOrderAwaitingSeller\(job\) \{\s*return job\.get\('jobKind', ''\) == 'product_install'\s*&& job\.get\('productOrder', \{\}\)\.get\('stage', ''\) == 'awaiting_seller';/);
+        strict_1.default.match(rules, /request\.auth\.uid == job\.acceptedProviderId\s*&& isPaymentSuccessful\(job\)\s*&& !isProductOrderAwaitingSeller\(job\)/);
+        // The buyer and staff keep their own access, untouched by the new condition.
+        strict_1.default.match(rules, /return isJobCustomer\(job\)\s*\|\| isActiveStaff\(\)\s*\|\| \(isJobAddressWindowOpen\(job\) && \(/);
+    });
+});
+(0, node_test_1.describe)('Test ödemesi: hesabını test hesabı gösteren gerçek iş ödenmiş sayılamaz', () => {
+    const read = (rel) => (0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '..', '..', 'src', rel), 'utf8').replace(/\r\n/g, '\n');
+    (0, node_test_1.it)('müşteri yolunda hem test hesabı hem sunucunun test işi diye işaretlediği iş gerekir', () => {
+        const src = read('payments/mark_mock_payment_received.ts');
+        // The rule itself (kept textual: importing the callable module would load firebase-functions).
+        strict_1.default.match(src, /export function customerMayMockPay\(params: \{\s*isTestAccount: boolean;\s*jobIsTestData: boolean;\s*\}\): boolean \{\s*return params\.isTestAccount && params\.jobIsTestData;\s*\}/);
+        // It is applied to the customer branch, with the job's server-set marker.
+        const assertFn = src.slice(src.indexOf('async function assertCanMarkMockPayment'), src.indexOf('export function customerMayMockPay'));
+        strict_1.default.match(assertFn, /customerMayMockPay\(\{ isTestAccount, jobIsTestData: jobData\.isTestData === true \}\)/);
+        // Admin/owner branch returns before the customer check, as before.
+        strict_1.default.ok(assertFn.indexOf('isActiveAdminOrOwner(uid, email)') < assertFn.indexOf('customerMayMockPay('));
+        // Product orders keep their own stricter guard (admin included).
+        strict_1.default.match(src, /if \(job\.isTestData !== true\) \{\s*throw new HttpsError\('permission-denied', 'Ürün siparişinde test ödemesi/);
+    });
+    (0, node_test_1.it)('kullanıcı kendi profiline test işaretlerini yazamaz (oluştururken de, güncellerken de)', () => {
+        const rules = (0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '..', '..', '..', 'firestore.rules'), 'utf8').replace(/\r\n/g, '\n');
+        strict_1.default.match(rules, /function userTestMarkerFields\(\) \{\s*return \['isTestAccount', 'isSuperTestAccount', 'isTestData', 'testRunId', 'activeSuperTestRunId'\];/);
+        strict_1.default.match(rules, /allow create: if isOwner\(userId\)\s*&& !request\.resource\.data\.keys\(\)\.hasAny\(userTestMarkerFields\(\)\);/);
+        strict_1.default.match(rules, /isOwner\(userId\)\s*&& isValidOwnerProfileUpdate\(request\.resource\.data\)\s*&& providerProfileServiceFieldsUnchanged\(\)\s*&& ownerLeavesTestMarkersUnchanged\(\)/);
+        strict_1.default.match(rules, /function ownerLeavesTestMarkersUnchanged\(\) \{\s*return !request\.resource\.data\.diff\(resource\.data\)\.affectedKeys\(\)\.hasAny\(userTestMarkerFields\(\)\);/);
     });
 });

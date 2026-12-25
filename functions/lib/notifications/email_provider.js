@@ -240,6 +240,7 @@ async function sendEmailNotification(params) {
             to: params.toEmail,
             subject: params.subject,
             text: params.body,
+            attachments: params.attachments,
         });
         console.log('EMAIL_NOTIFICATION_SEND_SUCCESS', { toEmail: params.toEmail });
         return { status: 'sent' };

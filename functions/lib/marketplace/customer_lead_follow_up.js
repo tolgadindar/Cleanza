@@ -30,7 +30,9 @@ exports.runCustomerLeadFollowUp = runCustomerLeadFollowUp;
  * customer — then neither the next call nor the "ulaşmaya çalıştık" SMS goes):
  *   0  SMS "talebiniz alındı"                     — right away
  *   1  second team alert (email + push)          — 30 min after the request
- *   2  Elif call #1                              — right after step 1, 09-19 only
+ *   2  Elif call #1 (backup caller)              — after the owner's 60 minutes of
+ *                                                 09-19 time (lead_head_start.ts),
+ *                                                 and only while status is 'new'
  *   3  Elif call #2                              — 1 h after call #1, 09-19 only
  *   4  SMS "size ulaşmaya çalıştık"              — 1 h after call #2, 09-19 only
  *  5-14 repeat calls while unreached             — 10:00 and 16:00, Mon-Sat,
@@ -61,6 +63,7 @@ const sms_provider_1 = require("../notifications/sms_provider");
 const notification_secrets_1 = require("../notifications/notification_secrets");
 const voice_outbound_satisfaction_call_1 = require("../support/voice_outbound_satisfaction_call");
 const customer_quick_lead_1 = require("./customer_quick_lead");
+const lead_head_start_1 = require("./lead_head_start");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 exports.LEAD_FOLLOW_UP_SETTINGS_DOC = 'leadFollowUp';
 exports.PHONE_LOCKS_COLLECTION = 'customer_lead_follow_up_phones';
@@ -256,6 +259,10 @@ function decideEnrollment(params) {
     // (customer_quick_lead.ts forwards it to the usta list instead).
     if (lead.providerIntent === true)
         return { enroll: false, reason: 'provider_intent', skip: true };
+    // The product page's waitlist ("no install in my district yet"): nobody
+    // asked to be called, so no SMS and no AI call.
+    if (lead.source === customer_quick_lead_1.PRODUCT_WAITLIST_SOURCE)
+        return { enroll: false, reason: 'product_waitlist', skip: true };
     if (typeof lead.phone !== 'string' || !lead.phone) {
         return { enroll: false, reason: 'no_phone', skip: true };
     }
@@ -284,6 +291,11 @@ function decideStep(lead, nowMs) {
     if (f.nextActionAt > nowMs)
         return { kind: 'none' };
     const action = exports.FOLLOW_UP_STEPS[f.step];
+    // The owner phones first; a status other than 'new' has already stopped us above.
+    const createdAtMs = millisOf(lead.createdAt);
+    if (action === 'call_1' && createdAtMs != null && (0, lead_head_start_1.elifNotBefore)(createdAtMs) > nowMs) {
+        return { kind: 'defer', until: (0, lead_head_start_1.elifNotBefore)(createdAtMs), reason: 'owner_head_start' };
+    }
     if (action === 'call_repeat') {
         if (f.repeatUntil != null && nowMs > f.repeatUntil)
             return { kind: 'expire_repeats' };

@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.repairStrictSandboxFinanceIsolation = exports.reviewStrictSandboxCompany = exports.createProviderWithdrawalRequest = exports.reviewProviderFinanceProfile = exports.saveProviderFinanceProfile = exports.listAllProviderFinanceStatuses = exports.listProviderFinanceReviews = exports.getProviderFinanceProfile = void 0;
+exports.repairStrictSandboxFinanceIsolation = exports.reviewStrictSandboxCompany = exports.createProviderWithdrawalRequest = exports.reviewProviderFinanceProfile = exports.saveProviderFinanceProfile = exports.listAllProviderFinanceStatuses = exports.listProviderFinanceReviews = exports.getProviderFinanceProfile = exports.INVOICE_APPROVED_NOTICE = void 0;
 exports.getProviderFinanceProfileHandler = getProviderFinanceProfileHandler;
 exports.listProviderFinanceReviewsHandler = listProviderFinanceReviewsHandler;
 exports.listAllProviderFinanceStatusesHandler = listAllProviderFinanceStatusesHandler;
@@ -48,6 +48,8 @@ const provider_finance_private_1 = require("./provider_finance_private");
 const staff_permissions_1 = require("../admin/staff_permissions");
 const iyzico_config_1 = require("./iyzico_config");
 const notification_triggers_helpers_1 = require("../notifications/notification_triggers_helpers");
+const notification_engine_1 = require("../notifications/notification_engine");
+const notification_secrets_1 = require("../notifications/notification_secrets");
 const iyzico_submerchant_1 = require("./iyzico_submerchant");
 const db = () => admin.firestore();
 const OWNER_FIELDS = new Set([
@@ -228,8 +230,17 @@ async function reviewProviderFinanceProfileHandler(request) {
     if (status === 'approved_for_expense_voucher') {
         await (0, notification_triggers_helpers_1.notifyProviderCompanyNudge)({ providerId, kind: 'intro' }).catch((error) => console.error('COMPANY_NUDGE_FAILED', { providerId, message: error instanceof Error ? error.message : String(error) }));
     }
+    if (status === 'approved_for_invoice' && snap.data()?.reviewStatus !== status) {
+        await (0, notification_engine_1.createNotificationForUser)(providerId, 'providerApplicationStatus', exports.INVOICE_APPROVED_NOTICE, { channelAllowlist: ['inApp', 'email'] }).catch((error) => console.error('FINANCE_APPROVAL_NOTICE_FAILED', { providerId, message: error instanceof Error ? error.message : String(error) }));
+    }
     return { ok: true, reviewStatus: status, paymentEligible, payoutAccountReady };
 }
+exports.INVOICE_APPROVED_NOTICE = {
+    title: 'Fatura için onaylandınız',
+    body: "Vergi bilgileriniz onaylandı. Artık Ürünlerim'den ürün ekleyebilirsiniz.",
+    emailSubject: 'Cleanza: Fatura için onaylandınız',
+    actionRoute: '/provider_products',
+};
 function isStrictSandboxIdentity(user, runId) {
     return user.isTestAccount === true && user.isSuperTestAccount === true &&
         user.isTestData === true && runId.length > 0 &&
@@ -354,7 +365,7 @@ exports.getProviderFinanceProfile = (0, https_1.onCall)({ enforceAppCheck: true 
 exports.listProviderFinanceReviews = (0, https_1.onCall)({ enforceAppCheck: true }, listProviderFinanceReviewsHandler);
 exports.listAllProviderFinanceStatuses = (0, https_1.onCall)({ enforceAppCheck: true }, listAllProviderFinanceStatusesHandler);
 exports.saveProviderFinanceProfile = (0, https_1.onCall)({ enforceAppCheck: true }, saveProviderFinanceProfileHandler);
-exports.reviewProviderFinanceProfile = (0, https_1.onCall)({ enforceAppCheck: true, secrets: [iyzico_config_1.IYZICO_API_KEY, iyzico_config_1.IYZICO_SECRET_KEY] }, reviewProviderFinanceProfileHandler);
+exports.reviewProviderFinanceProfile = (0, https_1.onCall)({ enforceAppCheck: true, secrets: [iyzico_config_1.IYZICO_API_KEY, iyzico_config_1.IYZICO_SECRET_KEY, ...notification_secrets_1.NOTIFICATION_EMAIL_SECRETS] }, reviewProviderFinanceProfileHandler);
 exports.createProviderWithdrawalRequest = (0, https_1.onCall)({ enforceAppCheck: true }, createProviderWithdrawalRequestHandler);
 exports.reviewStrictSandboxCompany = (0, https_1.onCall)({ enforceAppCheck: false }, reviewStrictSandboxCompanyHandler);
 exports.repairStrictSandboxFinanceIsolation = (0, https_1.onCall)({ enforceAppCheck: false }, repairStrictSandboxFinanceIsolationHandler);

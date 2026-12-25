@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.markMockPaymentReceived = void 0;
+exports.customerMayMockPay = customerMayMockPay;
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const panel_admin_auth_1 = require("../test_accounts/panel_admin_auth");
@@ -58,9 +59,19 @@ async function assertCanMarkMockPayment(request, jobData) {
     const userData = userDoc.data();
     const isTestAccount = parseTruthy(userData?.isTestAccount) ||
         (email != null && (0, panel_admin_auth_1.isSimpleTestEmail)(email));
-    if (!isTestAccount) {
-        throw new https_1.HttpsError('permission-denied', 'Test ödemesi yalnızca test hesapları için kullanılabilir');
+    if (!customerMayMockPay({ isTestAccount, jobIsTestData: jobData.isTestData === true })) {
+        throw new https_1.HttpsError('permission-denied', 'Test ödemesi yalnızca test hesaplarının test işlerinde kullanılabilir');
     }
+}
+/**
+ * Müşterinin kendi işini test ödemesiyle "ödendi" sayabilmesi için iki koşul
+ * birlikte gerekir: hesap test hesabı olmalı VE iş, oluşturulurken sunucunun
+ * test verisi diye işaretlediği bir iş olmalı. Yalnız hesap işaretine bakmak
+ * yetmiyordu: gerçek bir işi olan biri hesabını sonradan test hesabı gösterip
+ * o işi para ödemeden ödenmiş sayabiliyordu.
+ */
+function customerMayMockPay(params) {
+    return params.isTestAccount && params.jobIsTestData;
 }
 exports.markMockPaymentReceived = (0, https_1.onCall)(async (request) => {
     // Giriş, iş kaydına bakmadan önce: aksi halde girişsiz biri "iş bulunamadı"

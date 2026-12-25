@@ -26,8 +26,8 @@ const user = (extra = {}) => ({
     ...extra,
 });
 (0, node_test_1.describe)('usta belge SMS (2026-12-06)', () => {
-    (0, node_test_1.it)('uses the shortened texts Tolga approved on 2026-12-07, word for word', () => {
-        strict_1.default.equal(provider_document_nudge_1.LEAD_SMS, 'Cleanza: Usta başvurunuz alındı. Kimlik, ikamet ve adli sicil belgenizi uygulamadan yükleyin, başvurunuz incelensin: https://cleanza-app-35ca2.web.app');
+    (0, node_test_1.it)('uses the texts Tolga approved (lead 2026-12-09, account 2026-12-07), word for word', () => {
+        strict_1.default.equal(provider_document_nudge_1.LEAD_SMS, 'Cleanza: Usta başvurun alındı. Telefonunla 1 dakikada hesabını aç, bölgendeki işleri gör. Belgeleri sonra yüklersin: https://cleanza-app-35ca2.web.app');
         strict_1.default.equal((0, provider_document_nudge_1.accountSms)('Kimlik Belgesi, Adli Sicil Kaydı'), 'Cleanza: Kaydınız tamam. Kimlik Belgesi, Adli Sicil Kaydı yükleyin, başvurunuz incelensin: https://cleanza-app-35ca2.web.app');
     });
     (0, node_test_1.it)('every text fits one SMS (netgsm_20 otherwise), even with all documents missing', () => {

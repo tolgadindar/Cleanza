@@ -128,6 +128,53 @@ const rulesSrc = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, '..', '
         strict_1.default.match(forward, /try \{[\s\S]*\} catch \(error\)/);
         strict_1.default.match(providerSrc, /export async function alertTeamOfNewLead\(/);
     });
+    (0, node_test_1.it)('product page waitlist: a district of İzmir and a well-formed product id, nothing else (19 Dec)', () => {
+        strict_1.default.equal(customer_quick_lead_1.PRODUCT_WAITLIST_SOURCE, 'urun_bekleme');
+        strict_1.default.equal((0, customer_quick_lead_1.sanitizeCategory)(customer_quick_lead_1.PRODUCT_WAITLIST_CATEGORY), customer_quick_lead_1.PRODUCT_WAITLIST_CATEGORY);
+        strict_1.default.deepEqual((0, customer_quick_lead_1.readProductWaitlist)({ district: ' Torbalı ', listingId: 'U9s1GjMiRkeIpQaa3HoP' }), {
+            district: 'Torbalı',
+            listingId: 'U9s1GjMiRkeIpQaa3HoP',
+        });
+        const refused = (data, message) => strict_1.default.throws(() => (0, customer_quick_lead_1.readProductWaitlist)(data), (e) => e.code === 'invalid-argument' && message.test(String(e.message)));
+        refused({ district: 'Ankara', listingId: 'U9s1GjMiRkeIpQaa3HoP' }, /ilçenizi seçin/);
+        refused({ district: '<script>', listingId: 'U9s1GjMiRkeIpQaa3HoP' }, /ilçenizi seçin/);
+        refused({ listingId: 'U9s1GjMiRkeIpQaa3HoP' }, /ilçenizi seçin/);
+        refused({ district: 'Torbalı', listingId: '../users/x' }, /Ürün bulunamadı/);
+        refused({ district: 'Torbalı' }, /Ürün bulunamadı/);
+        refused(undefined, /ilçenizi seçin/);
+        // The note the CRM card shows is built here, bounded and without control characters.
+        strict_1.default.equal((0, customer_quick_lead_1.productWaitlistNote)('Kristal Avize', 'Torbalı'), 'Bekleme listesi: Kristal Avize · İlçe: Torbalı');
+        strict_1.default.ok((0, customer_quick_lead_1.productWaitlistNote)('x'.repeat(900), 'Torbalı').length <= 500);
+        strict_1.default.doesNotMatch((0, customer_quick_lead_1.productWaitlistNote)('a\nb', 'Torbalı'), /\n/);
+    });
+    (0, node_test_1.it)('a waitlist row is marked, reads the product itself, and is neither an order nor a call-now alert (19 Dec)', () => {
+        const handler = src.slice(src.indexOf('export async function submitCustomerQuickLeadHandler'));
+        strict_1.default.match(handler, /request\.data\?\.source === PRODUCT_WAITLIST_SOURCE \? readProductWaitlist\(request\.data\) : null/);
+        strict_1.default.match(handler, /source: PRODUCT_WAITLIST_SOURCE, district: waitlist\.district, listingId: waitlist\.listingId/);
+        // The product title comes from the listing, after the honeypot and never from the visitor.
+        const titleRead = handler.indexOf('waitlistProductTitle(waitlist.listingId)');
+        strict_1.default.ok(titleRead > handler.indexOf('request.data?.website'));
+        const title = src.slice(src.indexOf('async function waitlistProductTitle'));
+        strict_1.default.match(title, /listing\.isTestData === true \|\| String\(listing\.status \?\? ''\) !== 'active'/);
+        // Same phone, same product, same district: one row. The usual limits still run before the write.
+        strict_1.default.match(handler, /doc\.data\(\)\.listingId === waitlist\.listingId && doc\.data\(\)\.district === waitlist\.district/);
+        strict_1.default.ok(handler.indexOf('ipCount > IP_LIMIT_PER_HOUR') < handler.indexOf('await col.add('));
+        // No "Soğumadan arayın" e-mail or push, and never read as an usta application.
+        strict_1.default.match(handler, /\} else if \(!alertsSuppressed\) \{[\s\S]*?if \(!waitlist\) \{\s*await Promise\.all\(\[\s*emailTeam\(/);
+        strict_1.default.match(handler, /const providerIntent = !waitlist && detectProviderIntent\(note, fullName\)/);
+        strict_1.default.doesNotMatch(src, /productOrders|createProductOrder/);
+    });
+    (0, node_test_1.it)('answers in both regions: the product page calls the European copy (19 Dec)', () => {
+        const regions = customer_quick_lead_1.submitCustomerQuickLead.__endpoint.region;
+        strict_1.default.deepEqual(regions, ['us-central1', 'europe-west1']);
+        const page = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, '..', 'web', 'go', 'urun.html'), 'utf8');
+        strict_1.default.match(page, /publicCall\('submitCustomerQuickLead', \{\s*source: 'urun_bekleme', phone, district: name, listingId, attribution,/);
+        strict_1.default.match(page, /Bu bir sipariş değildir, ödeme alınmaz\./);
+        strict_1.default.match(page, /id="wait-website"/);
+        // /go/halletsin keeps its own address.
+        const halletsin = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, '..', 'web', 'go', 'halletsin.html'), 'utf8');
+        strict_1.default.match(halletsin, /us-central1-cleanza-d4662\.cloudfunctions\.net\/submitCustomerQuickLead/);
+    });
     (0, node_test_1.it)('is registered and bounded', () => {
         strict_1.default.match(indexSrc, /import \{ submitCustomerQuickLead \} from '\.\/marketplace\/customer_quick_lead'/);
         strict_1.default.match(indexSrc, /\r?\n {2}submitCustomerQuickLead,\r?\n/);

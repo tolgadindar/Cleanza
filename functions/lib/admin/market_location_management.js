@@ -13,23 +13,18 @@ exports.resolveMarketEligibilityForAddress = resolveMarketEligibilityForAddress;
 exports.getMarketEligibilityHandler = getMarketEligibilityHandler;
 exports.getIzmirPilotStatusHandler = getIzmirPilotStatusHandler;
 const crypto_1 = require("crypto");
-const node_fs_1 = require("node:fs");
-const node_path_1 = require("node:path");
 const firestore_1 = require("firebase-admin/firestore");
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const market_location_policy_1 = require("./market_location_policy");
 const staff_permissions_1 = require("./staff_permissions");
 const service_catalog_1 = require("../services/service_catalog");
+const tr_provinces_1 = require("./tr_provinces");
 const db = () => (0, admin_sdk_1.adminFirestore)();
-const TR_PROVINCES_DISTRICTS = JSON.parse((0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '../../data/tr_provinces_districts.json'), 'utf8'));
-function allProvinceNames() {
-    return Object.keys(TR_PROVINCES_DISTRICTS).sort((a, b) => a.localeCompare(b, 'tr'));
-}
 function districtsForProvince(city) {
     const cityLabel = (0, market_location_policy_1.normalizeCityLabel)(city);
-    const key = Object.keys(TR_PROVINCES_DISTRICTS).find((province) => (0, market_location_policy_1.normalizeCityLabel)(province) === cityLabel);
-    return key ? TR_PROVINCES_DISTRICTS[key] : [];
+    const key = Object.keys(tr_provinces_1.TR_PROVINCES_DISTRICTS).find((province) => (0, market_location_policy_1.normalizeCityLabel)(province) === cityLabel);
+    return key ? tr_provinces_1.TR_PROVINCES_DISTRICTS[key] : [];
 }
 const IZMIR_DISTRICTS = districtsForProvince('İzmir');
 function requireReason(data) {
@@ -258,7 +253,7 @@ async function getAdminMarketLocationsHandler(request) {
     const environment = resolveEnvironment(request.data ?? {});
     const testRunId = resolveTestRunId(request.data ?? {});
     const query = String(request.data?.query ?? '').trim().toLowerCase();
-    const provinces = allProvinceNames().filter((city) => {
+    const provinces = (0, tr_provinces_1.allProvinceNames)().filter((city) => {
         if (!query)
             return true;
         return (0, market_location_policy_1.normalizeMarketKey)(city).includes((0, market_location_policy_1.normalizeMarketKey)(query));
@@ -266,7 +261,7 @@ async function getAdminMarketLocationsHandler(request) {
     const rows = await Promise.all(provinces.map((city) => summarizeCity(city, environment, testRunId)));
     return {
         cities: rows,
-        provinceCount: allProvinceNames().length,
+        provinceCount: (0, tr_provinces_1.allProvinceNames)().length,
         environment,
         testRunId: testRunId ?? null,
     };

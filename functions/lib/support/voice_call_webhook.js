@@ -15,6 +15,7 @@ const staff_permissions_1 = require("../admin/staff_permissions");
 const notification_secrets_1 = require("../notifications/notification_secrets");
 const notification_triggers_helpers_1 = require("../notifications/notification_triggers_helpers");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const voice_outbound_no_answer_1 = require("./voice_outbound_no_answer");
 const voice_outbound_satisfaction_call_1 = require("./voice_outbound_satisfaction_call");
 /**
  * ElevenLabs sesli yapay zeka ajanı (0850 hattı) görüşme bitince "post_call_transcription"
@@ -150,6 +151,28 @@ function buildVoiceCase(payloadData) {
         priority: kind === 'emergency' ? 'critical' : kind === 'complaint' ? 'high' : 'normal',
     };
 }
+/** The failure event carries no dynamic variables, only the conversation id. */
+async function caseIdForConversation(conversationId) {
+    if (!conversationId)
+        return '';
+    const snap = await (0, admin_sdk_1.adminFirestore)()
+        .collection('crm_cases')
+        .where('outboundCallConversationId', '==', conversationId)
+        .limit(1)
+        .get();
+    return snap.docs[0]?.id ?? '';
+}
+function failureDetail(reason) {
+    if (text(reason) === 'busy')
+        return 'hat meşguldü.';
+    if (text(reason) === 'no-answer')
+        return 'telefon açılmadı.';
+    return 'bağlantı kurulamadı.';
+}
+function silentCallDetail(data) {
+    const seconds = Math.round(Number(data.metadata?.call_duration_secs) || 0);
+    return seconds > 0 ? `arama ${seconds} saniye sürdü, karşı taraf konuşmadı.` : 'telefon açılmadı.';
+}
 exports.elevenlabsPostCallWebhook = (0, https_1.onRequest)({ cors: false, invoker: 'public', secrets: [exports.ELEVENLABS_WEBHOOK_SECRET, ...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS] }, async (req, res) => {
     if (req.method !== 'POST') {
         res.status(405).send('method_not_allowed');
@@ -162,19 +185,37 @@ exports.elevenlabsPostCallWebhook = (0, https_1.onRequest)({ cors: false, invoke
         return;
     }
     const body = (req.body ?? {});
+    const data = (body.data ?? {});
+    const outboundJobId = extractOutboundJobId(data);
+    const outboundCaseId = extractOutboundCaseId(data) || (outboundJobId ? (0, voice_outbound_satisfaction_call_1.satisfactionCaseId)(outboundJobId) : '');
+    // The call never connected (busy, no answer, SIP error). Sent only if the
+    // ElevenLabs webhook subscribes to `call_initiation_failure`.
+    if (text(body.type) === 'call_initiation_failure') {
+        const conversationId = text(data.conversation_id);
+        const caseId = outboundCaseId || (await caseIdForConversation(conversationId));
+        const closed = Boolean(caseId) &&
+            (await (0, voice_outbound_no_answer_1.closeUnansweredOutboundCase)({ caseId, conversationId, detail: failureDetail(data.failure_reason) }));
+        res.status(200).send(closed ? 'outbound_call_unreached' : 'ignored_failure');
+        return;
+    }
     if (text(body.type) !== 'post_call_transcription') {
         res.status(200).send('ignored_type');
         return;
     }
-    const built = buildVoiceCase((body.data ?? {}));
+    const built = buildVoiceCase(data);
     if (built.skip) {
-        res.status(200).send('ignored_empty_call');
+        // Nobody spoke. An inbound call like that is noise, but an outbound one
+        // still has a case waiting for its result.
+        const closed = Boolean(outboundCaseId && built.conversationId) &&
+            (await (0, voice_outbound_no_answer_1.closeUnansweredOutboundCase)({
+                caseId: outboundCaseId,
+                conversationId: built.conversationId,
+                detail: silentCallDetail(data),
+            }));
+        res.status(200).send(closed ? 'outbound_call_unreached' : 'ignored_empty_call');
         return;
     }
     const db = (0, admin_sdk_1.adminFirestore)();
-    const outboundJobId = extractOutboundJobId((body.data ?? {}));
-    const outboundCaseId = extractOutboundCaseId((body.data ?? {})) ||
-        (outboundJobId ? (0, voice_outbound_satisfaction_call_1.satisfactionCaseId)(outboundJobId) : '');
     if (outboundCaseId) {
         const outboundRef = db.collection('crm_cases').doc(outboundCaseId);
         const outboundSnap = await outboundRef.get();

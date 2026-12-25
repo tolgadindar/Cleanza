@@ -1,4 +1,37 @@
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.trackMetaServerEvent = exports.META_CAPI_ACCESS_TOKEN = void 0;
 exports.sanitizeEventSourceUrl = sanitizeEventSourceUrl;
@@ -15,6 +48,7 @@ exports.trackMetaServerEventHandler = trackMetaServerEventHandler;
  * ad-lead Pixel event too (see analytics_service.dart), same as
  * provider_quick_lead.ts's public, App-Check-protected callable.
  */
+const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
 const params_1 = require("firebase-functions/params");
 const payment_helpers_1 = require("../payments/payment_helpers");
@@ -23,7 +57,24 @@ exports.META_CAPI_ACCESS_TOKEN = (0, params_1.defineSecret)('META_CAPI_ACCESS_TO
 const META_PIXEL_ID = '2168595740419823';
 const META_GRAPH_VERSION = 'v21.0';
 // Must match the event names the browser Pixel actually fires in web/index.html.
-const ALLOWED_EVENT_NAMES = new Set(['CompleteRegistration', 'Lead', 'JobCreated']);
+const ALLOWED_EVENT_NAMES = new Set(['CompleteRegistration', 'Lead', 'JobCreated', 'Purchase']);
+/**
+ * A purchase is reported only for the caller's own paid product order (the
+ * event id is the order id), with the amount read here, never from the browser.
+ */
+async function paidOrderTotal(uid, orderId) {
+    if (!uid || !/^[A-Za-z0-9_-]{12,64}$/.test(orderId))
+        return null;
+    const db = admin.firestore();
+    const job = (await db.collection('jobs').doc(orderId).get()).data();
+    if (!job || job.customerId !== uid || job.jobKind !== 'product_install')
+        return null;
+    if (job.isPaid !== true || job.isTestData === true)
+        return null;
+    const summary = await db.collection('productOrderPrivate').doc(orderId).collection('customer').doc('summary').get();
+    const total = Number(summary.data()?.customerTotal);
+    return total > 0 ? total : null;
+}
 function clean(value, maxLen) {
     if (typeof value !== 'string')
         return null;
@@ -80,6 +131,7 @@ async function sendMetaCapiEvent(params) {
                 action_source: 'website',
                 ...(eventSourceUrl ? { event_source_url: eventSourceUrl } : {}),
                 user_data: userData,
+                ...(params.value ? { custom_data: { value: params.value, currency: 'TRY' } } : {}),
             },
         ],
     };
@@ -123,6 +175,13 @@ async function trackMetaServerEventHandler(request) {
     if (request.data?.consentGranted !== true) {
         return { status: 'consent_missing' };
     }
+    let value;
+    if (eventName === 'Purchase') {
+        const total = await paidOrderTotal(request.auth?.uid, eventId);
+        if (total == null)
+            return { status: 'not_a_paid_order' };
+        value = total;
+    }
     const eventSourceUrl = sanitizeEventSourceUrl(clean(request.data?.eventSourceUrl, 300));
     const fbp = clean(request.data?.fbp, 120);
     const fbc = clean(request.data?.fbc, 120);
@@ -136,7 +195,9 @@ async function trackMetaServerEventHandler(request) {
         fbc,
         clientIp,
         clientUserAgent,
+        value,
     });
-    return { status: result.status };
+    // A failed ad delivery does not invalidate a purchase verified above.
+    return { status: result.status, ...(value === undefined ? {} : { verifiedPaidTotal: value }) };
 }
 exports.trackMetaServerEvent = (0, https_1.onCall)({ secrets: [exports.META_CAPI_ACCESS_TOKEN] }, trackMetaServerEventHandler);

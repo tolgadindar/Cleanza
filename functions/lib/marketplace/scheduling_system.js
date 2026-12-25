@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getCustomerAppointment = exports.resolveScheduleConflict = exports.getAdminScheduleOverview = exports.disputeProviderNoShowReport = exports.reportProviderNoShow = exports.activateBackupProvider = exports.getBackupProviderCandidates = exports.getProviderCapacity = exports.rescheduleJob = exports.assignScheduledProvider = exports.getJobSchedulingOptions = exports.updateProviderAvailability = exports.getProviderCalendar = void 0;
+exports.getCustomerAppointment = exports.resolveScheduleConflict = exports.getAdminScheduleOverview = exports.disputeProviderNoShowReport = exports.reportProviderNoShow = exports.activateBackupProvider = exports.getBackupProviderCandidates = exports.getProviderCapacity = exports.rescheduleJob = exports.assignScheduledProvider = exports.getJobSchedulingOptions = exports.updateProviderAvailability = exports.getProviderCalendar = exports.TERMINAL_JOB_STATUSES = void 0;
 exports.intervalsOverlap = intervalsOverlap;
 exports.parseHmToMinutes = parseHmToMinutes;
 exports.isWorkingDay = isWorkingDay;
@@ -52,6 +52,9 @@ exports.validateTravelGapMinutes = validateTravelGapMinutes;
 exports.deterministicBackupRankSeed = deterministicBackupRankSeed;
 exports.rankScheduleBackupCandidates = rankScheduleBackupCandidates;
 exports.sanitizeCustomerScheduleProjection = sanitizeCustomerScheduleProjection;
+exports.loadCalendar = loadCalendar;
+exports.loadScheduleBlocks = loadScheduleBlocks;
+exports.loadProviderJobs = loadProviderJobs;
 exports.recordSchedulingDenial = recordSchedulingDenial;
 exports.validateSchedulingAssignment = validateSchedulingAssignment;
 exports.getProviderCalendarHandler = getProviderCalendarHandler;
@@ -87,7 +90,7 @@ const ACTIVE_JOB_STATUSES = new Set([
     'payment_pending', 'payment_received', 'paid_held', 'assigned', 'in_progress',
     'traveling', 'arrived', 'started', 'offer_accepted', 'odemeAlindi',
 ]);
-const TERMINAL_JOB_STATUSES = new Set(['completed', 'cancelled', 'closed', 'rejected']);
+exports.TERMINAL_JOB_STATUSES = new Set(['completed', 'cancelled', 'closed', 'rejected']);
 const PRIVATE_DENY = new Set([
     'iban', 'taxNumber', 'identityNumber', 'homeAddress', 'subMerchantKey',
     'fullAddress', 'addressLine', 'exactAddress',
@@ -422,10 +425,10 @@ async function loadCalendar(providerId) {
         return {};
     return snap.data();
 }
-async function loadScheduleBlocks(providerId, testRunId) {
+async function loadScheduleBlocks(providerId, testRunId, limit = MAX_QUERY) {
     let query = db().collection('provider_schedule_blocks')
         .where('providerId', '==', providerId)
-        .limit(MAX_QUERY);
+        .limit(limit);
     if (testRunId)
         query = query.where('testRunId', '==', testRunId);
     const snap = await query.get();
@@ -446,10 +449,10 @@ async function writeScheduleDenialAudit(entry) {
         ...entry,
     });
 }
-async function loadProviderJobs(providerId, testRunId) {
+async function loadProviderJobs(providerId, testRunId, limit = MAX_QUERY) {
     let query = db().collection('job_scheduling')
         .where('activeProviderId', '==', providerId)
-        .limit(MAX_QUERY);
+        .limit(limit);
     if (testRunId)
         query = query.where('testRunId', '==', testRunId);
     const snap = await query.get();
@@ -564,7 +567,7 @@ async function validateSchedulingAssignment(params) {
     }
     const existing = (await loadProviderJobs(params.providerId, params.testRunId))
         .filter((row) => text(row.jobId) !== text(params.excludeJobId))
-        .filter((row) => !TERMINAL_JOB_STATUSES.has(text(row.scheduleStatus)));
+        .filter((row) => !exports.TERMINAL_JOB_STATUSES.has(text(row.scheduleStatus)));
     const overlappingExisting = existing.filter((row) => {
         const otherStart = toDate(row.blockedStartAt) ?? toDate(row.expectedStartAt);
         const otherEnd = toDate(row.blockedEndAt) ?? toDate(row.expectedEndAt);
@@ -734,7 +737,7 @@ async function getJobSchedulingOptionsHandler(request) {
         duration,
         ...window,
         timezone: TZ,
-        canReschedule: !TERMINAL_JOB_STATUSES.has(text(job.status)),
+        canReschedule: !exports.TERMINAL_JOB_STATUSES.has(text(job.status)),
     };
 }
 async function assignScheduledProviderHandler(request) {
@@ -763,7 +766,7 @@ async function assignProviderToJob(params) {
         throw new https_1.HttpsError('not-found', 'İş bulunamadı.');
     const job = jobSnap.data();
     assertSchedulingIsolation(job, params.environment, params.testRunId);
-    if (TERMINAL_JOB_STATUSES.has(text(job.status))) {
+    if (exports.TERMINAL_JOB_STATUSES.has(text(job.status))) {
         throw new https_1.HttpsError('failed-precondition', 'Tamamlanmış iş yeniden atanamaz.');
     }
     const validation = await assertSchedulingAssignmentFresh({
@@ -846,7 +849,7 @@ async function getProviderCapacityHandler(request) {
     assertSchedulingIsolation(provider, environment, testRunId);
     const calendar = { ...defaultCalendar(providerId, environment, testRunId), ...(await loadCalendar(providerId)) };
     const jobs = await loadProviderJobs(providerId, testRunId);
-    const activeJobCount = jobs.filter((j) => !TERMINAL_JOB_STATUSES.has(text(j.scheduleStatus))).length;
+    const activeJobCount = jobs.filter((j) => !exports.TERMINAL_JOB_STATUSES.has(text(j.scheduleStatus))).length;
     const maxConcurrent = Number(calendar.maxConcurrentJobs ?? (0, admin_operations_1.resolveProviderCapacity)(provider));
     const maxDaily = Number(calendar.maxDailyJobs ?? 4);
     const today = new Date().toDateString();
@@ -1115,7 +1118,7 @@ async function rescheduleJobHandler(request) {
     const environment = requestEnvironment(request);
     const testRunId = text(request.data?.testRunId) || text(job.testRunId);
     assertSchedulingIsolation(job, environment, testRunId);
-    if (TERMINAL_JOB_STATUSES.has(text(job.status))) {
+    if (exports.TERMINAL_JOB_STATUSES.has(text(job.status))) {
         throw new https_1.HttpsError('failed-precondition', 'Tamamlanmış iş yeniden planlanamaz.');
     }
     if (job.disputeLocked === true || job.securityLock === true) {
@@ -1266,7 +1269,7 @@ async function getCustomerAppointmentHandler(request) {
         activeProviderId: schedule.activeProviderId,
         primaryProviderId: schedule.primaryProviderId,
         customerProviderStatusLabel: job.customerProviderStatusLabel,
-        canReschedule: !TERMINAL_JOB_STATUSES.has(text(job.status)) && job.disputeLocked !== true,
+        canReschedule: !exports.TERMINAL_JOB_STATUSES.has(text(job.status)) && job.disputeLocked !== true,
         nextAction: job.nextCustomerAction,
     });
 }

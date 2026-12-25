@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.providerLeadFollowUpDigestCron = exports.providerLeadFollowUpCron = exports.PRODUCT_MARKETPLACE_LAUNCH_MS = exports.PRODUCT_TASK_AFTER_MS = exports.APPROVAL_TASK_AFTER_MS = exports.DEFAULT_DAILY_CALL_CAP = exports.CALL_CLAIM_MS = exports.LEAD_MAX_AGE_MS = exports.MAX_CALLS_PER_LEAD = exports.RESULT_READ_DELAY_MS = exports.SECOND_CALL_EARLIEST_HOUR = exports.SECOND_CALL_MIN_GAP_MS = exports.FIRST_CALL_AFTER_MS = exports.DAY_MS = exports.HOUR_MS = exports.MINUTE_MS = exports.DAILY_LIMITS_COLLECTION = exports.SETTINGS_DOC = void 0;
+exports.providerLeadFollowUpDigestCron = exports.providerLeadFollowUpCron = exports.providerLeadFirstCall = exports.PRODUCT_MARKETPLACE_LAUNCH_MS = exports.PRODUCT_TASK_AFTER_MS = exports.APPROVAL_TASK_AFTER_MS = exports.DEFAULT_INSTANT_DAILY_CALL_CAP = exports.DEFAULT_DAILY_CALL_CAP = exports.CALL_CLAIM_MS = exports.LEAD_MAX_AGE_MS = exports.MAX_CALLS_PER_LEAD = exports.RESULT_READ_DELAY_MS = exports.SECOND_CALL_EARLIEST_HOUR = exports.SECOND_CALL_MIN_GAP_MS = exports.DAY_MS = exports.HOUR_MS = exports.MINUTE_MS = exports.DAILY_LIMITS_COLLECTION = exports.SETTINGS_DOC = void 0;
 exports.millisOf = millisOf;
 exports.readSettings = readSettings;
 exports.eligibleFromMs = eligibleFromMs;
@@ -14,6 +14,7 @@ exports.needsApprovalTask = needsApprovalTask;
 exports.needsProductTask = needsProductTask;
 exports.displayNameOf = displayNameOf;
 exports.taskId = taskId;
+exports.callNewLead = callNewLead;
 exports.runProviderLeadFollowUp = runProviderLeadFollowUp;
 exports.buildDigest = buildDigest;
 /**
@@ -32,9 +33,12 @@ exports.buildDigest = buildDigest;
  * Hourly run (providerLeadFollowUpCron):
  *   1. Link repair: a lead still "new" whose phone already has a provider
  *      account is linked (same canonical matchAndBackfillProviderFromLead).
- *   2. Lead calls: a lead with no account gets Elif call #1 two hours after the
- *      form, call #2 the next business day (>= 20 h later) if #1 did not reach
- *      a person. Mon-Sat 09-19 only, at most 2 calls per lead, daily ceiling.
+ *   2. Lead calls: Elif is the backup caller (lead_head_start.ts, owner
+ *      2026-12-24; replaces "ring a new usta at once"). A lead with no account
+ *      that nobody marked as called gets call #1 after the owner's 60 minutes
+ *      of 09-19 time; call #2 the next business day (>= 20 h later) if #1 did
+ *      not reach a person. Both Mon-Sat 09-19, at most 2 calls per lead, daily
+ *      ceiling (first calls have their own).
  *      Result is read back from ElevenLabs (fetchCallResult) before deciding.
  *   3. Approval tasks: an usta whose interview + documents are complete and who
  *      has waited 12 h in pending_review gets one CRM task "Belgeleri tamam,
@@ -51,6 +55,7 @@ exports.buildDigest = buildDigest;
  * deterministic ids so each is created once.
  */
 const crypto_1 = require("crypto");
+const firestore_1 = require("firebase-functions/v2/firestore");
 const scheduler_1 = require("firebase-functions/v2/scheduler");
 const phone_otp_1 = require("../identity/phone_otp");
 const phone_identity_registry_1 = require("../identity/phone_identity_registry");
@@ -60,7 +65,9 @@ const notification_secrets_1 = require("../notifications/notification_secrets");
 const staff_alert_1 = require("../notifications/staff_alert");
 const voice_outbound_satisfaction_call_1 = require("../support/voice_outbound_satisfaction_call");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const lead_head_start_1 = require("./lead_head_start");
 const provider_document_nudge_1 = require("./provider_document_nudge");
+const provider_outreach_1 = require("./provider_outreach");
 const provider_quick_lead_1 = require("./provider_quick_lead");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 exports.SETTINGS_DOC = 'providerLeadFollowUp';
@@ -69,7 +76,6 @@ exports.MINUTE_MS = 60 * 1000;
 exports.HOUR_MS = 60 * exports.MINUTE_MS;
 exports.DAY_MS = 24 * exports.HOUR_MS;
 const ISTANBUL_OFFSET_MS = 3 * exports.HOUR_MS; // Türkiye: UTC+3 all year
-exports.FIRST_CALL_AFTER_MS = 2 * exports.HOUR_MS;
 exports.SECOND_CALL_MIN_GAP_MS = 20 * exports.HOUR_MS;
 /** Second call not before this Istanbul hour (first business slot of the next day). */
 exports.SECOND_CALL_EARLIEST_HOUR = 10;
@@ -80,6 +86,9 @@ exports.MAX_CALLS_PER_LEAD = 2;
 exports.LEAD_MAX_AGE_MS = 21 * exports.DAY_MS;
 exports.CALL_CLAIM_MS = 10 * exports.MINUTE_MS;
 exports.DEFAULT_DAILY_CALL_CAP = 10;
+/** Separate from the follow-up ceiling so a backlog never delays a new applicant;
+ * still bounded because the form is public. */
+exports.DEFAULT_INSTANT_DAILY_CALL_CAP = 20;
 exports.APPROVAL_TASK_AFTER_MS = 12 * exports.HOUR_MS;
 exports.PRODUCT_TASK_AFTER_MS = 3 * exports.DAY_MS;
 /** Product marketplace opened to all approved ustas (2026-12-08). */
@@ -105,12 +114,16 @@ function millisOf(value) {
 }
 function readSettings(data) {
     const d = data ?? {};
-    const cap = Number(d.dailyCallCap);
+    const bounded = (value, fallback) => {
+        const n = Number(value);
+        return Number.isInteger(n) && n >= 0 && n <= 50 ? n : fallback;
+    };
     return {
         enabled: d.enabled === true,
         enabledAtMs: millisOf(d.enabledAt),
         backlogFromMs: millisOf(d.backlogFrom),
-        dailyCallCap: Number.isInteger(cap) && cap >= 0 && cap <= 50 ? cap : exports.DEFAULT_DAILY_CALL_CAP,
+        dailyCallCap: bounded(d.dailyCallCap, exports.DEFAULT_DAILY_CALL_CAP),
+        instantDailyCallCap: bounded(d.instantDailyCallCap, exports.DEFAULT_INSTANT_DAILY_CALL_CAP),
         taskAssigneeStaffId: typeof d.taskAssigneeStaffId === 'string' ? d.taskAssigneeStaffId.trim() : '',
     };
 }
@@ -154,6 +167,9 @@ function decideLead(lead, settings, nowMs) {
         return { kind: 'end', state: 'skipped', reason: 'not_new' };
     if (followUp.optOut === true)
         return { kind: 'end', state: 'skipped', reason: 'opt_out' };
+    // Marked from a screen that cannot change `status`.
+    if (lead.calledAt != null)
+        return { kind: 'end', state: 'skipped', reason: 'called_by_staff' };
     const createdAt = millisOf(lead.createdAt);
     const from = eligibleFromMs(settings);
     if (createdAt == null || from == null || createdAt < from) {
@@ -191,7 +207,7 @@ function decideLead(lead, settings, nowMs) {
     if (!isCallWindow(nowMs))
         return { kind: 'wait' };
     if (calls.length === 0) {
-        return nowMs - createdAt >= exports.FIRST_CALL_AFTER_MS ? { kind: 'call', attempt: 1 } : { kind: 'wait' };
+        return nowMs >= (0, lead_head_start_1.elifNotBefore)(createdAt) ? { kind: 'call', attempt: 1 } : { kind: 'wait' };
     }
     const last = calls[calls.length - 1];
     if (nowMs - last.at < exports.SECOND_CALL_MIN_GAP_MS)
@@ -280,14 +296,14 @@ async function providerAccountForPhone(phone) {
     const user = (userSnap.data() ?? {});
     return userSnap.exists && user.userType === 'provider' ? { uid, user } : null;
 }
-async function claimDailyCall(nowMs, cap) {
+async function claimDailyCall(nowMs, cap, counter) {
     const ref = db().collection(exports.DAILY_LIMITS_COLLECTION).doc(istanbulDayKey(nowMs));
     return db().runTransaction(async (tx) => {
         const snap = await tx.get(ref);
-        const used = Number(snap.data()?.calls) || 0;
+        const used = Number(snap.data()?.[counter]) || 0;
         if (used >= cap)
             return false;
-        tx.set(ref, { calls: used + 1, updatedAt: new Date(nowMs) }, { merge: true });
+        tx.set(ref, { [counter]: used + 1, updatedAt: new Date(nowMs) }, { merge: true });
         return true;
     });
 }
@@ -331,37 +347,97 @@ async function runLeads(settings, nowMs, stats) {
             console.log('PROVIDER_LEAD_FOLLOW_UP_RESULT', { leadId: doc.id, attempt: decision.index + 1, result });
             continue;
         }
-        if (callsLeft <= 0 || !phone)
+        // First calls have their own daily ceiling and are not held back by the backlog.
+        const later = decision.attempt > 1;
+        if (!phone || (later && callsLeft <= 0))
             continue;
-        // Claim the step first: an overlapping run or retry never calls twice.
-        const claimed = await db().runTransaction(async (tx) => {
-            const fresh = await tx.get(doc.ref);
-            const current = (fresh.data() ?? {});
-            const freshDecision = decideLead(current, settings, nowMs);
-            if (freshDecision.kind !== 'call' || freshDecision.attempt !== decision.attempt)
-                return false;
-            tx.set(doc.ref, { followUp: { claimAt: new Date(nowMs), state: 'active' } }, { merge: true });
-            return true;
-        });
-        if (!claimed)
-            continue;
-        if (!(await claimDailyCall(nowMs, settings.dailyCallCap))) {
-            await doc.ref.set({ followUp: { claimAt: (0, admin_sdk_1.adminFieldValue)().delete() } }, { merge: true });
-            console.log('PROVIDER_LEAD_FOLLOW_UP_DAILY_CAP', { leadId: doc.id });
+        const outcome = await placeLeadCall({ ref: doc.ref, lead, phone, decision, settings, nowMs });
+        if (outcome === 'daily_cap' && later)
             callsLeft = 0;
-            continue;
+        if (outcome === 'called') {
+            if (later)
+                callsLeft -= 1;
+            stats.called += 1;
         }
-        callsLeft -= 1;
-        const placed = await (0, voice_outbound_satisfaction_call_1.triggerProviderLeadFollowUpCall)({ leadId: doc.id, toNumber: phone, attempt: decision.attempt });
-        const calls = callsOf(lead);
-        // A call that could not be placed still counts as an attempt (result
-        // not_reached): it never loops, and the lead ends in the digest for a human.
-        calls.push({ at: nowMs, conversationId: placed.conversationId ?? null, result: placed.ok ? null : 'not_reached' });
-        await doc.ref.set({ followUp: { calls: calls.map(toStored), claimAt: (0, admin_sdk_1.adminFieldValue)().delete(), lastCallAt: new Date(nowMs) } }, { merge: true });
-        stats.called += 1;
-        console.log('PROVIDER_LEAD_FOLLOW_UP_CALL', { leadId: doc.id, attempt: decision.attempt, placed: placed.ok });
     }
 }
+async function placeLeadCall(params) {
+    const { ref, lead, phone, decision, settings, nowMs } = params;
+    const first = decision.attempt === 1;
+    const phoneClaim = first ? (0, provider_outreach_1.firstCallClaimRef)(phone) : null;
+    // Claim the step first: an overlapping run or retry never calls twice.
+    const claimed = await db().runTransaction(async (tx) => {
+        const current = ((await tx.get(ref)).data() ?? {});
+        const freshDecision = decideLead(current, settings, nowMs);
+        if (freshDecision.kind !== 'call' || freshDecision.attempt !== decision.attempt)
+            return false;
+        if (phoneClaim) {
+            if ((0, provider_outreach_1.isFirstCallClaimed)((await tx.get(phoneClaim)).data(), nowMs))
+                return false;
+            tx.set(phoneClaim, { at: new Date(nowMs), leadId: ref.id });
+        }
+        tx.set(ref, { followUp: { claimAt: new Date(nowMs), state: 'active' } }, { merge: true });
+        return true;
+    });
+    if (!claimed)
+        return 'taken';
+    const allowed = first
+        ? await claimDailyCall(nowMs, settings.instantDailyCallCap, 'instantCalls')
+        : await claimDailyCall(nowMs, settings.dailyCallCap, 'calls');
+    if (!allowed) {
+        await ref.set({ followUp: { claimAt: (0, admin_sdk_1.adminFieldValue)().delete() } }, { merge: true });
+        if (phoneClaim)
+            await phoneClaim.delete();
+        console.log('PROVIDER_LEAD_FOLLOW_UP_DAILY_CAP', { leadId: ref.id, first });
+        return 'daily_cap';
+    }
+    const placed = await (0, voice_outbound_satisfaction_call_1.triggerProviderLeadFollowUpCall)({
+        smsSent: await (0, provider_outreach_1.signupLinkSmsSent)(ref.id),
+        leadId: ref.id,
+        toNumber: phone,
+        attempt: decision.attempt,
+    });
+    const calls = callsOf(lead);
+    // A call that could not be placed still counts as an attempt (result
+    // not_reached): it never loops, and the lead ends in the digest for a human.
+    calls.push({ at: nowMs, conversationId: placed.conversationId ?? null, result: placed.ok ? null : 'not_reached' });
+    await ref.set({ followUp: { calls: calls.map(toStored), claimAt: (0, admin_sdk_1.adminFieldValue)().delete(), lastCallAt: new Date(nowMs) } }, { merge: true });
+    console.log('PROVIDER_LEAD_FOLLOW_UP_CALL', { leadId: ref.id, attempt: decision.attempt, placed: placed.ok });
+    return 'called';
+}
+/**
+ * Calls this lead now if a call is due. Does nothing for someone who already
+ * has an account (the account path calls them), a test lead, or while the
+ * automation is switched off.
+ */
+async function callNewLead(leadId, nowMs) {
+    const ref = db().collection(provider_quick_lead_1.PROVIDER_QUICK_LEADS_COLLECTION).doc(leadId);
+    const lead = ((await ref.get()).data() ?? {});
+    if (lead.isTestData === true)
+        return 'test_lead';
+    const phone = (0, phone_verification_core_1.normalizePhoneE164)(lead.phone);
+    if (!phone)
+        return 'no_phone';
+    // If this is the first run since the switch, enrollment starts with this lead.
+    const settings = await loadSettings(Math.min(millisOf(lead.createdAt) ?? nowMs, nowMs));
+    if (!settings.enabled)
+        return 'disabled';
+    if (await providerAccountForPhone(phone))
+        return 'has_account';
+    const decision = decideLead(lead, settings, nowMs);
+    if (decision.kind !== 'call')
+        return 'not_due';
+    return placeLeadCall({ ref, lead, phone, decision, settings, nowMs });
+}
+/**
+ * Runs when the quick form is sent. A lead that new is never due (the owner
+ * phones first), so the hourly cron places Elif's call. Kept exported so a
+ * deploy replaces the earlier version that rang at once.
+ */
+exports.providerLeadFirstCall = (0, firestore_1.onDocumentCreated)({ document: 'provider_quick_leads/{leadId}', secrets: [voice_outbound_satisfaction_call_1.ELEVENLABS_API_KEY] }, async (event) => {
+    const outcome = await callNewLead(event.params.leadId, Date.now());
+    console.log('PROVIDER_LEAD_FIRST_CALL', { leadId: event.params.leadId, outcome });
+});
 function toStored(call) {
     return { at: new Date(call.at), conversationId: call.conversationId, result: call.result };
 }
@@ -470,6 +546,8 @@ async function runProviderLeadFollowUp(nowMs) {
 exports.providerLeadFollowUpCron = (0, scheduler_1.onSchedule)({
     schedule: 'every 60 minutes',
     timeZone: 'Europe/Istanbul',
+    // First calls now all go out from here, a morning's worth in one run.
+    timeoutSeconds: 300,
     secrets: [voice_outbound_satisfaction_call_1.ELEVENLABS_API_KEY],
 }, async () => {
     await runProviderLeadFollowUp(Date.now());

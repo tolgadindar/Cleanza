@@ -37,6 +37,7 @@ exports.createIyzicoCheckoutSession = void 0;
 exports.createIyzicoCheckoutSessionHandler = createIyzicoCheckoutSessionHandler;
 const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
+const callable_regions_1 = require("../config/callable_regions");
 const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
 const legal_release_1 = require("../legal/legal_release");
 const cleanza_pricing_1 = require("../pricing/cleanza_pricing");
@@ -53,6 +54,7 @@ const iyzico_submerchant_1 = require("./iyzico_submerchant");
 const customer_identity_private_1 = require("./customer_identity_private");
 const notification_triggers_helpers_1 = require("../notifications/notification_triggers_helpers");
 const product_order_core_1 = require("../marketplace/product_order_core");
+const product_install_slots_1 = require("../marketplace/product_install_slots");
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const Iyzipay = require('iyzipay');
 const db = () => admin.firestore();
@@ -280,6 +282,11 @@ async function createIyzicoCheckoutSessionHandler(request) {
             testRunId: job.isTestData === true ? String(job.testRunId ?? '').trim() || undefined : undefined,
         });
     }
+    // The chosen appointment is checked again before money moves, and held for 15 minutes.
+    const requestedSlot = productOrder ? (0, product_install_slots_1.requestedSlotOf)(job) : null;
+    if (requestedSlot) {
+        await (0, product_install_slots_1.holdInstallSlot)({ sellerId: providerId, jobId, customerId: uid, slot: requestedSlot });
+    }
     const providerMinor = (0, phase12_domain_1.moneyToMinor)((0, cleanza_pricing_1.readProviderAmountFromOffer)(offer));
     const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(providerMinor / 100, await (0, finance_config_1.readFinanceConfig)(), {
         isEmergency: job.isEmergency === true,
@@ -319,7 +326,10 @@ async function createIyzicoCheckoutSessionHandler(request) {
     });
     const fullName = required(user, 'fullName', 'Ödeme için ad soyad bilgisi gereklidir.');
     const { name, surname } = splitName(fullName);
-    const identityNumber = required({ identityNumber: await (0, customer_identity_private_1.readCustomerIdentityNumber)(uid, user) }, 'identityNumber', 'Ödeme için doğrulanmış kimlik bilgisi gereklidir.');
+    // A product order may be paid without a T.C. kimlik numarası; a service job may not.
+    const identityNumber = required({
+        identityNumber: (0, customer_identity_private_1.checkoutIdentityNumber)(await (0, customer_identity_private_1.readCustomerIdentityNumber)(uid, user), productOrder),
+    }, 'identityNumber', 'Ödeme için doğrulanmış kimlik bilgisi gereklidir.');
     const phone = required(user, 'phoneNumber', 'Ödeme için doğrulanmış telefon gereklidir.');
     const email = required(user, 'email', 'Ödeme için doğrulanmış e-posta gereklidir.');
     const address = required(user, 'verifiedAddress', 'Ödeme için doğrulanmış fatura adresi gereklidir.');
@@ -404,4 +414,4 @@ async function createIyzicoCheckoutSessionHandler(request) {
     await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: 'payment_initialized', correlationId: conversationId, environment: paymentEnvironment, isTestData: job.isTestData === true, testRunId: testRunId || null, createdAt: now });
     return { paymentIntentId: paymentId, paymentPageUrl: result.paymentPageUrl, expiresAt: checkoutExpiresAt, state: 'awaiting_customer_payment', idempotent: false };
 }
-exports.createIyzicoCheckoutSession = (0, https_1.onCall)({ secrets: [iyzico_config_1.IYZICO_API_KEY, iyzico_config_1.IYZICO_SECRET_KEY], enforceAppCheck: true }, createIyzicoCheckoutSessionHandler);
+exports.createIyzicoCheckoutSession = (0, https_1.onCall)({ region: callable_regions_1.PRODUCT_PAGE_CALLABLE_REGIONS, secrets: [iyzico_config_1.IYZICO_API_KEY, iyzico_config_1.IYZICO_SECRET_KEY], enforceAppCheck: true }, createIyzicoCheckoutSessionHandler);

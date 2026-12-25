@@ -34,7 +34,10 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.adminReleaseProviderActiveJobLock = exports.setVerificationDocumentStatus = exports.closeProviderAccount = exports.adminBackfillPendingProviderStatus = exports.setProviderAccountStatus = exports.listProviderCapabilityRequests = exports.setRegulatedWorkGateMode = exports.setProviderCapabilityStatus = void 0;
+exports.applyProviderCapabilityStatus = applyProviderCapabilityStatus;
+exports.applyProviderAccountStatus = applyProviderAccountStatus;
 exports.evaluateProviderClosure = evaluateProviderClosure;
+exports.applyVerificationDocumentStatus = applyVerificationDocumentStatus;
 /**
  * Admin review for provider regulated-work capabilities (usta belge sistemi,
  * operatör onayı 2026-08-03). Companion to
@@ -67,6 +70,25 @@ exports.setProviderCapabilityStatus = (0, https_1.onCall)({ region: 'us-central1
     if (!VALID_STATUSES.has(status)) {
         throw new https_1.HttpsError('invalid-argument', "status 'approved', 'rejected' veya 'pending' olmalı.");
     }
+    let expiryDate = null;
+    if (expiryDateRaw) {
+        const parsed = new Date(String(expiryDateRaw));
+        if (!Number.isNaN(parsed.getTime()))
+            expiryDate = parsed;
+    }
+    await applyProviderCapabilityStatus({
+        providerId,
+        categoryId,
+        subcategoryId,
+        status,
+        expiryDate,
+        notes,
+        actor: { uid: ctx.uid, email: ctx.email },
+    });
+    return { ok: true };
+});
+async function applyProviderCapabilityStatus(input) {
+    const { providerId, categoryId, subcategoryId, status, expiryDate, notes, actor } = input;
     const capId = subcategoryId
         ? `${providerId}_${categoryId}_${subcategoryId}`
         : `${providerId}_${categoryId}`;
@@ -75,18 +97,12 @@ exports.setProviderCapabilityStatus = (0, https_1.onCall)({ region: 'us-central1
     if (!existing.exists) {
         throw new https_1.HttpsError('not-found', 'Usta bu kategori için henüz belge göndermemiş.');
     }
-    let expiryDate = null;
-    if (expiryDateRaw) {
-        const parsed = new Date(String(expiryDateRaw));
-        if (!Number.isNaN(parsed.getTime()))
-            expiryDate = parsed;
-    }
     const FieldValue = (0, admin_sdk_1.adminFieldValue)();
     await ref.set({
         status,
         expiryDate: expiryDate ?? null,
         reviewNotes: notes || null,
-        reviewedBy: ctx.uid,
+        reviewedBy: actor.uid,
         reviewedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
     // Publicly-safe summary denormalized onto the already-public users/{uid}
@@ -104,15 +120,15 @@ exports.setProviderCapabilityStatus = (0, https_1.onCall)({ region: 'us-central1
     }, { merge: true });
     await (0, staff_permissions_1.writeStaffAudit)({
         eventType: 'provider_capability_status_changed',
-        actorUid: ctx.uid,
+        actorUid: actor.uid,
         providerId,
         categoryId,
         subcategoryId: subcategoryId || null,
         status,
         isTestData: existing.data()?.isTestData === true,
+        ...actor.audit,
     });
-    return { ok: true };
-});
+}
 const VALID_GATE_MODES = new Set(['grandfather', 'strict']);
 /**
  * Toggles the regulated-work eligibility gate's rollout mode (usta belge
@@ -206,6 +222,16 @@ exports.setProviderAccountStatus = (0, https_1.onCall)({ region: 'us-central1' }
     if ((status === 'rejected' || status === 'suspended') && !reason) {
         throw new https_1.HttpsError('invalid-argument', 'Bu işlem için neden gerekli.');
     }
+    await applyProviderAccountStatus({
+        providerId,
+        status,
+        reason,
+        actor: { uid: ctx.uid, email: ctx.email },
+    });
+    return { ok: true };
+});
+async function applyProviderAccountStatus(input) {
+    const { providerId, status, reason, actor } = input;
     const ref = db().collection('users').doc(providerId);
     const snap = await ref.get();
     if (!snap.exists || snap.data()?.isProvider !== true) {
@@ -213,7 +239,7 @@ exports.setProviderAccountStatus = (0, https_1.onCall)({ region: 'us-central1' }
     }
     const FieldValue = (0, admin_sdk_1.adminFieldValue)();
     const common = {
-        reviewedBy: ctx.uid,
+        reviewedBy: actor.uid,
         reviewedAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
     };
@@ -223,8 +249,8 @@ exports.setProviderAccountStatus = (0, https_1.onCall)({ region: 'us-central1' }
             providerStatus: 'approved',
             isProviderApproved: true,
             approvedAt: FieldValue.serverTimestamp(),
-            approvedByUid: ctx.uid,
-            approvedByEmail: ctx.email,
+            approvedByUid: actor.uid,
+            approvedByEmail: actor.email,
             canBid: true,
             canSubmitOffers: true,
             canReceiveJobs: true,
@@ -273,8 +299,8 @@ exports.setProviderAccountStatus = (0, https_1.onCall)({ region: 'us-central1' }
                 canReceiveEmergencyJobs: false,
                 availableNow: false,
                 suspendedAt: FieldValue.serverTimestamp(),
-                suspendedByUid: ctx.uid,
-                suspendedByEmail: ctx.email,
+                suspendedByUid: actor.uid,
+                suspendedByEmail: actor.email,
                 suspensionReason: reason,
             }
             : {
@@ -282,21 +308,21 @@ exports.setProviderAccountStatus = (0, https_1.onCall)({ region: 'us-central1' }
                 providerStatus: 'rejected',
                 isProviderApproved: false,
                 rejectedAt: FieldValue.serverTimestamp(),
-                rejectedByUid: ctx.uid,
-                rejectedByEmail: ctx.email,
+                rejectedByUid: actor.uid,
+                rejectedByEmail: actor.email,
                 rejectionReason: reason,
             };
     await ref.set(payload, { merge: true });
     await (0, staff_permissions_1.writeStaffAudit)({
         eventType: 'provider_account_status_changed',
-        actorUid: ctx.uid,
+        actorUid: actor.uid,
         providerId,
         status,
         reason: reason || null,
         isTestData: snap.data()?.isTestData === true,
+        ...actor.audit,
     });
-    return { ok: true };
-});
+}
 /**
  * One-off backfill for accounts created by the provider quick-signup path
  * (functions/src/identity/phone_otp.ts, provisionProviderSession) before the
@@ -478,6 +504,16 @@ exports.setVerificationDocumentStatus = (0, https_1.onCall)({ region: 'us-centra
     if (!VALID_DOCUMENT_STATUSES.has(status)) {
         throw new https_1.HttpsError('invalid-argument', "status 'approved' veya 'rejected' olmalı.");
     }
+    await applyVerificationDocumentStatus({
+        providerId,
+        docType,
+        status,
+        actor: { uid: ctx.uid, email: ctx.email },
+    });
+    return { ok: true };
+});
+async function applyVerificationDocumentStatus(input) {
+    const { providerId, docType, status, actor } = input;
     const ref = db().collection('users').doc(providerId);
     const snap = await ref.get();
     const existing = snap.data()?.verificationDocuments;
@@ -489,7 +525,7 @@ exports.setVerificationDocumentStatus = (0, https_1.onCall)({ region: 'us-centra
         verificationDocuments: {
             [docType]: {
                 status,
-                reviewedBy: ctx.uid,
+                reviewedBy: actor.uid,
                 reviewedAt: FieldValue.serverTimestamp(),
             },
         },
@@ -497,14 +533,14 @@ exports.setVerificationDocumentStatus = (0, https_1.onCall)({ region: 'us-centra
     }, { merge: true });
     await (0, staff_permissions_1.writeStaffAudit)({
         eventType: 'verification_document_status_changed',
-        actorUid: ctx.uid,
+        actorUid: actor.uid,
         providerId,
         docType,
         status,
         isTestData: snap.data()?.isTestData === true,
+        ...actor.audit,
     });
-    return { ok: true };
-});
+}
 /**
  * Admin-only stopgap that clears a provider's active-job lock
  * (activeJobId/isLockedByActiveJob/lockReason) without going through the

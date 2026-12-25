@@ -37,6 +37,8 @@ exports.setMyPaymentIdentity = void 0;
 exports.setMyPaymentIdentityHandler = setMyPaymentIdentityHandler;
 const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
+const callable_regions_1 = require("../config/callable_regions");
+const provider_form_account_1 = require("../identity/provider_form_account");
 const provider_finance_private_1 = require("./provider_finance_private");
 const customer_identity_private_1 = require("./customer_identity_private");
 const db = () => admin.firestore();
@@ -63,11 +65,16 @@ async function setMyPaymentIdentityHandler(request) {
     const existing = snap.data() ?? {};
     // The client only asks for what is still missing, so every field falls back
     // to what is already on the account.
+    // An usta buying a product keeps the name, address and city of the usta
+    // profile: what is typed on the order form only fills what is missing.
+    const keepProfile = input.forProductOrder === true && (0, provider_form_account_1.isProviderProfile)(existing);
     const pick = (key, existingValue, message) => {
         const provided = String(input[key] ?? '').trim();
+        const current = String(existingValue ?? '').trim();
+        if (keepProfile && current)
+            return current;
         if (provided)
             return provided;
-        const current = String(existingValue ?? '').trim();
         if (!current)
             throw new https_1.HttpsError('invalid-argument', message);
         return current;
@@ -77,17 +84,32 @@ async function setMyPaymentIdentityHandler(request) {
     const existingFirst = existingParts.length > 1 ? existingParts.slice(0, -1).join(' ') : '';
     const firstName = pick('firstName', existing.firstName ?? existingFirst, 'Ad zorunludur.');
     const lastName = pick('lastName', existing.lastName ?? existingLast, 'Soyad zorunludur.');
-    const identityNumber = pick('identityNumber', await (0, customer_identity_private_1.readCustomerIdentityNumber)(uid, existing), 'TC Kimlik No zorunludur.');
+    // A product order is paid without a T.C. kimlik numarası (owner decision,
+    // 2026-12-13). The flag only lets this save go through without one: nothing
+    // is stored in its place, and a service payment still refuses at checkout.
+    const identityOptional = input.forProductOrder === true;
+    const knownIdentity = await (0, customer_identity_private_1.readCustomerIdentityNumber)(uid, existing);
+    const identityNumber = identityOptional
+        ? String(input.identityNumber ?? '').trim() || knownIdentity
+        : pick('identityNumber', knownIdentity, 'TC Kimlik No zorunludur.');
+    const hasIdentity = identityNumber !== '';
     const verifiedAddress = pick('verifiedAddress', existing.verifiedAddress, 'Fatura adresi zorunludur.');
     const city = pick('city', existing.city, 'Şehir zorunludur.');
-    if (!/^\d{11}$/.test(identityNumber)) {
+    if (hasIdentity && !/^\d{11}$/.test(identityNumber)) {
         throw new https_1.HttpsError('invalid-argument', 'TC Kimlik No 11 haneli olmalıdır.');
     }
-    if (existing.isTestData !== true && !(0, provider_finance_private_1.isValidTurkishIdentityNumber)(identityNumber)) {
+    if (hasIdentity && existing.isTestData !== true && !(0, provider_finance_private_1.isValidTurkishIdentityNumber)(identityNumber)) {
         throw new https_1.HttpsError('invalid-argument', 'TC Kimlik No geçersiz. Lütfen kimliğinizdeki numarayı kontrol edin.');
     }
     if (verifiedAddress.length < 10) {
         throw new https_1.HttpsError('invalid-argument', 'Fatura adresi çok kısa görünüyor, lütfen tam adres girin.');
+    }
+    // iyzico needs an e-mail and an SMS-only buyer has none. It is saved on the
+    // profile only (never as a sign-in e-mail) and never replaces an existing one.
+    const email = String(input.email ?? '').trim().toLowerCase();
+    const addEmail = email !== '' && !String(existing.email ?? '').trim();
+    if (addEmail && !(email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))) {
+        throw new https_1.HttpsError('invalid-argument', 'Geçerli bir e-posta adresi girin.');
     }
     const fullName = `${firstName} ${lastName}`.trim();
     const patch = {
@@ -96,9 +118,13 @@ async function setMyPaymentIdentityHandler(request) {
         fullName,
         verifiedAddress,
         city,
+        ...(addEmail ? { email } : {}),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     };
     await ref.set(patch, { merge: true });
+    // The number goes to the server-only collection, not onto the profile.
+    if (hasIdentity)
+        await (0, customer_identity_private_1.storeCustomerIdentityNumber)(uid, identityNumber);
     await db()
         .collection('adminAuditEvents')
         .add({
@@ -114,4 +140,4 @@ async function setMyPaymentIdentityHandler(request) {
     });
     return { ok: true };
 }
-exports.setMyPaymentIdentity = (0, https_1.onCall)({ enforceAppCheck: true }, setMyPaymentIdentityHandler);
+exports.setMyPaymentIdentity = (0, https_1.onCall)({ region: callable_regions_1.PRODUCT_PAGE_CALLABLE_REGIONS, enforceAppCheck: true }, setMyPaymentIdentityHandler);

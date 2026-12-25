@@ -15,6 +15,7 @@ const settings = {
     enabledAtMs: ENABLED_AT,
     backlogFromMs: null,
     dailyCallCap: 10,
+    instantDailyCallCap: 20,
     taskAssigneeStaffId: '',
 };
 function lead(overrides = {}) {
@@ -50,8 +51,8 @@ function lead(overrides = {}) {
         const d = (0, provider_lead_follow_up_1.decideLead)(lead(), { ...settings, enabledAtMs: null }, WED_11);
         strict_1.default.equal(d.kind, 'end');
     });
-    (0, node_test_1.it)('first call two hours after the form', () => {
-        strict_1.default.deepEqual((0, provider_lead_follow_up_1.decideLead)(lead({ createdAt: WED_11 - provider_lead_follow_up_1.HOUR_MS }), settings, WED_11), { kind: 'wait' });
+    (0, node_test_1.it)('first call after the owner has had an hour', () => {
+        strict_1.default.deepEqual((0, provider_lead_follow_up_1.decideLead)(lead({ createdAt: WED_11 - 30 * provider_lead_follow_up_1.MINUTE_MS }), settings, WED_11), { kind: 'wait' });
         strict_1.default.deepEqual((0, provider_lead_follow_up_1.decideLead)(lead(), settings, WED_11), { kind: 'call', attempt: 1 });
     });
     (0, node_test_1.it)('waits outside the call window', () => {
@@ -174,11 +175,37 @@ const completeDocs = {
     });
 });
 (0, node_test_1.describe)('providerLeadFollowUpInstructions', () => {
+    (0, node_test_1.it)('sends the applicant to the sign-up link, not to the old phone-code sign-up', () => {
+        const sent = (0, voice_outbound_satisfaction_call_1.providerLeadFollowUpInstructions)(true);
+        strict_1.default.match(sent, /bir SMS gönderdiğimizi söyle/);
+        strict_1.default.match(sent, /linke tıklayıp e-posta adresini yazması ve şifresini oluşturması/);
+        strict_1.default.match(sent, /bölgesindeki işleri görebileceğini/);
+        strict_1.default.doesNotMatch(sent, /şifre ve e-posta gerekmez|Play Store/);
+    });
+    (0, node_test_1.it)('never claims an SMS was sent when it was not', () => {
+        const notSent = (0, voice_outbound_satisfaction_call_1.providerLeadFollowUpInstructions)(false);
+        strict_1.default.match(notSent, /SMS ile bir bağlantı göndereceğimizi söyle/);
+        strict_1.default.doesNotMatch(notSent, /gönderdiğimizi|Play Store/);
+    });
     (0, node_test_1.it)('makes no job or earning promise and has the opt-out line', () => {
-        const text = (0, voice_outbound_satisfaction_call_1.providerLeadFollowUpInstructions)();
+        const text = (0, voice_outbound_satisfaction_call_1.providerLeadFollowUpInstructions)(true);
         strict_1.default.match(text, /yapay zekâ asistanı/);
         strict_1.default.match(text, /sözü verme/);
         strict_1.default.match(text, /bir daha aranmayacağını/);
-        strict_1.default.match(text, /komisyon alınmadığını/);
+        strict_1.default.match(text, /Ustadan üyelik ya da başvuru ücreti alınmadığını söyleyebilirsin\./);
+        strict_1.default.doesNotMatch(text, /komisyon/i);
+    });
+    (0, node_test_1.it)('asks every applicant whether they sell products, then explains how to list them', () => {
+        for (const smsSent of [true, false]) {
+            const text = (0, voice_outbound_satisfaction_call_1.providerLeadFollowUpInstructions)(smsSent);
+            strict_1.default.match(text, /gibi ürün satıp satmadığını sor\./);
+            strict_1.default.match(text, /Satıyorsa, onaydan sonra uygulamadaki Ürünlerim bölümünden ürünlerini montaj fiyatıyla ekleyebileceğini/);
+            strict_1.default.doesNotMatch(text, /ürün satıyorsa,/);
+        }
+    });
+    (0, node_test_1.it)('explains what the documents are for, word for word, with no promise about who sees them', () => {
+        const text = (0, voice_outbound_satisfaction_call_1.providerLeadFollowUpInstructions)(true);
+        strict_1.default.ok(text.includes('Belge güvenliğini şu cümleyle aynen anlat: "Belgeleriniz sadece kimlik ve güvenlik doğrulaması için kullanılır. İsterseniz önce uygulamada bölgenizdeki işlere bakın, teklif vermek istediğinizde belgelerinizi yükleyin."'));
+        strict_1.default.doesNotMatch(text, /doğrulama ekibince|gösterilmez/);
     });
 });

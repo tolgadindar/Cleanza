@@ -13,6 +13,7 @@ exports.__legalTestHelpers = exports.cleanupLegalTestData = exports.exportLegalD
  */
 const crypto_1 = require("crypto");
 const https_1 = require("firebase-functions/v2/https");
+const callable_regions_1 = require("../config/callable_regions");
 const firestore_1 = require("firebase-admin/firestore");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const legal_company_config_1 = require("../config/legal_company_config");
@@ -1121,7 +1122,7 @@ exports.seedLegalTestTemplates = (0, https_1.onCall)({ region: 'us-central1' }, 
         legalReviewStatus: 'approved_for_test',
     };
 });
-exports.generateLegalDocumentInstance = (0, https_1.onCall)({ region: 'us-central1' }, async (request) => {
+exports.generateLegalDocumentInstance = (0, https_1.onCall)({ region: callable_regions_1.PRODUCT_PAGE_CALLABLE_REGIONS }, async (request) => {
     const uid = requireAuth(request);
     const data = (request.data ?? {});
     const templateId = String(data.templateId ?? '').trim();
@@ -1292,7 +1293,7 @@ exports.generateLegalDocumentInstance = (0, https_1.onCall)({ region: 'us-centra
         warning: review === 'approved_for_test' ? ATTORNEY_BANNER : null,
     };
 });
-exports.acceptLegalDocument = (0, https_1.onCall)({ region: 'us-central1' }, async (request) => {
+exports.acceptLegalDocument = (0, https_1.onCall)({ region: callable_regions_1.PRODUCT_PAGE_CALLABLE_REGIONS }, async (request) => {
     const uid = requireAuth(request);
     const data = (request.data ?? {});
     const documentInstanceId = String(data.documentInstanceId ?? '').trim();

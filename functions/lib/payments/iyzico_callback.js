@@ -47,6 +47,7 @@ const notification_triggers_helpers_1 = require("../notifications/notification_t
 const phase10_closure_1 = require("../marketplace/phase10_closure");
 const product_order_core_1 = require("../marketplace/product_order_core");
 const product_orders_1 = require("../marketplace/product_orders");
+const product_checkout_return_1 = require("../marketplace/product_checkout_return");
 const iyzico_reversal_1 = require("./iyzico_reversal");
 const db = () => admin.firestore();
 function tokenFrom(req) {
@@ -130,7 +131,7 @@ async function settleIyzicoCheckoutByToken(token) {
             if (!(await applyJobSideEffects()))
                 await notifyPaid();
         }
-        return { ok: true, reason: 'already_settled', state: String(intent.state), paymentId };
+        return { ok: true, reason: 'already_settled', state: String(intent.state), paymentId, jobId: String(intent.jobId) };
     }
     const result = await (0, payment_helpers_1.verifyCheckoutToken)({ client: (0, iyzico_client_1.createIyzicoClient)(config), token, conversationId: String(secret.conversationId) });
     const sanitized = (0, phase12_domain_1.validateRetrievedPayment)(intent, secret, result);
@@ -152,7 +153,7 @@ async function settleIyzicoCheckoutByToken(token) {
         if (!(await applyJobSideEffects()))
             await notifyPaid();
     }
-    return { ok: state === 'paid_held', reason: state === 'paid_held' ? 'settled' : `state_${state}`, state, paymentId };
+    return { ok: state === 'paid_held', reason: state === 'paid_held' ? 'settled' : `state_${state}`, state, paymentId, jobId: String(intent.jobId) };
 }
 async function verifyIyzicoCallbackHandler(req, res) {
     if (req.method !== 'POST')
@@ -163,6 +164,12 @@ async function verifyIyzicoCallbackHandler(req, res) {
     try {
         const outcome = await settleIyzicoCheckoutByToken(token);
         console.log('IYZICO_CALLBACK_SETTLED', { ok: outcome.ok, reason: outcome.reason, state: outcome.state ?? null, paymentId: outcome.paymentId ?? null });
+        const resultPage = await (0, product_checkout_return_1.afterProductCheckout)(outcome).catch((error) => {
+            console.error('PRODUCT_CHECKOUT_RETURN_FAILED', { jobId: outcome.jobId ?? null, message: error instanceof Error ? error.message : String(error) });
+            return null;
+        });
+        if (resultPage)
+            return res.redirect(303, resultPage);
         return res.status(outcome.ok ? 200 : 400).send(page(outcome.ok));
     }
     catch (error) {

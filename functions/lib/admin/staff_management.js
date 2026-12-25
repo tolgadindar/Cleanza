@@ -371,7 +371,19 @@ async function updateStaffPermissionsHandler(request) {
     const target = await getStaffOrThrow(staffId);
     await assertTargetMutable(actor, staffId, target.data);
     const before = (0, staff_permissions_1.sanitizeStaffProjection)(target.id, target.data);
-    const roleTemplate = String(request.data?.roleTemplate ?? target.data.roleTemplate ?? target.data.role ?? 'customer_support_agent');
+    const currentRoleTemplate = String(target.data.roleTemplate ?? target.data.role ?? 'customer_support_agent').trim();
+    const roleTemplate = String(request.data?.roleTemplate ?? currentRoleTemplate).trim();
+    if (roleTemplate !== currentRoleTemplate) {
+        // Same checks as the role path of updateStaffProfile: this handler changes
+        // the role too, and an unknown role silently fell back to agent defaults.
+        // Only on a change, so a legacy role name already on a record still saves.
+        if (!staff_permissions_1.ROLE_TEMPLATES.includes(roleTemplate)) {
+            throw new https_1.HttpsError('invalid-argument', 'Geçersiz rol şablonu.');
+        }
+        if (roleTemplate === 'super_admin' && !actor.isProtectedSuperAdmin) {
+            throw new https_1.HttpsError('permission-denied', 'Süper yönetici ataması reddedildi.');
+        }
+    }
     const toggles = request.data?.permissions;
     if (!toggles || typeof toggles !== 'object') {
         throw new https_1.HttpsError('invalid-argument', 'Yetki listesi zorunludur.');
@@ -384,9 +396,11 @@ async function updateStaffPermissionsHandler(request) {
             throw new https_1.HttpsError('permission-denied', 'Personel yönetimi yetkileri yalnızca korumalı süper yönetici tarafından verilebilir.');
         }
     }
-    const permissions = (0, staff_permissions_1.mergePermissionOverrides)(roleTemplate, {
-        ...target.data.permissions,
-        ...toggles,
+    const permissions = (0, staff_permissions_1.resolvePermissionsForUpdate)({
+        currentRoleTemplate,
+        nextRoleTemplate: roleTemplate,
+        stored: target.data.permissions,
+        submitted: toggles,
     });
     const expiryAt = request.data?.permissionExpiryAt ?? null;
     const update = {

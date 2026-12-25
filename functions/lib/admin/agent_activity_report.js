@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.sendAgentActivityReportNow = exports.sendDailyAgentActivityReport = void 0;
 exports.applyRowToTotals = applyRowToTotals;
 exports.filterRealRows = filterRealRows;
+exports.officeSummaryLine = officeSummaryLine;
 exports.buildAgentActivityReport = buildAgentActivityReport;
 exports.sendAgentActivityReportCore = sendAgentActivityReportCore;
 /**
@@ -99,6 +100,17 @@ function applyRowToTotals(totals, row) {
 function filterRealRows(rows) {
     return rows.filter((row) => !row.isTestData && row.actorUid);
 }
+/** Office (Ofis İK) approvals get their own line, apart from the staff summary. */
+function officeSummaryLine(rows) {
+    const office = rows.filter((row) => row.actorType === 'ofis_automation');
+    if (office.length === 0)
+        return null;
+    const totals = emptyTotals(office[0].actorLabel ?? 'Ofis İK');
+    for (const row of office)
+        applyRowToTotals(totals, row);
+    return (`OFİS ONAYLARI (otomatik, ${totals.displayName}): ${totals.approved} usta onayı` +
+        ` | kategori belgesi: ${totals.capabilityApproved} | evrak: ${totals.docApproved}`);
+}
 async function buildAgentActivityReport(rangeStart, rangeEnd) {
     const snap = await db()
         .collection('adminAuditEvents')
@@ -119,6 +131,9 @@ async function buildAgentActivityReport(rangeStart, rangeEnd) {
             docType: d.docType ? String(d.docType) : undefined,
             reason: d.reason ? String(d.reason) : undefined,
             isTestData: d.isTestData === true,
+            actorType: d.actorType ? String(d.actorType) : undefined,
+            actorLabel: d.actorLabel ? String(d.actorLabel) : undefined,
+            note: d.note ? String(d.note) : undefined,
         };
     });
     // Sandbox/test-account actions never belong in a report about real
@@ -130,16 +145,22 @@ async function buildAgentActivityReport(rangeStart, rangeEnd) {
     const totalsByActor = new Map();
     const detailLines = [];
     for (const row of realRows) {
-        const actorName = await resolveActorName(row.actorUid, actorCache);
-        const totals = totalsByActor.get(row.actorUid) ?? emptyTotals(actorName);
-        applyRowToTotals(totals, row);
-        totalsByActor.set(row.actorUid, totals);
+        const isOffice = row.actorType === 'ofis_automation';
+        const actorName = isOffice
+            ? (row.actorLabel ?? 'Ofis İK')
+            : await resolveActorName(row.actorUid, actorCache);
+        if (!isOffice) {
+            const totals = totalsByActor.get(row.actorUid) ?? emptyTotals(actorName);
+            applyRowToTotals(totals, row);
+            totalsByActor.set(row.actorUid, totals);
+        }
         const providerName = row.providerId
             ? await resolveProviderName(row.providerId, providerCache)
             : null;
         if (row.eventType === 'provider_account_status_changed') {
             detailLines.push(`  • ${actorName} → usta "${providerName ?? row.providerId}" — ${row.status ?? '?'}` +
-                (row.reason ? ` (gerekçe: ${row.reason})` : ''));
+                (row.reason ? ` (gerekçe: ${row.reason})` : '') +
+                (isOffice && row.note ? ` (not: ${row.note})` : ''));
         }
         else if (row.eventType === 'provider_capability_status_changed') {
             detailLines.push(`  • ${actorName} → "${providerName ?? row.providerId}" kategori belgesi (${row.categoryId ?? '?'}) — ${row.status ?? '?'}`);
@@ -152,6 +173,11 @@ async function buildAgentActivityReport(rangeStart, rangeEnd) {
     const lines = [];
     lines.push(`Cleanza Günlük Operasyon Raporu — ${dateLabel}`);
     lines.push('');
+    const officeLine = officeSummaryLine(realRows);
+    if (officeLine) {
+        lines.push(officeLine);
+        lines.push('');
+    }
     if (totalsByActor.size === 0) {
         lines.push('Bugün hiçbir personel tarafından usta onay/reddet/belge işlemi yapılmadı.');
     }
@@ -162,6 +188,8 @@ async function buildAgentActivityReport(rangeStart, rangeEnd) {
                 ` | kategori belgesi: ${totals.capabilityApproved} onay / ${totals.capabilityRejected} red` +
                 ` | evrak: ${totals.docApproved} onay / ${totals.docRejected} red`);
         }
+    }
+    if (detailLines.length > 0) {
         lines.push('');
         lines.push('DETAY');
         lines.push(...detailLines);

@@ -1,6 +1,11 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getSupervisorCrmSnapshot = exports.reassignSuspendedAgentWork = exports.listCrmTasks = exports.completeCrmTask = exports.createCrmTask = exports.listCrmCases = exports.logCaseManualContact = exports.getCrmCaseDetail = exports.reopenCrmCase = exports.resolveCrmCase = exports.addCrmCaseNote = exports.assignCrmCase = exports.updateCrmCase = exports.createCrmCase = exports.getAdminProvider360 = exports.getAdminCustomer360 = exports.getAgentCrmDashboard = exports.resolveCrmCaseAutomation = exports.CRM_AUTOMATION_KEY = exports.adminTriggerCustomAiCall = exports.adminTriggerSatisfactionCall = exports.CRM_ACTIVITY_TYPES = exports.CRM_QUEUES = exports.CRM_CASE_PRIORITIES = exports.CRM_CASE_STATUSES = exports.CRM_CASE_TYPES = void 0;
+exports.crmTimeMs = crmTimeMs;
+exports.isOpenCaseStatus = isOpenCaseStatus;
+exports.orderCasesForList = orderCasesForList;
+exports.isTaskOverdue = isTaskOverdue;
+exports.filterTasksForView = filterTasksForView;
 exports.shouldFilterByTestRun = shouldFilterByTestRun;
 exports.routeCaseQueue = routeCaseQueue;
 exports.deterministicAgentPick = deterministicAgentPick;
@@ -23,6 +28,7 @@ exports.addCaseNoteCore = addCaseNoteCore;
 exports.addCrmCaseNoteHandler = addCrmCaseNoteHandler;
 exports.resolveCrmCaseHandler = resolveCrmCaseHandler;
 exports.resolveCrmCaseSystemCore = resolveCrmCaseSystemCore;
+exports.safeEqualStrings = safeEqualStrings;
 exports.reopenCrmCaseHandler = reopenCrmCaseHandler;
 exports.getCrmCaseDetailHandler = getCrmCaseDetailHandler;
 exports.logManualContactCore = logManualContactCore;
@@ -46,6 +52,17 @@ const admin_operations_1 = require("./admin_operations");
 const staff_permissions_1 = require("./staff_permissions");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const MAX_PAGE = 50;
+// Red team 2026-12-13 ("rozet görünüyor, tıklayınca ulaşamıyoruz"): the menu
+// badges and the lists behind them each read an unordered `limit(50)` slice of
+// crm_cases / crm_tasks, so with 166 live cases the badge counted one random
+// 50 and the list showed another. Counters now scan every row (only the
+// fields they need); lists scan up to LIST_SCAN_LIMIT, order in memory and
+// only then cut to the page size.
+const COUNT_SCAN_LIMIT = 1000;
+const LIST_SCAN_LIMIT = 500;
+const MAX_WORK_LIST_PAGE = 200;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const ISTANBUL_OFFSET_MS = 3 * 60 * 60 * 1000;
 exports.CRM_CASE_TYPES = [
     'customer_request', 'provider_request', 'job_problem', 'payment_question',
     'cancellation', 'refund_request', 'correction_required', 'quality_problem',
@@ -75,11 +92,115 @@ const PRIVATE_DENY = new Set([
 function text(value) {
     return String(value ?? '').trim();
 }
-function boundedLimit(value) {
+/**
+ * Page size for the two work lists (cases, tasks): a badge may count more than
+ * 50 rows, and the list behind it has to be able to show them. Every other
+ * list keeps MAX_PAGE.
+ */
+function boundedWorkListLimit(value) {
     const n = Number(value ?? 25);
     if (!Number.isFinite(n) || n < 1)
         return 25;
-    return Math.min(MAX_PAGE, Math.floor(n));
+    return Math.min(MAX_WORK_LIST_PAGE, Math.floor(n));
+}
+/**
+ * Epoch ms of a stored time, whatever wrote it: a Firestore Timestamp, a Date,
+ * the `{_seconds}` shape a Timestamp has after sanitizeCrmProjection, epoch ms,
+ * or an ISO string (createCrmTask stores the client's `dueAt` as sent).
+ */
+function crmTimeMs(value) {
+    if (value == null || value === '')
+        return null;
+    if (value instanceof Date)
+        return Number.isNaN(value.getTime()) ? null : value.getTime();
+    if (typeof value === 'number')
+        return Number.isFinite(value) ? value : null;
+    if (typeof value === 'string') {
+        const parsed = Date.parse(value);
+        return Number.isNaN(parsed) ? null : parsed;
+    }
+    if (typeof value === 'object') {
+        const v = value;
+        if (typeof v.toMillis === 'function')
+            return v.toMillis();
+        if (typeof v.toDate === 'function')
+            return v.toDate().getTime();
+        const seconds = Number(v._seconds ?? v.seconds);
+        if (Number.isFinite(seconds))
+            return seconds * 1000;
+    }
+    return null;
+}
+function isOpenCaseStatus(status) {
+    return !['resolved', 'closed'].includes(text(status));
+}
+/** Open cases first, then the newest; the list a support agent works from the top. */
+function orderCasesForList(rows, limit) {
+    return [...rows]
+        .sort((a, b) => {
+        const openDiff = Number(isOpenCaseStatus(b.data.status)) - Number(isOpenCaseStatus(a.data.status));
+        if (openDiff !== 0)
+            return openDiff;
+        return (crmTimeMs(b.data.createdAt) ?? 0) - (crmTimeMs(a.data.createdAt) ?? 0);
+    })
+        .slice(0, limit);
+}
+/** The one definition of "overdue", shared by the menu badge and the Gecikenler list. */
+function isTaskOverdue(task, nowMs) {
+    const due = crmTimeMs(task.dueAt);
+    return due !== null && due < nowMs && text(task.status) !== 'completed';
+}
+/** [start, end) of the Türkiye calendar day that contains nowMs. */
+function istanbulDayBounds(nowMs) {
+    const start = Math.floor((nowMs + ISTANBUL_OFFSET_MS) / DAY_MS) * DAY_MS - ISTANBUL_OFFSET_MS;
+    return [start, start + DAY_MS];
+}
+/**
+ * Rows of crm_tasks for one tab of the Görevler screen. Works on the RAW
+ * documents: the old filter ran after sanitizeCrmProjection had flattened every
+ * Timestamp, so `dueAt.toDate` was gone and "Gecikenler" / "Bugün" were always
+ * empty. An unknown view returns every row, as before.
+ *
+ * Order: unfinished first, then the earliest due date (overdue on top, no due
+ * date last), then the newest. "completed" lists the latest completion first.
+ */
+function filterTasksForView(rows, view, staffId, nowMs) {
+    const done = (t) => text(t.status) === 'completed';
+    const [dayStart, dayEnd] = istanbulDayBounds(nowMs);
+    const keep = (t) => {
+        switch (view) {
+            case 'mine':
+                return text(t.assignedAgentId) === staffId;
+            case 'unassigned':
+                return !text(t.assignedAgentId) && !done(t);
+            case 'all':
+                return !done(t);
+            case 'overdue':
+                return isTaskOverdue(t, nowMs);
+            case 'today': {
+                const due = crmTimeMs(t.dueAt);
+                return due !== null && due >= dayStart && due < dayEnd;
+            }
+            case 'completed':
+                return done(t);
+            default:
+                return true;
+        }
+    };
+    const picked = rows.filter((r) => keep(r.data));
+    if (view === 'completed') {
+        return picked.sort((a, b) => (crmTimeMs(b.data.completedAt) ?? 0) - (crmTimeMs(a.data.completedAt) ?? 0));
+    }
+    return picked.sort((a, b) => {
+        const doneDiff = Number(done(a.data)) - Number(done(b.data));
+        if (doneDiff !== 0)
+            return doneDiff;
+        const dueA = crmTimeMs(a.data.dueAt) ?? Number.POSITIVE_INFINITY;
+        const dueB = crmTimeMs(b.data.dueAt) ?? Number.POSITIVE_INFINITY;
+        if (dueA !== dueB)
+            return dueA < dueB ? -1 : 1;
+        return (crmTimeMs(b.data.createdAt) ?? 0) - (crmTimeMs(a.data.createdAt) ?? 0);
+    });
 }
 function correlationId() {
     return `crm_${(0, crypto_1.randomUUID)().replace(/-/g, '').slice(0, 16)}`;
@@ -334,13 +455,17 @@ async function getAgentCrmDashboardHandler(request) {
     const environment = text(request.data?.environment) === 'live' ? 'live' : 'sandbox';
     const testRunId = text(request.data?.testRunId) || ctx.testRunId;
     const agentId = ctx.staffId;
-    const cases = await scopeByTestRun(db().collection('crm_cases').where('environment', '==', environment), environment, testRunId).limit(MAX_PAGE).get();
-    const tasks = await scopeByTestRun(db().collection('crm_tasks').where('environment', '==', environment), environment, testRunId).limit(MAX_PAGE).get();
+    // Counters cover every row, not a page: only the counted fields are read.
+    const cases = await scopeByTestRun(db().collection('crm_cases').where('environment', '==', environment), environment, testRunId).select('status', 'caseType', 'priority', 'assignedAgentId', 'resolvedAt').limit(COUNT_SCAN_LIMIT).get();
+    const tasks = await scopeByTestRun(db().collection('crm_tasks').where('environment', '==', environment), environment, testRunId).select('dueAt', 'status').limit(COUNT_SCAN_LIMIT).get();
+    if (cases.size >= COUNT_SCAN_LIMIT || tasks.size >= COUNT_SCAN_LIMIT) {
+        console.warn('CRM_DASHBOARD_COUNT_TRUNCATED', { environment, cases: cases.size, tasks: tasks.size });
+    }
     const now = Date.now();
     const mine = cases.docs.filter((d) => text(d.data().assignedAgentId) === agentId);
     const countBy = (pred) => cases.docs.filter((d) => pred(d.data())).length;
     const taskCount = (pred) => tasks.docs.filter((d) => pred(d.data())).length;
-    const isOpen = (s) => !['resolved', 'closed'].includes(s);
+    const isOpen = (s) => isOpenCaseStatus(s);
     // "Bugün kaç müşteri / kaç usta kayıt oldu" — daily signup counters.
     // isTestData is scoped in-memory (matchesEnvironmentScope), not via a
     // Firestore `==` filter, for the same reason as listAdminCustomers /
@@ -359,10 +484,7 @@ async function getAgentCrmDashboardHandler(request) {
     return {
         assignedCases: mine.filter((d) => isOpen(text(d.data().status))).length,
         urgentCases: countBy((d) => isOpen(text(d.status)) && ['urgent', 'critical'].includes(text(d.priority))),
-        overdueTasks: taskCount((d) => {
-            const due = d.dueAt?.toDate?.();
-            return Boolean(due && due.getTime() < now && text(d.status) !== 'completed');
-        }),
+        overdueTasks: taskCount((d) => isTaskOverdue(d, now)),
         // Menu badge for "Destek Kayıtları": every case that is not resolved/closed.
         openCases: countBy((d) => isOpen(text(d.status))),
         waitingForCustomer: countBy((d) => text(d.status) === 'waiting_for_customer'),
@@ -829,6 +951,10 @@ exports.adminTriggerCustomAiCall = (0, https_1.onCall)({ secrets: [voice_outboun
     if (topic.length > 2000) {
         throw new https_1.HttpsError('invalid-argument', 'Talimat metni çok uzun (en fazla 2000 karakter).');
     }
+    const callTopic = text(request.data?.callTopic);
+    if (callTopic.length > voice_outbound_satisfaction_call_1.CUSTOM_CALL_TOPIC_MAX_CHARS) {
+        throw new https_1.HttpsError('invalid-argument', `Kısa konu en fazla ${voice_outbound_satisfaction_call_1.CUSTOM_CALL_TOPIC_MAX_CHARS} karakter olabilir.`);
+    }
     const customerId = text(request.data?.customerId);
     const providerId = text(request.data?.providerId);
     let toNumber = (0, phone_verification_core_1.normalizePhoneE164)(text(request.data?.toNumber));
@@ -850,6 +976,8 @@ exports.adminTriggerCustomAiCall = (0, https_1.onCall)({ secrets: [voice_outboun
         status: 'waiting_for_internal_team',
         customerId: customerId || null,
         providerId: providerId || null,
+        // Lets the usta calling rules count this call when no providerId was given.
+        targetPhoneE164: toNumber,
         jobId: null,
         assignedAgentId: null,
         assignedTeam: 'customer_support',
@@ -885,6 +1013,7 @@ exports.adminTriggerCustomAiCall = (0, https_1.onCall)({ secrets: [voice_outboun
         targetName: targetName || 'Kullanıcı',
         toNumber,
         topic,
+        callTopic,
     });
     if (!callResult.ok) {
         throw new https_1.HttpsError('failed-precondition', 'Arama başlatılamadı — saat 09.00-19.00 dışında olabilir ya da AI arama özelliği kapalı. Kayıt oluşturuldu, CRM\'den tekrar deneyebilirsiniz.');
@@ -1360,7 +1489,7 @@ async function listCrmCasesHandler(request) {
     (0, staff_permissions_1.assertStaffPermission)(ctx, 'cases.read');
     const environment = text(request.data?.environment) === 'live' ? 'live' : 'sandbox';
     const testRunId = text(request.data?.testRunId) || ctx.testRunId;
-    const limit = boundedLimit(request.data?.limit);
+    const limit = boundedWorkListLimit(request.data?.limit);
     const queue = text(request.data?.queue);
     const assignedToMe = request.data?.assignedToMe === true;
     let query = scopeByTestRun(db().collection('crm_cases').where('environment', '==', environment), environment, testRunId);
@@ -1368,11 +1497,20 @@ async function listCrmCasesHandler(request) {
         query = query.where('queue', '==', queue);
     if (assignedToMe)
         query = query.where('assignedAgentId', '==', ctx.staffId);
-    const snap = await query.limit(limit).get();
-    const projected = snap.docs.map((d) => caseProjection(d.id, d.data()));
+    // Read first, order in memory, cut last: an unordered `limit(page)` hid new
+    // and open cases behind whichever rows Firestore happened to return.
+    const snap = await query.limit(LIST_SCAN_LIMIT).get();
+    if (snap.size >= LIST_SCAN_LIMIT) {
+        console.warn('CRM_CASE_LIST_SCAN_TRUNCATED', { environment, queue, assignedToMe });
+    }
+    const rows = snap.docs.map((d) => ({ id: d.id, data: d.data() }));
+    const page = orderCasesForList(rows, limit);
+    const projected = page.map((r) => caseProjection(r.id, r.data));
     return {
         cases: await joinApplicantInfo(projected),
-        count: snap.size,
+        count: projected.length,
+        openCount: rows.filter((r) => isOpenCaseStatus(r.data.status)).length,
+        totalCount: rows.length,
     };
 }
 async function createCrmTaskHandler(request) {
@@ -1468,39 +1606,22 @@ async function listCrmTasksHandler(request) {
     const environment = text(request.data?.environment) === 'live' ? 'live' : 'sandbox';
     const testRunId = text(request.data?.testRunId) || ctx.testRunId;
     const view = text(request.data?.view) || 'mine';
-    const limit = boundedLimit(request.data?.limit);
+    const limit = boundedWorkListLimit(request.data?.limit);
     let query = scopeByTestRun(db().collection('crm_tasks').where('environment', '==', environment), environment, testRunId);
     if (view === 'mine')
         query = query.where('assignedAgentId', '==', ctx.staffId);
-    if (view === 'unassigned')
-        query = query.where('assignedAgentId', '==', '');
-    const snap = await query.limit(limit).get();
-    const now = Date.now();
-    const tasks = snap.docs.map((d) => sanitizeCrmProjection(d.data()));
-    if (view === 'overdue') {
-        return {
-            tasks: tasks.filter((t) => {
-                const due = t.dueAt?.toDate?.();
-                return due && due.getTime() < now && text(t.status) !== 'completed';
-            }),
-        };
+    // Filter the raw documents, then cut to the page, then sanitize. "unassigned"
+    // is matched in memory: an `== ''` query misses tasks with no such field.
+    const snap = await query.limit(LIST_SCAN_LIMIT).get();
+    if (snap.size >= LIST_SCAN_LIMIT) {
+        console.warn('CRM_TASK_LIST_SCAN_TRUNCATED', { environment, view });
     }
-    if (view === 'completed') {
-        return { tasks: tasks.filter((t) => text(t.status) === 'completed') };
-    }
-    if (view === 'today') {
-        const start = new Date();
-        start.setHours(0, 0, 0, 0);
-        const end = new Date(start);
-        end.setDate(end.getDate() + 1);
-        return {
-            tasks: tasks.filter((t) => {
-                const due = t.dueAt?.toDate?.();
-                return due && due >= start && due < end;
-            }),
-        };
-    }
-    return { tasks, count: tasks.length };
+    const rows = snap.docs.map((d) => ({ id: d.id, data: d.data() }));
+    const picked = filterTasksForView(rows, view, ctx.staffId, Date.now());
+    const tasks = picked
+        .slice(0, limit)
+        .map((r) => sanitizeCrmProjection({ ...r.data, taskId: text(r.data.taskId) || r.id }));
+    return { tasks, count: tasks.length, totalCount: picked.length };
 }
 async function reassignSuspendedAgentWorkHandler(request) {
     const ctx = await (0, staff_permissions_1.loadStaffContext)(request);
