@@ -37,6 +37,12 @@ const root = (0, node_path_1.join)(__dirname, '..', '..');
         strict_1.default.ok(offersBlock);
         strict_1.default.doesNotMatch(offersBlock[0], /isValidProviderOfferPriceUpdate/);
     });
+    (0, node_test_1.it)('firestore.rules lets no signed-in user or usta move a real job\'s status / providerId', () => {
+        const rules = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, '..', 'firestore.rules'), 'utf8');
+        const jobs = rules.slice(rules.indexOf('match /jobs/{jobId} {'), rules.indexOf('match /private/customer'));
+        strict_1.default.doesNotMatch(jobs, /hasOnly\(\['providerId', 'status', 'updatedAt'\]\)/);
+        strict_1.default.match(jobs, /resource\.data\.isTestData == true\s+&& isSuperTestAccountUser\(\)\s+&& isApprovedProviderUser\(\)\s+&& resource\.data\.status in \[/);
+    });
     (0, node_test_1.it)('public offer doc fields never include internal revenue fields (submit or update)', () => {
         const submitSrc = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, 'src', 'marketplace', 'submit_provider_offer.ts'), 'utf8');
         strict_1.default.match(submitSrc, /pricingFieldsForCustomer\(pricing\)/);

@@ -887,12 +887,17 @@ service cloud.firestore {
         // assigned provider write any field (including status/paymentStatus)
         // on a real job with no restriction at all.
         (resource.data.providerId == request.auth.uid && resource.data.isTestData == true) ||
+        // Offers and provider assignment are server-only (callables, Admin SDK).
+        // Nobody else may move a real job's status / providerId from the client.
+        // Left only for the Super Test partial reset
+        // (super_test_stage_service.dart), on test data.
         (
-          isApprovedProviderUser()
+          resource.data.isTestData == true
+          && isSuperTestAccountUser()
+          && isApprovedProviderUser()
           && resource.data.status in ['pending', 'open', 'waiting_offers', 'offer_received', 'offer_submitted']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offerStatus', 'status', 'offerCount', 'updatedAt'])
-        ) ||
-        (resource.data.status in ['pending', 'open', 'waiting_offers'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['providerId', 'status', 'updatedAt']))
+        )
       );
       allow delete: if isSignedIn()
         && resource.data.get('jobKind', '') != 'product_install' && (

@@ -1,7 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.__phase10TestHooks = exports.markJobCancellationMockState = exports.rejectContractChangeOrder = exports.activateContractChangeOrderMockPayment = exports.acceptContractChangeOrder = exports.resolveJobIncident = exports.createJobIncident = exports.adminForceCompleteJob = exports.submitJobCorrection = exports.requestJobCorrection = exports.resendJobOtp = exports.approveJobQualityReview = exports.recordJobEvidenceStage = exports.OTP_ATTEMPT_WINDOW_MS = exports.MAX_OTP_ATTEMPTS = void 0;
-exports.effectiveOtpAttempts = effectiveOtpAttempts;
+exports.__phase10TestHooks = exports.markJobCancellationMockState = exports.rejectContractChangeOrder = exports.activateContractChangeOrderMockPayment = exports.acceptContractChangeOrder = exports.resolveJobIncident = exports.createJobIncident = exports.adminForceCompleteJob = exports.submitJobCorrection = exports.requestJobCorrection = exports.resendJobOtp = exports.approveJobQualityReview = exports.recordJobEvidenceStage = exports.OTP_ATTEMPT_WINDOW_MS = exports.MAX_OTP_ATTEMPTS = exports.effectiveOtpAttempts = void 0;
 exports.isMockPaymentJob = isMockPaymentJob;
 exports.evaluateEvidenceComplete = evaluateEvidenceComplete;
 exports.evaluateOtpEligibilityPure = evaluateOtpEligibilityPure;
@@ -21,34 +20,13 @@ const category_evidence_checklist_1 = require("./category_evidence_checklist");
 const product_order_core_1 = require("./product_order_core");
 const staff_permissions_1 = require("../admin/staff_permissions");
 const job_otp_delivery_1 = require("./job_otp_delivery");
+Object.defineProperty(exports, "effectiveOtpAttempts", { enumerable: true, get: function () { return job_otp_delivery_1.effectiveOtpAttempts; } });
+Object.defineProperty(exports, "MAX_OTP_ATTEMPTS", { enumerable: true, get: function () { return job_otp_delivery_1.MAX_OTP_ATTEMPTS; } });
+Object.defineProperty(exports, "OTP_ATTEMPT_WINDOW_MS", { enumerable: true, get: function () { return job_otp_delivery_1.OTP_ATTEMPT_WINDOW_MS; } });
 const notification_secrets_1 = require("../notifications/notification_secrets");
 const iyzico_release_1 = require("../payments/iyzico_release");
 const notification_engine_1 = require("../notifications/notification_engine");
 const db = () => (0, admin_sdk_1.adminFirestore)();
-/** Saatlik onay kodu deneme hakkı (kaba kuvvete karşı; 1 saat deneme yoksa sayaç sıfırlanır). */
-exports.MAX_OTP_ATTEMPTS = 10;
-exports.OTP_ATTEMPT_WINDOW_MS = 60 * 60 * 1000;
-function timestampMillis(v) {
-    if (v == null)
-        return null;
-    if (typeof v === 'number')
-        return v;
-    const t = v;
-    if (typeof t.toMillis === 'function')
-        return t.toMillis();
-    const sec = t.seconds ?? t._seconds;
-    return typeof sec === 'number' ? sec * 1000 : null;
-}
-/** Pencere içindeki yanlış deneme sayısı; son denemeden 1 saat geçtiyse 0. */
-function effectiveOtpAttempts(workflow, nowMs = Date.now()) {
-    const count = Number(workflow.otpAttemptCount ?? 0);
-    if (!(count > 0))
-        return 0;
-    const last = timestampMillis(workflow.lastOtpAttemptAt);
-    if (last == null || nowMs - last >= exports.OTP_ATTEMPT_WINDOW_MS)
-        return 0;
-    return count;
-}
 const MAX_CORRECTION_CYCLES = 2;
 const FINAL_DELIVERIES = 'finalDeliveries';
 const JOB_CORRECTIONS = 'jobCorrections';
@@ -173,8 +151,8 @@ function evaluateOtpEligibilityPure(params) {
             reasons: ['otp_already_used'],
         };
     }
-    const attempts = Number(params.otpAttempts ?? effectiveOtpAttempts(workflow));
-    if (attempts >= exports.MAX_OTP_ATTEMPTS) {
+    const attempts = Number(params.otpAttempts ?? (0, job_otp_delivery_1.effectiveOtpAttempts)(workflow));
+    if (attempts >= job_otp_delivery_1.MAX_OTP_ATTEMPTS) {
         return {
             ok: false,
             code: 'OTP_ATTEMPTS_EXCEEDED',
@@ -551,22 +529,16 @@ exports.approveJobQualityReview = (0, https_1.onCall)({ secrets: [...notificatio
         testRunId: job.testRunId ?? null,
     });
     const workflow = workflowOf(job);
-    // Real jobs get a real SMS-delivered code (hash only, never plaintext);
+    // Real jobs get a real SMS-delivered code (hash only, never plaintext, kept server-only);
     // test jobs keep the existing fixed 123456 so Super Test flows are
     // unaffected. Reuses the `customerId` resolved above for the auth check.
-    let otpDeliveryFields = {};
     if (job.isTestData !== true) {
         const otp = await (0, job_otp_delivery_1.generateAndSendJobOtp)({
             scopeId: jobId,
             customerId,
             message: (code) => `Cleanza is onay kodunuz: ${code}. Isi tamamlamak icin bu kodu girin.`,
         });
-        otpDeliveryFields = {
-            otpCodeHash: otp.codeHash,
-            otpSendStatus: otp.sendStatus,
-            otpSentAt: ts,
-            otpLastSentAt: ts,
-        };
+        await (0, job_otp_delivery_1.otpStateRef)(jobRef).set((0, job_otp_delivery_1.issuedOtpState)(otp), { merge: true });
     }
     await jobRef.set({
         status: 'otp_pending',
@@ -582,7 +554,7 @@ exports.approveJobQualityReview = (0, https_1.onCall)({ secrets: [...notificatio
             ...(job.isTestData === true && !workflow.testOtp
                 ? { testOtp: '123456' }
                 : {}),
-            ...otpDeliveryFields,
+            otpCodeHash: (0, admin_sdk_1.adminFieldValue)().delete(),
         },
         updatedAt: ts,
         lastStatusAt: ts,
@@ -616,8 +588,8 @@ exports.resendJobOtp = (0, https_1.onCall)({ secrets: [...notification_secrets_1
     if (job.isTestData === true) {
         throw new https_1.HttpsError('failed-precondition', 'Test işlerinde sabit kod kullanılır.');
     }
-    const workflow = workflowOf(job);
-    const lastSentAtMs = workflow.otpLastSentAt?.toMillis?.() ?? 0;
+    const otpState = (await (0, job_otp_delivery_1.otpStateRef)(jobRef).get()).data() ?? {};
+    const lastSentAtMs = otpState.otpLastSentAt?.toMillis?.() ?? 0;
     if (Date.now() - lastSentAtMs < OTP_RESEND_COOLDOWN_MS) {
         throw new https_1.HttpsError('resource-exhausted', 'Lütfen tekrar göndermeden önce biraz bekleyin.');
     }
@@ -627,15 +599,8 @@ exports.resendJobOtp = (0, https_1.onCall)({ secrets: [...notification_secrets_1
         customerId,
         message: (code) => `Cleanza is onay kodunuz: ${code}. Isi tamamlamak icin bu kodu girin.`,
     });
-    await jobRef.set({
-        workflow: {
-            ...workflow,
-            otpCodeHash: otp.codeHash,
-            otpSendStatus: otp.sendStatus,
-            otpLastSentAt: ts,
-        },
-        updatedAt: ts,
-    }, { merge: true });
+    await (0, job_otp_delivery_1.otpStateRef)(jobRef).set((0, job_otp_delivery_1.issuedOtpState)(otp), { merge: true });
+    await jobRef.set({ workflow: { otpCodeHash: (0, admin_sdk_1.adminFieldValue)().delete() }, updatedAt: ts }, { merge: true });
     return { ok: true, sendStatus: otp.sendStatus };
 });
 /** Request correction — returns job to correction_required. */
@@ -1289,7 +1254,7 @@ exports.__phase10TestHooks = {
     evaluateOtpEligibilityPure,
     evaluateEvidenceComplete,
     trMessage,
-    MAX_OTP_ATTEMPTS: exports.MAX_OTP_ATTEMPTS,
+    MAX_OTP_ATTEMPTS: job_otp_delivery_1.MAX_OTP_ATTEMPTS,
     FINAL_DELIVERIES,
     JOB_CORRECTIONS,
     JOB_INCIDENTS,

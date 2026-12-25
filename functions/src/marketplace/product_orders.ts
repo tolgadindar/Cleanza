@@ -29,7 +29,7 @@ import { autoReleaseIyzicoPaymentForJob } from '../payments/iyzico_release';
 import { buyerFacingSeller, canInvoiceBuyer } from '../payments/provider_finance_private';
 import { assertRegulatedWorkEligible } from './regulated_work_gate';
 import { getActiveReleaseHolds } from './dispute_release_holds';
-import { generateAndSendJobOtp } from './job_otp_delivery';
+import { generateAndSendJobOtp, issuedOtpState, otpStateRef } from './job_otp_delivery';
 import { createFinalDeliveryRecord, isMockPaymentJob, revokeOperationalAddressAccess } from './phase10_closure';
 import { resolveCustomerJobCreateSandboxContext } from './customer_job_create_sandbox_context';
 import { LegalCompanyConfig } from '../config/legal_company_config';
@@ -1052,9 +1052,10 @@ export const markProductInstalled = onCall(
     const afterMedia = Array.isArray(workflow.afterMedia) ? [...(workflow.afterMedia as unknown[])] : [];
     afterMedia.push({ label: PRODUCT_INSTALLED_EVIDENCE_LABEL, url: photoUrl, uploadedBy: uid, uploadedAtMs: Date.now() });
 
-    let otpFields: Record<string, unknown> = {};
+    let testOtpFields: Record<string, unknown> = {};
+    let otpState: Record<string, unknown> | null = null;
     if (job.isTestData === true) {
-      otpFields = { testOtp: text(workflow.testOtp) || '123456' };
+      testOtpFields = { testOtp: text(workflow.testOtp) || '123456' };
     } else {
       const otp = await generateAndSendJobOtp({
         scopeId: jobId,
@@ -1062,7 +1063,7 @@ export const markProductInstalled = onCall(
         message: (code) =>
           `Cleanza: Urununuz takildi. Onay kodunuz: ${code}. Memnunsaniz kodu ustaya verin; sorun varsa uygulamadan bildirin.`,
       });
-      otpFields = { otpCodeHash: otp.codeHash, otpSendStatus: otp.sendStatus, otpLastSentAt: FieldValue().serverTimestamp() };
+      otpState = issuedOtpState(otp);
     }
     const ts = FieldValue().serverTimestamp();
     await db().runTransaction(async (tx) => {
@@ -1070,6 +1071,7 @@ export const markProductInstalled = onCall(
       if (!canMarkInstalled(productOrderStage(fresh)) || isCancelInProgress(fresh, Date.now())) {
         throw new HttpsError('failed-precondition', 'Sipariş bu aşamada güncellenemez.');
       }
+      if (otpState) tx.set(otpStateRef(jobRef), otpState, { merge: true });
       tx.set(jobRef, {
         status: 'work_completed_waiting_otp',
         progressPercent: 100,
@@ -1080,7 +1082,8 @@ export const markProductInstalled = onCall(
           otpRequired: true,
           otpConfirmed: false,
           providerCompletedAt: ts,
-          ...otpFields,
+          ...testOtpFields,
+          otpCodeHash: FieldValue().delete(),
         },
         productOrder: { stage: 'installed', installedAt: ts, autoConfirmRemindersSent: 0 },
         updatedAt: ts,

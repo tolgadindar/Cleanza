@@ -86,7 +86,37 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
     if (gateCtx.hasFinalDelivery && String(job.status) === 'completed') {
         throw new https_1.HttpsError('failed-precondition', 'Bu iş zaten tamamlandı');
     }
-    const workflowForAttempts = job.workflow ?? {};
+    const workflow = job.workflow ?? {};
+    const mock = (0, phase10_closure_1.isMockPaymentJob)(job);
+    // The assigned provider can write `workflow`, so a fixed code found there
+    // counts only for test / mock jobs, which never release real money.
+    const storedOtp = job.isTestData === true || mock ? String(workflow.testOtp ?? '').trim() : '';
+    const strictSuperTest = job.isTestData === true &&
+        String(job.testRunId ?? '').trim().length > 0 &&
+        mock;
+    const acceptedCodes = new Set();
+    if (storedOtp)
+        acceptedCodes.add(storedOtp);
+    if (strictSuperTest)
+        acceptedCodes.add(FIXED_TEST_OTP);
+    // Real jobs verify against the SMS code's server-only hash. A wrong code is
+    // counted even when other gates would pass.
+    const verdict = await (0, job_otp_delivery_1.verifyStoredOtp)({
+        ownerRef: jobRef,
+        scopeId: jobId,
+        code: otp,
+        testCodes: acceptedCodes,
+    });
+    const otpMatchesHash = verdict.outcome === 'sms';
+    if (verdict.outcome === 'wrong') {
+        console.log('CONFIRM_JOB_OTP_WRONG', { jobId, uid, attempts: verdict.attempts });
+    }
+    if (verdict.outcome === 'locked' || (verdict.outcome === 'wrong' && verdict.attempts >= phase10_closure_1.MAX_OTP_ATTEMPTS)) {
+        throw new https_1.HttpsError('resource-exhausted', 'Onay kodu deneme limiti aşıldı. Destek ile iletişime geçin.');
+    }
+    if (verdict.outcome === 'wrong') {
+        throw new https_1.HttpsError('invalid-argument', 'Onay kodu hatalı.');
+    }
     const eligibility = (0, phase10_closure_1.evaluateOtpEligibilityPure)({
         job,
         evidenceDocs: gateCtx.evidenceDocs,
@@ -97,40 +127,8 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
         actorIsCustomer,
         actorIsProvider,
         activeSuperTestRunId: activeRun,
-        otpAttempts: (0, phase10_closure_1.effectiveOtpAttempts)(workflowForAttempts),
+        otpAttempts: verdict.attempts,
     });
-    const workflow = job.workflow ?? {};
-    const mock = (0, phase10_closure_1.isMockPaymentJob)(job);
-    const storedOtp = String(workflow.testOtp ?? '').trim();
-    const strictSuperTest = job.isTestData === true &&
-        String(job.testRunId ?? '').trim().length > 0 &&
-        mock;
-    const acceptedCodes = new Set();
-    if (storedOtp)
-        acceptedCodes.add(storedOtp);
-    if (strictSuperTest)
-        acceptedCodes.add(FIXED_TEST_OTP);
-    // Real (non-test) jobs verify against the SMS-delivered code's hash —
-    // never a plaintext comparison, since the plaintext is never stored.
-    const storedHash = String(workflow.otpCodeHash ?? '').trim();
-    const otpMatchesHash = storedHash.length > 0 && (0, job_otp_delivery_1.hashOtpCode)(jobId, otp) === storedHash;
-    // Wrong OTP increments attempt counter even when other gates would pass.
-    if (!otpMatchesHash && (acceptedCodes.size === 0 || !acceptedCodes.has(otp))) {
-        const attempts = (0, phase10_closure_1.effectiveOtpAttempts)(workflow) + 1;
-        await jobRef.set({
-            workflow: {
-                ...workflow,
-                otpAttemptCount: attempts,
-                lastOtpAttemptAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
-            },
-            updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
-        }, { merge: true });
-        if (attempts >= phase10_closure_1.MAX_OTP_ATTEMPTS) {
-            throw new https_1.HttpsError('resource-exhausted', 'Onay kodu deneme limiti aşıldı. Destek ile iletişime geçin.');
-        }
-        console.log('CONFIRM_JOB_OTP_WRONG', { jobId, uid, attempts });
-        throw new https_1.HttpsError('invalid-argument', 'Onay kodu hatalı.');
-    }
     if (!eligibility.ok) {
         throw new https_1.HttpsError(eligibility.code === 'UNAUTHORIZED' ? 'permission-denied' : 'failed-precondition', eligibility.message ?? 'OTP onayı bu aşamada yapılamaz', { code: eligibility.code, reasons: eligibility.reasons });
     }
@@ -183,6 +181,7 @@ exports.confirmJobOtp = (0, https_1.onCall)(async (request) => {
             : {}),
         workflow: {
             ...workflow,
+            otpCodeHash: (0, admin_sdk_1.adminFieldValue)().delete(),
             otpRequired: true,
             otpConfirmed: true,
             otpUsedAt: ts,

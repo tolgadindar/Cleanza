@@ -38,6 +38,16 @@ describe('updateProviderOfferHandler — server-authoritative price update', () 
     assert.doesNotMatch(offersBlock![0], /isValidProviderOfferPriceUpdate/);
   });
 
+  it('firestore.rules lets no signed-in user or usta move a real job\'s status / providerId', () => {
+    const rules = readFileSync(join(root, '..', 'firestore.rules'), 'utf8');
+    const jobs = rules.slice(rules.indexOf('match /jobs/{jobId} {'), rules.indexOf('match /private/customer'));
+    assert.doesNotMatch(jobs, /hasOnly\(\['providerId', 'status', 'updatedAt'\]\)/);
+    assert.match(
+      jobs,
+      /resource\.data\.isTestData == true\s+&& isSuperTestAccountUser\(\)\s+&& isApprovedProviderUser\(\)\s+&& resource\.data\.status in \[/,
+    );
+  });
+
   it('public offer doc fields never include internal revenue fields (submit or update)', () => {
     const submitSrc = readFileSync(join(root, 'src', 'marketplace', 'submit_provider_offer.ts'), 'utf8');
     assert.match(submitSrc, /pricingFieldsForCustomer\(pricing\)/);

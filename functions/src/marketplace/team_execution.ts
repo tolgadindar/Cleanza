@@ -16,7 +16,12 @@ import {
   resolveTeamLeaderId,
 } from './team_leader_authority';
 import { MembershipRosterRole } from './provider_team_membership';
-import { generateAndSendJobOtp, hashOtpCode } from './job_otp_delivery';
+import {
+  generateAndSendJobOtp,
+  issuedOtpState,
+  otpStateRef,
+  verifyStoredOtp,
+} from './job_otp_delivery';
 import { NOTIFICATION_SMS_SECRETS } from '../notifications/notification_secrets';
 
 const db = () => adminFirestore();
@@ -1746,7 +1751,7 @@ export const leaderReviewTeamAssignment = onCall(
   });
 
   if (allLeaderOk) {
-    const milestoneOtpFields: Record<string, unknown> = {};
+    const milestoneRef = projectRef.collection('milestones').doc(milestoneId);
     if (!parseTruthy(project.isTestData)) {
       const otp = await generateAndSendJobOtp({
         scopeId: `${teamProjectId}_${milestoneId}`,
@@ -1754,14 +1759,12 @@ export const leaderReviewTeamAssignment = onCall(
         message: (code) =>
           `Cleanza asama onay kodunuz: ${code}. Asamayi onaylamak icin bu kodu girin.`,
       });
-      milestoneOtpFields.otpCodeHash = otp.codeHash;
-      milestoneOtpFields.otpSendStatus = otp.sendStatus;
-      milestoneOtpFields.otpSentAt = adminFieldValue().serverTimestamp();
+      await otpStateRef(milestoneRef).set(issuedOtpState(otp), { merge: true });
     }
-    await projectRef.collection('milestones').doc(milestoneId).update({
+    await milestoneRef.update({
       status: 'waiting_customer_approval',
       updatedAt: adminFieldValue().serverTimestamp(),
-      ...milestoneOtpFields,
+      otpCodeHash: adminFieldValue().delete(),
     });
     await projectRef.update({
       status: 'milestone_customer_approval',
@@ -1847,8 +1850,9 @@ export const resendTeamMilestoneOtp = onCall(
       throw new HttpsError('failed-precondition', 'Aşama onay bekleyen durumda değil');
     }
 
+    const otpState = (await otpStateRef(msRef).get()).data() ?? {};
     const lastSentAtMs =
-      (ms.otpSentAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+      (otpState.otpLastSentAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
     if (Date.now() - lastSentAtMs < MILESTONE_OTP_RESEND_COOLDOWN_MS) {
       throw new HttpsError('resource-exhausted', 'Lütfen tekrar göndermeden önce biraz bekleyin.');
     }
@@ -1859,10 +1863,9 @@ export const resendTeamMilestoneOtp = onCall(
       message: (code) =>
         `Cleanza asama onay kodunuz: ${code}. Asamayi onaylamak icin bu kodu girin.`,
     });
+    await otpStateRef(msRef).set(issuedOtpState(otp), { merge: true });
     await msRef.update({
-      otpCodeHash: otp.codeHash,
-      otpSendStatus: otp.sendStatus,
-      otpSentAt: adminFieldValue().serverTimestamp(),
+      otpCodeHash: adminFieldValue().delete(),
       updatedAt: adminFieldValue().serverTimestamp(),
     });
 
@@ -1917,8 +1920,8 @@ export const customerApproveTeamMilestone = onCall(async (request) => {
 
   if (ms.otpRequired !== false) {
     // Test projects keep the fixed code; real projects verify against the
-    // SMS-delivered code's hash (see leaderReviewTeamAssignment, which sets
-    // otpCodeHash the moment the milestone becomes waiting_customer_approval).
+    // SMS-delivered code's hash (see leaderReviewTeamAssignment, which stores
+    // it server-only the moment the milestone becomes waiting_customer_approval).
     // Previously both branches of the isTestData ternary resolved to the
     // same fixed test code, so real customers were being gated by it too.
     if (parseTruthy(project.isTestData)) {
@@ -1926,10 +1929,18 @@ export const customerApproveTeamMilestone = onCall(async (request) => {
         throw new HttpsError('invalid-argument', 'OTP kodu hatalı.');
       }
     } else {
-      const storedHash = String(ms.otpCodeHash ?? '').trim();
-      const matches =
-        storedHash.length > 0 && hashOtpCode(`${teamProjectId}_${milestoneId}`, otp) === storedHash;
-      if (!matches) {
+      const verdict = await verifyStoredOtp({
+        ownerRef: msRef,
+        scopeId: `${teamProjectId}_${milestoneId}`,
+        code: otp,
+      });
+      if (verdict.outcome === 'locked') {
+        throw new HttpsError(
+          'resource-exhausted',
+          'Onay kodu deneme limiti aşıldı. Destek ile iletişime geçin.',
+        );
+      }
+      if (verdict.outcome !== 'sms') {
         throw new HttpsError('invalid-argument', 'OTP kodu hatalı.');
       }
     }

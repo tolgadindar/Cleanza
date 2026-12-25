@@ -891,9 +891,10 @@ exports.markProductInstalled = (0, https_1.onCall)({ enforceAppCheck: true, secr
     const workflow = (job.workflow ?? {});
     const afterMedia = Array.isArray(workflow.afterMedia) ? [...workflow.afterMedia] : [];
     afterMedia.push({ label: product_order_core_1.PRODUCT_INSTALLED_EVIDENCE_LABEL, url: photoUrl, uploadedBy: uid, uploadedAtMs: Date.now() });
-    let otpFields = {};
+    let testOtpFields = {};
+    let otpState = null;
     if (job.isTestData === true) {
-        otpFields = { testOtp: text(workflow.testOtp) || '123456' };
+        testOtpFields = { testOtp: text(workflow.testOtp) || '123456' };
     }
     else {
         const otp = await (0, job_otp_delivery_1.generateAndSendJobOtp)({
@@ -901,7 +902,7 @@ exports.markProductInstalled = (0, https_1.onCall)({ enforceAppCheck: true, secr
             customerId,
             message: (code) => `Cleanza: Urununuz takildi. Onay kodunuz: ${code}. Memnunsaniz kodu ustaya verin; sorun varsa uygulamadan bildirin.`,
         });
-        otpFields = { otpCodeHash: otp.codeHash, otpSendStatus: otp.sendStatus, otpLastSentAt: FieldValue().serverTimestamp() };
+        otpState = (0, job_otp_delivery_1.issuedOtpState)(otp);
     }
     const ts = FieldValue().serverTimestamp();
     await db().runTransaction(async (tx) => {
@@ -909,6 +910,8 @@ exports.markProductInstalled = (0, https_1.onCall)({ enforceAppCheck: true, secr
         if (!(0, product_order_core_1.canMarkInstalled)((0, product_order_core_1.productOrderStage)(fresh)) || (0, product_order_core_1.isCancelInProgress)(fresh, Date.now())) {
             throw new https_1.HttpsError('failed-precondition', 'Sipariş bu aşamada güncellenemez.');
         }
+        if (otpState)
+            tx.set((0, job_otp_delivery_1.otpStateRef)(jobRef), otpState, { merge: true });
         tx.set(jobRef, {
             status: 'work_completed_waiting_otp',
             progressPercent: 100,
@@ -919,7 +922,8 @@ exports.markProductInstalled = (0, https_1.onCall)({ enforceAppCheck: true, secr
                 otpRequired: true,
                 otpConfirmed: false,
                 providerCompletedAt: ts,
-                ...otpFields,
+                ...testOtpFields,
+                otpCodeHash: FieldValue().delete(),
             },
             productOrder: { stage: 'installed', installedAt: ts, autoConfirmRemindersSent: 0 },
             updatedAt: ts,

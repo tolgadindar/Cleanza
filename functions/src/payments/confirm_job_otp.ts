@@ -9,14 +9,13 @@ import { createNotificationForUser } from '../notifications/notification_engine'
 import { unlockDependentJobsForParent } from '../marketplace/discovery_workplan';
 import {
   createFinalDeliveryRecord,
-  effectiveOtpAttempts,
   evaluateOtpEligibilityPure,
   isMockPaymentJob,
   MAX_OTP_ATTEMPTS,
   loadOtpGateContext,
   revokeOperationalAddressAccess,
 } from '../marketplace/phase10_closure';
-import { hashOtpCode } from '../marketplace/job_otp_delivery';
+import { verifyStoredOtp } from '../marketplace/job_otp_delivery';
 import { autoReleaseIyzicoPaymentForJob } from './iyzico_release';
 import { isProductInstallJob, smsCodeIsDeliveryAcceptance } from '../marketplace/product_order_core';
 import { recordProductOrderCompletion } from '../marketplace/product_orders';
@@ -114,7 +113,43 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
     throw new HttpsError('failed-precondition', 'Bu iş zaten tamamlandı');
   }
 
-  const workflowForAttempts = (job.workflow as Record<string, unknown> | undefined) ?? {};
+  const workflow = (job.workflow as Record<string, unknown> | undefined) ?? {};
+  const mock = isMockPaymentJob(job);
+  // The assigned provider can write `workflow`, so a fixed code found there
+  // counts only for test / mock jobs, which never release real money.
+  const storedOtp =
+    job.isTestData === true || mock ? String(workflow.testOtp ?? '').trim() : '';
+  const strictSuperTest =
+    job.isTestData === true &&
+    String(job.testRunId ?? '').trim().length > 0 &&
+    mock;
+
+  const acceptedCodes = new Set<string>();
+  if (storedOtp) acceptedCodes.add(storedOtp);
+  if (strictSuperTest) acceptedCodes.add(FIXED_TEST_OTP);
+
+  // Real jobs verify against the SMS code's server-only hash. A wrong code is
+  // counted even when other gates would pass.
+  const verdict = await verifyStoredOtp({
+    ownerRef: jobRef,
+    scopeId: jobId,
+    code: otp,
+    testCodes: acceptedCodes,
+  });
+  const otpMatchesHash = verdict.outcome === 'sms';
+  if (verdict.outcome === 'wrong') {
+    console.log('CONFIRM_JOB_OTP_WRONG', { jobId, uid, attempts: verdict.attempts });
+  }
+  if (verdict.outcome === 'locked' || (verdict.outcome === 'wrong' && verdict.attempts >= MAX_OTP_ATTEMPTS)) {
+    throw new HttpsError(
+      'resource-exhausted',
+      'Onay kodu deneme limiti aşıldı. Destek ile iletişime geçin.',
+    );
+  }
+  if (verdict.outcome === 'wrong') {
+    throw new HttpsError('invalid-argument', 'Onay kodu hatalı.');
+  }
+
   const eligibility = evaluateOtpEligibilityPure({
     job,
     evidenceDocs: gateCtx.evidenceDocs,
@@ -125,49 +160,8 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
     actorIsCustomer,
     actorIsProvider,
     activeSuperTestRunId: activeRun,
-    otpAttempts: effectiveOtpAttempts(workflowForAttempts),
+    otpAttempts: verdict.attempts,
   });
-
-  const workflow = (job.workflow as Record<string, unknown> | undefined) ?? {};
-  const mock = isMockPaymentJob(job);
-  const storedOtp = String(workflow.testOtp ?? '').trim();
-  const strictSuperTest =
-    job.isTestData === true &&
-    String(job.testRunId ?? '').trim().length > 0 &&
-    mock;
-
-  const acceptedCodes = new Set<string>();
-  if (storedOtp) acceptedCodes.add(storedOtp);
-  if (strictSuperTest) acceptedCodes.add(FIXED_TEST_OTP);
-
-  // Real (non-test) jobs verify against the SMS-delivered code's hash —
-  // never a plaintext comparison, since the plaintext is never stored.
-  const storedHash = String(workflow.otpCodeHash ?? '').trim();
-  const otpMatchesHash = storedHash.length > 0 && hashOtpCode(jobId, otp) === storedHash;
-
-  // Wrong OTP increments attempt counter even when other gates would pass.
-  if (!otpMatchesHash && (acceptedCodes.size === 0 || !acceptedCodes.has(otp))) {
-    const attempts = effectiveOtpAttempts(workflow) + 1;
-    await jobRef.set(
-      {
-        workflow: {
-          ...workflow,
-          otpAttemptCount: attempts,
-          lastOtpAttemptAt: adminFieldValue().serverTimestamp(),
-        },
-        updatedAt: adminFieldValue().serverTimestamp(),
-      },
-      { merge: true },
-    );
-    if (attempts >= MAX_OTP_ATTEMPTS) {
-      throw new HttpsError(
-        'resource-exhausted',
-        'Onay kodu deneme limiti aşıldı. Destek ile iletişime geçin.',
-      );
-    }
-    console.log('CONFIRM_JOB_OTP_WRONG', { jobId, uid, attempts });
-    throw new HttpsError('invalid-argument', 'Onay kodu hatalı.');
-  }
 
   if (!eligibility.ok) {
     throw new HttpsError(
@@ -237,6 +231,7 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
       : {}),
     workflow: {
       ...workflow,
+      otpCodeHash: adminFieldValue().delete(),
       otpRequired: true,
       otpConfirmed: true,
       otpUsedAt: ts,

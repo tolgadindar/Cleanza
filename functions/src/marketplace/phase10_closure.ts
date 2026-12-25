@@ -10,37 +10,21 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { requiredAfterLabels, requiredBeforeLabels } from './category_evidence_checklist';
 import { productInstallEvidenceOk } from './product_order_core';
 import { assertStaffPermission, loadStaffContext } from '../admin/staff_permissions';
-import { generateAndSendJobOtp } from './job_otp_delivery';
+import {
+  effectiveOtpAttempts,
+  generateAndSendJobOtp,
+  issuedOtpState,
+  MAX_OTP_ATTEMPTS,
+  OTP_ATTEMPT_WINDOW_MS,
+  otpStateRef,
+} from './job_otp_delivery';
 import { NOTIFICATION_SMS_SECRETS } from '../notifications/notification_secrets';
 import { autoReleaseIyzicoPaymentForJob } from '../payments/iyzico_release';
 import { createNotificationForUser } from '../notifications/notification_engine';
 
 const db = () => adminFirestore();
 
-/** Saatlik onay kodu deneme hakkı (kaba kuvvete karşı; 1 saat deneme yoksa sayaç sıfırlanır). */
-export const MAX_OTP_ATTEMPTS = 10;
-export const OTP_ATTEMPT_WINDOW_MS = 60 * 60 * 1000;
-
-function timestampMillis(v: unknown): number | null {
-  if (v == null) return null;
-  if (typeof v === 'number') return v;
-  const t = v as { toMillis?: () => number; seconds?: number; _seconds?: number };
-  if (typeof t.toMillis === 'function') return t.toMillis();
-  const sec = t.seconds ?? t._seconds;
-  return typeof sec === 'number' ? sec * 1000 : null;
-}
-
-/** Pencere içindeki yanlış deneme sayısı; son denemeden 1 saat geçtiyse 0. */
-export function effectiveOtpAttempts(
-  workflow: Record<string, unknown>,
-  nowMs: number = Date.now(),
-): number {
-  const count = Number(workflow.otpAttemptCount ?? 0);
-  if (!(count > 0)) return 0;
-  const last = timestampMillis(workflow.lastOtpAttemptAt);
-  if (last == null || nowMs - last >= OTP_ATTEMPT_WINDOW_MS) return 0;
-  return count;
-}
+export { effectiveOtpAttempts, MAX_OTP_ATTEMPTS, OTP_ATTEMPT_WINDOW_MS };
 const MAX_CORRECTION_CYCLES = 2;
 const FINAL_DELIVERIES = 'finalDeliveries';
 const JOB_CORRECTIONS = 'jobCorrections';
@@ -695,22 +679,16 @@ export const approveJobQualityReview = onCall(
   });
 
   const workflow = workflowOf(job);
-  // Real jobs get a real SMS-delivered code (hash only, never plaintext);
+  // Real jobs get a real SMS-delivered code (hash only, never plaintext, kept server-only);
   // test jobs keep the existing fixed 123456 so Super Test flows are
   // unaffected. Reuses the `customerId` resolved above for the auth check.
-  let otpDeliveryFields: Record<string, unknown> = {};
   if (job.isTestData !== true) {
     const otp = await generateAndSendJobOtp({
       scopeId: jobId,
       customerId,
       message: (code) => `Cleanza is onay kodunuz: ${code}. Isi tamamlamak icin bu kodu girin.`,
     });
-    otpDeliveryFields = {
-      otpCodeHash: otp.codeHash,
-      otpSendStatus: otp.sendStatus,
-      otpSentAt: ts,
-      otpLastSentAt: ts,
-    };
+    await otpStateRef(jobRef).set(issuedOtpState(otp), { merge: true });
   }
   await jobRef.set(
     {
@@ -727,7 +705,7 @@ export const approveJobQualityReview = onCall(
         ...(job.isTestData === true && !workflow.testOtp
           ? { testOtp: '123456' }
           : {}),
-        ...otpDeliveryFields,
+        otpCodeHash: adminFieldValue().delete(),
       },
       updatedAt: ts,
       lastStatusAt: ts,
@@ -771,8 +749,8 @@ export const resendJobOtp = onCall(
       throw new HttpsError('failed-precondition', 'Test işlerinde sabit kod kullanılır.');
     }
 
-    const workflow = workflowOf(job);
-    const lastSentAtMs = (workflow.otpLastSentAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+    const otpState = (await otpStateRef(jobRef).get()).data() ?? {};
+    const lastSentAtMs = (otpState.otpLastSentAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
     if (Date.now() - lastSentAtMs < OTP_RESEND_COOLDOWN_MS) {
       throw new HttpsError('resource-exhausted', 'Lütfen tekrar göndermeden önce biraz bekleyin.');
     }
@@ -783,16 +761,9 @@ export const resendJobOtp = onCall(
       customerId,
       message: (code) => `Cleanza is onay kodunuz: ${code}. Isi tamamlamak icin bu kodu girin.`,
     });
+    await otpStateRef(jobRef).set(issuedOtpState(otp), { merge: true });
     await jobRef.set(
-      {
-        workflow: {
-          ...workflow,
-          otpCodeHash: otp.codeHash,
-          otpSendStatus: otp.sendStatus,
-          otpLastSentAt: ts,
-        },
-        updatedAt: ts,
-      },
+      { workflow: { otpCodeHash: adminFieldValue().delete() }, updatedAt: ts },
       { merge: true },
     );
 
