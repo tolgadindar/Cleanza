@@ -13,8 +13,13 @@ import {
   hashClientIp,
   IP_LIMIT_PER_HOUR,
   MAX_OPEN_LEADS_PER_PHONE,
+  PRODUCT_WAITLIST_CATEGORY,
+  PRODUCT_WAITLIST_SOURCE,
+  productWaitlistNote,
+  readProductWaitlist,
   sanitizeCategory,
   sanitizeFreeText,
+  submitCustomerQuickLead,
 } from './customer_quick_lead';
 
 const root = join(__dirname, '..', '..');
@@ -151,6 +156,58 @@ describe('müşteri ad funnel: "Cleanza Halletsin" quick lead', () => {
     assert.match(forward, /source: 'halletsin_form'/);
     assert.match(forward, /try \{[\s\S]*\} catch \(error\)/);
     assert.match(providerSrc, /export async function alertTeamOfNewLead\(/);
+  });
+
+  it('product page waitlist: a district of İzmir and a well-formed product id, nothing else (19 Dec)', () => {
+    assert.equal(PRODUCT_WAITLIST_SOURCE, 'urun_bekleme');
+    assert.equal(sanitizeCategory(PRODUCT_WAITLIST_CATEGORY), PRODUCT_WAITLIST_CATEGORY);
+    assert.deepEqual(readProductWaitlist({ district: ' Torbalı ', listingId: 'U9s1GjMiRkeIpQaa3HoP' }), {
+      district: 'Torbalı',
+      listingId: 'U9s1GjMiRkeIpQaa3HoP',
+    });
+    const refused = (data: Record<string, unknown> | undefined, message: RegExp) =>
+      assert.throws(() => readProductWaitlist(data), (e: { code?: string; message?: string }) =>
+        e.code === 'invalid-argument' && message.test(String(e.message)));
+    refused({ district: 'Ankara', listingId: 'U9s1GjMiRkeIpQaa3HoP' }, /ilçenizi seçin/);
+    refused({ district: '<script>', listingId: 'U9s1GjMiRkeIpQaa3HoP' }, /ilçenizi seçin/);
+    refused({ listingId: 'U9s1GjMiRkeIpQaa3HoP' }, /ilçenizi seçin/);
+    refused({ district: 'Torbalı', listingId: '../users/x' }, /Ürün bulunamadı/);
+    refused({ district: 'Torbalı' }, /Ürün bulunamadı/);
+    refused(undefined, /ilçenizi seçin/);
+    // The note the CRM card shows is built here, bounded and without control characters.
+    assert.equal(productWaitlistNote('Kristal Avize', 'Torbalı'), 'Bekleme listesi: Kristal Avize · İlçe: Torbalı');
+    assert.ok(productWaitlistNote('x'.repeat(900), 'Torbalı').length <= 500);
+    assert.doesNotMatch(productWaitlistNote('a\nb', 'Torbalı'), /\n/);
+  });
+
+  it('a waitlist row is marked, reads the product itself, and is neither an order nor a call-now alert (19 Dec)', () => {
+    const handler = src.slice(src.indexOf('export async function submitCustomerQuickLeadHandler'));
+    assert.match(handler, /request\.data\?\.source === PRODUCT_WAITLIST_SOURCE \? readProductWaitlist\(request\.data\) : null/);
+    assert.match(handler, /source: PRODUCT_WAITLIST_SOURCE, district: waitlist\.district, listingId: waitlist\.listingId/);
+    // The product title comes from the listing, after the honeypot and never from the visitor.
+    const titleRead = handler.indexOf('waitlistProductTitle(waitlist.listingId)');
+    assert.ok(titleRead > handler.indexOf('request.data?.website'));
+    const title = src.slice(src.indexOf('async function waitlistProductTitle'));
+    assert.match(title, /listing\.isTestData === true \|\| String\(listing\.status \?\? ''\) !== 'active'/);
+    // Same phone, same product, same district: one row. The usual limits still run before the write.
+    assert.match(handler, /doc\.data\(\)\.listingId === waitlist\.listingId && doc\.data\(\)\.district === waitlist\.district/);
+    assert.ok(handler.indexOf('ipCount > IP_LIMIT_PER_HOUR') < handler.indexOf('await col.add('));
+    // No "Soğumadan arayın" e-mail or push, and never read as an usta application.
+    assert.match(handler, /\} else if \(!alertsSuppressed\) \{[\s\S]*?if \(!waitlist\) \{\s*await Promise\.all\(\[\s*emailTeam\(/);
+    assert.match(handler, /const providerIntent = !waitlist && detectProviderIntent\(note, fullName\)/);
+    assert.doesNotMatch(src, /productOrders|createProductOrder/);
+  });
+
+  it('answers in both regions: the product page calls the European copy (19 Dec)', () => {
+    const regions = (submitCustomerQuickLead as unknown as { __endpoint: { region?: string[] } }).__endpoint.region;
+    assert.deepEqual(regions, ['us-central1', 'europe-west1']);
+    const page = readFileSync(join(root, '..', 'web', 'go', 'urun.html'), 'utf8');
+    assert.match(page, /publicCall\('submitCustomerQuickLead', \{\s*source: 'urun_bekleme', phone, district: name, listingId, attribution,/);
+    assert.match(page, /Bu bir sipariş değildir, ödeme alınmaz\./);
+    assert.match(page, /id="wait-website"/);
+    // /go/halletsin keeps its own address.
+    const halletsin = readFileSync(join(root, '..', 'web', 'go', 'halletsin.html'), 'utf8');
+    assert.match(halletsin, /us-central1-cleanza-d4662\.cloudfunctions\.net\/submitCustomerQuickLead/);
   });
 
   it('is registered and bounded', () => {

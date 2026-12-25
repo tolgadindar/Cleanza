@@ -35,10 +35,10 @@ const user = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe('usta belge SMS (2026-12-06)', () => {
-  it('uses the shortened texts Tolga approved on 2026-12-07, word for word', () => {
+  it('uses the texts Tolga approved (lead 2026-12-09, account 2026-12-07), word for word', () => {
     assert.equal(
       LEAD_SMS,
-      'Cleanza: Usta başvurunuz alındı. Kimlik, ikamet ve adli sicil belgenizi uygulamadan yükleyin, başvurunuz incelensin: https://cleanza-app-35ca2.web.app',
+      'Cleanza: Usta başvurun alındı. Telefonunla 1 dakikada hesabını aç, bölgendeki işleri gör. Belgeleri sonra yüklersin: https://cleanza-app-35ca2.web.app',
     );
     assert.equal(
       accountSms('Kimlik Belgesi, Adli Sicil Kaydı'),

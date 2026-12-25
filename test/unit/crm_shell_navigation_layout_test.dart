@@ -52,6 +52,12 @@ void main() {
       expect(CrmSectionX.badgeCount(CrmSection.myQueue, data), 2);
     });
 
+    test('overdue tasks badge Görevler only (Takipler opens "Bugün")', () {
+      const late = {'overdueTasks': 22};
+      expect(CrmSectionX.badgeCount(CrmSection.tasks, late), 22);
+      expect(CrmSectionX.badgeCount(CrmSection.followUps, late), 0);
+    });
+
     test('zero, missing and unmapped entries show no badge', () {
       expect(CrmSectionX.badgeCount(CrmSection.tasks, data), 0);
       expect(CrmSectionX.badgeCount(CrmSection.supportCases, const {}), 0);

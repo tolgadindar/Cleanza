@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 enum CrmSection {
   dashboard,
+  inbox,
   myQueue,
   customers,
   providers,
@@ -29,6 +30,7 @@ enum CrmSection {
   expenseVouchers,
   invoices,
   customerInvoiceHelper,
+  commissionInvoices,
   securityAudit,
   legalManagement,
   academyManagement,
@@ -40,11 +42,34 @@ enum CrmSection {
   systemHealth,
   testTools,
   customAiCall,
+  sellerProspects,
+  sellerApplications,
+}
+
+/// Headings the CRM menu is grouped under (2026-12-20). The menu was one flat
+/// alphabetical list of 41 screens, so the handful opened every day were lost
+/// among the ones opened once a month.
+enum CrmNavGroup { today, customer, providerSeller, money, growth, management }
+
+extension CrmNavGroupX on CrmNavGroup {
+  String get title => switch (this) {
+    CrmNavGroup.today => 'Bugün',
+    CrmNavGroup.customer => 'Müşteri',
+    CrmNavGroup.providerSeller => 'Usta ve Satıcı',
+    CrmNavGroup.money => 'Para',
+    CrmNavGroup.growth => 'Büyüme',
+    CrmNavGroup.management => 'Yönetim',
+  };
+
+  /// Rarely opened screens start folded. A section with a menu badge must
+  /// never live in a group that starts folded, or its badge would be hidden.
+  bool get collapsedByDefault => this == CrmNavGroup.management;
 }
 
 extension CrmSectionX on CrmSection {
   String get title => switch (this) {
     CrmSection.dashboard => 'Kontrol Paneli',
+    CrmSection.inbox => 'Gelen Kutusu',
     CrmSection.myQueue => 'Benim Kuyruğum',
     CrmSection.customers => 'Müşteriler',
     CrmSection.providers => 'Ustalar',
@@ -72,6 +97,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.expenseVouchers => 'Gider Pusulaları',
     CrmSection.invoices => 'Faturalar',
     CrmSection.customerInvoiceHelper => 'Müşteri E-Fatura Yardımcısı',
+    CrmSection.commissionInvoices => 'Komisyon Faturaları',
     CrmSection.securityAudit => 'Güvenlik ve Denetim',
     CrmSection.legalManagement => 'Hukuki Yayın',
     CrmSection.academyManagement => 'Akademi Yönetimi',
@@ -83,10 +109,13 @@ extension CrmSectionX on CrmSection {
     CrmSection.systemHealth => 'Sistem Sağlığı',
     CrmSection.testTools => 'Test Araçları',
     CrmSection.customAiCall => 'Özel AI Araması',
+    CrmSection.sellerProspects => 'Satıcı Adayları',
+    CrmSection.sellerApplications => 'Satıcı Başvuruları',
   };
 
   IconData get icon => switch (this) {
     CrmSection.dashboard => Icons.dashboard_outlined,
+    CrmSection.inbox => Icons.all_inbox_outlined,
     CrmSection.myQueue => Icons.inbox_outlined,
     CrmSection.customers => Icons.people_outline,
     CrmSection.providers => Icons.engineering_outlined,
@@ -114,6 +143,7 @@ extension CrmSectionX on CrmSection {
     CrmSection.expenseVouchers => Icons.receipt_long_outlined,
     CrmSection.invoices => Icons.description_outlined,
     CrmSection.customerInvoiceHelper => Icons.request_quote_outlined,
+    CrmSection.commissionInvoices => Icons.percent_outlined,
     CrmSection.securityAudit => Icons.security_outlined,
     CrmSection.legalManagement => Icons.gavel_outlined,
     CrmSection.academyManagement => Icons.school_outlined,
@@ -125,11 +155,102 @@ extension CrmSectionX on CrmSection {
     CrmSection.systemHealth => Icons.monitor_heart_outlined,
     CrmSection.testTools => Icons.build_outlined,
     CrmSection.customAiCall => Icons.phone_in_talk_outlined,
+    CrmSection.sellerProspects => Icons.storefront_outlined,
+    CrmSection.sellerApplications => Icons.assignment_ind_outlined,
   };
 
-  /// Turkish alphabetical order for the CRM menu (a b c ç d ... ı i ... o ö p r
-  /// s ş t u ü v y z) - the menu used to follow the order the sections were
-  /// added in, which read as random to the owner (2026-10-03).
+  /// Menu order: groups top to bottom, and inside a group the screens opened
+  /// most often first. Every [CrmSection] appears exactly once (unit-tested).
+  static const navGroups = <CrmNavGroup, List<CrmSection>>{
+    CrmNavGroup.today: [
+      CrmSection.dashboard,
+      CrmSection.inbox,
+      CrmSection.tasks,
+      CrmSection.myQueue,
+      CrmSection.followUps,
+    ],
+    CrmNavGroup.customer: [
+      CrmSection.customers,
+      CrmSection.jobs,
+      CrmSection.supportCases,
+      CrmSection.disputes,
+      CrmSection.emergencyDispatch,
+      CrmSection.projectDesk,
+    ],
+    CrmNavGroup.providerSeller: [
+      CrmSection.sellerApplications,
+      CrmSection.providers,
+      CrmSection.providerCapabilityReview,
+      CrmSection.products,
+      CrmSection.sellerProspects,
+      CrmSection.providerMap,
+      CrmSection.academyCertifications,
+      CrmSection.internalTeam,
+    ],
+    CrmNavGroup.money: [
+      CrmSection.payments,
+      CrmSection.accounting,
+      CrmSection.invoices,
+      CrmSection.commissionInvoices,
+      CrmSection.expenseVouchers,
+      CrmSection.customerInvoiceHelper,
+    ],
+    CrmNavGroup.growth: [
+      CrmSection.conversionAnalysis,
+      CrmSection.pricingGrowth,
+      CrmSection.broadcastMessaging,
+      CrmSection.customAiCall,
+      CrmSection.leaderboardRewards,
+      CrmSection.academyManagement,
+    ],
+    CrmNavGroup.management: [
+      CrmSection.staffManagement,
+      CrmSection.supervisor,
+      CrmSection.allUsers,
+      CrmSection.marketLocations,
+      CrmSection.scheduling,
+      CrmSection.qualityControl,
+      CrmSection.securityAudit,
+      CrmSection.legalManagement,
+      CrmSection.systemHealth,
+      CrmSection.testTools,
+      CrmSection.pilotReadiness,
+      CrmSection.aiCopilot,
+    ],
+  };
+
+  /// The menu for the sections this staff member may open: groups in order,
+  /// each with its visible sections in menu order; empty groups are left out.
+  /// A section missing from [navGroups] is not dropped: it lands under
+  /// Yönetim, so a newly added screen can never vanish from the menu.
+  static List<(CrmNavGroup, List<CrmSection>)> groupedMenu(
+    Iterable<CrmSection> visible,
+  ) {
+    final remaining = visible.toSet();
+    final result = <(CrmNavGroup, List<CrmSection>)>[];
+    for (final group in CrmNavGroup.values) {
+      final sections = [
+        for (final section in navGroups[group] ?? const <CrmSection>[])
+          if (remaining.remove(section)) section,
+      ];
+      if (group == CrmNavGroup.management && remaining.isNotEmpty) {
+        sections.addAll(remaining.toList()..sort(compareTitles));
+        remaining.clear();
+      }
+      if (sections.isNotEmpty) result.add((group, sections));
+    }
+    return result;
+  }
+
+  /// [groupedMenu] flattened: the single order the drawer, the rail and the
+  /// "first screen this person may open" fallback all share.
+  static List<CrmSection> menuOrder(Iterable<CrmSection> visible) => [
+    for (final (_, sections) in groupedMenu(visible)) ...sections,
+  ];
+
+  /// Turkish alphabetical order (a b c ç d ... ı i ... o ö p r s ş t u ü v y
+  /// z). It ordered the whole menu from 2026-10-03 until the menu was grouped
+  /// (2026-12-20); now it only orders sections [navGroups] does not list.
   static int compareTitles(CrmSection a, CrmSection b) {
     const alphabet = 'abcçdefgğhıijklmnoöprsştuüvyz';
     String fold(String title) =>
@@ -157,7 +278,9 @@ extension CrmSectionX on CrmSection {
   /// Quick leads (Halletsin or usta) not yet called: status 'new' or missing.
   static int newQuickLeadCount(List<Map<String, dynamic>>? leads) {
     if (leads == null) return 0;
-    return leads.where((l) => ((l['status'] as String?) ?? 'new') == 'new').length;
+    return leads
+        .where((l) => ((l['status'] as String?) ?? 'new') == 'new')
+        .length;
   }
 
   /// Pending-work count shown as an orange badge next to the menu entry, read
@@ -171,7 +294,8 @@ extension CrmSectionX on CrmSection {
       CrmSection.emergencyDispatch => 'emergencyCases',
       CrmSection.supportCases => 'openCases',
       CrmSection.tasks => 'overdueTasks',
-      CrmSection.followUps => 'overdueTasks',
+      // No badge on Takipler: it opens the "Bugün" tab, so repeating the
+      // overdue count there promised tasks that screen does not list.
       _ => null,
     };
     if (key == null) return 0;
@@ -182,6 +306,7 @@ extension CrmSectionX on CrmSection {
   /// Primary agent navigation (Phase 13 workspace).
   static const primaryNav = [
     CrmSection.dashboard,
+    CrmSection.inbox,
     CrmSection.myQueue,
     CrmSection.customers,
     CrmSection.providers,

@@ -162,6 +162,14 @@ class NotificationsListScreen extends ConsumerWidget {
         );
         return;
       }
+      if (route.startsWith('/provider_job_detail') && notification.relatedJobId != null) {
+        Navigator.pushNamed(
+          context,
+          '/provider_job_detail',
+          arguments: notification.relatedJobId,
+        );
+        return;
+      }
       if (route.startsWith('/chat_detail') && notification.relatedChatId != null) {
         Navigator.pushNamed(
           context,

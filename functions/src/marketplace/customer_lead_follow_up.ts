@@ -8,7 +8,9 @@
  * customer — then neither the next call nor the "ulaşmaya çalıştık" SMS goes):
  *   0  SMS "talebiniz alındı"                     — right away
  *   1  second team alert (email + push)          — 30 min after the request
- *   2  Elif call #1                              — right after step 1, 09-19 only
+ *   2  Elif call #1 (backup caller)              — after the owner's 60 minutes of
+ *                                                 09-19 time (lead_head_start.ts),
+ *                                                 and only while status is 'new'
  *   3  Elif call #2                              — 1 h after call #1, 09-19 only
  *   4  SMS "size ulaşmaya çalıştık"              — 1 h after call #2, 09-19 only
  *  5-14 repeat calls while unreached             — 10:00 and 16:00, Mon-Sat,
@@ -43,7 +45,12 @@ import {
   fetchCallResult,
   triggerCustomerLeadFollowUpCall,
 } from '../support/voice_outbound_satisfaction_call';
-import { CUSTOMER_QUICK_LEADS_COLLECTION, sendLeadStillWaitingAlert } from './customer_quick_lead';
+import {
+  CUSTOMER_QUICK_LEADS_COLLECTION,
+  PRODUCT_WAITLIST_SOURCE,
+  sendLeadStillWaitingAlert,
+} from './customer_quick_lead';
+import { elifNotBefore } from './lead_head_start';
 
 const db = () => adminFirestore();
 
@@ -298,6 +305,9 @@ export function decideEnrollment(params: {
   // An usta who used the customer form: no customer SMS / AI call
   // (customer_quick_lead.ts forwards it to the usta list instead).
   if (lead.providerIntent === true) return { enroll: false, reason: 'provider_intent', skip: true };
+  // The product page's waitlist ("no install in my district yet"): nobody
+  // asked to be called, so no SMS and no AI call.
+  if (lead.source === PRODUCT_WAITLIST_SOURCE) return { enroll: false, reason: 'product_waitlist', skip: true };
   if (typeof lead.phone !== 'string' || !lead.phone) {
     return { enroll: false, reason: 'no_phone', skip: true };
   }
@@ -327,6 +337,11 @@ export function decideStep(lead: Record<string, unknown> | null, nowMs: number):
   if (f.claimStep === f.step) return { kind: 'skip_unknown' };
   if (f.nextActionAt > nowMs) return { kind: 'none' };
   const action = FOLLOW_UP_STEPS[f.step];
+  // The owner phones first; a status other than 'new' has already stopped us above.
+  const createdAtMs = millisOf(lead.createdAt);
+  if (action === 'call_1' && createdAtMs != null && elifNotBefore(createdAtMs) > nowMs) {
+    return { kind: 'defer', until: elifNotBefore(createdAtMs), reason: 'owner_head_start' };
+  }
   if (action === 'call_repeat') {
     if (f.repeatUntil != null && nowMs > f.repeatUntil) return { kind: 'expire_repeats' };
     if (isIstanbulSunday(nowMs) || nextBusinessWindowStart(nowMs) > nowMs) {

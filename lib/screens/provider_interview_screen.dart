@@ -34,9 +34,29 @@ class ProviderInterviewListTileSurface extends StatelessWidget {
       Material(color: Colors.transparent, child: child);
 }
 
+/// Required fields of the application, in the order they appear on screen.
+enum _Field {
+  category('Ana uzmanlık'),
+  districts('İlçe'),
+  neighborhoods('Mahalle'),
+  ack('Onay kutusu');
+
+  const _Field(this.label);
+  final String label;
+}
+
 class ProviderInterviewScreen extends ConsumerStatefulWidget {
   final UserModel user;
-  const ProviderInterviewScreen({super.key, required this.user});
+
+  /// Widget tests have no Firebase app for the staff redirect to read.
+  @visibleForTesting
+  final bool checkStaffRedirect;
+
+  const ProviderInterviewScreen({
+    super.key,
+    required this.user,
+    this.checkStaffRedirect = true,
+  });
 
   @override
   ConsumerState<ProviderInterviewScreen> createState() =>
@@ -65,6 +85,13 @@ class _ProviderInterviewScreenState
   final PageController _pageController = PageController();
   int _currentStep = 0;
   bool _isSaving = false;
+  // Steps the usta has tried to leave: their missing fields are marked.
+  final Set<int> _checkedSteps = {};
+  final Map<_Field, GlobalKey> _fieldKeys = {
+    for (final field in _Field.values) field: GlobalKey(),
+  };
+  List<String> _visibleCategories = const [];
+  bool _phoneNotVerified = false;
   String? _categoryLimitWarning;
 
   String? _primaryCategory;
@@ -106,6 +133,7 @@ class _ProviderInterviewScreenState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!widget.checkStaffRedirect || !mounted) return;
       StaffRouteGuard.redirectIfActiveStaff(
         context,
         ref,
@@ -213,6 +241,7 @@ class _ProviderInterviewScreenState
     required List<String> categories,
     String? loadError,
   }) {
+    _visibleCategories = categories;
     return Column(
       children: [
         const AndroidAppPromoBanner(
@@ -237,6 +266,10 @@ class _ProviderInterviewScreenState
   }
 
   Widget _buildStepHeader(ColorScheme colorScheme) {
+    final incomplete = [
+      for (var step = 0; step < _stepTitles.length; step++)
+        if (_checkedSteps.contains(step) && _stepErrors(step).isNotEmpty) step,
+    ];
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 16.h),
@@ -276,7 +309,9 @@ class _ProviderInterviewScreenState
                   height: 4.h,
                   margin: EdgeInsets.only(right: index < 1 ? 6.w : 0),
                   decoration: BoxDecoration(
-                    color: active
+                    color: incomplete.contains(index)
+                        ? _errorColor
+                        : active
                         ? AppTheme.accentMustard
                         : AppTheme.secondaryGrey.withOpacity(0.35),
                     borderRadius: BorderRadius.circular(2),
@@ -285,6 +320,26 @@ class _ProviderInterviewScreenState
               );
             }),
           ),
+          for (final step in incomplete)
+            InkWell(
+              onTap: () => _revealError(step),
+              child: Padding(
+                padding: EdgeInsets.only(top: 8.h),
+                child: Row(
+                  children: [
+                    Icon(Icons.error_outline, color: _errorColor, size: 18),
+                    SizedBox(width: 6.w),
+                    Expanded(
+                      child: Text(
+                        '${step + 1}. adımda eksik: '
+                        '${_stepErrors(step).keys.map((f) => f.label).join(', ')}',
+                        style: TextStyle(color: _errorColor, fontSize: 13.sp),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -405,12 +460,14 @@ class _ProviderInterviewScreenState
           ),
           SizedBox(height: 8.h),
           DropdownButtonFormField<String>(
+            key: _fieldKeys[_Field.category],
             value: categories.contains(_primaryCategory)
                 ? _primaryCategory
                 : null,
             decoration: _inputDecoration(
               colorScheme,
               label: 'Ana uzmanlık alanını seç *',
+              errorText: _errorFor(0, _Field.category),
             ),
             items: categories
                 .map((c) => DropdownMenuItem(value: c, child: Text(c)))
@@ -760,35 +817,43 @@ class _ProviderInterviewScreenState
         ),
       ),
       SizedBox(height: 12.h),
-      Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        children: TurkishCities.districtsForCity(_serviceCity).map((district) {
-          final selected = _selectedDistricts.contains(district);
-          final atLimit =
-              _selectedDistricts.length >= _maxDistricts && !selected;
-          return ChoiceChip(
-            label: Text(district),
-            selected: selected,
-            onSelected: atLimit
-                ? null
-                : (val) => _toggleDistrict(district, val),
-            selectedColor: AppTheme.accentMustard,
-            disabledColor: AppTheme.surfaceOlive.withOpacity(0.6),
-            labelStyle: TextStyle(
-              color: atLimit
-                  ? AppTheme.secondaryGrey
-                  : (selected ? AppTheme.backgroundOlive : AppTheme.textCream),
-              fontWeight: FontWeight.w600,
-            ),
-            backgroundColor: AppTheme.surfaceOlive,
-            side: BorderSide(
-              color: selected
-                  ? AppTheme.accentMustard
-                  : AppTheme.secondaryGrey.withOpacity(atLimit ? 0.2 : 0.4),
-            ),
-          );
-        }).toList(),
+      _requiredFrame(
+        field: _Field.districts,
+        error: _errorFor(0, _Field.districts),
+        child: Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: TurkishCities.districtsForCity(_serviceCity).map((
+            district,
+          ) {
+            final selected = _selectedDistricts.contains(district);
+            final atLimit =
+                _selectedDistricts.length >= _maxDistricts && !selected;
+            return ChoiceChip(
+              label: Text(district),
+              selected: selected,
+              onSelected: atLimit
+                  ? null
+                  : (val) => _toggleDistrict(district, val),
+              selectedColor: AppTheme.accentMustard,
+              disabledColor: AppTheme.surfaceOlive.withOpacity(0.6),
+              labelStyle: TextStyle(
+                color: atLimit
+                    ? AppTheme.secondaryGrey
+                    : (selected
+                          ? AppTheme.backgroundOlive
+                          : AppTheme.textCream),
+                fontWeight: FontWeight.w600,
+              ),
+              backgroundColor: AppTheme.surfaceOlive,
+              side: BorderSide(
+                color: selected
+                    ? AppTheme.accentMustard
+                    : AppTheme.secondaryGrey.withOpacity(atLimit ? 0.2 : 0.4),
+              ),
+            );
+          }).toList(),
+        ),
       ),
       SizedBox(height: 20.h),
       Text(
@@ -801,13 +866,18 @@ class _ProviderInterviewScreenState
       ),
       SizedBox(height: 8.h),
       TextField(
+        key: _fieldKeys[_Field.neighborhoods],
         controller: _neighborhoodController,
         maxLines: 3,
         style: TextStyle(color: colorScheme.onSurface),
+        onChanged: (_) {
+          if (_checkedSteps.isNotEmpty) setState(() {});
+        },
         decoration: _inputDecoration(
           colorScheme,
           label: 'Mahalle veya hizmet bölgeleri *',
           hint: 'Örn: Alsancak, Göztepe, Evka-3 (virgülle ayırabilirsin)',
+          errorText: _errorFor(0, _Field.neighborhoods),
         ),
       ),
       _buildFieldHelper(
@@ -944,14 +1014,34 @@ class _ProviderInterviewScreenState
             'istediğin zaman profilindeki "Belgelerim" bölümünden yükleyebilirsin.',
           ),
           SizedBox(height: 20.h),
-          _buildDocCheckbox(
-            colorScheme,
-            title: 'Bilgilerimin doğru olduğunu onaylıyorum',
-            subtitle: 'Cleanza yetkilisi onay için seninle iletişime geçecek.',
-            value: _ackConfirmed,
-            onChanged: (v) => setState(() => _ackConfirmed = v ?? false),
-            isRequired: true,
+          _requiredFrame(
+            field: _Field.ack,
+            error: _errorFor(1, _Field.ack),
+            child: _buildDocCheckbox(
+              colorScheme,
+              title: 'Bilgilerimin doğru olduğunu onaylıyorum',
+              subtitle:
+                  'Cleanza yetkilisi onay için seninle iletişime geçecek.',
+              value: _ackConfirmed,
+              onChanged: (v) => setState(() => _ackConfirmed = v ?? false),
+              isRequired: true,
+            ),
           ),
+          if (_phoneNotVerified) ...[
+            SizedBox(height: 12.h),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(12.w),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _errorColor, width: 1.5),
+              ),
+              child: Text(
+                _phoneMessage,
+                style: TextStyle(color: _errorColor, fontSize: 13.sp),
+              ),
+            ),
+          ],
           SizedBox(height: 20.h),
           _buildSummaryCard(colorScheme),
         ],
@@ -1121,14 +1211,62 @@ class _ProviderInterviewScreenState
     );
   }
 
+  static const Color _errorColor = Color(0xFFFF8A80);
+  static const String _phoneMessage =
+      'Telefon numaran doğrulanmadı. Başvuruyu göndermek için düğmeye tekrar '
+      'bas ve SMS kodunu gir.';
+
+  /// Red frame and an explanation under a required field that is still empty.
+  Widget _requiredFrame({
+    required _Field field,
+    required String? error,
+    required Widget child,
+  }) {
+    return Column(
+      key: _fieldKeys[field],
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(error == null ? 0 : 10),
+          decoration: error == null
+              ? null
+              : BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _errorColor, width: 1.5),
+                ),
+          child: child,
+        ),
+        if (error != null)
+          Padding(
+            padding: EdgeInsets.only(top: 6.h, left: 4.w),
+            child: Text(
+              error,
+              style: TextStyle(color: _errorColor, fontSize: 13.sp),
+            ),
+          ),
+      ],
+    );
+  }
+
   InputDecoration _inputDecoration(
     ColorScheme colorScheme, {
     required String label,
     String? hint,
+    String? errorText,
   }) {
+    OutlineInputBorder errorBorder(double width) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: _errorColor, width: width),
+    );
     return InputDecoration(
       labelText: label,
       hintText: hint,
+      errorText: errorText,
+      errorMaxLines: 3,
+      errorStyle: const TextStyle(color: _errorColor, fontSize: 13),
+      errorBorder: errorBorder(1.5),
+      focusedErrorBorder: errorBorder(2),
       labelStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.8)),
       hintStyle: TextStyle(color: colorScheme.onSurface.withOpacity(0.45)),
       filled: true,
@@ -1222,9 +1360,8 @@ class _ProviderInterviewScreenState
   }
 
   void _goNext() {
-    final error = _validateStep(_currentStep);
-    if (error != null) {
-      showThemedSnackBar(context, error, type: FeedbackType.error);
+    if (_stepErrors(_currentStep).isNotEmpty) {
+      _revealError(_currentStep);
       return;
     }
     _pageController.nextPage(
@@ -1233,52 +1370,71 @@ class _ProviderInterviewScreenState
     );
   }
 
-  String? _validateStep(int step) {
+  /// What is still missing on a step. Optional fields never appear here.
+  Map<_Field, String> _stepErrors(int step) {
     switch (step) {
       case 0:
-        if (_primaryCategory == null) {
-          return 'Ana Uzmanlık seçimi zorunludur.';
-        }
-        if (_selectedCount < 1) {
-          return 'En az 1 uzmanlık alanı seçmelisin.';
-        }
-        if (_selectedCount > _maxCategories) {
-          return 'En fazla 3 uzmanlık seçebilirsin. Cleanza kalite için her işi yapan usta kabul etmez.';
-        }
-        if (_selectedDistricts.isEmpty) {
-          return 'En az 1 hizmet ilçesi seçmelisin.';
-        }
-        if (_selectedDistricts.length > _maxDistricts) {
-          return 'En fazla 5 hizmet bölgesi seçebilirsin. Cleanza kalite ve erişilebilirlik için bölge sınırı uygular.';
-        }
-        if (_parsedNeighborhoods().isEmpty) {
-          return 'En az 1 mahalle veya hizmet bölgesi girmelisin.';
-        }
-        return null;
+        return {
+          // A category saved earlier that the list no longer offers shows as
+          // an empty dropdown, so it counts as missing.
+          if (!_visibleCategories.contains(_primaryCategory))
+            _Field.category: 'Ana Uzmanlık seçimi zorunludur.'
+          else if (_selectedCount > _maxCategories)
+            _Field.category:
+                'En fazla 3 uzmanlık seçebilirsin. Cleanza kalite için her işi yapan usta kabul etmez.',
+          if (_selectedDistricts.isEmpty)
+            _Field.districts: 'En az 1 hizmet ilçesi seçmelisin.'
+          else if (_selectedDistricts.length > _maxDistricts)
+            _Field.districts:
+                'En fazla 5 hizmet bölgesi seçebilirsin. Cleanza kalite ve erişilebilirlik için bölge sınırı uygular.',
+          if (_parsedNeighborhoods().isEmpty)
+            _Field.neighborhoods:
+                'En az 1 mahalle veya hizmet bölgesi girmelisin.',
+        };
       case 1:
-        if (!_ackConfirmed) {
-          return 'Devam etmek için onay kutusunu işaretlemelisin.';
-        }
-        return null;
+        return {
+          if (!_ackConfirmed)
+            _Field.ack: 'Devam etmek için onay kutusunu işaretlemelisin.',
+        };
       default:
-        return null;
+        return const {};
     }
   }
 
+  String? _errorFor(int step, _Field field) =>
+      _checkedSteps.contains(step) ? _stepErrors(step)[field] : null;
+
+  /// Marks the step, goes to it and scrolls to its first missing field.
+  Future<void> _revealError(int step) async {
+    final errors = _stepErrors(step);
+    if (errors.isEmpty) return;
+    setState(() => _checkedSteps.add(step));
+    if (step != _currentStep) {
+      await _pageController.animateToPage(
+        step,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeInOut,
+      );
+    }
+    await WidgetsBinding.instance.endOfFrame;
+    final target = _fieldKeys[errors.keys.first]?.currentContext;
+    if (target == null || !target.mounted) return;
+    await Scrollable.ensureVisible(
+      target,
+      alignment: 0.2,
+      duration: const Duration(milliseconds: 250),
+    );
+  }
+
   Future<void> _saveSurvey() async {
-    for (var step = 0; step <= 1; step++) {
-      final error = _validateStep(step);
-      if (error != null) {
-        showThemedSnackBar(context, error, type: FeedbackType.error);
-        if (step != _currentStep) {
-          _pageController.animateToPage(
-            step,
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeInOut,
-          );
-        }
-        return;
-      }
+    final incomplete = [
+      for (var step = 0; step < _stepTitles.length; step++)
+        if (_stepErrors(step).isNotEmpty) step,
+    ];
+    if (incomplete.isNotEmpty) {
+      setState(() => _checkedSteps.addAll(incomplete));
+      await _revealError(incomplete.first);
+      return;
     }
 
     // Telefon numarası zaten kayıt sırasında gerçek SMS OTP ile doğrulandı
@@ -1289,10 +1445,20 @@ class _ProviderInterviewScreenState
       ref: ref,
       user: widget.user,
       candidatePhone: widget.user.phoneNumber,
+      allowAccountSwitch: true,
     );
-    if (!verified || !mounted) return;
+    if (!mounted) return;
+    if (!verified) {
+      // Closing the SMS sheet used to end here without a word.
+      setState(() => _phoneNotVerified = true);
+      showThemedSnackBar(context, _phoneMessage, type: FeedbackType.error);
+      return;
+    }
 
-    setState(() => _isSaving = true);
+    setState(() {
+      _phoneNotVerified = false;
+      _isSaving = true;
+    });
     try {
       final firestore = ref.read(firestoreServiceProvider);
       final selectedCategories = _allSelectedCategories;

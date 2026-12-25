@@ -31,8 +31,12 @@ IconData productTypeIcon(String? productType) => switch (productType) {
       'tv_aski' => Icons.tv_outlined,
       'perde_kornis' => Icons.curtains_outlined,
       'raf' => Icons.shelves,
+      'mobilya' => Icons.chair_outlined,
+      'ev_esyasi' => Icons.home_outlined,
       'ic_kapi' => Icons.door_front_door_outlined,
       'dolap' => Icons.door_sliding_outlined,
+      'demir_kapi' => Icons.door_back_door_outlined,
+      'demir_korkuluk' => Icons.fence_outlined,
       _ => Icons.light_outlined,
     };
 

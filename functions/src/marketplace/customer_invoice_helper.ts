@@ -79,6 +79,9 @@ export async function listCustomerInvoiceHelperItemsHandler(request: CallableReq
     const payment = d.data();
     const jobId = text(payment.jobId);
     const job = jobsById.get(jobId) ?? {};
+    // Product sales: the usta invoices the buyer; Cleanza bills its commission to
+    // the usta monthly (payments/commission_invoices.ts).
+    if (text(job.jobKind) === 'product_install') return null;
     // Corporate jobs invoice through the organization, not an individual customer.
     if (text(job.organizationId)) return null;
 

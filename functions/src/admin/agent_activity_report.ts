@@ -44,6 +44,10 @@ type AuditRow = {
   docType?: string;
   reason?: string;
   isTestData: boolean;
+  /** 'ofis_automation' for approvals the office made without a staff member. */
+  actorType?: string;
+  actorLabel?: string;
+  note?: string;
 };
 
 type ActorTotals = {
@@ -114,6 +118,18 @@ export function filterRealRows(rows: AuditRow[]): AuditRow[] {
   return rows.filter((row) => !row.isTestData && row.actorUid);
 }
 
+/** Office (Ofis İK) approvals get their own line, apart from the staff summary. */
+export function officeSummaryLine(rows: AuditRow[]): string | null {
+  const office = rows.filter((row) => row.actorType === 'ofis_automation');
+  if (office.length === 0) return null;
+  const totals = emptyTotals(office[0].actorLabel ?? 'Ofis İK');
+  for (const row of office) applyRowToTotals(totals, row);
+  return (
+    `OFİS ONAYLARI (otomatik, ${totals.displayName}): ${totals.approved} usta onayı` +
+    ` | kategori belgesi: ${totals.capabilityApproved} | evrak: ${totals.docApproved}`
+  );
+}
+
 export async function buildAgentActivityReport(
   rangeStart: Date,
   rangeEnd: Date,
@@ -138,6 +154,9 @@ export async function buildAgentActivityReport(
         docType: d.docType ? String(d.docType) : undefined,
         reason: d.reason ? String(d.reason) : undefined,
         isTestData: d.isTestData === true,
+        actorType: d.actorType ? String(d.actorType) : undefined,
+        actorLabel: d.actorLabel ? String(d.actorLabel) : undefined,
+        note: d.note ? String(d.note) : undefined,
       };
     });
 
@@ -152,10 +171,15 @@ export async function buildAgentActivityReport(
   const detailLines: string[] = [];
 
   for (const row of realRows) {
-    const actorName = await resolveActorName(row.actorUid, actorCache);
-    const totals = totalsByActor.get(row.actorUid) ?? emptyTotals(actorName);
-    applyRowToTotals(totals, row);
-    totalsByActor.set(row.actorUid, totals);
+    const isOffice = row.actorType === 'ofis_automation';
+    const actorName = isOffice
+      ? (row.actorLabel ?? 'Ofis İK')
+      : await resolveActorName(row.actorUid, actorCache);
+    if (!isOffice) {
+      const totals = totalsByActor.get(row.actorUid) ?? emptyTotals(actorName);
+      applyRowToTotals(totals, row);
+      totalsByActor.set(row.actorUid, totals);
+    }
 
     const providerName = row.providerId
       ? await resolveProviderName(row.providerId, providerCache)
@@ -164,7 +188,8 @@ export async function buildAgentActivityReport(
     if (row.eventType === 'provider_account_status_changed') {
       detailLines.push(
         `  • ${actorName} → usta "${providerName ?? row.providerId}" — ${row.status ?? '?'}` +
-          (row.reason ? ` (gerekçe: ${row.reason})` : ''),
+          (row.reason ? ` (gerekçe: ${row.reason})` : '') +
+          (isOffice && row.note ? ` (not: ${row.note})` : ''),
       );
     } else if (row.eventType === 'provider_capability_status_changed') {
       detailLines.push(
@@ -182,6 +207,12 @@ export async function buildAgentActivityReport(
   lines.push(`Cleanza Günlük Operasyon Raporu — ${dateLabel}`);
   lines.push('');
 
+  const officeLine = officeSummaryLine(realRows);
+  if (officeLine) {
+    lines.push(officeLine);
+    lines.push('');
+  }
+
   if (totalsByActor.size === 0) {
     lines.push('Bugün hiçbir personel tarafından usta onay/reddet/belge işlemi yapılmadı.');
   } else {
@@ -193,6 +224,8 @@ export async function buildAgentActivityReport(
           ` | evrak: ${totals.docApproved} onay / ${totals.docRejected} red`,
       );
     }
+  }
+  if (detailLines.length > 0) {
     lines.push('');
     lines.push('DETAY');
     lines.push(...detailLines);

@@ -15,6 +15,7 @@ import {
   defaultPermissionsForRoleTemplate,
   loadStaffContext,
   mergePermissionOverrides,
+  resolvePermissionsForUpdate,
   revokeStaffRefreshTokens,
   sanitizeStaffProjection,
   writeStaffAudit,
@@ -339,7 +340,19 @@ export async function updateStaffPermissionsHandler(request: CallableRequest<Jso
   const target = await getStaffOrThrow(staffId);
   await assertTargetMutable(actor, staffId, target.data);
   const before = sanitizeStaffProjection(target.id, target.data);
-  const roleTemplate = String(request.data?.roleTemplate ?? target.data.roleTemplate ?? target.data.role ?? 'customer_support_agent');
+  const currentRoleTemplate = String(target.data.roleTemplate ?? target.data.role ?? 'customer_support_agent').trim();
+  const roleTemplate = String(request.data?.roleTemplate ?? currentRoleTemplate).trim();
+  if (roleTemplate !== currentRoleTemplate) {
+    // Same checks as the role path of updateStaffProfile: this handler changes
+    // the role too, and an unknown role silently fell back to agent defaults.
+    // Only on a change, so a legacy role name already on a record still saves.
+    if (!ROLE_TEMPLATES.includes(roleTemplate as typeof ROLE_TEMPLATES[number])) {
+      throw new HttpsError('invalid-argument', 'Geçersiz rol şablonu.');
+    }
+    if (roleTemplate === 'super_admin' && !actor.isProtectedSuperAdmin) {
+      throw new HttpsError('permission-denied', 'Süper yönetici ataması reddedildi.');
+    }
+  }
   const toggles = request.data?.permissions as Json;
   if (!toggles || typeof toggles !== 'object') {
     throw new HttpsError('invalid-argument', 'Yetki listesi zorunludur.');
@@ -352,9 +365,11 @@ export async function updateStaffPermissionsHandler(request: CallableRequest<Jso
       throw new HttpsError('permission-denied', 'Personel yönetimi yetkileri yalnızca korumalı süper yönetici tarafından verilebilir.');
     }
   }
-  const permissions = mergePermissionOverrides(roleTemplate, {
-    ...(target.data.permissions as Json),
-    ...toggles,
+  const permissions = resolvePermissionsForUpdate({
+    currentRoleTemplate,
+    nextRoleTemplate: roleTemplate,
+    stored: target.data.permissions as Json,
+    submitted: toggles,
   });
   const expiryAt = request.data?.permissionExpiryAt ?? null;
   const update: Json = {

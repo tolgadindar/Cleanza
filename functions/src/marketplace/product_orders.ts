@@ -7,10 +7,12 @@
  *  - `jobs` her giriş yapana okunur → iş kaydında yalnız usta tutarları;
  *    komisyon kırılımı `productOrderPrivate/{jobId}`'de (yalnız staff); müşterinin
  *    göreceği toplam `productOrderPrivate/{jobId}/customer/summary`'de (müşteri + staff).
- *  - Tam adres `jobs/{jobId}/private/customer`'da; ödeme sonrası yalnız satıcıya açılır.
+ *  - Tam adres `jobs/{jobId}/private/customer`'da; satıcıya ödemede değil, satıcı
+ *    siparişi onaylayınca açılır (sellerSeesBuyerAddress + firestore.rules).
  *  - `offers` kaydı açılmaz: `acceptedOfferId = product_<jobId>`.
  */
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { PRODUCT_PAGE_CALLABLE_REGIONS } from '../config/callable_regions';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { Timestamp } from 'firebase-admin/firestore';
 
@@ -20,33 +22,51 @@ import { calculateCleanzaPricing, pricingFieldsForFirestore } from '../pricing/c
 import { createNotificationForUser } from '../notifications/notification_engine';
 import { NOTIFICATION_CHANNEL_SECRETS, NOTIFICATION_SMS_SECRETS } from '../notifications/notification_secrets';
 import { notifyStaffOfEvent } from '../notifications/staff_alert';
+import { sendPushToUser } from '../notifications/push_provider';
 import { IYZICO_API_KEY, IYZICO_SECRET_KEY } from '../payments/iyzico_config';
 import { systemRefundIyzicoPayment } from '../payments/iyzico_reversal';
 import { autoReleaseIyzicoPaymentForJob } from '../payments/iyzico_release';
-import { isApprovedFinanceProfile } from '../payments/provider_finance_private';
+import { buyerFacingSeller, canInvoiceBuyer } from '../payments/provider_finance_private';
 import { assertRegulatedWorkEligible } from './regulated_work_gate';
 import { getActiveReleaseHolds } from './dispute_release_holds';
 import { generateAndSendJobOtp } from './job_otp_delivery';
 import { createFinalDeliveryRecord, isMockPaymentJob, revokeOperationalAddressAccess } from './phase10_closure';
 import { resolveCustomerJobCreateSandboxContext } from './customer_job_create_sandbox_context';
+import { LegalCompanyConfig } from '../config/legal_company_config';
+import { SEPARATE_BUYER_ACCOUNTS_COLLECTION } from '../identity/phone_identity_registry';
 import {
+  bookInstallSlot,
+  holdInstallSlot,
+  installSlotContaining,
+  releaseInstallSlot,
+  requestedSlotOf,
+} from './product_install_slots';
+import {
+  autoConfirmClockStartMs,
   canCustomerCancelProductOrder,
   canMarkInstalled,
   canSellerRespond,
+  canSellerWithdraw,
+  checkSellerReschedule,
   computeProductOrderQuote,
   DEFAULT_PRODUCT_TYPE,
   isCancelInProgress,
+  isInstallOverdue,
   isOwnStorageObjectUrl,
   isProductInstallJob,
+  isQuietHourInIstanbul,
   isSellerResponseExpired,
   isUnpaidOrderExpired,
+  latestInstallMs,
   listingCondition,
   listingProductType,
-  izmirDistricts,
   MAX_ORDER_LINES,
+  MAX_SELLER_RESCHEDULES,
+  orderAttribution,
   PRODUCT_INSTALL_JOB_KIND,
   PRODUCT_INSTALLED_EVIDENCE_LABEL,
-  PRODUCT_PILOT_CITY,
+  productCity,
+  productDistricts,
   PRODUCT_SELLER_CAPABILITY,
   productSellerAllowed,
   productGateJobs,
@@ -56,14 +76,39 @@ import {
   productOrderStage,
   QuoteLineInput,
   resolveAutoConfirmAction,
+  resolveSellerReminder,
   SELLER_RESPONSE_WINDOW_MS,
 } from './product_order_core';
+import { sendProductOrderInfoEmail } from './product_order_info_email';
 
 const db = () => adminFirestore();
 const FieldValue = () => adminFieldValue();
 
 function text(value: unknown): string {
   return String(value ?? '').trim();
+}
+
+/** Turkish letters would split an SMS into several messages. */
+function smsPlain(value: string): string {
+  return value
+    .replace(/ı/g, 'i')
+    .replace(/İ/g, 'I')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/–/g, '-');
+}
+
+/**
+ * A phone push to the seller about one order. The notification engine only
+ * writes the in-app bell, the e-mail and the SMS, so without this a seller
+ * with the app closed heard about a paid order by SMS alone. `jobId` in the
+ * data opens the order when the push is tapped. Never throws.
+ */
+async function pushSeller(sellerId: string, title: string, body: string, jobId: string): Promise<void> {
+  if (!sellerId) return;
+  await sendPushToUser(sellerId, title, body, { jobId, type: 'product_order' }).catch((error) =>
+    console.error('PRODUCT_ORDER_SELLER_PUSH_FAILED', { jobId, error }),
+  );
 }
 
 function requireUid(request: { auth?: { uid?: string } | null }): string {
@@ -78,7 +123,7 @@ function millis(value: unknown): number {
 }
 
 /** Açık pazaryeri: onaylı usta satıcıdır (bkz. productSellerAllowed). */
-async function sellerCanSell(sellerId: string): Promise<boolean> {
+export async function sellerCanSell(sellerId: string): Promise<boolean> {
   const [capSnap, userSnap] = await Promise.all([
     db().collection('providerCapabilities').doc(`${sellerId}_${PRODUCT_SELLER_CAPABILITY}`).get(),
     db().collection('users').doc(sellerId).get(),
@@ -111,7 +156,7 @@ function parseItems(raw: unknown): OrderItemInput[] {
  * pilot şehirde ve müşteriyle aynı test/canlı ortamında olmalı; satıcı
  * seçilen ilçeye montaj yapmalı. Fiyatı istemciden asla almaz.
  */
-async function loadOrderQuote(params: {
+export async function loadOrderQuote(params: {
   customerIsTest: boolean;
   sellerId: string;
   items: OrderItemInput[];
@@ -119,7 +164,7 @@ async function loadOrderQuote(params: {
 }) {
   const { sellerId, items, district } = params;
   if (!sellerId) throw new HttpsError('invalid-argument', 'Satıcı bilgisi gerekli.');
-  if (!izmirDistricts().includes(district)) {
+  if (!district || district.length > 60) {
     throw new HttpsError('invalid-argument', 'İlçe seçin.');
   }
   const listingRefs = items.map((i) => db().collection('productListings').doc(i.listingId));
@@ -133,6 +178,12 @@ async function loadOrderQuote(params: {
   const listingSnaps = snaps.slice(0, items.length);
   const privateSnaps = snaps.slice(items.length, items.length * 2);
   const zoneSnap = snaps[snaps.length - 1];
+  // The order is in the province its products are sold in; the district must be
+  // one of that province's (a district name alone can exist in two provinces).
+  const city = productCity(listingSnaps[0]?.data()?.city);
+  if (!productDistricts(city).includes(district)) {
+    throw new HttpsError('invalid-argument', 'İlçe seçin.');
+  }
 
   const lines: QuoteLineInput[] = items.map((item, index) => {
     const listingSnap = listingSnaps[index];
@@ -147,8 +198,8 @@ async function loadOrderQuote(params: {
     if (listing.inStock === false) {
       throw new HttpsError('failed-precondition', `${text(listing.title)} stokta yok.`);
     }
-    if (text(listing.city) !== PRODUCT_PILOT_CITY) {
-      throw new HttpsError('failed-precondition', 'Bu ürün yalnız İzmir için satışta.');
+    if (productCity(listing.city) !== city) {
+      throw new HttpsError('failed-precondition', 'Sepetteki ürünler aynı ilde satışta olmalı.');
     }
     if ((listing.isTestData === true) !== params.customerIsTest) {
       throw new HttpsError('failed-precondition', 'Ürün bu hesap için satışta değil.');
@@ -179,7 +230,7 @@ async function loadOrderQuote(params: {
   const config = await readFinanceConfig();
   const quote = computeProductOrderQuote({ lines, zoneFee, config });
   const singleRateTotal = calculateCleanzaPricing(quote.providerAmount, config, { itemCount: 1 }).customerTotal;
-  return { quote, singleRateTotal };
+  return { quote, singleRateTotal, city };
 }
 
 async function readCustomer(uid: string): Promise<Record<string, unknown>> {
@@ -200,9 +251,12 @@ export const quoteProductOrder = onCall({ enforceAppCheck: true }, async (reques
     items: parseItems(request.data?.items),
     district: text(request.data?.district),
   });
+  // The seller's legal details, shown before payment.
+  const finance = (await db().collection('providerFinancePrivate').doc(sellerId).get()).data() ?? {};
   // Müşteriye yalnız müşteri fiyatları döner — usta tutarı ve oran dönmez.
   return {
     ok: true,
+    seller: buyerFacingSeller(finance),
     itemCount: quote.itemCount,
     customerTotal: quote.pricing.customerTotal,
     multiItemDiscount: Math.max(0, Math.round((singleRateTotal - quote.pricing.customerTotal) * 100) / 100),
@@ -214,7 +268,7 @@ export const quoteProductOrder = onCall({ enforceAppCheck: true }, async (reques
 // Müşteri: sipariş oluşturma (idempotent, jobId = istemcinin sipariş anahtarı)
 // ---------------------------------------------------------------------------
 
-export const createProductOrder = onCall({ enforceAppCheck: true }, async (request) => {
+export const createProductOrder = onCall({ region: PRODUCT_PAGE_CALLABLE_REGIONS, enforceAppCheck: true }, async (request) => {
   const uid = requireUid(request);
   const data = (request.data ?? {}) as Record<string, unknown>;
   const jobId = text(data.orderId);
@@ -223,16 +277,38 @@ export const createProductOrder = onCall({ enforceAppCheck: true }, async (reque
   }
   const jobRef = db().collection('jobs').doc(jobId);
   const existing = await jobRef.get();
+  const checkTotal = (total: unknown) => {
+    if (data.expectedTotal !== undefined && (typeof total !== 'number' || data.expectedTotal !== total)) {
+      throw new HttpsError('failed-precondition', 'Toplam fiyat değişti. Sayfayı yenileyip yeni tutarı kontrol edin.');
+    }
+  };
   if (existing.exists) {
     const job = existing.data() ?? {};
     if (text(job.customerId) !== uid || !isProductInstallJob(job)) {
       throw new HttpsError('already-exists', 'Sipariş anahtarı kullanılmış.');
+    }
+    if (data.expectedTotal !== undefined) {
+      const retry = parseItems(data.items);
+      const saved = job.productItems;
+      if (!Array.isArray(saved) || saved.length !== retry.length ||
+          retry.some((item,i) => saved[i]?.listingId !== item.listingId || saved[i]?.quantity !== item.quantity) ||
+          job.district !== data.district || job.acceptedProviderId !== data.sellerId) {
+        throw new HttpsError('failed-precondition','Sepet değişti. Lütfen siparişinizi tekrar kontrol edin.');
+      }
+      const summary = await db().collection('productOrderPrivate').doc(jobId).collection('customer').doc('summary').get();
+      checkTotal(summary.data()?.customerTotal);
     }
     return { ok: true, jobId, offerId: productOrderOfferId(jobId), idempotent: true };
   }
 
   const sellerId = text(data.sellerId);
   if (sellerId === uid) throw new HttpsError('failed-precondition', 'Kendi ürününüzü satın alamazsınız.');
+  // The separate buyer account of an usta or staff member (identity/phone_otp.ts)
+  // is that same person. Read from the server-only record, not from the profile.
+  const buyerAccount = await db().collection(SEPARATE_BUYER_ACCOUNTS_COLLECTION).doc(uid).get();
+  if (buyerAccount.exists && text(buyerAccount.data()?.ownerUid) === sellerId) {
+    throw new HttpsError('failed-precondition', 'Kendi ürününüzü satın alamazsınız.');
+  }
   const district = text(data.district);
   const addressLine = text(data.addressLine);
   if (addressLine.length < 10 || addressLine.length > 300) {
@@ -240,23 +316,29 @@ export const createProductOrder = onCall({ enforceAppCheck: true }, async (reque
   }
   const addressNote = text(data.addressNote).slice(0, 300);
   const preferredDate = text(data.preferredDate).slice(0, 40);
+  // Appointment picked on the product page; the app does not send one.
+  const wantedSlot = (data.installSlot ?? null) as Record<string, unknown> | null;
+  const fromAdPage = text(data.source) === 'ad_page';
+  // Which ad the buyer came from; older pages and the app send none.
+  const attribution = orderAttribution(data.attribution);
 
   const user = await readCustomer(uid);
   const sandbox = resolveCustomerJobCreateSandboxContext(user, uid, data);
   const customerIsTest = user.isTestAccount === true;
-  const { quote } = await loadOrderQuote({
+  const { quote, city } = await loadOrderQuote({
     customerIsTest,
     sellerId,
     items: parseItems(data.items),
     district,
   });
+  checkTotal(quote.pricing.customerTotal);
 
   if (!(await sellerCanSell(sellerId))) {
     throw new HttpsError('failed-precondition', 'Satıcı şu anda sipariş alamıyor.');
   }
   if (!customerIsTest) {
     const finance = (await db().collection('providerFinancePrivate').doc(sellerId).get()).data() ?? {};
-    if (!isApprovedFinanceProfile(finance)) {
+    if (!canInvoiceBuyer(finance)) {
       throw new HttpsError('failed-precondition', 'Satıcının ödeme hesabı henüz hazır değil.');
     }
   }
@@ -274,6 +356,15 @@ export const createProductOrder = onCall({ enforceAppCheck: true }, async (reque
     });
   }
   const orderService = productOrderService(productTypes);
+  // Checked against the seller's calendar again and held while the buyer pays.
+  const slot = wantedSlot
+    ? await holdInstallSlot({
+        sellerId,
+        jobId,
+        customerId: uid,
+        slot: { date: text(wantedSlot.date), slotId: text(wantedSlot.slotId) },
+      })
+    : null;
 
   const sellerSnap = await db().collection('users').doc(sellerId).get();
   const seller = sellerSnap.data() ?? {};
@@ -290,9 +381,9 @@ export const createProductOrder = onCall({ enforceAppCheck: true }, async (reque
     category: orderService.category,
     serviceId: orderService.serviceId,
     serviceName: productOrderServiceName(productTypes),
-    city: PRODUCT_PILOT_CITY,
+    city,
     district,
-    locationText: `${district}, ${PRODUCT_PILOT_CITY}`,
+    locationText: `${district}, ${city}`,
     customerId: uid,
     userId: uid,
     customerName: text(user.fullName ?? user.name) || null,
@@ -321,9 +412,12 @@ export const createProductOrder = onCall({ enforceAppCheck: true }, async (reque
       stage: 'awaiting_payment',
       sellerId,
       itemCount: quote.itemCount,
-      preferredDate: preferredDate || null,
+      preferredDate: slot?.label ?? (preferredDate || null),
+      ...(slot ? { requestedSlot: { date: slot.date, slotId: slot.slotId, label: slot.label } } : {}),
+      ...(fromAdPage ? { source: 'ad_page' } : {}),
       createdAt: ts,
     },
+    ...(attribution ? { attribution, attributedAt: ts } : {}),
     paymentStatus: 'pending',
     isPaid: false,
     phase10ReviewRequired: false,
@@ -343,7 +437,7 @@ export const createProductOrder = onCall({ enforceAppCheck: true }, async (reque
   batch.set(jobRef.collection('private').doc('customer'), {
     customerId: uid,
     userId: uid,
-    fullAddress: `${addressLine}, ${district}/${PRODUCT_PILOT_CITY}`,
+    fullAddress: `${addressLine}, ${district}/${city}`,
     addressLine,
     addressNote: addressNote || null,
     customerPhone: text(user.phoneNumberE164 ?? user.phoneNumber) || null,
@@ -372,7 +466,12 @@ export const createProductOrder = onCall({ enforceAppCheck: true }, async (reque
       createdAt: ts,
     },
   );
-  await batch.commit();
+  try {
+    await batch.commit();
+  } catch (error) {
+    if (slot) await releaseInstallSlot(sellerId, jobId, slot).catch(() => undefined);
+    throw error;
+  }
 
   console.log('PRODUCT_ORDER_CREATED', { jobId, sellerId, itemCount: quote.itemCount, isTestData });
   return { ok: true, jobId, offerId, idempotent: false };
@@ -411,9 +510,7 @@ export async function markProductOrderPaid(params: {
         isPaid: true,
         paidAt: ts,
         paymentStage: 'inProgress',
-        addressLocked: false,
-        fullAddressHidden: false,
-        addressHiddenUntilPayment: false,
+        // The address stays closed here: it opens when the seller accepts.
         productOrder: {
           stage: 'awaiting_seller',
           paidAt: ts,
@@ -427,11 +524,40 @@ export async function markProductOrderPaid(params: {
     return 'applied' as const;
   });
   if (outcome === 'applied') {
+    await bookRequestedSlot(params.jobId).catch((error) =>
+      console.error('PRODUCT_SLOT_BOOK_FAILED', { jobId: params.jobId, error }),
+    );
     await notifyProductOrderPaid(params.jobId).catch((error) =>
       console.error('PRODUCT_ORDER_PAID_NOTIFY_FAILED', { jobId: params.jobId, error }),
     );
+    await sendProductOrderInfoEmail(params.jobId).catch((error) =>
+      console.error('PRODUCT_ORDER_INFO_EMAIL_FAILED', { jobId: params.jobId, error }),
+    );
   }
   return outcome;
+}
+
+/** The buyer paid: the window they picked is theirs. */
+async function bookRequestedSlot(jobId: string): Promise<void> {
+  const jobRef = db().collection('jobs').doc(jobId);
+  const job = (await jobRef.get()).data() ?? {};
+  const requested = requestedSlotOf(job);
+  if (!requested) return;
+  if (await bookInstallSlot(text(job.acceptedProviderId), jobId, requested)) return;
+  // Paid after the 15-minute hold lapsed and another order took the window.
+  await jobRef.set({ productOrder: { requestedSlotTaken: true } }, { merge: true });
+  await notifyStaffOfEvent('Montaj saati çakışması', text(job.title), { type: 'product_order', jobId });
+}
+
+/** A cancelled order gives its window back to the seller. */
+async function releaseOrderSlots(jobId: string, job: Record<string, unknown>): Promise<void> {
+  const sellerId = text(job.acceptedProviderId);
+  const booked = (job.productOrder as Record<string, unknown> | undefined)?.bookedSlot as
+    | { date: string; slotId: string }
+    | undefined;
+  for (const slot of [requestedSlotOf(job), booked]) {
+    if (slot) await releaseInstallSlot(sellerId, jobId, slot);
+  }
 }
 
 async function notifyProductOrderPaid(jobId: string): Promise<void> {
@@ -439,14 +565,17 @@ async function notifyProductOrderPaid(jobId: string): Promise<void> {
   const sellerId = text(job.acceptedProviderId);
   const customerId = text(job.customerId);
   const title = text(job.title) || 'Ürün siparişi';
+  const slot = requestedSlotOf(job);
+  const slotText = slot ? ` Müşterinin istediği montaj zamanı: ${slot.label}.` : '';
   await Promise.all([
+    pushSeller(sellerId, 'Yeni ürün siparişi', `${title}: ödeme alındı. 24 saat içinde onaylayın.`, jobId),
     sellerId
       ? createNotificationForUser(
           sellerId,
           'paymentStatus',
           {
             title: 'Yeni ürün siparişi',
-            body: `${title}: ödeme alındı. Lütfen 24 saat içinde onaylayın ya da reddedin.`,
+            body: `${title}: ödeme alındı. Lütfen 24 saat içinde onaylayın ya da reddedin.${slotText}`,
             relatedJobId: jobId,
             actionRoute: '/provider_product_orders',
           },
@@ -462,11 +591,22 @@ async function notifyProductOrderPaid(jobId: string): Promise<void> {
           'paymentStatus',
           {
             title: 'Siparişiniz alındı',
-            body: `${title}: ödemeniz güvenle alındı. Satıcı 24 saat içinde siparişi onaylayacak.`,
+            body: slot
+              ? `${title}: ödemeniz alındı. Montaj: ${slot.label}. Usta 24 saat içinde onaylar; onaylamazsa ücretiniz iade edilir.`
+              : `${title}: ödemeniz güvenle alındı. Satıcı 24 saat içinde siparişi onaylayacak.`,
             relatedJobId: jobId,
             actionRoute: '/my_product_orders',
           },
-          { notificationId: `${jobId}_product_paid_customer` },
+          {
+            notificationId: `${jobId}_product_paid_customer`,
+            ...(slot
+              ? {
+                  smsOverride: smsPlain(
+                    `Cleanza: Siparisiniz alindi. Montaj: ${slot.label}. Usta 24 saat icinde onaylar, onaylamazsa ucretiniz iade edilir.`,
+                  ),
+                }
+              : {}),
+          },
         )
       : null,
   ]);
@@ -484,6 +624,8 @@ export async function cancelProductOrderWithRefund(params: {
   actor: ProductCancelActor;
   actorUid: string | null;
   reason: string;
+  /** The seller had accepted the order and now steps back from it. */
+  sellerWithdrew?: boolean;
 }): Promise<{ ok: true; idempotent: boolean; refundStatus: string }> {
   const jobRef = db().collection('jobs').doc(params.jobId);
   // 1) Kilit: aynı anda gelen ödeme / satıcı onayı / ikinci iptal bu siparişi
@@ -498,6 +640,9 @@ export async function cancelProductOrderWithRefund(params: {
     if (stage === 'cancelled') return null;
     if (!canCustomerCancelProductOrder(stage)) {
       throw new HttpsError('failed-precondition', 'Montajdan sonra sipariş iptal edilemez; sorun bildirin.');
+    }
+    if (params.sellerWithdrew === true && !canSellerWithdraw(stage)) {
+      throw new HttpsError('failed-precondition', 'Sipariş bu aşamada bırakılamaz.');
     }
     if (isCancelInProgress(fresh, Date.now())) {
       throw new HttpsError('aborted', 'İptal işlemi sürüyor; birazdan tekrar bakın.');
@@ -554,6 +699,9 @@ export async function cancelProductOrderWithRefund(params: {
     },
     { merge: true },
   );
+  await releaseOrderSlots(params.jobId, job).catch((error) =>
+    console.error('PRODUCT_SLOT_RELEASE_FAILED', { jobId: params.jobId, error }),
+  );
   await db().collection('job_task_logs').add({
     jobId: params.jobId,
     event: 'product_order_cancelled',
@@ -568,23 +716,60 @@ export async function cancelProductOrderWithRefund(params: {
   const title = text(job.title) || 'Ürün siparişi';
   const refundText = job.isPaid === true ? ' Ödemenizin tamamı iade edildi.' : '';
   await Promise.all([
-    customerId && params.actor !== 'customer'
-      ? createNotificationForUser(customerId, 'jobStatusChanged', {
-          title: 'Siparişiniz iptal edildi',
-          body: `${title}: ${params.actor === 'seller' ? 'satıcı siparişi onaylamadı.' : 'satıcı 24 saat içinde onaylamadı.'}${refundText}`,
-          relatedJobId: params.jobId,
-          actionRoute: '/my_product_orders',
-        }).catch(() => null)
+    // An unpaid order lapsing is not news to anyone.
+    customerId && params.actor !== 'customer' && job.isPaid === true
+      ? createNotificationForUser(
+          customerId,
+          'paymentStatus',
+          {
+            title: 'Siparişiniz iptal edildi',
+            body: `${title}: ${
+              params.sellerWithdrew === true
+                ? 'usta montaja gelemeyeceğini bildirdi.'
+                : params.actor === 'seller'
+                  ? 'satıcı siparişi onaylamadı.'
+                  : 'satıcı 24 saat içinde onaylamadı.'
+            }${refundText}`,
+            relatedJobId: params.jobId,
+            actionRoute: '/my_product_orders',
+          },
+          {
+            smsOverride:
+              params.sellerWithdrew === true
+                ? 'Cleanza: Usta montaja gelemeyecegini bildirdi, siparisiniz iptal edildi. Odemenizin tamami iade edildi.'
+                : 'Cleanza: Siparisiniz usta onaylamadigi icin iptal edildi. Odemenizin tamami iade edildi.',
+          },
+        ).catch(() => null)
       : null,
     sellerId && params.actor !== 'seller' && job.isPaid === true
-      ? createNotificationForUser(sellerId, 'jobStatusChanged', {
-          title: 'Sipariş iptal edildi',
-          body: `${title}: sipariş iptal edildi, montaja gitmeyin.`,
-          relatedJobId: params.jobId,
-          actionRoute: '/provider_product_orders',
-        }).catch(() => null)
+      ? createNotificationForUser(
+          sellerId,
+          'paymentStatus',
+          {
+            title: 'Sipariş iptal edildi',
+            body: `${title}: sipariş iptal edildi, montaja gitmeyin.`,
+            relatedJobId: params.jobId,
+            actionRoute: '/provider_product_orders',
+          },
+          // A seller on the way to an install must not learn this from the in-app bell alone.
+          { smsOverride: smsPlain(`Cleanza: Siparis iptal edildi (${title}). Montaja gitmeyin.`) },
+        ).catch(() => null)
+      : null,
+    sellerId && params.actor !== 'seller' && job.isPaid === true
+      ? pushSeller(sellerId, 'Sipariş iptal edildi', `${title}: sipariş iptal edildi, montaja gitmeyin.`, params.jobId)
       : null,
   ]);
+  if (job.isPaid === true && params.actor !== 'customer') {
+    await notifyStaffOfEvent(
+      params.sellerWithdrew === true
+        ? 'Usta onayladığı siparişten vazgeçti'
+        : params.actor === 'seller'
+          ? 'Usta ödenmiş siparişi reddetti'
+          : 'Usta siparişi 24 saatte onaylamadı',
+      title,
+      { type: 'product_order', jobId: params.jobId },
+    ).catch(() => undefined);
+  }
   return { ok: true, idempotent: false, refundStatus };
 }
 
@@ -615,7 +800,7 @@ export const respondProductOrder = onCall(
     const uid = requireUid(request);
     const jobId = text(request.data?.jobId);
     const decision = text(request.data?.decision);
-    if (!jobId || !['accept', 'reject'].includes(decision)) {
+    if (!jobId || !['accept', 'reject', 'reschedule', 'withdraw'].includes(decision)) {
       throw new HttpsError('invalid-argument', 'Sipariş ve karar gerekli.');
     }
     const jobRef = db().collection('jobs').doc(jobId);
@@ -624,6 +809,19 @@ export const respondProductOrder = onCall(
       throw new HttpsError('permission-denied', 'Bu sipariş için yetkiniz yok.');
     }
     const stage = productOrderStage(job);
+    if (decision === 'reschedule') return rescheduleAcceptedOrder(uid, jobId, job, text(request.data?.scheduledDate));
+    if (decision === 'withdraw') {
+      if (!canSellerWithdraw(stage)) throw new HttpsError('failed-precondition', 'Sipariş bu aşamada bırakılamaz.');
+      const why = text(request.data?.reason).slice(0, 300);
+      if (why.length < 5) throw new HttpsError('invalid-argument', 'Neden vazgeçtiğinizi kısaca yazın.');
+      return cancelProductOrderWithRefund({
+        jobId,
+        actor: 'seller',
+        actorUid: uid,
+        reason: `seller_withdrew: ${why}`,
+        sellerWithdrew: true,
+      });
+    }
     if (decision === 'reject') {
       if (!canSellerRespond(stage)) throw new HttpsError('failed-precondition', 'Sipariş bu aşamada reddedilemez.');
       return cancelProductOrderWithRefund({
@@ -642,11 +840,18 @@ export const respondProductOrder = onCall(
     const scheduled = new Date(text(request.data?.scheduledDate));
     const now = Date.now();
     if (Number.isNaN(scheduled.getTime()) || scheduled.getTime() < now - 60 * 60 * 1000 ||
-        scheduled.getTime() > now + 30 * 24 * 60 * 60 * 1000) {
-      throw new HttpsError('invalid-argument', 'Montaj tarihi 30 gün içinde olmalı.');
+        scheduled.getTime() > latestInstallMs(millis(order.createdAt) || now)) {
+      throw new HttpsError('invalid-argument', 'Montaj tarihi, sipariş tarihinden en çok 30 gün sonrası olabilir.');
     }
     const ts = FieldValue().serverTimestamp();
     const scheduledAt = Timestamp.fromDate(scheduled);
+    const requested = requestedSlotOf(job);
+    const chosen = installSlotContaining(scheduled);
+    const keepsRequested = requested != null && chosen != null &&
+      chosen.date === requested.date && chosen.slotId === requested.slotId;
+    if (chosen && !(await bookInstallSlot(uid, jobId, chosen))) {
+      throw new HttpsError('failed-precondition', 'Bu saatte başka bir siparişiniz var. Başka bir saat seçin.');
+    }
     // Aşama kontrolü + yazım tek işlemde: aynı anda iptal/zaman aşımı olursa onay yazılmaz.
     const applied = await db().runTransaction(async (tx) => {
       const fresh = (await tx.get(jobRef)).data() ?? {};
@@ -664,7 +869,16 @@ export const respondProductOrder = onCall(
         jobRef,
         {
           scheduledDate: scheduledAt,
-          productOrder: { stage: 'accepted', acceptedAt: ts, scheduledAt },
+          // The seller has taken the order: the buyer's address opens now.
+          addressLocked: false,
+          fullAddressHidden: false,
+          addressHiddenUntilPayment: false,
+          productOrder: {
+            stage: 'accepted',
+            acceptedAt: ts,
+            scheduledAt,
+            ...(chosen ? { bookedSlot: { date: chosen.date, slotId: chosen.slotId } } : {}),
+          },
           updatedAt: ts,
           lastStatusAt: ts,
         },
@@ -674,15 +888,143 @@ export const respondProductOrder = onCall(
     });
     if (!applied) return { ok: true, idempotent: true };
     const dateText = scheduled.toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' });
-    await createNotificationForUser(text(job.customerId), 'jobStatusChanged', {
-      title: 'Siparişiniz onaylandı',
-      body: `${text(job.title)}: montaj ${dateText} için planlandı.`,
-      relatedJobId: jobId,
-      actionRoute: '/my_product_orders',
-    }).catch(() => null);
+    if (requested && !keepsRequested) {
+      await releaseInstallSlot(uid, jobId, requested).catch(() => undefined);
+    }
+    const changed = requested != null && !keepsRequested;
+    await createNotificationForUser(
+      text(job.customerId),
+      'paymentStatus',
+      {
+        title: changed ? 'Montaj tarihiniz değişti' : 'Siparişiniz onaylandı',
+        body: changed
+          ? `${text(job.title)}: usta siparişi onayladı ama montaj tarihini değiştirdi. Yeni tarih: ${dateText}. Uygun değilse bizi arayın: ${LegalCompanyConfig.supportPhoneDisplay}`
+          : `${text(job.title)}: montaj ${dateText} için planlandı.`,
+        relatedJobId: jobId,
+        actionRoute: '/my_product_orders',
+      },
+      {
+        smsOverride: smsPlain(
+          changed
+            ? `Cleanza: Usta montaj tarihini degistirdi. Yeni tarih: ${dateText}. Uygun degilse arayin: ${LegalCompanyConfig.supportPhoneDisplay}`
+            : `Cleanza: Siparisiniz onaylandi. Montaj: ${dateText}.`,
+        ),
+      },
+    ).catch(() => null);
     return { ok: true, idempotent: false };
   },
 );
+
+/** The seller moves the install time of an order they already accepted. */
+async function rescheduleAcceptedOrder(
+  uid: string,
+  jobId: string,
+  job: Record<string, unknown>,
+  scheduledDate: string,
+): Promise<{ ok: true; idempotent: boolean; reschedulesLeft: number }> {
+  const jobRef = db().collection('jobs').doc(jobId);
+  const scheduled = new Date(scheduledDate);
+  const order = (job.productOrder ?? {}) as Record<string, unknown>;
+  const refuse = (check: string): never => {
+    if (check === 'limit') {
+      throw new HttpsError(
+        'failed-precondition',
+        `Montaj tarihini en fazla ${MAX_SELLER_RESCHEDULES} kez değiştirebilirsiniz. Bizi arayın: ${LegalCompanyConfig.supportPhoneDisplay}`,
+      );
+    }
+    if (check === 'date') {
+      throw new HttpsError('invalid-argument', 'Montaj tarihi ileride olmalı ve sipariş tarihinden en çok 30 gün sonrası olabilir.');
+    }
+    throw new HttpsError('failed-precondition', 'Montaj tarihi bu aşamada değiştirilemez.');
+  };
+  const check = checkSellerReschedule({
+    stage: productOrderStage(job),
+    reschedulesUsed: Number(order.sellerRescheduleCount ?? 0),
+    newAtMs: scheduled.getTime(),
+    nowMs: Date.now(),
+    orderedAtMs: millis(order.createdAt),
+  });
+  if (check !== 'ok') refuse(check);
+  const previousAtMs = millis(order.scheduledAt);
+  if (previousAtMs === scheduled.getTime()) {
+    return { ok: true, idempotent: true, reschedulesLeft: MAX_SELLER_RESCHEDULES - Number(order.sellerRescheduleCount ?? 0) };
+  }
+  const previous = order.bookedSlot as { date: string; slotId: string } | undefined;
+  const chosen = installSlotContaining(scheduled);
+  const sameSlot = previous != null && chosen != null && previous.date === chosen.date && previous.slotId === chosen.slotId;
+  if (chosen && !sameSlot && !(await bookInstallSlot(uid, jobId, chosen))) {
+    throw new HttpsError('failed-precondition', 'Bu saatte başka bir siparişiniz var. Başka bir saat seçin.');
+  }
+  const ts = FieldValue().serverTimestamp();
+  const scheduledAt = Timestamp.fromDate(scheduled);
+  let used = 0;
+  try {
+    // Stage check and write in one transaction: a cancel at the same moment wins.
+    used = await db().runTransaction(async (tx) => {
+      const fresh = (await tx.get(jobRef)).data() ?? {};
+      const freshOrder = (fresh.productOrder ?? {}) as Record<string, unknown>;
+      const freshCheck = isCancelInProgress(fresh, Date.now())
+        ? 'stage'
+        : checkSellerReschedule({
+            stage: productOrderStage(fresh),
+            reschedulesUsed: Number(freshOrder.sellerRescheduleCount ?? 0),
+            newAtMs: scheduled.getTime(),
+            nowMs: Date.now(),
+            orderedAtMs: millis(freshOrder.createdAt),
+          });
+      if (freshCheck !== 'ok') refuse(freshCheck);
+      const next = Number(freshOrder.sellerRescheduleCount ?? 0) + 1;
+      tx.set(
+        jobRef,
+        {
+          scheduledDate: scheduledAt,
+          productOrder: {
+            scheduledAt,
+            bookedSlot: chosen ? { date: chosen.date, slotId: chosen.slotId } : FieldValue().delete(),
+            sellerRescheduleCount: next,
+            sellerRescheduledAt: ts,
+            // The new time gets its own "is it done?" check.
+            overdueInstallAlerted: false,
+          },
+          updatedAt: ts,
+        },
+        { merge: true },
+      );
+      return next;
+    });
+  } catch (error) {
+    if (chosen && !sameSlot) await releaseInstallSlot(uid, jobId, chosen).catch(() => undefined);
+    throw error;
+  }
+  if (previous && !sameSlot) await releaseInstallSlot(uid, jobId, previous).catch(() => undefined);
+  const title = text(job.title) || 'Ürün siparişi';
+  const dateText = scheduled.toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' });
+  await db().collection('job_task_logs').add({
+    jobId,
+    event: 'product_order_rescheduled',
+    actor: 'seller',
+    previousAtMs,
+    newAtMs: scheduled.getTime(),
+    createdAt: ts,
+  }).catch(() => undefined);
+  await createNotificationForUser(
+    text(job.customerId),
+    'paymentStatus',
+    {
+      title: 'Montaj tarihiniz değişti',
+      body: `${title}: usta montaj tarihini değiştirdi. Yeni tarih: ${dateText}. Uygun değilse bizi arayın: ${LegalCompanyConfig.supportPhoneDisplay}`,
+      relatedJobId: jobId,
+      actionRoute: '/my_product_orders',
+    },
+    {
+      notificationId: `${jobId}_product_rescheduled_${used}`,
+      smsOverride: smsPlain(
+        `Cleanza: Usta montaj tarihini degistirdi. Yeni tarih: ${dateText}. Uygun degilse arayin: ${LegalCompanyConfig.supportPhoneDisplay}`,
+      ),
+    },
+  ).catch(() => null);
+  return { ok: true, idempotent: false, reschedulesLeft: Math.max(0, MAX_SELLER_RESCHEDULES - used) };
+}
 
 export const markProductInstalled = onCall(
   { enforceAppCheck: true, secrets: [...NOTIFICATION_SMS_SECRETS] },
@@ -763,10 +1105,10 @@ export const markProductInstalled = onCall(
 export async function recordProductOrderCompletion(jobId: string, job: Record<string, unknown>): Promise<void> {
   if (!isProductInstallJob(job)) return;
   const jobRef = db().collection('jobs').doc(jobId);
-  await db().runTransaction(async (tx) => {
+  const counted = await db().runTransaction(async (tx) => {
     const fresh = (await tx.get(jobRef)).data() ?? {};
     const order = (fresh.productOrder ?? {}) as Record<string, unknown>;
-    if (order.salesCounted === true) return;
+    if (order.salesCounted === true) return false;
     const items = Array.isArray(fresh.productItems) ? (fresh.productItems as Array<Record<string, unknown>>) : [];
     for (const item of items) {
       const listingId = text(item.listingId);
@@ -778,11 +1120,25 @@ export async function recordProductOrderCompletion(jobId: string, job: Record<st
       );
     }
     tx.set(jobRef, { productOrder: { salesCounted: true } }, { merge: true });
+    return true;
   });
+  const sellerId = text(job.acceptedProviderId);
+  if (!counted || !sellerId) return;
+  await createNotificationForUser(sellerId, 'paymentStatus', {
+    title: 'Faturanı yükle',
+    body: `${text(job.title)}: sipariş tamamlandı. Müşterinin faturasını kesip PDF'ini siparişe yükle. Fatura bilgileri sipariş ekranında hazır.`,
+    relatedJobId: jobId,
+    actionRoute: '/provider_product_orders',
+  }, {
+    notificationId: `${sellerId}_product_invoice_due_${jobId}`,
+    smsOverride: 'Cleanza: Siparis tamamlandi. Musterinin faturasini kesip uygulamadan yukleyin.',
+  }).catch(() => null);
 }
 
 async function hasOpenProductIssue(jobId: string, job: Record<string, unknown>): Promise<boolean> {
   if (text(job.paymentStage) === 'dispute') return true;
+  // Cayma bildirilmiş sipariş kendiliğinden tamamlanmaz, para satıcıya gitmez.
+  if ((job.productOrder as Record<string, unknown> | undefined)?.withdrawal) return true;
   const [incidents, corrections, disputes, holds] = await Promise.all([
     db().collection('jobIncidents').where('jobId', '==', jobId).where('status', 'in', ['open', 'investigating']).limit(1).get(),
     db().collection('jobCorrections').where('jobId', '==', jobId).where('status', 'in', ['open', 'resubmitted', 'in_progress']).limit(1).get(),
@@ -853,7 +1209,7 @@ export async function runAutoConfirmProductOrders(nowMs: number = Date.now()): P
     const order = (job.productOrder ?? {}) as Record<string, unknown>;
     try {
       const action = resolveAutoConfirmAction({
-        installedAtMs: millis(order.installedAt),
+        installedAtMs: autoConfirmClockStartMs(millis(order.installedAt), millis(order.scheduledAt)),
         nowMs,
         remindersSent: Number(order.autoConfirmRemindersSent ?? 0),
         hasOpenIssue: await hasOpenProductIssue(doc.id, job),
@@ -882,6 +1238,89 @@ export async function runAutoConfirmProductOrders(nowMs: number = Date.now()): P
   return counts;
 }
 
+/** The seller has not answered a paid order yet: remind them (twice at most), and tell staff at the last one. */
+async function remindSellerToRespond(jobId: string, job: Record<string, unknown>, nowMs: number): Promise<void> {
+  const order = (job.productOrder ?? {}) as Record<string, unknown>;
+  const action = resolveSellerReminder({
+    paidAtMs: millis(order.paidAt),
+    deadlineMs: millis(order.sellerDeadlineAt),
+    nowMs,
+    remindersSent: Number(order.sellerRemindersSent ?? 0),
+  });
+  const sellerId = text(job.acceptedProviderId);
+  if (action === 'none' || !sellerId || isCancelInProgress(job, nowMs)) return;
+  const title = text(job.title) || 'Ürün siparişi';
+  const last = action === 'remind_2';
+  // Marked first: a failed send is not repeated every half hour.
+  await db().collection('jobs').doc(jobId).set({ productOrder: { sellerRemindersSent: last ? 2 : 1 } }, { merge: true });
+  await createNotificationForUser(
+    sellerId,
+    'paymentStatus',
+    {
+      title: last ? 'Siparişin onay süresi doluyor' : 'Onay bekleyen siparişiniz var',
+      body: last
+        ? `${title}: onay süreniz dolmak üzere. Onaylamazsanız sipariş iptal edilir ve ücret müşteriye iade edilir.`
+        : `${title}: müşteri ödemeyi yaptı, onayınızı bekliyor. Uygulamadan onaylayın ya da reddedin.`,
+      relatedJobId: jobId,
+      actionRoute: '/provider_product_orders',
+    },
+    {
+      notificationId: `${jobId}_product_seller_${action}`,
+      smsOverride: smsPlain(
+        last
+          ? `Cleanza: Siparisinizin (${title}) onay suresi doluyor. Uygulamadan onaylayin; onaylanmazsa iptal edilir.`
+          : `Cleanza: Onay bekleyen siparisiniz var (${title}). Uygulamadan onaylayin.`,
+      ),
+    },
+  );
+  await pushSeller(
+    sellerId,
+    last ? 'Siparişin onay süresi doluyor' : 'Onay bekleyen siparişiniz var',
+    last ? `${title}: onaylamazsanız sipariş iptal edilir.` : `${title}: müşteri ödemeyi yaptı, onayınızı bekliyor.`,
+    jobId,
+  );
+  if (last) {
+    await notifyStaffOfEvent('Usta siparişi henüz onaylamadı', title, { type: 'product_order', jobId }).catch(() => undefined);
+  }
+}
+
+/** Accepted orders whose install time passed a day ago: one nudge to the seller, one alert to staff. */
+async function alertOverdueInstalls(nowMs: number): Promise<number> {
+  if (isQuietHourInIstanbul(nowMs)) return 0;
+  const accepted = await db().collection('jobs').where('productOrder.stage', '==', 'accepted').limit(200).get();
+  let alerted = 0;
+  for (const doc of accepted.docs) {
+    const job = doc.data() as Record<string, unknown>;
+    const order = (job.productOrder ?? {}) as Record<string, unknown>;
+    if (order.overdueInstallAlerted === true || !isInstallOverdue(millis(order.scheduledAt), nowMs)) continue;
+    if (!isProductInstallJob(job) || isCancelInProgress(job, nowMs)) continue;
+    try {
+      await doc.ref.set({ productOrder: { overdueInstallAlerted: true } }, { merge: true });
+      const title = text(job.title) || 'Ürün siparişi';
+      const sellerId = text(job.acceptedProviderId);
+      if (sellerId) {
+        await createNotificationForUser(
+          sellerId,
+          'paymentStatus',
+          {
+            title: 'Montaj tamamlandı mı?',
+            body: `${title}: montaj tarihi geçti. Ürünü taktıysanız fotoğrafını yükleyip siparişi tamamlayın; takamadıysanız bizi arayın: ${LegalCompanyConfig.supportPhoneDisplay}`,
+            relatedJobId: doc.id,
+            actionRoute: '/provider_product_orders',
+          },
+          { notificationId: `${doc.id}_product_install_overdue` },
+        ).catch(() => null);
+        await pushSeller(sellerId, 'Montaj tamamlandı mı?', `${title}: montaj tarihi geçti. Fotoğrafı yükleyip siparişi tamamlayın.`, doc.id);
+      }
+      await notifyStaffOfEvent('Montaj tarihi geçti, sipariş tamamlanmadı', title, { type: 'product_order', jobId: doc.id }).catch(() => undefined);
+      alerted += 1;
+    } catch (error) {
+      console.error('PRODUCT_ORDER_OVERDUE_ALERT_FAILED', { jobId: doc.id, error });
+    }
+  }
+  return alerted;
+}
+
 /** 24 saatte onaylanmayan ödenmiş sipariş → iptal + tam iade; 24 saatte ödenmeyen sipariş → iptal. */
 export async function runExpireProductOrders(nowMs: number = Date.now()): Promise<Record<string, number>> {
   const counts = { expiredSeller: 0, expiredUnpaid: 0, failed: 0 };
@@ -891,7 +1330,12 @@ export async function runExpireProductOrders(nowMs: number = Date.now()): Promis
   ]);
   for (const doc of awaitingSeller.docs) {
     const order = (doc.data().productOrder ?? {}) as Record<string, unknown>;
-    if (!isSellerResponseExpired(millis(order.sellerDeadlineAt), nowMs)) continue;
+    if (!isSellerResponseExpired(millis(order.sellerDeadlineAt), nowMs)) {
+      await remindSellerToRespond(doc.id, doc.data(), nowMs).catch((error) =>
+        console.error('PRODUCT_ORDER_SELLER_REMINDER_FAILED', { jobId: doc.id, error }),
+      );
+      continue;
+    }
     try {
       await cancelProductOrderWithRefund({ jobId: doc.id, actor: 'system', actorUid: null, reason: 'seller_timeout_24h' });
       counts.expiredSeller += 1;
@@ -923,6 +1367,10 @@ export const expireProductOrders = onSchedule(
   },
   async () => {
     console.log('PRODUCT_ORDER_EXPIRE_RUN', await runExpireProductOrders());
+    console.log('PRODUCT_ORDER_OVERDUE_INSTALLS', await alertOverdueInstalls(Date.now()).catch((error) => {
+      console.error('PRODUCT_ORDER_OVERDUE_RUN_FAILED', { error });
+      return 0;
+    }));
   },
 );
 

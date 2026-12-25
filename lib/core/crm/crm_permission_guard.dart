@@ -234,6 +234,14 @@ class CrmPermissionGuard {
       _has(staff, 'project.advisor.recommend') ||
       staff.roleTemplate == 'strategic_field_advisor';
 
+  /// CRM "Satıcı Adayları": the sales caller's queue. Mirrors the backend
+  /// `seller_prospects.work` check in seller_prospect_queue.ts. A super_admin
+  /// holds every scope there by role default, also when its stored permission
+  /// map predates this scope; the legacy 'admin'/'owner' roles do not.
+  static bool canWorkSellerProspects(StaffModel staff) =>
+      _has(staff, 'seller_prospects.work') ||
+      staff.effectiveRole.trim().toLowerCase() == 'super_admin';
+
   static bool canFollowUps(StaffModel staff) =>
       _has(staff, 'followups.read') ||
       _has(staff, 'followups.manage') ||
@@ -255,6 +263,15 @@ class CrmPermissionGuard {
     if (staff.isProtectedSuperAdmin) return true;
     return switch (sectionKey) {
       'dashboard' => _has(staff, 'dashboard.read'),
+      // Gelen Kutusu only lists records from these sections, so it opens for
+      // anyone who may open at least one of them and grants nothing by itself.
+      'inbox' => const [
+        'customers',
+        'providers',
+        'jobs',
+        'supportCases',
+        'products',
+      ].any((section) => sectionAllowed(staff, section)),
       'myQueue' => canReadCases(staff) || canViewTasks(staff),
       'customers' => canViewCustomers(staff),
       'providers' => _has(staff, 'providers.read') || staff.canApproveProviders,
@@ -281,9 +298,12 @@ class CrmPermissionGuard {
       'accounting' => canViewAccounting(staff),
       'payments' => canViewPayments(staff),
       'customerInvoiceHelper' => canViewAccounting(staff),
+      'commissionInvoices' => canViewAccounting(staff),
       'securityAudit' => canViewAuditLogs(staff),
       'legalManagement' =>
-        staff.isAdminRole || staff.isProtectedSuperAdmin || _has(staff, 'legal_publish'),
+        staff.isAdminRole ||
+            staff.isProtectedSuperAdmin ||
+            _has(staff, 'legal_publish'),
       'academyManagement' => canAcademyContentManage(staff),
       'academyCertifications' => canAcademyCertificationsManage(staff),
       'providerCapabilityReview' => canReviewProviderCapabilities(staff),
@@ -293,6 +313,8 @@ class CrmPermissionGuard {
       'systemHealth' => staff.isAdminRole || staff.isProtectedSuperAdmin,
       'testTools' => staff.isAdminRole || staff.isProtectedSuperAdmin,
       'customAiCall' => canManageCases(staff),
+      'sellerProspects' ||
+      'sellerApplications' => canWorkSellerProspects(staff),
       _ => canViewJobs(staff),
     };
   }

@@ -8,6 +8,19 @@ import '../core/theme/app_theme.dart';
 import '../services/provider_finance_service.dart';
 import '../widgets/provider/privacy_assurance_card.dart';
 
+/// Server review codes (FINANCE_REVIEW_STATUSES) in the usta's words.
+String financeStatusLabel(String status) => switch (status) {
+  'draft' || 'not_started' => 'Henüz gönderilmedi',
+  'information_incomplete' => 'Eksik bilgi var',
+  'pending_document_review' || 'pending_accounting_review' => 'İnceleniyor',
+  'approved_for_invoice' => 'Onaylandı (fatura kesebilirsiniz)',
+  'approved_for_expense_voucher' => 'Onaylandı (gider pusulası)',
+  'tax_registration_required' => 'Vergi kaydı gerekli',
+  'rejected' => 'Reddedildi',
+  'suspended' => 'Askıya alındı',
+  _ => 'Bilinmiyor',
+};
+
 class TaxSettingsScreen extends StatefulWidget {
   const TaxSettingsScreen({super.key});
 
@@ -38,7 +51,8 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
   final _service = ProviderFinanceService();
   final _formKey = GlobalKey<FormState>();
   final Map<String, TextEditingController> _controllers = {};
-  String _type = 'LIMITED_OR_JOINT_STOCK_COMPANY';
+  // Most ustas with a tax plate are sole traders.
+  String _type = 'PRIVATE_COMPANY';
   String _reviewStatus = 'draft';
   bool _declaration = false;
   bool _consent = false;
@@ -267,7 +281,7 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
                   const PrivacyAssuranceCard(paymentDetails: true),
                   SizedBox(height: 14.h),
                   Text(
-                    'Durum: $_reviewStatus',
+                    'Durum: ${financeStatusLabel(_reviewStatus)}',
                     style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.bold,

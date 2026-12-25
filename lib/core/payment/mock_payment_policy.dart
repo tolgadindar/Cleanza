@@ -41,7 +41,24 @@ class MockPaymentPolicy {
   }) {
     if (staff != null && staff.isAdminRole && staff.canAccessCrm) return true;
     if (customer == null || job == null) return false;
-    return _isSuperTestIsolated(customer: customer, job: job);
+    return _isSuperTestIsolated(customer: customer, job: job) ||
+        _isSandboxProductOrderBuyer(customer: customer, job: job);
+  }
+
+  /// Ürün + montaj siparişinde sade test müşterisi (süper test olmayan) yalnız
+  /// kendi test siparişini test ödemesiyle ödeyebilir; başka hiçbir işte değil.
+  /// Yetkiyi sunucu verir (`markMockPaymentReceived`: işin müşterisi + test
+  /// hesabı + ürün siparişinde `isTestData === true`); burası yalnız düğmeyi
+  /// gösterir. Bu yol olmadan test ürün siparişi arayüzden ödenemiyordu.
+  static bool _isSandboxProductOrderBuyer({
+    required UserModel customer,
+    required JobCard job,
+  }) {
+    if (!job.isProductInstallOrder) return false;
+    if (job.isTestData != true) return false;
+    if (customer.uid != job.customerId) return false;
+    if (customer.isTestAccount != true) return false;
+    return TestAccountConstants.isMatrixEmail(customer.email);
   }
 
   static bool _isSuperTestIsolated({
@@ -144,6 +161,10 @@ class MockPaymentPolicy {
     }
 
     if (_isSuperTestIsolated(customer: customer, job: job)) {
+      return const MockPaymentButtonVisibility.visible();
+    }
+
+    if (_isSandboxProductOrderBuyer(customer: customer, job: job)) {
       return const MockPaymentButtonVisibility.visible();
     }
 

@@ -1,6 +1,7 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/errors/safe_user_error.dart';
 import '../../../core/legal/legal_acceptance_matrix.dart';
@@ -276,6 +277,13 @@ class _CustomerProductOrderDetailState extends ConsumerState<CustomerProductOrde
   }
 
   List<Widget> _stageInfo(ProductOrderView o) {
+    if (o.withdrawalNoticeAt case final noticeAt?) {
+      return [
+        mutedText('Cayma bildiriminiz ${formatDateTimeTr(noticeAt)} tarihinde alındı. Satıcı ürünü en geç '
+            '${formatDateTimeTr(takeBackDay(noticeAt)).split(' ').first} gününe kadar sizinle kararlaştırdığı günde '
+            'ücretsiz söküp alır. Ödemenizin tamamı, ürün teslim edildikten sonra en geç 14 gün içinde iade edilir.'),
+      ];
+    }
     switch (o.stage) {
       case ProductOrderStage.awaitingPayment:
         return [mutedText('Siparişiniz ödeme bekliyor. Ödeme yapılmazsa kısa süre sonra kendiliğinden iptal olur.')];
@@ -328,14 +336,15 @@ class _CustomerProductOrderDetailState extends ConsumerState<CustomerProductOrde
         child: const Text('Ödemeye geç'),
       ));
     }
-    if (o.stage == ProductOrderStage.installed && !_deliveryAccepted) {
+    final withdrawn = o.withdrawalNoticeAt != null;
+    if (o.stage == ProductOrderStage.installed && !_deliveryAccepted && !withdrawn) {
       widgets.add(FilledButton(
         onPressed: _busy ? null : () => _acceptDelivery(o),
         child: const Text('Teslimatı onayla'),
       ));
       widgets.add(const SizedBox(height: 8));
     }
-    if (o.stage == ProductOrderStage.installed) {
+    if (o.stage == ProductOrderStage.installed && !withdrawn) {
       widgets.add(OutlinedButton(
         onPressed: _busy ? null : () => _run(() => _service.resendOtp(o.jobId), 'Onay kodu tekrar gönderildi.'),
         child: const Text('Onay kodunu tekrar gönder'),
@@ -350,11 +359,29 @@ class _CustomerProductOrderDetailState extends ConsumerState<CustomerProductOrde
       ));
       widgets.add(const SizedBox(height: 8));
     }
+    if (o.canDeclareWithdrawal(DateTime.now())) {
+      widgets.add(OutlinedButton.icon(
+        key: const Key('customer_order_withdrawal'),
+        onPressed: _busy ? null : () => _declareWithdrawal(o),
+        icon: const Icon(Icons.assignment_return_outlined),
+        label: const Text('Cayma bildir'),
+      ));
+      widgets.add(const SizedBox(height: 8));
+    }
     if (o.stage.customerCanCancel) {
       widgets.add(TextButton(
         onPressed: _busy ? null : () => _cancel(o),
         child: Text('Siparişi iptal et', style: TextStyle(color: CleanzaColors.error)),
       ));
+    }
+    final invoicePath = o.invoicePath;
+    if (invoicePath != null) {
+      widgets.add(OutlinedButton.icon(
+        onPressed: _busy ? null : () => _openInvoice(invoicePath),
+        icon: const Icon(Icons.receipt_outlined),
+        label: const Text('Faturayı görüntüle'),
+      ));
+      widgets.add(const SizedBox(height: 8));
     }
     if (o.stage == ProductOrderStage.completed && !_reviewSent) {
       widgets.add(FilledButton.icon(
@@ -364,6 +391,57 @@ class _CustomerProductOrderDetailState extends ConsumerState<CustomerProductOrde
       ));
     }
     return widgets;
+  }
+
+  Future<void> _declareWithdrawal(ProductOrderView o) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cayma bildir'),
+        content: const SingleChildScrollView(
+          child: Text('Bu siparişten caydığınızı bildireceksiniz. Gerekçe yazmanız gerekmez.\n\n'
+              'Satıcı 14 gün içinde sizinle kararlaştırdığı günde ürünü adresinizden ücretsiz söküp alır. '
+              'Ödemenizin tamamı, ürün satıcıya teslim edildikten sonra en geç 14 gün içinde kartınıza iade '
+              'edilir. Satıcı ürünü bu 14 günde almazsa iade süresi o sürenin sonunda başlar.'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Caymayı bildir')),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final receipt = await _service.declareWithdrawal(o.jobId);
+      if (!mounted) return;
+      final noticeMs = receipt['noticeAtMs'];
+      final noticeAt = noticeMs is num ? DateTime.fromMillisecondsSinceEpoch(noticeMs.toInt()) : DateTime.now();
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Cayma bildiriminiz alındı'),
+          content: Text('Sipariş no: ${o.jobId}\n'
+              'Bildirim: ${formatDateTimeTr(noticeAt)}\n\n'
+              'Satıcıya ilettik. Ürünü alacağı günü sizinle kararlaştırır.\n\n'
+              '${receipt['emailed'] == true ? 'Teyidi e-posta adresinize de gönderdik.' : 'Bu ekranın görüntüsünü saklayabilirsiniz.'}'),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam'))],
+        ),
+      );
+    } catch (e) {
+      if (mounted) showThemedSnackBar(context, _errorText(e, 'Bildirim gönderilemedi.'), type: FeedbackType.error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openInvoice(String path) async {
+    try {
+      final url = Uri.parse(await _service.invoiceUrl(path));
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      if (mounted) showThemedSnackBar(context, _errorText(e, 'Fatura açılamadı.'), type: FeedbackType.error);
+    }
   }
 
   Future<String?> _askText(String title, String hint, {bool required = true}) {

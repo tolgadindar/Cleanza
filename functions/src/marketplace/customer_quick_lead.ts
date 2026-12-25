@@ -11,6 +11,7 @@
 import { createHash } from 'crypto';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { adminFirestore } from '../test_accounts/admin_sdk';
+import { PRODUCT_PAGE_CALLABLE_REGIONS } from '../config/callable_regions';
 import { isValidTurkishMobileE164, normalizePhoneE164 } from '../identity/phone_verification_core';
 import { sendEmailNotification } from '../notifications/email_provider';
 import { NOTIFICATION_EMAIL_SECRETS } from '../notifications/notification_secrets';
@@ -22,6 +23,7 @@ import {
   sanitizeAttribution,
   sanitizeTrades,
 } from './provider_quick_lead';
+import { izmirDistricts } from './product_order_core';
 
 const db = () => adminFirestore();
 
@@ -49,6 +51,45 @@ export const IP_LIMIT_PER_HOUR = 5;
 export const GLOBAL_ALERT_LIMIT_PER_HOUR = 30;
 const HOUR_MS = 60 * 60 * 1000;
 const IP_HASH_SALT = 'cleanza-customer-quick-lead-v1';
+
+/**
+ * Waitlist of the product page (web/go/urun.html, 2026-12-19): a buyer whose
+ * district has no install yet leaves a phone instead of being sent to
+ * WhatsApp. Not an order and not a call-now request: the row sits in the same
+ * CRM list marked by `source`, raises no team alert and is never followed up
+ * by SMS or the AI call (customer_lead_follow_up.ts skips it).
+ */
+export const PRODUCT_WAITLIST_SOURCE = 'urun_bekleme';
+export const PRODUCT_WAITLIST_CATEGORY = 'Ürün bekleme listesi';
+
+type ProductWaitlist = { district: string; listingId: string };
+
+/** The district must be one of the 30 of İzmir and the product id well formed; nothing is read yet. */
+export function readProductWaitlist(data: Record<string, unknown> | undefined): ProductWaitlist {
+  const district = String(data?.district ?? '').trim();
+  const listingId = String(data?.listingId ?? '').trim();
+  if (!izmirDistricts().includes(district)) {
+    throw new HttpsError('invalid-argument', 'Lütfen ilçenizi seçin.');
+  }
+  if (!/^[A-Za-z0-9_-]{4,128}$/.test(listingId)) {
+    throw new HttpsError('invalid-argument', 'Ürün bulunamadı.');
+  }
+  return { district, listingId };
+}
+
+/** What the CRM card shows: the product's own title (read here, never taken from the visitor) and the district. */
+export function productWaitlistNote(title: string, district: string): string {
+  return sanitizeFreeText(`Bekleme listesi: ${title.slice(0, 160)} · İlçe: ${district}`, NOTE_MAX);
+}
+
+/** Only a product that is on the public pages can be waited for. */
+async function waitlistProductTitle(listingId: string): Promise<string> {
+  const listing = (await db().collection('productListings').doc(listingId).get()).data();
+  if (!listing || listing.isTestData === true || String(listing.status ?? '') !== 'active') {
+    throw new HttpsError('invalid-argument', 'Ürün bulunamadı.');
+  }
+  return String(listing.title ?? '').trim();
+}
 
 /** Canonical category labels come from the app; the backend only bounds them. */
 export function sanitizeCategory(raw: unknown): string {
@@ -300,7 +341,9 @@ export async function sendLeadStillWaitingAlert(
 }
 
 export async function submitCustomerQuickLeadHandler(request: CallableRequest) {
-  const category = sanitizeCategory(request.data?.category);
+  const waitlist =
+    request.data?.source === PRODUCT_WAITLIST_SOURCE ? readProductWaitlist(request.data) : null;
+  const category = waitlist ? PRODUCT_WAITLIST_CATEGORY : sanitizeCategory(request.data?.category);
   const phone = normalizePhoneE164(request.data?.phone);
 
   if (!category) {
@@ -316,7 +359,9 @@ export async function submitCustomerQuickLeadHandler(request: CallableRequest) {
   }
 
   const fullName = sanitizeFreeText(request.data?.fullName, NAME_MAX);
-  const note = sanitizeFreeText(request.data?.note, NOTE_MAX);
+  const note = waitlist
+    ? productWaitlistNote(await waitlistProductTitle(waitlist.listingId), waitlist.district)
+    : sanitizeFreeText(request.data?.note, NOTE_MAX);
 
   const col = db().collection(CUSTOMER_QUICK_LEADS_COLLECTION);
   const open = (await col.where('phone', '==', phone).limit(50).get()).docs.filter(
@@ -324,7 +369,13 @@ export async function submitCustomerQuickLeadHandler(request: CallableRequest) {
   );
 
   // Double-tap / retry for the same service: keep one row, fill the gaps only.
-  const same = open.find((doc) => doc.data().category === category);
+  // On the waitlist the same product in the same district is one row.
+  const same = open.find(
+    (doc) =>
+      doc.data().category === category &&
+      (!waitlist ||
+        (doc.data().listingId === waitlist.listingId && doc.data().district === waitlist.district)),
+  );
   if (same) {
     const current = same.data();
     const patch: Record<string, unknown> = {};
@@ -354,11 +405,14 @@ export async function submitCustomerQuickLeadHandler(request: CallableRequest) {
   const attribution = sanitizeAttribution(request.data?.attribution);
   // An usta applying through the customer form: the row stays here (flagged,
   // never auto-followed-up as a customer) and is copied to the usta list.
-  const providerIntent = detectProviderIntent(note, fullName);
+  const providerIntent = !waitlist && detectProviderIntent(note, fullName);
   const ref = await col.add({
     category,
     phone,
     status: 'new',
+    ...(waitlist
+      ? { source: PRODUCT_WAITLIST_SOURCE, district: waitlist.district, listingId: waitlist.listingId }
+      : {}),
     ...(fullName ? { fullName } : {}),
     ...(note ? { note } : {}),
     ...(attribution ? { attribution } : {}),
@@ -378,10 +432,13 @@ export async function submitCustomerQuickLeadHandler(request: CallableRequest) {
       alert: !alertsSuppressed,
     });
   } else if (!alertsSuppressed) {
-    await Promise.all([
-      emailTeam(buildCustomerLeadAlertEmail({ category, attribution })),
-      pushTeam(ref.id, category),
-    ]);
+    // A waitlist row is not a "call before it cools" request: it waits in the CRM list.
+    if (!waitlist) {
+      await Promise.all([
+        emailTeam(buildCustomerLeadAlertEmail({ category, attribution })),
+        pushTeam(ref.id, category),
+      ]);
+    }
   }
   if (alertsSuppressed && globalCount === GLOBAL_ALERT_LIMIT_PER_HOUR + 1) {
     await emailTeam(buildCustomerLeadFloodEmail(GLOBAL_ALERT_LIMIT_PER_HOUR));
@@ -390,8 +447,10 @@ export async function submitCustomerQuickLeadHandler(request: CallableRequest) {
   return { leadId: ref.id, duplicate: false, ...(providerIntent ? { providerIntent: true } : {}) };
 }
 
-// Public endpoint: maxInstances bounds the cost of a flood.
+// Public endpoint: maxInstances bounds the cost of a flood. In both regions
+// since 2026-12-19: the product page calls the European copy like its other
+// callables, /go/halletsin and the app keep calling us-central1.
 export const submitCustomerQuickLead = onCall(
-  { secrets: [...NOTIFICATION_EMAIL_SECRETS], maxInstances: 5 },
+  { region: PRODUCT_PAGE_CALLABLE_REGIONS, secrets: [...NOTIFICATION_EMAIL_SECRETS], maxInstances: 5 },
   submitCustomerQuickLeadHandler,
 );

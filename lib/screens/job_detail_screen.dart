@@ -57,6 +57,7 @@ import 'contract_screen.dart';
 import 'customer_quality_review_screen.dart';
 import 'payment_pending_screen.dart';
 import '../features/products/screens/customer_product_orders_screen.dart';
+import '../features/products/screens/seller_product_orders_screen.dart';
 
 /// Müşteri / admin iş detayı — teklifler ve iş akışı.
 ///
@@ -108,6 +109,12 @@ class JobDetailScreen extends ConsumerWidget {
   Widget _buildJobDetail(BuildContext context, WidgetRef ref, JobCard job) {
     // Ürün + montaj siparişinin kendi ekranı var (teklif/usta akışı yok).
     if (job.isProductInstallOrder) {
+      // A push about an order opens this screen for the seller too: the seller
+      // gets the seller's order screen, not the buyer's.
+      final viewerUid = ref.watch(currentUserModelProvider).valueOrNull?.uid;
+      if (viewerUid != null && viewerUid == job.acceptedProviderId) {
+        return SellerProductOrderDetailScreen(jobId: job.id);
+      }
       return CustomerProductOrderDetailScreen(jobId: job.id);
     }
     final isPaid =

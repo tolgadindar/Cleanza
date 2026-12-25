@@ -1,5 +1,6 @@
 import 'package:cleanza/core/services/provider_document_status.dart';
 import 'package:cleanza/core/services/provider_onboarding_guide.dart';
+import 'package:cleanza/services/provider_quick_lead_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -33,5 +34,23 @@ void main() {
   test('message without a name still reads naturally', () {
     final msg = ProviderOnboardingGuide.whatsappMessage();
     expect(msg, startsWith('Merhaba, Cleanza'));
+  });
+
+  test('only an application without an e-mail is asked to resend the form', () {
+    expect(
+      ProviderOnboardingGuide.whatsappMessage(askEmail: true),
+      contains(ProviderOnboardingGuide.applicationFormLink),
+    );
+    expect(
+      ProviderOnboardingGuide.whatsappMessage(),
+      isNot(contains(ProviderOnboardingGuide.applicationFormLink)),
+    );
+  });
+
+  test('the usta forms require a usable e-mail address', () {
+    expect(isValidSignupEmail(' ali.usta@gmail.com '), isTrue);
+    for (final bad in ['', 'ali', 'ali@', 'ali@gmail', 'a li@gmail.com']) {
+      expect(isValidSignupEmail(bad), isFalse, reason: bad);
+    }
   });
 }

@@ -7,6 +7,7 @@ import { assertStaffPermission, loadStaffContext } from '../admin/staff_permissi
 import { NOTIFICATION_CHANNEL_SECRETS } from '../notifications/notification_secrets';
 import { notifyStaffAlert } from '../notifications/notification_triggers_helpers';
 import { adminFirestore } from '../test_accounts/admin_sdk';
+import { closeUnansweredOutboundCase } from './voice_outbound_no_answer';
 import { satisfactionCaseId } from './voice_outbound_satisfaction_call';
 
 /**
@@ -163,6 +164,28 @@ export function buildVoiceCase(payloadData: Json): {
   };
 }
 
+/** The failure event carries no dynamic variables, only the conversation id. */
+async function caseIdForConversation(conversationId: string): Promise<string> {
+  if (!conversationId) return '';
+  const snap = await adminFirestore()
+    .collection('crm_cases')
+    .where('outboundCallConversationId', '==', conversationId)
+    .limit(1)
+    .get();
+  return snap.docs[0]?.id ?? '';
+}
+
+function failureDetail(reason: unknown): string {
+  if (text(reason) === 'busy') return 'hat meşguldü.';
+  if (text(reason) === 'no-answer') return 'telefon açılmadı.';
+  return 'bağlantı kurulamadı.';
+}
+
+function silentCallDetail(data: Json): string {
+  const seconds = Math.round(Number((data.metadata as Json | undefined)?.call_duration_secs) || 0);
+  return seconds > 0 ? `arama ${seconds} saniye sürdü, karşı taraf konuşmadı.` : 'telefon açılmadı.';
+}
+
 export const elevenlabsPostCallWebhook = onRequest(
   { cors: false, invoker: 'public', secrets: [ELEVENLABS_WEBHOOK_SECRET, ...NOTIFICATION_CHANNEL_SECRETS] },
   async (req, res) => {
@@ -177,22 +200,42 @@ export const elevenlabsPostCallWebhook = onRequest(
       return;
     }
     const body = (req.body ?? {}) as Json;
+    const data = (body.data ?? {}) as Json;
+    const outboundJobId = extractOutboundJobId(data);
+    const outboundCaseId =
+      extractOutboundCaseId(data) || (outboundJobId ? satisfactionCaseId(outboundJobId) : '');
+    // The call never connected (busy, no answer, SIP error). Sent only if the
+    // ElevenLabs webhook subscribes to `call_initiation_failure`.
+    if (text(body.type) === 'call_initiation_failure') {
+      const conversationId = text(data.conversation_id);
+      const caseId = outboundCaseId || (await caseIdForConversation(conversationId));
+      const closed =
+        Boolean(caseId) &&
+        (await closeUnansweredOutboundCase({ caseId, conversationId, detail: failureDetail(data.failure_reason) }));
+      res.status(200).send(closed ? 'outbound_call_unreached' : 'ignored_failure');
+      return;
+    }
     if (text(body.type) !== 'post_call_transcription') {
       res.status(200).send('ignored_type');
       return;
     }
-    const built = buildVoiceCase((body.data ?? {}) as Json);
+    const built = buildVoiceCase(data);
     if (built.skip) {
-      res.status(200).send('ignored_empty_call');
+      // Nobody spoke. An inbound call like that is noise, but an outbound one
+      // still has a case waiting for its result.
+      const closed =
+        Boolean(outboundCaseId && built.conversationId) &&
+        (await closeUnansweredOutboundCase({
+          caseId: outboundCaseId,
+          conversationId: built.conversationId,
+          detail: silentCallDetail(data),
+        }));
+      res.status(200).send(closed ? 'outbound_call_unreached' : 'ignored_empty_call');
       return;
     }
 
     const db = adminFirestore();
 
-    const outboundJobId = extractOutboundJobId((body.data ?? {}) as Json);
-    const outboundCaseId =
-      extractOutboundCaseId((body.data ?? {}) as Json) ||
-      (outboundJobId ? satisfactionCaseId(outboundJobId) : '');
     if (outboundCaseId) {
       const outboundRef = db.collection('crm_cases').doc(outboundCaseId);
       const outboundSnap = await outboundRef.get();

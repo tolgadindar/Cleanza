@@ -107,6 +107,7 @@ class StaffPermissionCatalog {
     'project.approve_payment_plan',
     'project.advisor.view_assigned',
     'project.advisor.recommend',
+    'seller_prospects.work',
   ];
 
   static const roleTemplates = <String>[
@@ -120,6 +121,7 @@ class StaffPermissionCatalog {
     'quality_control_agent',
     'read_only_auditor',
     'strategic_field_advisor',
+    'seller_outreach_agent',
   ];
 
   static const roleLabels = <String, String>{
@@ -133,6 +135,7 @@ class StaffPermissionCatalog {
     'quality_control_agent': 'Kalite kontrol temsilcisi',
     'read_only_auditor': 'Salt okunur denetçi',
     'strategic_field_advisor': 'Stratejik saha danışmanı',
+    'seller_outreach_agent': 'Satıcı arama temsilcisi',
   };
 
   static const permissionLabels = <String, String>{
@@ -240,6 +243,7 @@ class StaffPermissionCatalog {
     'project.approve_payment_plan': 'Aşamalı ödeme planı onayı',
     'project.advisor.view_assigned': 'Atanan proje görüntüleme',
     'project.advisor.recommend': 'Danışman önerisi gönderme',
+    'seller_prospects.work': 'Satıcı adaylarını arama',
   };
 
   static Map<String, bool> emptyPermissions() {

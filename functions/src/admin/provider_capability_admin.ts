@@ -17,6 +17,18 @@ const db = () => adminFirestore();
 
 const VALID_STATUSES = new Set(['approved', 'rejected', 'pending']);
 
+/**
+ * Who is making a review decision. The three apply* functions below are the
+ * single write path for a decision: the CRM callables pass the signed-in staff
+ * member, provider_review_automation.ts passes the office actor.
+ */
+export type ReviewActor = {
+  uid: string;
+  email: string | null;
+  /** Extra fields stored on the adminAuditEvents row. */
+  audit?: Record<string, unknown>;
+};
+
 export const setProviderCapabilityStatus = onCall(
   { region: 'us-central1' },
   async (request) => {
@@ -36,64 +48,86 @@ export const setProviderCapabilityStatus = onCall(
       throw new HttpsError('invalid-argument', "status 'approved', 'rejected' veya 'pending' olmalı.");
     }
 
-    const capId = subcategoryId
-      ? `${providerId}_${categoryId}_${subcategoryId}`
-      : `${providerId}_${categoryId}`;
-    const ref = db().collection('providerCapabilities').doc(capId);
-    const existing = await ref.get();
-    if (!existing.exists) {
-      throw new HttpsError('not-found', 'Usta bu kategori için henüz belge göndermemiş.');
-    }
-
     let expiryDate: Date | null = null;
     if (expiryDateRaw) {
       const parsed = new Date(String(expiryDateRaw));
       if (!Number.isNaN(parsed.getTime())) expiryDate = parsed;
     }
 
-    const FieldValue = adminFieldValue();
-    await ref.set(
-      {
-        status,
-        expiryDate: expiryDate ?? null,
-        reviewNotes: notes || null,
-        reviewedBy: ctx.uid,
-        reviewedAt: FieldValue.serverTimestamp(),
-      },
-      { merge: true },
-    );
-
-    // Publicly-safe summary denormalized onto the already-public users/{uid}
-    // doc — only the category label, never document files/numbers — so the
-    // customer-facing provider profile can show "onaylı belge" without
-    // opening the staff/provider-only providerCapabilities collection to
-    // wider read access (see firestore.rules match /providerCapabilities/).
-    await db()
-      .collection('users')
-      .doc(providerId)
-      .set(
-        {
-          approvedCapabilityCategories:
-            status === 'approved'
-              ? FieldValue.arrayUnion(categoryId)
-              : FieldValue.arrayRemove(categoryId),
-        },
-        { merge: true },
-      );
-
-    await writeStaffAudit({
-      eventType: 'provider_capability_status_changed',
-      actorUid: ctx.uid,
+    await applyProviderCapabilityStatus({
       providerId,
       categoryId,
-      subcategoryId: subcategoryId || null,
+      subcategoryId,
       status,
-      isTestData: existing.data()?.isTestData === true,
+      expiryDate,
+      notes,
+      actor: { uid: ctx.uid, email: ctx.email },
     });
 
     return { ok: true };
   },
 );
+
+export async function applyProviderCapabilityStatus(input: {
+  providerId: string;
+  categoryId: string;
+  subcategoryId: string;
+  status: string;
+  expiryDate: Date | null;
+  notes: string;
+  actor: ReviewActor;
+}): Promise<void> {
+  const { providerId, categoryId, subcategoryId, status, expiryDate, notes, actor } = input;
+  const capId = subcategoryId
+    ? `${providerId}_${categoryId}_${subcategoryId}`
+    : `${providerId}_${categoryId}`;
+  const ref = db().collection('providerCapabilities').doc(capId);
+  const existing = await ref.get();
+  if (!existing.exists) {
+    throw new HttpsError('not-found', 'Usta bu kategori için henüz belge göndermemiş.');
+  }
+
+  const FieldValue = adminFieldValue();
+  await ref.set(
+    {
+      status,
+      expiryDate: expiryDate ?? null,
+      reviewNotes: notes || null,
+      reviewedBy: actor.uid,
+      reviewedAt: FieldValue.serverTimestamp(),
+    },
+    { merge: true },
+  );
+
+  // Publicly-safe summary denormalized onto the already-public users/{uid}
+  // doc — only the category label, never document files/numbers — so the
+  // customer-facing provider profile can show "onaylı belge" without
+  // opening the staff/provider-only providerCapabilities collection to
+  // wider read access (see firestore.rules match /providerCapabilities/).
+  await db()
+    .collection('users')
+    .doc(providerId)
+    .set(
+      {
+        approvedCapabilityCategories:
+          status === 'approved'
+            ? FieldValue.arrayUnion(categoryId)
+            : FieldValue.arrayRemove(categoryId),
+      },
+      { merge: true },
+    );
+
+  await writeStaffAudit({
+    eventType: 'provider_capability_status_changed',
+    actorUid: actor.uid,
+    providerId,
+    categoryId,
+    subcategoryId: subcategoryId || null,
+    status,
+    isTestData: existing.data()?.isTestData === true,
+    ...actor.audit,
+  });
+}
 
 const VALID_GATE_MODES = new Set(['grandfather', 'strict']);
 
@@ -212,103 +246,119 @@ export const setProviderAccountStatus = onCall(
       throw new HttpsError('invalid-argument', 'Bu işlem için neden gerekli.');
     }
 
-    const ref = db().collection('users').doc(providerId);
-    const snap = await ref.get();
-    if (!snap.exists || snap.data()?.isProvider !== true) {
-      throw new HttpsError('not-found', 'Usta hesabı bulunamadı.');
-    }
-
-    const FieldValue = adminFieldValue();
-    const common = {
-      reviewedBy: ctx.uid,
-      reviewedAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
-    };
-    const payload =
-      status === 'approved'
-        ? {
-            ...common,
-            providerStatus: 'approved',
-            isProviderApproved: true,
-            approvedAt: FieldValue.serverTimestamp(),
-            approvedByUid: ctx.uid,
-            approvedByEmail: ctx.email,
-            canBid: true,
-            canSubmitOffers: true,
-            canReceiveJobs: true,
-            canReceiveScheduledJobs: true,
-            canDoDiscovery: true,
-            canReceiveEmergencyJobs: true,
-            // Clears the automated 8-day no-response suspension
-            // (provider_onboarding_nurture.ts sets isActive:false if a
-            // provider never finished onboarding) — without this, a provider
-            // who gets suspended and THEN finishes their application would
-            // stay permanently blocked from bidding even after approval,
-            // since isActiveProvider() checks isActive before anything else.
-            isActive: true,
-            // Scheduling's providerEligibilityFailure() (scheduling_system.ts)
-            // and providerMapProjection() (admin_operations.ts) both gate
-            // offer acceptance on the aggregate documentsApproved flag — no
-            // other real (non-seed) admin path ever set it, so every
-            // genuinely approved live provider was silently blocked from
-            // ever having an offer accepted. Account approval is the actual
-            // staff review step, so it's the correct place to flip this too.
-            documentsApproved: true,
-            // Same gap for availableNow: providerEligibilityFailure() also
-            // requires users/{uid}.availableNow === true (or emergencyAvailable,
-            // which likewise is never written to this doc — only to the
-            // separate provider_calendars doc). No provider-facing screen
-            // ever sets this field, so every real provider defaulted to
-            // permanently "unavailable" and could never have an offer
-            // accepted. Default newly-approved providers to available; a
-            // proper self-service busy/available toggle is a follow-up.
-            availableNow: true,
-          }
-        : status === 'suspended'
-          ? {
-              ...common,
-              providerStatus: 'suspended',
-              isProviderApproved: false,
-              // Mirror the rejection-path lockout so a suspended provider
-              // can't keep bidding/receiving jobs through some other flag
-              // listApprovedProvidersHandler doesn't check — suspension must
-              // actually stop the account, not just drop it off one list.
-              canBid: false,
-              canSubmitOffers: false,
-              canReceiveJobs: false,
-              canReceiveScheduledJobs: false,
-              canDoDiscovery: false,
-              canReceiveEmergencyJobs: false,
-              availableNow: false,
-              suspendedAt: FieldValue.serverTimestamp(),
-              suspendedByUid: ctx.uid,
-              suspendedByEmail: ctx.email,
-              suspensionReason: reason,
-            }
-          : {
-              ...common,
-              providerStatus: 'rejected',
-              isProviderApproved: false,
-              rejectedAt: FieldValue.serverTimestamp(),
-              rejectedByUid: ctx.uid,
-              rejectedByEmail: ctx.email,
-              rejectionReason: reason,
-            };
-
-    await ref.set(payload, { merge: true });
-
-    await writeStaffAudit({
-      eventType: 'provider_account_status_changed',
-      actorUid: ctx.uid,
+    await applyProviderAccountStatus({
       providerId,
       status,
-      reason: reason || null,
-      isTestData: snap.data()?.isTestData === true,
+      reason,
+      actor: { uid: ctx.uid, email: ctx.email },
     });
 
     return { ok: true };
   },
 );
+
+export async function applyProviderAccountStatus(input: {
+  providerId: string;
+  status: string;
+  reason: string;
+  actor: ReviewActor;
+}): Promise<void> {
+  const { providerId, status, reason, actor } = input;
+  const ref = db().collection('users').doc(providerId);
+  const snap = await ref.get();
+  if (!snap.exists || snap.data()?.isProvider !== true) {
+    throw new HttpsError('not-found', 'Usta hesabı bulunamadı.');
+  }
+
+  const FieldValue = adminFieldValue();
+  const common = {
+    reviewedBy: actor.uid,
+    reviewedAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  };
+  const payload =
+    status === 'approved'
+      ? {
+          ...common,
+          providerStatus: 'approved',
+          isProviderApproved: true,
+          approvedAt: FieldValue.serverTimestamp(),
+          approvedByUid: actor.uid,
+          approvedByEmail: actor.email,
+          canBid: true,
+          canSubmitOffers: true,
+          canReceiveJobs: true,
+          canReceiveScheduledJobs: true,
+          canDoDiscovery: true,
+          canReceiveEmergencyJobs: true,
+          // Clears the automated 8-day no-response suspension
+          // (provider_onboarding_nurture.ts sets isActive:false if a
+          // provider never finished onboarding) — without this, a provider
+          // who gets suspended and THEN finishes their application would
+          // stay permanently blocked from bidding even after approval,
+          // since isActiveProvider() checks isActive before anything else.
+          isActive: true,
+          // Scheduling's providerEligibilityFailure() (scheduling_system.ts)
+          // and providerMapProjection() (admin_operations.ts) both gate
+          // offer acceptance on the aggregate documentsApproved flag — no
+          // other real (non-seed) admin path ever set it, so every
+          // genuinely approved live provider was silently blocked from
+          // ever having an offer accepted. Account approval is the actual
+          // staff review step, so it's the correct place to flip this too.
+          documentsApproved: true,
+          // Same gap for availableNow: providerEligibilityFailure() also
+          // requires users/{uid}.availableNow === true (or emergencyAvailable,
+          // which likewise is never written to this doc — only to the
+          // separate provider_calendars doc). No provider-facing screen
+          // ever sets this field, so every real provider defaulted to
+          // permanently "unavailable" and could never have an offer
+          // accepted. Default newly-approved providers to available; a
+          // proper self-service busy/available toggle is a follow-up.
+          availableNow: true,
+        }
+      : status === 'suspended'
+        ? {
+            ...common,
+            providerStatus: 'suspended',
+            isProviderApproved: false,
+            // Mirror the rejection-path lockout so a suspended provider
+            // can't keep bidding/receiving jobs through some other flag
+            // listApprovedProvidersHandler doesn't check — suspension must
+            // actually stop the account, not just drop it off one list.
+            canBid: false,
+            canSubmitOffers: false,
+            canReceiveJobs: false,
+            canReceiveScheduledJobs: false,
+            canDoDiscovery: false,
+            canReceiveEmergencyJobs: false,
+            availableNow: false,
+            suspendedAt: FieldValue.serverTimestamp(),
+            suspendedByUid: actor.uid,
+            suspendedByEmail: actor.email,
+            suspensionReason: reason,
+          }
+        : {
+            ...common,
+            providerStatus: 'rejected',
+            isProviderApproved: false,
+            rejectedAt: FieldValue.serverTimestamp(),
+            rejectedByUid: actor.uid,
+            rejectedByEmail: actor.email,
+            rejectionReason: reason,
+          };
+
+  await ref.set(payload, { merge: true });
+
+  await writeStaffAudit({
+    eventType: 'provider_account_status_changed',
+    actorUid: actor.uid,
+    providerId,
+    status,
+    reason: reason || null,
+    isTestData: snap.data()?.isTestData === true,
+    ...actor.audit,
+  });
+}
 
 /**
  * One-off backfill for accounts created by the provider quick-signup path
@@ -542,40 +592,56 @@ export const setVerificationDocumentStatus = onCall(
       throw new HttpsError('invalid-argument', "status 'approved' veya 'rejected' olmalı.");
     }
 
-    const ref = db().collection('users').doc(providerId);
-    const snap = await ref.get();
-    const existing = snap.data()?.verificationDocuments;
-    if (!snap.exists || !existing || typeof existing !== 'object' || !(docType in existing)) {
-      throw new HttpsError('not-found', 'Usta bu belgeyi henüz yüklememiş.');
-    }
-
-    const FieldValue = adminFieldValue();
-    await ref.set(
-      {
-        verificationDocuments: {
-          [docType]: {
-            status,
-            reviewedBy: ctx.uid,
-            reviewedAt: FieldValue.serverTimestamp(),
-          },
-        },
-        updatedAt: FieldValue.serverTimestamp(),
-      },
-      { merge: true },
-    );
-
-    await writeStaffAudit({
-      eventType: 'verification_document_status_changed',
-      actorUid: ctx.uid,
+    await applyVerificationDocumentStatus({
       providerId,
       docType,
       status,
-      isTestData: snap.data()?.isTestData === true,
+      actor: { uid: ctx.uid, email: ctx.email },
     });
 
     return { ok: true };
   },
 );
+
+export async function applyVerificationDocumentStatus(input: {
+  providerId: string;
+  docType: string;
+  status: string;
+  actor: ReviewActor;
+}): Promise<void> {
+  const { providerId, docType, status, actor } = input;
+  const ref = db().collection('users').doc(providerId);
+  const snap = await ref.get();
+  const existing = snap.data()?.verificationDocuments;
+  if (!snap.exists || !existing || typeof existing !== 'object' || !(docType in existing)) {
+    throw new HttpsError('not-found', 'Usta bu belgeyi henüz yüklememiş.');
+  }
+
+  const FieldValue = adminFieldValue();
+  await ref.set(
+    {
+      verificationDocuments: {
+        [docType]: {
+          status,
+          reviewedBy: actor.uid,
+          reviewedAt: FieldValue.serverTimestamp(),
+        },
+      },
+      updatedAt: FieldValue.serverTimestamp(),
+    },
+    { merge: true },
+  );
+
+  await writeStaffAudit({
+    eventType: 'verification_document_status_changed',
+    actorUid: actor.uid,
+    providerId,
+    docType,
+    status,
+    isTestData: snap.data()?.isTestData === true,
+    ...actor.audit,
+  });
+}
 
 /**
  * Admin-only stopgap that clears a provider's active-job lock

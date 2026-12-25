@@ -8,6 +8,9 @@ import '../../features/auth/controller/auth_provider.dart';
 import '../features/notifications/notification_providers.dart';
 import '../core/firebase/auth_session_cleanup.dart';
 import '../core/auth/app_mode.dart';
+import '../core/auth/auth_session_service.dart';
+import '../core/routing/app_host_context.dart';
+import 'auth/complete_profile_screen.dart';
 import '../core/test_accounts/test_account_constants.dart';
 import '../core/workspace/canonical_workspace.dart';
 import '../core/routing/app_routes.dart';
@@ -195,6 +198,10 @@ class AuthWrapper extends ConsumerWidget {
                 decision.logDebug(source: 'AuthWrapper-nonCrmStaffFallback');
                 return PostLoginRouteResolver.buildHomeWidget(decision);
               }
+              if (!AppRoutes.isLegalRoute(requestedRoute) &&
+                  !TestAccountConstants.isMatrixEmail(authUser.email)) {
+                return _buildCompleteProfile(ref, authUser);
+              }
               return _buildUserHome(
                 null,
                 customerResolution,
@@ -220,6 +227,28 @@ class AuthWrapper extends ConsumerWidget {
       },
       loading: () => const AuthLoadingScaffold(),
       error: (error, _) => _ErrorScaffold(error: error),
+    );
+  }
+
+  /// A signed-in, non-staff account without `users/{uid}`: ask which side it
+  /// is and create the profile, instead of dropping it on onboarding.
+  Widget _buildCompleteProfile(WidgetRef ref, User authUser) {
+    return CompleteProfileScreen(
+      key: ValueKey('complete-profile-${authUser.uid}'),
+      accountLabel: authUser.email ?? authUser.phoneNumber,
+      offerCustomer: !AppHostContext.isProviderOnlyHost,
+      offerProvider: !AppHostContext.isCustomerOnlyHost,
+      createProfile: (userType) async {
+        await ref
+            .read(authControllerProvider)
+            .completeAuthenticatedGoogleUser(
+              firebaseUser: authUser,
+              userType: userType,
+              registrationPhone: authUser.phoneNumber,
+            );
+        ref.invalidate(currentUserModelProvider);
+      },
+      signOut: () => AuthSessionService.signOut(ref: ref),
     );
   }
 

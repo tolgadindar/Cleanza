@@ -4409,12 +4409,15 @@ class FirestoreService {
     String? identityNumber,
     String? verifiedAddress,
     String? city,
+    bool forProductOrder = false,
   }) async {
     String? clean(String? v) =>
         (v == null || v.trim().isEmpty) ? null : v.trim();
     await FirebaseFunctions.instance
         .httpsCallable('setMyPaymentIdentity')
         .call({
+          // A product + install order is saved without a TC Kimlik No.
+          if (forProductOrder) 'forProductOrder': true,
           if (clean(firstName) != null) 'firstName': clean(firstName),
           if (clean(lastName) != null) 'lastName': clean(lastName),
           if (clean(identityNumber) != null)

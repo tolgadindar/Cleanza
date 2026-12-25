@@ -12,14 +12,16 @@ import '../core/routing/post_auth_navigation.dart';
 import '../core/theme/app_theme.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
+import '../services/provider_quick_lead_service.dart';
 import '../widgets/auth/phone_verification_sheet.dart';
 import '../widgets/legal/registration_legal_consent_section.dart';
 import 'register_screen.dart';
 
-/// Usta quick sign-up (2026-10-03): the ad lead already gave name + phone, so
-/// the account is one SMS code away - no e-mail, no password. The backend
-/// (verifyPhoneOtp, role 'provider') opens/returns the usta account for the
-/// verified phone; from there the existing flow takes over unchanged:
+/// Usta quick sign-up (2026-10-03): name, phone and (since 2026-12-10) e-mail,
+/// then one SMS code - no password. The backend (verifyPhoneOtp, role
+/// 'provider') opens/returns the usta account for the verified phone; the
+/// e-mail lets Google sign-in reach the same account later. From there the
+/// existing flow takes over unchanged:
 /// provider interview (uzmanlık + bölge) -> "Profilini tamamla" / documents ->
 /// staff approval. Approval is never granted here.
 class ProviderQuickSignupScreen extends ConsumerStatefulWidget {
@@ -27,11 +29,13 @@ class ProviderQuickSignupScreen extends ConsumerStatefulWidget {
     super.key,
     this.initialPhone,
     this.initialName,
+    this.initialEmail,
   });
 
   /// The number the usta applied with (any format; last 10 digits are used).
   final String? initialPhone;
   final String? initialName;
+  final String? initialEmail;
 
   @override
   ConsumerState<ProviderQuickSignupScreen> createState() =>
@@ -42,6 +46,7 @@ class _ProviderQuickSignupScreenState
     extends ConsumerState<ProviderQuickSignupScreen> {
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _emailController = TextEditingController();
   bool _platformTermsAccepted = false;
   bool _marketingConsent = false;
   bool _busy = false;
@@ -51,6 +56,7 @@ class _ProviderQuickSignupScreenState
   void initState() {
     super.initState();
     _nameController.text = (widget.initialName ?? '').trim();
+    _emailController.text = (widget.initialEmail ?? '').trim();
     final digits = (widget.initialPhone ?? '').replaceAll(
       RegExp(r'[^0-9]'),
       '',
@@ -64,6 +70,7 @@ class _ProviderQuickSignupScreenState
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
+    _emailController.dispose();
     super.dispose();
   }
 
@@ -84,6 +91,11 @@ class _ProviderQuickSignupScreenState
       setState(() => _error = 'Geçerli bir cep telefonu numarası yazın.');
       return;
     }
+    final email = _emailController.text.trim();
+    if (!isValidSignupEmail(email)) {
+      setState(() => _error = 'Geçerli bir e-posta adresi girin.');
+      return;
+    }
     if (!_platformTermsAccepted) {
       setState(
         () => _error =
@@ -98,9 +110,10 @@ class _ProviderQuickSignupScreenState
     final verified = await PhoneVerificationSheet.show(
       context,
       title: 'Telefonunuzu doğrulayın',
-      subtitle: 'Şifre yok. SMS kodunu girince hesabınız hazır.',
+      subtitle: 'SMS kodunu girince hesabınız hazır.',
       role: 'provider',
       displayName: name,
+      email: email,
       initialPhone: phone,
       autoSend: true,
     );
@@ -228,8 +241,7 @@ class _ProviderQuickSignupScreenState
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Şifre yok, e-posta yok. Telefonunuza gelen SMS koduyla '
-                    'hesabınız hazır olur.',
+                    'Telefonunuza gelen SMS koduyla hesabınız hazır olur.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppTheme.textCream.withValues(alpha: 0.8),
@@ -307,6 +319,26 @@ class _ProviderQuickSignupScreenState
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'E-posta Adresiniz',
+                    style: TextStyle(
+                      color: AppTheme.textCream.withValues(alpha: 0.85),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    key: const ValueKey('provider_signup_email'),
+                    controller: _emailController,
+                    enabled: !_busy,
+                    keyboardType: TextInputType.emailAddress,
+                    autocorrect: false,
+                    autofillHints: const [AutofillHints.email],
+                    style: TextStyle(color: AppTheme.textCream, fontSize: 18),
+                    decoration: _decoration('ornek@gmail.com'),
                   ),
                   const SizedBox(height: 18),
                   RegistrationLegalConsentSection(

@@ -28,7 +28,7 @@ const ACTIVE_JOB_STATUSES = new Set([
   'traveling', 'arrived', 'started', 'offer_accepted', 'odemeAlindi',
 ]);
 
-const TERMINAL_JOB_STATUSES = new Set(['completed', 'cancelled', 'closed', 'rejected']);
+export const TERMINAL_JOB_STATUSES = new Set(['completed', 'cancelled', 'closed', 'rejected']);
 
 const PRIVATE_DENY = new Set([
   'iban', 'taxNumber', 'identityNumber', 'homeAddress', 'subMerchantKey',
@@ -409,16 +409,20 @@ async function loadProviderUser(providerId: string): Promise<Json> {
   return { id: providerId, ...(snap.data() as Json) };
 }
 
-async function loadCalendar(providerId: string): Promise<Json> {
+export async function loadCalendar(providerId: string): Promise<Json> {
   const snap = await db().collection('provider_calendars').doc(providerId).get();
   if (!snap.exists) return {};
   return snap.data() as Json;
 }
 
-async function loadScheduleBlocks(providerId: string, testRunId?: string): Promise<Json[]> {
+export async function loadScheduleBlocks(
+  providerId: string,
+  testRunId?: string,
+  limit = MAX_QUERY,
+): Promise<Json[]> {
   let query = db().collection('provider_schedule_blocks')
     .where('providerId', '==', providerId)
-    .limit(MAX_QUERY);
+    .limit(limit);
   if (testRunId) query = query.where('testRunId', '==', testRunId);
   const snap = await query.get();
   return snap.docs.map((d) => d.data() as Json);
@@ -440,10 +444,14 @@ async function writeScheduleDenialAudit(entry: Json): Promise<void> {
   });
 }
 
-async function loadProviderJobs(providerId: string, testRunId?: string): Promise<Json[]> {
+export async function loadProviderJobs(
+  providerId: string,
+  testRunId?: string,
+  limit = MAX_QUERY,
+): Promise<Json[]> {
   let query = db().collection('job_scheduling')
     .where('activeProviderId', '==', providerId)
-    .limit(MAX_QUERY);
+    .limit(limit);
   if (testRunId) query = query.where('testRunId', '==', testRunId);
   const snap = await query.get();
   return snap.docs.map((d) => ({ jobId: d.id, ...(d.data() as Json) }));

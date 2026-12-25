@@ -90,6 +90,9 @@ describe('Halletsin lead follow-up', () => {
     };
     assert.equal(reason(freshLead({ alertSuppressed: true })), 'flood');
     assert.equal(reason(freshLead({ providerIntent: true })), 'provider_intent');
+    // The product page's waitlist asked for no call: no SMS, no AI call (19 Dec).
+    assert.equal(reason(freshLead({ source: 'urun_bekleme' })), 'product_waitlist');
+    assert.equal(reason(freshLead({ source: 'baska' })), 'enroll');
     assert.equal(reason(freshLead({ status: 'contacted' })), 'not_new');
     assert.equal(reason(freshLead(), NOON_ISH + DAY_MS), 'phone_recent');
     assert.equal(reason(freshLead({ followUp: active() })), 'already_has_follow_up');
@@ -118,6 +121,26 @@ describe('Halletsin lead follow-up', () => {
     assert.equal(nextDueAfter(1, created, NOON_ISH), NOON_ISH);
     assert.equal(nextDueAfter(2, created, NOON_ISH), NOON_ISH + HOUR_MS);
     assert.equal(nextDueAfter(3, created, NOON_ISH), NOON_ISH + HOUR_MS);
+  });
+
+  it('Elif call #1 waits for the owner: 60 minutes of 09:00-19:00 time', () => {
+    const ist = (stamp: string) => Date.parse(`${stamp}:00+03:00`);
+    const due = (created: string, now: string, step = 2) =>
+      decideStep({ ...freshLead({ createdAt: ist(created) }), followUp: active({ step, nextActionAt: ist(now) }) }, ist(now));
+    assert.deepEqual(due('2026-12-02T14:00', '2026-12-02T14:30'), {
+      kind: 'defer', until: ist('2026-12-02T15:00'), reason: 'owner_head_start',
+    });
+    assert.deepEqual(due('2026-12-02T14:00', '2026-12-02T15:00'), { kind: 'run', action: 'call_1' });
+    // Overnight: not at 09:00 sharp, even for a request already waiting with the old due time.
+    assert.deepEqual(due('2026-12-02T22:00', '2026-12-03T09:00'), {
+      kind: 'defer', until: ist('2026-12-03T10:00'), reason: 'owner_head_start',
+    });
+    assert.deepEqual(due('2026-12-02T22:00', '2026-12-03T10:00'), { kind: 'run', action: 'call_1' });
+    // The 30-minute team re-alert is now the owner's reminder and does not wait.
+    assert.deepEqual(due('2026-12-02T14:00', '2026-12-02T14:30', 1), { kind: 'run', action: 'team_realert' });
+    // Marked as called: no Elif call at all.
+    const handled = { ...freshLead({ status: 'contacted' }), followUp: active({ step: 2 }) };
+    assert.equal(decideStep(handled, NOON_ISH).kind, 'stop');
   });
 
   it('stops when the request is handled, deleted or opted out', () => {
@@ -238,6 +261,10 @@ describe('Halletsin lead follow-up', () => {
     for (let i = 0; f.state === 'active' && i < 40; i++) {
       const now = (f.nextActionAt as number) + MINUTE_MS;
       const d = decideStep({ ...freshLead(), followUp: f }, now);
+      if (d.kind === 'defer' && d.reason === 'owner_head_start') {
+        f.nextActionAt = d.until;
+        continue;
+      }
       assert.equal(d.kind, 'run', JSON.stringify(d));
       ran.push([(d as { action: string }).action, now]);
       for (const [key, value] of Object.entries(advanceFields(f.step as number, NOON_ISH, now))) {

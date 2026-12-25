@@ -64,10 +64,17 @@ import '../core/marketplace/category_availability_service.dart';
 import '../core/presentation/category_image_assets.dart';
 import '../features/customer/category_availability_provider.dart';
 import '../widgets/customer/customer_home_sections.dart';
+import '../widgets/customer/customer_intro_video_card.dart';
 import '../widgets/customer/customer_job_review_section.dart';
+import '../widgets/customer/customer_protection_card.dart';
+import '../widgets/support/company_facts_card.dart';
 import '../widgets/support/support_call_chip.dart';
 import '../widgets/notification_bell_button.dart';
+import '../features/products/pending_payment_target.dart';
 import '../features/products/screens/product_catalog_screen.dart';
+import '../features/products/screens/product_cart_screen.dart';
+import '../features/products/product_marketplace_service.dart';
+import '../widgets/customer/customer_jobs_tab.dart';
 import '../features/products/widgets/home_products_strip.dart';
 import 'customer_active_flow_screen.dart';
 import 'customer_project_screen.dart';
@@ -79,7 +86,8 @@ class HomeScreen extends ConsumerStatefulWidget {
     this.openNestedOnStart,
   });
 
-  /// Catalog destination id: home | active_job | project | messages | account
+  /// Catalog destination id: home | active_job | messages | categories |
+  /// products | cart | account. 'project' opens İşlerim on its Proje side.
   final String? initialDestinationId;
 
   /// Optional nested page opened after first frame (preserves shell + back).
@@ -95,6 +103,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   static const _guestDistrictKey = 'guest_customer_district';
 
   int _selectedIndex = 0;
+
+  /// Which side of the İşlerim tab is showing.
+  bool _showProject = false;
   String? _guestCity;
   String? _guestDistrict;
   Widget? _nestedPage;
@@ -133,8 +144,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     unawaited(_restoreGuestLocation());
     final initialId = widget.initialDestinationId?.trim();
     if (initialId != null && initialId.isNotEmpty) {
-      final idx = _destinations.indexWhere((d) => d.id == initialId);
-      if (idx >= 0) _selectedIndex = idx;
+      _selectDestination(initialId);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       debugPrint('CUSTOMER_HOME_VISUALS_LOADED');
@@ -180,15 +190,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   void _openNested(WorkspaceNestedOpen open) {
     setState(() {
-      if (open.selectDestinationId != null) {
-        final idx = _destinations.indexWhere(
-          (d) => d.id == open.selectDestinationId,
-        );
-        if (idx >= 0) _selectedIndex = idx;
-      }
+      final target = open.selectDestinationId;
+      if (target != null) _selectDestination(target);
+      // The nested page replaces the tab body, so no tab screen is pushed.
+      _activeJobEmbeddedPushed = false;
       _nestedPage = open.page;
       _nestedTitle = open.title;
     });
+  }
+
+  void _selectDestination(String id) {
+    if (id == 'project' || id == 'active_job') _showProject = id == 'project';
+    final tabId = id == 'project' ? 'active_job' : id;
+    final idx = _destinations.indexWhere((d) => d.id == tabId);
+    if (idx >= 0) _selectedIndex = idx;
   }
 
   void _clearNested() {
@@ -219,14 +234,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (_nestedPage != null) return true;
     final dest =
         _destinations[_selectedIndex.clamp(0, _destinations.length - 1)];
-    // Aktif İşim / Projem are primary destinations but behave as detail surfaces
+    // İşlerim is a primary destination but behaves as a detail surface
     // (project-focused) — show back to Ana Sayfa while keeping customer nav.
-    return dest.id == 'active_job' || dest.id == 'project';
+    return dest.id == 'active_job';
   }
 
   void _onShellBack() {
     if (_nestedPage != null) {
       _clearNested();
+      return;
+    }
+    // A screen pushed on the İşlerim tab's own Navigator closes first:
+    // system back steps out of it before it leaves the tab.
+    final activeJobNav = _activeJobNavObserver.navigator;
+    if (_activeJobEmbeddedPushed &&
+        activeJobNav != null &&
+        activeJobNav.mounted &&
+        activeJobNav.canPop()) {
+      activeJobNav.maybePop();
       return;
     }
     final homeIdx = _destinations.indexWhere((d) => d.id == 'home');
@@ -247,6 +272,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   // yeni bir ekran/akış eklemeden, zaten birincil aksiyon olan kategori
   // seçimine en hızlı şekilde yönlendirir.
   final GlobalKey _categoryGridKey = GlobalKey();
+  final GlobalKey _protectionKey = GlobalKey();
   String _searchKeyword = "";
   Timer? _searchDebounce;
   final _integrityService = CustomerIntegrityService();
@@ -422,15 +448,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       case 'home':
         return _buildHomeContent(ref);
       case 'active_job':
-        return Navigator(
-          key: const ValueKey('customer_active_job_nav'),
-          observers: [_activeJobNavObserver],
-          onGenerateRoute: (_) => MaterialPageRoute<void>(
-            builder: (_) => const CustomerActiveFlowScreen(embedded: true),
+        return CustomerJobsTab(
+          showProject: _showProject,
+          onChanged: (v) => setState(() => _showProject = v),
+          hideSelector: _activeJobEmbeddedPushed,
+          activeJob: Navigator(
+            key: const ValueKey('customer_active_job_nav'),
+            observers: [_activeJobNavObserver],
+            onGenerateRoute: (_) => MaterialPageRoute<void>(
+              builder: (_) => const CustomerActiveFlowScreen(embedded: true),
+            ),
           ),
+          project: const CustomerProjectScreen(embedded: true),
         );
-      case 'project':
-        return const CustomerProjectScreen(embedded: true);
       case 'messages':
         return const ChatListScreen();
       case 'categories':
@@ -440,6 +470,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         );
       case 'products':
         return const ProductCatalogScreen(embedded: true);
+      case 'cart':
+        return const ProductCartScreen(embedded: true);
       case 'account':
         return const ProfileScreen();
       default:
@@ -456,7 +488,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    final destinations = _destinations;
+    final cartCount = ref.watch(productCartProvider.select((c) => c.itemCount));
+    final destinations = [
+      for (final d in _destinations)
+        d.id == 'cart' ? d.withBadge(cartCount) : d,
+    ];
     final safeIndex = _selectedIndex.clamp(0, destinations.length - 1);
 
     return WorkspaceShellScope(
@@ -505,9 +541,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   // Kaç iş "ödeme bekliyor" durumunda — sadece ödeme bannerını dinler, ana
   // içerik ağacının tamamı iş güncellemelerinde yeniden çizilmesin diye
   // ayrı bir Consumer içinde hesaplanır (bkz. pending-payment banner).
-  int _computePendingPaymentCount(WidgetRef ref) {
+  List<JobCard> _pendingPaymentJobs(WidgetRef ref) {
     final currentUser = FirebaseAuth.instance.currentUser;
-    if (currentUser == null) return 0;
+    if (currentUser == null) return const [];
     final jobsAsync = ref.watch(customerJobsProvider(currentUser.uid));
     return jobsAsync.when(
       data: (jobs) => jobs.where((job) {
@@ -515,9 +551,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         return status == JobStatusValue.paymentPending &&
             (job.paymentStatus == PaymentStatus.pending ||
                 job.paymentStatus == PaymentStatus.odemeAlinmadi);
-      }).length,
-      loading: () => 0,
-      error: (_, __) => 0,
+      }).toList(),
+      loading: () => const [],
+      error: (_, __) => const [],
     );
   }
 
@@ -548,6 +584,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // 30 gün avize odağı (sahibin isteği, 18 Ara 2026): ana sayfaya
+            // giren herkes önce avizeleri görür. Ürün yoksa şerit gizlenir.
+            if (!isSearching)
+              HomeProductsStrip(onSeeAll: _openProductsTab),
             // --- BAŞLIK BLOĞU: renkli, degradeli kart içinde ---
             Container(
               width: double.infinity,
@@ -617,16 +657,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
                         Consumer(
                           builder: (context, ref, _) {
+                            final pendingPaymentJobs = _pendingPaymentJobs(ref);
                             final pendingPaymentCount =
-                                _computePendingPaymentCount(ref);
+                                pendingPaymentJobs.length;
                             if (pendingPaymentCount <= 0) {
                               return const SizedBox.shrink();
                             }
                             return Padding(
                               padding: EdgeInsets.only(top: 16.h),
                               child: InkWell(
-                                onTap: () =>
-                                    _onItemTapped(1), // İşlerim sekmesine git
+                                key: const Key('home_pending_payment_banner'),
+                                // Ürün siparişleri "İşlerim"de listelenmez;
+                                // hepsi ürün siparişiyse sipariş listesine git.
+                                onTap: () {
+                                  if (pendingPaymentTargetFor(
+                                        pendingPaymentJobs,
+                                      ) ==
+                                      PendingPaymentTarget.productOrders) {
+                                    Navigator.of(
+                                      context,
+                                    ).pushNamed('/my_product_orders');
+                                  } else {
+                                    _showProject = false;
+                                    _onItemTapped(1); // İşlerim sekmesine git
+                                  }
+                                },
                                 child: Container(
                                   padding: EdgeInsets.symmetric(
                                     horizontal: 16,
@@ -713,6 +768,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             SizedBox(height: usesBottomBar ? 18 : 16),
 
             if (!isSearching) ...[
+              // Tanıtım videosu başlığın hemen altında durur (sahibin isteği,
+              // 14 Ara 2026): müşteri ödemenin nasıl korunduğunu ilk bakışta
+              // izleyebilsin. Ana aksiyon (başlıktaki düğme) yerinde kalır.
+              const CustomerIntroVideoCard(),
+              SizedBox(height: usesBottomBar ? 18 : 16),
               // İlk ziyaretçi önce "hangi hizmeti alabilirim?" sorusunun
               // cevabını görür. Güven ve destek anlatısı kategori seçiminden
               // hemen sonra gelir; böylece ana aksiyon ekranın altına itilmez.
@@ -773,8 +833,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 },
               ),
               const SizedBox(height: 14),
-              // Yayındaki ürünlerden birkaçı; ürün yoksa hiç görünmez.
-              HomeProductsStrip(onSeeAll: _openProductsTab),
               const CleanzaHalletsinCard(),
               const SizedBox(height: 12),
               _buildDraftResumeBanner(),
@@ -782,6 +840,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               _buildSalesSteps(),
               const SizedBox(height: 18),
               _buildSalesTrustSection(),
+              const SizedBox(height: 14),
+              // Ödeme ve bilgi güvenliği: en üstteki güven işareti buraya iner.
+              CustomerProtectionCard(key: _protectionKey),
               const SizedBox(height: 18),
               _buildCompactGuideCard(),
               const SizedBox(height: 16),
@@ -803,6 +864,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               CustomerHomeSections.installedProductsEntry(
                 onTap: () => Navigator.of(context).pushNamed('/products'),
               ),
+              const SizedBox(height: 20),
+              // Sayfanın en altı: Cleanza'yı işleten şirketin bilgileri.
+              const CompanyFactsCard(),
               SizedBox(height: 20.h),
               const SupportCallChip(),
             ] else ...[
@@ -1330,6 +1394,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       spacing: 8,
       runSpacing: 8,
       children: [
+        _buildPaymentSafetyChip(),
         for (final item in items)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -1357,6 +1422,63 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ),
           ),
       ],
+    );
+  }
+
+  /// First-view trust signal: the storefront's protection card sits below a
+  /// long catalogue, so this chip says the main thing up top and scrolls to
+  /// the full explanation when tapped.
+  Widget _buildPaymentSafetyChip() {
+    return Material(
+      color: AppTheme.accentMustard.withValues(alpha: 0.16),
+      shape: StadiumBorder(
+        side: BorderSide(color: AppTheme.accentMustard.withValues(alpha: 0.6)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const Key('home_payment_safety_chip'),
+        onTap: () {
+          final targetContext = _protectionKey.currentContext;
+          if (targetContext != null) {
+            Scrollable.ensureVisible(
+              targetContext,
+              duration: const Duration(milliseconds: 420),
+              curve: Curves.easeInOut,
+              alignment: 0.05,
+            );
+          }
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.shield_outlined,
+                size: 16,
+                color: AppTheme.accentMustard,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  CustomerProtectionCard.chipLabel,
+                  style: TextStyle(
+                    color: AppTheme.textCream,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 16,
+                color: AppTheme.accentMustard,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -3954,6 +4076,8 @@ class _DepthNavigatorObserver extends NavigatorObserver {
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    // The observer outlives its Navigator: a fresh root route starts from zero.
+    if (previousRoute == null) _depth = 0;
     if (previousRoute != null) _depth++;
     _report();
   }

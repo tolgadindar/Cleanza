@@ -32,6 +32,7 @@ class _CrmProductsScreenState extends State<CrmProductsScreen>
   final _service = ProductMarketplaceService.instance;
   late final Stream<List<ProductListing>> _listings = _service.watchAllListingsForCrm();
   late final Stream<Set<String>> _zones = _service.watchSellersWithInstallZones();
+  late final Stream<List<ProductOrderView>> _orders = _service.watchProductOrdersForStaff();
   late final TabController _tabs = TabController(length: 2, vsync: this);
   final _search = TextEditingController();
   CrmProductFilter _filter = const CrmProductFilter();
@@ -84,6 +85,15 @@ class _CrmProductsScreenState extends State<CrmProductsScreen>
                     style: TextStyle(color: CleanzaColors.error, fontSize: 12),
                   ),
                 ),
+              StreamBuilder<List<ProductOrderView>>(
+                stream: _orders,
+                builder: (_, orders) => InvoiceMissingNotice(
+                  orders: (orders.data ?? const <ProductOrderView>[])
+                      .where((o) => o.invoiceMissing && (_filter.includeTest || !o.isTestData))
+                      .toList(),
+                  sellerNames: {for (final l in listings) l.providerId: l.providerName},
+                ),
+              ),
               TabBar(
                 controller: _tabs,
                 labelColor: AppTheme.accentMustard,
@@ -184,6 +194,44 @@ class _CrmProductsScreenState extends State<CrmProductsScreen>
       child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: AppTheme.secondaryGrey)),
     ),
   );
+}
+
+/// Completed product orders whose seller has not uploaded the buyer's invoice.
+/// A reminder only: the payout does not depend on it.
+class InvoiceMissingNotice extends StatelessWidget {
+  const InvoiceMissingNotice({super.key, required this.orders, required this.sellerNames});
+
+  final List<ProductOrderView> orders;
+  final Map<String, String> sellerNames;
+
+  @override
+  Widget build(BuildContext context) {
+    if (orders.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        leading: Icon(Icons.receipt_long_outlined, color: CleanzaColors.error),
+        title: Text(
+          'Faturası yüklenmemiş sipariş: ${orders.length}',
+          style: TextStyle(color: CleanzaColors.error, fontSize: 14),
+        ),
+        children: [
+          for (final o in orders.take(10))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${sellerNames[o.sellerId] ?? 'Usta'} · ${o.title} · ${formatDateTimeTr(o.createdAt)}',
+                  style: TextStyle(color: AppTheme.textCream, fontSize: 13),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _SummaryStrip extends StatelessWidget {
@@ -590,6 +638,11 @@ class CrmProductDetailScreen extends StatelessWidget {
                     _ReviewActions(listingId: l.id),
                     const SizedBox(height: 12),
                   ],
+                  if (l.status == CrmProductStatus.active &&
+                      CrmPermissionGuard.canReviewProviderCapabilities(staff)) ...[
+                    ShowcaseFeatureAction(listing: l),
+                    const SizedBox(height: 12),
+                  ],
                   _ProductInfo(listing: l),
                   const SizedBox(height: 12),
                   _PriceInfo(listing: l),
@@ -632,6 +685,7 @@ class CrmProductDetailScreen extends StatelessWidget {
             _Pill(CrmProductStatus.label(l.status), _statusColor(l.status)),
             _Pill(l.inStock ? 'Stokta' : 'Stokta yok', l.inStock ? CleanzaColors.success : CleanzaColors.error),
             if (l.isUsed) _Pill('2. el', CleanzaColors.info),
+            if (l.featured) _Pill('Öne çıkan', CleanzaColors.info),
             if (l.isTestData) _Pill('TEST', AppTheme.secondaryGrey),
             for (final f in flags) _Pill(f.label, CleanzaColors.error),
           ],
@@ -887,6 +941,10 @@ class _ListingOrders extends StatelessWidget {
                             style: TextStyle(color: AppTheme.textCream),
                           ),
                         ),
+                        if (o.invoiceMissing) ...[
+                          Text('Fatura yüklenmedi', style: TextStyle(color: CleanzaColors.error, fontSize: 12)),
+                          const SizedBox(width: 8),
+                        ],
                         StageChip(label: o.stage.customerLabel, stage: o.stage),
                       ],
                     ),
@@ -894,6 +952,71 @@ class _ListingOrders extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Yayındaki ürünü müşteri vitrininde (ürün sayfalarının altı ve tüm ürünler
+/// sayfası) en başa alır. Satış verisi azken sıralamayı ekip belirler.
+class ShowcaseFeatureAction extends StatefulWidget {
+  const ShowcaseFeatureAction({super.key, required this.listing, this.onChange});
+
+  final ProductListing listing;
+
+  /// Test için: verilmezse sunucu ucu çağrılır.
+  final Future<void> Function(String listingId, bool featured)? onChange;
+
+  @override
+  State<ShowcaseFeatureAction> createState() => _ShowcaseFeatureActionState();
+}
+
+class _ShowcaseFeatureActionState extends State<ShowcaseFeatureAction> {
+  bool _busy = false;
+
+  Future<void> _toggle() async {
+    final next = !widget.listing.featured;
+    setState(() => _busy = true);
+    try {
+      final change = widget.onChange ??
+          (String id, bool featured) =>
+              ProductMarketplaceService.instance.setListingFeatured(id, featured: featured);
+      await change(widget.listing.id, next);
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'İşlem yapılamadı.')));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final featured = widget.listing.featured;
+    return SectionCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: mutedText(
+              featured
+                  ? 'Bu ürün müşteri vitrininde öne çıkan olarak en başta gösteriliyor.'
+                  : 'Öne çıkarırsanız müşteri vitrininde (ürün sayfalarının altı ve tüm ürünler sayfası) en başta görünür.',
+            ),
+          ),
+          const SizedBox(width: 8),
+          featured
+              ? TextButton(
+                  key: const Key('showcase_unfeature'),
+                  onPressed: _busy ? null : _toggle,
+                  child: const Text('Öne çıkarmayı kaldır'),
+                )
+              : FilledButton(
+                  key: const Key('showcase_feature'),
+                  onPressed: _busy ? null : _toggle,
+                  child: const Text('Öne çıkar'),
+                ),
+        ],
       ),
     );
   }

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#2f3e2e">
+  <title>Cleanza - Sipariş Sonucu</title>
+  <!--
+    Where iyzico returns a buyer who came from /go/urun:
+    /go/urun-sonuc?ok=1|0&siparis=<order id>. The order summary was saved in this
+    browser by the product page; if the bank step opened another browser it is
+    missing and the SMS carries the details.
+    Purchase is counted once per order, only after cookie consent.
+  -->
+  <style>
+    *{box-sizing:border-box}html,body{min-height:100%;margin:0}
+    body{background:linear-gradient(145deg,#243324,#344634);color:#f7f3e8;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:20px}
+    main{width:min(100%,480px);margin:0 auto}
+    .card{background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:26px 18px;text-align:center}
+    [hidden]{display:none!important}
+    h1{font-size:25px;line-height:1.25;margin:0}
+    p{line-height:1.55;margin:14px 0 0}
+    .summary{margin-top:18px;padding:14px;border-radius:15px;background:rgba(0,0,0,.22);line-height:1.7;text-align:left}
+    .summary:empty{display:none}
+    a.button,a.wa{display:block;margin-top:16px;border-radius:15px;padding:15px;text-decoration:none;font-weight:800}
+    a.button{background:#f5a20a;color:#243324}
+    a.wa{color:#f7f3e8;border:1px solid rgba(247,243,232,.4)}
+  </style>
+</head>
+<body><main><section class="card">
+  <h1 id="title"></h1>
+  <p id="text"></p>
+  <div class="summary" id="summary"></div>
+  <a class="button" id="again" hidden>Tekrar dene</a>
+  <a class="wa" href="https://wa.me/905441995035" rel="noopener">WhatsApp'tan yaz</a>
+</section></main>
+<script type="module">
+  const SDK = 'https://www.gstatic.com/firebasejs/11.9.1';
+  const $ = (id) => document.getElementById(id);
+  const query = new URLSearchParams(location.search);
+  const ok = query.get('ok') === '1';
+  const orderId = query.get('siparis') || '';
+  let order = null;
+  try { order = JSON.parse(localStorage.getItem('cleanza_urun_siparis_' + orderId) || 'null'); } catch (e) {}
+  const money = (v) => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(v);
+
+  if (ok) {
+    $('title').textContent = 'Ödemeniz alındı, siparişiniz oluştu';
+    $('text').textContent = 'Usta siparişinizi 24 saat içinde onaylar, onayı SMS ile bildiririz. Onaylamazsa ücretinizin tamamı iade edilir.';
+  } else {
+    $('title').textContent = 'Ödeme tamamlanamadı';
+    $('text').textContent = 'Kartınızdan ücret alınmadı. Tekrar deneyebilir ya da bize WhatsApp\'tan yazabilirsiniz.';
+    if (order) {
+      $('again').href = '/go/urun?id=' + encodeURIComponent(order.listingId);
+      $('again').hidden = false;
+    }
+  }
+  if (order) {
+    const lines = [
+      'Ürün: ' + order.title,
+      'Tutar: ' + money(order.total),
+      'Montaj: ' + order.slot,
+      'İlçe: ' + order.district,
+    ];
+    $('summary').replaceChildren(...lines.map((line) => {
+      const div = document.createElement('div');
+      div.textContent = line;
+      return div;
+    }));
+  } else if (ok) {
+    $('summary').textContent = 'Sipariş ayrıntıları telefonunuza SMS ile gönderilir.';
+  }
+
+  const purchaseKey = 'cleanza_urun_purchase_' + orderId;
+  if (ok && order && /^[A-Za-z0-9_-]{12,64}$/.test(orderId)) {
+    measurePaidOrder().catch(() => {});
+  }
+
+  async function measurePaidOrder() {
+    const allowed = () => localStorage.getItem('cleanza_halletsin_analytics') === 'yes' && !localStorage.getItem(purchaseKey);
+    if (!allowed()) return;
+    // A return URL is not proof of payment. The callable checks ownership,
+    // non-test status and the paid total before dispatching Purchase.
+    const result = await serverPurchase();
+    const status = result?.data?.status;
+    const paid = result?.data?.verifiedPaidTotal;
+    if (!['sent','failed','config_missing'].includes(status) ||
+        !Number.isFinite(paid) || paid <= 0 || !allowed()) return;
+    localStorage.setItem(purchaseKey, '1');
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { window.dataLayer.push(arguments); };
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=G-TX7Y0PRX2K';
+    document.head.appendChild(s);
+    window.gtag('js', new Date());
+    window.gtag('config', 'G-TX7Y0PRX2K', { send_page_view: true });
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+    window.fbq('init', '2168595740419823');
+    // The same event id as the server event, so Meta counts the sale once.
+    const units = [2,3].includes(order.quantity) ? order.quantity : 1;
+    const items = Array.isArray(order.lines) ? order.lines.map(l=>({item_id:l.listingId,item_name:l.title,quantity:l.quantity})) :
+      [{ item_id: order.listingId, item_name: order.title, price: paid/units, quantity: units }];
+    window.gtag('event', 'purchase', { transaction_id: orderId, currency: 'TRY', value: paid, items });
+    window.fbq('track', 'Purchase', { content_ids: items.map(l=>l.item_id), content_type: 'product', value: paid, currency: 'TRY' }, { eventID: orderId });
+  }
+
+  // Server copy of the same sale, in case the browser event is blocked. The
+  // server checks that this buyer paid this order and reads the amount itself.
+  async function serverPurchase() {
+    const [appSdk, authSdk, fnSdk, options] = await Promise.all([
+      import(SDK + '/firebase-app.js'),
+      import(SDK + '/firebase-auth.js'),
+      import(SDK + '/firebase-functions.js'),
+      fetch('/__/firebase/init.json').then((r) => r.json()),
+    ]);
+    const app = appSdk.initializeApp(options, 'urun');
+    const auth = authSdk.initializeAuth(app, {
+      persistence: [authSdk.indexedDBLocalPersistence, authSdk.browserLocalPersistence],
+    });
+    await auth.authStateReady();
+    if (!auth.currentUser) return;
+    const cookie = (name) => (document.cookie.match('(?:^|; )' + name + '=([^;]*)') || [])[1] || null;
+    return fnSdk.httpsCallable(fnSdk.getFunctions(app, 'us-central1'), 'trackMetaServerEvent')({
+      eventName: 'Purchase',
+      eventId: orderId,
+      consentGranted: true,
+      eventSourceUrl: location.origin + location.pathname,
+      fbp: cookie('_fbp'),
+      fbc: cookie('_fbc'),
+    });
+  }
+</script>
+</body>
+</html>

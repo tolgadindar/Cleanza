@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#2f3e2e">
+  <title>Cleanza - Başvuruna devam et</title>
+  <!--
+    Personal sign-up link sent to an usta by SMS:
+    /u#<token> -> "e-mail" or "Google" -> password -> signed in.
+    The address is short so that the whole link fits in one SMS.
+    Server: functions/src/identity/provider_signup_link.ts.
+    Plain HTML so it also opens where Flutter cannot. It signs in with the
+    Firebase JS SDK on the app's own origin with the app's own config
+    (/__/firebase/init.json), so the Flutter app at "/" finds the session.
+    The JS SDK version must follow firebase_core_web (supportedFirebaseJsSdkVersion).
+    No analytics or pixel here: the address carries the sign-up token.
+  -->
+  <style>
+    *{box-sizing:border-box}html,body{min-height:100%;margin:0}
+    body{background:linear-gradient(145deg,#243324,#344634);color:#f7f3e8;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:20px}
+    main{width:min(100%,480px);margin:0 auto}
+    .card{background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.14);border-radius:24px;padding:24px 18px;box-shadow:0 22px 70px rgba(0,0,0,.28)}
+    [hidden]{display:none!important}
+    .logo{display:block;width:72px;height:72px;object-fit:contain;margin:0 auto 14px;border-radius:50%;background:#fff;padding:5px}
+    h1{font-size:28px;line-height:1.15;margin:0;text-align:center}
+    .lead{color:rgba(247,243,232,.8);line-height:1.5;text-align:center;margin:10px 0 20px;overflow-wrap:anywhere}
+    label{display:block;font-weight:700;margin:16px 0 8px}
+    .hint{font-weight:400;color:rgba(247,243,232,.62);font-size:13px}
+    input[type=email],input[type=password],input[type=text]{width:100%;font:inherit;font-size:16px;color:#f7f3e8;background:rgba(0,0,0,.18);border:1px solid rgba(247,243,232,.3);border-radius:14px;padding:14px}
+    input[aria-invalid=true]{border:2px solid #ffb4a8}
+    .show{display:flex;align-items:center;gap:8px;font-weight:400;font-size:14px}
+    .error{color:#ffb4a8;font-size:14px;min-height:20px;margin:12px 0 0;text-align:center}
+    button,.button{display:block;width:100%;margin-top:14px;border:0;border-radius:16px;padding:16px 18px;font:inherit;font-weight:850;font-size:18px;background:#f5a20a;color:#243324;cursor:pointer;text-align:center;text-decoration:none}
+    button[disabled]{opacity:.6}
+    .link{background:none;color:#f7f3e8;font-weight:400;font-size:14px;text-decoration:underline;padding:8px}
+    .secondary{background:none;color:#f7f3e8;border:1px solid rgba(247,243,232,.4);font-size:16px}
+    .google{background:#fff;color:#1f1f1f}
+    .note{font-size:12px;color:rgba(247,243,232,.62);text-align:center;margin:14px 0 0;line-height:1.5}
+    .note a{color:#f5a20a}
+  </style>
+</head>
+<body><main><section class="card">
+  <img class="logo" src="/assets/assets/brand/cleanza-master.png" alt="Cleanza">
+
+  <div id="view-loading">
+    <h1>Başvuruna devam et</h1>
+    <p class="lead" role="status">Bağlantı kontrol ediliyor...</p>
+  </div>
+
+  <div id="view-choose" hidden>
+    <h1>Başvuruna devam et</h1>
+    <p class="lead" id="greeting"></p>
+    <button type="button" id="use-email">E-posta adresinle devam et</button>
+    <button type="button" class="google" id="use-google" disabled>Google ile devam et</button>
+    <p class="error" id="choose-error" role="alert"></p>
+    <p class="note">E-posta adresin ve telefonun, usta hesabını açmak ve seninle iletişime geçmek için işlenir. <a href="/gizlilik.html" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a></p>
+  </div>
+
+  <form id="view-email" novalidate hidden>
+    <h1>E-posta adresin</h1>
+    <p class="lead">Hesabına bu adresle gireceksin.</p>
+    <label for="email">E-posta Adresi</label>
+    <input id="email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="ornek@gmail.com">
+    <p class="error" id="email-error" role="alert"></p>
+    <button type="submit">Devam</button>
+    <button type="button" class="link" data-back>Geri</button>
+  </form>
+
+  <form id="view-password" novalidate hidden>
+    <h1>Şifre oluştur</h1>
+    <p class="lead" id="password-lead"></p>
+    <label for="password">Şifre <span class="hint">(en az 8 karakter)</span></label>
+    <input id="password" name="password" type="password" autocomplete="new-password" maxlength="128">
+    <label for="password2">Şifre (tekrar)</label>
+    <input id="password2" type="password" autocomplete="new-password" maxlength="128">
+    <label class="show"><input id="show" type="checkbox"> Şifreyi göster</label>
+    <p class="error" id="password-error" role="alert"></p>
+    <button type="submit" id="save">Kaydet</button>
+    <button type="button" class="link" data-back>Geri</button>
+  </form>
+
+  <div id="view-done" hidden>
+    <h1>Hesabın hazır</h1>
+    <p class="lead" id="done-lead" role="status">Hesabına giriş yapılıyor...</p>
+    <a class="button" id="done-app" href="/" hidden>Giriş yap</a>
+    <a class="button" id="done-play" href="https://play.google.com/store/apps/details?id=com.birtakimyazilim.cleanza" rel="noopener" hidden>Android uygulamasını indir</a>
+  </div>
+
+  <div id="view-signin" hidden>
+    <h1 id="signin-title"></h1>
+    <p class="lead" id="signin-lead"></p>
+    <a class="button" id="signin-app" href="/">Giriş yap</a>
+    <a class="button" id="signin-play" href="https://play.google.com/store/apps/details?id=com.birtakimyazilim.cleanza" rel="noopener" hidden>Android uygulamasını indir</a>
+    <button type="button" class="secondary" id="signin-other" hidden>Başka e-postayla devam et</button>
+    <a class="button secondary" href="https://wa.me/905441995035" rel="noopener">WhatsApp'tan destek al</a>
+  </div>
+
+  <div id="view-invalid" hidden>
+    <h1>Bu bağlantı çalışmıyor</h1>
+    <p class="lead">Süresi dolmuş ya da eksik kopyalanmış olabilir. Yeni bağlantı için bize WhatsApp'tan yaz: 0544 199 50 35</p>
+    <a class="button" href="https://wa.me/905441995035" rel="noopener">WhatsApp'tan yaz</a>
+  </div>
+
+  <div id="view-offline" hidden>
+    <h1>Bağlantı kurulamadı</h1>
+    <p class="lead" id="offline-lead">İnternetini kontrol edip tekrar dene.</p>
+    <button type="button" id="retry">Tekrar dene</button>
+  </div>
+</section></main>
+<script type="module">
+  const SDK = 'https://www.gstatic.com/firebasejs/11.9.1';
+  const $ = (id) => document.getElementById(id);
+  const token = location.hash.slice(1);
+  // Instagram/Facebook webviews cannot run the Flutter app (same rule as
+  // web/index.html), and Google refuses to sign in inside them.
+  const inAppBrowser = /Instagram|FBAN|FBAV|FB_IAB|Line\/|MicroMessenger|TikTok|BytedanceWebview|musical_ly/i.test(navigator.userAgent);
+  const SIGN_IN = {
+    used: ['Bu bağlantı kullanıldı', 'Hesabın açılmış. E-postan ve şifrenle ya da Google ile giriş yap.'],
+    phone_has_account: ['Bu telefonla hesabın var', 'Bu bilgilerle hesabın var, giriş yap. Telefonuna gelen SMS koduyla ya da Google ile girebilirsin.'],
+    email_has_account: ['Bu e-postayla hesabın var', 'Bu bilgilerle hesabın var, giriş yap.'],
+  };
+  const views = ['loading', 'choose', 'email', 'password', 'done', 'signin', 'invalid', 'offline'];
+  function show(name) {
+    views.forEach((v) => { $('view-' + v).hidden = v !== name; });
+    window.scrollTo(0, 0);
+  }
+
+  let configPromise;
+  function config() {
+    configPromise = configPromise || fetch('/__/firebase/init.json')
+      .then((r) => { if (!r.ok) throw new Error('config'); return r.json(); })
+      .catch((e) => { configPromise = null; throw e; });
+    return configPromise;
+  }
+
+  let firebasePromise;
+  let ready; // { auth, authSdk } once loaded
+  function firebase() {
+    firebasePromise = firebasePromise || Promise.all([
+      import(SDK + '/firebase-app.js'),
+      import(SDK + '/firebase-auth.js'),
+      config(),
+    ]).then(([{ initializeApp }, authSdk, options]) => {
+      const app = initializeApp(options);
+      const auth = authSdk.initializeAuth(app, {
+        persistence: [authSdk.indexedDBLocalPersistence, authSdk.browserLocalPersistence],
+        popupRedirectResolver: authSdk.browserPopupRedirectResolver,
+      });
+      ready = { auth, authSdk };
+      return ready;
+    }).catch((e) => { firebasePromise = null; throw e; });
+    return firebasePromise;
+  }
+
+  async function call(data, idToken) {
+    const { projectId } = await config();
+    const url = 'https://us-central1-' + projectId + '.cloudfunctions.net/providerSignupLink';
+    const headers = { 'Content-Type': 'application/json' };
+    if (idToken) headers.Authorization = 'Bearer ' + idToken;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ data: { token, ...data } }),
+    });
+    const body = await response.json();
+    if (!response.ok || body.error) {
+      const error = new Error((body.error && body.error.message) || '');
+      error.status = body.error && body.error.status;
+      throw error;
+    }
+    return body.result;
+  }
+
+  let email = '';
+  let method = 'email';
+
+  async function showSignIn(status) {
+    const [title, lead] = SIGN_IN[status] || SIGN_IN.used;
+    $('signin-title').textContent = title;
+    $('signin-lead').textContent = lead;
+    $('signin-other').hidden = status !== 'email_has_account';
+    if (inAppBrowser) { $('signin-app').hidden = true; $('signin-play').hidden = false; }
+    // A Google session opened on this page must not carry into the app.
+    if (method === 'google' && ready) await ready.authSdk.signOut(ready.auth).catch(() => undefined);
+    method = 'email';
+    show('signin');
+  }
+
+  function showPassword(leadText) {
+    $('password-lead').textContent = leadText;
+    $('password-error').textContent = '';
+    $('password').value = '';
+    $('password2').value = '';
+    show('password');
+    $('password').focus();
+  }
+
+  async function finish(address, password) {
+    show('done');
+    if (inAppBrowser) {
+      $('done-lead').textContent = 'Instagram içinden uygulama açılmıyor. Android uygulamasını indir ya da cleanza-app-35ca2.web.app adresini tarayıcında aç; ' + address + ' ve şifrenle gir.';
+      $('done-play').hidden = false;
+      return;
+    }
+    try {
+      const { auth, authSdk } = await firebase();
+      await authSdk.signInWithEmailAndPassword(auth, address, password);
+      location.replace('/');
+    } catch (e) {
+      $('done-lead').textContent = 'Hesabın açıldı. ' + address + ' adresin ve şifrenle giriş yap.';
+      $('done-app').hidden = false;
+    }
+  }
+
+  async function open() {
+    if (!token) { show('invalid'); return; }
+    show('loading');
+    try {
+      const result = await call({ action: 'open' });
+      if (result.status !== 'ready') { await showSignIn(result.status); return; }
+      $('greeting').textContent = (result.firstName ? 'Merhaba ' + result.firstName + '. ' : '') +
+        'Sonu ' + result.phoneLast4 + ' olan numaran için usta hesabını açıyoruz. Nasıl devam etmek istersin?';
+      show('choose');
+      if (inAppBrowser) { $('use-google').hidden = true; return; }
+      // Loaded before the tap: a popup opened after a wait is blocked.
+      firebase().then(() => { $('use-google').disabled = false; }).catch(() => undefined);
+    } catch (e) {
+      if (e.status === 'FAILED_PRECONDITION') { show('invalid'); return; }
+      $('offline-lead').textContent = e.status === 'RESOURCE_EXHAUSTED' ? e.message : 'İnternetini kontrol edip tekrar dene.';
+      show('offline');
+    }
+  }
+
+  $('use-email').addEventListener('click', () => {
+    method = 'email';
+    $('email-error').textContent = '';
+    show('email');
+    $('email').focus();
+  });
+
+  $('use-google').addEventListener('click', async () => {
+    const { auth, authSdk } = ready;
+    const error = $('choose-error');
+    error.textContent = '';
+    const provider = new authSdk.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const button = $('use-google');
+    try {
+      const credential = await authSdk.signInWithPopup(auth, provider);
+      button.disabled = true;
+      method = 'google';
+      const result = await call({ action: 'google' }, await credential.user.getIdToken());
+      if (result.status !== 'ready') { await showSignIn(result.status); return; }
+      email = result.email;
+      showPassword('Google hesabın: ' + email + '. Uygulamaya Google ile ya da bu şifreyle girebilirsin.');
+    } catch (e) {
+      if (e.status === 'FAILED_PRECONDITION') { show('invalid'); return; }
+      if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return;
+      error.textContent = e.code === 'auth/popup-blocked'
+        ? 'Google penceresi açılamadı. Açılır pencereye izin ver ya da e-posta ile devam et.'
+        : 'Google ile giriş yapılamadı. E-posta ile devam edebilirsin.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('view-email').addEventListener('submit', (event) => {
+    event.preventDefault();
+    email = $('email').value.trim().toLowerCase();
+    const valid = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(email);
+    $('email').setAttribute('aria-invalid', String(!valid));
+    $('email-error').textContent = valid ? '' : 'Geçerli bir e-posta adresi girin.';
+    if (valid) showPassword(email + ' adresiyle ve bu şifreyle gireceksin.');
+  });
+
+  document.querySelectorAll('[data-back]').forEach((button) => button.addEventListener('click', () => show('choose')));
+  $('signin-other').addEventListener('click', () => { $('use-email').click(); });
+  $('show').addEventListener('change', (event) => {
+    const type = event.target.checked ? 'text' : 'password';
+    $('password').type = type;
+    $('password2').type = type;
+  });
+
+  $('view-password').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const password = $('password').value;
+    const error = $('password-error');
+    const short = password.length < 8;
+    const differs = !short && password !== $('password2').value;
+    $('password').setAttribute('aria-invalid', String(short));
+    $('password2').setAttribute('aria-invalid', String(differs));
+    if (short) { error.textContent = 'Şifre en az 8 karakter olmalı.'; return; }
+    if (differs) { error.textContent = 'Şifreler aynı değil.'; return; }
+    error.textContent = '';
+    const save = $('save');
+    save.disabled = true; save.textContent = 'Kaydediliyor...';
+    try {
+      const result = method === 'google'
+        ? await call({ action: 'register', method: 'google', password }, await ready.auth.currentUser.getIdToken())
+        : await call({ action: 'register', email, password });
+      if (result.status === 'created') await finish(result.email, password);
+      else await showSignIn(result.status);
+    } catch (e) {
+      if (e.status === 'FAILED_PRECONDITION') show('invalid');
+      else error.textContent = ['INVALID_ARGUMENT', 'RESOURCE_EXHAUSTED', 'UNAUTHENTICATED', 'INTERNAL'].includes(e.status) && e.message && e.message !== 'INTERNAL'
+        ? e.message
+        : 'Kaydedilemedi. İnternetini kontrol edip tekrar dene.';
+    } finally {
+      save.disabled = false; save.textContent = 'Kaydet';
+    }
+  });
+
+  $('retry').addEventListener('click', open);
+  open();
+</script>
+</body>
+</html>

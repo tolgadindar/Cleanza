@@ -1,5 +1,7 @@
 import * as admin from 'firebase-admin';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
+import { PRODUCT_PAGE_CALLABLE_REGIONS } from '../config/callable_regions';
+import { isProviderProfile } from '../identity/provider_form_account';
 import { isValidTurkishIdentityNumber } from './provider_finance_private';
 import { readCustomerIdentityNumber, storeCustomerIdentityNumber } from './customer_identity_private';
 
@@ -31,10 +33,14 @@ export async function setMyPaymentIdentityHandler(
 
   // The client only asks for what is still missing, so every field falls back
   // to what is already on the account.
+  // An usta buying a product keeps the name, address and city of the usta
+  // profile: what is typed on the order form only fills what is missing.
+  const keepProfile = input.forProductOrder === true && isProviderProfile(existing);
   const pick = (key: string, existingValue: unknown, message: string): string => {
     const provided = String(input[key] ?? '').trim();
-    if (provided) return provided;
     const current = String(existingValue ?? '').trim();
+    if (keepProfile && current) return current;
+    if (provided) return provided;
     if (!current) throw new HttpsError('invalid-argument', message);
     return current;
   };
@@ -43,21 +49,25 @@ export async function setMyPaymentIdentityHandler(
   const existingFirst = existingParts.length > 1 ? existingParts.slice(0, -1).join(' ') : '';
   const firstName = pick('firstName', existing.firstName ?? existingFirst, 'Ad zorunludur.');
   const lastName = pick('lastName', existing.lastName ?? existingLast, 'Soyad zorunludur.');
-  const identityNumber = pick(
-    'identityNumber',
-    await readCustomerIdentityNumber(uid, existing),
-    'TC Kimlik No zorunludur.',
-  );
+  // A product order is paid without a T.C. kimlik numarası (owner decision,
+  // 2026-12-13). The flag only lets this save go through without one: nothing
+  // is stored in its place, and a service payment still refuses at checkout.
+  const identityOptional = input.forProductOrder === true;
+  const knownIdentity = await readCustomerIdentityNumber(uid, existing);
+  const identityNumber = identityOptional
+    ? String(input.identityNumber ?? '').trim() || knownIdentity
+    : pick('identityNumber', knownIdentity, 'TC Kimlik No zorunludur.');
+  const hasIdentity = identityNumber !== '';
   const verifiedAddress = pick('verifiedAddress', existing.verifiedAddress, 'Fatura adresi zorunludur.');
   const city = pick('city', existing.city, 'Şehir zorunludur.');
 
-  if (!/^\d{11}$/.test(identityNumber)) {
+  if (hasIdentity && !/^\d{11}$/.test(identityNumber)) {
     throw new HttpsError(
       'invalid-argument',
       'TC Kimlik No 11 haneli olmalıdır.',
     );
   }
-  if (existing.isTestData !== true && !isValidTurkishIdentityNumber(identityNumber)) {
+  if (hasIdentity && existing.isTestData !== true && !isValidTurkishIdentityNumber(identityNumber)) {
     throw new HttpsError(
       'invalid-argument',
       'TC Kimlik No geçersiz. Lütfen kimliğinizdeki numarayı kontrol edin.',
@@ -70,6 +80,14 @@ export async function setMyPaymentIdentityHandler(
     );
   }
 
+  // iyzico needs an e-mail and an SMS-only buyer has none. It is saved on the
+  // profile only (never as a sign-in e-mail) and never replaces an existing one.
+  const email = String(input.email ?? '').trim().toLowerCase();
+  const addEmail = email !== '' && !String(existing.email ?? '').trim();
+  if (addEmail && !(email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))) {
+    throw new HttpsError('invalid-argument', 'Geçerli bir e-posta adresi girin.');
+  }
+
   const fullName = `${firstName} ${lastName}`.trim();
   const patch = {
     firstName,
@@ -77,9 +95,12 @@ export async function setMyPaymentIdentityHandler(
     fullName,
     verifiedAddress,
     city,
+    ...(addEmail ? { email } : {}),
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
   };
   await ref.set(patch, { merge: true });
+  // The number goes to the server-only collection, not onto the profile.
+  if (hasIdentity) await storeCustomerIdentityNumber(uid, identityNumber);
 
   await db()
     .collection('adminAuditEvents')
@@ -99,6 +120,6 @@ export async function setMyPaymentIdentityHandler(
 }
 
 export const setMyPaymentIdentity = onCall(
-  { enforceAppCheck: true },
+  { region: PRODUCT_PAGE_CALLABLE_REGIONS, enforceAppCheck: true },
   setMyPaymentIdentityHandler,
 );

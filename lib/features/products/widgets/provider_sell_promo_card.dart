@@ -34,7 +34,7 @@ class ProviderSellPromoCard extends StatefulWidget {
   final ProductMarketplaceService? service;
 
   static const message =
-      'Ürününü montaj dahil sat — fiyatı sen belirlersin, ustadan komisyon alınmaz';
+      'Ürününü montaj dahil sat — fiyatı sen belirlersin, başvuru ücretsiz';
   static const buttonLabel = 'Ürün ekle';
   static const route = '/provider_products';
 

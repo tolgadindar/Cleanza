@@ -50,9 +50,11 @@
     <h2>3. İsteğe Bağlı Çerezler</h2>
     <ul>
       <li>Analitik ve performans ölçümü</li>
-      <li>Tercih hatırlama (pazarlama dışı)</li>
+      <li>Tercih hatırlama</li>
+      <li>Reklam ölçümü: Google (Google Analytics, Google Ads) ve Meta (Meta Pikseli)</li>
     </ul>
     <p>Bu çerezler yalnızca açık tercih verildiğinde etkinleştirilir.</p>
+    <p>Reklam ölçümüne izin verirseniz çerez ve tıklama kimlikleri, IP adresi, tarayıcı bilgisi, gezilen sayfa ve yapılan işlem (örneğin talep veya sipariş gönderildiği, hizmet ya da ürün adı, sipariş tutarı) Google ve Meta'ya iletilir; bu şirketlerin sunucuları yurt dışındadır. İzin vermemek form ya da sipariş göndermeyi engellemez.</p>
 
     <h2>4. Tercih Yönetimi</h2>
     <ul>
@@ -60,6 +62,13 @@
       <li>Reddetmek temel hizmete erişimi engellemez.</li>
       <li>Tercihler daha sonra uygulama içinde Hukuki Metinler &gt; Çerez Ayarları üzerinden değiştirilebilir.</li>
     </ul>
+    <p>Reklam sayfalarında verdiğiniz izni geri almak ya da değiştirmek için: <button type="button" id="consent-reset">Çerez tercihimi sıfırla</button> <span id="consent-reset-done" hidden>Sıfırlandı. Reklam sayfalarında size yeniden sorulacak.</span></p>
+    <script>
+      document.getElementById('consent-reset').addEventListener('click', function () {
+        try { window.localStorage.removeItem('cleanza_halletsin_analytics'); } catch (e) {}
+        document.getElementById('consent-reset-done').hidden = false;
+      });
+    </script>
 
     <h2>5. Üçüncü Taraf Hizmetler</h2>
     <p>Ödeme, harita ve bildirim sağlayıcıları kendi gizlilik politikalarına tabidir.</p>

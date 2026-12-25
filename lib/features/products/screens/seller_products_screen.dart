@@ -5,12 +5,17 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/errors/safe_user_error.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../screens/provider_documents_screen.dart';
+import '../../../screens/tax_settings_screen.dart';
+import '../../../services/provider_finance_service.dart';
 import '../../../utils/feedback_utils.dart';
 import '../../../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../../auth/controller/auth_provider.dart';
+import '../product_install_areas.dart';
 import '../product_marketplace_models.dart';
 import '../product_marketplace_service.dart';
 import '../widgets/product_ui.dart';
+import '../widgets/seller_pending_orders.dart';
 import 'seller_product_orders_screen.dart';
 
 String _errorText(Object e, String fallback) =>
@@ -74,7 +79,7 @@ class _NotEligibleCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              titleText('Montaj dahil ürün satışı (İzmir)'),
+              titleText('Montaj dahil ürün satışı'),
               const SizedBox(height: 8),
               mutedText("Ürünlerinizi Cleanza'da montaj dahil satın: elektrik, klima, beyaz eşya, "
                   'su arıtma, tesisat, kilit, montaj, kapı ve dolap. Sıfır ya da uygun kategorilerde 2. el. '
@@ -86,9 +91,29 @@ class _NotEligibleCard extends StatelessWidget {
                       style: TextStyle(color: CleanzaColors.error))
                   : mutedText('Usta hesabınız onaylanınca bu ekrandan hemen ürün ekleyebilirsiniz; '
                       'ayrı başvuru gerekmez.'),
+              if (access != SellerAccess.blocked) ...[
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const ProviderDocumentsScreen(),
+                  )),
+                  child: const Text('Belgelerimi yükle'),
+                ),
+              ],
             ],
           ),
         ),
+        // A seller whose sales were stopped may still have paid orders to finish.
+        if (access == SellerAccess.blocked) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const SellerProductOrdersScreen(),
+            )),
+            icon: const Icon(Icons.receipt_long_outlined),
+            label: const Text('Siparişlerim'),
+          ),
+        ],
       ],
     );
   }
@@ -113,6 +138,76 @@ class StaffSellerProductsScreen extends StatelessWidget {
   }
 }
 
+/// Null while unknown or if the profile cannot be read: the server still decides.
+final sellerTaxPlateProvider = FutureProvider.autoDispose<TaxPlateState?>((ref) async {
+  try {
+    final p = await ProviderFinanceService().loadMaskedProfile();
+    return TaxPlateState.of(
+      legalStatus: p.legalStatus,
+      reviewStatus: p.reviewStatus,
+      paymentEligible: p.paymentEligible,
+    );
+  } catch (_) {
+    return null;
+  }
+});
+
+/// Satıcı şartları. Ekip usta adına çalışırken usta kimliğiyle sorulur;
+/// onayı yalnız usta verebilir.
+final sellerTermsProvider = FutureProvider.autoDispose.family<SellerTerms, String?>(
+    (ref, onBehalfOfUid) => ref.read(productMarketplaceServiceProvider).sellerTerms(onBehalfOfUid: onBehalfOfUid));
+
+/// Şartların metni; altında onay kutusu, düğme ya da ekip notu.
+class SellerTermsCard extends StatelessWidget {
+  const SellerTermsCard({super.key, required this.terms, required this.child});
+  final SellerTerms terms;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          titleText(terms.title),
+          for (var i = 0; i < terms.items.length; i++) ...[
+            const SizedBox(height: 8),
+            mutedText('${i + 1}. ${terms.items[i]}'),
+          ],
+          const SizedBox(height: 8),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Why "Ürün ekle" is closed, and where to fix it.
+class TaxPlateNotice extends StatelessWidget {
+  const TaxPlateNotice({super.key, required this.state, required this.onOpenFinance});
+  final TaxPlateState state;
+  final VoidCallback onOpenFinance;
+
+  @override
+  Widget build(BuildContext context) {
+    final inReview = state == TaxPlateState.inReview;
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          mutedText(inReview
+              ? 'Vergi bilgileriniz inceleniyor. Onaylanınca ürün ekleyebilirsiniz.'
+              : 'Ürün satışı için vergi levhası gerekir. Vergi levhanız varsa finans bilgilerinizden ekleyin.'),
+          if (!inReview) ...[
+            const SizedBox(height: 8),
+            FilledButton(onPressed: onOpenFinance, child: const Text('Finans bilgilerine git')),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _SellerHub extends ConsumerWidget {
   const _SellerHub({required this.uid, this.onBehalfOfUid});
   final String uid;
@@ -124,6 +219,12 @@ class _SellerHub extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final service = ref.read(productMarketplaceServiceProvider);
+    // Staff and sandbox accounts are left to the server's own check.
+    final ownHub = onBehalfOfUid == null &&
+        ref.watch(currentUserModelProvider).valueOrNull?.isTestAccount != true;
+    final tax = ownHub ? ref.watch(sellerTaxPlateProvider).valueOrNull : null;
+    final taxBlocked = tax != null && tax != TaxPlateState.ok;
+    final terms = ref.watch(sellerTermsProvider(onBehalfOfUid)).valueOrNull;
     return StreamBuilder<List<ProductListing>>(
       stream: service.watchSellerListings(uid),
       builder: (context, snap) {
@@ -138,14 +239,52 @@ class _SellerHub extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
             ],
+            if (onBehalfOfUid == null) SellerPendingOrdersBanner(uid: uid),
+            if (terms != null && !terms.accepted) ...[
+              SellerTermsCard(
+                terms: terms,
+                child: onBehalfOfUid != null
+                    ? mutedText('Usta bu şartları henüz onaylamadı. Ürünü kaydedebilirsiniz; '
+                        'usta kendi hesabından onaylayana kadar yayına alınamaz.')
+                    : FilledButton(
+                        key: const Key('seller_terms_accept'),
+                        onPressed: () async {
+                          try {
+                            await service.sellerTerms(acceptVersion: terms.version);
+                            ref.invalidate(sellerTermsProvider(onBehalfOfUid));
+                          } catch (e) {
+                            if (context.mounted) {
+                              showThemedSnackBar(context, _errorText(e, 'Onaylanamadı.'), type: FeedbackType.error);
+                            }
+                          }
+                        },
+                        child: const Text('Okudum, kabul ediyorum'),
+                      ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (taxBlocked) ...[
+              TaxPlateNotice(
+                state: tax,
+                onOpenFinance: () async {
+                  await Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const TaxSettingsScreen(),
+                  ));
+                  ref.invalidate(sellerTaxPlateProvider);
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 FilledButton.icon(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => SellerProductEditScreen(onBehalfOfUid: onBehalfOfUid),
-                  )),
+                  onPressed: taxBlocked
+                      ? null
+                      : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => SellerProductEditScreen(onBehalfOfUid: onBehalfOfUid),
+                          )),
                   icon: const Icon(Icons.add),
                   label: const Text('Ürün ekle'),
                 ),
@@ -306,6 +445,7 @@ class _SellerProductEditScreenState extends ConsumerState<SellerProductEditScree
   final List<String> _images = [];
   bool _busy = false;
   bool _uploading = false;
+  bool _termsChecked = false;
 
   @override
   void initState() {
@@ -339,10 +479,7 @@ class _SellerProductEditScreenState extends ConsumerState<SellerProductEditScree
     }
   }
 
-  static String _plain(dynamic v) {
-    final n = v is num ? v : num.tryParse('$v') ?? 0;
-    return n % 1 == 0 ? n.toInt().toString() : n.toString();
-  }
+  static String _plain(dynamic v) => tlInputText(v is num ? v : num.tryParse('$v') ?? 0);
 
   @override
   void dispose() {
@@ -368,33 +505,39 @@ class _SellerProductEditScreenState extends ConsumerState<SellerProductEditScree
     if (files.isEmpty) return;
     setState(() => _uploading = true);
     try {
+      final service = ref.read(productMarketplaceServiceProvider);
+      if (widget.onBehalfOfUid == null) await service.ensureSellerCapability();
       for (final f in files) {
         if (_images.length >= ProductMarketplace.maxImages) break;
-        final url = await ref
-            .read(productMarketplaceServiceProvider)
-            .uploadListingImage(uid: uid, listingKey: _listingKey, file: f);
+        final url = await service.uploadListingImage(uid: uid, listingKey: _listingKey, file: f);
         if (!mounted) return;
         setState(() => _images.add(url));
       }
     } catch (e) {
-      if (mounted) showThemedSnackBar(context, 'Görsel yüklenemedi.', type: FeedbackType.error);
+      if (mounted) {
+        // The server's own words when it refuses the seller; otherwise the upload failed.
+        final reason = e is FirebaseFunctionsException ? e.message : null;
+        showThemedSnackBar(context, reason ?? 'Görsel yüklenemedi.', type: FeedbackType.error);
+      }
     } finally {
       if (mounted) setState(() => _uploading = false);
     }
   }
 
   Future<void> _save() async {
-    final price = double.tryParse(_price.text.replaceAll(',', '.').trim());
-    final extra = double.tryParse(_extraFee.text.replaceAll(',', '.').trim()) ?? 0;
-    if (_title.text.trim().length < 3 || price == null || price <= 0) {
-      showThemedSnackBar(context, 'Ürün adı ve fiyat gerekli.', type: FeedbackType.warning);
+    final problem = productFormError(
+      title: _title.text,
+      description: _description.text,
+      price: _price.text,
+      extraFee: _extraFee.text,
+      imageCount: _images.length,
+    );
+    if (problem != null) {
+      showThemedSnackBar(context, problem, type: FeedbackType.warning);
       return;
     }
-    if (_images.length < ProductMarketplace.minImages) {
-      showThemedSnackBar(context, 'En az ${ProductMarketplace.minImages} görsel ekleyin.',
-          type: FeedbackType.warning);
-      return;
-    }
+    final price = parseTlAmount(_price.text)!;
+    final extra = parseTlAmount(_extraFee.text) ?? 0;
     final isUsed = _condition == 'used' && ProductMarketplace.typeInfo(_type).allowsUsed;
     UsedProductDetails? used;
     if (isUsed) {
@@ -421,6 +564,12 @@ class _SellerProductEditScreenState extends ConsumerState<SellerProductEditScree
       }
       used = UsedProductDetails(usageMonths: usage, defects: _defects.text.trim(), warrantyMonths: warranty);
     }
+    final terms = ref.read(sellerTermsProvider(widget.onBehalfOfUid)).valueOrNull;
+    final needsTerms = widget.onBehalfOfUid == null && terms != null && !terms.accepted;
+    if (needsTerms && !_termsChecked) {
+      showThemedSnackBar(context, 'Kaydetmek için satıcı şartlarını onaylayın.', type: FeedbackType.warning);
+      return;
+    }
     setState(() => _busy = true);
     try {
       await ref.read(productMarketplaceServiceProvider).upsertListing({
@@ -436,14 +585,35 @@ class _SellerProductEditScreenState extends ConsumerState<SellerProductEditScree
         'inStock': _inStock,
         'condition': isUsed ? 'used' : 'new',
         if (used != null) 'usedDetails': used.toMap(),
+        if (needsTerms) 'acceptedSellerTermsVersion': terms.version,
       }, onBehalfOfUid: widget.onBehalfOfUid);
+      if (needsTerms) ref.invalidate(sellerTermsProvider(widget.onBehalfOfUid));
+      final zonesMissing = await _installZonesMissing();
       if (!mounted) return;
       showThemedSnackBar(context, 'Ürün onaya gönderildi.', type: FeedbackType.success);
-      Navigator.of(context).pop();
+      if (zonesMissing) {
+        Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+          builder: (_) => SellerInstallZonesScreen(onBehalfOfUid: widget.onBehalfOfUid, afterListing: true),
+        ));
+      } else {
+        Navigator.of(context).pop();
+      }
     } catch (e) {
       if (mounted) showThemedSnackBar(context, _errorText(e, 'Kaydedilemedi.'), type: FeedbackType.error);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// A product without any install district cannot be bought. Unknown = no nag.
+  Future<bool> _installZonesMissing() async {
+    final uid = widget.onBehalfOfUid ?? ref.read(currentUserModelProvider).valueOrNull?.uid;
+    if (uid == null) return false;
+    try {
+      final fees = await ref.read(productMarketplaceServiceProvider).sellerZoneFees(uid);
+      return !fees.values.any((fee) => fee > 0);
+    } catch (_) {
+      return false;
     }
   }
 
@@ -510,13 +680,20 @@ class _SellerProductEditScreenState extends ConsumerState<SellerProductEditScree
   @override
   Widget build(BuildContext context) {
     final style = TextStyle(color: AppTheme.textCream);
+    final termsAsync = ref.watch(sellerTermsProvider(widget.onBehalfOfUid));
+    final terms = termsAsync.valueOrNull;
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
       appBar: CleanzaWorkspaceAppBar(title: widget.listing == null ? 'Ürün Ekle' : 'Ürünü Düzenle'),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          TextField(controller: _title, style: style, decoration: _dec('Ürün adı')),
+          TextField(
+            controller: _title,
+            style: style,
+            maxLength: 80,
+            decoration: _dec('Ürün adı', helper: 'En az 5 karakter'),
+          ),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             value: ProductMarketplace.typeInfo(_type).service,
@@ -571,10 +748,17 @@ class _SellerProductEditScreenState extends ConsumerState<SellerProductEditScree
           TextField(
             controller: _dimensions,
             style: style,
+            maxLength: 120,
             decoration: _dec('Ölçü / özellik (ör. Ø60 cm, 16A, 2000 W)'),
           ),
           const SizedBox(height: 10),
-          TextField(controller: _description, style: style, maxLines: 4, decoration: _dec('Açıklama')),
+          TextField(
+            controller: _description,
+            style: style,
+            maxLines: 4,
+            maxLength: 2000,
+            decoration: _dec('Açıklama', helper: 'En az 20 karakter'),
+          ),
           const SizedBox(height: 10),
           TextField(
             controller: _price,
@@ -631,6 +815,29 @@ class _SellerProductEditScreenState extends ConsumerState<SellerProductEditScree
             ],
           ),
           const SizedBox(height: 16),
+          if (terms != null && !terms.accepted) ...[
+            SellerTermsCard(
+              terms: terms,
+              child: widget.onBehalfOfUid != null
+                  ? mutedText('Usta bu şartları henüz onaylamadı. Ürünü kaydedebilirsiniz; '
+                      'usta kendi hesabından onaylayana kadar yayına alınamaz.')
+                  : CheckboxListTile(
+                      key: const Key('seller_terms_checkbox'),
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      value: _termsChecked,
+                      onChanged: (v) => setState(() => _termsChecked = v ?? false),
+                      title: Text('Satıcı şartlarını okudum, kabul ediyorum.', style: style),
+                    ),
+            ),
+            const SizedBox(height: 12),
+          ] else if (termsAsync.hasError && widget.onBehalfOfUid == null) ...[
+            TextButton.icon(
+              onPressed: () => ref.invalidate(sellerTermsProvider(widget.onBehalfOfUid)),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Satıcı şartları yüklenemedi. Tekrar dene'),
+            ),
+          ],
           mutedText('Kaydettiğinizde ürün Cleanza ekibinin onayına gider; onaylanınca yayına çıkar.'),
           const SizedBox(height: 12),
           FilledButton(
@@ -647,22 +854,55 @@ class _SellerProductEditScreenState extends ConsumerState<SellerProductEditScree
 
 /// Satıcının ilçe bazlı montaj ücreti (ustanın kendi tutarı). Boş = o ilçeye montaj yok.
 class SellerInstallZonesScreen extends ConsumerStatefulWidget {
-  const SellerInstallZonesScreen({super.key, this.onBehalfOfUid});
+  const SellerInstallZonesScreen({super.key, this.onBehalfOfUid, this.afterListing = false});
 
   /// CRM: ekip usta adına montaj ilçelerini giriyor.
   final String? onBehalfOfUid;
+
+  /// Opened right after a product was saved with no district on file.
+  final bool afterListing;
 
   @override
   ConsumerState<SellerInstallZonesScreen> createState() => _SellerInstallZonesScreenState();
 }
 
 class _SellerInstallZonesScreenState extends ConsumerState<SellerInstallZonesScreen> {
-  final Map<String, TextEditingController> _controllers = {
+  /// Province -> districts as the server knows them; empty if it could not be
+  /// read, and then the screen stays on İzmir as before.
+  Map<String, List<String>> _areas = const {};
+  String _city = ProductMarketplace.pilotCity;
+  Map<String, TextEditingController> _controllers = {
     for (final d in izmirDistricts()) d: TextEditingController(),
   };
+
+  /// What was typed for a province, kept while another one is looked at.
+  final Map<String, Map<String, String>> _drafts = {};
   final _bulk = TextEditingController();
   bool _loading = true;
   bool _busy = false;
+
+  /// Shows [city]'s districts, with [texts] (district -> fee as typed) filled in.
+  void _showCity(String city, Map<String, String> texts) {
+    for (final c in _controllers.values) {
+      c.dispose();
+    }
+    _city = city;
+    _controllers = {
+      for (final d in _areas[city] ?? izmirDistricts())
+        d: TextEditingController(text: texts[d] ?? ''),
+    };
+  }
+
+  void _pickCity(String city) {
+    if (city == _city) return;
+    setState(() {
+      _drafts[_city] = {
+        for (final e in _controllers.entries)
+          if (e.value.text.trim().isNotEmpty) e.key: e.value.text,
+      };
+      _showCity(city, _drafts[city] ?? const {});
+    });
+  }
 
   @override
   void initState() {
@@ -672,11 +912,21 @@ class _SellerInstallZonesScreenState extends ConsumerState<SellerInstallZonesScr
       _loading = false;
       return;
     }
-    ref.read(productMarketplaceServiceProvider).sellerZoneFees(uid).then((fees) {
+    final service = ref.read(productMarketplaceServiceProvider);
+    Future.wait<Object>([
+      service.sellerZoneFees(uid),
+      service.sellerZoneCity(uid),
+      // Without the list the screen still works for İzmir.
+      ProductInstallAreas.load().catchError((_) => const <String, List<String>>{}),
+    ]).then((loaded) {
       if (!mounted) return;
+      final fees = loaded[0] as Map<String, double>;
+      final city = loaded[1] as String;
       setState(() {
-        fees.forEach((d, fee) {
-          if (fee > 0) _controllers[d]?.text = fee % 1 == 0 ? fee.toInt().toString() : '$fee';
+        _areas = loaded[2] as Map<String, List<String>>;
+        _showCity(_areas.containsKey(city) ? city : ProductMarketplace.pilotCity, {
+          for (final e in fees.entries)
+            if (e.value > 0) e.key: tlInputText(e.value),
         });
         _loading = false;
       });
@@ -696,18 +946,33 @@ class _SellerInstallZonesScreenState extends ConsumerState<SellerInstallZonesScr
 
   Future<void> _save() async {
     final fees = <String, double>{};
+    final unreadable = <String>[];
     _controllers.forEach((d, c) {
-      final v = double.tryParse(c.text.replaceAll(',', '.').trim());
-      if (v != null && v > 0) fees[d] = v;
+      if (c.text.trim().isEmpty) return;
+      final v = parseTlAmount(c.text);
+      if (v == null) {
+        unreadable.add(d);
+      } else if (v > 0) {
+        fees[d] = v;
+      }
     });
+    if (unreadable.isNotEmpty) {
+      showThemedSnackBar(context, '${unreadable.first}: ücreti rakamla yazın (ör. 500).',
+          type: FeedbackType.warning);
+      return;
+    }
     if (fees.isEmpty) {
       showThemedSnackBar(context, 'En az bir ilçeye montaj ücreti girin.', type: FeedbackType.warning);
       return;
     }
     setState(() => _busy = true);
     try {
-      await ref.read(productMarketplaceServiceProvider).setZones(fees, onBehalfOfUid: widget.onBehalfOfUid);
-      if (mounted) showThemedSnackBar(context, 'Montaj ilçeleri kaydedildi.', type: FeedbackType.success);
+      await ref
+          .read(productMarketplaceServiceProvider)
+          .setZones(fees, city: _city, onBehalfOfUid: widget.onBehalfOfUid);
+      if (!mounted) return;
+      showThemedSnackBar(context, 'Montaj ilçeleri kaydedildi.', type: FeedbackType.success);
+      if (widget.afterListing) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) showThemedSnackBar(context, _errorText(e, 'Kaydedilemedi.'), type: FeedbackType.error);
     } finally {
@@ -726,6 +991,29 @@ class _SellerInstallZonesScreenState extends ConsumerState<SellerInstallZonesScr
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (widget.afterListing) ...[
+                  SectionCard(child: titleText(ProductMarketplace.installZonesNeededNote)),
+                  const SizedBox(height: 12),
+                ],
+                if (_areas.isNotEmpty) ...[
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('install-zone-city-$_city'),
+                    initialValue: _city,
+                    isExpanded: true,
+                    dropdownColor: AppTheme.surfaceOlive,
+                    style: style,
+                    decoration: const InputDecoration(
+                      labelText: 'Montaj yaptığınız il',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      for (final name in _areas.keys)
+                        DropdownMenuItem(value: name, child: Text(name)),
+                    ],
+                    onChanged: _busy ? null : (city) => _pickCity(city ?? _city),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 mutedText('Gittiğiniz her ilçe için montaj ücretinizi (size ödenecek tutar) yazın. '
                     'Boş bıraktığınız ilçelerde ürünleriniz "montaj yok" görünür.'),
                 const SizedBox(height: 12),
@@ -735,7 +1023,7 @@ class _SellerInstallZonesScreenState extends ConsumerState<SellerInstallZonesScr
                       child: TextField(
                         controller: _bulk,
                         style: style,
-                        keyboardType: TextInputType.number,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         decoration: const InputDecoration(
                           labelText: 'Tüm boş ilçelere uygula (TL)',
                           border: OutlineInputBorder(),
@@ -764,7 +1052,7 @@ class _SellerInstallZonesScreenState extends ConsumerState<SellerInstallZonesScr
                             child: TextField(
                               controller: e.value,
                               style: style,
-                              keyboardType: TextInputType.number,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
                               decoration: const InputDecoration(
                                 isDense: true,
                                 suffixText: 'TL',

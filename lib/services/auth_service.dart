@@ -9,6 +9,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:crypto/crypto.dart';
 import '../core/auth/google_sign_in_lifecycle.dart';
+import '../core/auth/profile_setup_retry.dart';
 import '../core/crm/staff_authority_service.dart';
 import '../core/firebase/firestore_bootstrap.dart';
 import '../core/test_accounts/test_account_constants.dart';
@@ -364,11 +365,13 @@ class AuthService {
   Future<UserModel?> completeAuthenticatedGoogleUser({
     required User firebaseUser,
     required String userType,
+    String? registrationPhone,
   }) async {
     try {
       return _completeAuthenticatedGoogleUser(
         firebaseUser: firebaseUser,
         userType: userType,
+        registrationPhone: registrationPhone,
       );
     } on FirebaseAuthException catch (error) {
       throw _handleAuthException(error);
@@ -380,12 +383,21 @@ class AuthService {
     required String userType,
     String? registrationPhone,
   }) async {
-    await _auth
-        .authStateChanges()
-        .firstWhere((user) => user?.uid == firebaseUser.uid)
-        .timeout(const Duration(seconds: 10));
+    try {
+      await _auth
+          .authStateChanges()
+          .firstWhere((user) => user?.uid == firebaseUser.uid)
+          .timeout(const Duration(seconds: 10));
+    } on TimeoutException {
+      // A slow auth stream must not abort profile creation when the SDK
+      // already holds this user's session.
+      if (_auth.currentUser?.uid != firebaseUser.uid) rethrow;
+    }
 
-    final existingUser = await getUserById(firebaseUser.uid);
+    final existingUser = await ProfileSetupRetry.run(
+      () => getUserById(firebaseUser.uid),
+      label: 'read-profile',
+    );
     if (existingUser != null) {
       return _resolveSignInWithRole(
         existingUser: existingUser,
@@ -393,9 +405,12 @@ class AuthService {
       );
     }
 
-    final staffUser = await _resolvePostLoginUserModel(
-      firebaseUser,
-      preferredUserType: userType,
+    final staffUser = await ProfileSetupRetry.run(
+      () => _resolvePostLoginUserModel(
+        firebaseUser,
+        preferredUserType: userType,
+      ),
+      label: 'resolve-staff',
     );
     if (staffUser != null) return staffUser;
 
@@ -420,10 +435,13 @@ class AuthService {
       isProvider: userType == 'provider',
       createdAt: DateTime.now(),
     );
-    await _firestore
-        .collection('users')
-        .doc(firebaseUser.uid)
-        .set(newUser.toMap());
+    await ProfileSetupRetry.run(
+      () => _firestore
+          .collection('users')
+          .doc(firebaseUser.uid)
+          .set(newUser.toMap()),
+      label: 'write-profile',
+    );
     if (!TestAccountConstants.isMatrixEmail(firebaseUser.email)) {
       unawaited(
         AnalyticsService.instance.logSignUp('google', role: userType),

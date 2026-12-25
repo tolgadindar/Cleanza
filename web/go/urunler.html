@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#2f3e2e">
+  <title>Cleanza - Montaj Dahil Ürünler</title>
+  <!--
+    All products that can be bought right now: /go/urunler?ilce=<district>&utm_...
+    The last card of a carousel ad lands here, and so does the video card
+    (utm_content=video_...). Both, and the ads' "see more" link
+    (utm_content=daha_fazla), get the products of the video first. Plain HTML for the same reason as
+    /go/urun (ads open in an in-app browser where index.html never boots
+    Flutter). Which products are listed, their order, price and badge come from
+    getProductSalesPage { view: 'showcase' } through ./urun-vitrin.js; nothing is
+    computed here. A card opens /go/urun?id=... with the ad's own parameters and
+    the chosen district. GA4 + Meta Pixel send a page view only after cookie
+    consent; ViewContent stays on the product page.
+  -->
+  <link rel="preconnect" href="https://europe-west1-cleanza-d4662.cloudfunctions.net" crossorigin>
+  <link rel="preconnect" href="https://firebasestorage.googleapis.com">
+  <link rel="preload" href="/__/firebase/init.json" as="fetch" crossorigin>
+  <link rel="modulepreload" href="/go/adim-sayaci.js?v=20261219">
+  <style>
+    *{box-sizing:border-box}html,body{min-height:100%;margin:0}
+    body{background:linear-gradient(145deg,#243324,#344634);color:#f7f3e8;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:14px 14px 90px}
+    main{width:min(100%,520px);margin:0 auto}
+    .card{background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:18px 16px;margin-top:14px}
+    [hidden]{display:none!important}
+    h1{font-size:23px;line-height:1.25;margin:6px 0}
+    h2{font-size:18px;margin:0 0 6px;color:#f5a20a}
+    .sub,.hint{font-size:13px;color:rgba(247,243,232,.7);margin:4px 0 0;line-height:1.45}
+    .text{line-height:1.5;margin:8px 0 0}
+    label{display:block;font-weight:700;margin:14px 0 6px}
+    select{width:100%;font:inherit;font-size:16px;color:#f7f3e8;background:rgba(0,0,0,.22);border:1px solid rgba(247,243,232,.3);border-radius:13px;padding:13px}
+    select option{color:#243324}
+    button{width:100%;margin-top:14px;border:0;border-radius:15px;padding:16px;font:inherit;font-weight:850;font-size:17px;background:#f5a20a;color:#243324;cursor:pointer}
+    button[disabled]{opacity:.55}
+    a{color:#f5a20a}
+    .wa{display:block;margin-top:14px;text-align:center;color:#f7f3e8;border:1px solid rgba(247,243,232,.4);border-radius:15px;padding:13px;text-decoration:none;font-weight:700}
+    .sect{grid-column:1/-1;margin:12px 0 0}
+    #consent{position:fixed;left:0;right:0;bottom:0;box-shadow:0 -6px 24px rgba(0,0,0,.25);z-index:10;background:#fff;color:#243324;padding:8px 12px;font-size:12px;line-height:1.35;display:flex;align-items:center;gap:10px}
+    #consent div{display:flex;gap:6px;flex:none}
+    #consent button{margin:0;width:auto;padding:9px 11px;font-size:13px;border-radius:10px;font-weight:700;background:#344634;color:#fff}
+    #consent .no{background:#e7ebe4;color:#243324}
+    #consent a{color:#243324}
+  </style>
+</head>
+<body><main>
+  <h1 id="title">Montaj dahil ürünler</h1>
+  <p class="sub">Ürün ve montaj tek fiyatta. Usta evinize gelir, takar.</p>
+
+  <label for="district">İlçeniz (İzmir)</label>
+  <select id="district"><option value="">Tüm İzmir</option></select>
+  <p class="hint" id="district-hint">İlçenizi seçin, montaj dahil fiyatı görün.</p>
+
+  <section class="card" id="view-loading"><p class="text">Ürünler yükleniyor...</p></section>
+
+  <section class="card" id="view-offline" hidden>
+    <h2>Bağlantı kurulamadı</h2>
+    <p class="text">İnternetinizi kontrol edip tekrar deneyin.</p>
+    <button type="button" id="retry">Tekrar dene</button>
+  </section>
+
+  <section class="card" id="view-empty" hidden>
+    <h2>Şu anda satışta ürün yok</h2>
+    <p class="text">Yeni ürünler çok yakında burada olacak.</p>
+  </section>
+
+  <div class="vitrin-grid" id="grid" hidden></div>
+  <button type="button" id="more" hidden>Daha fazla göster</button>
+</main>
+<div id="consent" hidden role="dialog" aria-label="Çerez tercihi">
+  <span>Reklam ve site ölçümü için çerez kullanmamıza izin verir misiniz? Reddederseniz site aynen çalışır. <a href="/gizlilik" target="_blank" rel="noopener">Ayrıntı</a></span>
+  <div><button type="button" class="no" id="consent-no">Reddet</button><button type="button" id="consent-yes">Kabul et</button></div>
+</div>
+<script type="module">
+  import * as vitrin from './urun-vitrin.js?v=20261219';
+
+  // --- Cookie-free step counter (./adim-sayaci.js) ---------------------------
+  const counter = import('./adim-sayaci.js?v=20261219').then((m) => {
+    m.watchVisit(() => step('kaydirdi'), () => step('kaldi_10sn'));
+    m.watchDepth(() => step('kaydirma_50'), () => step('kaydirma_90'));
+    return m.stepCounter('urunler');
+  }).catch(() => () => {});
+  const step = (name, extra) => { counter.then((send) => send(name, extra)); };
+  step('acildi');
+
+  // --- Visitors of the ads -----------------------------------------------------
+  // The ad's video shows these six (owner, 17 Dec 2026: its visitors landed on
+  // a general list and left). Change them together with the ad's video. Price,
+  // photo and whether a product is on sale still come from the server; one that
+  // is not on sale is simply not shown.
+  const VIDEO_PRODUCTS = [
+    'U9s1GjMiRkeIpQaa3HoP',  // Kıvrım LED Avize Kristal Küreli Altın
+    'jb7Irf2yOVDHKODrKVkR',  // Kristal 2 Katlı Zincirli Sarkıt Altın
+    'Ea3HBsnTBtDt99u20Ryi',  // Amber Çift Camlı 3'lü Sarkıt Avize Krom
+    'gOIIrvr2u1hSHB8MWfwP',  // Altın Kristal Silindir Sarkıt Avize
+    'i2h748wp71R07Y863VcN',  // Siyah Tel Kafes Füme Camlı Tekli Sarkıt
+    'c4myDdSD5rCCgMv68D0x',  // Siyah Elmas Tel Kafes Tekli Sarkıt
+  ];
+  const adLink = new URLSearchParams(location.search).get('utm_content') || '';
+  const fromVideo = /^video(_|$)/.test(adLink);
+  // "See more" of every carousel, the one without a video too: the same order,
+  // but the title does not speak of a video and the video steps are not counted.
+  const fromMore = /^daha_fazla(_|$)/.test(adLink);
+  if (fromVideo) step('videodan_geldi');
+
+  /** The first page of cards with the video's products on top, the rest under their own heading. */
+  function videoFirst(items) {
+    const seen = VIDEO_PRODUCTS.map((id) => items.find((item) => item.id === id)).filter(Boolean);
+    $('title').textContent = !seen.length ? 'Montaj dahil ürünler'
+      : fromVideo ? 'Videoda gördüğünüz avizeler' : 'Montaj dahil avizeler';
+    const rest = items.filter((item) => !seen.includes(item));
+    const cards = seen.map((item, i) => {
+      const link = vitrin.card(item, district, i < FIRST_SCREEN);
+      if (fromVideo) link.dataset.video = '1';
+      return link;
+    });
+    if (seen.length && rest.length) {
+      const heading = document.createElement('h2');
+      heading.className = 'sect';
+      heading.textContent = 'Diğer ürünler';
+      cards.push(heading);
+    }
+    return cards.concat(rest.map((item, i) => vitrin.card(item, district, seen.length + i < FIRST_SCREEN)));
+  }
+
+  const PAGE_SIZE = 24;
+  const FIRST_SCREEN = 4;  // cards whose photos load at once
+  const $ = (id) => document.getElementById(id);
+  let district = vitrin.savedDistrict();
+  let shown = 0;   // cards on screen
+  let run = 0;     // only the latest request draws
+
+  function show(name) {
+    ['loading', 'offline', 'empty'].forEach((v) => { $('view-' + v).hidden = v !== name; });
+    $('grid').hidden = name !== 'grid';
+    if (name !== 'grid') $('more').hidden = true;
+  }
+
+  function fillDistricts(names) {
+    const select = $('district');
+    if (select.options.length > 1 || !names.length) return;
+    names.forEach((name) => select.add(new Option(name, name)));
+    select.value = district;
+    if (select.selectedIndex < 0) { district = ''; select.value = ''; }
+  }
+
+  // `more` adds the next cards under the ones already on screen.
+  async function load(more) {
+    const mine = ++run;
+    if (!more) { shown = 0; show('loading'); }
+    $('more').disabled = true;
+    let data;
+    try {
+      data = await vitrin.fetchShowcase(vitrin.publicCall, { district, limit: PAGE_SIZE, offset: shown });
+    } catch (e) {
+      if (mine === run) { $('more').disabled = false; if (!more) { show('offline'); step('hata'); } }
+      return;
+    }
+    if (mine !== run) return;
+    fillDistricts(data.districts);
+    const cards = (fromVideo || fromMore) && !more
+      ? videoFirst(data.items)
+      : data.items.map((item, i) => vitrin.card(item, district, !more && i < FIRST_SCREEN));
+    if (more) $('grid').append(...cards);
+    else $('grid').replaceChildren(...cards);
+    shown += data.items.length;
+    show(shown ? 'grid' : 'empty');
+    if (shown) step('urunler_gorundu');
+    $('more').hidden = !shown || shown >= data.total || !cards.length;
+    $('more').disabled = false;
+    $('district-hint').textContent = district
+      ? district + ' için montaj dahil fiyatlar gösteriliyor.'
+      : 'İlçenizi seçin, montaj dahil fiyatı görün.';
+  }
+
+  $('district').addEventListener('change', () => {
+    district = $('district').value;
+    vitrin.saveDistrict(district);
+    if (district) step('ilce_secildi', { d: district });
+    load(false);
+  });
+  // The list was opened, whether or not a district is then chosen.
+  ['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach((type) => {
+    $('district').addEventListener(type, () => step('ilce_listesi_acildi'), { passive: true });
+  });
+  $('more').addEventListener('click', () => load(true));
+  $('grid').addEventListener('click', (e) => {
+    const link = e.target.closest('a');
+    if (!link) return;
+    step('urune_tiklandi');
+    if (link.dataset.video) step('video_urunu_tiklandi');
+  });
+  $('retry').addEventListener('click', () => load(false));
+
+  vitrin.measureAfterConsent($('consent'), $('consent-yes'), $('consent-no'),
+    (answer) => step(answer === 'yes' ? 'cerez_kabul' : 'cerez_red'));
+  load(false);
+</script>
+</body>
+</html>

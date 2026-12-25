@@ -32,6 +32,35 @@ void main() {
       expect(missing, isEmpty);
     });
 
+    test('a product order never asks for the identity number', () {
+      expect(
+        CustomerPaymentIdentityScreen.missingFields(
+          {},
+          forProductOrder: true,
+        ),
+        {'name', 'city', 'address'},
+      );
+      expect(
+        CustomerPaymentIdentityScreen.missingFields({
+          'fullName': 'Ismail Kaya',
+          'city': 'İzmir',
+          'verifiedAddress': 'Alsancak Mah. 1. Sokak No 5',
+        }, forProductOrder: true),
+        isEmpty,
+      );
+    });
+
+    test('a service payment without the identity number still asks for it', () {
+      expect(
+        CustomerPaymentIdentityScreen.missingFields({
+          'fullName': 'Ismail Kaya',
+          'city': 'İzmir',
+          'verifiedAddress': 'Alsancak Mah. 1. Sokak No 5',
+        }),
+        {'identityNumber'},
+      );
+    });
+
     test('complete account asks for nothing', () {
       expect(
         CustomerPaymentIdentityScreen.missingFields({

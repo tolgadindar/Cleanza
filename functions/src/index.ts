@@ -48,8 +48,10 @@ import {
 } from './notifications/dispatch_notification_callable';
 import { processNotificationReminders } from './notifications/reminder_worker';
 import { providerOnboardingNurtureCron, adminRunProviderOnboardingNurture } from './marketplace/provider_onboarding_nurture';
+import { providerOutreachAutomation } from './marketplace/provider_outreach';
+import { providerReviewAutomation, providerReviewDocsAutomation } from './admin/provider_review_automation';
 import { providerDocumentNudgeCron } from './marketplace/provider_document_nudge';
-import { providerLeadFollowUpCron, providerLeadFollowUpDigestCron } from './marketplace/provider_lead_follow_up';
+import { providerLeadFirstCall, providerLeadFollowUpCron, providerLeadFollowUpDigestCron } from './marketplace/provider_lead_follow_up';
 import { providerFinanceNurtureCron, adminRunProviderFinanceNurture } from './payments/provider_finance_nurture';
 import { customerOnboardingNurtureCron, adminRunCustomerOnboardingNurture } from './marketplace/customer_onboarding_nurture';
 import { repairAllUserNotificationSettings } from './notifications/repair_notification_settings_callable';
@@ -253,12 +255,18 @@ import {
   quoteProductOrder,
   respondProductOrder,
 } from './marketplace/product_orders';
+import { declareProductWithdrawal } from './marketplace/product_withdrawal';
 import {
   reviewProductListing,
   setProductListingAvailability,
+  setProductListingFeatured,
   setProviderInstallZones,
   upsertProductListing,
+  productSellerTerms,
 } from './marketplace/product_catalog';
+import { attachProductInvoice, getProductInvoiceInfo } from './marketplace/product_invoice';
+import { listCommissionInvoices, markCommissionInvoice } from './payments/commission_invoices';
+import { getProductSalesPage } from './marketplace/product_sales_page';
 import {
   setProviderCapabilityStatus,
   listProviderCapabilityRequests,
@@ -294,6 +302,7 @@ import {
 import { trackMetaServerEvent } from './growth/meta_conversions_api';
 import { getGrowthDashboardSnapshot } from './growth/growth_dashboard';
 import { sendDailyGrowthReport, sendDailyGrowthReportNow } from './growth/daily_growth_report';
+import { logLandingFunnelStep } from './growth/landing_funnel_steps';
 import {
   acknowledgeRegulatedReport,
   submitMaintenanceVisitReport,
@@ -317,6 +326,14 @@ import {
   getAdminOperationalLocation,
   repairAdminJobTestDataFlag,
 } from './admin/admin_operations';
+
+export { listIncompleteSignups } from './admin/incomplete_signups';
+export { createProviderSignupLink, providerSignupLink } from './identity/provider_signup_link';
+export { sendProviderSignupSms, providerSignupSmsCron } from './identity/provider_signup_sms';
+export { firstProductSmsCron } from './marketplace/first_product_sms';
+export { sellerProspectAutomation, sellerProspectOutreachCron } from './marketplace/seller_prospect_outreach';
+export { getCrmSellerApplications, updateCrmSellerApplication } from './admin/seller_applications';
+export { listSellerProspectQueue, recordSellerProspectOutcome } from './marketplace/seller_prospect_queue';
 import {
   ensureProtectedSuperAdmin,
   getAdminStaffList,
@@ -536,6 +553,9 @@ export {
   adminTriggerSatisfactionCall,
   adminTriggerCustomAiCall,
   resolveCrmCaseAutomation,
+  providerOutreachAutomation,
+  providerReviewAutomation,
+  providerReviewDocsAutomation,
   elevenLabsListVoices,
   elevenLabsSynthesizeNarration,
   adminCorrectProviderCategories,
@@ -666,6 +686,7 @@ export {
   processNotificationReminders,
   providerOnboardingNurtureCron,
   providerDocumentNudgeCron,
+  providerLeadFirstCall,
   providerLeadFollowUpCron,
   providerLeadFollowUpDigestCron,
   adminRunProviderOnboardingNurture,
@@ -857,8 +878,10 @@ export {
   getGrowthDashboardSnapshot,
   sendDailyGrowthReport,
   sendDailyGrowthReportNow,
+  logLandingFunnelStep,
   submitJobReview,
   upsertProductListing,
+  productSellerTerms,
   setProductListingAvailability,
   setProviderInstallZones,
   reviewProductListing,
@@ -867,6 +890,7 @@ export {
   respondProductOrder,
   markProductInstalled,
   cancelProductOrder,
+  declareProductWithdrawal,
   expireProductOrders,
   autoConfirmProductOrders,
   submitPestApplicationReport,
@@ -874,6 +898,9 @@ export {
   submitReportCorrection,
   acknowledgeRegulatedReport,
 };
+export { getProductSalesPage, setProductListingFeatured };
+export { getProductInvoiceInfo, attachProductInvoice };
+export { listCommissionInvoices, markCommissionInvoice };
 
 admin.initializeApp();
 const db = admin.firestore();

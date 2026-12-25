@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/crm/crm_permission_guard.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/staff_model.dart';
@@ -60,19 +61,6 @@ class _CrmAgentDashboardScreenState extends State<CrmAgentDashboardScreen> {
           );
         }
         final data = snapshot.data ?? {};
-        final cards = [
-          _KpiCard('Atanan kayıtlar', data['assignedCases']),
-          _KpiCard('Acil kayıtlar', data['urgentCases']),
-          _KpiCard('Geciken görevler', data['overdueTasks']),
-          _KpiCard('Müşteri bekliyor', data['waitingForCustomer']),
-          _KpiCard('Usta bekliyor', data['waitingForProvider']),
-          _KpiCard('Ekip bekliyor', data['waitingForInternalTeam']),
-          _KpiCard('Açık şikayetler', data['unresolvedComplaints']),
-          _KpiCard('Acil vakalar', data['emergencyCases']),
-          _KpiCard('Bugün çözülen', data['resolvedToday']),
-          _KpiCard('Bugün kayıt olan müşteri', data['newCustomersToday']),
-          _KpiCard('Bugün kayıt olan usta', data['newProvidersToday']),
-        ];
         return RefreshIndicator(
           color: AppTheme.accentMustard,
           onRefresh: () async => _load(),
@@ -88,10 +76,10 @@ class _CrmAgentDashboardScreenState extends State<CrmAgentDashboardScreen> {
                 style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.bold, fontSize: 16),
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: cards,
+              CrmDashboardKpiGrid(
+                data: data,
+                staff: widget.staff,
+                onOpenSection: widget.onOpenSection,
               ),
             ],
           ),
@@ -101,11 +89,68 @@ class _CrmAgentDashboardScreenState extends State<CrmAgentDashboardScreen> {
   }
 }
 
+/// One "Operasyon özeti" card: its label, the `getAgentDashboard` field it
+/// shows, and the CRM section that holds the records behind the number.
+/// Owner report 2026-12-13: the cards showed counts (e.g. "Geciken görevler
+/// 23") but tapping them did nothing, so the work behind a number was one
+/// menu hunt away.
+typedef CrmDashboardKpi = ({String label, String dataKey, CrmSection section});
+
+const List<CrmDashboardKpi> crmDashboardKpis = [
+  (label: 'Atanan kayıtlar', dataKey: 'assignedCases', section: CrmSection.myQueue),
+  (label: 'Acil kayıtlar', dataKey: 'urgentCases', section: CrmSection.supportCases),
+  (label: 'Geciken görevler', dataKey: 'overdueTasks', section: CrmSection.tasks),
+  (label: 'Müşteri bekliyor', dataKey: 'waitingForCustomer', section: CrmSection.supportCases),
+  (label: 'Usta bekliyor', dataKey: 'waitingForProvider', section: CrmSection.supportCases),
+  (label: 'Ekip bekliyor', dataKey: 'waitingForInternalTeam', section: CrmSection.supportCases),
+  (label: 'Açık şikayetler', dataKey: 'unresolvedComplaints', section: CrmSection.supportCases),
+  (label: 'Acil vakalar', dataKey: 'emergencyCases', section: CrmSection.supportCases),
+  (label: 'Bugün çözülen', dataKey: 'resolvedToday', section: CrmSection.supportCases),
+  (label: 'Bugün kayıt olan müşteri', dataKey: 'newCustomersToday', section: CrmSection.customers),
+  (label: 'Bugün kayıt olan usta', dataKey: 'newProvidersToday', section: CrmSection.providers),
+];
+
+/// The "Operasyon özeti" cards. A card opens its section only when this staff
+/// member may open it: the shell's `_go` refuses the others without a word, so
+/// such a card is drawn as a plain number, not as a tap that does nothing.
+class CrmDashboardKpiGrid extends StatelessWidget {
+  const CrmDashboardKpiGrid({
+    super.key,
+    required this.data,
+    required this.staff,
+    this.onOpenSection,
+  });
+
+  final Map<String, dynamic> data;
+  final StaffModel staff;
+  final void Function(CrmSection section)? onOpenSection;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = onOpenSection;
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      children: [
+        for (final kpi in crmDashboardKpis)
+          _KpiCard(
+            kpi.label,
+            data[kpi.dataKey],
+            onTap: open == null || !CrmPermissionGuard.sectionAllowed(staff, kpi.section.name)
+                ? null
+                : () => open(kpi.section),
+          ),
+      ],
+    );
+  }
+}
+
 class _KpiCard extends StatelessWidget {
-  const _KpiCard(this.label, this.value);
+  const _KpiCard(this.label, this.value, {this.onTap});
 
   final String label;
   final dynamic value;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -113,18 +158,31 @@ class _KpiCard extends StatelessWidget {
       width: 160,
       child: Card(
         color: AppTheme.surfaceOlive,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12)),
-              const SizedBox(height: 8),
-              Text(
-                '${value ?? 0}',
-                style: TextStyle(color: AppTheme.accentMustard, fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-            ],
+        child: InkWell(
+          key: Key('crm_kpi_$label'),
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(label, style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12)),
+                    ),
+                    if (onTap != null)
+                      Icon(Icons.chevron_right, size: 16, color: AppTheme.secondaryGrey),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${value ?? 0}',
+                  style: TextStyle(color: AppTheme.accentMustard, fontSize: 24, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
           ),
         ),
       ),

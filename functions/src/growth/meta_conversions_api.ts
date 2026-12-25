@@ -9,6 +9,7 @@
  * ad-lead Pixel event too (see analytics_service.dart), same as
  * provider_quick_lead.ts's public, App-Check-protected callable.
  */
+import * as admin from 'firebase-admin';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import { resolveClientIp } from '../payments/payment_helpers';
@@ -20,7 +21,22 @@ const META_PIXEL_ID = '2168595740419823';
 const META_GRAPH_VERSION = 'v21.0';
 
 // Must match the event names the browser Pixel actually fires in web/index.html.
-const ALLOWED_EVENT_NAMES = new Set(['CompleteRegistration', 'Lead', 'JobCreated']);
+const ALLOWED_EVENT_NAMES = new Set(['CompleteRegistration', 'Lead', 'JobCreated', 'Purchase']);
+
+/**
+ * A purchase is reported only for the caller's own paid product order (the
+ * event id is the order id), with the amount read here, never from the browser.
+ */
+async function paidOrderTotal(uid: string | undefined, orderId: string): Promise<number | null> {
+  if (!uid || !/^[A-Za-z0-9_-]{12,64}$/.test(orderId)) return null;
+  const db = admin.firestore();
+  const job = (await db.collection('jobs').doc(orderId).get()).data();
+  if (!job || job.customerId !== uid || job.jobKind !== 'product_install') return null;
+  if (job.isPaid !== true || job.isTestData === true) return null;
+  const summary = await db.collection('productOrderPrivate').doc(orderId).collection('customer').doc('summary').get();
+  const total = Number(summary.data()?.customerTotal);
+  return total > 0 ? total : null;
+}
 
 function clean(value: unknown, maxLen: number): string | null {
   if (typeof value !== 'string') return null;
@@ -64,6 +80,8 @@ export async function sendMetaCapiEvent(params: {
   fbc: string | null;
   clientIp: string | null;
   clientUserAgent: string | null;
+  /** Amount in Turkish lira, for Purchase. */
+  value?: number;
 }): Promise<MetaCapiSendResult> {
   const accessToken = readAccessToken();
   if (!accessToken) {
@@ -89,6 +107,7 @@ export async function sendMetaCapiEvent(params: {
         action_source: 'website',
         ...(eventSourceUrl ? { event_source_url: eventSourceUrl } : {}),
         user_data: userData,
+        ...(params.value ? { custom_data: { value: params.value, currency: 'TRY' } } : {}),
       },
     ],
   };
@@ -138,6 +157,13 @@ export async function trackMetaServerEventHandler(request: CallableRequest) {
     return { status: 'consent_missing' as const };
   }
 
+  let value: number | undefined;
+  if (eventName === 'Purchase') {
+    const total = await paidOrderTotal(request.auth?.uid, eventId);
+    if (total == null) return { status: 'not_a_paid_order' as const };
+    value = total;
+  }
+
   const eventSourceUrl = sanitizeEventSourceUrl(clean(request.data?.eventSourceUrl, 300));
   const fbp = clean(request.data?.fbp, 120);
   const fbc = clean(request.data?.fbc, 120);
@@ -152,9 +178,11 @@ export async function trackMetaServerEventHandler(request: CallableRequest) {
     fbc,
     clientIp,
     clientUserAgent,
+    value,
   });
 
-  return { status: result.status };
+  // A failed ad delivery does not invalidate a purchase verified above.
+  return { status: result.status, ...(value === undefined ? {} : { verifiedPaidTotal: value }) };
 }
 
 export const trackMetaServerEvent = onCall(

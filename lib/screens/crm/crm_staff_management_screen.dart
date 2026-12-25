@@ -8,17 +8,30 @@ import '../../models/staff_model.dart';
 import '../../services/staff_management_service.dart';
 
 class CrmStaffManagementScreen extends StatefulWidget {
-  const CrmStaffManagementScreen({super.key, required this.staff});
+  const CrmStaffManagementScreen({super.key, required this.staff, this.service});
 
   final StaffModel staff;
+
+  /// Test seam; production builds its own.
+  final StaffManagementService? service;
 
   @override
   State<CrmStaffManagementScreen> createState() =>
       _CrmStaffManagementScreenState();
 }
 
+/// These fields set a temporary password for someone else. They are plain
+/// text fields on purpose. Chrome's password manager drops the signed-in
+/// admin's own saved password into any password-type input here as soon as it
+/// gets focus, also one marked `new-password` (measured on the live site,
+/// 2026-12-13), and whatever is in the field becomes the new account's
+/// password. On the web an obscured field is always a password-type input, so
+/// the text is shown instead: the admin reads it out to the person anyway.
+const _otherPersonsPasswordKeyboard = TextInputType.visiblePassword;
+
 class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
-  final _service = StaffManagementService();
+  late final StaffManagementService _service =
+      widget.service ?? StaffManagementService();
   final _reasonController = TextEditingController();
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
@@ -28,7 +41,6 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
   final _newLastNameController = TextEditingController();
   final _newEmailController = TextEditingController();
   final _newPasswordController = TextEditingController();
-  bool _newPasswordVisible = false;
   String _newRoleTemplate = 'customer_support_agent';
   bool _loading = true;
   String? _error;
@@ -525,22 +537,21 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
 
   Future<String?> _promptPasswordChoice() async {
     final controller = TextEditingController();
-    bool visible = false;
     final result = await showDialog<String>(
       context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, setDialogState) => AlertDialog(
+      builder: (c) => Builder(
+        builder: (c) => AlertDialog(
           title: const Text('Yeni şifre'),
           content: TextField(
+            key: const Key('staff-set-password-field'),
             controller: controller,
-            obscureText: !visible,
-            decoration: InputDecoration(
+            keyboardType: _otherPersonsPasswordKeyboard,
+            autofillHints: null,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: const InputDecoration(
               labelText: 'Şifre (boş bırakılırsa otomatik üretilir)',
               helperText: 'Belirlerseniz en az 8 karakter olmalı.',
-              suffixIcon: IconButton(
-                icon: Icon(visible ? Icons.visibility_off : Icons.visibility),
-                onPressed: () => setDialogState(() => visible = !visible),
-              ),
             ),
           ),
           actions: [
@@ -697,26 +708,17 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
             ),
             const SizedBox(height: 8),
             TextField(
+              key: const Key('staff-create-password-field'),
               controller: _newPasswordController,
               enabled: !_loading,
-              obscureText: !_newPasswordVisible,
+              keyboardType: _otherPersonsPasswordKeyboard,
+              autofillHints: null,
+              autocorrect: false,
+              enableSuggestions: false,
               style: TextStyle(color: AppTheme.textCream),
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 labelText: 'Şifre (boş bırakılırsa otomatik üretilir)',
                 helperText: 'Belirlerseniz en az 8 karakter olmalı.',
-                suffixIcon: IconButton(
-                  tooltip: _newPasswordVisible
-                      ? 'Şifreyi gizle'
-                      : 'Şifreyi göster',
-                  icon: Icon(
-                    _newPasswordVisible
-                        ? Icons.visibility_off
-                        : Icons.visibility,
-                  ),
-                  onPressed: () => setState(
-                    () => _newPasswordVisible = !_newPasswordVisible,
-                  ),
-                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -821,6 +823,9 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
     final canSuspend = _canSuspendSelected(detail);
     final canReactivate = _canReactivateSelected(detail);
     final canTerminate = _canTerminateSelected(detail);
+    // The server gives a changed role that role's own permissions; the switches
+    // below still show the old role's, so they wait until the role is saved.
+    final roleChangePending = _roleTemplate != detail.summary.roleTemplate;
     return Card(
       color: AppTheme.surfaceOlive,
       child: Padding(
@@ -926,9 +931,23 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
                   .toList(),
               onChanged: mutationsLocked
                   ? null
-                  : (value) =>
-                        setState(() => _roleTemplate = value ?? _roleTemplate),
+                  : (value) => setState(() {
+                      _roleTemplate = value ?? _roleTemplate;
+                      // No half-made switch change rides along with a new role.
+                      _permissionToggles = Map<String, bool>.from(
+                        detail.permissions,
+                      );
+                    }),
             ),
+            if (roleChangePending) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Rol değişince yetkiler yeni rolün varsayılanlarına döner. '
+                'Özel yetki vermek için önce rolü kaydedin.',
+                key: const Key('staff-role-change-notice'),
+                style: TextStyle(color: AppTheme.accentMustard, fontSize: 13),
+              ),
+            ],
             const SizedBox(height: 12),
             TextField(
               controller: _reasonController,
@@ -961,7 +980,7 @@ class _CrmStaffManagementScreenState extends State<CrmStaffManagementScreen> {
                         ),
                       ),
                       value: _permissionToggles[scope] == true,
-                      onChanged: mutationsLocked
+                      onChanged: mutationsLocked || roleChangePending
                           ? null
                           : (value) => setState(() {
                               _permissionToggles[scope] = value == true;

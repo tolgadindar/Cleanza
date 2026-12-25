@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
@@ -6,6 +8,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
 import 'product_marketplace_models.dart';
+
+/// What the seller may see of the buyer once the order is accepted: `address`
+/// is shown (with the directions note), `street` is the same address without
+/// the note, for map applications.
+typedef SellerOrderContact = ({String? address, String? street, String? phone});
 
 /// Ürün + Montaj pazaryeri istemci servisi. Tüm yazımlar sunucu
 /// callable'larıyla (functions/src/marketplace/product_catalog.ts,
@@ -32,7 +39,12 @@ class ProductMarketplaceService {
         .where('status', isEqualTo: 'active')
         .where('isTestData', isEqualTo: testAccount);
     if (providerId != null) q = q.where('providerId', isEqualTo: providerId);
-    return q.limit(200).snapshots().map((s) => s.docs.map(ProductListing.fromDoc).toList());
+    // The app's shop window is İzmir until it gets a province picker; a
+    // seller's own page lists their products wherever they are.
+    return q.limit(200).snapshots().map((s) => s.docs
+        .map(ProductListing.fromDoc)
+        .where((l) => providerId != null || l.city == ProductMarketplace.pilotCity)
+        .toList());
   }
 
   Stream<ProductListing?> watchListing(String listingId) => _db
@@ -183,14 +195,40 @@ class ProductMarketplaceService {
         if (onBehalfOfUid != null) 'onBehalfOfProviderId': onBehalfOfUid,
       });
 
+  /// Satıcı şartları. [acceptVersion] yalnız satıcının kendi hesabından geçer.
+  Future<SellerTerms> sellerTerms({String? onBehalfOfUid, String? acceptVersion}) async =>
+      SellerTerms.fromMap(await _call('productSellerTerms', {
+        if (onBehalfOfUid != null) 'onBehalfOfProviderId': onBehalfOfUid,
+        if (acceptVersion != null) 'acceptVersion': acceptVersion,
+      }));
+
+  /// "Cayma bildir": bildirim kaydedilir ve anında teyit döner.
+  Future<Map<String, dynamic>> declareWithdrawal(String jobId) =>
+      _call('declareProductWithdrawal', {'jobId': jobId});
+
   Future<void> setAvailability(String listingId, String action) =>
       _call('setProductListingAvailability', {'listingId': listingId, 'action': action});
 
-  Future<void> setZones(Map<String, double> fees, {String? onBehalfOfUid}) =>
+  /// The province a seller's install zones are in; İzmir until they pick one.
+  Future<String> sellerZoneCity(String uid) async {
+    final snap = await _db.collection('providerInstallZones').doc(uid).get();
+    final city = '${snap.data()?['city'] ?? ''}';
+    return city.isEmpty ? ProductMarketplace.pilotCity : city;
+  }
+
+  Future<void> setZones(Map<String, double> fees, {required String city, String? onBehalfOfUid}) =>
       _call('setProviderInstallZones', {
         'fees': fees,
+        'city': city,
         if (onBehalfOfUid != null) 'onBehalfOfProviderId': onBehalfOfUid,
       });
+
+  /// storage.rules lets a seller upload only if
+  /// `providerCapabilities/{uid}_product_seller` is approved. The server writes
+  /// it for any approved usta; call this before the first upload. Acts on the
+  /// signed-in account, so never for staff working on someone's behalf.
+  Future<void> ensureSellerCapability() =>
+      _call('submitProviderCapabilityRequest', {'categoryId': ProductMarketplace.sellerCapability});
 
   /// Ürün görseli: `productListings/{uid}/{listingKey}/{n}.jpg` (storage.rules).
   Future<String> uploadListingImage({
@@ -215,6 +253,15 @@ class ProductMarketplaceService {
       .map(_sortedOrders)
       .map(sellerVisibleOrders);
 
+  static int pendingSellerOrderCount(List<ProductOrderView> orders) =>
+      orders.where((o) => o.stage == ProductOrderStage.awaitingSeller).length;
+
+  /// Orders waiting for the seller's answer first, the rest in their own order.
+  static List<ProductOrderView> pendingFirst(List<ProductOrderView> orders) => [
+        ...orders.where((o) => o.stage == ProductOrderStage.awaitingSeller),
+        ...orders.where((o) => o.stage != ProductOrderStage.awaitingSeller),
+      ];
+
   /// Ödenmeden iptal edilen sipariş satıcıyı ilgilendirmez (hiç işlem yapamaz);
   /// ödenip iptal/iade edilenler kayıt için listede kalır.
   static List<ProductOrderView> sellerVisibleOrders(List<ProductOrderView> orders) => orders
@@ -237,12 +284,72 @@ class ProductMarketplaceService {
     }
   }
 
+  /// Address and buyer phone for the seller, from the same record as the
+  /// address (same rule). Null when the read failed, so the screen can offer a
+  /// retry; a record without a field gives a null field.
+  ///
+  /// `street` is the address without the buyer's directions note: it is what a
+  /// map application is asked to find.
+  Future<SellerOrderContact?> sellerVisibleContact(String jobId) async {
+    try {
+      final snap = await _db.collection('jobs').doc(jobId).collection('private').doc('customer').get();
+      final d = snap.data() ?? const <String, dynamic>{};
+      final note = '${d['addressNote'] ?? ''}'.trim();
+      final full = '${d['fullAddress'] ?? d['addressLine'] ?? ''}'.trim();
+      final phone = '${d['customerPhone'] ?? ''}'.trim();
+      return (
+        address: full.isEmpty ? null : (note.isEmpty ? full : '$full ($note)'),
+        street: full.isEmpty ? null : full,
+        phone: phone.isEmpty ? null : phone,
+      );
+    } on FirebaseException {
+      return null;
+    }
+  }
+
+  /// What the seller's map application is asked to route to: the street
+  /// address, then the district and the city, so a short address such as
+  /// "Deneme Sokak No:1" is not looked up in another town. A part the buyer
+  /// already wrote is not repeated. Null when there is no street address.
+  static String? navigationDestination({required String? street, required String district}) {
+    final base = (street ?? '').trim();
+    if (base.isEmpty) return null;
+    final lower = _foldTr(base);
+    final parts = <String>[base];
+    for (final extra in [district.trim(), ProductMarketplace.pilotCity]) {
+      if (extra.isEmpty) continue;
+      // Whole word only: "Bucak Sokak" does not already name the district "Buca".
+      final asWord = RegExp('(^|[^a-zçğöşü0-9])${RegExp.escape(_foldTr(extra))}(\$|[^a-zçğöşü0-9])');
+      if (asWord.hasMatch(lower)) continue;
+      parts.add(extra);
+    }
+    return parts.join(', ');
+  }
+
+  /// Case folding that treats the Turkish dotted/dotless i alike.
+  static String _foldTr(String s) =>
+      s.replaceAll('İ', 'i').replaceAll('I', 'i').replaceAll('ı', 'i').toLowerCase();
+
   Future<void> respond(String jobId, {required bool accept, DateTime? scheduledAt, String? reason}) =>
       _call('respondProductOrder', {
         'jobId': jobId,
         'decision': accept ? 'accept' : 'reject',
         if (scheduledAt != null) 'scheduledDate': scheduledAt.toUtc().toIso8601String(),
         if (reason != null) 'reason': reason,
+      });
+
+  /// Accepted order: the seller moves the install time (the buyer is told).
+  Future<void> reschedule(String jobId, DateTime scheduledAt) => _call('respondProductOrder', {
+        'jobId': jobId,
+        'decision': 'reschedule',
+        'scheduledDate': scheduledAt.toUtc().toIso8601String(),
+      });
+
+  /// Accepted order: the seller steps back; the buyer is refunded in full.
+  Future<void> withdraw(String jobId, String reason) => _call('respondProductOrder', {
+        'jobId': jobId,
+        'decision': 'withdraw',
+        'reason': reason,
       });
 
   Future<String> uploadInstalledPhoto({
@@ -264,7 +371,25 @@ class ProductMarketplaceService {
   Future<void> confirmWithCode(String jobId, String code) =>
       _call('confirmJobOtp', {'jobId': jobId, 'otp': code});
 
+  // ---- Fatura -------------------------------------------------------------
+
+  Future<ProductInvoiceInfo> invoiceInfo(String jobId) async =>
+      ProductInvoiceInfo.fromMap(await _call('getProductInvoiceInfo', {'jobId': jobId}));
+
+  Future<void> uploadInvoice(String jobId, Uint8List bytes) =>
+      _call('attachProductInvoice', {'jobId': jobId, 'pdfBase64': base64Encode(bytes)});
+
+  /// Storage rule: only the buyer, the seller and staff can open it.
+  Future<String> invoiceUrl(String path) => FirebaseStorage.instance.ref(path).getDownloadURL();
+
   // ---- CRM ----------------------------------------------------------------
+
+  Stream<List<ProductOrderView>> watchProductOrdersForStaff() => _db
+      .collection('jobs')
+      .where('jobKind', isEqualTo: ProductMarketplace.jobKind)
+      .limit(crmListingLimit)
+      .snapshots()
+      .map(_sortedOrders);
 
   Stream<List<ProductListing>> watchPendingReview() => _db
       .collection('productListings')
@@ -332,6 +457,10 @@ class ProductMarketplaceService {
         'decision': approve ? 'approve' : 'reject',
         if (reason != null) 'reason': reason,
       });
+
+  /// Ekip: yayındaki ürünü vitrinde öne çıkarır ya da geri alır.
+  Future<void> setListingFeatured(String listingId, {required bool featured}) =>
+      _call('setProductListingFeatured', {'listingId': listingId, 'featured': featured});
 
   static List<ProductOrderView> _sortedOrders(QuerySnapshot<Map<String, dynamic>> s) {
     final list = s.docs.map(ProductOrderView.fromDoc).toList();
@@ -401,6 +530,12 @@ final productMarketplaceServiceProvider =
     Provider<ProductMarketplaceService>((ref) => ProductMarketplaceService.instance);
 
 final productCartProvider = ChangeNotifierProvider<ProductCart>((ref) => ProductCart.instance);
+
+/// Paid orders still waiting for this seller's answer (they lapse after 24 hours).
+final sellerPendingOrderCountProvider = StreamProvider.autoDispose.family<int, String>((ref, uid) => ref
+    .read(productMarketplaceServiceProvider)
+    .watchSellerOrders(uid)
+    .map(ProductMarketplaceService.pendingSellerOrderCount));
 
 final installZonesProvider = StreamProvider.family<InstallZones, String>(
   (ref, providerId) => ProductMarketplaceService.instance.watchZones(providerId),

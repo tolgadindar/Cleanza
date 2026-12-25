@@ -125,10 +125,12 @@ class AuthController {
   Future<UserModel?> completeAuthenticatedGoogleUser({
     required User firebaseUser,
     required String userType,
+    String? registrationPhone,
   }) {
     return _authService.completeAuthenticatedGoogleUser(
       firebaseUser: firebaseUser,
       userType: userType,
+      registrationPhone: registrationPhone,
     );
   }
 

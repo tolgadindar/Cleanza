@@ -18,7 +18,7 @@ import {
 } from '../marketplace/phase10_closure';
 import { hashOtpCode } from '../marketplace/job_otp_delivery';
 import { autoReleaseIyzicoPaymentForJob } from './iyzico_release';
-import { isProductInstallJob } from '../marketplace/product_order_core';
+import { isProductInstallJob, smsCodeIsDeliveryAcceptance } from '../marketplace/product_order_core';
 import { recordProductOrderCompletion } from '../marketplace/product_orders';
 
 const db = () => adminFirestore();
@@ -196,7 +196,13 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
     mock ||
     String(job.testRunId ?? '').trim().length > 0;
 
-  if (customerId) {
+  const acceptedBySmsCode = smsCodeIsDeliveryAcceptance({
+    isProductOrder: productOrder,
+    actorIsProvider,
+    actorIsCustomer,
+    matchedSmsCode: otpMatchesHash,
+  });
+  if (customerId && !acceptedBySmsCode) {
     await assertLegalRequirements({
       uid: customerId,
       actionKey: LegalProtectedAction.customerFinalDelivery,
@@ -237,6 +243,8 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
       customerOtpConfirmedAt: ts,
       completedAt: ts,
       finalDeliveryId: delivery.finalDeliveryId,
+      // How the buyer approved the delivery, kept for a later dispute.
+      ...(acceptedBySmsCode ? { deliveryAcceptedVia: 'sms_code_given_to_seller' } : {}),
     },
   };
   if (mock) {

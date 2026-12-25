@@ -393,18 +393,11 @@ class _MarketplaceHomeShellState extends State<MarketplaceHomeShell> {
         children: const [
           MarketplaceLandingScreen(),
           _LockedFeatureTab(
-            title: 'Aktif İşim',
+            title: 'İşlerim',
             description:
                 'Yayınladığınız işin canlı durumunu, usta atamasını ve '
-                'ilerlemesini burada takip edersiniz.',
+                'projelerinizin geçmişini burada takip edersiniz.',
             icon: Icons.work_outline,
-          ),
-          _LockedFeatureTab(
-            title: 'Projem',
-            description:
-                'Tamamlanan ve devam eden projelerinizin geçmişini burada '
-                'görürsünüz.',
-            icon: Icons.folder_outlined,
           ),
           _LockedFeatureTab(
             title: 'Mesajlar',
@@ -430,12 +423,7 @@ class _MarketplaceHomeShellState extends State<MarketplaceHomeShell> {
           BottomNavigationBarItem(
             icon: Icon(Icons.work_outline),
             activeIcon: Icon(Icons.work),
-            label: 'Aktif İşim',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.folder_outlined),
-            activeIcon: Icon(Icons.folder),
-            label: 'Projem',
+            label: 'İşlerim',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.chat_bubble_outline),

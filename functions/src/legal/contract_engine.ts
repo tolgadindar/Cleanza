@@ -10,6 +10,7 @@
  */
 import { createHash, randomBytes } from 'crypto';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
+import { PRODUCT_PAGE_CALLABLE_REGIONS } from '../config/callable_regions';
 import { FieldValue } from 'firebase-admin/firestore';
 
 import { adminFirestore } from '../test_accounts/admin_sdk';
@@ -1202,7 +1203,7 @@ export const seedLegalTestTemplates = onCall(
 );
 
 export const generateLegalDocumentInstance = onCall(
-  { region: 'us-central1' },
+  { region: PRODUCT_PAGE_CALLABLE_REGIONS },
   async (request) => {
     const uid = requireAuth(request);
     const data = (request.data ?? {}) as Record<string, unknown>;
@@ -1403,7 +1404,7 @@ export const generateLegalDocumentInstance = onCall(
 );
 
 export const acceptLegalDocument = onCall(
-  { region: 'us-central1' },
+  { region: PRODUCT_PAGE_CALLABLE_REGIONS },
   async (request) => {
     const uid = requireAuth(request);
     const data = (request.data ?? {}) as Record<string, unknown>;

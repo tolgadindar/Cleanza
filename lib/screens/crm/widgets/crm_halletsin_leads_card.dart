@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../features/auth/controller/firestore_provider.dart';
 import '../../../utils/feedback_utils.dart';
 import 'crm_dashboard_widgets.dart';
+import 'crm_lead_tile.dart';
 
 const _collection = 'customer_quick_leads';
 
@@ -65,7 +66,9 @@ class CrmHalletsinLeadsCard extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
       child: CrmSectionCard(
         title: 'Halletsin talepleri',
-        subtitle: 'Hizmet + telefon — arayın, ustayı bulun, fiyatı sunun',
+        subtitle:
+            'Arayın, ustayı bulun, fiyatı sunun. "Arandı" işaretlenmeyen yeni '
+            'talebi 1 saat sonra (09:00-19:00) Elif arar.',
         child: leadsAsync.when(
           loading: () => Center(
             child: Padding(
@@ -117,54 +120,42 @@ class CrmHalletsinLeadsCard extends ConsumerWidget {
     // Set server-side (customer_quick_lead.ts detectProviderIntent): an usta
     // used the customer form; the row was also copied to the usta list.
     final providerIntent = lead['providerIntent'] == true;
-    return ListTile(
+    return CrmLeadTile(
       // Live stream: a stable key keeps taps from being lost mid-rebuild.
       key: ValueKey('halletsin_lead_$id'),
-      contentPadding: EdgeInsets.zero,
-      isThreeLine: true,
-      title: Text(
-        name.isEmpty ? category : '$category · $name',
-        style: TextStyle(
-          color: AppTheme.textCream,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      subtitle: Text(
-        [
-          if (providerIntent) halletsinProviderIntentLine,
-          phone,
-          if (note.isNotEmpty) 'Not: $note',
-          sourceLine,
-          if (followUp != null) followUp,
-        ].join('\n'),
-        style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          GestureDetector(
-            onTap: () => FirebaseFirestore.instance
-                .collection(_collection)
-                .doc(id)
-                .update({'status': contacted ? 'new' : 'contacted'}),
-            child: CrmStatusChip(
-              label: contacted ? 'Arandı' : 'Beklemede',
-              color: contacted ? Colors.green : Colors.orange,
-            ),
+      title: name.isEmpty ? category : '$category · $name',
+      subtitle: [
+        if (providerIntent) halletsinProviderIntentLine,
+        phone,
+        if (note.isNotEmpty) 'Not: $note',
+        sourceLine,
+        if (followUp != null) followUp,
+      ].join('\n'),
+      actions: [
+        GestureDetector(
+          onTap: () => FirebaseFirestore.instance
+              .collection(_collection)
+              .doc(id)
+              .update({'status': contacted ? 'new' : 'contacted'}),
+          child: CrmStatusChip(
+            label: contacted ? 'Arandı' : 'Beklemede',
+            color: contacted ? Colors.green : Colors.orange,
           ),
-          if (phone.isNotEmpty)
-            IconButton(
-              tooltip: 'WhatsApp\'tan yaz',
-              icon: const Icon(Icons.chat, color: Color(0xFF25D366)),
-              onPressed: () => _openWhatsApp(context, phone),
-            ),
+        ),
+        if (phone.isNotEmpty) ...[
+          CrmCallButton(phone: phone),
           IconButton(
-            tooltip: 'Sil',
-            icon: Icon(Icons.delete_outline, color: AppTheme.secondaryGrey),
-            onPressed: () => _delete(context, id),
+            tooltip: 'WhatsApp\'tan yaz',
+            icon: const Icon(Icons.chat, color: Color(0xFF25D366)),
+            onPressed: () => _openWhatsApp(context, phone),
           ),
         ],
-      ),
+        IconButton(
+          tooltip: 'Sil',
+          icon: Icon(Icons.delete_outline, color: AppTheme.secondaryGrey),
+          onPressed: () => _delete(context, id),
+        ),
+      ],
     );
   }
 

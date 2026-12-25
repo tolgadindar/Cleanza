@@ -20,6 +20,7 @@ import {
   assertLegalRequirements,
   LegalProtectedAction,
 } from '../legal/legal_acceptance_assert';
+import { isSeparateBuyerUid } from '../identity/phone_identity_registry';
 import { createTeamProjectFromAcceptedOffer } from './team_execution';
 import {
   assertTeamLeader,
@@ -885,15 +886,17 @@ export const inviteTeamMember = onCall(async (request) => {
       const phoneSnap = await db()
         .collection('users')
         .where('phoneNumber', '==', invitedPhone)
-        .limit(1)
+        .limit(5)
         .get();
-      if (phoneSnap.empty) {
+      // The usta's own account, never their separate buyer account (same phone).
+      const invited = phoneSnap.docs.find((doc) => !isSeparateBuyerUid(doc.id));
+      if (!invited) {
         throw new HttpsError(
           'not-found',
           'Kullanıcı bulunamadı veya davet gönderilemedi',
         );
       }
-      invitedUserId = phoneSnap.docs[0].id;
+      invitedUserId = invited.id;
     } else {
       throw new HttpsError('invalid-argument', 'E-posta veya telefon gerekli');
     }

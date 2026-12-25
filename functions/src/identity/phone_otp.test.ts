@@ -65,7 +65,7 @@ describe('P0: registration phone OTP (Netgsm-backed) — replaces Firebase phone
   });
 
   it('sendPhoneOtp declares the Netgsm secrets it needs at runtime', () => {
-    assert.match(src, /onCall\(\{ secrets: \[\.\.\.NOTIFICATION_SMS_SECRETS\] \}, sendPhoneOtpHandler\)/);
+    assert.match(src, /sendPhoneOtp = onCall\(\s*\{ region: PRODUCT_PAGE_CALLABLE_REGIONS, secrets: \[\.\.\.NOTIFICATION_SMS_SECRETS\] \},\s*sendPhoneOtpHandler,\s*\)/);
   });
 
   it('both callables are registered in index.ts', () => {
@@ -101,7 +101,10 @@ describe('P0: registration phone OTP (Netgsm-backed) — replaces Firebase phone
 
     it('is only taken for an explicit role=provider on the anonymous path', () => {
       assert.match(verifyBody, /request\.data\?\.role \?\? ''\)\.trim\(\) === 'provider'/);
-      assert.match(verifyBody, /return provisionProviderSession\(phone, request\.data\?\.displayName\)/);
+      assert.match(
+        verifyBody,
+        /return provisionProviderSession\(phone, request\.data\?\.displayName, request\.data\?\.email\)/,
+      );
       // The authenticated (uid) branch never reads `role`.
       const authedBranch = verifyBody.slice(0, verifyBody.indexOf('} else {'));
       assert.doesNotMatch(authedBranch, /request\.data\?\.role/);
@@ -126,7 +129,7 @@ describe('P0: registration phone OTP (Netgsm-backed) — replaces Firebase phone
 
     it('creates the profile fields only for a brand-new account, never overwrites an existing usta', () => {
       assert.match(providerBody, /\.\.\.\(decision\.isNew\s*\?\s*\{/);
-      assert.match(providerBody, /claimVerifiedPhoneIdentity\(\{ uid, phoneE164: phone, roles: \['provider'\] \}\)/);
+      assert.match(providerBody, /claimVerifiedPhoneIdentity\(\{ uid, phoneE164: phone, roles: \['provider'\], proven: true \}\)/);
     });
 
     it('mints a customToken and keeps the customer guest path untouched', () => {
@@ -216,5 +219,9 @@ describe('P0: registration phone OTP (Netgsm-backed) — replaces Firebase phone
       rulesSrc.indexOf('match /phoneOtpVerified/') + 150,
     );
     assert.match(verifiedBlock, /allow write: if false/);
+    // Belge kimliği telefon numarası: kayıt akışı tek belge okur, listeleme kapalı.
+    assert.match(verifiedBlock, /allow get: if true/);
+    assert.match(verifiedBlock, /allow list: if false/);
+    assert.doesNotMatch(verifiedBlock, /allow read/);
   });
 });

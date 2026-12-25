@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cleanza Tanıtım Videosu</title>
+  <meta name="description" content="Cleanza'da ödemeniz nasıl korunur: güvenli kasa, itiraz hakkı, onaylı ustalar ve ek iş çıkınca yapılacaklar. 80 saniyelik sesli tanıtım videosu.">
+  <meta property="og:title" content="Cleanza Tanıtım Videosu">
+  <meta property="og:description" content="Ödemeniz iş bitene kadar güvenli kasada bekler. 80 saniyede izleyin.">
+  <meta property="og:image" content="https://cleanza-d4662.web.app/videos/musteri-tanitim-poster.jpg">
+  <!-- Same build/web is mirrored to several Firebase Hosting sites; without
+       this each mirror would compete as duplicate content.
+       cleanza-d4662.web.app is the customer host (see
+       CustomerIntroVideoCard.videoUrl). -->
+  <link rel="canonical" href="https://cleanza-d4662.web.app/musteri-tanitim.html">
+  <style>
+    :root{--olive:#2F3E2E;--surface:#3D4F3C;--cream:#F6F1E7;--amber:#F59E0B;--muted:#b9c3bd}
+    *{box-sizing:border-box}
+    html,body{margin:0}
+    body{background:var(--olive);color:var(--cream);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+    main{max-width:480px;margin:0 auto;padding:20px 16px 40px}
+    .kicker{color:var(--amber);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:6px 0 6px}
+    h1{font-size:26px;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+    .lead{color:var(--muted);margin:0 0 18px}
+    .player{border-radius:18px;overflow:hidden;background:#000;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+    video{display:block;width:100%;aspect-ratio:9/16;max-height:78vh;background:#000}
+    h2{font-size:18px;margin:26px 0 10px}
+    .chapters{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+    .chapters button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;
+      background:var(--surface);color:var(--cream);border:1px solid rgba(245,158,11,.25);
+      border-radius:14px;padding:13px 14px;font:inherit;font-size:16px;cursor:pointer}
+    .chapters button:focus-visible,.cta:focus-visible,.tel a:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+    .chapters button[aria-current="true"]{border-color:var(--amber);background:#475a45}
+    .time{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;font-size:14px}
+    .dot{flex:none;width:26px;height:26px;border-radius:50%;background:var(--amber);color:#1b2a1a;
+      display:grid;place-items:center;font-weight:800;font-size:13px}
+    .cta{display:block;text-align:center;background:var(--amber);color:#1b2a1a;font-weight:800;font-size:18px;
+      padding:16px;border-radius:14px;text-decoration:none;margin-top:26px}
+    .tel{text-align:center;margin:18px 0 0;color:var(--muted)}
+    .tel a{color:var(--amber);font-weight:700;text-decoration:none}
+    .firm{text-align:center;margin:22px 0 0;color:var(--muted);font-size:13px}
+  </style>
+</head>
+<body>
+  <main>
+    <p class="kicker">Cleanza Company · İzmir</p>
+    <h1>Cleanza’da ödemeniz nasıl korunur?</h1>
+    <p class="lead">Güvenli kasa, itiraz hakkı, onaylı ustalar ve ek iş çıkınca yapılacaklar. Sesli anlatımı izleyin.</p>
+
+    <div class="player">
+      <video id="v" controls playsinline preload="metadata" poster="/videos/musteri-tanitim-poster.jpg">
+        <source src="/videos/musteri-tanitim.mp4" type="video/mp4">
+        Tarayıcınız videoyu oynatamıyor.
+      </video>
+    </div>
+
+    <h2>Konuya gidin</h2>
+    <ol class="chapters" id="chapters"></ol>
+
+    <a class="cta" href="https://cleanza-d4662.web.app/?utm_source=tanitim_videosu&utm_medium=site&utm_campaign=musteri_guven">Hizmet seç ve teklif al</a>
+    <p class="tel">Sorularınız için arayın: <a href="tel:08503031235">0850 303 12 35</a></p>
+    <p class="firm">TDİ Bilişim Ticaret Limited Şirketi · MERSİS 0833125608400001</p>
+  </main>
+  <script>
+    // Bölüm başlangıçları: seslendirmedeki cümle zamanları (video 0,4 sn geç başlar).
+    var CH = [
+      ['Ödemeniz güvenli kasada bekler', 6], ['İş beklediğiniz gibi değilse', 17], ['Onaylı ustalar', 26],
+      ['Ek iş çıkarsa', 39], ['Ek işi Cleanza üzerinden onaylayın', 50], ['Dolandırıcılığa karşı', 65]
+    ];
+    var v = document.getElementById('v'), ol = document.getElementById('chapters');
+    function mmss(s){var m=Math.floor(s/60),r=s%60;return m+':'+(r<10?'0':'')+r;}
+    CH.forEach(function(c, i){
+      var li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = '<span class="dot">' + (i + 1) + '</span><span></span><span class="time">' + mmss(c[1]) + '</span>';
+      b.children[1].textContent = c[0];
+      b.addEventListener('click', function(){ v.currentTime = c[1]; v.play(); v.scrollIntoView({behavior:'smooth', block:'center'}); });
+      li.appendChild(b); ol.appendChild(li);
+    });
+    v.addEventListener('timeupdate', function(){
+      var cur = -1;
+      CH.forEach(function(c, i){ if (v.currentTime >= c[1] - 0.3) cur = i; });
+      Array.prototype.forEach.call(ol.querySelectorAll('button'), function(b, i){
+        if (i === cur) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+      });
+    });
+  </script>
+</body>
+</html>

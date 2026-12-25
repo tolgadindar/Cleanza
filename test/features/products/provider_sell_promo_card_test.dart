@@ -75,7 +75,7 @@ void main() {
         (tester) async {
       final routes = await _pump(tester, service: _FakeService());
       expect(
-        find.text('Ürününü montaj dahil sat — fiyatı sen belirlersin, ustadan komisyon alınmaz'),
+        find.text('Ürününü montaj dahil sat — fiyatı sen belirlersin, başvuru ücretsiz'),
         findsOneWidget,
       );
       expect(find.text('Ürün ekle'), findsOneWidget);

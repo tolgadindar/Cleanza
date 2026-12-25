@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import AvizeVitrini from "@/components/AvizeVitrini";
 import CtaButton from "@/components/CtaButton";
 import HizmetBulWidget from "@/components/HizmetBulWidget";
 import { Section } from "@/components/ContentBlocks";
@@ -8,7 +10,34 @@ import PageShell from "@/components/PageShell";
 import { FAQ_ITEMS } from "@/lib/faq";
 import { PILOT_CITY, PILOT_DISCLAIMER } from "@/lib/pilot-locations";
 import { SERVICE_CATEGORIES } from "@/lib/services";
+import { fetchAvizeShowcase } from "@/lib/avize";
 import { APP_LINKS, GOOGLE_PLAY_URL, SITE_URL } from "@/lib/site";
+
+const HOME_TITLE = "İzmir Avize: Montaj Dahil Tek Fiyat";
+const HOME_DESCRIPTION =
+  "İzmir'de avize, sarkıt ve plafonyer seç; ürün ve montaj tek fiyatta. Siparişini online ver, usta gelip taksın.";
+
+// Home page only; every other page keeps the layout's defaults.
+export const metadata: Metadata = {
+  title: { absolute: `${HOME_TITLE} | Cleanza` },
+  description: HOME_DESCRIPTION,
+  alternates: { canonical: SITE_URL },
+  openGraph: {
+    title: `${HOME_TITLE} | Cleanza`,
+    description: HOME_DESCRIPTION,
+    url: SITE_URL,
+    siteName: "Cleanza",
+    locale: "tr_TR",
+    type: "website",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Cleanza" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${HOME_TITLE} | Cleanza`,
+    description: HOME_DESCRIPTION,
+    images: ["/og-image.png"],
+  },
+};
 
 const customerSteps = [
   { title: "İhtiyacını seç", desc: "Hizmet kategorisi ve kapsamını belirle." },
@@ -50,10 +79,15 @@ const androidAppJsonLd = {
   inLanguage: "tr-TR",
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  // Read once at build time so the avize cards are in the page itself; the
+  // browser refreshes them from the live shop window (components/AvizeVitrini.tsx).
+  const avizeShowcase = await fetchAvizeShowcase();
   return (
     <PageShell>
       <JsonLd data={[faqJsonLd, androidAppJsonLd]} />
+
+      <AvizeVitrini initial={avizeShowcase} />
 
       <section className="backdrop-card relative mb-10 overflow-hidden rounded-3xl p-8 sm:p-12">
         <div className="absolute inset-0 bg-gradient-to-r from-[var(--accent)]/15 via-transparent to-white/5" />
@@ -67,9 +101,9 @@ export default function HomePage() {
               <p className="text-sm font-semibold text-[var(--accent)]">Güvenilir hizmet platformu</p>
             </div>
           </div>
-          <h1 className="max-w-3xl text-3xl font-bold leading-tight text-white sm:text-5xl">
+          <h2 className="max-w-3xl text-3xl font-bold leading-tight text-white sm:text-5xl">
             İzmir&apos;de ihtiyacın olan hizmeti bul; teklifleri karşılaştır, işini takip et.
-          </h1>
+          </h2>
           <p className="max-w-2xl text-base text-white/85 sm:text-lg">
             Cleanza, kontrollü İzmir pilotunda bağımsız ustalar ile müşterileri buluşturan bir
             teknoloji platformudur. İlk kapasite Konak&apos;ta elektrik ve tadilat odağında açılır;

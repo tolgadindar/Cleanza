@@ -18,6 +18,17 @@ class AdminOperationsService {
     return Map<String, dynamic>.from(result.data as Map);
   }
 
+  /// SMS with the personal usta sign-up link to applicants without an
+  /// account. `dryRun: true` only counts them.
+  Future<Map<String, dynamic>> sendProviderSignupSms({
+    required bool dryRun,
+  }) async {
+    final result = await _functions
+        .httpsCallable('sendProviderSignupSms')
+        .call(<String, dynamic>{'dryRun': dryRun});
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
   Future<List<Map<String, dynamic>>> search({
     required String query,
     required String environment,
@@ -57,6 +68,17 @@ class AdminOperationsService {
     });
     final data = Map<String, dynamic>.from(response.data as Map);
     return (data['customers'] as List? ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  /// Auth accounts with no profile. Backend: listIncompleteSignupsHandler.
+  Future<List<Map<String, dynamic>>> listIncompleteSignups() async {
+    final response = await _functions
+        .httpsCallable('listIncompleteSignups')
+        .call(<String, dynamic>{});
+    final data = Map<String, dynamic>.from(response.data as Map);
+    return (data['signups'] as List? ?? const [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
   }

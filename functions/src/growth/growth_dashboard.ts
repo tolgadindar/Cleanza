@@ -243,6 +243,51 @@ function readMetaAdsToken(): string | null {
   return token;
 }
 
+// Meta now and then answers a healthy request with a transient failure. On
+// 2026-12-14 08:00 the insights call got HTTP 400 + Graph error code 2
+// ("Service temporarily unavailable") while the campaigns call in the same
+// run, same token, succeeded — and because we asked only once, the daily
+// owner report lost that whole day of spend. Retry only that kind of failure
+// (5xx, Graph code 1/2, or is_transient); a real 400 such as an expired token
+// or a bad field is returned from the first attempt, untouched.
+const META_RETRY_DELAYS_MS = [2000, 5000];
+
+function isTransientMetaFailure(httpStatus: number, bodyText: string): boolean {
+  if (httpStatus >= 500) return true;
+  try {
+    const err = (JSON.parse(bodyText) as { error?: { code?: number; is_transient?: boolean } }).error;
+    return err?.is_transient === true || err?.code === 1 || err?.code === 2;
+  } catch {
+    return false;
+  }
+}
+
+// Read-only GET against the Graph API. The URL carries the access token, so
+// it is never logged here — only the attempt number and the HTTP status.
+export async function fetchMetaGraphWithRetry(
+  url: string,
+  retryDelaysMs: number[] = META_RETRY_DELAYS_MS,
+): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const delayMs = retryDelaysMs[attempt];
+    const canRetry = delayMs != null;
+    let res: Response;
+    try {
+      res = await fetch(url);
+    } catch (error) {
+      if (!canRetry) throw error;
+      console.log('META_GRAPH_RETRY', { attempt: attempt + 1, reason: 'network_error' });
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      continue;
+    }
+    if (res.ok || !canRetry) return res;
+    const bodyText = await res.clone().text().catch(() => '');
+    if (!isTransientMetaFailure(res.status, bodyText)) return res;
+    console.log('META_GRAPH_RETRY', { attempt: attempt + 1, httpStatus: res.status });
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+}
+
 export async function fetchMetaAdsSnapshot(days: number): Promise<MetaAdsSnapshot> {
   const token = readMetaAdsToken();
   if (!token) {
@@ -257,7 +302,7 @@ export async function fetchMetaAdsSnapshot(days: number): Promise<MetaAdsSnapsho
       // profile taps — and was inflating CTR to ~11%, a known red flag.
       `?fields=spend,impressions,clicks,inline_link_clicks,reach,actions&date_preset=${datePreset}` +
       `&access_token=${encodeURIComponent(token)}`;
-    const res = await fetch(url);
+    const res = await fetchMetaGraphWithRetry(url);
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
       console.log('META_ADS_INSIGHTS_FAILED', { httpStatus: res.status, errText: errText.slice(0, 300) });
@@ -331,7 +376,7 @@ export async function fetchMetaActiveCampaignsAudit(): Promise<MetaCampaignAudit
     const url =
       `https://graph.facebook.com/${META_GRAPH_VERSION}/${META_AD_ACCOUNT_ID}/campaigns` +
       `?fields=name,objective&filtering=${filtering}&access_token=${encodeURIComponent(token)}`;
-    const res = await fetch(url);
+    const res = await fetchMetaGraphWithRetry(url);
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
       console.log('META_CAMPAIGN_AUDIT_FAILED', { httpStatus: res.status, errText: errText.slice(0, 300) });

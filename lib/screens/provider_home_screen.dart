@@ -10,8 +10,10 @@ import 'provider_profile_screen.dart'; // Usta Profili
 import 'provider_offers_screen.dart'; // Teklifler Sayfası
 import 'provider_earnings_screen.dart'; // Kazanç Sayfası
 import 'chat_detail_screen.dart'; // Mesaj Detay
+import '../features/products/product_marketplace_models.dart';
 import '../features/products/screens/seller_products_screen.dart';
 import '../features/products/widgets/provider_sell_promo_card.dart';
+import '../features/products/widgets/seller_pending_orders.dart';
 import 'teams/provider_ekipler_hub_screen.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/job_card.dart';
@@ -27,6 +29,7 @@ import 'provider_portfolio_screen.dart';
 import 'tax_settings_screen.dart';
 import '../services/provider_finance_service.dart';
 import '../core/shell/android_app_promo_banner.dart';
+import '../core/shell/shell_back_scope.dart';
 import '../core/marketplace/provider_job_match_helpers.dart';
 import 'provider_service_areas_screen.dart';
 import '../core/marketplace/job_list_sorting.dart';
@@ -34,6 +37,8 @@ import '../core/marketplace/provider_job_matcher.dart';
 import '../core/time/turkish_relative_time.dart';
 import '../widgets/provider/job_listing_card.dart';
 import '../widgets/provider/provider_empty_state_card.dart';
+import '../widgets/provider/provider_home_guide.dart';
+import '../widgets/support/company_facts_card.dart';
 import 'provider/provider_schedule_screen.dart';
 import 'provider/provider_academy_screen.dart';
 import 'provider/provider_leaderboard_screen.dart';
@@ -325,7 +330,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
         ? ref.watch(unreadMessageCountProvider(access.userId!)).value ?? 0
         : 0;
 
-    return Scaffold(
+    final tabs = Scaffold(
       backgroundColor: _panelBg,
       appBar: CleanzaWorkspaceAppBar(
         workspace: WorkspaceKind.provider,
@@ -478,6 +483,14 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
         ),
       ),
     );
+    // Bottom tabs are state, not routes: system back returns to the tab
+    // opened before this one, then to İlanlar.
+    return ShellBackScope<int>(
+      current: _selectedIndex,
+      home: 0,
+      onSelect: _onItemTapped,
+      child: tabs,
+    );
   }
 
   /// Bottom-nav entries for the given tab indexes. [all] is the approved usta's
@@ -496,8 +509,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
           )
         else if (i == 7)
           const BottomNavigationBarItem(
-            icon: Icon(Icons.storefront_outlined),
-            activeIcon: Icon(Icons.storefront),
+            icon: SellerPendingOrdersBadge(child: Icon(Icons.storefront_outlined)),
+            activeIcon: SellerPendingOrdersBadge(child: Icon(Icons.storefront)),
             label: 'Ürünlerim',
           )
         else
@@ -588,11 +601,25 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 0),
+                  // Sabit ölçüler: `.sp/.w/.h` ekran genişliğiyle çarpıldığı için
+                  // (375 tasarım genişliği) geniş tarayıcıda bu başlık ve
+                  // filtreler ~5 kat büyüyordu. Altındaki ilan kartları da sabit
+                  // ölçü kullanır.
+                  // Tam genişlik: yoksa sütun en uzun satır kadar daralıp ortaya
+                  // gelir, başlık alttaki kartla aynı hizada durmaz.
+                  child: Container(
+                    key: const Key('provider_feed_header'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // Eğitim videosu + neden güvenilir + iş nasıl ilerler.
+                        ProviderHomeGuide(
+                          isApprovedProvider:
+                              provider?.isApprovedProvider ?? false,
+                        ),
+                        const SizedBox(height: 16),
                         // Hiç ürünü olmayan onaylı ustaya Ürünlerim daveti.
                         if (provider != null)
                           ProviderSellPromoCard(
@@ -603,25 +630,26 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                           'Yeni teklifler',
                           style: TextStyle(
                             color: AppTheme.secondaryGrey,
-                            fontSize: 13.sp,
+                            fontSize: 13,
                           ),
                         ),
-                        SizedBox(height: 4.h),
+                        const SizedBox(height: 4),
                         Text(
                           'Sıradaki işler',
+                          key: const Key('provider_feed_title'),
                           style: TextStyle(
                             color: AppTheme.textCream,
                             fontWeight: FontWeight.w700,
-                            fontSize: 18.sp,
+                            fontSize: 18,
                           ),
                         ),
-                        SizedBox(height: 4.h),
+                        const SizedBox(height: 4),
                         Text(
                           'Şehrindeki tüm işleri görebilirsin. Turuncu '
                           'işaretliler senin alanında; yalnızca onlara teklif verebilirsin.',
                           style: TextStyle(
                             color: AppTheme.secondaryGrey,
-                            fontSize: 12.sp,
+                            fontSize: 12,
                             height: 1.35,
                           ),
                         ),
@@ -629,7 +657,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                             !ProviderJobMatcher.hasServiceAreaConfigured(
                               provider,
                             )) ...[
-                          SizedBox(height: 8.h),
+                          const SizedBox(height: 8),
                           ProviderEmptyStateCard(
                             message:
                                 'Hizmet bölgen tanımlı değil. İlan eşleşmesi için profilden il/ilçe bilgini güncelle.',
@@ -639,7 +667,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                             ),
                           ),
                         ],
-                        SizedBox(height: 10.h),
+                        const SizedBox(height: 10),
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
@@ -666,7 +694,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                       maxWidth: _maxContentWidth,
                     ),
                     child: Padding(
-                      padding: EdgeInsets.all(20.w),
+                      padding: const EdgeInsets.all(20),
                       child: ProviderEmptyStateCard(
                         message: ProviderJobMatcher.emptyStateMessage(
                           provider: provider,
@@ -710,6 +738,20 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                   }, childCount: visibleJobs.length),
                 ),
               ),
+            // Sayfanın en altı: Cleanza'yı işleten şirketin bilgileri.
+            SliverToBoxAdapter(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: _maxContentWidth,
+                  ),
+                  child: const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 4, 20, 24),
+                    child: CompanyFactsCard(),
+                  ),
+                ),
+              ),
+            ),
           ],
         );
       },
@@ -722,7 +764,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
             : 'İlanlar yüklenemedi. Firestore indeks veya bağlantı sorunu olabilir.';
         return Center(
           child: Padding(
-            padding: EdgeInsets.all(24.w),
+            padding: const EdgeInsets.all(24),
             child: ProviderEmptyStateCard(
               message: message,
               devHints: [err.toString()],
@@ -1078,8 +1120,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
     return GestureDetector(
       onTap: () => setState(() => _selectedFilter = label),
       child: Container(
-        margin: EdgeInsets.only(right: 8.w),
-        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 7.h),
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: isSelected ? AppTheme.accentMustard : _cardBg,
           borderRadius: BorderRadius.circular(999),
@@ -1093,7 +1135,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
           label,
           style: TextStyle(
             color: isSelected ? Colors.white : AppTheme.secondaryGrey,
-            fontSize: 11.sp,
+            fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -1225,6 +1267,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
             _pendingInfoRow(
               Icons.notifications_active_outlined,
               'Onaylandığında bildirim alacaksın.',
+            ),
+            _pendingInfoRow(
+              Icons.storefront_outlined,
+              ProductMarketplace.pendingSellerNote,
             ),
             if (userModel.primaryCategory != null ||
                 userModel.profession != null) ...[

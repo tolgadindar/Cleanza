@@ -28,6 +28,7 @@ const settings: FollowUpSettings = {
   enabledAtMs: ENABLED_AT,
   backlogFromMs: null,
   dailyCallCap: 10,
+  instantDailyCallCap: 20,
   taskAssigneeStaffId: '',
 };
 
@@ -70,8 +71,8 @@ describe('decideLead', () => {
     assert.equal(d.kind, 'end');
   });
 
-  it('first call two hours after the form', () => {
-    assert.deepEqual(decideLead(lead({ createdAt: WED_11 - HOUR_MS }), settings, WED_11), { kind: 'wait' });
+  it('first call after the owner has had an hour', () => {
+    assert.deepEqual(decideLead(lead({ createdAt: WED_11 - 30 * MINUTE_MS }), settings, WED_11), { kind: 'wait' });
     assert.deepEqual(decideLead(lead(), settings, WED_11), { kind: 'call', attempt: 1 });
   });
 
@@ -215,11 +216,45 @@ describe('buildDigest', () => {
 });
 
 describe('providerLeadFollowUpInstructions', () => {
+  it('sends the applicant to the sign-up link, not to the old phone-code sign-up', () => {
+    const sent = providerLeadFollowUpInstructions(true);
+    assert.match(sent, /bir SMS gönderdiğimizi söyle/);
+    assert.match(sent, /linke tıklayıp e-posta adresini yazması ve şifresini oluşturması/);
+    assert.match(sent, /bölgesindeki işleri görebileceğini/);
+    assert.doesNotMatch(sent, /şifre ve e-posta gerekmez|Play Store/);
+  });
+
+  it('never claims an SMS was sent when it was not', () => {
+    const notSent = providerLeadFollowUpInstructions(false);
+    assert.match(notSent, /SMS ile bir bağlantı göndereceğimizi söyle/);
+    assert.doesNotMatch(notSent, /gönderdiğimizi|Play Store/);
+  });
+
   it('makes no job or earning promise and has the opt-out line', () => {
-    const text = providerLeadFollowUpInstructions();
+    const text = providerLeadFollowUpInstructions(true);
     assert.match(text, /yapay zekâ asistanı/);
     assert.match(text, /sözü verme/);
     assert.match(text, /bir daha aranmayacağını/);
-    assert.match(text, /komisyon alınmadığını/);
+    assert.match(text, /Ustadan üyelik ya da başvuru ücreti alınmadığını söyleyebilirsin\./);
+    assert.doesNotMatch(text, /komisyon/i);
+  });
+
+  it('asks every applicant whether they sell products, then explains how to list them', () => {
+    for (const smsSent of [true, false]) {
+      const text = providerLeadFollowUpInstructions(smsSent);
+      assert.match(text, /gibi ürün satıp satmadığını sor\./);
+      assert.match(text, /Satıyorsa, onaydan sonra uygulamadaki Ürünlerim bölümünden ürünlerini montaj fiyatıyla ekleyebileceğini/);
+      assert.doesNotMatch(text, /ürün satıyorsa,/);
+    }
+  });
+
+  it('explains what the documents are for, word for word, with no promise about who sees them', () => {
+    const text = providerLeadFollowUpInstructions(true);
+    assert.ok(
+      text.includes(
+        'Belge güvenliğini şu cümleyle aynen anlat: "Belgeleriniz sadece kimlik ve güvenlik doğrulaması için kullanılır. İsterseniz önce uygulamada bölgenizdeki işlere bakın, teklif vermek istediğinizde belgelerinizi yükleyin."',
+      ),
+    );
+    assert.doesNotMatch(text, /doğrulama ekibince|gösterilmez/);
   });
 });

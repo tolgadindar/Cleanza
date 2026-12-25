@@ -7,6 +7,8 @@ import {
 import {assertStaffPermission, loadStaffContext} from '../admin/staff_permissions';
 import {IYZICO_API_KEY, IYZICO_SECRET_KEY} from './iyzico_config';
 import {notifyProviderCompanyNudge} from '../notifications/notification_triggers_helpers';
+import {createNotificationForUser} from '../notifications/notification_engine';
+import {NOTIFICATION_EMAIL_SECRETS} from '../notifications/notification_secrets';
 import {ensureIyzicoSubMerchantForUid} from './iyzico_submerchant';
 
 const db = () => admin.firestore();
@@ -198,8 +200,21 @@ export async function reviewProviderFinanceProfileHandler(request: CallableReque
       console.error('COMPANY_NUDGE_FAILED', {providerId, message: error instanceof Error ? error.message : String(error)}),
     );
   }
+  if (status === 'approved_for_invoice' && snap.data()?.reviewStatus !== status) {
+    await createNotificationForUser(providerId, 'providerApplicationStatus', INVOICE_APPROVED_NOTICE,
+      {channelAllowlist: ['inApp', 'email']}).catch((error) =>
+      console.error('FINANCE_APPROVAL_NOTICE_FAILED', {providerId, message: error instanceof Error ? error.message : String(error)}),
+    );
+  }
   return {ok: true, reviewStatus: status, paymentEligible, payoutAccountReady};
 }
+
+export const INVOICE_APPROVED_NOTICE = {
+  title: 'Fatura için onaylandınız',
+  body: "Vergi bilgileriniz onaylandı. Artık Ürünlerim'den ürün ekleyebilirsiniz.",
+  emailSubject: 'Cleanza: Fatura için onaylandınız',
+  actionRoute: '/provider_products',
+};
 
 function isStrictSandboxIdentity(user: Record<string, unknown>, runId: string): boolean {
   return user.isTestAccount === true && user.isSuperTestAccount === true &&
@@ -317,7 +332,7 @@ export const getProviderFinanceProfile = onCall({enforceAppCheck: true}, getProv
 export const listProviderFinanceReviews = onCall({enforceAppCheck: true}, listProviderFinanceReviewsHandler);
 export const listAllProviderFinanceStatuses = onCall({enforceAppCheck: true}, listAllProviderFinanceStatusesHandler);
 export const saveProviderFinanceProfile = onCall({enforceAppCheck: true}, saveProviderFinanceProfileHandler);
-export const reviewProviderFinanceProfile = onCall({enforceAppCheck: true, secrets: [IYZICO_API_KEY, IYZICO_SECRET_KEY]}, reviewProviderFinanceProfileHandler);
+export const reviewProviderFinanceProfile = onCall({enforceAppCheck: true, secrets: [IYZICO_API_KEY, IYZICO_SECRET_KEY, ...NOTIFICATION_EMAIL_SECRETS]}, reviewProviderFinanceProfileHandler);
 export const createProviderWithdrawalRequest = onCall({enforceAppCheck: true}, createProviderWithdrawalRequestHandler);
 export const reviewStrictSandboxCompany = onCall({enforceAppCheck: false}, reviewStrictSandboxCompanyHandler);
 export const repairStrictSandboxFinanceIsolation = onCall({enforceAppCheck: false}, repairStrictSandboxFinanceIsolationHandler);

@@ -1,5 +1,6 @@
 import * as admin from 'firebase-admin';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
+import { PRODUCT_PAGE_CALLABLE_REGIONS } from '../config/callable_regions';
 import { assertLegalRequirements, LegalProtectedAction } from '../legal/legal_acceptance_assert';
 import { assertLegalReleaseProductionReady } from '../legal/legal_release';
 import { calculateCleanzaPricing, readProviderAmountFromOffer } from '../pricing/cleanza_pricing';
@@ -13,9 +14,10 @@ import { assertMarketLocationAllowed } from '../admin/market_location_management
 import { membershipCanFinance, resolveOrgMembership } from '../marketplace/organization_membership';
 import { assertCumulativeBudget } from '../marketplace/corporate_recurring_system';
 import { ensureIyzicoSubMerchantForUid } from './iyzico_submerchant';
-import { readCustomerIdentityNumber } from './customer_identity_private';
+import { checkoutIdentityNumber, readCustomerIdentityNumber } from './customer_identity_private';
 import { notifyFinanceProfileIncomplete } from '../notifications/notification_triggers_helpers';
 import { isProductInstallJob, productOrderOfferId, productOrderStage } from '../marketplace/product_order_core';
+import { holdInstallSlot, requestedSlotOf } from '../marketplace/product_install_slots';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const Iyzipay = require('iyzipay');
@@ -263,6 +265,12 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
     });
   }
 
+  // The chosen appointment is checked again before money moves, and held for 15 minutes.
+  const requestedSlot = productOrder ? requestedSlotOf(job) : null;
+  if (requestedSlot) {
+    await holdInstallSlot({ sellerId: providerId, jobId, customerId: uid, slot: requestedSlot });
+  }
+
   const providerMinor = moneyToMinor(readProviderAmountFromOffer(offer));
   const pricing = calculateCleanzaPricing(providerMinor / 100, await readFinanceConfig(), {
     isEmergency: job.isEmergency === true,
@@ -305,8 +313,14 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
   });
   const fullName = required(user, 'fullName', 'Ödeme için ad soyad bilgisi gereklidir.');
   const { name, surname } = splitName(fullName);
+  // A product order may be paid without a T.C. kimlik numarası; a service job may not.
   const identityNumber = required(
-    { identityNumber: await readCustomerIdentityNumber(uid, user as Record<string, unknown>) },
+    {
+      identityNumber: checkoutIdentityNumber(
+        await readCustomerIdentityNumber(uid, user as Record<string, unknown>),
+        productOrder,
+      ),
+    },
     'identityNumber',
     'Ödeme için doğrulanmış kimlik bilgisi gereklidir.',
   );
@@ -398,6 +412,6 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
 }
 
 export const createIyzicoCheckoutSession = onCall(
-  { secrets: [IYZICO_API_KEY, IYZICO_SECRET_KEY], enforceAppCheck: true },
+  { region: PRODUCT_PAGE_CALLABLE_REGIONS, secrets: [IYZICO_API_KEY, IYZICO_SECRET_KEY], enforceAppCheck: true },
   createIyzicoCheckoutSessionHandler,
 );

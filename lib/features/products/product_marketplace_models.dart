@@ -10,6 +10,14 @@ class ProductMarketplace {
   static const jobKind = 'product_install';
   static const sellerCapability = 'product_seller';
   static const pilotCity = 'İzmir';
+  /// Shown to an usta whose account is still waiting for approval.
+  static const pendingSellerNote =
+      'Hesabınız onaylanınca ürününüzü montajıyla birlikte satabilirsiniz.';
+
+  /// Shown after a product is saved while no install district has a fee.
+  static const installZonesNeededNote =
+      'Son adım: montaj yaptığınız ilçeleri ve ücretinizi girin. '
+      'Girmezseniz ürününüz satın alınamaz.';
   static const minImages = 3;
   static const maxImages = 10;
   static const maxQuantity = 20;
@@ -33,6 +41,7 @@ class ProductMarketplace {
     'cilingir': 'Kilit',
     'montaj': 'Montaj',
     'marangoz_dolap': 'Kapı & Dolap',
+    'demir_dograma': 'Demir Doğrama',
   };
 
   static const _elektrikDoc =
@@ -189,6 +198,26 @@ class ProductMarketplace {
       'kitaplik': 'Kitaplık',
       'banyo_rafi': 'Banyo rafı',
     }, service: 'montaj', allowsUsed: true),
+    // Mobilya + ev eşyası (12 Ara): sıfır + 2. el, teslim + kurulum.
+    'mobilya': ProductTypeInfo('Mobilya', {
+      'koltuk_takimi': 'Koltuk takımı',
+      'kose_koltuk': 'Köşe koltuk',
+      'yemek_masasi': 'Yemek masası',
+      'sandalye': 'Sandalye',
+      'sehpa': 'Sehpa',
+      'tv_unitesi': 'TV ünitesi',
+      'calisma_masasi': 'Çalışma masası',
+      'baza_karyola': 'Baza & karyola',
+      'cocuk_genc_odasi': 'Çocuk & genç odası',
+      'diger': 'Diğer',
+    }, service: 'montaj', allowsUsed: true),
+    'ev_esyasi': ProductTypeInfo('Ev Eşyası', {
+      'televizyon': 'Televizyon',
+      'kucuk_ev_aleti': 'Küçük ev aleti',
+      'ayna': 'Ayna',
+      'dekorasyon': 'Dekorasyon',
+      'diger': 'Diğer',
+    }, service: 'montaj', allowsUsed: true),
     // --- Kapı & Dolap ---
     'ic_kapi': ProductTypeInfo('İç Kapı', {
       'amerikan_panel': 'Amerikan panel',
@@ -202,6 +231,20 @@ class ProductMarketplace {
       'vestiyer': 'Vestiyer',
       'ayakkabilik': 'Ayakkabılık',
     }, service: 'marangoz_dolap', allowsUsed: true),
+    // --- Demir Doğrama (ısmarlama üretim: yalnız sıfır) ---
+    'demir_kapi': ProductTypeInfo('Demir Kapı', {
+      'bina_giris_kapisi': 'Bina giriş kapısı',
+      'bahce_kapisi': 'Bahçe kapısı',
+      'garaj_kapisi': 'Garaj kapısı',
+      'diger': 'Diğer',
+    }, service: 'demir_dograma'),
+    'demir_korkuluk': ProductTypeInfo('Korkuluk & Ferforje', {
+      'balkon_korkulugu': 'Balkon korkuluğu',
+      'merdiven_korkulugu': 'Merdiven korkuluğu',
+      'pencere_demiri': 'Pencere demiri',
+      'ferforje': 'Ferforje',
+      'diger': 'Diğer',
+    }, service: 'demir_dograma'),
   };
 
   static ProductTypeInfo typeInfo(String type) =>
@@ -323,12 +366,14 @@ class ProductListing {
     required this.images,
     required this.inStock,
     required this.status,
+    this.city = ProductMarketplace.pilotCity,
     required this.customerBasePrice,
     required this.salesCount,
     required this.ratingSum,
     required this.ratingCount,
     required this.isTestData,
     this.condition = 'new',
+    this.featured = false,
     this.usedDetails,
     this.rejectionReason,
     this.approvedAt,
@@ -353,12 +398,18 @@ class ProductListing {
   final bool inStock;
   final String status;
 
+  /// The province it is sold in: its seller's. İzmir for pilot records.
+  final String city;
+
   /// Montajsız müşteri fiyatı (komisyon + KDV dahil). Usta ekranında gösterilmez.
   final double customerBasePrice;
   final int salesCount;
   final double ratingSum;
   final int ratingCount;
   final bool isTestData;
+
+  /// Ekibin vitrinde öne çıkardığı ürün (yalnız sunucu yazar).
+  final bool featured;
 
   /// 'new' | 'used' (alanı olmayan eski ilan = sıfır).
   final String condition;
@@ -401,12 +452,16 @@ class ProductListing {
       dimensions: '${d['dimensions'] ?? ''}',
       images: (d['images'] as List?)?.map((e) => '$e').toList() ?? const [],
       inStock: d['inStock'] != false,
+      city: '${d['city'] ?? ''}'.isEmpty
+          ? ProductMarketplace.pilotCity
+          : '${d['city']}',
       status: '${d['status'] ?? ''}',
       customerBasePrice: _num(d['customerBasePrice']),
       salesCount: _num(d['salesCount']).toInt(),
       ratingSum: _num(d['ratingSum']),
       ratingCount: _num(d['ratingCount']).toInt(),
       isTestData: d['isTestData'] == true,
+      featured: d['featured'] == true,
       condition: d['condition'] == 'used' ? 'used' : 'new',
       usedDetails: UsedProductDetails.fromMap(d['usedDetails']),
       rejectionReason: d['rejectionReason']?.toString(),
@@ -497,7 +552,23 @@ class ProductOrderItem {
   final double lineProviderAmount;
 }
 
+DateTime _istanbulDayAfter(DateTime at, int days) {
+  final istanbul = at.toUtc().add(const Duration(hours: 3));
+  return DateTime(istanbul.year, istanbul.month, istanbul.day + days);
+}
+
+/// The last day an order can be installed: 30 days after it was placed,
+/// Istanbul time (the server's `latestInstallMs`).
+DateTime lastInstallDay(DateTime orderedAt) => _istanbulDayAfter(orderedAt, 30);
+
+/// Cayma: teslim (montaj) gününden sonraki 14. gün dahil (sunucu `checkWithdrawal`).
+DateTime lastWithdrawalDay(DateTime deliveredAt) => _istanbulDayAfter(deliveredAt, 14);
+
+/// Satıcının ürünü geri alacağı son gün: bildirimden sonraki 14. gün.
+DateTime takeBackDay(DateTime noticeAt) => _istanbulDayAfter(noticeAt, 14);
+
 /// `jobs/{jobId}` (jobKind 'product_install') — sipariş görünümü.
+
 class ProductOrderView {
   ProductOrderView({
     required this.jobId,
@@ -516,6 +587,7 @@ class ProductOrderView {
     this.sellerDeadlineAt,
     this.scheduledAt,
     this.installedAt,
+    this.withdrawalNoticeAt,
     this.preferredDate,
     this.cancelReason,
   });
@@ -538,10 +610,43 @@ class ProductOrderView {
   final DateTime? sellerDeadlineAt;
   final DateTime? scheduledAt;
   final DateTime? installedAt;
+
+  /// "Cayma bildir" zamanı (yalnız sunucu yazar).
+  final DateTime? withdrawalNoticeAt;
   final String? preferredDate;
+
+  /// Montajdan sonra, 14 gün içinde ve daha bildirilmemişse.
+  bool canDeclareWithdrawal(DateTime now) {
+    final delivered = installedAt;
+    if (delivered == null || withdrawalNoticeAt != null) return false;
+    if (stage != ProductOrderStage.installed && stage != ProductOrderStage.completed) return false;
+    final last = lastWithdrawalDay(delivered);
+    final today = _istanbulDayAfter(now, 0);
+    return !today.isAfter(last);
+  }
   final String? cancelReason;
 
   int get itemCount => items.fold(0, (s, i) => s + i.quantity);
+
+  /// The install window the buyer picked on the product page, if any.
+  /// Window ids look like "09-12"; hours are Istanbul time.
+  ({String label, DateTime startAt})? get requestedSlot {
+    final slot = (raw['productOrder'] as Map?)?['requestedSlot'];
+    if (slot is! Map) return null;
+    final hour = '${slot['slotId']}'.split('-').first;
+    final start = DateTime.tryParse('${slot['date']}T$hour:00:00+03:00');
+    if (start == null) return null;
+    return (label: '${slot['label']}', startAt: start.toLocal());
+  }
+
+  /// Storage path of the invoice PDF the seller uploaded, if any.
+  String? get invoicePath {
+    final invoice = (raw['productOrder'] as Map?)?['invoice'];
+    final path = invoice is Map ? '${invoice['path'] ?? ''}' : '';
+    return path.isEmpty ? null : path;
+  }
+
+  bool get invoiceMissing => stage == ProductOrderStage.completed && invoicePath == null;
 
   factory ProductOrderView.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data() ?? const <String, dynamic>{};
@@ -577,10 +682,75 @@ class ProductOrderView {
       sellerDeadlineAt: ts(order['sellerDeadlineAt']),
       scheduledAt: ts(order['scheduledAt']),
       installedAt: ts(order['installedAt']),
+      withdrawalNoticeAt: ts((order['withdrawal'] as Map?)?['noticeAt']),
       preferredDate: order['preferredDate']?.toString(),
       cancelReason: d['cancelReason']?.toString(),
     );
   }
+}
+
+/// Mirrors the server rule `canInvoiceBuyer`: selling products needs a company
+/// finance profile that accounting approved for invoicing.
+enum TaxPlateState {
+  ok,
+  inReview,
+  missing;
+
+  static TaxPlateState of({
+    required String? legalStatus,
+    required String reviewStatus,
+    required bool paymentEligible,
+  }) {
+    if (paymentEligible && reviewStatus == 'approved_for_invoice') return ok;
+    final company = legalStatus != null && legalStatus != 'PERSONAL_NON_TAXPAYER';
+    return company && reviewStatus.startsWith('pending_') ? inReview : missing;
+  }
+}
+
+class ProductInvoiceLine {
+  const ProductInvoiceLine({required this.title, required this.quantity, required this.amount});
+  final String title;
+  final int quantity;
+  final double amount;
+}
+
+/// What the seller types into their e-Archive invoice (callable `getProductInvoiceInfo`).
+class ProductInvoiceInfo {
+  const ProductInvoiceInfo({
+    required this.customerName,
+    required this.identityNumber,
+    required this.address,
+    required this.lines,
+    required this.total,
+  });
+  final String customerName;
+  final String identityNumber;
+  final String address;
+  final List<ProductInvoiceLine> lines;
+  final double total;
+
+  factory ProductInvoiceInfo.fromMap(Map<String, dynamic> m) => ProductInvoiceInfo(
+        customerName: '${m['customerName'] ?? ''}',
+        identityNumber: '${m['identityNumber'] ?? ''}',
+        address: '${m['address'] ?? ''}',
+        lines: ((m['lines'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((l) => ProductInvoiceLine(
+                  title: '${l['title'] ?? ''}',
+                  quantity: _num(l['quantity']).toInt(),
+                  amount: _num(l['amount']),
+                ))
+            .toList(),
+        total: _num(m['total']),
+      );
+
+  String asText() => [
+        'Ad soyad: $customerName',
+        'TC Kimlik No / VKN: $identityNumber',
+        'Adres: $address',
+        ...lines.map((l) => '${l.quantity} x ${l.title}: ${l.amount.toStringAsFixed(2)} TL'),
+        'Toplam (KDV dahil): ${total.toStringAsFixed(2)} TL',
+      ].join('\n');
 }
 
 String formatDateTimeTr(DateTime? value) {
@@ -588,4 +758,62 @@ String formatDateTimeTr(DateTime? value) {
   final l = value.toLocal();
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(l.day)}.${two(l.month)}.${l.year} ${two(l.hour)}:${two(l.minute)}';
+}
+
+/// An amount typed the Turkish way: "1500", "1.500", "1.500,00", "1500,5".
+/// One dot followed by one or two digits is read as decimals ("1500.5").
+/// Null when the text is not clearly one amount.
+double? parseTlAmount(String raw) {
+  var s = raw.replaceAll(RegExp(r'\s|₺|TL', caseSensitive: false), '');
+  if (RegExp(r'^\d{1,3}(\.\d{3})+(,\d{1,2})?$').hasMatch(s)) {
+    s = s.replaceAll('.', '');
+  } else if (!RegExp(r'^\d+([.,]\d{1,2})?$').hasMatch(s)) {
+    return null;
+  }
+  return double.tryParse(s.replaceAll(',', '.'));
+}
+
+/// A stored amount back into an input field.
+String tlInputText(num value) =>
+    value % 1 == 0 ? value.toInt().toString() : value.toString().replaceAll('.', ',');
+
+/// First problem with the product form, in the order the fields appear on
+/// screen; null when the server will accept it. Mirrors
+/// normalizeProductListingInput (product_order_core.ts).
+String? productFormError({
+  required String title,
+  required String description,
+  required String price,
+  required String extraFee,
+  required int imageCount,
+}) {
+  final name = title.trim().length;
+  if (name < 5 || name > 80) return 'Ürün adı 5–80 karakter olmalı.';
+  final text = description.trim().length;
+  if (text < 20 || text > 2000) return 'Açıklama 20–2000 karakter olmalı.';
+  final amount = parseTlAmount(price);
+  if (amount == null || amount <= 0) return 'Ürün fiyatını yazın (ör. 1500 ya da 1.500,50).';
+  if (extraFee.trim().isNotEmpty && parseTlAmount(extraFee) == null) {
+    return 'Ek montaj ücretini yazın (ör. 250). Yoksa boş bırakın.';
+  }
+  if (imageCount < ProductMarketplace.minImages || imageCount > ProductMarketplace.maxImages) {
+    return '${ProductMarketplace.minImages}–${ProductMarketplace.maxImages} fotoğraf ekleyin.';
+  }
+  return null;
+}
+
+/// Satıcı şartları: metin ve sürüm sunucudan gelir (`productSellerTerms`).
+class SellerTerms {
+  const SellerTerms({required this.version, required this.title, required this.items, required this.accepted});
+  final String version;
+  final String title;
+  final List<String> items;
+  final bool accepted;
+
+  factory SellerTerms.fromMap(Map<String, dynamic> m) => SellerTerms(
+        version: '${m['version'] ?? ''}',
+        title: '${m['title'] ?? ''}',
+        items: [for (final i in (m['items'] as List?) ?? const []) '$i'],
+        accepted: m['accepted'] == true,
+      );
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../widgets/provider/provider_home_guide.dart' show providerTrustIcon;
 import '../widgets/provider/provider_training_video_card.dart';
 import '../widgets/support/support_call_chip.dart';
 import 'package:flutter/services.dart';
@@ -23,8 +24,9 @@ import 'provider_quick_signup_screen.dart';
 
 /// Default logged-out landing on the provider-only host
 /// (cleanza-app-35ca2.web.app) — ad traffic lands here first. Deliberately
-/// just ad soyad + telefon, no account/password: staff follows up over
-/// WhatsApp from the CRM "Ustalar" tab to collect documents. The full
+/// ad soyad + telefon + e-posta, no password: submitting opens the usta
+/// account on the server (2026-12-10) and staff follows up over WhatsApp from
+/// the CRM "Ustalar" tab to collect documents. The full
 /// registration/interview flow (login_screen.dart -> provider_interview_
 /// screen.dart) stays reachable via "Zaten hesabım var" for returning
 /// ustas — this screen does not replace it, only fronts it for new leads.
@@ -66,18 +68,22 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
   String? _experienceBand;
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _emailController = TextEditingController();
   bool _busy = false;
   bool _submitted = false;
+  bool _accountReady = false;
 
-  /// The number the usta applied with - handed to registration so they do not
-  /// type it again and the CRM lead and the new account share one phone.
+  /// The number and address the usta applied with - handed to sign-in so they
+  /// do not type them again and the lead and the account share them.
   String _submittedPhone = '';
+  String _submittedEmail = '';
   String? _error;
 
   @override
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
+    _emailController.dispose();
     super.dispose();
   }
 
@@ -86,6 +92,11 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
     final phone = _phoneController.text.trim();
     if (name.isEmpty || phone.length < 10) {
       setState(() => _error = 'Ad soyad ve telefon numaranızı eksiksiz girin.');
+      return;
+    }
+    final email = _emailController.text.trim();
+    if (!isValidSignupEmail(email)) {
+      setState(() => _error = 'Geçerli bir e-posta adresi girin.');
       return;
     }
     if (_selectedTrades.isEmpty) {
@@ -97,9 +108,10 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
       _error = null;
     });
     try {
-      await _service.submit(
+      final accountReady = await _service.submit(
         fullName: name,
         phone: phone,
+        email: email,
         trades: _orderedSelectedTrades(),
         experienceBand: _experienceBand,
       );
@@ -109,6 +121,8 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
         _busy = false;
         _submitted = true;
         _submittedPhone = phone;
+        _submittedEmail = email;
+        _accountReady = accountReady;
       });
     } catch (e) {
       if (!mounted) return;
@@ -344,6 +358,54 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 18),
+        Text(
+          'E-posta Adresi',
+          style: TextStyle(
+            color: AppTheme.textCream.withValues(alpha: 0.75),
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceOlive,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: AppTheme.textCream.withValues(alpha: 0.12),
+            ),
+          ),
+          child: TextField(
+            key: const ValueKey('provider_lead_email'),
+            controller: _emailController,
+            enabled: !_busy,
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            autofillHints: const [AutofillHints.email],
+            style: TextStyle(color: AppTheme.textCream, fontSize: 19),
+            decoration: InputDecoration(
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 18,
+                horizontal: 18,
+              ),
+              hintText: 'ornek@gmail.com',
+              hintStyle: TextStyle(
+                color: AppTheme.textCream.withValues(alpha: 0.4),
+                fontSize: 19,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Uygulamaya bu e-postayla girersiniz.',
+          style: TextStyle(
+            color: AppTheme.textCream.withValues(alpha: 0.7),
+            fontSize: 13,
+          ),
+        ),
         if (_error != null) ...[
           const SizedBox(height: 14),
           Text(
@@ -419,29 +481,10 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
   }
 
   Widget _providerPromiseCard() {
-    const benefits = <({IconData icon, String title, String body})>[
-      (
-        icon: Icons.payments_outlined,
-        title: 'Ustalar için ücretsiz',
-        body: 'Başvuru ve platform kullanımı için ücret ödemezsiniz.',
-      ),
-      (
-        icon: Icons.verified_user_outlined,
-        title: 'Ödeme işi başlamadan güvenceye alınır',
-        body: 'İş bedeli tamamlanana kadar kontrollü ödeme akışında tutulur.',
-      ),
-      (
-        icon: Icons.fact_check_outlined,
-        title: 'Emeğiniz kayıt ve kanıtlarla görünür',
-        body:
-            'İş adımları, önce-sonra görselleri ve teslim süreci kayıt altındadır.',
-      ),
-      (
-        icon: Icons.workspace_premium_outlined,
-        title: 'Rozet, ödül ve ekip fırsatı',
-        body:
-            'Başarılı ustalar rozet ve ödüller kazanabilir; Cleanza ekibine davet edilebilir.',
-      ),
+    // Same four points as the usta home page (ProviderOnboardingGuide).
+    final benefits = <({IconData icon, String title, String body})>[
+      for (final point in ProviderOnboardingGuide.trustPoints)
+        (icon: providerTrustIcon(point.id), title: point.title, body: point.body),
     ];
 
     return Container(
@@ -457,7 +500,7 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Neden Cleanza ile çalışmalısınız?',
+            ProviderOnboardingGuide.trustTitle,
             style: TextStyle(
               color: AppTheme.textCream,
               fontSize: 18,
@@ -528,7 +571,10 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
         ),
         const SizedBox(height: 10),
         Text(
-          'Ekibimiz sizi WhatsApp\'tan arayacak. Beklemeden başlayabilirsiniz:',
+          _accountReady
+              ? 'Son adım: şifrenizi oluşturun. Ekibimiz de sizi '
+                    'WhatsApp\'tan arayacak.'
+              : 'Ekibimiz sizi WhatsApp\'tan arayacak. Beklemeden başlayabilirsiniz:',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: AppTheme.textCream.withValues(alpha: 0.8),
@@ -637,8 +683,9 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
           ),
           const SizedBox(height: 10),
           Text(
-            'Uygulamayı açınca "Kayıt Ol"a basın ve $_submittedPhoneLabel numaranızla '
-            'devam edin: şifre yok, tek SMS kodu.',
+            '$_submittedPhoneLabel numaranıza SMS ile bir bağlantı '
+            'göndereceğiz; dokunup şifrenizi oluşturun. Zaten hesabınız '
+            'varsa uygulamada "Google ile devam et" ile ya da SMS koduyla girin.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppTheme.textCream.withValues(alpha: 0.7),
@@ -674,9 +721,12 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  child: const Text(
-                    'Hesabımı oluştur',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                  child: Text(
+                    _accountReady ? 'Hesabıma gir' : 'Hesabımı oluştur',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 18,
+                    ),
                   ),
                 ),
         ),
@@ -699,8 +749,8 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
     return Column(
       children: [
         Text(
-          'Ad ve telefonunuz, başvurunuzla ilgili sizinle iletişime '
-          'geçebilmemiz için işlenir.',
+          'Ad, telefon ve e-posta adresiniz, başvurunuzu değerlendirmek, '
+          'sizinle iletişime geçmek ve usta hesabınızı açmak için işlenir.',
           textAlign: TextAlign.center,
           style: style,
         ),
@@ -769,6 +819,7 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
         builder: (_) => ProviderQuickSignupScreen(
           initialPhone: _submittedPhone,
           initialName: _nameController.text,
+          initialEmail: _submittedEmail,
         ),
       ),
     );

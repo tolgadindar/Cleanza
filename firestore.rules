@@ -45,7 +45,8 @@ service cloud.firestore {
         'owner', 'admin', 'super_admin', 'staff', 'agent',
         'operations_manager', 'customer_support_agent', 'provider_operations_agent',
         'emergency_dispatch_agent', 'accounting_agent', 'dispute_agent',
-        'quality_control_agent', 'read_only_auditor', 'strategic_field_advisor'
+        'quality_control_agent', 'read_only_auditor', 'strategic_field_advisor',
+        'seller_outreach_agent'
       ];
     }
 
@@ -222,6 +223,17 @@ service cloud.firestore {
           || !('communicationConsent' in data)
           || isValidCommunicationConsent(data.communicationConsent)
         );
+    }
+
+    // Test hesabı işaretlerini yalnız sunucu (Admin SDK) yazar. Kullanıcı kendi
+    // profiline bunları ekleyip değiştirebilseydi kendini test hesabı gösterip
+    // test ödemesi gibi sandbox ayrıcalıklarına ulaşabilirdi.
+    function userTestMarkerFields() {
+      return ['isTestAccount', 'isSuperTestAccount', 'isTestData', 'testRunId', 'activeSuperTestRunId'];
+    }
+
+    function ownerLeavesTestMarkersUnchanged() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(userTestMarkerFields());
     }
 
     function providerProfileServiceFieldsUnchanged() {
@@ -415,6 +427,15 @@ service cloud.firestore {
         ]);
     }
 
+    // Ürün + montaj siparişinde satıcı siparişe doğrudan atanır; ödeme alınmış
+    // ama satıcı henüz onaylamamışken adres/telefon kaydı satıcıya açılmaz
+    // (okuyup reddetmesin). Sunucu aynası: sellerSeesBuyerAddress
+    // (functions/src/marketplace/product_order_core.ts).
+    function isProductOrderAwaitingSeller(job) {
+      return job.get('jobKind', '') == 'product_install'
+        && job.get('productOrder', {}).get('stage', '') == 'awaiting_seller';
+    }
+
     function canReadJobPrivateCustomer(jobId) {
       let job = jobDoc(jobId);
       return isJobCustomer(job)
@@ -423,6 +444,7 @@ service cloud.firestore {
         (
           request.auth.uid == job.acceptedProviderId
           && isPaymentSuccessful(job)
+          && !isProductOrderAwaitingSeller(job)
         )
         || (
           isPaymentSuccessful(job)
@@ -768,12 +790,14 @@ service cloud.firestore {
       allow list: if staffCanViewProviders()
         || (isSignedIn() && isApprovedProviderDocument(resource.data));
 
-      allow create: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && !request.resource.data.keys().hasAny(userTestMarkerFields());
 
       allow update: if (
         isOwner(userId)
         && isValidOwnerProfileUpdate(request.resource.data)
         && providerProfileServiceFieldsUnchanged()
+        && ownerLeavesTestMarkersUnchanged()
       ) || (
         isStaffReviewer()
         && request.resource.data.diff(resource.data).changedKeys().hasOnly([
@@ -1035,12 +1059,14 @@ service cloud.firestore {
     // client-readable. phoneOtpVerified holds only a phone + timestamps
     // (no secret) and is read during client-driven signUp to confirm the
     // phone was actually verified — since only verifyPhoneOtp (Admin SDK)
-    // can create it, a client can read but never forge one.
+    // can create it, a client can read but never forge one. Belge kimliği
+    // telefon numarasıdır: yalnız tek belge okunur, listeleme/sorgu kapalı.
     match /phoneOtpChallenges/{phone} {
       allow read, write: if false;
     }
     match /phoneOtpVerified/{phone} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow write: if false;
     }
 

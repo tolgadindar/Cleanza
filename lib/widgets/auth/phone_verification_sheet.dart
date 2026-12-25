@@ -31,17 +31,25 @@ class PhoneVerificationSheet extends ConsumerStatefulWidget {
     this.showGoogleOption = false,
     this.role,
     this.displayName,
+    this.email,
     this.initialPhone,
     this.autoSend = false,
+    this.allowAccountSwitch = false,
   });
 
   final String title;
   final String? subtitle;
 
+  /// See [PhoneOtpService.verifyOtp].
+  final bool allowAccountSwitch;
+
   /// 'provider' = usta quick sign-up (backend opens an usta account for the
   /// verified phone). Null = the customer guest behavior, unchanged.
   final String? role;
   final String? displayName;
+
+  /// Usta sign-up only: lets Google sign-in reach the same account later.
+  final String? email;
 
   /// Pre-filled phone (e.g. the number the usta applied with).
   final String? initialPhone;
@@ -65,8 +73,10 @@ class PhoneVerificationSheet extends ConsumerStatefulWidget {
     bool showGoogleOption = false,
     String? role,
     String? displayName,
+    String? email,
     String? initialPhone,
     bool autoSend = false,
+    bool allowAccountSwitch = false,
   }) async {
     final result = await showModalBottomSheet<bool>(
       context: context,
@@ -78,8 +88,10 @@ class PhoneVerificationSheet extends ConsumerStatefulWidget {
         showGoogleOption: showGoogleOption,
         role: role,
         displayName: displayName,
+        email: email,
         initialPhone: initialPhone,
         autoSend: autoSend,
+        allowAccountSwitch: allowAccountSwitch,
       ),
     );
     return result ?? false;
@@ -258,13 +270,25 @@ class _PhoneVerificationSheetState
       _error = null;
     });
     try {
-      await _phoneOtpService.verifyOtp(
+      final switched = await _phoneOtpService.verifyOtp(
         phoneE164: _completePhoneNumber,
         code: code,
         role: widget.role,
         displayName: widget.displayName,
+        email: widget.email,
+        allowAccountSwitch: widget.allowAccountSwitch,
       );
       if (!mounted) return;
+      if (switched) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Bu numarayla zaten hesabınız vardı; o hesaba geçtik. Bundan sonra telefon numaranızla giriş yapın.',
+            ),
+            duration: Duration(seconds: 8),
+          ),
+        );
+      }
       Navigator.of(context).pop(true);
     } catch (e) {
       // The user sees a safe message; the real cause stays in the log.

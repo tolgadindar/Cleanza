@@ -17,6 +17,15 @@ String phoneOtpUserMessage(Object error) {
     if (serverMessage.contains('deneme limiti')) {
       return 'Çok fazla hatalı deneme. Lütfen yeni kod isteyin.';
     }
+    if (serverMessage.contains('başka bir hesaba bağlı')) {
+      return 'Bu numarayla daha önce bir hesap açılmış. Çıkış yapıp o hesapla giriş yapın veya destekle iletişime geçin.';
+    }
+    if (serverMessage.contains('zaten bir hesap var')) {
+      return 'Bu e-posta adresiyle zaten bir hesap var. Giriş ekranında "Google ile devam et"i kullanın.';
+    }
+    if (serverMessage.contains('telefonunuzu bir kez daha')) {
+      return 'Güvenliğiniz için bu sefer "Google ile devam et" ile girin, ardından telefonunuzu bir kez daha doğrulayın.';
+    }
     if (serverMessage.contains('usta veya personel')) {
       return 'Bu numara bir usta veya personel hesabına bağlı. Lütfen e-posta ve şifrenizle giriş yapın.';
     }
@@ -74,18 +83,27 @@ class PhoneOtpService {
   /// [role] 'provider' + [displayName] make the backend open (or return) an
   /// USTA account for the verified phone instead of a customer guest - the
   /// ad-lead quick sign-up (see provider_quick_signup_screen.dart).
-  Future<void> verifyOtp({
+  ///
+  /// [allowAccountSwitch] lets the backend move a brand-new Google session to
+  /// the account that already owns this phone, instead of keeping a second
+  /// one. Returns true when that happened. Pass it only where the new account
+  /// has nothing of its own yet.
+  Future<bool> verifyOtp({
     required String phoneE164,
     required String code,
     String? role,
     String? displayName,
+    String? email,
+    bool allowAccountSwitch = false,
   }) async {
     final result = await _functions.httpsCallable('verifyPhoneOtp').call({
       'phone': phoneE164,
       'code': code,
+      if (allowAccountSwitch) 'allowAccountSwitch': true,
       if (role != null) 'role': role,
       if (displayName != null && displayName.trim().isNotEmpty)
         'displayName': displayName.trim(),
+      if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
     });
     // Production incident (2026-10-02): guest phone verification appeared to
     // succeed (no exception, sheet closed) but FirebaseAuth.currentUser
@@ -106,7 +124,7 @@ class PhoneOtpService {
           'zaten bir oturum da yok (misafir akışı kırık).',
         );
       }
-      return; // Caller already had a session (e.g. in-wizard recovery) — fine.
+      return false; // Caller already had a session (e.g. in-wizard recovery).
     }
     await FirebaseAuth.instance.signInWithCustomToken(customToken);
     if (FirebaseAuth.instance.currentUser == null) {
@@ -116,5 +134,6 @@ class PhoneOtpService {
         '${customToken.length}).',
       );
     }
+    return data?['switchedToExistingAccount'] == true;
   }
 }

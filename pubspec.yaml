@@ -4,7 +4,7 @@ description: "A new Flutter project."
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 1.0.8+50
+version: 1.0.14+57
 
 environment:
   sdk: ^3.8.1
@@ -56,6 +56,7 @@ dependencies:
   idb_shim: ^2.9.9
   package_info_plus: ^8.1.2
   play_install_referrer: ^0.5.0
+  in_app_update: ^5.0.0
 
 dev_dependencies:
   flutter_test:
@@ -89,6 +90,9 @@ flutter:
   # Resim ve ikon dosyalarini tanimladigimiz yer:
   assets:
     - assets/brand/
+    # Province -> districts, the very file the server validates install zones
+    # against (functions/src/admin/tr_provinces.ts), so the two cannot drift.
+    - functions/data/tr_provinces_districts.json
     - assets/images/
     # Package only the optimized JPG storefront images. Directory entries
     # would also bundle the 52 high-resolution source PNGs (about 126 MB).

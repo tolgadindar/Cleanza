@@ -26,6 +26,8 @@ export type NotificationPayload = {
   relatedChatId?: string;
   relatedPaymentId?: string;
   actionRoute?: string;
+  /** Replaces the event's default e-mail subject. */
+  emailSubject?: string;
 };
 
 type CommunicationConsent = {
@@ -241,7 +243,7 @@ export async function createNotificationForUser(
       });
     } else {
       checkEmailConfigPresence();
-      const subject = copy.emailSubject ?? payload.title;
+      const subject = payload.emailSubject ?? copy.emailSubject ?? payload.title;
       const result = await sendEmailNotification({
         toEmail,
         subject,

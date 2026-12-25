@@ -9,6 +9,7 @@ import { notifyPaymentReceived } from '../notifications/notification_triggers_he
 import { applyChangeOrderPaymentSideEffects } from '../marketplace/phase10_closure';
 import { isProductInstallJob } from '../marketplace/product_order_core';
 import { markProductOrderPaid } from '../marketplace/product_orders';
+import { afterProductCheckout } from '../marketplace/product_checkout_return';
 import { systemRefundIyzicoPayment } from './iyzico_reversal';
 
 const db = () => admin.firestore();
@@ -26,7 +27,7 @@ function page(ok: boolean): string {
   return `<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="4;url=${back}"><body style="font-family:sans-serif;text-align:center;padding:48px 24px"><h1>${title}</h1><p>${note}</p><p><a href="${back}" style="display:inline-block;padding:14px 28px;background:#f59e0b;color:#1f2a1f;border-radius:10px;text-decoration:none;font-weight:700">Cleanza'ya dön</a></p></body></html>`;
 }
 
-export type SettleResult = { ok: boolean; reason: string; state?: string; paymentId?: string };
+export type SettleResult = { ok: boolean; reason: string; state?: string; paymentId?: string; jobId?: string };
 
 /**
  * Verifies an iyzico checkout token with iyzico and settles the payment
@@ -102,7 +103,7 @@ export async function settleIyzicoCheckoutByToken(token: string): Promise<Settle
     if (intent.state === 'paid_held') {
       if (!(await applyJobSideEffects())) await notifyPaid();
     }
-    return { ok: true, reason: 'already_settled', state: String(intent.state), paymentId };
+    return { ok: true, reason: 'already_settled', state: String(intent.state), paymentId, jobId: String(intent.jobId) };
   }
 
   const result = await verifyCheckoutToken({ client: createIyzicoClient(config), token, conversationId: String(secret.conversationId) });
@@ -124,7 +125,7 @@ export async function settleIyzicoCheckoutByToken(token: string): Promise<Settle
   if (state === 'paid_held') {
     if (!(await applyJobSideEffects())) await notifyPaid();
   }
-  return { ok: state === 'paid_held', reason: state === 'paid_held' ? 'settled' : `state_${state}`, state, paymentId };
+  return { ok: state === 'paid_held', reason: state === 'paid_held' ? 'settled' : `state_${state}`, state, paymentId, jobId: String(intent.jobId) };
 }
 
 export async function verifyIyzicoCallbackHandler(req: any, res: any) {
@@ -134,6 +135,11 @@ export async function verifyIyzicoCallbackHandler(req: any, res: any) {
   try {
     const outcome = await settleIyzicoCheckoutByToken(token);
     console.log('IYZICO_CALLBACK_SETTLED', { ok: outcome.ok, reason: outcome.reason, state: outcome.state ?? null, paymentId: outcome.paymentId ?? null });
+    const resultPage = await afterProductCheckout(outcome).catch((error) => {
+      console.error('PRODUCT_CHECKOUT_RETURN_FAILED', { jobId: outcome.jobId ?? null, message: error instanceof Error ? error.message : String(error) });
+      return null;
+    });
+    if (resultPage) return res.redirect(303, resultPage);
     return res.status(outcome.ok ? 200 : 400).send(page(outcome.ok));
   } catch (error) {
     console.error('IYZICO_CALLBACK_REJECTED', { correlationId: req.get?.('x-cloud-trace-context') ?? null, errorType: error instanceof Error ? error.name : 'unknown', message: error instanceof Error ? error.message : String(error) });

@@ -12,6 +12,8 @@ import '../../utils/feedback_utils.dart';
 import '../admin_provider_review_screen.dart';
 import 'crm_provider_360_screen.dart';
 import 'widgets/crm_dashboard_widgets.dart';
+import 'widgets/crm_lead_tile.dart';
+import 'widgets/crm_signup_sms_card.dart';
 
 Future<void> _openWhatsAppChat(
   BuildContext context,
@@ -34,15 +36,28 @@ Future<void> _openWhatsAppChat(
   }
 }
 
-Future<void> _toggleQuickLeadStatus(String leadId, String currentStatus) async {
-  // 'registered' is set by the server when the usta opens an account with the
-  // application phone - never flip it back by hand.
-  if (currentStatus == 'registered') return;
-  final next = currentStatus == 'contacted' ? 'new' : 'contacted';
+/// Whether staff already phoned this applicant. Elif, the backup caller, does
+/// not ring someone marked as called (provider_lead_follow_up.ts,
+/// provider_outreach.ts).
+bool isQuickLeadCalled(Map<String, dynamic> lead) =>
+    lead['calledAt'] != null || lead['status'] == 'contacted';
+
+/// The write behind the "Arandı" chip. `status` 'registered' is set by the
+/// server when the usta opens an account with the application phone and is never
+/// flipped back by hand, so the mark also lives in `calledAt`.
+Map<String, Object?> quickLeadCalledUpdate(Map<String, dynamic> lead) {
+  final called = isQuickLeadCalled(lead);
+  return {
+    if (lead['status'] != 'registered') 'status': called ? 'new' : 'contacted',
+    'calledAt': called ? FieldValue.delete() : FieldValue.serverTimestamp(),
+  };
+}
+
+Future<void> _toggleQuickLeadCalled(Map<String, dynamic> lead) {
   return FirebaseFirestore.instance
       .collection('provider_quick_leads')
-      .doc(leadId)
-      .update({'status': next});
+      .doc(lead['id'] as String)
+      .update(quickLeadCalledUpdate(lead));
 }
 
 Future<void> _deleteQuickLead(BuildContext context, String leadId) async {
@@ -93,9 +108,13 @@ class CrmProvidersSection extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const CrmSignupSmsCard(),
+          const SizedBox(height: 16),
           CrmSectionCard(
             title: 'Hızlı Başvurular (Reklam)',
-            subtitle: 'Ad + telefon — WhatsApp ile ara, belgeleri iste',
+            subtitle:
+                'Arayın, belgeleri isteyin. "Arandı" işaretlenmeyen yeni '
+                'başvuruyu 1 saat sonra (09:00-19:00) Elif arar.',
             child: quickLeadsAsync.when(
               loading: () => Center(
                 child: Padding(
@@ -206,9 +225,8 @@ class CrmProvidersSection extends ConsumerWidget {
     final id = lead['id'] as String;
     final name = (lead['fullName'] as String?)?.trim();
     final phone = (lead['phone'] as String?)?.trim() ?? '';
-    final status = (lead['status'] as String?) ?? 'new';
-    final contacted = status == 'contacted';
-    final registered = status == 'registered';
+    final called = isQuickLeadCalled(lead);
+    final registered = lead['status'] == 'registered';
     final registeredUid = (lead['registeredUid'] as String?)?.trim();
     // Trade + experience come from the usta landing form (2026-10-03) so staff
     // can qualify a lead before calling; older leads simply have neither.
@@ -216,7 +234,10 @@ class CrmProvidersSection extends ConsumerWidget {
         ? (lead['trades'] as List).whereType<String>().toList()
         : const <String>[];
     final experience = (lead['experienceBand'] as String?)?.trim();
+    // Province from the form (2026-12-21); older leads have none.
+    final city = (lead['city'] as String?)?.trim() ?? '';
     final details = <String>[
+      if (city.isNotEmpty) city,
       if (trades.isNotEmpty) trades.join(', '),
       if (experience != null && experience.isNotEmpty) '$experience yıl',
     ];
@@ -233,83 +254,77 @@ class CrmProvidersSection extends ConsumerWidget {
               '${(campaign != null && campaign.isNotEmpty) ? ' · $campaign' : ''}';
     final sourceDisplay = sourceLine ?? 'Kaynak: bilinmiyor (organik/doğrudan)';
     final followUpLine = quickLeadFollowUpLabel(lead);
-    return ListTile(
+    return CrmLeadTile(
       // The quick-leads stream rebuilds every few seconds (live Firestore
       // listener); without a stable key Flutter can recreate this tile's
       // Element mid-tap and the gesture never completes.
       key: ValueKey('quick_lead_$id'),
-      contentPadding: EdgeInsets.zero,
-      isThreeLine: true,
-      title: Text(
-        (name == null || name.isEmpty) ? 'İsimsiz başvuru' : name,
-        style: TextStyle(
-          color: AppTheme.textCream,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      subtitle: Text(
-        '${details.isEmpty ? phone : '$phone  •  ${details.join('  •  ')}'}\n$sourceDisplay'
-        '${followUpLine == null ? '' : '\n$followUpLine'}',
-        style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          GestureDetector(
-            onTap: () => _toggleQuickLeadStatus(id, status),
-            child: CrmStatusChip(
-              label: registered
-                  ? 'Kayıt oldu'
-                  : (contacted ? 'Arandı' : 'Beklemede'),
-              color: registered
-                  ? Colors.teal
-                  : (contacted ? Colors.green : Colors.orange),
-            ),
+      title: (name == null || name.isEmpty) ? 'İsimsiz başvuru' : name,
+      subtitle:
+          '${details.isEmpty ? phone : '$phone  •  ${details.join('  •  ')}'}\n$sourceDisplay'
+          '${followUpLine == null ? '' : '\n$followUpLine'}',
+      actions: [
+        if (registered) ...[
+          const CrmStatusChip(label: 'Kayıt oldu', color: Colors.teal),
+          const SizedBox(width: 4),
+        ],
+        GestureDetector(
+          onTap: () => _toggleQuickLeadCalled(lead),
+          child: CrmStatusChip(
+            label: called ? 'Arandı' : 'Beklemede',
+            color: called ? Colors.green : Colors.orange,
           ),
-          // "Nereye gitti": the row's own onTap kept failing to fire on a
-          // tile this live-stream rebuilds every few seconds (ListTile's
-          // InkWell loses the gesture mid-tap); a dedicated IconButton here
-          // uses the same mechanism that already works reliably for
-          // WhatsApp/Sil on this row.
-          IconButton(
-            tooltip: registeredUid == null
-                ? 'Henüz usta hesabına bağlanmadı'
-                : 'Usta hesabını aç',
-            icon: Icon(
-              Icons.chevron_right,
-              color: registeredUid == null
-                  ? AppTheme.secondaryGrey.withValues(alpha: 0.4)
-                  : AppTheme.accentMustard,
-            ),
-            onPressed: registeredUid == null
-                ? null
-                : () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => CrmProvider360Screen(
-                        staff: staff,
-                        providerId: registeredUid,
-                        initialName: name,
-                      ),
+        ),
+        // "Nereye gitti": the row's own onTap kept failing to fire on a
+        // tile this live-stream rebuilds every few seconds (ListTile's
+        // InkWell loses the gesture mid-tap); a dedicated IconButton here
+        // uses the same mechanism that already works reliably for
+        // WhatsApp/Sil on this row.
+        IconButton(
+          tooltip: registeredUid == null
+              ? 'Henüz usta hesabına bağlanmadı'
+              : 'Usta hesabını aç',
+          icon: Icon(
+            Icons.chevron_right,
+            color: registeredUid == null
+                ? AppTheme.secondaryGrey.withValues(alpha: 0.4)
+                : AppTheme.accentMustard,
+          ),
+          onPressed: registeredUid == null
+              ? null
+              : () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => CrmProvider360Screen(
+                      staff: staff,
+                      providerId: registeredUid,
+                      initialName: name,
                     ),
                   ),
-          ),
-          if (phone.isNotEmpty)
-            IconButton(
-              tooltip: 'WhatsApp\'tan yaz',
-              icon: const Icon(Icons.chat, color: Color(0xFF25D366)),
-              onPressed: () => _openWhatsAppChat(
-                context,
-                phone,
-                message: ProviderOnboardingGuide.whatsappMessage(name: name),
+                ),
+        ),
+        if (phone.isNotEmpty) ...[
+          CrmCallButton(phone: phone),
+          IconButton(
+            tooltip: 'WhatsApp\'tan yaz',
+            icon: const Icon(Icons.chat, color: Color(0xFF25D366)),
+            onPressed: () => _openWhatsAppChat(
+              context,
+              phone,
+              message: ProviderOnboardingGuide.whatsappMessage(
+                name: name,
+                askEmail:
+                    registeredUid == null &&
+                    (lead['email'] as String? ?? '').trim().isEmpty,
               ),
             ),
-          IconButton(
-            tooltip: 'Sil',
-            icon: Icon(Icons.delete_outline, color: AppTheme.secondaryGrey),
-            onPressed: () => _deleteQuickLead(context, id),
           ),
         ],
-      ),
+        IconButton(
+          tooltip: 'Sil',
+          icon: Icon(Icons.delete_outline, color: AppTheme.secondaryGrey),
+          onPressed: () => _deleteQuickLead(context, id),
+        ),
+      ],
     );
   }
 

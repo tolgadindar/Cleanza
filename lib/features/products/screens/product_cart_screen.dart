@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/errors/safe_user_error.dart';
@@ -16,10 +17,17 @@ import '../product_marketplace_models.dart';
 import '../product_marketplace_service.dart';
 import '../widgets/product_ui.dart';
 
+/// Ürün bölümü olan koşullar sayfası uygulama sitesinde; cleanza.com.tr'deki
+/// sayfada bu bölüm yok.
+const _distanceSalesUrl = 'https://cleanza-app-35ca2.web.app/mesafeli-satis';
+
 /// Tek satıcılı sepet: adetler, ilçe, sunucu fiyatı (çoklu ürün indirimi),
 /// adres + tercih edilen montaj günü → sipariş → mevcut ödeme ekranı.
 class ProductCartScreen extends ConsumerStatefulWidget {
-  const ProductCartScreen({super.key});
+  const ProductCartScreen({super.key, this.embedded = false});
+
+  /// Müşteri alt menüsündeki "Sepet" sekmesi: başlık kabuğun kendisinde.
+  final bool embedded;
 
   @override
   ConsumerState<ProductCartScreen> createState() => _ProductCartScreenState();
@@ -35,6 +43,7 @@ class _ProductCartScreenState extends ConsumerState<ProductCartScreen> {
   String? _quoteError;
   bool _quoting = false;
   bool _submitting = false;
+  bool _termsAccepted = false;
   String _quotedKey = '';
   Timer? _debounce;
   String? _uid;
@@ -98,7 +107,7 @@ class _ProductCartScreenState extends ConsumerState<ProductCartScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundOlive,
-      appBar: const CleanzaWorkspaceAppBar(title: 'Sepetim'),
+      appBar: widget.embedded ? null : const CleanzaWorkspaceAppBar(title: 'Sepetim'),
       body: cart.isEmpty
           ? Center(child: mutedText('Sepetiniz boş.'))
           : ListView(
@@ -142,6 +151,10 @@ class _ProductCartScreenState extends ConsumerState<ProductCartScreen> {
                 DistrictPicker(value: cart.district, onChanged: cart.setDistrict),
                 const SizedBox(height: 12),
                 _totalCard(cart, user == null),
+                if (_quote?['seller'] case final Map<dynamic, dynamic> seller) ...[
+                  const SizedBox(height: 12),
+                  _sellerCard(seller),
+                ],
                 const SizedBox(height: 16),
                 if (user != null) ...[
                   titleText('Montaj adresi'),
@@ -176,7 +189,29 @@ class _ProductCartScreenState extends ConsumerState<ProductCartScreen> {
                   const SizedBox(height: 8),
                   mutedText('Tam adresiniz yalnız ödemeden sonra ve yalnız satıcıya gösterilir. '
                       'Satıcı 24 saat içinde onaylamazsa ödemenizin tamamı iade edilir.'),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 8),
+                  mutedText('Montajdan sonra 14 gün içinde gerekçesiz cayabilirsiniz; ödediğiniz tutarın tamamı '
+                      'iade edilir, ürünü satıcı adresinizden alır.'),
+                  CheckboxListTile(
+                    key: const Key('product_cart_terms_checkbox'),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: _termsAccepted,
+                    onChanged: (v) => setState(() => _termsAccepted = v ?? false),
+                    title: Text('Ön bilgilendirme formunu ve mesafeli satış koşullarını okudum, kabul ediyorum.',
+                        style: TextStyle(color: AppTheme.textCream)),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => launchUrl(
+                        Uri.parse(_distanceSalesUrl),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                      child: const Text('Koşulları aç'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   FilledButton(
                     onPressed: _quote == null || _submitting || _quoting ? null : () => _submit(cart),
                     child: _submitting
@@ -222,10 +257,29 @@ class _ProductCartScreenState extends ConsumerState<ProductCartScreen> {
     );
   }
 
+  /// Who the buyer is buying from, required before payment (server: `buyerFacingSeller`).
+  Widget _sellerCard(Map<dynamic, dynamic> seller) {
+    const rows = {'title': 'Satıcı', 'taxNumber': 'Vergi no', 'address': 'Adres', 'phone': 'Telefon'};
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final row in rows.entries)
+            if ('${seller[row.key] ?? ''}'.isNotEmpty) mutedText('${row.value}: ${seller[row.key]}'),
+        ],
+      ),
+    );
+  }
+
   Future<void> _submit(ProductCart cart) async {
     final address = _address.text.trim();
     if (address.length < 10) {
       showThemedSnackBar(context, 'Lütfen açık adresinizi yazın.', type: FeedbackType.warning);
+      return;
+    }
+    if (!_termsAccepted) {
+      showThemedSnackBar(context, 'Sipariş için ön bilgilendirme formunu ve koşulları onaylayın.',
+          type: FeedbackType.warning);
       return;
     }
     setState(() => _submitting = true);
@@ -244,14 +298,20 @@ class _ProductCartScreenState extends ConsumerState<ProductCartScreen> {
       final sellerId = cart.sellerId;
       cart.clear();
       if (!mounted) return;
-      await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+      final payment = MaterialPageRoute<void>(
         builder: (_) => PaymentPendingScreen(
           jobId: jobId,
           acceptedOfferId: '${result['offerId']}',
           acceptedProviderId: sellerId,
           customerTotal: total,
         ),
-      ));
+      );
+      // As a tab the current route is the whole shell, so it must not be replaced.
+      if (widget.embedded) {
+        await Navigator.of(context).push(payment);
+      } else {
+        await Navigator.of(context).pushReplacement(payment);
+      }
     } catch (e) {
       if (!mounted) return;
       showThemedSnackBar(

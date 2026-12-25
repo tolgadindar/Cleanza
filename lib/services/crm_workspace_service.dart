@@ -216,4 +216,34 @@ class CrmWorkspaceService {
     });
     return Map<String, dynamic>.from(result.data as Map);
   }
+
+  /// CRM "Satıcı Adayları": the sales caller's work list, in server order
+  /// (hot -> timed recalls -> warm -> cold), with the day's count and the funnel.
+  Future<Map<String, dynamic>> listSellerProspectQueue() async {
+    final result = await _functions.httpsCallable('listSellerProspectQueue').call();
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
+  /// One outcome per call to a seller prospect. The server decides the firm's
+  /// next state and whether the approved link SMS is sent (`sms` in the result:
+  /// sent / landline / outside_hours / already_sent / failed / not_requested).
+  /// [linkPhone]: the mobile the firm gave on the call; the link SMS goes there.
+  Future<Map<String, dynamic>> recordSellerProspectOutcome({
+    required String prospectId,
+    required String outcome,
+    int? recallAtMs,
+    String? reason,
+    String? note,
+    String? linkPhone,
+  }) async {
+    final result = await _functions.httpsCallable('recordSellerProspectOutcome').call({
+      'prospectId': prospectId,
+      'outcome': outcome,
+      if (recallAtMs != null) 'recallAtMs': recallAtMs,
+      if (reason != null && reason.isNotEmpty) 'reason': reason,
+      if (note != null && note.isNotEmpty) 'note': note,
+      if (linkPhone != null && linkPhone.isNotEmpty) 'linkPhone': linkPhone,
+    });
+    return Map<String, dynamic>.from(result.data as Map);
+  }
 }

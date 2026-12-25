@@ -130,6 +130,8 @@ class WorkspaceDestination {
     required this.label,
     required this.icon,
     this.selectedIcon,
+    this.shortLabel,
+    this.badgeCount = 0,
   });
 
   final String id;
@@ -137,15 +139,35 @@ class WorkspaceDestination {
   final IconData icon;
   final IconData? selectedIcon;
 
-  NavigationDestination toNavDestination() => NavigationDestination(
-    icon: Icon(icon),
-    selectedIcon: Icon(selectedIcon ?? icon),
+  /// Bottom-bar text for screens too narrow for [label]; page titles keep [label].
+  final String? shortLabel;
+
+  /// Count shown on the icon (cart); hidden when zero.
+  final int badgeCount;
+
+  WorkspaceDestination withBadge(int count) => WorkspaceDestination(
+    id: id,
     label: label,
+    icon: icon,
+    selectedIcon: selectedIcon,
+    shortLabel: shortLabel,
+    badgeCount: count,
   );
 
+  Widget _badged(IconData data) => badgeCount > 0
+      ? Badge(label: Text('$badgeCount'), child: Icon(data))
+      : Icon(data);
+
+  NavigationDestination toNavDestination({String? text}) =>
+      NavigationDestination(
+        icon: _badged(icon),
+        selectedIcon: _badged(selectedIcon ?? icon),
+        label: text ?? label,
+      );
+
   NavigationRailDestination toRailDestination() => NavigationRailDestination(
-    icon: Icon(icon),
-    selectedIcon: Icon(selectedIcon ?? icon),
+    icon: _badged(icon),
+    selectedIcon: _badged(selectedIcon ?? icon),
     label: Text(label),
   );
 }
@@ -274,17 +296,12 @@ class WorkspaceDestinationCatalog {
             icon: Icons.home_outlined,
             selectedIcon: Icons.home,
           ),
+          // Aktif iş ve proje tek sekmede (CustomerJobsTab).
           WorkspaceDestination(
             id: 'active_job',
-            label: 'Aktif İşim',
+            label: 'İşlerim',
             icon: Icons.work_outline,
             selectedIcon: Icons.work,
-          ),
-          WorkspaceDestination(
-            id: 'project',
-            label: 'Projem',
-            icon: Icons.folder_outlined,
-            selectedIcon: Icons.folder,
           ),
           WorkspaceDestination(
             id: 'messages',
@@ -297,6 +314,7 @@ class WorkspaceDestinationCatalog {
           WorkspaceDestination(
             id: 'categories',
             label: 'Kategoriler',
+            shortLabel: 'Kategori',
             icon: Icons.grid_view_outlined,
             selectedIcon: Icons.grid_view_rounded,
           ),
@@ -306,6 +324,12 @@ class WorkspaceDestinationCatalog {
             label: 'Ürünler',
             icon: Icons.storefront_outlined,
             selectedIcon: Icons.storefront,
+          ),
+          WorkspaceDestination(
+            id: 'cart',
+            label: 'Sepet',
+            icon: Icons.shopping_cart_outlined,
+            selectedIcon: Icons.shopping_cart,
           ),
           account,
         ];

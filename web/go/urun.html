@@ -1,0 +1,1237 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#2f3e2e">
+  <title>Cleanza - Montaj Dahil Ürün</title>
+  <!--
+    Ad landing page for one product: /go/urun?id=<productListings id>&utm_...
+    Plain HTML because Meta/Instagram ads open in an in-app browser where
+    index.html never boots Flutter. Everything shown (price, districts, free
+    install windows) comes from getProductSalesPage; the price is never computed
+    here. Buying: SMS code (same account for the same phone), then the existing
+    callables setMyPaymentIdentity -> createProductOrder -> legal acceptance ->
+    createIyzicoCheckoutSession. iyzico returns to /go/urun-sonuc.
+    No T.C. kimlik numarası is asked for a product order (owner, 2026-12-13).
+    First screen (2026-12-16): photo, price, district and "Sipariş ver". Of 105
+    ad visits on 14-16 Dec nobody reached the district field, which was below
+    the fold inside a long form; the form now opens with the button.
+    The chosen district is remembered for the next product page (link + this
+    browser). "Bunlara da göz atın" is drawn by ./urun-vitrin.js after the
+    product itself, so a failure there never stops a sale.
+    No chat-app link (owner, 17 Dec 2026: orders only by this form and online
+    payment). With no district chosen the price is the product's whole range
+    (cheapest to dearest district), both ends from the server. A buyer whose
+    district has no install yet can leave a phone: a waitlist row, not an
+    order (submitCustomerQuickLead with source 'urun_bekleme').
+    The Firebase app is named "urun" so it never replaces a session the Flutter
+    app holds on this site. GA4 + Meta Pixel load only after cookie consent.
+  -->
+  <link rel="preconnect" href="https://europe-west1-cleanza-d4662.cloudfunctions.net" crossorigin>
+  <link rel="preconnect" href="https://firebasestorage.googleapis.com">
+  <link rel="preload" href="/__/firebase/init.json" as="fetch" crossorigin>
+  <link rel="modulepreload" href="/go/adim-sayaci.js?v=20261219">
+  <style>
+    *{box-sizing:border-box}html,body{min-height:100%;margin:0}
+    body{background:linear-gradient(145deg,#243324,#344634);color:#f7f3e8;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:14px 14px 150px}
+    main{width:min(100%,520px);margin:0 auto}
+    .card{background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:18px 16px}
+    [hidden]{display:none!important}
+    .photos{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:16px}
+    .photos img{flex:0 0 100%;width:100%;height:min(33vh,420px);min-height:210px;object-fit:contain;scroll-snap-align:center;border-radius:16px;background:#fff}
+    h1{font-size:23px;line-height:1.25;margin:14px 0 6px}
+    h2{font-size:18px;margin:26px 0 0;color:#f5a20a}
+    .price{font-size:28px;font-weight:850;margin:0}
+    .price small{font-size:16px;font-weight:700}
+    .price span{display:inline-block;white-space:nowrap}
+    .sub,.hint{font-size:13px;color:rgba(247,243,232,.7);margin:4px 0 0;line-height:1.45}
+    .text{line-height:1.5;white-space:pre-line;margin:12px 0 0}
+    .facts{margin:12px 0 0;padding-left:18px;line-height:1.6;font-size:14px}
+    label{display:block;font-weight:700;margin:14px 0 6px}
+    input,select,textarea{width:100%;font:inherit;font-size:16px;color:#f7f3e8;background:rgba(0,0,0,.22);border:1px solid rgba(247,243,232,.3);border-radius:13px;padding:13px}
+    select option{color:#243324}
+    textarea{min-height:76px;resize:vertical}
+    .phone{display:flex;gap:8px}
+    .prefix{display:flex;align-items:center;padding:0 13px;border-radius:13px;background:rgba(0,0,0,.22);font-weight:700}
+    .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .chips button{width:auto;margin:0;padding:10px 13px;border-radius:999px;border:1px solid rgba(247,243,232,.4);background:transparent;color:#f7f3e8;font-size:14px;font-weight:500}
+    .chips button[aria-pressed=true]{background:#f5a20a;border-color:#f5a20a;color:#243324;font-weight:800}
+    button{width:100%;margin-top:14px;border:0;border-radius:15px;padding:16px;font:inherit;font-weight:850;font-size:17px;background:#f5a20a;color:#243324;cursor:pointer}
+    button[disabled]{opacity:.55}
+    button.link{background:transparent;color:#f5a20a;font-size:14px;padding:8px;font-weight:700}
+    .summary{margin-top:22px;padding:14px;border-radius:15px;background:rgba(0,0,0,.22);line-height:1.6;font-size:15px}
+    .summary strong{font-size:20px}
+    .check{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:14px;line-height:1.45}
+    .check input{width:22px;height:22px;flex:0 0 22px;margin:0}
+    a{color:#f5a20a}
+    .error{color:#ffb4a8;font-size:14px;margin:12px 0 0;line-height:1.45}
+    .error:empty{display:none}
+    .notice{margin:14px 0 0;padding:13px;border-radius:14px;background:rgba(245,162,10,.14);border:1px solid rgba(245,162,10,.6);line-height:1.5;font-size:15px}
+    .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+    #wait-form label{margin-top:12px}
+    #wait-done{margin:10px 0 0;font-weight:700}
+    .wa{display:block;margin-top:14px;text-align:center;color:#f7f3e8;border:1px solid rgba(247,243,232,.4);border-radius:15px;padding:13px;text-decoration:none;font-weight:700}
+    #dock{position:fixed;left:0;right:0;bottom:0;box-shadow:0 -6px 24px rgba(0,0,0,.25);z-index:10}
+    #buybar{display:flex;align-items:center;gap:12px;background:#243324;border-top:1px solid rgba(255,255,255,.14);padding:9px 14px}
+    #buybar strong{flex:1;font-size:17px;line-height:1.25}
+    #buybar button{width:auto;margin:0;padding:13px 22px;font-size:16px;flex:none}
+    #consent{background:#fff;color:#243324;padding:8px 12px;font-size:12px;line-height:1.35;display:flex;align-items:center;gap:10px}
+    #consent div{display:flex;gap:6px;flex:none}
+    #consent button{margin:0;width:auto;padding:9px 11px;font-size:13px;border-radius:10px;font-weight:700;background:#344634;color:#fff}
+    #consent .no{background:#e7ebe4;color:#243324}
+    #consent a{color:#243324}
+    body{background:#edf1eb;color:#213c31;padding:12px 12px 185px}
+    .card{background:white;border:1px solid #dbe3da;box-shadow:0 10px 32px #1834260c}
+    .brandline,.price-line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+    .brandline{font-size:14px;margin-bottom:10px}
+    .brandline strong{font-size:21px;letter-spacing:-.7px}
+    a,button.link,h2{color:#176247}
+    .brandline a{padding:8px 0}
+    .gallery{position:relative}
+    .photos{scrollbar-width:none;border:1px solid #edf0eb}
+    .photos::-webkit-scrollbar{display:none}
+    .photos img{height:clamp(176px,29svh,315px);min-height:0}
+    #gallery-controls button{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;margin:0;padding:0;border-radius:50%;background:#fff;color:#17492e;border:1px solid #cfdbcf;font-size:25px;box-shadow:0 2px 8px #15392214}
+    #prev{left:5px}#next{right:5px}
+    #photo-count{position:absolute;right:10px;bottom:8px;background:#203b31e8;color:white;border-radius:20px;padding:4px 10px;font-size:12px}
+    .price-line{justify-content:flex-start}
+    #included{background:#e1f3e5;color:#125534;font-size:13px;font-weight:750;border-radius:20px;padding:6px 10px}
+    .price{font-size:clamp(21px,6.3vw,27px);letter-spacing:-.6px}
+    .hint,.sub{color:#475c50;font-size:14px}
+    #vitrin .pcard{background:#fff;color:#213c31;border-color:#dbe3da}
+    #vitrin .pfrom,#vitrin .pnote{color:#475c50;font-size:13px}
+    input,select,textarea,.prefix,.summary{background:#f5f8f4;border:1px solid #9daf9f;color:#163527}
+    #district{background:#fff;border:1.5px solid #30754e;font-weight:600}
+    #quotes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+    #quotes button{margin:0;padding:9px 2px;min-height:54px;background:#eff8f0;color:#174932;border:1px solid #a2c8ad;border-radius:12px;font:inherit;font-size:14px;overflow-wrap:anywhere}
+    #quotes strong{display:block;font-size:13px;margin-top:3px}
+    #quotes button:hover,#quotes button:focus-visible{background:#d8efdd}
+    #buy label[for=district]{margin:12px 0 6px}
+    #district{scroll-margin-top:12px}
+    #start{margin-top:8px}
+    @media(max-width:540px) and (max-height:710px){
+      .photos img{height:clamp(128px,23svh,162px)}
+      #view-product h1{font-size:19px}
+    }
+    button{background:#ffb534;color:#22351f}
+    #start,#bar-start{background:#126042;color:white}
+    .chips button,.wa{border-color:#809785;color:#254832}
+    #batch{margin:12px 0;padding:10px 12px;background:#eff6ee;border-radius:14px}
+    #batch button{min-height:44px;flex:1;padding:8px 4px}
+    #support{font-size:14px;margin-top:10px}
+    #batch #mix{width:100%;margin:10px 0 0;background:white;color:#235838;border:1px solid #548968;font-weight:700}
+    #picker{border:0;border-radius:20px;padding:0;color:#213c2c;width:min(94vw,500px);max-width:none}
+    #picker::backdrop{background:#11281eb3}
+    #picker[open]{display:flex;flex-direction:column;max-height:85dvh}
+    #picker section{padding:14px 16px;background:#f5f9f4}
+    #picker h2{margin:0;font-size:19px;color:#174228}
+    #models span{overflow-wrap:anywhere}
+    #models{overflow:auto;overscroll-behavior:contain;padding:0 14px}
+    #models label{display:grid;grid-template-columns:54px 1fr 78px;align-items:center;gap:9px;font-size:14px;margin:0;padding:10px 0;border-bottom:1px solid #dde8df}
+    #models img{width:54px;height:60px;object-fit:contain}
+    #models select{padding:8px 3px;font-size:15px;background:#fff;color:#174228}
+    #models small{display:block;color:#466553;font-weight:500;margin-top:4px}
+    #picker button{margin-top:8px;min-height:42px;padding:8px}
+    #picker #dismiss{background:transparent;color:#264b35;margin:0}
+    #picked{font-size:14px;line-height:1.55;white-space:pre-line}
+    .error{color:#a12d25}
+    #buybar{color:white;justify-content:center}
+    #buybar strong{max-width:280px;font-size:15px}
+    #buybar button{padding:13px;max-width:54%;font-size:15px}
+    #dock{padding-bottom:env(safe-area-inset-bottom);background:white}
+    #district,#order{scroll-margin-bottom:175px}
+    :focus-visible{outline:3px solid #bc6800;outline-offset:2px}
+    @media(max-width:540px){
+      body{padding:0 0 190px;background:white}
+      .card{border:0;box-shadow:none;padding:6px 16px 18px}
+      .brandline{margin-bottom:4px}
+      h1{font-size:21px;margin-top:10px}
+      #consent{gap:6px;padding:7px 8px}
+      #consent button{padding:12px 9px}
+    }
+  </style>
+</head>
+<body><main>
+  <section class="card" id="view-loading"><p class="text">Ürün yükleniyor...</p></section>
+
+  <section class="card" id="view-missing" hidden>
+    <h1>Bu ürün şu anda bulunamadı</h1>
+    <p class="text">Satıştan kaldırılmış olabilir. Diğer ürünlere göz atabilirsiniz.</p>
+    <a class="wa shop-link" href="/go/urunler">Tüm ürünleri gör</a>
+  </section>
+
+  <section class="card" id="view-offline" hidden>
+    <h1>Bağlantı kurulamadı</h1>
+    <p class="text">İnternetinizi kontrol edip tekrar deneyin.</p>
+    <button type="button" id="retry">Tekrar dene</button>
+  </section>
+
+  <section class="card" id="view-product" hidden>
+    <div class="brandline"><strong>Cleanza</strong><a class="shop-link" href="/go/urunler">Tüm ürünler</a></div>
+    <div class="gallery">
+      <div class="photos" id="photos"></div>
+      <div id="gallery-controls" hidden>
+        <button type="button" id="prev" aria-label="Önceki fotoğraf">‹</button>
+        <button type="button" id="next" aria-label="Sonraki fotoğraf">›</button>
+        <span id="photo-count" aria-live="polite"></span>
+      </div>
+    </div>
+    <h1 id="title"></h1>
+    <div class="price-line" aria-live="polite"><p class="price" id="price"></p><span id="included">Montaj dahil</span></div>
+    <p class="sub" id="price-note">Ürün ve montaj dahil toplam fiyat</p>
+
+    <div id="buy" hidden>
+      <label for="district">İzmir’de montaj hangi ilçede?</label>
+      <select id="district" aria-describedby="quote-note district-error"></select>
+      <p class="hint" id="quote-note">Fiyatı görmek için adres veya telefon gerekmez.</p>
+      <p class="error" id="district-error" role="alert"></p>
+      <div class="notice" id="no-district" hidden>
+        Bu ilçeye henüz montaj yapılmıyor, bu yüzden sipariş alamıyoruz.
+        <div id="wait-form">
+          <label for="wait-phone">Bu ilçede montaj başlayınca haber verelim</label>
+          <div class="phone"><span class="prefix">+90</span><input id="wait-phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="5XX XXX XX XX"></div>
+          <div class="hp" aria-hidden="true"><label for="wait-website">Web sitesi</label><input id="wait-website" type="text" tabindex="-1" autocomplete="off"></div>
+          <p class="error" id="wait-error" role="alert"></p>
+          <button type="button" id="wait-send">Haber ver</button>
+          <p class="hint">Bu bir sipariş değildir, ödeme alınmaz. Telefonunuz, bu ilçede montaj başladığında size haber verebilmemiz için işlenir. <a href="/gizlilik" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a></p>
+        </div>
+        <p id="wait-done" hidden></p>
+      </div>
+      <div id="batch" hidden>
+        <strong>Aynı adrese kaç adet?</strong>
+        <div id="counts" class="chips" role="group" aria-label="Ürün adedi"></div>
+        <p class="hint" id="batch-note" aria-live="polite"></p>
+        <div id="picked"></div>
+        <button id="mix" type="button" aria-haspopup="dialog">+ Aynı satıcıdan farklı model ekle</button>
+      </div>
+      <button type="button" id="start" hidden>Montaj günü seç</button>
+      <div id="quotes" role="group" aria-label="İlçeye göre montaj dahil fiyatlar"></div>
+      <p class="hint" id="assurance">Ödeme iyzico üzerinden yapılır. Usta 24 saat içinde siparişi onaylamazsa ödemenizin tamamı iade edilir.</p>
+    </div>
+    <a class="wa" id="support" target="_blank" rel="noopener noreferrer" hidden>Ölçü veya toplu sipariş için WhatsApp’tan sor</a>
+    <p class="text" id="description"></p>
+    <ul class="facts" id="facts"></ul>
+
+    <div class="notice" id="not-ready" hidden>
+      <strong id="not-ready-title"></strong><br><span id="not-ready-text"></span>
+      <a class="wa shop-link" href="/go/urunler">Tüm ürünleri gör</a>
+    </div>
+
+    <form id="order" novalidate hidden>
+      <h2>1. Montaj zamanı</h2>
+      <p class="hint" id="form-district"></p>
+      <p class="hint">En yakın uygun zaman seçili geldi. İsterseniz değiştirin.</p>
+      <p class="hint" id="busy-note" hidden></p>
+      <div class="chips" id="days" aria-label="Montaj günü"></div>
+      <button type="button" class="link" id="more-days" hidden>Daha ileri tarih göster</button>
+      <div class="chips" id="times" aria-label="Montaj saati"></div>
+
+      <h2>2. Montaj adresi</h2>
+      <label for="address">Açık adres</label>
+      <textarea id="address" maxlength="280" autocomplete="street-address" placeholder="Mahalle, sokak, bina ve daire no"></textarea>
+      <label for="note">Adres tarifi (isteğe bağlı)</label>
+      <input id="note" type="text" maxlength="300">
+
+      <h2>3. Bilgileriniz</h2>
+      <label for="fullName">Ad Soyad</label>
+      <input id="fullName" type="text" autocomplete="name" maxlength="80">
+      <label for="phone">Cep telefonu</label>
+      <div class="phone"><span class="prefix">+90</span><input id="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="5XX XXX XX XX"></div>
+      <label for="email">E-posta</label>
+      <input id="email" type="email" inputmode="email" autocomplete="email" maxlength="120">
+
+      <div class="summary" id="summary"></div>
+      <div class="summary" id="seller-info" hidden></div>
+      <label class="check"><input type="checkbox" id="agree"><span><a href="/mesafeli-satis" target="_blank" rel="noopener">Ön bilgilendirme formunu, mesafeli satış koşullarını</a> ve <a href="/gizlilik" target="_blank" rel="noopener">KVKK aydınlatma metnini</a> okudum, kabul ediyorum.</span></label>
+      <label class="check" id="measure-row" hidden><input type="checkbox" id="measure"><span>İsteğe bağlı: bu siparişin hangi reklamdan geldiği ölçülsün. İşaretlersem reklam çerezleri açılır ve bu bilgi Google ile Meta’ya (yurt dışına) gider.</span></label>
+      <p class="hint" id="withdraw-summary">Montajdan sonra 14 gün içinde gerekçesiz cayabilirsiniz; ödediğiniz tutarın tamamı iade edilir, ürünü satıcı adresinizden alır.</p>
+      <p class="error" id="error" role="alert"></p>
+      <button type="submit" id="submit">Siparişi onayla ve öde</button>
+
+      <div id="code-step" hidden>
+        <label for="code">Telefonunuza gelen 6 haneli SMS kodu</label>
+        <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+        <p class="error" id="code-error" role="alert"></p>
+        <button type="button" id="verify">Kodu onayla ve ödemeye geç</button>
+        <button type="button" class="link" id="resend">Kodu tekrar gönder</button>
+      </div>
+      <p class="hint">Ödeme, iyzico güvenli ödeme sayfasında alınır. Usta siparişinizi 24 saat içinde onaylar; onaylamazsa ücretinizin tamamı iade edilir.</p>
+    </form>
+  </section>
+
+  <section id="vitrin" hidden>
+    <h2>Bunlara da göz atın</h2>
+    <div class="vitrin-strip" id="vitrin-list"></div>
+    <a class="wa" id="vitrin-all" href="/go/urunler">Tüm ürünleri gör</a>
+  </section>
+</main>
+<div id="dock">
+  <div id="buybar" hidden><strong id="bar-price"></strong><button type="button" id="bar-start">Sipariş ver</button></div>
+  <div id="consent" hidden role="dialog" aria-label="Çerez tercihi">
+    <span>Reklam ve site ölçümü için çerez kullanmamıza izin verir misiniz? Reddederseniz sipariş aynen çalışır. <a href="/gizlilik" target="_blank" rel="noopener">Ayrıntı</a></span>
+    <div><button type="button" class="no" id="consent-no">Reddet</button><button type="button" id="consent-yes">Kabul et</button></div>
+  </div>
+</div>
+<dialog id="picker" aria-labelledby="pick-title">
+  <section>
+    <h2 id="pick-title">Evini tek seferde yenile</h2>
+    <p class="hint" id="pick-area"></p>
+    <p class="hint">Tek adres, tek randevu. Her ürünün montajı toplama dahildir. Ek modelleri çıkarmak için 0 seçin.</p>
+  </section>
+  <div id="models"></div>
+  <section>
+    <strong id="pick-total" aria-live="polite"></strong>
+    <button id="apply-cart" type="button" disabled>Sepeti güncelle</button>
+    <button id="dismiss" type="button">Değiştirmeden dön</button>
+  </section>
+</dialog>
+<script type="module">
+  const SDK = 'https://www.gstatic.com/firebasejs/11.9.1';
+  const $ = (id) => document.getElementById(id);
+  const listingId = new URLSearchParams(location.search).get('id') || '';
+  // Prices as the shop window writes them: "2.124 TL", "2.973,60 TL".
+  const tl = (v) => new Intl.NumberFormat('tr-TR', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }).format(v) + ' TL';
+  const money = (v) => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(v);
+  const DISTRICT_KEY = 'cleanza_urun_ilce';  // same key as urun-vitrin.js
+  // Next to the database and nearer the buyer: the eight functions this page
+  // calls also run there (functions/src/config/callable_regions.ts).
+  const FUNCTIONS_REGION = 'europe-west1';
+  const DAYS_STEP = 6;                       // install days shown at a time
+  let page = null;      // getProductSalesPage answer
+  let slotDays = [];    // free install days: [{ date, label, slots: [{ slotId, label }] }]
+  let shownDays = DAYS_STEP;
+  let slot = null;      // chosen install window: { date, slotId, label }
+  let busy = false;
+  let ordering = false;    // the order form is open
+  const gallery = $('photos');
+  function photoIndex() {
+    return Math.round(gallery.scrollLeft / (gallery.clientWidth + 8));
+  }
+  function showPhoto(offset) {
+    const count = gallery.children.length;
+    const index = (photoIndex() + offset + count) % count;
+    gallery.scrollLeft = index * (gallery.clientWidth + 8);
+  }
+  $('prev').onclick = () => showPhoto(-1);
+  $('next').onclick = () => showPhoto(1);
+  gallery.addEventListener('scroll', () => {
+    $('photo-count').textContent = (photoIndex() + 1) + ' / ' + gallery.children.length;
+  });
+
+  // --- Cookie-free step counter (./adim-sayaci.js) ---------------------------
+  const counter = import('./adim-sayaci.js?v=20261219').then((m) => {
+    m.watchVisit(() => step('kaydirdi'), () => step('kaldi_10sn'));
+    m.watchDepth(() => step('kaydirma_50'), () => step('kaydirma_90'));
+    return m.stepCounter('urun');
+  }).catch(() => () => {});
+  const step = (name, extra) => { counter.then((send) => send(name, extra)); };
+  step('acildi');
+
+  function show(name) {
+    ['loading', 'missing', 'offline', 'product'].forEach((v) => { $('view-' + v).hidden = v !== name; });
+  }
+
+  let configPromise;
+  function config() {
+    configPromise = configPromise || fetch('/__/firebase/init.json')
+      .then((r) => { if (!r.ok) throw new Error('config'); return r.json(); })
+      .catch((e) => { configPromise = null; throw e; });
+    return configPromise;
+  }
+
+  // The product itself loads without the Firebase SDK, so the ad opens fast.
+  async function publicCall(name, data) {
+    const { projectId } = await config();
+    // Local preview only: ?fn=http://localhost:<port> sends the call to a local server.
+    const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('fn');
+    const origin = local && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(local)
+      ? local.replace(/\/$/, '')
+      : 'https://' + FUNCTIONS_REGION + '-' + projectId + '.cloudfunctions.net';
+    const response = await fetch(origin + '/' + name, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data }),
+    });
+    const body = await response.json();
+    if (!response.ok || body.error) throw new Error('call_failed');
+    return body.result;
+  }
+
+  let firebasePromise;
+  function firebase() {
+    firebasePromise = firebasePromise || (async () => {
+      const [appSdk, authSdk, checkSdk, fnSdk, options, env] = await Promise.all([
+        import(SDK + '/firebase-app.js'),
+        import(SDK + '/firebase-auth.js'),
+        import(SDK + '/firebase-app-check.js'),
+        import(SDK + '/firebase-functions.js'),
+        config(),
+        fetch('/assets/env.prod').then((r) => (r.ok ? r.text() : '')).catch(() => ''),
+      ]);
+      const app = appSdk.initializeApp(options, 'urun');
+      const siteKey = (env.match(/^RECAPTCHA_SITE_KEY=(.+)$/m) || [])[1];
+      if (siteKey) {
+        checkSdk.initializeAppCheck(app, {
+          provider: new checkSdk.ReCaptchaEnterpriseProvider(siteKey.trim()),
+          isTokenAutoRefreshEnabled: true,
+        });
+      }
+      const auth = authSdk.initializeAuth(app, {
+        persistence: [authSdk.indexedDBLocalPersistence, authSdk.browserLocalPersistence],
+      });
+      const functions = fnSdk.getFunctions(app, FUNCTIONS_REGION);
+      await auth.authStateReady();
+      return {
+        auth,
+        authSdk,
+        call: async (name, data) => (await fnSdk.httpsCallable(functions, name)(data)).data,
+      };
+    })().catch((e) => { firebasePromise = null; throw e; });
+    return firebasePromise;
+  }
+
+  // --- Product --------------------------------------------------------------
+  async function load() {
+    show('loading');
+    try {
+      page = await publicCall('getProductSalesPage', { listingId });
+    } catch (e) {
+      show('offline');
+      step('hata');
+      return;
+    }
+    if (!page.found) { show('missing'); step('satista_degil'); showOthers(); return; }
+    render();
+    show('product');
+    updateBar();
+    step('urun_gorundu');
+    if (!page.saleReady || !slotDays.length) step('satista_degil');
+    trackView();
+    showOthers();
+  }
+
+  // --- Other products ("Bunlara da göz atın") --------------------------------
+  let vitrin = null;
+  let othersRun = 0;
+  async function showOthers() {
+    const run = ++othersRun;
+    try {
+      vitrin = vitrin || await import('./urun-vitrin.js?v=20261219');
+      const district = $('district').value || rememberedDistrict();
+      const data = await vitrin.fetchShowcase(publicCall, { district, listingId, limit: 8 });
+      if (run !== othersRun) return;
+      // With a district chosen, a product that is not installed there is a dead end.
+      const items = data.items.filter((item) => !district || item.priceKind === 'district');
+      $('vitrin-list').replaceChildren(...items.map((item) => vitrin.card(item, district)));
+      $('vitrin-all').href = vitrin.shopUrl(district);
+      document.querySelectorAll('.shop-link').forEach((link) => { link.href = vitrin.shopUrl(district); });
+      $('vitrin').hidden = items.length === 0;
+    } catch (e) {
+      if (run === othersRun) $('vitrin').hidden = true;
+    }
+  }
+
+  // The district chosen on an earlier product page: the link first, then this browser.
+  function rememberedDistrict() {
+    const fromLink = new URLSearchParams(location.search).get('ilce');
+    if (fromLink) return fromLink;
+    try { return localStorage.getItem(DISTRICT_KEY) || ''; } catch (e) { return ''; }
+  }
+
+  // Free install days. A server from before the long horizon sends only the flat list.
+  function daysOf(answer) {
+    if (Array.isArray(answer.slotDays)) return answer.slotDays;
+    const days = [];
+    for (const s of answer.slots || []) {
+      const [dayLabel, timeLabel] = s.label.split(', ');
+      let day = days[days.length - 1];
+      if (!day || day.date !== s.date) days.push(day = { date: s.date, label: dayLabel, slots: [] });
+      day.slots.push({ slotId: s.slotId, label: timeLabel });
+    }
+    return days;
+  }
+
+  // "erdem yılmaz" -> "Erdem Yılmaz"; a name already written in capitals stays as it is.
+  function capitalized(name) {
+    return name.split(' ').map((w) => w.charAt(0).toLocaleUpperCase('tr') + w.slice(1)).join(' ');
+  }
+
+  function windowOf(day, time) {
+    return { date: day.date, slotId: time.slotId, label: day.label + ', ' + time.label };
+  }
+
+  function render() {
+    const p = page.listing;
+    document.title = p.title + ' - Cleanza';
+    $('title').textContent = p.title;
+    $('description').textContent = p.description;
+    $('photos').replaceChildren(...p.images.map((src, i) => {
+      const img = document.createElement('img');
+      // Set before src, or the browser has already queued the photo.
+      if (i) img.loading = 'lazy';
+      else img.fetchPriority = 'high';
+      img.src = src;
+      img.alt = p.title + ' ' + (i + 1);
+      return img;
+    }));
+    $('gallery-controls').hidden = p.images.length < 2;
+    $('photo-count').textContent = '1 / ' + p.images.length;
+    gallery.scrollLeft = 0;
+    const facts = [];
+    if (p.dimensions) facts.push('Ölçü: ' + p.dimensions);
+    if (p.usedDetails) {
+      facts.push('2. el ürün, ' + p.usedDetails.usageMonths + ' ay kullanılmış');
+      if (p.usedDetails.defects) facts.push('Kusurları: ' + p.usedDetails.defects);
+      facts.push(p.usedDetails.warrantyMonths + ' ay satıcı garantisi');
+    }
+    if (p.sellerName) facts.push('Satıcı ve montajı yapan usta: ' + capitalized(p.sellerName));
+    $('facts').replaceChildren(...facts.map((f) => {
+      const li = document.createElement('li');
+      li.textContent = f;
+      return li;
+    }));
+
+    showSeller();
+    slotDays = daysOf(page);
+    const ready = page.saleReady && slotDays.length > 0;
+    $('buy').hidden = !ready;
+    $('order').hidden = !ready || !ordering;
+    $('not-ready').hidden = ready;
+    if (!ready) {
+      const soldOut = page.unavailableReason === 'sold_out';
+      $('not-ready-title').textContent = soldOut ? 'Bu ürün tükendi' : 'Bu ürün şu anda sipariş alamıyor';
+      $('not-ready-text').textContent = page.unavailableReason === 'no_slots'
+        ? 'Satıcının montaj takvimi şu an dolu. Diğer ürünlere göz atabilirsiniz.'
+        : 'Diğer ürünlere göz atabilirsiniz.';
+      showPrice();
+      return;
+    }
+
+    // The label was written for the İzmir pilot; a product elsewhere names its own province.
+    if (page.city && page.city !== 'İzmir') {
+      document.querySelector('label[for=district]').textContent = 'Montaj hangi ilçede? (' + page.city + ')';
+    }
+    const select = $('district');
+    const chosen = select.value || rememberedDistrict();
+    select.replaceChildren(
+      new Option('Tüm ilçeleri ve fiyatları gör', ''),
+      ...page.districts.map((d) => new Option(d.name + ' · 1 adet ' + tl(d.total), d.name)),
+      ...page.otherDistricts.map((name) => new Option(name + ' (montaj yok)', name)),
+    );
+    select.value = chosen;
+    if (select.selectedIndex < 0) select.value = '';
+    const examples = [...page.districts].sort((a,b) => a.total - b.total).slice(0,3);
+    $('quotes').replaceChildren(...examples.map(({name,total}) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      const amount = document.createElement('strong');
+      amount.textContent = tl(total);
+      button.append(name, amount);
+      button.addEventListener('click', () => {
+        select.value = name;
+        select.dispatchEvent(new Event('change'));
+        (ordering ? select : $('start')).focus({preventScroll:true});
+      });
+      return button;
+    }));
+    // The nearest free window comes chosen; a window the buyer picked is kept while it is still free.
+    const still = slot && slotDays.find((d) => d.date === slot.date && d.slots.some((s) => s.slotId === slot.slotId));
+    if (!still) slot = windowOf(slotDays[0], slotDays[0].slots[0]);
+    // A busy seller does not stop the sale: the buyer is told the first free day is later.
+    const waitDays = Math.round((new Date(slotDays[0].date) - new Date(new Date().toISOString().slice(0, 10))) / 86400000);
+    $('busy-note').hidden = waitDays <= 7;
+    $('busy-note').textContent = 'Satıcının takvimi yoğun: en yakın boş gün ' + slotDays[0].label + '.';
+    renderSlots();
+    showPrice();
+  }
+
+  // Who the buyer is buying from, required before payment. Never a T.C. number.
+  function showSeller() {
+    const s = page.seller;
+    $('seller-info').hidden = !s;
+    if (!s) return;
+    const rows = [['Satıcı', s.title], ['Vergi no', s.taxNumber], ['Adres', s.address], ['Telefon', s.phone]];
+    $('seller-info').replaceChildren(...rows.filter(([, value]) => value).map(([label, value]) => {
+      const div = document.createElement('div');
+      div.textContent = label + ': ' + value;
+      return div;
+    }));
+  }
+
+  let quantity = 1, basket = null, proposed = null, generation = 0;
+  const describe = lines => lines.map(l => l.quantity + ' × ' + l.title);
+  const unitsOf = lines => lines.reduce((n,l)=>n+l.quantity,0);
+  function clearBasket() {
+    generation++;
+    proposed = null;
+    basket = null;
+    $('agree').checked = false;
+  }
+  $('dismiss').onclick = () => $('picker').close();
+  $('picker').onclose = () => { generation++; proposed = null; };
+  $('mix').onclick = async () => {
+    if (busy || !district()) return;
+    const version = ++generation;
+    const req = {view:'basket', listingId, district:$('district').value};
+    const message = $('pick-total');
+    const apply = $('apply-cart');
+    proposed = null;
+    apply.disabled = true;
+    $('pick-area').textContent = page.listing.sellerName + ' · ' + req.district;
+    $('models').replaceChildren();
+    message.textContent = 'Modeller yükleniyor…';
+    $('picker').showModal();
+    try {
+      const catalog = await publicCall('getProductSalesPage',req);
+      if (version !== generation) return;
+      if (!catalog.available) throw Error();
+      const models = [{id:listingId,title:page.listing.title,image:page.listing.images[0],
+        price:district().quantityTotals[0]},...catalog.models];
+      const selected = basket?.lines || [{listingId,quantity}];
+      const controls = [];
+      async function update() {
+        const ticket = ++generation;
+        apply.disabled = true;
+        proposed = null;
+        const items = controls.map(({id,select})=>({listingId:id,quantity:Number(select.value)})).filter(l=>l.quantity);
+        if (items.length > catalog.limit) {
+          message.textContent = 'En fazla ' + catalog.limit + ' farklı model seçin.';
+          return;
+        }
+        message.textContent = 'Montaj dahil toplam hesaplanıyor…';
+        try {
+          const quote = await publicCall('getProductSalesPage',{...req,items});
+          if (ticket !== generation) return;
+          if (!quote.available || !Number.isFinite(quote.total) || quote.total <= 0 ||
+              quote.lines.length !== items.length || quote.lines.some((l,i)=>
+                l.listingId!==items[i].listingId || l.quantity!==items[i].quantity)) throw Error();
+          if (items.length===1 && quote.total!==district().quantityTotals[items[0].quantity-1]) {
+            message.textContent = 'Fiyat değişti. Sayfayı yenileyin.';
+            return;
+          }
+          proposed = {...quote,district:req.district};
+          message.textContent = unitsOf(items)+' adet · Montaj dahil '+tl(quote.total);
+          apply.disabled = false;
+        } catch {
+          if (ticket===generation) message.textContent = 'Fiyat doğrulanamadı. Stok ve bağlantıyı kontrol edip tekrar deneyin.';
+        }
+      }
+      for (const m of models) {
+        const label=document.createElement('label'), img=document.createElement('img');
+        img.alt=''; img.loading='lazy'; if(m.image) img.src=m.image;
+        const text=document.createElement('span'), sub=document.createElement('small');
+        text.textContent=m.title;
+        sub.textContent=(m.id===listingId?'Ana ürün · ':'')+'Tekli fiyat: '+tl(m.price);
+        text.append(sub);
+        const select=document.createElement('select');
+        select.setAttribute('aria-label', m.title+' adedi');
+        for(let n=m.id===listingId?1:0;n<=3;n++) select.add(new Option(n+' adet',n));
+        select.value=String(selected.find(l=>l.listingId===m.id)?.quantity||0);
+        select.onchange=update;
+        controls.push({id:m.id,select});
+        label.append(img,text,select);
+        $('models').append(label);
+      }
+      if (selected.some(l=>!models.some(m=>m.id===l.listingId))) {
+        message.textContent='Bir model artık satışta değil. Kalan modellerin adetlerini kontrol edin.';
+      } else if(models.length===1 && !basket) {
+        message.textContent='Bu ilçede aynı satıcıdan başka model yok.';
+      } else await update();
+    } catch {
+      if(version===generation) message.textContent='Modeller yüklenemedi. Lütfen tekrar deneyin.';
+    }
+  };
+  $('apply-cart').onclick=()=>{
+    if (!proposed || busy || proposed.district!==$('district').value) return;
+    quantity=proposed.lines[0].quantity;
+    basket=proposed.lines.length>1 ? proposed : null;
+    $('agree').checked=false;
+    $('picker').close();
+    showPrice();
+    if(measuring && basket) window.gtag('event','add_to_cart',{currency:'TRY',value:basket.total,
+      items:basket.lines.map(l=>({item_id:l.listingId,item_name:l.title,quantity:l.quantity}))});
+  };
+  function district() {
+    const d = page.districts.find((d) => d.name === $('district').value);
+    if (!d) return null;
+    if (basket && basket.district===d.name) return {...d,total:basket.total,quantity,lines:basket.lines};
+    const totals = d.quantityTotals;
+    if (!Array.isArray(totals) || totals[0] !== d.total || totals.length !== 3 ||
+        !totals.every((v,i) => Number.isFinite(v) && v > (i ? totals[i-1] : 0))) {
+      return { ...d, quantity: 1, quantityTotals: null };
+    }
+    return { ...d, quantity, total: totals[quantity-1] };
+  }
+
+  function showPrice() {
+    const ready = page.saleReady && slotDays.length > 0;
+    const d = ready ? district() : null;
+    quantity = d?.quantity || 1;
+    $('batch').hidden = !d?.quantityTotals;
+    $('counts').hidden = !!basket;
+    $('picked').textContent = basket ? describe(basket.lines).join('\n') : '';
+    $('mix').textContent = basket ? 'Sepeti düzenle' : '+ Aynı satıcıdan farklı model ekle';
+    if (d?.quantityTotals && !basket) {
+      $('counts').replaceChildren(...d.quantityTotals.map((_,i) =>
+        chip((i+1) + ' adet', quantity === i+1, () => {
+          if (busy || quantity === i+1) return;
+          quantity = i+1;
+          $('agree').checked = false;
+          showPrice();
+          $('counts').children[i].focus({preventScroll:true});
+          if (measuring) window.gtag('event','select_quantity',{quantity});
+        })));
+      $('batch-note').textContent = quantity + ' adet, her biri için montaj dahil: ' + tl(d.total);
+    } else if (basket) $('batch-note').textContent = unitsOf(basket.lines)+' adet · Tek randevu · '+tl(basket.total);
+    $('support').hidden = !ready || ordering || (!!$('district').value && !d);
+    $('support').href = 'https://wa.me/905441995035?text=' + encodeURIComponent(
+      'Merhaba, ' + (basket ? describe(basket.lines).join(', ') : quantity+' × '+page.listing.title) + ' için ölçü ve montaj bilgisi alabilir miyim? ' +
+      (d ? d.name + '. ' : '') + location.origin + '/go/urun?id=' + encodeURIComponent(listingId));
+    // No district chosen: the whole range, cheapest to dearest district, both
+    // from the server (owner, 19 Dec 2026). A server from before sends no
+    // `toPrice` and gets the old "X TL'den başlayan".
+    const known = !d && page.fromPrice && page.toPrice >= page.fromPrice;
+    const range = known && page.toPrice > page.fromPrice;
+    $('price').textContent = d ? tl(d.total)
+      : range ? ''
+        : known ? tl(page.fromPrice)
+          : page.fromPrice ? tl(page.fromPrice) + "'den" : '';
+    if (range) {
+      // "2.124–4.248 TL"; a long one breaks after the dash, never inside a number.
+      $('price').append(...[tl(page.fromPrice).replace(' TL', '') + '–', tl(page.toPrice)].map((text) => {
+        const part = document.createElement('span');
+        part.textContent = text;
+        return part;
+      }));
+    }
+    if (!d && page.fromPrice && !known) {
+      const small = document.createElement('small');
+      small.textContent = ' başlayan';
+      $('price').appendChild(small);
+    }
+    $('bar-price').textContent = $('price').textContent;
+    $('price-note').textContent = d
+      ? d.name + ' · ' + (basket ? unitsOf(basket.lines) : quantity) + ' adet, montaj dahil toplam'
+      : ready && !$('district').value ? 'İlçenizi seçin, net fiyatı görün. Adres gerekmez.'
+      : range ? 'Toplam fiyat montajın yapılacağı ilçeye göre değişir.' : 'Ürün ve montaj dahil toplam fiyat';
+    $('included').hidden = !ready || !!($('district').value && !d);
+    $('price-note').hidden = !page.fromPrice;
+    if (!ready) return;
+    const unserved = !!$('district').value && !d;
+    $('quotes').hidden = !!$('district').value;
+    $('assurance').hidden = unserved || ordering;
+    $('quote-note').hidden = !!$('district').value;
+    $('start').textContent = d ? 'Montaj günü seç ve devam et' : 'İlçemi seç ve toplam fiyatı gör';
+    $('bar-start').textContent = d ? 'Montaj günü seç' : 'İlçe seç';
+    $('no-district').hidden = !unserved;
+    // No order from a district without install: the one button there is the waitlist's.
+    $('start').hidden = unserved || ordering;
+    updateBar();
+    $('submit').disabled = unserved;
+    $('form-district').textContent = d ? 'Montaj ilçesi: ' + d.name + '. Yukarıdan değiştirebilirsiniz.' : '';
+    const lines = [
+      ...(basket ? describe(basket.lines) : [quantity + ' × ' + page.listing.title]),
+      'Montaj: ' + slot.label,
+      d ? 'İlçe: ' + d.name : unserved ? 'Bu ilçeye henüz montaj yapılmıyor.' : 'İlçe seçince toplam tutar görünür.',
+    ];
+    $('summary').replaceChildren(...lines.map((text) => {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div;
+    }));
+    if (d) {
+      const total = document.createElement('strong');
+      total.textContent = 'Toplam: ' + money(d.total);
+      $('summary').appendChild(total);
+    }
+  }
+
+  // --- "Sipariş ver" ----------------------------------------------------------
+  // Choosing a district is a quote, not a checkout attempt.
+  function startOrder() {
+    if (district()) { step('siparis_basildi'); openOrder(); return; }
+    const unserved = !!$('district').value;
+    $('district-error').textContent = '';
+    $('district').scrollIntoView({ block: 'center' });
+    $('district').focus({ preventScroll: true });
+    // Opens the list at once where the browser allows it.
+    if (!unserved) try { $('district').showPicker(); step('ilce_listesi_acildi'); } catch (e) { /* the field is focused anyway */ }
+  }
+
+  function openOrder() {
+    $('support').hidden = true;
+    $('assurance').hidden = true;
+    ordering = true;
+    $('order').hidden = false;
+    $('start').hidden = true;
+    updateBar();
+    $('order').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    // Warm the SDK while the buyer fills the form.
+    firebase().catch(() => {});
+  }
+
+  // The bar at the bottom keeps the button in reach whenever the one under the price is off screen.
+  let pastSelection = false;
+  function updateBar() {
+    const unserved = !!(page && page.found && $('district').value && !district());
+    $('buybar').hidden = ordering || !pastSelection || unserved || $('buy').hidden || $('view-product').hidden;
+  }
+  if ('IntersectionObserver' in window) {
+    // The cookie question may cover the bottom of the screen.
+    new IntersectionObserver((entries) => {
+      pastSelection = entries[entries.length - 1].boundingClientRect.bottom <= 0;
+      updateBar();
+    }, { threshold: 0 }).observe($('district'));
+  }
+  $('start').addEventListener('click', startOrder);
+  $('bar-start').addEventListener('click', startOrder);
+
+  function chip(text, pressed, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    b.setAttribute('aria-pressed', String(pressed));
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  // A few days at a time; "Daha ileri tarih göster" opens the following ones.
+  function renderSlots() {
+    const index = slotDays.findIndex((d) => d.date === slot.date);
+    if (index >= shownDays) shownDays = index + 1;
+    const choose = (day, time) => { if (busy) return; $('agree').checked = false; slot = windowOf(day, time); renderSlots(); showPrice(); };
+    $('days').replaceChildren(...slotDays.slice(0, shownDays).map((day) =>
+      chip(day.label, day.date === slot.date, () => choose(day, day.slots[0]))));
+    $('more-days').hidden = shownDays >= slotDays.length;
+    const day = slotDays[index];
+    $('times').replaceChildren(...day.slots.map((time) =>
+      chip(time.label, time.slotId === slot.slotId, () => choose(day, time))));
+  }
+
+  $('more-days').addEventListener('click', () => { shownDays += DAYS_STEP; renderSlots(); });
+
+  // --- Form -----------------------------------------------------------------
+  function digits(v) {
+    let d = (v || '').replace(/\D/g, '');
+    if (d.startsWith('90') && d.length === 12) d = d.slice(2);
+    if (d.startsWith('0') && d.length === 11) d = d.slice(1);
+    return d;
+  }
+
+  // Returns the entered order, or shows what is missing and jumps to it.
+  function readForm() {
+    const form = {
+      quantity, lines:basket?.lines,
+      district: $('district').value,
+      address: $('address').value.trim(),
+      note: $('note').value.trim(),
+      fullName: $('fullName').value.trim().replace(/\s+/g, ' '),
+      phone: digits($('phone').value),
+      email: $('email').value.trim(),
+    };
+    const problems = [
+      ['district', !district(), 'İlçenizi seçin.'],
+      ['address', form.address.length < 10, 'Açık adresinizi yazın (mahalle, sokak, bina ve daire no).'],
+      ['fullName', form.fullName.split(' ').length < 2, 'Adınızı ve soyadınızı yazın.'],
+      ['phone', !/^5\d{9}$/.test(form.phone), 'Cep telefonunuzu 5 ile başlayan 10 hane olarak yazın.'],
+      ['email', !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email), 'Geçerli bir e-posta adresi yazın.'],
+      ['agree', !$('agree').checked, 'Devam etmek için koşulları onaylayın.'],
+    ];
+    const bad = problems.find((p) => p[1]);
+    if (bad) {
+      $(bad[0] === 'district' ? 'district-error' : 'error').textContent = bad[2];
+      step('form_hatasi');
+      $(bad[0]).focus();
+      $(bad[0]).scrollIntoView({ block: 'center' });
+      return null;
+    }
+    $('error').textContent = '';
+    return form;
+  }
+
+  // The server's own Turkish messages are shown; anything else gets a plain text.
+  function messageOf(error) {
+    const code = String((error && error.code) || '');
+    const text = String((error && error.message) || '');
+    if (/failed-precondition|invalid-argument|resource-exhausted|deadline-exceeded/.test(code) && text && !/^[A-Z_]+(:|$)/.test(text)) return text;
+    return 'İşlem tamamlanamadı. İnternetinizi kontrol edip tekrar deneyin.';
+  }
+
+  function working(on, label) {
+    busy = on;
+    $('district').disabled = on;
+    $('mix').disabled = on;
+    $('agree').disabled = on;
+    for (const button of $('counts').children) button.disabled = on;
+    $('submit').disabled = on;
+    $('verify').disabled = on;
+    $('submit').textContent = on ? label : 'Siparişi onayla ve öde';
+    $('verify').textContent = on ? label : 'Kodu onayla ve ödemeye geç';
+  }
+
+  function askCode() {
+    $('code-step').hidden = false;
+    $('submit').hidden = true;
+    $('code').focus();
+    $('code-step').scrollIntoView({ block: 'center' });
+  }
+
+  $('order').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const form = readForm();
+    if (!form) return;
+    step('gonder_basildi');
+    // Separate, unticked, optional box. Ticking it turns measurement on here,
+    // while the ad's click id is still in the address, before payment.
+    if (!$('measure-row').hidden && $('measure').checked) choose('yes');
+    working(true, 'Bekleyin...');
+    try {
+      const fb = await firebase();
+      if (sessionIsFor(fb, form.phone)) {
+        await pay(fb, form);
+        return;
+      }
+      if (fb.auth.currentUser) await fb.authSdk.signOut(fb.auth);
+      warmUp(fb);
+      await fb.call('sendPhoneOtp', { phone: '+90' + form.phone });
+      step('sms_istendi');
+      working(false);
+      askCode();
+    } catch (error) {
+      await failed(error, $('error'));
+    }
+  });
+
+  $('verify').addEventListener('click', async () => {
+    if (busy) return;
+    const form = readForm();
+    if (!form) return;
+    const code = $('code').value.replace(/\D/g, '');
+    $('code-error').textContent = '';
+    if (code.length !== 6) { $('code-error').textContent = '6 haneli kodu yazın.'; return; }
+    working(true, 'Bekleyin...');
+    try {
+      const fb = await firebase();
+      if (!sessionIsFor(fb, form.phone)) {
+        // A session another tab opened meanwhile must not receive this phone.
+        if (fb.auth.currentUser) await fb.authSdk.signOut(fb.auth);
+        // Usta and staff may buy here too; the server decides which account the code opens.
+        const result = await fb.call('verifyPhoneOtp', { phone: '+90' + form.phone, code, purpose: 'product_order' });
+        if (!result || !result.customToken) throw new Error('Giriş yapılamadı. Lütfen tekrar deneyin.');
+        await fb.authSdk.signInWithCustomToken(fb.auth, result.customToken);
+        sessionPhone = form.phone;
+        step('sms_dogrulandi');
+      }
+      await pay(fb, form);
+    } catch (error) {
+      await failed(error, $('code-error'));
+    }
+  });
+
+  $('resend').addEventListener('click', async () => {
+    if (busy) return;
+    $('code-error').textContent = '';
+    try {
+      const fb = await firebase();
+      await fb.call('sendPhoneOtp', { phone: '+90' + digits($('phone').value) });
+      $('code-error').textContent = 'Kod tekrar gönderildi.';
+    } catch (error) {
+      $('code-error').textContent = messageOf(error);
+    }
+  });
+
+  // The phone this page's session was just opened for. The separate buyer account
+  // of an usta or staff member has no phone on its sign-in record, so the record
+  // alone cannot tell.
+  let sessionPhone = '';
+  function sessionIsFor(fb, phone) {
+    const user = fb.auth.currentUser;
+    return !!user && (user.phoneNumber === '+90' + phone || sessionPhone === phone);
+  }
+
+  $('phone').addEventListener('input', () => { $('code-step').hidden = true; $('submit').hidden = false; });
+  $('support').addEventListener('click', () => {
+    if (measuring) window.gtag('event','product_support_click',{item_id:listingId,quantity});
+  });
+  $('district').addEventListener('change', () => {
+    const hadBasket = !!basket;
+    if (hadBasket && !window.confirm('İlçeyi değiştirirseniz ek modeller sepetten çıkacak. Devam edilsin mi?')) {
+      $('district').value = basket.district;
+      return;
+    }
+    clearBasket();
+    try { localStorage.setItem(DISTRICT_KEY, $('district').value); } catch (e) { /* the link still carries it */ }
+    $('district-error').textContent = hadBasket ? 'İlçe değişti. Ek modelleri yeni ilçeye göre tekrar seçin.' : '';
+    showPrice();
+    showOthers();
+    resetWaitlist();
+    if (district()) step('ilce_secildi', { d: $('district').value });
+    else if ($('district').value) step('ilce_hizmet_yok', { d: $('district').value });
+  });
+  // The list was opened, whether or not a district is then chosen.
+  ['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach((type) => {
+    $('district').addEventListener(type, () => step('ilce_listesi_acildi'), { passive: true });
+  });
+
+  // --- Waitlist of a district without install -----------------------------------
+  // A phone, the district and this product: a row for the team, never an order.
+  let waitSending = false;
+  function resetWaitlist() {
+    $('wait-form').hidden = false;
+    $('wait-done').hidden = true;
+    $('wait-error').textContent = '';
+  }
+  $('wait-send').addEventListener('click', async () => {
+    if (waitSending) return;
+    const phone = digits($('wait-phone').value);
+    const name = $('district').value;
+    if (!/^5\d{9}$/.test(phone)) {
+      $('wait-error').textContent = 'Cep telefonunuzu 5 ile başlayan 10 hane olarak yazın.';
+      $('wait-phone').focus();
+      return;
+    }
+    $('wait-error').textContent = '';
+    waitSending = true;
+    $('wait-send').disabled = true;
+    $('wait-send').textContent = 'Gönderiliyor...';
+    const ad = adAttribution() || {};
+    const attribution = { funnel: 'urun_bekleme' };
+    for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) if (ad[key]) attribution[key] = ad[key];
+    const website = $('wait-website').value.trim();
+    try {
+      await publicCall('submitCustomerQuickLead', {
+        source: 'urun_bekleme', phone, district: name, listingId, attribution, ...(website ? { website } : {}),
+      });
+      $('wait-done').textContent = 'Kaydınız alındı. ' + name + ' için montaj başladığında size haber vereceğiz.';
+      $('wait-form').hidden = true;
+      $('wait-done').hidden = false;
+      step('bekleme_kaydedildi');
+    } catch (e) {
+      $('wait-error').textContent = 'Kaydedilemedi. İnternetinizi kontrol edip tekrar deneyin.';
+    }
+    waitSending = false;
+    $('wait-send').disabled = false;
+    $('wait-send').textContent = 'Haber ver';
+  });
+
+  async function failed(error, target) {
+    working(false);
+    step('hata');
+    const reason = error && error.details && error.details.reasonCode;
+    if (reason === 'guest_phone_non_customer_account') {
+      // The server says why when it knows the page; one from before this says nothing.
+      target.textContent = error.details.accountKind
+        ? messageOf(error)
+        : 'Bu numara bir usta ya da personel hesabına kayıtlı. Sipariş için başka bir cep numarası yazın.';
+      return;
+    }
+    target.textContent = messageOf(error);
+    // Someone else took the window: show the fresh list with the next one chosen.
+    if (/montaj saati doldu/i.test(target.textContent)) {
+      const fresh = await publicCall('getProductSalesPage', { listingId }).catch(() => null);
+      if (fresh && fresh.found) {
+        page = fresh;
+        const hadBasket = !!basket;
+        clearBasket();
+        render();
+        $('error').textContent = 'Seçtiğiniz montaj saati doldu. Yeni saati kontrol edin.' + (hadBasket?' Ek modelleri tekrar seçin.':'');
+        $('code-step').hidden = true;
+        $('submit').hidden = false;
+        $('days').scrollIntoView({ block: 'center' });
+      }
+    }
+  }
+
+  // The same order key for the same choices, so a retry never creates a second order.
+  function orderKey(form) {
+    const wanted = JSON.stringify([listingId, form.phone, form.district, form.address, slot.date, slot.slotId, quantity, district().total,form.lines]);
+    const saved = JSON.parse(sessionStorage.getItem('cleanza_urun_order') || 'null');
+    if (saved && saved.wanted === wanted) return saved.id;
+    const bytes = crypto.getRandomValues(new Uint8Array(12));
+    const id = 'urun_' + [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    sessionStorage.setItem('cleanza_urun_order', JSON.stringify({ wanted, id }));
+    return id;
+  }
+
+  // Which ad the order came from: the campaign labels of this link and whether
+  // it carried a Meta click id, nothing about the buyer, so it does not wait for
+  // the cookie answer. createProductOrder applies the same limits again.
+  function adAttribution() {
+    const query = new URLSearchParams(location.search);
+    const found = {};
+    for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) {
+      const value = (query.get(key) || '').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 100);
+      if (value) found[key] = value;
+    }
+    if (query.get('fbclid')) found.fbclid = true;
+    return Object.keys(found).length > 0 ? found : null;
+  }
+
+  async function pay(fb, form) {
+    working(true, 'Ödeme sayfası açılıyor...');
+    const uid = fb.auth.currentUser.uid;
+    const chosen = district();
+    const parts = form.fullName.split(' ');
+    await fb.call('setMyPaymentIdentity', {
+      firstName: parts.slice(0, -1).join(' '),
+      lastName: parts[parts.length - 1],
+      forProductOrder: true,
+      email: form.email,
+      verifiedAddress: form.address + ', ' + form.district + '/' + (page.city || 'İzmir'),
+      city: page.city || 'İzmir',
+    });
+    const jobId = orderKey(form);
+    const attribution = adAttribution();
+    try {
+      const order = await fb.call('createProductOrder', {
+        orderId: jobId,
+        sellerId: page.listing.sellerId,
+        items: chosen.lines ? chosen.lines.map(({listingId,quantity})=>({listingId,quantity})) : [{ listingId, quantity: chosen.quantity }],
+        expectedTotal: chosen.total,
+        district: form.district,
+        addressLine: form.address,
+        addressNote: form.note,
+        installSlot: { date: slot.date, slotId: slot.slotId },
+        source: 'ad_page',
+        ...(attribution ? { attribution } : {}),
+      });
+      step('siparis_olustu');
+      await acceptAgreements(fb, uid, order, form, chosen.total);
+      const checkout = await fb.call('createIyzicoCheckoutSession', { jobId: order.jobId, offerId: order.offerId });
+      if (!checkout.paymentPageUrl) throw new Error('no_payment_page');
+      // What the result page shows after iyzico sends the buyer back.
+      try { localStorage.setItem('cleanza_urun_siparis_' + order.jobId, JSON.stringify({
+        listingId,
+        title: chosen.lines ? describe(chosen.lines).join(', ') : chosen.quantity + ' × ' + page.listing.title,
+        lines: chosen.lines,
+        quantity: chosen.quantity,
+        total: chosen.total,
+        slot: slot.label,
+        district: form.district,
+      })); } catch (_) { /* A blocked browser store must not block payment. */ }
+      step('odeme_sayfasi');
+      trackCheckout(order.jobId, chosen.total);
+      location.href = checkout.paymentPageUrl;
+    } catch (error) {
+      // A cancelled order cannot be paid again: the next try gets a new key.
+      if (String(error && error.code).includes('failed-precondition')) sessionStorage.removeItem('cleanza_urun_order');
+      throw error;
+    }
+  }
+
+  // The agreements the payment requires, accepted with the checkbox above.
+  async function acceptAgreements(fb, uid, order, form, total) {
+    const placeholderData = {
+      'customer.fullName': form.fullName,
+      'provider.fullName': page.listing.sellerName || 'Cleanza Satıcısı',
+      'workPackage.title': (form.lines ? describe(form.lines).join(', ') : (form.quantity || 1) + ' × ' + page.listing.title) + ' (montaj dahil)',
+      'offer.customerTotal': money(total),
+      materialResponsibility: 'Ürün satıcıya aittir, montaj fiyata dahildir.',
+      estimatedDuration: slot.label,
+      contractDate: new Date().toISOString().slice(0, 10),
+    };
+    // The three agreements do not depend on each other: side by side, not one after another.
+    await Promise.all(['customer_framework_agreement', 'payment_terms', 'direct_service_agreement'].map(async (documentType) => {
+      const doc = await fb.call('generateLegalDocumentInstance', {
+        documentType,
+        isTestData: false,
+        transactionType: 'customer_payment_initiate',
+        requiredPartyUserIds: [uid],
+        projectId: order.jobId,
+        offerId: order.offerId,
+        customerId: uid,
+        providerId: page.listing.sellerId,
+        placeholderData,
+      });
+      await fb.call('acceptLegalDocument', {
+        documentInstanceId: doc.documentInstanceId,
+        documentHash: doc.documentHash,
+        action: 'accept',
+      });
+    }));
+  }
+
+  // The payment steps are six server functions that go to sleep when unused;
+  // the first call to each then takes seconds (36 s in all on 13 Dec 2026).
+  // While the buyer waits for the SMS, wake them: nobody is signed in here, so
+  // each one refuses the empty call at once and writes nothing.
+  function warmUp(fb) {
+    if (fb.auth.currentUser) return;
+    for (const name of ['verifyPhoneOtp', 'setMyPaymentIdentity', 'createProductOrder',
+      'generateLegalDocumentInstance', 'acceptLegalDocument', 'createIyzicoCheckoutSession']) {
+      fb.call(name, {}).catch(() => {});
+    }
+  }
+
+  // --- Measurement (only after cookie consent; never name, phone or address) ---
+  const CONSENT_KEY = 'cleanza_halletsin_analytics';
+  let measuring = false;
+  let viewSent = false;
+  const checkoutSent = new Set();
+
+  function startMeasuring() {
+    if (measuring) return;
+    measuring = true;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { window.dataLayer.push(arguments); };
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=G-TX7Y0PRX2K';
+    document.head.appendChild(s);
+    window.gtag('js', new Date());
+    window.gtag('config', 'G-TX7Y0PRX2K', { send_page_view: true });
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+    window.fbq('init', '2168595740419823');
+    window.fbq('track', 'PageView');
+    trackView();
+  }
+
+  function productEvent(metaName, gaName, value, eventId) {
+    const lines = gaName==='begin_checkout' && basket?.lines;
+    const payload = { content_ids: lines ? lines.map(l=>l.listingId) : [listingId], content_type: 'product', value, currency: 'TRY' };
+    if (eventId) window.fbq('track', metaName, payload, { eventID: eventId });
+    else window.fbq('track', metaName, payload);
+    const units = gaName === 'begin_checkout' ? quantity : 1;
+    const items = lines ? lines.map(l=>({item_id:l.listingId,item_name:l.title,quantity:l.quantity})) :
+      [{ item_id: listingId, item_name: page.listing.title, price: value/units, quantity:units }];
+    window.gtag('event', gaName, { currency: 'TRY', value, items });
+  }
+
+  function trackView() {
+    if (viewSent || !measuring || !page || !page.found) return;
+    viewSent = true;
+    productEvent('ViewContent', 'view_item', page.fromPrice || 0);
+  }
+
+  // A district quote and an open form are intentionally not payment starts.
+  // Only the payment handoff calls this after a session URL is returned.
+  function trackCheckout(orderId, total) {
+    if (!measuring || !orderId || !Number.isFinite(total) || total <= 0 || checkoutSent.has(orderId)) return;
+    checkoutSent.add(orderId);
+    try { productEvent('InitiateCheckout', 'begin_checkout', total, 'checkout_' + orderId); }
+    catch (_) { /* Measurement must never block payment. */ }
+  }
+
+  // Reading storage throws where the app browser blocks it; the product must still load.
+  let stored = null;
+  try { stored = localStorage.getItem(CONSENT_KEY); } catch (e) { /* asked again next time */ }
+  if (stored === 'yes') startMeasuring();
+  else if (stored !== 'no') $('consent').hidden = false;
+  // The order form's box is offered only to someone who has not answered yet.
+  $('measure-row').hidden = stored === 'yes' || stored === 'no';
+  function choose(v) {
+    try { localStorage.setItem(CONSENT_KEY, v); } catch (e) { /* asked again next time */ }
+    $('consent').hidden = true;
+    $('measure-row').hidden = true;
+    step(v === 'yes' ? 'cerez_kabul' : 'cerez_red');
+    if (v === 'yes') startMeasuring();
+  }
+  $('consent-yes').addEventListener('click', () => choose('yes'));
+  $('consent-no').addEventListener('click', () => choose('no'));
+
+  $('retry').addEventListener('click', load);
+  $('order').addEventListener('input', () => step('form_basladi'));
+  load();
+</script>
+</body>
+</html>

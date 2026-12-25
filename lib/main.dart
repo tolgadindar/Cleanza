@@ -41,6 +41,7 @@ import 'screens/crm/crm_access_denied_panel.dart';
 import 'screens/chat_detail_screen.dart';
 import 'screens/force_update_screen.dart';
 import 'screens/job_detail_screen.dart';
+import 'screens/provider_job_detail_screen.dart';
 import 'screens/payment_pending_screen.dart';
 import 'services/app_version_gate_service.dart';
 import 'services/push_notification_service.dart';
@@ -150,24 +151,34 @@ void main() async {
   // just waits for whatever's left of it.
   await localPrefsInit;
 
-  // Android-only hard version gate: below system_settings/appVersionGate's
-  // minBuildNumber, the whole app is replaced by ForceUpdateScreen instead
-  // of CleanzaApp — nothing Firebase-auth/routing-related ever builds, so
-  // there's nothing to leak through. Web always serves the latest build on
-  // reload, so it's never gated. Fails open (treated as up-to-date) on any
-  // read error — must never strand users offline.
+  // Android-only hard version gate (owner: AppVersionGateService): when
+  // Google Play has an update that was not installed, or the build is below
+  // system_settings/appVersionGate's minBuildNumber, the whole app is
+  // replaced by ForceUpdateScreen instead of CleanzaApp — nothing
+  // Firebase-auth/routing-related ever builds, so there's nothing to leak
+  // through. Web always serves the latest build on reload, so it's never
+  // gated. Fails open (treated as up-to-date) whenever it cannot know —
+  // must never strand users offline.
+  void showForceUpdate(AppVersionGateResult gate) {
+    runApp(
+      ForceUpdateScreen(
+        message: gate.message!,
+        playStoreUrl: gate.playStoreUrl!,
+        playClient: AppVersionGateService.playClient,
+      ),
+    );
+  }
+
   AppVersionGateResult? versionGate;
   if (!kIsWeb) {
+    AppVersionGateService.useDevicePlay();
     versionGate = await AppVersionGateService.check();
     if (versionGate.status == AppVersionGateStatus.forceUpdate) {
-      runApp(
-        ForceUpdateScreen(
-          message: versionGate.message!,
-          playStoreUrl: versionGate.playStoreUrl!,
-        ),
-      );
+      showForceUpdate(versionGate);
       return;
     }
+    // Asked again when the app comes back after a long break.
+    AppVersionGateService.watchResume(onForceUpdate: showForceUpdate);
   }
   // Anonymous "kaç kişi şu an sitede" heartbeat — fire-and-forget, must
   // never block or fail startup. See site_presence_service.dart.
@@ -371,6 +382,18 @@ class _CleanzaAppState extends State<CleanzaApp> {
           settings: settings,
           builder: (context) => JobDetailScreen(jobId: jobId),
         );
+      case '/provider_job_detail':
+        // The server sends this route with the usta's job notifications
+        // ("Teklifiniz kabul edildi", "Müşteri ödemeyi yaptı"); it had no case
+        // here, so a tap went back to the home screen.
+        final providerJobId = settings.arguments;
+        if (providerJobId is String && providerJobId.isNotEmpty) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (context) => ProviderJobDetailScreen(jobId: providerJobId),
+          );
+        }
+        return _defaultStartupRoute(settings);
       case '/payment_pending':
         final args = settings.arguments;
         if (args is String) {

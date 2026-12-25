@@ -57,6 +57,10 @@ Never ask the user to run format, analyze, test, Functions build, Firebase deplo
 - Two authoritative requirements directly conflict  
 - Scope would leave the current phase  
 
+## Codex–Claude ortak çalışma günlüğü
+
+Her göreve başlamadan [ORTAK_CALISMA.md](ORTAK_CALISMA.md) dosyasını oku ve kapsamını kaydet. Önemli değişiklik, test, yayın, engel ve devirleri aynı dosyaya işle. Emek ve yetki çakışması varsa diğer ajanın dosyalarına dokunma; kullanıcıyla netleştir.
+
 ## Final response format
 
 Lead with **APPLICATION** (status, Open Cleanza link, port 5000, HTTP, Cursor Browser, external browser NO), then TASK RESULT / phase evidence.

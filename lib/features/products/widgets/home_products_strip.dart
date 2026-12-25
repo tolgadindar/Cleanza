@@ -8,8 +8,8 @@ import '../product_marketplace_service.dart';
 import '../screens/product_detail_screen.dart';
 import 'product_ui.dart';
 
-/// Müşteri ana sayfasındaki "Takılı ürünler" şeridi: yayındaki ürünlerden
-/// birkaçı yatay kartlarla. Ürün yoksa hiç görünmez. Tam liste ve sepet
+/// Müşteri ana sayfasının en üstündeki "Avize ve aydınlatma" şeridi: yayındaki
+/// ürünlerden birkaçı yatay kartlarla. Ürün yoksa hiç görünmez. Tam liste ve sepet
 /// "Ürünler" sekmesinde (ProductCatalogScreen) kalır.
 class HomeProductsStrip extends ConsumerStatefulWidget {
   const HomeProductsStrip({super.key, required this.onSeeAll});
@@ -19,12 +19,19 @@ class HomeProductsStrip extends ConsumerStatefulWidget {
 
   static const int maxItems = 6;
 
-  /// Ana sayfada gösterilecek ürünler: stokta olanlar önce, sonra çok
-  /// satan / iyi puanlı olanlar; en fazla [maxItems].
+  /// 30 gün avize odağı (18 Ara 2026): şerit ana sayfanın en üstünde durur
+  /// ve avize türündeki ürünler diğer kategorilerin önüne geçer.
+  static const String focusType = 'avize';
+
+  /// Ana sayfada gösterilecek ürünler: stokta olanlar önce, sonra avizeler,
+  /// sonra çok satan / iyi puanlı olanlar; en fazla [maxItems].
   static List<ProductListing> pick(List<ProductListing> all) {
     final items = [...all]
       ..sort((a, b) {
         if (a.inStock != b.inStock) return a.inStock ? -1 : 1;
+        final aFocus = a.productType == focusType;
+        final bFocus = b.productType == focusType;
+        if (aFocus != bFocus) return aFocus ? -1 : 1;
         final bySales = b.salesCount.compareTo(a.salesCount);
         if (bySales != 0) return bySales;
         return b.ratingCount.compareTo(a.ratingCount);
@@ -64,7 +71,7 @@ class _HomeProductsStripState extends ConsumerState<HomeProductsStrip> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Montaj dahil ürünler',
+                      'Avize ve aydınlatma',
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,

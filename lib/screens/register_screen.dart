@@ -1051,12 +1051,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       throw StateError('Authenticated profile could not be verified.');
     }
 
-    await ensurePostGoogleSignInSecurity(
+    final sameAccount = await ensurePostGoogleSignInSecurity(
       context: context,
       ref: ref,
       userModel: userModel,
     );
-    if (!mounted) return;
+    if (!sameAccount || !mounted) return;
 
     final staffAuthority = await StaffAuthorityService.resolveCurrent(
       authUser: authUser,

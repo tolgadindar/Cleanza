@@ -77,6 +77,45 @@ void main() {
     });
   });
 
+  group('Montaj tarihi sınırı (Mesafeli Sözleşmeler Yönetmeliği md. 16/1)', () {
+    test('siparişten sonraki 30. İstanbul günü', () {
+      expect(lastInstallDay(DateTime.parse('2026-12-14T12:00:00+03:00')), DateTime(2027, 1, 13));
+      expect(lastInstallDay(DateTime.parse('2026-12-15T00:30:00+03:00')), DateTime(2027, 1, 14));
+    });
+  });
+
+  group('Cayma bildir (teslimden sonra 14 gün)', () {
+    ProductOrderView order(ProductOrderStage stage, {DateTime? noticeAt}) => ProductOrderView(
+          jobId: 'o1',
+          title: 'Avize',
+          customerId: 'buyer',
+          sellerId: 'seller',
+          district: 'Konak',
+          stage: stage,
+          status: 'completed',
+          items: const [],
+          providerAmount: 0,
+          isTestData: false,
+          isPaid: true,
+          installedAt: DateTime.parse('2026-12-01T10:00:00+03:00'),
+          withdrawalNoticeAt: noticeAt, raw: const {},
+        );
+    final lastMoment = DateTime.parse('2026-12-15T23:00:00+03:00');
+
+    test('14. gün açık, 15. gün kapalı', () {
+      expect(order(ProductOrderStage.completed).canDeclareWithdrawal(lastMoment), isTrue);
+      expect(
+        order(ProductOrderStage.completed).canDeclareWithdrawal(DateTime.parse('2026-12-16T00:30:00+03:00')),
+        isFalse,
+      );
+    });
+
+    test('montajdan önce ya da bildirildikten sonra düğme yok', () {
+      expect(order(ProductOrderStage.accepted).canDeclareWithdrawal(lastMoment), isFalse);
+      expect(order(ProductOrderStage.installed, noticeAt: lastMoment).canDeclareWithdrawal(lastMoment), isFalse);
+    });
+  });
+
   group('Aşama eşlemesi', () {
     test('müşteri yalnız montajdan önce iptal edebilir', () {
       expect(ProductOrderStage.parse('awaiting_payment').customerCanCancel, isTrue);
@@ -205,6 +244,34 @@ void main() {
       expect(picked.any((x) => x.id == 'stoksuz'), isFalse);
     });
 
+    test('avize türü diğer kategorilerin önünde, stoksuz avize yine sonda (18 Ara)', () {
+      ProductListing other(String id, {int sales = 0}) => ProductListing(
+            id: id,
+            providerId: 'p1',
+            providerName: 'Satıcı',
+            title: id,
+            description: '',
+            productType: 'klima',
+            subType: '',
+            dimensions: '',
+            images: const [],
+            inStock: true,
+            status: 'active',
+            customerBasePrice: 1000,
+            salesCount: sales,
+            ratingSum: 0,
+            ratingCount: 0,
+            isTestData: false,
+          );
+      final picked = HomeProductsStrip.pick([
+        other('klima-cok', sales: 50),
+        l('avize-az', sales: 1),
+        l('avize-stoksuz', stock: false, sales: 99),
+      ]);
+      expect(picked.map((x) => x.id).toList(),
+          ['avize-az', 'klima-cok', 'avize-stoksuz']);
+    });
+
     test('ürün yoksa boş liste (şerit gizlenir)', () {
       expect(HomeProductsStrip.pick(const []), isEmpty);
     });
@@ -213,6 +280,15 @@ void main() {
       final s = read('lib/screens/home_screen.dart');
       expect(s.contains('HomeProductsStrip(onSeeAll: _openProductsTab)'), isTrue);
       expect(s.contains("indexWhere((d) => d.id == 'products')"), isTrue);
+    });
+
+    test('avize şeridi ana sayfanın en üstünde, başlık bloğundan önce (18 Ara)', () {
+      final s = read('lib/screens/home_screen.dart');
+      final strip = s.indexOf('HomeProductsStrip(onSeeAll: _openProductsTab)');
+      final hero = s.indexOf('// --- BAŞLIK BLOĞU');
+      expect(strip, greaterThan(0));
+      expect(strip, lessThan(hero));
+      expect(s.indexOf('HomeProductsStrip(', strip + 1), -1);
     });
 
     test('deploy betiği ikon fontu adını her derlemede sürümler (eski önbellek kırıcı)', () {
@@ -335,6 +411,29 @@ void main() {
       expect(UsedProductDetails.formatMonths(12), '1 yıl');
       expect(UsedProductDetails.formatMonths(0), '1 aydan az');
       expect(UsedProductDetails.fromMap(null), isNull);
+    });
+
+    test('müşterinin seçtiği montaj aralığı okunur (İstanbul saati)', () {
+      ProductOrderView order(Map<String, dynamic> productOrder) => ProductOrderView(
+            jobId: 'j1',
+            title: 'Avize',
+            customerId: 'c1',
+            sellerId: 'p1',
+            district: 'Konak',
+            stage: ProductOrderStage.awaitingSeller,
+            status: 'payment_received',
+            items: const [],
+            providerAmount: 0,
+            isTestData: false,
+            isPaid: true,
+            raw: {'productOrder': productOrder},
+          );
+      final slot = order({
+        'requestedSlot': {'date': '2026-12-12', 'slotId': '09-12', 'label': '12 Aralık Cumartesi, 09:00–12:00'},
+      }).requestedSlot!;
+      expect(slot.startAt.toUtc(), DateTime.utc(2026, 12, 12, 6));
+      expect(slot.label, '12 Aralık Cumartesi, 09:00–12:00');
+      expect(order({}).requestedSlot, isNull);
     });
   });
 }

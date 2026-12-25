@@ -372,6 +372,13 @@ class CanonicalPostAuthResolver {
     final user = fallback.userModel;
     if (user == null) return fallback;
 
+    // An unfinished usta application stays open: the app-bar logo or a reload
+    // of the usta home must not skip past its missing fields.
+    if (fallback.route == AppRoutes.providerInterviewRoute &&
+        path == AppRoutes.providerHomeRoute) {
+      return fallback;
+    }
+
     final strictPersona = StrictSuperTestCanonicalState.personaFor(user);
 
     if (strictPersona == null &&

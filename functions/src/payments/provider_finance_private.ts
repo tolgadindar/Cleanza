@@ -54,6 +54,46 @@ export function isApprovedFinanceProfile(data: Record<string, unknown>): boolean
   );
 }
 
+/** Shown wherever an usta without a tax plate tries to sell a product. */
+export const PRODUCT_TAX_PLATE_MESSAGE =
+  'Ürün satışı için vergi levhası gerekir. Vergi levhanız varsa finans bilgilerinizden ekleyin.';
+
+/**
+ * Product sales need a seller who invoices the buyer (owner decision, 10 Dec
+ * 2026): a company finance profile that accounting approved for invoicing.
+ * Installation-only jobs are not affected.
+ */
+export function canInvoiceBuyer(data: Record<string, unknown>): boolean {
+  return isApprovedFinanceProfile(data) && data.reviewStatus === 'approved_for_invoice';
+}
+
+export type BuyerFacingSeller = {
+  title: string;
+  taxNumber: string | null;
+  address: string;
+  phone: string;
+};
+
+/**
+ * What a buyer must see about the seller before paying (Mesafeli Sözleşmeler
+ * Yönetmeliği md. 5/1-b,c), from the profile accounting approved for invoicing.
+ * A T.C. kimlik numarası is never shown: only a 10-digit vergi numarası is
+ * passed on (a sole proprietor may have typed the 11-digit one in that field).
+ */
+export function buyerFacingSeller(data: Record<string, unknown>): BuyerFacingSeller | null {
+  if (!canInvoiceBuyer(data)) return null;
+  const clean = (value: unknown) => String(value ?? '')
+    .replace(/(?<!\d)[1-9]\d{10}(?!\d)/g, (run) => (isValidTurkishIdentityNumber(run) ? '' : run))
+    .trim();
+  const taxNumber = String(data.taxNumber ?? '').replace(/\s/g, '');
+  return {
+    title: clean(data.legalStatus === 'PRIVATE_COMPANY' ? data.registeredTitle : data.legalCompanyTitle),
+    taxNumber: /^\d{10}$/.test(taxNumber) ? taxNumber : null,
+    address: clean(data.verifiedAddress),
+    phone: clean(data.phoneNumber),
+  };
+}
+
 export function iyzicoTypeForApprovedProfile(data: Record<string, unknown>): string {
   if (!isApprovedFinanceProfile(data)) {
     throw new HttpsError('failed-precondition', 'Ödeme profili muhasebe tarafından onaylanmadı.');

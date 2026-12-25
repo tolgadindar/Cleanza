@@ -23,6 +23,7 @@ import 'crm_custom_ai_call_screen.dart';
 import 'crm_all_users_screen.dart';
 import 'crm_customers_screen.dart';
 import 'crm_jobs_screen.dart';
+import 'crm_inbox_screen.dart';
 import 'crm_my_queue_screen.dart';
 import 'crm_placeholder_section.dart';
 import 'crm_global_search_screen.dart';
@@ -39,6 +40,8 @@ import 'crm_academy_certifications_screen.dart';
 import 'crm_academy_management_screen.dart';
 import 'crm_provider_capability_review_screen.dart';
 import 'crm_products_screen.dart';
+import 'crm_seller_prospects_screen.dart';
+import 'crm_seller_applications_screen.dart';
 import 'crm_internal_team_screen.dart';
 import 'crm_leaderboard_rewards_screen.dart';
 import 'crm_test_tools_screen.dart';
@@ -47,6 +50,7 @@ import 'crm_market_locations_screen.dart';
 import 'crm_disputes_workspace_screen.dart';
 import 'crm_expense_voucher_reviews_screen.dart';
 import 'crm_invoices_screen.dart';
+import 'crm_commission_invoices_screen.dart';
 import 'crm_customer_invoice_helper_screen.dart';
 import 'crm_pricing_growth_screen.dart';
 import 'crm_conversion_analysis_screen.dart';
@@ -57,11 +61,13 @@ import 'crm_quality_control_screen.dart';
 import 'crm_schedule_screen.dart';
 import 'crm_supervisor_screen.dart';
 import 'widgets/crm_dashboard_widgets.dart';
+import 'widgets/crm_grouped_menu.dart';
 import '../../widgets/assistant/cleanza_assistant_role.dart';
 import '../../widgets/assistant/cleanza_assistant_launcher.dart';
 import '../../widgets/branding/cleanza_home_logo.dart';
 import '../../widgets/shell/global_account_menu.dart';
 import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../../core/shell/shell_back_scope.dart';
 import '../../core/shell/workspace_destinations.dart';
 
 const double _crmRailDestinationExtent = 72;
@@ -104,6 +110,15 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
   /// Dashboard counters plus live quick-lead counts; rebuilt every build.
   Map<String, dynamic> _menuBadgeData = const {};
   Timer? _badgeTimer;
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  /// System back with the phone menu open closes the menu, nothing else.
+  bool _closeOpenDrawer() {
+    final scaffold = _scaffoldKey.currentState;
+    if (scaffold == null || !scaffold.isDrawerOpen) return false;
+    scaffold.closeDrawer();
+    return true;
+  }
 
   @override
   void initState() {
@@ -187,6 +202,11 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       'providermap' => CrmSection.providerMap,
       'jobs' || 'isler' => CrmSection.jobs,
       'products' || 'urunler' || 'ürünler' => CrmSection.products,
+      'sellerprospects' ||
+      'seller-prospects' ||
+      'saticiadaylari' ||
+      'satici-adaylari' => CrmSection.sellerProspects,
+      'satici-basvurulari' => CrmSection.sellerApplications,
       'staff' ||
       'staffmanagement' ||
       'calisanlar' ||
@@ -205,10 +225,11 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     if (!kIsWeb) return null;
     // Açılış adresindeki `?section=` (Navigator adresi yeniden yazınca
     // kaybolur) bir kez kullanılır; sonra canlı hash sorgusu.
-    final value = (browser.takeStartupQueryParam('section') ??
-            browser.readBrowserQueryParam('section'))
-        ?.trim()
-        .toLowerCase();
+    final value =
+        (browser.takeStartupQueryParam('section') ??
+                browser.readBrowserQueryParam('section'))
+            ?.trim()
+            .toLowerCase();
     return switch (value) {
       'customers' || 'musteriler' => CrmSection.customers,
       'providers' || 'ustalar' => CrmSection.providers,
@@ -218,6 +239,11 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       'providermap' => CrmSection.providerMap,
       'jobs' || 'isler' => CrmSection.jobs,
       'products' || 'urunler' || 'ürünler' => CrmSection.products,
+      'sellerprospects' ||
+      'seller-prospects' ||
+      'saticiadaylari' ||
+      'satici-adaylari' => CrmSection.sellerProspects,
+      'satici-basvurulari' => CrmSection.sellerApplications,
       'staff' ||
       'staffmanagement' ||
       'staff_management' ||
@@ -239,56 +265,56 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     }
   }
 
-  List<CrmSection> get _visibleSections =>
-      [
-            ...CrmSectionX.primaryNav,
-            if (CrmPermissionGuard.canGrowthAnalytics(widget.staff))
-              CrmSection.conversionAnalysis,
-            if (CrmPermissionGuard.canSupervise(widget.staff))
-              CrmSection.supervisor,
-            if (CrmPermissionGuard.canViewProviderMap(widget.staff))
-              CrmSection.providerMap,
-            if (CrmPermissionGuard.canMessagingRead(widget.staff))
-              CrmSection.broadcastMessaging,
-            if (CrmPermissionGuard.canViewPayments(widget.staff))
-              CrmSection.payments,
-            if (CrmPermissionGuard.canViewAccounting(widget.staff))
-              CrmSection.accounting,
-            if (CrmPermissionGuard.canManagePayouts(widget.staff))
-              CrmSection.expenseVouchers,
-            if (CrmPermissionGuard.canViewPayments(widget.staff))
-              CrmSection.invoices,
-            if (CrmPermissionGuard.canViewAccounting(widget.staff))
-              CrmSection.customerInvoiceHelper,
-            if (CrmPermissionGuard.canViewAuditLogs(widget.staff))
-              CrmSection.securityAudit,
-            if (widget.staff.isProtectedSuperAdmin || widget.staff.isAdminRole)
-              CrmSection.legalManagement,
-            if (CrmPermissionGuard.canAcademyContentManage(widget.staff))
-              CrmSection.academyManagement,
-            if (CrmPermissionGuard.canAcademyCertificationsManage(widget.staff))
-              CrmSection.academyCertifications,
-            if (CrmPermissionGuard.canReviewProviderCapabilities(widget.staff))
-              CrmSection.providerCapabilityReview,
-            if (CrmPermissionGuard.canViewProducts(widget.staff))
-              CrmSection.products,
-            if (CrmPermissionGuard.canManageInternalTeam(widget.staff))
-              CrmSection.internalTeam,
-            if (CrmPermissionGuard.canGrowthAnalytics(widget.staff))
-              CrmSection.leaderboardRewards,
-            if (widget.staff.isProtectedSuperAdmin || widget.staff.isAdminRole)
-              CrmSection.systemHealth,
-            if (widget.staff.isProtectedSuperAdmin || widget.staff.isAdminRole)
-              CrmSection.testTools,
-            if (CrmPermissionGuard.canManageCases(widget.staff))
-              CrmSection.customAiCall,
-          ]
-          .where(
-            (section) =>
-                CrmPermissionGuard.sectionAllowed(widget.staff, section.name),
-          )
-          .toList()
-        ..sort(CrmSectionX.compareTitles);
+  List<CrmSection> get _visibleSections => CrmSectionX.menuOrder(
+    [
+      ...CrmSectionX.primaryNav,
+      if (CrmPermissionGuard.canGrowthAnalytics(widget.staff))
+        CrmSection.conversionAnalysis,
+      if (CrmPermissionGuard.canSupervise(widget.staff)) CrmSection.supervisor,
+      if (CrmPermissionGuard.canViewProviderMap(widget.staff))
+        CrmSection.providerMap,
+      if (CrmPermissionGuard.canMessagingRead(widget.staff))
+        CrmSection.broadcastMessaging,
+      if (CrmPermissionGuard.canViewPayments(widget.staff)) CrmSection.payments,
+      if (CrmPermissionGuard.canViewAccounting(widget.staff))
+        CrmSection.accounting,
+      if (CrmPermissionGuard.canManagePayouts(widget.staff))
+        CrmSection.expenseVouchers,
+      if (CrmPermissionGuard.canViewPayments(widget.staff)) CrmSection.invoices,
+      if (CrmPermissionGuard.canViewAccounting(widget.staff))
+        CrmSection.customerInvoiceHelper,
+      if (CrmPermissionGuard.canViewAccounting(widget.staff))
+        CrmSection.commissionInvoices,
+      if (CrmPermissionGuard.canViewAuditLogs(widget.staff))
+        CrmSection.securityAudit,
+      if (widget.staff.isProtectedSuperAdmin || widget.staff.isAdminRole)
+        CrmSection.legalManagement,
+      if (CrmPermissionGuard.canAcademyContentManage(widget.staff))
+        CrmSection.academyManagement,
+      if (CrmPermissionGuard.canAcademyCertificationsManage(widget.staff))
+        CrmSection.academyCertifications,
+      if (CrmPermissionGuard.canReviewProviderCapabilities(widget.staff))
+        CrmSection.providerCapabilityReview,
+      if (CrmPermissionGuard.canViewProducts(widget.staff)) CrmSection.products,
+      if (CrmPermissionGuard.canManageInternalTeam(widget.staff))
+        CrmSection.internalTeam,
+      if (CrmPermissionGuard.canGrowthAnalytics(widget.staff))
+        CrmSection.leaderboardRewards,
+      if (widget.staff.isProtectedSuperAdmin || widget.staff.isAdminRole)
+        CrmSection.systemHealth,
+      if (widget.staff.isProtectedSuperAdmin || widget.staff.isAdminRole)
+        CrmSection.testTools,
+      if (CrmPermissionGuard.canManageCases(widget.staff))
+        CrmSection.customAiCall,
+      if (CrmPermissionGuard.canWorkSellerProspects(widget.staff))
+        CrmSection.sellerProspects,
+      if (CrmPermissionGuard.canWorkSellerProspects(widget.staff))
+        CrmSection.sellerApplications,
+    ].where(
+      (section) =>
+          CrmPermissionGuard.sectionAllowed(widget.staff, section.name),
+    ),
+  );
 
   void _go(CrmSection section, {CrmJobsTabPreset? jobsTab}) {
     if (!CrmPermissionGuard.sectionAllowed(widget.staff, section.name)) return;
@@ -326,7 +352,8 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
           height: constraints.maxHeight,
           destinationCount: visibleSections.length,
         );
-        return Scaffold(
+        final shell = Scaffold(
+          key: _scaffoldKey,
           backgroundColor: AppTheme.backgroundOlive,
           drawer: useRail ? null : _drawer(),
           body: SafeArea(
@@ -352,6 +379,19 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
               ),
             ),
           ),
+        );
+        // Sections are shell state, not routes: system back returns to the
+        // section opened before this one, then to the first section.
+        return ShellBackScope<CrmSection>(
+          current: _section,
+          home:
+              visibleSections.isEmpty ||
+                  visibleSections.contains(CrmSection.dashboard)
+              ? CrmSection.dashboard
+              : visibleSections.first,
+          onSelect: _go,
+          interceptBack: _closeOpenDrawer,
+          child: shell,
         );
       },
     );
@@ -448,7 +488,8 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
         for (final section in sections)
           NavigationRailDestination(
             icon: Badge(
-              isLabelVisible: CrmSectionX.badgeCount(section, _menuBadgeData) > 0,
+              isLabelVisible:
+                  CrmSectionX.badgeCount(section, _menuBadgeData) > 0,
               backgroundColor: CleanzaColors.accentOrange,
               textColor: Colors.black,
               label: Text('${CrmSectionX.badgeCount(section, _menuBadgeData)}'),
@@ -474,25 +515,15 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
               ),
             ),
           ),
-          for (final section in _visibleSections)
-            ListTile(
-              selected: section == _section,
-              leading: Icon(
-                section.icon,
-                color: section == _section
-                    ? AppTheme.accentMustard
-                    : AppTheme.secondaryGrey,
-              ),
-              title: Text(
-                section.title,
-                style: TextStyle(color: AppTheme.textCream),
-              ),
-              trailing: _badge(section),
-              onTap: () {
-                Navigator.pop(context);
-                _go(section);
-              },
-            ),
+          CrmGroupedMenu(
+            sections: _visibleSections,
+            selected: _section,
+            badgeBuilder: _badge,
+            onSelected: (section) {
+              Navigator.pop(context);
+              _go(section);
+            },
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
             child: Text(
@@ -507,6 +538,10 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
 
   Widget _body() => switch (_section) {
     CrmSection.dashboard => CrmAgentDashboardScreen(
+      staff: widget.staff,
+      onOpenSection: (section) => _go(section),
+    ),
+    CrmSection.inbox => CrmInboxScreen(
       staff: widget.staff,
       onOpenSection: (section) => _go(section),
     ),
@@ -554,6 +589,9 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     CrmSection.customerInvoiceHelper => CrmCustomerInvoiceHelperScreen(
       staff: widget.staff,
     ),
+    CrmSection.commissionInvoices => CrmCommissionInvoicesScreen(
+      staff: widget.staff,
+    ),
     CrmSection.securityAudit => const CrmPlaceholderSection(
       title: 'Güvenlik ve Denetim',
       subtitle: 'Değiştirilemez işlem ve konum erişim kayıtları',
@@ -579,5 +617,7 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
     ),
     CrmSection.testTools => const CrmTestToolsScreen(),
     CrmSection.customAiCall => CrmCustomAiCallScreen(staff: widget.staff),
+    CrmSection.sellerProspects => CrmSellerProspectsScreen(staff: widget.staff),
+    CrmSection.sellerApplications => const CrmSellerApplicationsScreen(),
   };
 }

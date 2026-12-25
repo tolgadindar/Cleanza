@@ -126,12 +126,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       throw StateError('Authenticated profile could not be verified.');
     }
 
-    await ensurePostGoogleSignInSecurity(
+    final sameAccount = await ensurePostGoogleSignInSecurity(
       context: context,
       ref: ref,
       userModel: userModel,
     );
-    if (!mounted) return;
+    if (!sameAccount || !mounted) return;
 
     // Active staff accounts always land in the CRM, regardless of which
     // workspace tab (Müşteri/Usta/Kurumsal) they signed in from or which

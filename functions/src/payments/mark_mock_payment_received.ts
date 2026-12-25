@@ -75,12 +75,26 @@ async function assertCanMarkMockPayment(
     parseTruthy(userData?.isTestAccount) ||
     (email != null && isSimpleTestEmail(email));
 
-  if (!isTestAccount) {
+  if (!customerMayMockPay({ isTestAccount, jobIsTestData: jobData.isTestData === true })) {
     throw new HttpsError(
       'permission-denied',
-      'Test ödemesi yalnızca test hesapları için kullanılabilir',
+      'Test ödemesi yalnızca test hesaplarının test işlerinde kullanılabilir',
     );
   }
+}
+
+/**
+ * Müşterinin kendi işini test ödemesiyle "ödendi" sayabilmesi için iki koşul
+ * birlikte gerekir: hesap test hesabı olmalı VE iş, oluşturulurken sunucunun
+ * test verisi diye işaretlediği bir iş olmalı. Yalnız hesap işaretine bakmak
+ * yetmiyordu: gerçek bir işi olan biri hesabını sonradan test hesabı gösterip
+ * o işi para ödemeden ödenmiş sayabiliyordu.
+ */
+export function customerMayMockPay(params: {
+  isTestAccount: boolean;
+  jobIsTestData: boolean;
+}): boolean {
+  return params.isTestAccount && params.jobIsTestData;
 }
 
 export const markMockPaymentReceived = onCall(async (request) => {

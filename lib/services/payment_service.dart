@@ -98,7 +98,12 @@ class PaymentService {
 
     // iyzico needs the buyer's name, TC kimlik and billing address. Collect
     // whatever is missing up front (once) instead of failing at the payment step.
-    if (!await CustomerPaymentIdentityScreen.ensureComplete(context)) {
+    // A product + install order is paid without a TC kimlik.
+    final forProductOrder = job.isProductInstallOrder;
+    if (!await CustomerPaymentIdentityScreen.ensureComplete(
+      context,
+      forProductOrder: forProductOrder,
+    )) {
       return false;
     }
     if (!context.mounted) return false;
@@ -153,7 +158,9 @@ class PaymentService {
         );
         final saved = await Navigator.of(context).push<bool>(
           MaterialPageRoute(
-            builder: (_) => const CustomerPaymentIdentityScreen(),
+            builder: (_) => CustomerPaymentIdentityScreen(
+              forProductOrder: forProductOrder,
+            ),
           ),
         );
         if (saved == true && context.mounted) {

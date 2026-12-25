@@ -244,6 +244,7 @@ export async function sendEmailNotification(params: {
   toEmail: string;
   subject: string;
   body: string;
+  attachments?: { filename: string; content: Buffer }[];
 }): Promise<EmailSendResult> {
   console.log('EMAIL_NOTIFICATION_SEND_STARTED', {
     toEmail: params.toEmail,
@@ -269,6 +270,7 @@ export async function sendEmailNotification(params: {
       to: params.toEmail,
       subject: params.subject,
       text: params.body,
+      attachments: params.attachments,
     });
 
     console.log('EMAIL_NOTIFICATION_SEND_SUCCESS', { toEmail: params.toEmail });

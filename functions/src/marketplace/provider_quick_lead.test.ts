@@ -4,8 +4,11 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import {
   buildLeadAlertEmail,
+  isSellerCallback,
+  sellerTradeLabels,
   sanitizeAttribution,
   sanitizeExperienceBand,
+  sanitizeLeadCity,
   sanitizeTrades,
 } from './provider_quick_lead';
 
@@ -13,6 +16,28 @@ const root = join(__dirname, '..', '..');
 const src = readFileSync(join(root, 'src', 'marketplace', 'provider_quick_lead.ts'), 'utf8');
 
 describe('usta ad funnel: provider quick lead', () => {
+  it('uses a distinct email subject and CRM location only for a seller application', () => {
+    const lead = { fullName: 'Örnek Satıcı', phone: '+905550001122' };
+    const seller = buildLeadAlertEmail({ ...lead, attribution: {
+      funnel: 'satici_html', utm_campaign: 'usta_urun_montaj',
+    } });
+    assert.match(seller.subject, /^Yeni satıcı başvurusu:/);
+    assert.match(seller.body, /Ustalar > Hızlı Başvurular/);
+    assert.match(buildLeadAlertEmail({ ...lead, attribution: null }).subject, /^Yeni usta başvurusu:/);
+  });
+  it('adds the visible CRM seller trade without replacing existing trades or duplicating it', () => {
+    assert.deepEqual(sellerTradeLabels(['Elektrik']), ['Elektrik', 'Ürün satışı ve montajı']);
+    assert.deepEqual(sellerTradeLabels(undefined), ['Ürün satışı ve montajı']);
+    assert.equal(sellerTradeLabels(['Ürün satışı ve montajı']), null);
+  });
+  it('requires explicit seller intent and a matching campaign for the two-field path', () => {
+    assert.equal(isSellerCallback(null), false);
+    assert.equal(isSellerCallback({ funnel: 'usta_html', utm_campaign: 'usta_urun_montaj' }), false);
+    assert.equal(isSellerCallback({ funnel: 'satici_html', utm_campaign: 'usta_izmir' }), false);
+    for (const campaign of ['usta_urun_montaj', 'satici_firma']) {
+      assert.equal(isSellerCallback({ funnel: 'satici_html', utm_campaign: campaign }), true);
+    }
+  });
   it('keeps only known short attribution fields and strips unsafe characters', () => {
     const out = sanitizeAttribution({
       utm_source: 'meta',
@@ -82,8 +107,11 @@ describe('usta ad funnel: provider quick lead', () => {
     assert.match(src, /Promise\.all\(\[emailTeamOfNewLead\(params\), pushTeamOfNewLead\(params\)\]\)/);
   });
 
-  it('declares the email secrets the alert needs at runtime', () => {
-    assert.match(src, /secrets: \[\.\.\.NOTIFICATION_EMAIL_SECRETS\]/);
+  it('declares the email and SMS secrets it needs at runtime', () => {
+    assert.match(
+      src,
+      /secrets: \[\.\.\.NOTIFICATION_EMAIL_SECRETS, \.\.\.NOTIFICATION_SMS_SECRETS\]/,
+    );
   });
 
   it('keeps short printable trade labels, deduplicated, in the given order', () => {
@@ -127,6 +155,39 @@ describe('usta ad funnel: provider quick lead', () => {
     });
     assert.match(body, /Elektrik, Montaj/);
     assert.match(body, /6-10 yıl/);
+  });
+
+  it('keeps the province only when it is one of the 81, spelled as the list has it', () => {
+    assert.equal(sanitizeLeadCity('İzmir'), 'İzmir');
+    assert.equal(sanitizeLeadCity(' ankara '), 'Ankara');
+    assert.equal(sanitizeLeadCity('İSTANBUL'), 'İstanbul');
+    assert.equal(sanitizeLeadCity('Atlantis'), null);
+    assert.equal(sanitizeLeadCity('<script>'), null);
+    assert.equal(sanitizeLeadCity(undefined), null);
+    assert.equal(sanitizeLeadCity(35), null);
+  });
+
+  it('the team alert names the province, and says so when it is missing', () => {
+    const base = { fullName: 'Ahmet Usta', phone: '+905551112233', attribution: null };
+    assert.match(buildLeadAlertEmail({ ...base, city: 'Ankara' }).body, /İl: Ankara/);
+    assert.match(buildLeadAlertEmail(base).body, /İl: belirtmedi/);
+  });
+
+  it('the province is saved on new, returning and seller applications, never overwritten', () => {
+    const handler = src.slice(src.indexOf('async function saveSellerCallback'));
+    assert.match(handler, /city && !old\.get\('city'\)/);
+    assert.match(handler, /city && !current\.city/);
+    assert.equal((handler.match(/\.\.\.\(city \? \{ city \} : \{\}\)/g) ?? []).length, 2);
+  });
+
+  it('the web form asks for the province and sends it in both variants', () => {
+    const page = readFileSync(join(__dirname, '../../../web/go/usta-basvuru.html'), 'utf8');
+    assert.match(page, /<select id="city"/);
+    assert.match(page, /data\.city = city/);
+    assert.doesNotMatch(page, /İzmir’de montajla/);
+    const listed = JSON.parse(page.slice(page.indexOf('var PROVINCES = ') + 16, page.indexOf('];', page.indexOf('var PROVINCES = ')) + 1));
+    assert.equal(listed.length, 81);
+    for (const name of listed) assert.equal(sanitizeLeadCity(name), name);
   });
 
   it('a returning applicant only fills missing trade/experience, never overwrites', () => {

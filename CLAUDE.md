@@ -1,5 +1,7 @@
 # Cleanza Project Identity
 
+Codex ve Claude için ortak günlük: [ORTAK_CALISMA.md](ORTAK_CALISMA.md). Her işe başlamadan oku ve kapsamını kaydet. Önemli değişiklik, test, yayın, engel ve devirleri aynı dosyaya işle. Diğer ajanın aktif kapsamına izinsiz müdahale etme.
+
 - Project: Cleanza — Flutter + Firebase shared Web/Android marketplace app.
 - Canonical worktree: `C:\Cleanza\cleanza_phase2_clean`
 - Canonical branch: `phase2-clean-rebuild-20260718`

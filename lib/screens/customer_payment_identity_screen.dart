@@ -16,12 +16,21 @@ import '../widgets/shell/cleanza_workspace_app_bar.dart';
 /// Reached from PaymentService when checkout fails with
 /// CUSTOMER_KYC_REQUIRED; pops `true` on success so the caller can prompt
 /// the customer to retry payment.
+///
+/// A product + install order is paid without a TC Kimlik No (owner,
+/// 2026-12-13): with [forProductOrder] the number is neither asked nor sent,
+/// and the server accepts the rest. Service payments still need it.
 class CustomerPaymentIdentityScreen extends StatefulWidget {
-  const CustomerPaymentIdentityScreen({super.key});
+  const CustomerPaymentIdentityScreen({super.key, this.forProductOrder = false});
+
+  final bool forProductOrder;
 
   /// Which of the iyzico buyer fields are still missing on `users/{uid}`
   /// (names match what iyzico_checkout.ts requires).
-  static Set<String> missingFields(Map<String, dynamic> user) {
+  static Set<String> missingFields(
+    Map<String, dynamic> user, {
+    bool forProductOrder = false,
+  }) {
     bool has(String key) => (user[key]?.toString().trim() ?? '').isNotEmpty;
     final nameWords = (user['fullName']?.toString().trim() ?? '')
         .split(RegExp(r'\s+'))
@@ -32,7 +41,9 @@ class CustomerPaymentIdentityScreen extends StatefulWidget {
       // The number itself is stored privately server-side; the user document
       // only carries the non-sensitive hasPaymentIdentity flag (a legacy
       // identityNumber is migrated away on the next checkout).
-      if (!has('identityNumber') && user['hasPaymentIdentity'] != true)
+      if (!forProductOrder &&
+          !has('identityNumber') &&
+          user['hasPaymentIdentity'] != true)
         'identityNumber',
       if (!has('city')) 'city',
       if (!has('verifiedAddress')) 'address',
@@ -42,7 +53,10 @@ class CustomerPaymentIdentityScreen extends StatefulWidget {
   /// Gate used before any checkout: true when the buyer data is complete
   /// already, or the customer just completed it on this screen. Asks only for
   /// what is missing, once; false when they backed out.
-  static Future<bool> ensureComplete(BuildContext context) async {
+  static Future<bool> ensureComplete(
+    BuildContext context, {
+    bool forProductOrder = false,
+  }) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return true;
     Map<String, dynamic> user;
@@ -56,10 +70,15 @@ class CustomerPaymentIdentityScreen extends StatefulWidget {
       // Cannot tell - let the server decide (it reports the missing field).
       return true;
     }
-    if (missingFields(user).isEmpty) return true;
+    if (missingFields(user, forProductOrder: forProductOrder).isEmpty) {
+      return true;
+    }
     if (!context.mounted) return false;
     final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const CustomerPaymentIdentityScreen()),
+      MaterialPageRoute(
+        builder: (_) =>
+            CustomerPaymentIdentityScreen(forProductOrder: forProductOrder),
+      ),
     );
     return saved == true;
   }
@@ -76,16 +95,21 @@ class _CustomerPaymentIdentityScreenState
   final _lastNameController = TextEditingController();
   final _identityNumberController = TextEditingController();
   final _addressController = TextEditingController();
-  final _service = FirestoreService();
+  late final _service = FirestoreService();
 
   String? _city;
   bool _busy = false;
   bool _loading = true;
-  Set<String> _missing = const {'name', 'identityNumber', 'city', 'address'};
+  late Set<String> _missing;
 
   @override
   void initState() {
     super.initState();
+    // Until the account is read, ask for everything this payment needs.
+    _missing = CustomerPaymentIdentityScreen.missingFields(
+      const {},
+      forProductOrder: widget.forProductOrder,
+    );
     _loadExisting();
   }
 
@@ -98,7 +122,10 @@ class _CustomerPaymentIdentityScreenState
             .doc(uid)
             .get();
         final user = snap.data() ?? const <String, dynamic>{};
-        _missing = CustomerPaymentIdentityScreen.missingFields(user);
+        _missing = CustomerPaymentIdentityScreen.missingFields(
+          user,
+          forProductOrder: widget.forProductOrder,
+        );
         final city = user['city']?.toString().trim();
         if (city != null &&
             TurkishCities.citiesWithDistricts.containsKey(city)) {
@@ -153,6 +180,7 @@ class _CustomerPaymentIdentityScreenState
             ? _addressController.text
             : null,
         city: _missing.contains('city') ? _city : null,
+        forProductOrder: widget.forProductOrder,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

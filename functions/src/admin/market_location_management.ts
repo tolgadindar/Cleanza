@@ -1,6 +1,4 @@
 import { randomUUID } from 'crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { FieldValue } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { adminFirestore } from '../test_accounts/admin_sdk';
@@ -28,17 +26,10 @@ import {
 } from './market_location_policy';
 import { assertStaffPermission, loadStaffContext } from './staff_permissions';
 import { allServices } from '../services/service_catalog';
+import { TR_PROVINCES_DISTRICTS, allProvinceNames } from './tr_provinces';
 
 type Json = Record<string, unknown>;
 const db = () => adminFirestore();
-
-const TR_PROVINCES_DISTRICTS: Record<string, string[]> = JSON.parse(
-  readFileSync(join(__dirname, '../../data/tr_provinces_districts.json'), 'utf8'),
-);
-
-function allProvinceNames(): string[] {
-  return Object.keys(TR_PROVINCES_DISTRICTS).sort((a, b) => a.localeCompare(b, 'tr'));
-}
 
 function districtsForProvince(city: string): string[] {
   const cityLabel = normalizeCityLabel(city);

@@ -53,6 +53,25 @@ export async function readCustomerIdentityNumber(
   return '';
 }
 
+/**
+ * What iyzico and the seller's invoice get for a product buyer who gave no
+ * T.C. kimlik numarası (owner decision, 2026-12-13): the number used for an
+ * undeclared final consumer. It is never stored as the buyer's identity.
+ */
+export const UNDECLARED_BUYER_IDENTITY = '11111111111';
+export const UNDECLARED_BUYER_INVOICE_TEXT =
+  `TCKN bildirilmedi (nihai tüketici, ${UNDECLARED_BUYER_IDENTITY})`;
+
+/**
+ * The buyer identity number a checkout sends to iyzico. Only a product order
+ * may go without one; a service payment gets '' and is refused by the caller.
+ */
+export function checkoutIdentityNumber(stored: string, productOrder: boolean): string {
+  const number = stored.trim();
+  if (number) return number;
+  return productOrder ? UNDECLARED_BUYER_IDENTITY : '';
+}
+
 /** Cheap presence check for UI/flags that must not return the number itself. */
 export function hasCustomerIdentityFlag(userData: Record<string, unknown>): boolean {
   return userData.hasPaymentIdentity === true || String(userData.identityNumber ?? '').trim().length > 0;

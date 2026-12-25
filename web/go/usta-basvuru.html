@@ -16,6 +16,7 @@
   -->
   <style>
     *{box-sizing:border-box}html,body{min-height:100%;margin:0}
+    [hidden]{display:none!important}
     body{background:linear-gradient(145deg,#243324,#344634);color:#f7f3e8;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:20px}
     main{width:min(100%,480px);margin:0 auto}
     .card{background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.14);border-radius:24px;padding:24px 18px;box-shadow:0 22px 70px rgba(0,0,0,.28)}
@@ -32,7 +33,8 @@
     .chips input:focus-visible+span{outline:2px solid #fff}
     .phone{display:flex;gap:8px}
     .prefix{display:flex;align-items:center;padding:0 14px;border-radius:14px;background:rgba(0,0,0,.18);font-weight:700}
-    input[type=tel],input[type=text]{width:100%;font:inherit;font-size:16px;color:#f7f3e8;background:rgba(0,0,0,.18);border:1px solid rgba(247,243,232,.3);border-radius:14px;padding:14px}
+    select option{color:#1b241b;background:#fff}
+    input[type=tel],input[type=text],input[type=email],select{width:100%;font:inherit;font-size:16px;color:#f7f3e8;background:rgba(0,0,0,.18);border:1px solid rgba(247,243,232,.3);border-radius:14px;padding:14px}
     .error{color:#ffb4a8;font-size:14px;min-height:20px;margin:12px 0 0}
     button{width:100%;margin-top:14px;border:0;border-radius:16px;padding:16px 18px;font:inherit;font-weight:850;font-size:18px;background:#f5a20a;color:#243324;cursor:pointer}
     button[disabled]{opacity:.6}
@@ -48,12 +50,39 @@
     #consent button{margin:0;padding:10px 12px;font-size:14px;border-radius:12px;font-weight:700}
     #consent .no{background:#e7ebe4;color:#243324}
     #consent a{color:#243324;text-decoration:underline}
+    .ask{margin:18px 0 0;padding:14px;border-radius:14px;background:#fff;color:#243324;font-size:14px;line-height:1.45;text-align:left}
+    .ask[hidden]{display:none}
+    .ask p{margin:0}
+    .ask a{color:#243324}
+    .ask-row{display:flex;gap:8px;margin-top:10px}
+    .ask-row button{flex:1;margin:0;padding:12px;font-size:15px;border-radius:12px;background:#e7ebe4;color:#243324;border:1px solid #243324}
+    .seller{padding:16px}
+    .seller .logo{width:52px;height:52px;margin-bottom:9px}
+    .seller h1{font-size:24px;text-wrap:balance}
+    .seller .lead{margin:8px 0 12px;color:#fff;font-size:15px}
+    .seller label{margin:10px 0 5px;font-size:15px}
+    .seller input,.seller select{padding:11px}
+    .seller input::placeholder{color:#c2cdbf}
+    .seller .error:empty{display:none}
+    .seller .note{color:#e0e8dd;font-size:13px}
+    .seller details{border-block:1px solid #ffffff38;font-size:14px;line-height:1.5}
+    .seller summary{cursor:pointer;padding:12px 0;color:#ffe1a3;font-weight:700}
+    .seller details p{margin:0 0 12px}
+    /* Seller view: the cookie question sits under the form, not over it. As a fixed bar it
+       covered the submit button on short screens and in the in-app browser (2026-12-23). */
+    .seller ~ #consent{position:static;margin-top:14px;border-radius:16px;box-shadow:none}
+    .seller :focus-visible{outline:3px solid #ffe1a3;outline-offset:2px}
   </style>
 </head>
 <body><main><section class="card" id="form-card">
   <img class="logo" src="/assets/assets/brand/cleanza-master.png" alt="Cleanza">
   <h1>Cleanza'da usta ol</h1>
-  <p class="lead">İş kolunu seç, adını ve telefonunu bırak. Başvuru ücretsiz. SMS kodu ve şifre yok; ekibimiz sana dönsün.</p>
+  <p class="lead">İş kolunu seç; adını, telefonunu ve e-postanı bırak. Başvuru ücretsiz. Şifreni, telefonuna SMS ile gelen bağlantıdan oluşturursun.</p>
+  <details id="seller-info" hidden>
+    <summary>Satışa nasıl başlarım?</summary>
+    <p>Bir ürün seçin. Sizi aradığımızda ürün bedelini, montaj yapacağınız ilçeleri, komisyon ve ödeme koşullarını konuşalım.</p>
+    <p>Bu aşamada belge yüklemezsiniz. Satış için vergi levhası ve kategoriye göre ek belgeler gerekir. Ürününüz onaylanınca satışa açılır.</p>
+  </details>
   <form id="lead-form" novalidate>
     <div class="label" id="trade-label">Hangi işleri yapıyorsun? <span class="hint">(birden fazla seçebilirsin)</span></div>
     <div class="chips" role="group" aria-labelledby="trade-label" id="trades"></div>
@@ -61,11 +90,23 @@
     <input id="fullName" type="text" autocomplete="name" maxlength="120" placeholder="Örn: Mehmet Yılmaz">
     <label for="phone">Telefon Numarası</label>
     <div class="phone"><span class="prefix">+90</span><input id="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="5XX XXX XX XX"></div>
+    <label for="city">Hangi ildesin?</label>
+    <select id="city" autocomplete="address-level1"><option value="">İl seç</option></select>
+    <div id="firm-block" hidden>
+      <div class="label" id="firm-label">Vergi levhalı bir firmanız var mı?</div>
+      <div class="chips" role="radiogroup" aria-labelledby="firm-label">
+        <label><input type="radio" name="firm" value="evet" autocomplete="off"><span>Evet, var</span></label>
+        <label><input type="radio" name="firm" value="hayir" autocomplete="off"><span>Hayır, yok</span></label>
+      </div>
+      <p class="error" id="firm-no" role="alert" hidden>Cleanza'da yalnız vergi levhalı firmalar ürün satabiliyor, çünkü her satışta müşteriye fatura kesmeniz gerekiyor. Firmanızı açtığınızda bu formdan tekrar başvurabilirsiniz.</p>
+    </div>
+    <label for="email">E-posta Adresi <span class="hint">(uygulamaya bu adresle girersin)</span></label>
+    <input id="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="ornek@gmail.com">
     <div class="label" id="exp-label">Tecrübe <span class="hint">(isteğe bağlı)</span></div>
     <div class="chips" role="radiogroup" aria-labelledby="exp-label" id="bands"></div>
     <p class="error" id="error" role="alert"></p>
     <button type="submit" id="submit">Başvur</button>
-    <p class="note">Adınız ve telefonunuz, başvurunuzla ilgili sizinle iletişime geçebilmemiz için işlenir. Başvuru bir iş sözü değildir; belge ve uygunluk kontrolünden sonra değerlendirilir. <a href="/gizlilik.html" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a></p>
+    <p class="note">Adınız, telefonunuz, bulunduğunuz il ve e-posta adresiniz, başvurunuzu değerlendirmek, sizinle iletişime geçmek ve usta hesabınızı açmak için işlenir.Başvuru bir iş sözü değildir; belge ve uygunluk kontrolünden sonra değerlendirilir. <a href="/gizlilik.html" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a></p>
   </form>
 </section>
 <div id="consent" hidden role="dialog" aria-label="Çerez tercihi">
@@ -79,6 +120,10 @@
   <ol class="steps"><li>Hesabını oluştur.</li><li>Uzmanlığını ve bölgeni seç.</li><li>Belgelerini telefonundan fotoğraf olarak yükle.</li><li>Onaydan sonra bölgendeki işlere teklif ver.</li></ol>
   <a class="wa" href="https://wa.me/905441995035" rel="noopener">WhatsApp'tan yaz</a>
   <a class="wa" id="play" href="https://play.google.com/store/apps/details?id=com.birtakimyazilim.cleanza" rel="noopener">Android uygulamasını indir</a>
+  <div class="ask" id="done-ask" hidden>
+    <p><b>Son bir soru (isteğe bağlı):</b> Başvurunun hangi reklamdan geldiğini ölçelim mi? İzin verirsen reklam çerezleri açılır ve bu bilgi Google ile Meta’ya (yurt dışına) gider. <a href="/gizlilik.html" target="_blank" rel="noopener">Ayrıntı</a></p>
+    <div class="ask-row"><button type="button" id="done-ask-yes">İzin veriyorum</button><button type="button" id="done-ask-no">Hayır</button></div>
+  </div>
 </section></main>
 <script>
 (function () {
@@ -93,42 +138,88 @@
   }
   var tradesEl = document.getElementById('trades');
   var bandsEl = document.getElementById('bands');
-  TRADES.forEach(function (t) { chip(tradesEl, 'checkbox', 'trade', t, t); });
-  BANDS.forEach(function (b) { chip(bandsEl, 'radio', 'band', b[0], b[1]); });
 
   var q = new URLSearchParams(location.search);
   // Ürün + montaj reklamı (utm_campaign=usta_urun_montaj, 2026-12-09): the ad says
   // "ürününü montajıyla sat", so this visitor must see that same promise here, not
   // the generic "işlere teklif ver" copy. The extra trade label reaches the CRM lead
   // and the team alert as-is (sanitizeTrades accepts free labels; no '+').
-  if (q.get('utm_campaign') === 'usta_urun_montaj') {
-    var PRODUCT_TRADE = 'Ürün satışı ve montajı';
-    document.title = 'Cleanza - Ürününü montajıyla sat';
-    document.querySelector('#form-card h1').textContent = "Ürününü montajıyla birlikte Cleanza'da sat";
-    document.querySelector('#form-card .lead').textContent = 'Sana ödenecek ürün tutarını sen belirlersin, montaj ücretini ilçe ilçe sen yazarsın. Ustadan ücret ve komisyon alınmaz. Başvuru ücretsiz; ekibimiz seni arasın, ilk ürününü birlikte ekleyelim.';
-    var first = tradesEl.firstChild;
-    chip(tradesEl, 'checkbox', 'trade', PRODUCT_TRADE, PRODUCT_TRADE);
-    tradesEl.insertBefore(tradesEl.lastChild, first);
-    tradesEl.firstChild.firstChild.checked = true;
-    var note = document.createElement('p');
-    note.className = 'hint';
-    note.style.margin = '8px 0 0';
-    note.textContent = 'Avize, klima, kombi, beyaz eşya, su arıtma, batarya... Klima ve kombi gibi belge gerektiren işlerde belgen istenir.';
-    tradesEl.parentNode.insertBefore(note, tradesEl.nextSibling);
+  // The seller call centre's SMS link (/s -> utm_campaign=satici_firma, owner
+  // 2026-12-12) reaches shops that sell products, so they get the same page.
+  var PRODUCT_CAMPAIGNS = ['usta_urun_montaj', 'satici_firma'];
+  var sellerMode = PRODUCT_CAMPAIGNS.indexOf(q.get('utm_campaign')) !== -1;
+  var submitLabel = sellerMode ? 'İlk ürünüm için beni arayın' : 'Başvur';
+  if (sellerMode) {
+    document.title = 'Cleanza | Ürününüzü montajla birlikte satın';
+    document.getElementById('form-card').className = 'card seller';
+    document.getElementById('seller-info').hidden = false;
+    document.querySelector('#form-card h1').textContent = 'Mağazanıza gelmeyen müşterilere de ulaşın';
+    document.querySelector('#form-card .lead').textContent = 'Ürününüzü montaj dahil fiyatla sunun. Size ödenecek ürün bedelini, montaj ücretini ve hizmet vereceğiniz ilçeleri siz belirleyin.';
+    document.querySelector('label[for=city]').textContent = 'İşletmenizin ili';
+    ['#trade-label', '#trades', 'label[for=email]', '#email', '#exp-label', '#bands'].forEach(function (selector) {
+      document.querySelector(selector).remove();
+    });
+    document.getElementById('submit').textContent = submitLabel;
+    var terms = document.querySelector('#lead-form .note');
+    terms.firstChild.textContent = 'Adınız, telefonunuz ve bulunduğunuz il, satıcı ön başvurunuzu değerlendirmek ve sizinle iletişim kurmak için işlenir. Vergi levhası ve kategoriye göre gerekli belgeler sonraki aşamada istenir. ';
+    document.querySelector('#done-card h1').textContent = 'Arama talebiniz alındı';
+    document.querySelector('#done-card .lead').textContent = 'Ekibimiz ilk ürününüzü birlikte planlamak için sizi arayacak.';
     document.querySelector('#done-card .steps').innerHTML =
-      '<li>Ekibimiz seni arar, hesabını birlikte açarız.</li>' +
-      '<li>Belgelerini telefonundan fotoğraf olarak yüklersin.</li>' +
-      '<li>Onaydan sonra Ürünlerim sekmesinden ilk ürününü eklersin (istersen ekibimiz senin adına ekler).</li>' +
-      '<li>Montaj ilçelerini ve ücretlerini yazarsın; sipariş gelince montajı yaparsın.</li>';
+      '<li>İlk ürünü, montaj ilçelerini ve fiyatları konuşuruz.</li>' +
+      '<li>Hesap ve gerekli belgeler tamamlanınca ilk ürününüzü onaya gönderirsiniz.</li>' +
+      '<li>Onaylanan ürün satışa açılır.</li>';
+    document.getElementById('firm-block').hidden = false;
+  } else {
+    document.getElementById('firm-block').remove();
+    TRADES.forEach(function (t) { chip(tradesEl, 'checkbox', 'trade', t, t); });
+    BANDS.forEach(function (b) { chip(bandsEl, 'radio', 'band', b[0], b[1]); });
   }
+  // Province list: the server keeps only these 81 names (admin/tr_provinces.ts).
+  var PROVINCES = ["Adana", "Adıyaman", "Afyonkarahisar", "Ağrı", "Aksaray", "Amasya", "Ankara", "Antalya", "Ardahan", "Artvin", "Aydın", "Balıkesir", "Bartın", "Batman", "Bayburt", "Bilecik", "Bingöl", "Bitlis", "Bolu", "Burdur", "Bursa", "Çanakkale", "Çankırı", "Çorum", "Denizli", "Diyarbakır", "Düzce", "Edirne", "Elazığ", "Erzincan", "Erzurum", "Eskişehir", "Gaziantep", "Giresun", "Gümüşhane", "Hakkari", "Hatay", "Iğdır", "Isparta", "İstanbul", "İzmir", "Kahramanmaraş", "Karabük", "Karaman", "Kars", "Kastamonu", "Kayseri", "Kırıkkale", "Kırklareli", "Kırşehir", "Kilis", "Kocaeli", "Konya", "Kütahya", "Malatya", "Manisa", "Mardin", "Mersin", "Muğla", "Muş", "Nevşehir", "Niğde", "Ordu", "Osmaniye", "Rize", "Sakarya", "Samsun", "Siirt", "Sinop", "Sivas", "Şanlıurfa", "Şırnak", "Tekirdağ", "Tokat", "Trabzon", "Tunceli", "Uşak", "Van", "Yalova", "Yozgat", "Zonguldak"];
+  var cityEl = document.getElementById('city');
+  // The three cities with the most work first, then all 81 in order.
+  var firstCities = ['İzmir', 'İstanbul', 'Ankara'];
+  firstCities.concat(PROVINCES.filter(function (name) { return !sellerMode || firstCities.indexOf(name) < 0; })).forEach(function (name, i) {
+    if (i === 3) { var line = document.createElement('option'); line.disabled = true; line.textContent = '──────────'; cityEl.appendChild(line); }
+    var option = document.createElement('option');
+    option.value = name; option.textContent = name;
+    cityEl.appendChild(option);
+  });
   var attribution = {};
   ['utm_source','utm_medium','utm_campaign','utm_content'].forEach(function (k) { if (q.get(k)) attribution[k] = q.get(k); });
+  var sellerV2 = sellerMode && q.get('cz_variant') === 'seller_v2';
+  if (sellerV2) attribution.utm_content = 'v2_' + (attribution.utm_content || 'satici');
   var play = document.getElementById('play');
   if (q.toString()) play.href += '&referrer=' + encodeURIComponent(q.toString());
 
   var form = document.getElementById('lead-form');
+  var sellerCounter = sellerMode
+    ? import('./adim-sayaci.js?v=20261219').then(function (m) { return m.stepCounter('satici'); }).catch(function () { return null; })
+    : null;
+  function sellerStep(name) {
+    if (sellerCounter) sellerCounter.then(function (send) { if (send) send(name); });
+  }
+  sellerStep('acildi');
+  form.addEventListener('input', function () { sellerStep('form_basladi'); }, { once: true });
   var error = document.getElementById('error');
   var btn = document.getElementById('submit');
+  // Only businesses with a tax plate may sell (owner, 25 Dec 2026): each sale
+  // needs an invoice from the seller. The answer stays on this page.
+  var sending = false;
+  function firmAnswer() {
+    var checked = document.querySelector('input[name=firm]:checked');
+    return checked ? checked.value : '';
+  }
+  function syncFirm() {
+    var no = firmAnswer() === 'hayir';
+    document.getElementById('firm-no').hidden = !no;
+    btn.disabled = sending || no;
+  }
+  if (sellerMode) {
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=firm]'), function (radio) {
+      radio.addEventListener('change', function () { error.textContent = ''; syncFirm(); });
+    });
+  }
   function digitsOf(v) {
     var d = (v || '').replace(/\D/g, '');
     if (d.indexOf('90') === 0 && d.length === 12) d = d.slice(2);
@@ -146,35 +237,79 @@
     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
     window.fbq('init', PIXEL_ID);
     window.fbq('track', 'PageView');
+    sellerStep('piksel_istendi');
   }
   var consentBar = document.getElementById('consent');
+  var doneAsk = document.getElementById('done-ask');
   var stored = null;
   try { stored = window.localStorage.getItem(CONSENT_KEY); } catch (e) {}
+  var answered = stored === 'yes' || stored === 'no';
+  // A saved application Meta has not been told about; waits for permission.
+  var savedLead = false;
+  function reportLead() {
+    if (!savedLead || !pixelOn || !window.fbq) return;
+    savedLead = false;
+    try {
+      window.fbq('track', 'Lead', { content_name: sellerMode ? 'seller_application' : 'provider_application', status: 'submitted' });
+      sellerStep('lead_istendi');
+      if (sellerMode) window.fbq('trackCustom', 'SellerApplicationSubmitted', {
+        variant: sellerV2 ? 'seller_v2' : 'other'
+      });
+    } catch (_) { /* Analytics must not turn a saved application into an error. */ }
+  }
   if (stored === 'yes') initPixel();
   else if (stored !== 'no') consentBar.hidden = false;
   function choose(v) {
+    answered = true;
     try { window.localStorage.setItem(CONSENT_KEY, v); } catch (e) {}
     consentBar.hidden = true;
-    if (v === 'yes') initPixel();
+    doneAsk.hidden = true;
+    if (v === 'yes') { initPixel(); reportLead(); }
   }
+  document.getElementById('done-ask-yes').addEventListener('click', function () { choose('yes'); });
+  document.getElementById('done-ask-no').addEventListener('click', function () { choose('no'); });
   document.getElementById('consent-yes').addEventListener('click', function () { choose('yes'); });
   document.getElementById('consent-no').addEventListener('click', function () { choose('no'); });
 
+  // The server opened the account with this submission: say how to get in
+  // instead of "create your account".
+  function showAccountReady(email) {
+    document.querySelector('#done-card h1').textContent = 'Son adım: şifreni oluştur';
+    document.querySelector('#done-card .lead').textContent = "Ekibimiz de WhatsApp'tan ya da telefonla sana ulaşacak.";
+    var steps = document.querySelector('#done-card .steps');
+    var signIn = document.createElement('li');
+    signIn.textContent = 'Telefonuna SMS ile bir bağlantı göndereceğiz; dokunup şifreni oluştur. Zaten hesabın varsa uygulamada "Google ile devam et" ile ' + email + ' adresini seç ya da SMS koduyla gir.';
+    // The first step of both variants is "open the account", already done.
+    steps.replaceChild(signIn, steps.firstElementChild);
+  }
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    if (sellerMode && (btn.disabled || firmAnswer() === 'hayir')) return;
     error.textContent = '';
     var trades = Array.prototype.map.call(document.querySelectorAll('input[name=trade]:checked'), function (i) { return i.value; });
     var band = document.querySelector('input[name=band]:checked');
     var fullName = document.getElementById('fullName').value.trim();
     var phone = digitsOf(document.getElementById('phone').value);
-    if (!trades.length) { error.textContent = 'Lütfen en az bir iş kolu seçin.'; return; }
+    var city = cityEl.value;
+    var email = sellerMode ? '' : document.getElementById('email').value.trim().toLowerCase();
+    if (!sellerMode && !trades.length) { error.textContent = 'Lütfen en az bir iş kolu seçin.'; return; }
     if (!fullName) { error.textContent = 'Lütfen ad soyad girin.'; return; }
     if (!/^5\d{9}$/.test(phone)) { error.textContent = 'Telefon numaranızı 5 ile başlayan 10 hane olarak girin.'; return; }
-    var data = { fullName: fullName, phone: phone, trades: trades };
-    if (band) data.experienceBand = band.value;
-    attribution.funnel = 'usta_html';
+    if (!city) { error.textContent = 'Lütfen bulunduğunuz ili seçin.'; return; }
+    if (sellerMode && firmAnswer() !== 'evet') { error.textContent = 'Lütfen firmanız olup olmadığını seçin.'; return; }
+    if (!sellerMode && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(email)) { error.textContent = 'Geçerli bir e-posta adresi girin.'; return; }
+    var data = { fullName: fullName, phone: phone };
+    data.city = city;
+    if (!sellerMode) {
+      data.email = email; data.trades = trades;
+      if (band) data.experienceBand = band.value;
+    }
+    attribution.funnel = sellerMode ? 'satici_html' : 'usta_html';
     data.attribution = attribution;
+    sending = true;
     btn.disabled = true; btn.textContent = 'Gönderiliyor...';
+    sellerStep('gonder_basildi');
     fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: data }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
       .then(function (res) {
@@ -183,15 +318,28 @@
           var status = res.body.error && res.body.error.status;
           throw new Error(status === 'INVALID_ARGUMENT' || status === 'RESOURCE_EXHAUSTED' ? msg : '');
         }
-        // Same standard event the Flutter form sends (cleanzaMetaProviderLead in index.html).
-        if (pixelOn && window.fbq) window.fbq('track', 'Lead', { content_name: 'provider_application', status: 'submitted' });
+        var result = res.body.result;
+        if (!result || !result.leadId || typeof result.duplicate !== 'boolean') throw new Error('');
+        sellerStep(result.duplicate ? 'tekrar' : 'kaydedildi');
+        if (result.accountReady) sellerStep('hesap_hazir');
+        if (!result.duplicate) {
+          savedLead = true;
+          // Name, phone and e-mail leave the page before any tag may load on it.
+          form.reset();
+          reportLead();
+          if (!answered) { consentBar.hidden = true; doneAsk.hidden = false; }
+        }
+        if (!sellerMode && result.accountReady) showAccountReady(email);
         document.getElementById('form-card').hidden = true;
         document.getElementById('done-card').hidden = false;
         window.scrollTo(0, 0);
       })
       .catch(function (err) {
+        sellerStep('hata');
         error.textContent = (err && err.message) || 'Başvurunuz gönderilemedi. Lütfen tekrar deneyin.';
-        btn.disabled = false; btn.textContent = 'Başvur';
+        sending = false;
+        btn.textContent = submitLabel;
+        if (sellerMode) syncFirm(); else btn.disabled = false;
       });
   });
 })();
