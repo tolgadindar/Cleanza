@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cleanza/services/app_version_gate_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Google Play, scripted: each `state()` call takes the next answer (the last
@@ -360,5 +361,12 @@ void main() {
         expect(done, isFalse);
       },
     );
+  });
+
+  test('iPhone: Android derleme numarasına bağlı elle kilit uygulanmaz', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final result = await AppVersionGateService.readManualGate();
+    expect(result.status, AppVersionGateStatus.upToDate);
   });
 }

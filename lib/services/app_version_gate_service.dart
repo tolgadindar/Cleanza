@@ -299,6 +299,11 @@ class AppVersionGateService {
 
   /// Reads the manual lock for this build.
   static Future<AppVersionGateResult> readManualGate() async {
+    // The lock holds Android build numbers and a Google Play link; iPhone
+    // builds are numbered separately and must never be blocked by it.
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      return const AppVersionGateResult(status: AppVersionGateStatus.upToDate);
+    }
     final info = await PackageInfo.fromPlatform();
     final snap = await FirebaseFirestore.instance
         .collection('system_settings')

@@ -1,0 +1,80 @@
+# iOS only: builds the App Store IPA on Codemagic (no Mac here) and uploads it to
+# TestFlight. Started by hand from Codemagic; no push trigger. Never submits to
+# App Review. Web, Android and Functions are not built or deployed from here.
+#
+# Needed in Codemagic before the first ios-testflight run:
+# - Developer Portal integration (App Store Connect API key, App Manager role)
+#   named "cleanza_app_store_connect"
+# - an Apple Distribution certificate and an App Store profile for the bundle id
+# - variable group "cleanza_ios" with GOOGLE_MAPS_IOS_API_KEY (secret)
+workflows:
+  # Compile check without signing: needs no Apple membership, key or certificate.
+  # Its output cannot be installed or uploaded.
+  ios-check:
+    name: iOS compile check (unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: 3.44.3
+      xcode: 26.6
+      cocoapods: default
+    scripts:
+      - &install_packages
+        name: Install packages
+        script: |
+          set -e
+          # ios/Podfile sets build options the plugins need, so CocoaPods only.
+          flutter config --no-enable-swift-package-manager
+          flutter pub get
+          # The committed lock predates google_sign_in 7 (it pins GoogleSignIn 8).
+          rm -f ios/Podfile.lock
+          (cd ios && pod install --repo-update)
+      - name: Build without signing
+        script: flutter build ios --release --no-codesign
+    artifacts:
+      - ios/Podfile.lock
+      - /tmp/xcodebuild_logs/*.log
+
+  ios-testflight:
+    name: iOS TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    integrations:
+      app_store_connect: cleanza_app_store_connect
+    environment:
+      groups:
+        - cleanza_ios
+      flutter: 3.44.3
+      xcode: 26.6
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.birtakimyazilim.cleanza
+    scripts:
+      - name: Write the Maps key
+        script: |
+          set -e
+          if [ -z "$GOOGLE_MAPS_IOS_API_KEY" ]; then
+            echo "GOOGLE_MAPS_IOS_API_KEY is missing: map screens would crash the app."
+            exit 1
+          fi
+          printf 'GOOGLE_MAPS_IOS_API_KEY=%s\n' "$GOOGLE_MAPS_IOS_API_KEY" > ios/Flutter/MapsKey.xcconfig
+      - *install_packages
+      - name: Set up code signing
+        script: xcode-project use-profiles
+      - name: Build IPA
+        script: |
+          # iPhone build numbers are Codemagic's own counter, not Android's.
+          flutter build ipa --release \
+            --build-number="$PROJECT_BUILD_NUMBER" \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - ios/Podfile.lock
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Upload only. Internal testers get the build without a review.
+        submit_to_testflight: false
+        submit_to_app_store: false
