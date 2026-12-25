@@ -457,7 +457,8 @@ class AccountSettingsScreen extends ConsumerWidget {
               child: const Text('Vazgeç'),
             ),
             TextButton(
-              onPressed: controller.text.trim().toUpperCase() == 'SİL'
+              onPressed:
+                  AccountDeletionService.isConfirmationText(controller.text)
                   ? () => Navigator.pop(ctx, true)
                   : null,
               child: const Text('Silme Talebi Oluştur'),

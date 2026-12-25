@@ -139,6 +139,7 @@ class CleanzaRehberChatScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final service = AiService();
     return LlmChatView(
+      requiresAiConsent: true,
       embedded: embedded,
       title: 'Cleanza Rehber',
       greeting:

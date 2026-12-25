@@ -52,6 +52,16 @@ export default function GizlilikPage() {
           iletişim) veya yasal zorunluluk halinde paylaşılır. Ödeme bilgileri güvenli ödeme altyapısı
           üzerinden işlenir; tam kart bilgileri Cleanza tarafından saklanmaz.
         </p>
+        <h3 id="yapay-zeka" className="mt-5 text-base font-semibold text-white">
+          Cleanza Rehber ve Usta Rehber (yapay zekâ)
+        </h3>
+        <p className="mt-2 text-white/85">
+          Rehber sohbetindeki yanıtları yapay zekâ hazırlar. Yazdığınız mesajlar ve aynı sohbetin son
+          mesajları, yalnızca yanıt üretilmesi için Anthropic PBC&apos;nin (ABD) Claude hizmetine
+          iletilir. Adınız, telefonunuz ve hesap bilgileriniz tarafımızdan eklenmez. Sohbet, siz
+          onay vermeden başlamaz; onay vermezseniz 0850 303 12 35 numaralı destek hattını
+          kullanabilirsiniz. Rehber&apos;e kart bilgisi, şifre veya kimlik numarası yazmayın.
+        </p>
       </section>
 
       <section id="cerezler">
