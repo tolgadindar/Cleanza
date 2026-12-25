@@ -30,7 +30,18 @@ workflows:
           rm -f ios/Podfile.lock
           (cd ios && pod install --repo-update)
       - name: Build without signing
-        script: flutter build ios --release --no-codesign
+        script: |
+          # Flutter hides script-phase failures behind a "select a team" message,
+          # so keep the full Xcode output and print the real errors.
+          set -o pipefail
+          mkdir -p /tmp/xcodebuild_logs
+          log=/tmp/xcodebuild_logs/ios-check.log
+          if ! flutter build ios --release --no-codesign --verbose > "$log" 2>&1; then
+            grep -nE "error:|command not found|PhaseScriptExecution failed|Undefined symbol|nonzero exit" "$log" | head -40
+            tail -30 "$log"
+            exit 1
+          fi
+          tail -5 "$log"
     artifacts:
       - ios/Podfile.lock
       - /tmp/xcodebuild_logs/*.log
