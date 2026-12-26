@@ -14,12 +14,11 @@
  * Hourly run (providerLeadFollowUpCron):
  *   1. Link repair: a lead still "new" whose phone already has a provider
  *      account is linked (same canonical matchAndBackfillProviderFromLead).
- *   2. Lead calls: Elif is the backup caller (lead_head_start.ts, owner
- *      2026-12-24; replaces "ring a new usta at once"). A lead with no account
- *      that nobody marked as called gets call #1 after the owner's 60 minutes
- *      of 09-19 time; call #2 the next business day (>= 20 h later) if #1 did
- *      not reach a person. Both Mon-Sat 09-19, at most 2 calls per lead, daily
- *      ceiling (first calls have their own).
+ *   2. Lead calls: Elif calls first (owner 2026-12-26; ends the 2026-12-24
+ *      one-hour wait). A lead with no account that nobody marked as called gets
+ *      call #1 at once inside Mon-Sat 09-19, else at the next run in it; call #2
+ *      the next business day (>= 20 h later) if #1 did not reach a person. At
+ *      most 2 calls per lead, daily ceiling (first calls have their own).
  *      Result is read back from ElevenLabs (fetchCallResult) before deciding.
  *   3. Approval tasks: an usta whose interview + documents are complete and who
  *      has waited 12 h in pending_review gets one CRM task "Belgeleri tamam,
@@ -51,7 +50,6 @@ import {
   triggerProviderLeadFollowUpCall,
 } from '../support/voice_outbound_satisfaction_call';
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
-import { elifNotBefore } from './lead_head_start';
 import { missingDocumentLabels } from './provider_document_nudge';
 import { firstCallClaimRef, isFirstCallClaimed, signupLinkSmsSent } from './provider_outreach';
 import { PROVIDER_QUICK_LEADS_COLLECTION, resolveLeadAlertRecipient } from './provider_quick_lead';
@@ -213,9 +211,7 @@ export function decideLead(lead: Json, settings: FollowUpSettings, nowMs: number
   if (nowMs - createdAt > LEAD_MAX_AGE_MS) return { kind: 'end', state: 'unreached', reason: 'too_old' };
   if (!isCallWindow(nowMs)) return { kind: 'wait' };
 
-  if (calls.length === 0) {
-    return nowMs >= elifNotBefore(createdAt) ? { kind: 'call', attempt: 1 } : { kind: 'wait' };
-  }
+  if (calls.length === 0) return { kind: 'call', attempt: 1 };
   const last = calls[calls.length - 1];
   if (nowMs - last.at < SECOND_CALL_MIN_GAP_MS) return { kind: 'wait' };
   if (istanbulParts(nowMs).hour < SECOND_CALL_EARLIEST_HOUR) return { kind: 'wait' };
@@ -446,9 +442,8 @@ export async function callNewLead(leadId: string, nowMs: number): Promise<string
 }
 
 /**
- * Runs when the quick form is sent. A lead that new is never due (the owner
- * phones first), so the hourly cron places Elif's call. Kept exported so a
- * deploy replaces the earlier version that rang at once.
+ * Runs when the quick form is sent: inside Mon-Sat 09-19 Elif calls at once,
+ * otherwise the hourly cron places the call.
  */
 export const providerLeadFirstCall = onDocumentCreated(
   { document: 'provider_quick_leads/{leadId}', secrets: [ELEVENLABS_API_KEY] },

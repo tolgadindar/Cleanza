@@ -257,7 +257,7 @@ async function runProviderOnboardingNurture(onlyProviderId) {
             }
         }
         // Owner 2026-12-09: "Gelen her usta anında aransın" — never the backlog.
-        // 2026-12-24: the owner phones first; the rules hold Elif back for an hour.
+        // 2026-12-26: Elif calls first again (the one-hour wait of 12-24 ended).
         if (createdAtMs >= instantCallFromMs && (0, provider_outreach_policy_1.isWithinOutreachWindow)(now)) {
             try {
                 manualCalls ?? (manualCalls = await (0, provider_outreach_1.loadManualCalls)(now));

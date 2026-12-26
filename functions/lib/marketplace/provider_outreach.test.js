@@ -63,8 +63,8 @@ const verdict = (now, extra = {}, reason = 'belge_eksik') => (0, provider_outrea
     });
 });
 (0, node_test_1.describe)('usta calling rules: daily and total limits', () => {
-    (0, node_test_1.it)('first call once the owner has had an hour', () => {
-        strict_1.default.equal(verdict('2026-12-10T10:05'), 'owner_head_start');
+    (0, node_test_1.it)('first call as soon as the window allows', () => {
+        strict_1.default.equal(verdict('2026-12-10T10:05'), 'allowed');
         strict_1.default.equal(verdict('2026-12-10T11:00'), 'allowed');
     });
     (0, node_test_1.it)('application day: one retry, 3 hours after an unanswered first call', () => {

@@ -42,8 +42,7 @@ export function providerOnboardingCallCaseId(providerId: string): string {
 // (satisfaction / provider onboarding / support callback / application
 // interview), outside business hours. Checked here, in the one function
 // every call type already funnels through, rather than in each trigger.
-// No exception: the 05:00-22:00 first call of 2026-12-10 ended 2026-12-24, when
-// Elif became the backup caller (marketplace/lead_head_start.ts).
+// No exception: the 05:00-22:00 first call of 2026-12-10 ended 2026-12-24.
 export function isWithinIstanbulBusinessHours(date: Date = new Date()): boolean {
   const hour = Number(
     new Intl.DateTimeFormat('en-US', {
@@ -335,6 +334,17 @@ export const DOCUMENT_PRIVACY_SENTENCE =
 const DOCUMENT_PRIVACY_INSTRUCTION = `Belge güvenliğini şu cümleyle aynen anlat: "${DOCUMENT_PRIVACY_SENTENCE}"`;
 
 /**
+ * Owner 2026-12-26: Elif calls every ad lead first; the owner talks only to the
+ * people who insist. This sentence is how she hands one over, and
+ * voice_call_webhook.ts looks for it in the transcript to open the owner's case:
+ * change both together.
+ */
+export const HANDOFF_SENTENCE = 'Yetkilimiz sizi arayacak.';
+export const HANDOFF_INSTRUCTION =
+  'Kişi yetkiliyle ya da gerçek bir insanla görüşmekte ısrar ederse veya sorununu çözemediğini görürsen ' +
+  `şu cümleyi aynen söyle: "${HANDOFF_SENTENCE}" Gün ve saat sözü verme; bu cümleyi başka durumda söyleme.`;
+
+/**
  * Script approved by the owner 2026-12-09, upload/product locations corrected
  * with their approval 2026-12-10 (an usta could not find the upload screen);
  * change it only with a new approval. The quoted names are the app's own labels.
@@ -366,6 +376,7 @@ export function providerApplicationFollowUpInstructions(params: {
     'Ayrıca montajını yapabileceği ürünler satıyorsa (avize, TV askı, korniş, klima, kombi, su arıtma, batarya gibi) onaydan sonra sağ üstteki hesap menüsündeki \'Ürünlerim (Montaj Dahil Satış)\' bölümünden fiyatı ve montaj ücretiyle ekleyebileceğini söyle.',
     'Ustadan üyelik ya da başvuru ücreti alınmadığını söyleyebilirsin.',
     'Belge yüklemede zorlanırsa yardım isteyip istemediğini sor ve not al.',
+    HANDOFF_INSTRUCTION,
     'Kısa ve kibar ol, baskı yapma.',
   ]
     .filter(Boolean)
@@ -737,7 +748,7 @@ export function providerLeadFollowUpInstructions(smsSent: boolean): string {
     'Avize, klima, kombi, beyaz eşya, su arıtma veya batarya gibi ürün satıp satmadığını sor.',
     'Satıyorsa, onaydan sonra uygulamadaki Ürünlerim bölümünden ürünlerini montaj fiyatıyla ekleyebileceğini ve ekibimizin yüklemede yardım edeceğini söyle.',
     'İş, kazanç, fiyat veya süre sözü verme.',
-    'Takıldığı bir şey olursa ekibimizin ayrıca arayacağını söyle.',
+    HANDOFF_INSTRUCTION,
     'Kişi böyle bir başvuru yapmadığını söylerse özür dile, bir daha aranmayacağını belirt ve görüşmeyi kibarca bitir.',
   ].join(' ');
 }
@@ -917,7 +928,8 @@ export function customerLeadFollowUpInstructions(serviceLabel: string): string {
     `${serviceLabel} talebinin alındığını bildir.`,
     'Uygun keşif/görüşme gününü ve işin temel bilgilerini sor.',
     'Fiyat ve süre sözü verme.',
-    'Ekibimizin arayacağını söyle.',
+    'Aldığın bilgileri ekibimize ileteceğini söyle.',
+    HANDOFF_INSTRUCTION,
     'Kişi böyle bir talep açmadığını söylerse özür dile, bir daha aranmayacağını belirt ve görüşmeyi kibarca bitir.',
   ].join(' ');
 }

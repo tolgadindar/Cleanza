@@ -175,7 +175,7 @@ function buildLeadAlertEmail(params) {
         subject: `${seller ? 'Yeni satıcı başvurusu' : 'Yeni usta başvurusu'}: ${fullName}`,
         body: [
             seller ? 'Yeni bir ürün ve montaj satıcısı ön başvuru bıraktı.' :
-                'Reklamdan yeni bir usta başvurusu geldi. Soğumadan arayın / WhatsApp\'tan yazın.',
+                'Reklamdan yeni bir usta başvurusu geldi. İlk aramayı Elif yapar.',
             '',
             `Ad soyad: ${fullName}`,
             `Telefon: ${phone}`,

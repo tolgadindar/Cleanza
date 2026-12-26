@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.customerLeadFollowUpCron = exports.FOLLOW_UP_STEPS = exports.HALLETSIN_SERVICE_LABELS = exports.SMS_TRIED_TO_REACH = exports.SMS_RECEIVED = exports.DEFAULT_DAILY_CALL_CAP = exports.DEFAULT_DAILY_SMS_CAP = exports.ENROLL_WINDOW_MS = exports.CLAIM_MS = exports.PHONE_LOCK_MS = exports.UNREACHED_ALERT_DELAY_MS = exports.MIN_REPEAT_GAP_MS = exports.REPEAT_BUSINESS_DAYS = exports.MAX_REPEAT_CALLS = exports.REPEAT_CALL_HOURS = exports.FINAL_SMS_DELAY_MS = exports.SECOND_CALL_DELAY_MS = exports.TEAM_REALERT_DELAY_MS = exports.DAY_MS = exports.HOUR_MS = exports.MINUTE_MS = exports.DAILY_LIMITS_COLLECTION = exports.PHONE_LOCKS_COLLECTION = exports.LEAD_FOLLOW_UP_SETTINGS_DOC = void 0;
+exports.customerLeadFollowUpCron = exports.FOLLOW_UP_STEPS = exports.HALLETSIN_SERVICE_LABELS = exports.SMS_TRIED_TO_REACH = exports.SMS_RECEIVED = exports.DEFAULT_DAILY_CALL_CAP = exports.DEFAULT_DAILY_SMS_CAP = exports.ENROLL_WINDOW_MS = exports.CLAIM_MS = exports.PHONE_LOCK_MS = exports.UNREACHED_ALERT_DELAY_MS = exports.MIN_REPEAT_GAP_MS = exports.REPEAT_BUSINESS_DAYS = exports.MAX_REPEAT_CALLS = exports.REPEAT_CALL_HOURS = exports.FINAL_SMS_DELAY_MS = exports.SECOND_CALL_DELAY_MS = exports.DAY_MS = exports.HOUR_MS = exports.MINUTE_MS = exports.DAILY_LIMITS_COLLECTION = exports.PHONE_LOCKS_COLLECTION = exports.LEAD_FOLLOW_UP_SETTINGS_DOC = void 0;
 exports.readSettings = readSettings;
 exports.millisOf = millisOf;
 exports.istanbulDayKey = istanbulDayKey;
@@ -29,10 +29,11 @@ exports.runCustomerLeadFollowUp = runCustomerLeadFollowUp;
  * deleted, followUp.optOut is set, or an earlier call actually reached the
  * customer — then neither the next call nor the "ulaşmaya çalıştık" SMS goes):
  *   0  SMS "talebiniz alındı"                     — right away
- *   1  second team alert (email + push)          — 30 min after the request
- *   2  Elif call #1 (backup caller)              — after the owner's 60 minutes of
- *                                                 09-19 time (lead_head_start.ts),
- *                                                 and only while status is 'new'
+ *   1  (no action: was the owner's 30-minute reminder, dropped 2026-12-26)
+ *   2  Elif call #1                              — the next run, 09-19 only and
+ *                                                 only while status is 'new'
+ *                                                 (owner 2026-12-26: Elif calls
+ *                                                 every lead first)
  *   3  Elif call #2                              — 1 h after call #1, 09-19 only
  *   4  SMS "size ulaşmaya çalıştık"              — 1 h after call #2, 09-19 only
  *  5-14 repeat calls while unreached             — 10:00 and 16:00, Mon-Sat,
@@ -63,7 +64,6 @@ const sms_provider_1 = require("../notifications/sms_provider");
 const notification_secrets_1 = require("../notifications/notification_secrets");
 const voice_outbound_satisfaction_call_1 = require("../support/voice_outbound_satisfaction_call");
 const customer_quick_lead_1 = require("./customer_quick_lead");
-const lead_head_start_1 = require("./lead_head_start");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 exports.LEAD_FOLLOW_UP_SETTINGS_DOC = 'leadFollowUp';
 exports.PHONE_LOCKS_COLLECTION = 'customer_lead_follow_up_phones';
@@ -71,7 +71,6 @@ exports.DAILY_LIMITS_COLLECTION = 'customer_lead_follow_up_limits';
 exports.MINUTE_MS = 60 * 1000;
 exports.HOUR_MS = 60 * exports.MINUTE_MS;
 exports.DAY_MS = 24 * exports.HOUR_MS;
-exports.TEAM_REALERT_DELAY_MS = 30 * exports.MINUTE_MS;
 // Owner rule 2026-12-08: missed first call is retried after 1 hour.
 exports.SECOND_CALL_DELAY_MS = exports.HOUR_MS;
 exports.FINAL_SMS_DELAY_MS = exports.HOUR_MS;
@@ -195,7 +194,6 @@ function callNumber(step) {
 function nextDueAfter(doneStep, createdAtMs, nowMs) {
     switch (exports.FOLLOW_UP_STEPS[doneStep]) {
         case 'sms_received':
-            return Math.max(nowMs, createdAtMs + exports.TEAM_REALERT_DELAY_MS);
         case 'team_realert':
             return nowMs;
         case 'call_1':
@@ -214,7 +212,9 @@ function nextDueAfter(doneStep, createdAtMs, nowMs) {
 }
 /** Fields written once step `doneStep` has been performed (or given up on). */
 function advanceFields(doneStep, createdAtMs, nowMs) {
-    const next = doneStep + 1;
+    // 'team_realert' stays in the list so stored step numbers keep their meaning,
+    // but nothing is due there any more: go straight to the first call.
+    const next = exports.FOLLOW_UP_STEPS[doneStep + 1] === 'team_realert' ? doneStep + 2 : doneStep + 1;
     return {
         'followUp.step': next,
         'followUp.lastActionAt': nowMs,
@@ -291,11 +291,6 @@ function decideStep(lead, nowMs) {
     if (f.nextActionAt > nowMs)
         return { kind: 'none' };
     const action = exports.FOLLOW_UP_STEPS[f.step];
-    // The owner phones first; a status other than 'new' has already stopped us above.
-    const createdAtMs = millisOf(lead.createdAt);
-    if (action === 'call_1' && createdAtMs != null && (0, lead_head_start_1.elifNotBefore)(createdAtMs) > nowMs) {
-        return { kind: 'defer', until: (0, lead_head_start_1.elifNotBefore)(createdAtMs), reason: 'owner_head_start' };
-    }
     if (action === 'call_repeat') {
         if (f.repeatUntil != null && nowMs > f.repeatUntil)
             return { kind: 'expire_repeats' };
@@ -508,8 +503,10 @@ async function performAction(leadId, claim) {
             return { ok: result.status === 'sent' };
         }
         case 'team_realert':
+            // Only requests already waiting at this step when it was dropped.
+            return { ok: true };
         case 'team_unreached':
-            await (0, customer_quick_lead_1.sendLeadStillWaitingAlert)(leadId, claim.category, claim.action === 'team_unreached' ? 'unreached' : 'still_waiting');
+            await (0, customer_quick_lead_1.sendLeadStillWaitingAlert)(leadId, claim.category, 'unreached');
             return { ok: true };
         case 'call_1':
         case 'call_2':

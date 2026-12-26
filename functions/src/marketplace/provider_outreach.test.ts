@@ -79,8 +79,8 @@ describe('usta calling rules: who is never called', () => {
 });
 
 describe('usta calling rules: daily and total limits', () => {
-  it('first call once the owner has had an hour', () => {
-    assert.equal(verdict('2026-12-10T10:05'), 'owner_head_start');
+  it('first call as soon as the window allows', () => {
+    assert.equal(verdict('2026-12-10T10:05'), 'allowed');
     assert.equal(verdict('2026-12-10T11:00'), 'allowed');
   });
 

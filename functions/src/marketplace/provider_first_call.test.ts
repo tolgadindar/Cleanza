@@ -1,14 +1,12 @@
 /**
- * The first call after an usta applies (owner, 2026-12-24): the owner phones
- * first. Elif, the backup, waits until they have had 60 minutes of 09:00-19:00
- * time, stays away from a lead marked as called, and rings once per person,
- * whichever way they applied.
+ * The first call after an usta applies (owner, 2026-12-26): Elif calls first, as
+ * soon as the calling window allows, stays away from a lead marked as called,
+ * and rings once per person, whichever way they applied.
  */
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { sellerLeadPatch } from '../admin/seller_applications';
 import * as adminSdk from '../test_accounts/admin_sdk';
-import { elifNotBefore } from './lead_head_start';
 import { callNewLead, decideLead, FollowUpSettings, runProviderLeadFollowUp } from './provider_lead_follow_up';
 import { isMarkedCalled, leadCallsAsOutreach, requestProviderCall } from './provider_outreach';
 import { decideOutreach, OutreachCall, OutreachFacts } from './provider_outreach_policy';
@@ -53,18 +51,18 @@ const leadAt = (createdAtMs: number, extra: Json = {}): Json => ({
   ...extra,
 });
 
-describe('owner head start: 60 minutes of 09:00-19:00 before Elif', () => {
-  for (const [applied, elif] of [
-    ['2026-12-10T14:00', '2026-12-10T15:00'],
-    ['2026-12-10T07:00', '2026-12-10T10:00'],
-    ['2026-12-10T02:00', '2026-12-10T10:00'],
-    ['2026-12-10T21:00', '2026-12-11T10:00'],
-    ['2026-12-10T19:00', '2026-12-11T10:00'],
-    ['2026-12-10T18:00', '2026-12-10T19:00'],
-    ['2026-12-10T18:30', '2026-12-11T09:30'],
+describe('Elif calls first: no wait for the owner', () => {
+  for (const [applied, now, kind] of [
+    ['2026-12-10T14:00', '2026-12-10T14:00', 'call'],
+    ['2026-12-10T09:00', '2026-12-10T09:00', 'call'],
+    ['2026-12-10T02:00', '2026-12-10T09:00', 'call'],
+    ['2026-12-10T22:00', '2026-12-10T22:01', 'wait'],
+    ['2026-12-10T22:00', '2026-12-11T09:00', 'call'],
+    ['2026-12-12T20:00', '2026-12-13T12:00', 'wait'], // Sunday
+    ['2026-12-12T20:00', '2026-12-14T09:00', 'call'],
   ]) {
-    it(`applied ${applied} -> not before ${elif}`, () => {
-      assert.equal(elifNotBefore(at(applied)), at(elif));
+    it(`applied ${applied}, at ${now} -> ${kind}`, () => {
+      assert.equal(decideLead(leadAt(at(applied)), settings, at(now)).kind, kind);
     });
   }
 });
@@ -73,11 +71,8 @@ describe('account path: the calling rules', () => {
   const verdict = (stamp: string, created = APPLIED, extra: Partial<OutreachFacts> = {}) =>
     decideOutreach('belge_eksik', facts(at(stamp), created, extra));
 
-  it('waits the hour, then places the first call', () => {
-    assert.deepEqual(verdict('2026-12-10T14:01'), { call: false, reason: 'owner_head_start' });
-    assert.deepEqual(verdict('2026-12-10T14:59'), { call: false, reason: 'owner_head_start' });
-    assert.deepEqual(verdict('2026-12-10T15:00'), { call: true, reason: 'allowed', firstCall: true });
-    assert.equal(decideOutreach('geri_arama', facts(APPLIED + MIN, APPLIED)).call, false);
+  it('places the first call at once', () => {
+    assert.deepEqual(verdict('2026-12-10T14:00'), { call: true, reason: 'allowed', firstCall: true });
   });
 
   it('no call at night or on Sunday, however fresh the application', () => {
@@ -90,8 +85,8 @@ describe('account path: the calling rules', () => {
     assert.equal(verdict('2026-12-14T10:00', sunday).call, true);
   });
 
-  it('a late-afternoon applicant keeps the retry on the day of the first call', () => {
-    const created = at('2026-12-10T17:45'); // head start ends 18:45, after the window
+  it('an applicant after hours keeps the retry on the day of the first call', () => {
+    const created = at('2026-12-10T18:45'); // after the window
     const first: OutreachCall = { at: at('2026-12-11T10:00'), reason: 'belge_eksik', conversationId: 'c', outcome: 'no_answer' };
     assert.equal(verdict('2026-12-11T13:00', created, { calls: [first] }).call, true);
   });
@@ -118,18 +113,15 @@ describe('lead path: no account yet', () => {
   const decide = (stamp: string, created = APPLIED, extra: Json = {}) =>
     decideLead(leadAt(created, extra), settings, at(stamp));
 
-  it('waits the hour, then call #1', () => {
-    assert.deepEqual(decide('2026-12-10T14:00'), { kind: 'wait' });
-    assert.deepEqual(decide('2026-12-10T14:59'), { kind: 'wait' });
-    assert.deepEqual(decide('2026-12-10T15:00'), { kind: 'call', attempt: 1 });
+  it('call #1 at once inside the window', () => {
+    assert.deepEqual(decide('2026-12-10T14:00'), { kind: 'call', attempt: 1 });
   });
 
-  it('an overnight application is not rung before 10:00', () => {
+  it('an overnight application is rung from 09:00', () => {
     const night = at('2026-12-10T22:05');
     assert.deepEqual(decide('2026-12-10T22:08', night), { kind: 'wait' });
-    assert.deepEqual(decide('2026-12-11T09:00', night), { kind: 'wait' });
-    assert.deepEqual(decide('2026-12-11T09:59', night), { kind: 'wait' });
-    assert.deepEqual(decide('2026-12-11T10:00', night), { kind: 'call', attempt: 1 });
+    assert.deepEqual(decide('2026-12-11T08:59', night), { kind: 'wait' });
+    assert.deepEqual(decide('2026-12-11T09:00', night), { kind: 'call', attempt: 1 });
   });
 
   it('marked as called: the sequence ends', () => {
@@ -228,7 +220,7 @@ const account = (extra: Json = {}): Json => ({
 
 const callAccount = () => requestProviderCall({ providerId: 'u1', reason: 'belge_eksik', nowMs: Date.now(), manualCalls: [] });
 
-describe('first call: after the head start, one person, one call', () => {
+describe('first call: at once, one person, one call', () => {
   const realFetch = globalThis.fetch;
   const { log, error } = console;
 
@@ -264,19 +256,9 @@ describe('first call: after the head start, one person, one call', () => {
 
   const addLead = (extra: Json = {}) => store.set('provider_quick_leads/l1', leadAt(APPLIED, extra));
 
-  it('nobody is dialled when the form and the account arrive', async () => {
+  it('the account is dialled at once; the lead path does not dial again', async () => {
     addLead();
     store.set('users/u1', account());
-    assert.equal(await callNewLead('l1', Date.now()), 'not_due');
-    assert.deepEqual(await callAccount(), { called: false, reason: 'owner_head_start' });
-    assert.equal(dialled.length, 0);
-    assert.equal([...store.keys()].some((k) => k.startsWith('provider_first_call_claims/')), false);
-  });
-
-  it('an hour later the account is dialled; the lead path does not dial again', async () => {
-    addLead();
-    store.set('users/u1', account());
-    hourLater();
     assert.deepEqual(await callAccount(), { called: true, reason: 'belge_eksik' });
     mock.timers.tick(MIN);
     assert.equal(await callNewLead('l1', Date.now()), 'taken');

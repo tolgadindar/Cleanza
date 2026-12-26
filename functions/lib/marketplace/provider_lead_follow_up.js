@@ -33,12 +33,11 @@ exports.buildDigest = buildDigest;
  * Hourly run (providerLeadFollowUpCron):
  *   1. Link repair: a lead still "new" whose phone already has a provider
  *      account is linked (same canonical matchAndBackfillProviderFromLead).
- *   2. Lead calls: Elif is the backup caller (lead_head_start.ts, owner
- *      2026-12-24; replaces "ring a new usta at once"). A lead with no account
- *      that nobody marked as called gets call #1 after the owner's 60 minutes
- *      of 09-19 time; call #2 the next business day (>= 20 h later) if #1 did
- *      not reach a person. Both Mon-Sat 09-19, at most 2 calls per lead, daily
- *      ceiling (first calls have their own).
+ *   2. Lead calls: Elif calls first (owner 2026-12-26; ends the 2026-12-24
+ *      one-hour wait). A lead with no account that nobody marked as called gets
+ *      call #1 at once inside Mon-Sat 09-19, else at the next run in it; call #2
+ *      the next business day (>= 20 h later) if #1 did not reach a person. At
+ *      most 2 calls per lead, daily ceiling (first calls have their own).
  *      Result is read back from ElevenLabs (fetchCallResult) before deciding.
  *   3. Approval tasks: an usta whose interview + documents are complete and who
  *      has waited 12 h in pending_review gets one CRM task "Belgeleri tamam,
@@ -65,7 +64,6 @@ const notification_secrets_1 = require("../notifications/notification_secrets");
 const staff_alert_1 = require("../notifications/staff_alert");
 const voice_outbound_satisfaction_call_1 = require("../support/voice_outbound_satisfaction_call");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
-const lead_head_start_1 = require("./lead_head_start");
 const provider_document_nudge_1 = require("./provider_document_nudge");
 const provider_outreach_1 = require("./provider_outreach");
 const provider_quick_lead_1 = require("./provider_quick_lead");
@@ -206,9 +204,8 @@ function decideLead(lead, settings, nowMs) {
         return { kind: 'end', state: 'unreached', reason: 'too_old' };
     if (!isCallWindow(nowMs))
         return { kind: 'wait' };
-    if (calls.length === 0) {
-        return nowMs >= (0, lead_head_start_1.elifNotBefore)(createdAt) ? { kind: 'call', attempt: 1 } : { kind: 'wait' };
-    }
+    if (calls.length === 0)
+        return { kind: 'call', attempt: 1 };
     const last = calls[calls.length - 1];
     if (nowMs - last.at < exports.SECOND_CALL_MIN_GAP_MS)
         return { kind: 'wait' };
@@ -430,9 +427,8 @@ async function callNewLead(leadId, nowMs) {
     return placeLeadCall({ ref, lead, phone, decision, settings, nowMs });
 }
 /**
- * Runs when the quick form is sent. A lead that new is never due (the owner
- * phones first), so the hourly cron places Elif's call. Kept exported so a
- * deploy replaces the earlier version that rang at once.
+ * Runs when the quick form is sent: inside Mon-Sat 09-19 Elif calls at once,
+ * otherwise the hourly cron places the call.
  */
 exports.providerLeadFirstCall = (0, firestore_1.onDocumentCreated)({ document: 'provider_quick_leads/{leadId}', secrets: [voice_outbound_satisfaction_call_1.ELEVENLABS_API_KEY] }, async (event) => {
     const outcome = await callNewLead(event.params.leadId, Date.now());

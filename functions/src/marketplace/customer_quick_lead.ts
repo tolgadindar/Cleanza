@@ -204,7 +204,7 @@ export function buildCustomerLeadAlertEmail(params: {
   return {
     subject: `Yeni müşteri talebi: ${params.category}`,
     body: [
-      '"Cleanza Halletsin" formundan yeni bir müşteri talebi geldi. Soğumadan arayın.',
+      '"Cleanza Halletsin" formundan yeni bir müşteri talebi geldi. İlk aramayı Elif yapar.',
       '',
       `Hizmet: ${params.category}`,
       `Kaynak: ${source} / kampanya: ${campaign}`,
@@ -297,11 +297,6 @@ async function pushTeam(
 }
 
 const FOLLOW_UP_ALERTS = {
-  still_waiting: {
-    subject: 'Hâlâ aranmadı',
-    push: 'Talep hâlâ aranmadı',
-    detail: 'talebi 30 dakikadır "Beklemede".',
-  },
   unreached: {
     subject: 'Ulaşılamadı, elle arayın',
     push: 'Ulaşılamadı, elle arayın',
@@ -317,14 +312,14 @@ const FOLLOW_UP_ALERTS = {
 
 /**
  * Team alerts from the follow-up cron (customer_lead_follow_up.ts), no
- * personal data: `still_waiting` = still 'new' 30 minutes after it arrived,
+ * personal data:
  * `unreached` = the automatic calls ran out, `result_unreadable` = they were
  * stopped because we cannot tell whether the customer was reached.
  */
 export async function sendLeadStillWaitingAlert(
   leadId: string,
   category: string,
-  kind: keyof typeof FOLLOW_UP_ALERTS = 'still_waiting',
+  kind: keyof typeof FOLLOW_UP_ALERTS,
 ): Promise<void> {
   const alert = FOLLOW_UP_ALERTS[kind];
   await Promise.all([

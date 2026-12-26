@@ -71,8 +71,8 @@ describe('decideLead', () => {
     assert.equal(d.kind, 'end');
   });
 
-  it('first call after the owner has had an hour', () => {
-    assert.deepEqual(decideLead(lead({ createdAt: WED_11 - 30 * MINUTE_MS }), settings, WED_11), { kind: 'wait' });
+  it('first call at once, without waiting for the owner', () => {
+    assert.deepEqual(decideLead(lead({ createdAt: WED_11 - MINUTE_MS }), settings, WED_11), { kind: 'call', attempt: 1 });
     assert.deepEqual(decideLead(lead(), settings, WED_11), { kind: 'call', attempt: 1 });
   });
 

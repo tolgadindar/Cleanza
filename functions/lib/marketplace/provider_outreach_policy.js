@@ -11,12 +11,10 @@ exports.saysDoNotCall = saysDoNotCall;
  * (provider_onboarding_nurture.ts) and the office endpoint
  * providerOutreachAutomation (provider_outreach.ts). Pure: no I/O.
  *
- * Owner request 2026-12-10 ("ustaları darlamadan aramalar yapsın"), first call
- * changed by the owner 2026-12-24:
+ * Owner request 2026-12-10 ("ustaları darlamadan aramalar yapsın"):
  *   - Monday-Saturday 10:00-18:30 Istanbul, never on Sunday
- *   - Elif is the backup caller: the first call of an application waits until the
- *     owner has had 60 minutes of 09:00-19:00 time (lead_head_start.ts). This
- *     replaces "call every new usta at once"
+ *   - Elif calls first, as soon as the window allows (owner 2026-12-26; ends the
+ *     2026-12-24 one-hour wait for the owner)
  *   - an application the owner marked as called gets no automated application call
  *   - at most 1 call per usta per day; the one exception is the application day,
  *     when an unanswered first call gets 1 retry at least 3 hours later
@@ -25,7 +23,6 @@ exports.saysDoNotCall = saysDoNotCall;
  *   - "don't call me" is permanent; test accounts are never called
  *   - product call: approved, no listing, product trade, at most 1 in 14 days
  */
-const lead_head_start_1 = require("./lead_head_start");
 exports.OUTREACH_REASONS = ['belge_eksik', 'urun_ekle', 'geri_arama'];
 const HOUR_MS = 3600000;
 const DAY_MS = 24 * HOUR_MS;
@@ -64,7 +61,7 @@ function businessDaysBetween(fromMs, toMs) {
 }
 /** The first day an usta who applied at `createdAtMs` could have been called. */
 function applicationCallDay(createdAtMs) {
-    const { day, minute } = istanbul((0, lead_head_start_1.elifNotBefore)(createdAtMs));
+    const { day, minute } = istanbul(createdAtMs);
     let first = minute < WINDOW_END_MINUTE ? day : day + 1;
     while (isSunday(first))
         first += 1;
@@ -153,8 +150,6 @@ function decideOutreach(reason, f) {
         return skip('outside_hours');
     if (reason === 'urun_ekle' || calls.length > 0)
         return { call: true, reason: 'allowed' };
-    if (f.createdAtMs != null && f.nowMs < (0, lead_head_start_1.elifNotBefore)(f.createdAtMs))
-        return skip('owner_head_start');
     return reason === 'belge_eksik'
         ? { call: true, reason: 'allowed', firstCall: true }
         : { call: true, reason: 'allowed' };

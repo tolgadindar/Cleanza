@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.DEFAULT_CUSTOM_CALL_TOPIC = exports.CUSTOM_CALL_TOPIC_MAX_CHARS = exports.DOCUMENT_PRIVACY_SENTENCE = exports.FULL_DOCUMENT_PRIVACY_SENTENCE = exports.ELEVENLABS_API_KEY = void 0;
+exports.DEFAULT_CUSTOM_CALL_TOPIC = exports.CUSTOM_CALL_TOPIC_MAX_CHARS = exports.HANDOFF_INSTRUCTION = exports.HANDOFF_SENTENCE = exports.DOCUMENT_PRIVACY_SENTENCE = exports.FULL_DOCUMENT_PRIVACY_SENTENCE = exports.ELEVENLABS_API_KEY = void 0;
 exports.satisfactionCaseId = satisfactionCaseId;
 exports.providerOnboardingCallCaseId = providerOnboardingCallCaseId;
 exports.isWithinIstanbulBusinessHours = isWithinIstanbulBusinessHours;
@@ -91,8 +91,7 @@ function providerOnboardingCallCaseId(providerId) {
 // (satisfaction / provider onboarding / support callback / application
 // interview), outside business hours. Checked here, in the one function
 // every call type already funnels through, rather than in each trigger.
-// No exception: the 05:00-22:00 first call of 2026-12-10 ended 2026-12-24, when
-// Elif became the backup caller (marketplace/lead_head_start.ts).
+// No exception: the 05:00-22:00 first call of 2026-12-10 ended 2026-12-24.
 function isWithinIstanbulBusinessHours(date = new Date()) {
     const hour = Number(new Intl.DateTimeFormat('en-US', {
         timeZone: 'Europe/Istanbul',
@@ -340,6 +339,15 @@ exports.DOCUMENT_PRIVACY_SENTENCE = 'Belgeleriniz sadece kimlik ve güvenlik do�
     'işlere bakın, teklif vermek istediğinizde belgelerinizi yükleyin.';
 const DOCUMENT_PRIVACY_INSTRUCTION = `Belge güvenliğini şu cümleyle aynen anlat: "${exports.DOCUMENT_PRIVACY_SENTENCE}"`;
 /**
+ * Owner 2026-12-26: Elif calls every ad lead first; the owner talks only to the
+ * people who insist. This sentence is how she hands one over, and
+ * voice_call_webhook.ts looks for it in the transcript to open the owner's case:
+ * change both together.
+ */
+exports.HANDOFF_SENTENCE = 'Yetkilimiz sizi arayacak.';
+exports.HANDOFF_INSTRUCTION = 'Kişi yetkiliyle ya da gerçek bir insanla görüşmekte ısrar ederse veya sorununu çözemediğini görürsen ' +
+    `şu cümleyi aynen söyle: "${exports.HANDOFF_SENTENCE}" Gün ve saat sözü verme; bu cümleyi başka durumda söyleme.`;
+/**
  * Script approved by the owner 2026-12-09, upload/product locations corrected
  * with their approval 2026-12-10 (an usta could not find the upload screen);
  * change it only with a new approval. The quoted names are the app's own labels.
@@ -368,6 +376,7 @@ function providerApplicationFollowUpInstructions(params) {
         'Ayrıca montajını yapabileceği ürünler satıyorsa (avize, TV askı, korniş, klima, kombi, su arıtma, batarya gibi) onaydan sonra sağ üstteki hesap menüsündeki \'Ürünlerim (Montaj Dahil Satış)\' bölümünden fiyatı ve montaj ücretiyle ekleyebileceğini söyle.',
         'Ustadan üyelik ya da başvuru ücreti alınmadığını söyleyebilirsin.',
         'Belge yüklemede zorlanırsa yardım isteyip istemediğini sor ve not al.',
+        exports.HANDOFF_INSTRUCTION,
         'Kısa ve kibar ol, baskı yapma.',
     ]
         .filter(Boolean)
@@ -679,7 +688,7 @@ function providerLeadFollowUpInstructions(smsSent) {
         'Avize, klima, kombi, beyaz eşya, su arıtma veya batarya gibi ürün satıp satmadığını sor.',
         'Satıyorsa, onaydan sonra uygulamadaki Ürünlerim bölümünden ürünlerini montaj fiyatıyla ekleyebileceğini ve ekibimizin yüklemede yardım edeceğini söyle.',
         'İş, kazanç, fiyat veya süre sözü verme.',
-        'Takıldığı bir şey olursa ekibimizin ayrıca arayacağını söyle.',
+        exports.HANDOFF_INSTRUCTION,
         'Kişi böyle bir başvuru yapmadığını söylerse özür dile, bir daha aranmayacağını belirt ve görüşmeyi kibarca bitir.',
     ].join(' ');
 }
@@ -826,7 +835,8 @@ function customerLeadFollowUpInstructions(serviceLabel) {
         `${serviceLabel} talebinin alındığını bildir.`,
         'Uygun keşif/görüşme gününü ve işin temel bilgilerini sor.',
         'Fiyat ve süre sözü verme.',
-        'Ekibimizin arayacağını söyle.',
+        'Aldığın bilgileri ekibimize ileteceğini söyle.',
+        exports.HANDOFF_INSTRUCTION,
         'Kişi böyle bir talep açmadığını söylerse özür dile, bir daha aranmayacağını belirt ve görüşmeyi kibarca bitir.',
     ].join(' ');
 }

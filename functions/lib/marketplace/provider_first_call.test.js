@@ -37,16 +37,14 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 /**
- * The first call after an usta applies (owner, 2026-12-24): the owner phones
- * first. Elif, the backup, waits until they have had 60 minutes of 09:00-19:00
- * time, stays away from a lead marked as called, and rings once per person,
- * whichever way they applied.
+ * The first call after an usta applies (owner, 2026-12-26): Elif calls first, as
+ * soon as the calling window allows, stays away from a lead marked as called,
+ * and rings once per person, whichever way they applied.
  */
 const strict_1 = __importDefault(require("node:assert/strict"));
 const node_test_1 = require("node:test");
 const seller_applications_1 = require("../admin/seller_applications");
 const adminSdk = __importStar(require("../test_accounts/admin_sdk"));
-const lead_head_start_1 = require("./lead_head_start");
 const provider_lead_follow_up_1 = require("./provider_lead_follow_up");
 const provider_outreach_1 = require("./provider_outreach");
 const provider_outreach_policy_1 = require("./provider_outreach_policy");
@@ -84,28 +82,25 @@ const leadAt = (createdAtMs, extra = {}) => ({
     createdAt: new Date(createdAtMs),
     ...extra,
 });
-(0, node_test_1.describe)('owner head start: 60 minutes of 09:00-19:00 before Elif', () => {
-    for (const [applied, elif] of [
-        ['2026-12-10T14:00', '2026-12-10T15:00'],
-        ['2026-12-10T07:00', '2026-12-10T10:00'],
-        ['2026-12-10T02:00', '2026-12-10T10:00'],
-        ['2026-12-10T21:00', '2026-12-11T10:00'],
-        ['2026-12-10T19:00', '2026-12-11T10:00'],
-        ['2026-12-10T18:00', '2026-12-10T19:00'],
-        ['2026-12-10T18:30', '2026-12-11T09:30'],
+(0, node_test_1.describe)('Elif calls first: no wait for the owner', () => {
+    for (const [applied, now, kind] of [
+        ['2026-12-10T14:00', '2026-12-10T14:00', 'call'],
+        ['2026-12-10T09:00', '2026-12-10T09:00', 'call'],
+        ['2026-12-10T02:00', '2026-12-10T09:00', 'call'],
+        ['2026-12-10T22:00', '2026-12-10T22:01', 'wait'],
+        ['2026-12-10T22:00', '2026-12-11T09:00', 'call'],
+        ['2026-12-12T20:00', '2026-12-13T12:00', 'wait'], // Sunday
+        ['2026-12-12T20:00', '2026-12-14T09:00', 'call'],
     ]) {
-        (0, node_test_1.it)(`applied ${applied} -> not before ${elif}`, () => {
-            strict_1.default.equal((0, lead_head_start_1.elifNotBefore)(at(applied)), at(elif));
+        (0, node_test_1.it)(`applied ${applied}, at ${now} -> ${kind}`, () => {
+            strict_1.default.equal((0, provider_lead_follow_up_1.decideLead)(leadAt(at(applied)), settings, at(now)).kind, kind);
         });
     }
 });
 (0, node_test_1.describe)('account path: the calling rules', () => {
     const verdict = (stamp, created = APPLIED, extra = {}) => (0, provider_outreach_policy_1.decideOutreach)('belge_eksik', facts(at(stamp), created, extra));
-    (0, node_test_1.it)('waits the hour, then places the first call', () => {
-        strict_1.default.deepEqual(verdict('2026-12-10T14:01'), { call: false, reason: 'owner_head_start' });
-        strict_1.default.deepEqual(verdict('2026-12-10T14:59'), { call: false, reason: 'owner_head_start' });
-        strict_1.default.deepEqual(verdict('2026-12-10T15:00'), { call: true, reason: 'allowed', firstCall: true });
-        strict_1.default.equal((0, provider_outreach_policy_1.decideOutreach)('geri_arama', facts(APPLIED + MIN, APPLIED)).call, false);
+    (0, node_test_1.it)('places the first call at once', () => {
+        strict_1.default.deepEqual(verdict('2026-12-10T14:00'), { call: true, reason: 'allowed', firstCall: true });
     });
     (0, node_test_1.it)('no call at night or on Sunday, however fresh the application', () => {
         const night = at('2026-12-10T22:05');
@@ -116,8 +111,8 @@ const leadAt = (createdAtMs, extra = {}) => ({
         strict_1.default.deepEqual(verdict('2026-12-13T15:00', sunday), { call: false, reason: 'outside_hours' });
         strict_1.default.equal(verdict('2026-12-14T10:00', sunday).call, true);
     });
-    (0, node_test_1.it)('a late-afternoon applicant keeps the retry on the day of the first call', () => {
-        const created = at('2026-12-10T17:45'); // head start ends 18:45, after the window
+    (0, node_test_1.it)('an applicant after hours keeps the retry on the day of the first call', () => {
+        const created = at('2026-12-10T18:45'); // after the window
         const first = { at: at('2026-12-11T10:00'), reason: 'belge_eksik', conversationId: 'c', outcome: 'no_answer' };
         strict_1.default.equal(verdict('2026-12-11T13:00', created, { calls: [first] }).call, true);
     });
@@ -138,17 +133,14 @@ const leadAt = (createdAtMs, extra = {}) => ({
 });
 (0, node_test_1.describe)('lead path: no account yet', () => {
     const decide = (stamp, created = APPLIED, extra = {}) => (0, provider_lead_follow_up_1.decideLead)(leadAt(created, extra), settings, at(stamp));
-    (0, node_test_1.it)('waits the hour, then call #1', () => {
-        strict_1.default.deepEqual(decide('2026-12-10T14:00'), { kind: 'wait' });
-        strict_1.default.deepEqual(decide('2026-12-10T14:59'), { kind: 'wait' });
-        strict_1.default.deepEqual(decide('2026-12-10T15:00'), { kind: 'call', attempt: 1 });
+    (0, node_test_1.it)('call #1 at once inside the window', () => {
+        strict_1.default.deepEqual(decide('2026-12-10T14:00'), { kind: 'call', attempt: 1 });
     });
-    (0, node_test_1.it)('an overnight application is not rung before 10:00', () => {
+    (0, node_test_1.it)('an overnight application is rung from 09:00', () => {
         const night = at('2026-12-10T22:05');
         strict_1.default.deepEqual(decide('2026-12-10T22:08', night), { kind: 'wait' });
-        strict_1.default.deepEqual(decide('2026-12-11T09:00', night), { kind: 'wait' });
-        strict_1.default.deepEqual(decide('2026-12-11T09:59', night), { kind: 'wait' });
-        strict_1.default.deepEqual(decide('2026-12-11T10:00', night), { kind: 'call', attempt: 1 });
+        strict_1.default.deepEqual(decide('2026-12-11T08:59', night), { kind: 'wait' });
+        strict_1.default.deepEqual(decide('2026-12-11T09:00', night), { kind: 'call', attempt: 1 });
     });
     (0, node_test_1.it)('marked as called: the sequence ends', () => {
         strict_1.default.deepEqual(decide('2026-12-10T15:00', APPLIED, { status: 'contacted' }), {
@@ -236,7 +228,7 @@ const account = (extra = {}) => ({
     ...extra,
 });
 const callAccount = () => (0, provider_outreach_1.requestProviderCall)({ providerId: 'u1', reason: 'belge_eksik', nowMs: Date.now(), manualCalls: [] });
-(0, node_test_1.describe)('first call: after the head start, one person, one call', () => {
+(0, node_test_1.describe)('first call: at once, one person, one call', () => {
     const realFetch = globalThis.fetch;
     const { log, error } = console;
     /** Sets the clock (tests start at the moment of the application, 14:00). */
@@ -268,18 +260,9 @@ const callAccount = () => (0, provider_outreach_1.requestProviderCall)({ provide
         Object.assign(console, { log, error });
     });
     const addLead = (extra = {}) => store.set('provider_quick_leads/l1', leadAt(APPLIED, extra));
-    (0, node_test_1.it)('nobody is dialled when the form and the account arrive', async () => {
+    (0, node_test_1.it)('the account is dialled at once; the lead path does not dial again', async () => {
         addLead();
         store.set('users/u1', account());
-        strict_1.default.equal(await (0, provider_lead_follow_up_1.callNewLead)('l1', Date.now()), 'not_due');
-        strict_1.default.deepEqual(await callAccount(), { called: false, reason: 'owner_head_start' });
-        strict_1.default.equal(dialled.length, 0);
-        strict_1.default.equal([...store.keys()].some((k) => k.startsWith('provider_first_call_claims/')), false);
-    });
-    (0, node_test_1.it)('an hour later the account is dialled; the lead path does not dial again', async () => {
-        addLead();
-        store.set('users/u1', account());
-        hourLater();
         strict_1.default.deepEqual(await callAccount(), { called: true, reason: 'belge_eksik' });
         node_test_1.mock.timers.tick(MIN);
         strict_1.default.equal(await (0, provider_lead_follow_up_1.callNewLead)('l1', Date.now()), 'taken');

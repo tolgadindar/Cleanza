@@ -1,8 +1,9 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.backfillVoiceRecordingUrls = exports.elevenlabsPostCallWebhook = exports.ELEVENLABS_WEBHOOK_SECRET = void 0;
+exports.backfillVoiceRecordingUrls = exports.elevenlabsPostCallWebhook = exports.OWNER_CALLBACK_BODY = exports.OWNER_CALLBACK_TITLE = exports.ELEVENLABS_WEBHOOK_SECRET = void 0;
 exports.verifyElevenLabsSignature = verifyElevenLabsSignature;
 exports.classifyVoiceCall = classifyVoiceCall;
+exports.wantsOwner = wantsOwner;
 exports.voiceRecordingUrl = voiceRecordingUrl;
 exports.buildVoiceCase = buildVoiceCase;
 exports.backfillVoiceRecordingUrlsHandler = backfillVoiceRecordingUrlsHandler;
@@ -12,8 +13,12 @@ const params_1 = require("firebase-functions/params");
 const https_1 = require("firebase-functions/v2/https");
 const crm_workspace_1 = require("../admin/crm_workspace");
 const staff_permissions_1 = require("../admin/staff_permissions");
+const provider_quick_lead_1 = require("../marketplace/provider_quick_lead");
+const email_provider_1 = require("../notifications/email_provider");
+const notification_engine_1 = require("../notifications/notification_engine");
 const notification_secrets_1 = require("../notifications/notification_secrets");
 const notification_triggers_helpers_1 = require("../notifications/notification_triggers_helpers");
+const push_provider_1 = require("../notifications/push_provider");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const voice_outbound_no_answer_1 = require("./voice_outbound_no_answer");
 const voice_outbound_satisfaction_call_1 = require("./voice_outbound_satisfaction_call");
@@ -107,6 +112,42 @@ function extractOutboundCaseId(payloadData) {
         return text(fromMetadata);
     const fromTopLevel = payloadData.dynamic_variables?.case_id;
     return fromTopLevel ? text(fromTopLevel) : '';
+}
+/** Elif's hand-off sentence (HANDOFF_SENTENCE) as it comes back in a transcript. */
+const HANDOFF_SAID = /yetkilimiz[^.?!]{0,40}arayaca/u;
+/** The caller asking for a person. */
+const ASKS_FOR_PERSON = [
+    /yetkili(?!yim|\s*(servis|satıcı|bayi))\p{L}*[^.?!]{0,30}(görüş|konuş|bağla|aktar|arasın|arayın)/u,
+    /(gerçek (bir )?(insan|kişi|biri)|(?<!\p{L})insan(la|a)?(?!\p{L})|canlı (destek|temsilci)|(?<!\p{L})(temsilci|müdür)\p{L}*)[^.?!]{0,30}(görüş|konuş|bağla|aktar|istiyorum|arasın)/u,
+    /(robot|makine|yapay zek[aâ])\p{L}*[^.?!]{0,30}(konuşmak|görüşmek) istemiyor/u,
+    /başka (biri|birisi)\p{L}*[^.?!]{0,20}(görüş|konuş)/u,
+];
+/**
+ * Whether this call has to go on to the owner: Elif said the hand-off sentence,
+ * or (in case she did not) the caller asked for a person at least twice.
+ * One request alone is left to Elif (owner 2026-12-26: "çok diretirse").
+ */
+function wantsOwner(transcript) {
+    const turns = (Array.isArray(transcript) ? transcript : []);
+    const said = (role) => turns.filter((turn) => text(turn?.role) === role).map((turn) => text(turn?.message).toLocaleLowerCase('tr-TR'));
+    if (said('agent').some((line) => HANDOFF_SAID.test(line)))
+        return true;
+    return said('user').filter((line) => ASKS_FOR_PERSON.some((p) => p.test(line))).length >= 2;
+}
+exports.OWNER_CALLBACK_TITLE = 'Sizinle konuşmak isteyen var';
+exports.OWNER_CALLBACK_BODY = 'Elif ile görüşen biri yetkiliyle konuşmak istiyor. Numara ve görüşme CRM vakasında.';
+/** Tells the owner alone (in-app, push, e-mail). No phone or name in any of them. Never throws. */
+async function alertOwner(caseId, conversationId) {
+    const title = exports.OWNER_CALLBACK_TITLE;
+    const body = exports.OWNER_CALLBACK_BODY;
+    const results = await Promise.allSettled([
+        (0, notification_engine_1.createNotificationForUser)(staff_permissions_1.PROTECTED_SUPER_ADMIN_UID, 'customerSupportCaseReceived', { title, body, actionRoute: '/crm/dashboard' }, { notificationId: `voice_handoff_${conversationId}`, channelAllowlist: ['inApp'] }),
+        (0, push_provider_1.sendPushToUser)(staff_permissions_1.PROTECTED_SUPER_ADMIN_UID, title, body, { type: 'crm_case', caseId }),
+        (0, provider_quick_lead_1.resolveLeadAlertRecipient)().then((toEmail) => (0, email_provider_1.sendEmailNotification)({ toEmail, subject: 'Elif: sizinle konuşmak isteyen var', body })),
+    ]);
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    if (failed > 0)
+        console.error('VOICE_OWNER_ALERT_FAILED', { caseId, failed });
 }
 /** ElevenLabs konuşma geçmişi/ses kaydı linki — tüm çağrı yerlerinde aynı. */
 function voiceRecordingUrl(conversationId) {
@@ -216,6 +257,7 @@ exports.elevenlabsPostCallWebhook = (0, https_1.onRequest)({ cors: false, invoke
         return;
     }
     const db = (0, admin_sdk_1.adminFirestore)();
+    const toOwner = wantsOwner(data.transcript);
     if (outboundCaseId) {
         const outboundRef = db.collection('crm_cases').doc(outboundCaseId);
         const outboundSnap = await outboundRef.get();
@@ -248,31 +290,42 @@ exports.elevenlabsPostCallWebhook = (0, https_1.onRequest)({ cors: false, invoke
                 resolutionCode: 'auto_resolved_call_completed',
                 extraMetadata: { source: 'voice_ai_outbound' },
             });
-            res.status(200).send('outbound_call_recorded_and_resolved');
-            return;
+            if (!toOwner) {
+                res.status(200).send('outbound_call_recorded_and_resolved');
+                return;
+            }
+            // The call itself is over and its case closed; the owner gets an open
+            // case of their own below, which nothing closes automatically.
         }
         // Case doc missing (deleted, or echo matched by coincidence) — fall
         // through to the normal inbound-style handling below so the
         // transcript still lands somewhere instead of being dropped.
     }
     const ref = db.collection('crm_cases').doc(`voice_${built.conversationId}`);
-    const queue = (0, crm_workspace_1.routeCaseQueue)(built.kind, built.priority);
+    const priority = toOwner && built.kind !== 'emergency' ? 'high' : built.priority;
+    const queue = (0, crm_workspace_1.routeCaseQueue)(built.kind, priority);
+    const assignedAgentId = toOwner ? staff_permissions_1.PROTECTED_SUPER_ADMIN_UID : null;
     try {
         await ref.create({
             caseId: ref.id,
             caseNumber: await (0, crm_workspace_1.nextCaseNumber)(),
             caseType: built.kind,
-            priority: built.priority,
-            status: 'new',
+            priority,
+            status: toOwner ? 'assigned' : 'new',
             customerId: null,
             providerId: null,
             jobId: null,
-            assignedAgentId: null,
+            assignedAgentId,
             assignedTeam: queue,
             queue,
-            subject: built.subject,
-            description: built.description,
-            tags: ['voice_ai', 'phone', ...(built.kind === 'emergency' ? ['emergency'] : [])],
+            subject: toOwner ? `Yetkili araması isteniyor: ${built.subject}`.slice(0, 140) : built.subject,
+            description: toOwner && outboundCaseId ? `${built.description}\nİlgili kayıt: ${outboundCaseId}` : built.description,
+            tags: [
+                'voice_ai',
+                'phone',
+                ...(built.kind === 'emergency' ? ['emergency'] : []),
+                ...(toOwner ? ['owner_callback'] : []),
+            ],
             source: 'voice_ai',
             voiceConversationId: built.conversationId,
             recordingUrl: voiceRecordingUrl(built.conversationId),
@@ -296,6 +349,19 @@ exports.elevenlabsPostCallWebhook = (0, https_1.onRequest)({ cors: false, invoke
             testRunId: null,
             createdAt: firestore_1.FieldValue.serverTimestamp(),
         });
+        if (assignedAgentId) {
+            await db.collection('crm_case_activities').doc().set({
+                caseId: ref.id,
+                action: 'agent_assigned',
+                actorStaffId: 'system',
+                actorRole: 'system',
+                metadata: { source: 'voice_ai', queue },
+                environment: 'live',
+                isTestData: false,
+                testRunId: null,
+                createdAt: firestore_1.FieldValue.serverTimestamp(),
+            });
+        }
     }
     catch (error) {
         const code = error.code;
@@ -307,6 +373,8 @@ exports.elevenlabsPostCallWebhook = (0, https_1.onRequest)({ cors: false, invoke
         res.status(500).send('case_failed');
         return;
     }
+    if (toOwner)
+        await alertOwner(ref.id, built.conversationId);
     if (built.kind === 'emergency') {
         await (0, notification_triggers_helpers_1.notifyStaffAlert)({
             dedupeKey: `voice_emergency_${built.conversationId}`,

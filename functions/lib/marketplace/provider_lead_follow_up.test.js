@@ -51,8 +51,8 @@ function lead(overrides = {}) {
         const d = (0, provider_lead_follow_up_1.decideLead)(lead(), { ...settings, enabledAtMs: null }, WED_11);
         strict_1.default.equal(d.kind, 'end');
     });
-    (0, node_test_1.it)('first call after the owner has had an hour', () => {
-        strict_1.default.deepEqual((0, provider_lead_follow_up_1.decideLead)(lead({ createdAt: WED_11 - 30 * provider_lead_follow_up_1.MINUTE_MS }), settings, WED_11), { kind: 'wait' });
+    (0, node_test_1.it)('first call at once, without waiting for the owner', () => {
+        strict_1.default.deepEqual((0, provider_lead_follow_up_1.decideLead)(lead({ createdAt: WED_11 - provider_lead_follow_up_1.MINUTE_MS }), settings, WED_11), { kind: 'call', attempt: 1 });
         strict_1.default.deepEqual((0, provider_lead_follow_up_1.decideLead)(lead(), settings, WED_11), { kind: 'call', attempt: 1 });
     });
     (0, node_test_1.it)('waits outside the call window', () => {

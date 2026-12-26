@@ -31,6 +31,7 @@ import {
 } from './customer_lead_follow_up';
 import {
   customerLeadFollowUpInstructions,
+  HANDOFF_INSTRUCTION,
   fetchCallResult,
   wasCustomerReached,
 } from '../support/voice_outbound_satisfaction_call';
@@ -99,7 +100,7 @@ describe('Halletsin lead follow-up', () => {
     assert.equal(reason(freshLead({ createdAt: NOON_ISH - 3 * HOUR_MS })), 'too_old');
   });
 
-  it('runs a fixed sequence: 2 SMS, 12 calls, 2 team alerts — no more', () => {
+  it('runs a fixed sequence: 2 SMS, 12 calls, 1 team alert — no more', () => {
     // The first five indexes are what running requests already store in `step`.
     assert.deepEqual(FOLLOW_UP_STEPS.slice(0, 5), ['sms_received', 'team_realert', 'call_1', 'call_2', 'sms_tried']);
     assert.deepEqual(FOLLOW_UP_STEPS.slice(5, -1), Array(MAX_REPEAT_CALLS).fill('call_repeat'));
@@ -115,29 +116,29 @@ describe('Halletsin lead follow-up', () => {
     assert.deepEqual(done, { kind: 'stop', reason: 'finished' });
   });
 
-  it('schedules: re-alert 30 min after the request, call 2 an hour later, last SMS an hour later', () => {
+  it('schedules: call 1 right after the SMS, call 2 an hour later, last SMS an hour later', () => {
     const created = NOON_ISH;
-    assert.equal(nextDueAfter(0, created, created + MINUTE_MS), created + 30 * MINUTE_MS);
+    assert.equal(nextDueAfter(0, created, created + MINUTE_MS), created + MINUTE_MS);
     assert.equal(nextDueAfter(1, created, NOON_ISH), NOON_ISH);
     assert.equal(nextDueAfter(2, created, NOON_ISH), NOON_ISH + HOUR_MS);
     assert.equal(nextDueAfter(3, created, NOON_ISH), NOON_ISH + HOUR_MS);
   });
 
-  it('Elif call #1 waits for the owner: 60 minutes of 09:00-19:00 time', () => {
+  it('Elif calls first: right after the SMS, 09:00-19:00 only', () => {
     const ist = (stamp: string) => Date.parse(`${stamp}:00+03:00`);
     const due = (created: string, now: string, step = 2) =>
       decideStep({ ...freshLead({ createdAt: ist(created) }), followUp: active({ step, nextActionAt: ist(now) }) }, ist(now));
-    assert.deepEqual(due('2026-12-02T14:00', '2026-12-02T14:30'), {
-      kind: 'defer', until: ist('2026-12-02T15:00'), reason: 'owner_head_start',
+    assert.deepEqual(due('2026-12-02T14:00', '2026-12-02T14:00'), { kind: 'run', action: 'call_1' });
+    assert.deepEqual(due('2026-12-02T22:00', '2026-12-02T22:05'), {
+      kind: 'defer', until: ist('2026-12-03T09:00'), reason: 'off_hours',
     });
-    assert.deepEqual(due('2026-12-02T14:00', '2026-12-02T15:00'), { kind: 'run', action: 'call_1' });
-    // Overnight: not at 09:00 sharp, even for a request already waiting with the old due time.
-    assert.deepEqual(due('2026-12-02T22:00', '2026-12-03T09:00'), {
-      kind: 'defer', until: ist('2026-12-03T10:00'), reason: 'owner_head_start',
-    });
-    assert.deepEqual(due('2026-12-02T22:00', '2026-12-03T10:00'), { kind: 'run', action: 'call_1' });
-    // The 30-minute team re-alert is now the owner's reminder and does not wait.
+    assert.deepEqual(due('2026-12-02T22:00', '2026-12-03T09:00'), { kind: 'run', action: 'call_1' });
+    // A request already waiting at the dropped reminder step still moves on.
     assert.deepEqual(due('2026-12-02T14:00', '2026-12-02T14:30', 1), { kind: 'run', action: 'team_realert' });
+    // After the "received" SMS the reminder step is passed over.
+    const after = advanceFields(0, ist('2026-12-02T14:00'), ist('2026-12-02T14:05'));
+    assert.equal(after['followUp.step'], 2);
+    assert.equal(after['followUp.nextActionAt'], ist('2026-12-02T14:05'));
     // Marked as called: no Elif call at all.
     const handled = { ...freshLead({ status: 'contacted' }), followUp: active({ step: 2 }) };
     assert.equal(decideStep(handled, NOON_ISH).kind, 'stop');
@@ -261,10 +262,6 @@ describe('Halletsin lead follow-up', () => {
     for (let i = 0; f.state === 'active' && i < 40; i++) {
       const now = (f.nextActionAt as number) + MINUTE_MS;
       const d = decideStep({ ...freshLead(), followUp: f }, now);
-      if (d.kind === 'defer' && d.reason === 'owner_head_start') {
-        f.nextActionAt = d.until;
-        continue;
-      }
       assert.equal(d.kind, 'run', JSON.stringify(d));
       ran.push([(d as { action: string }).action, now]);
       for (const [key, value] of Object.entries(advanceFields(f.step as number, NOON_ISH, now))) {
@@ -340,6 +337,8 @@ describe('Halletsin lead follow-up', () => {
     const text = customerLeadFollowUpInstructions('Tadilat');
     assert.match(text, /yapay zekâ asistanı/);
     assert.match(text, /Fiyat ve süre sözü verme/);
+    assert.ok(text.includes(HANDOFF_INSTRUCTION));
+    assert.doesNotMatch(text, /Ekibimizin arayacağını/);
     assert.doesNotMatch(src, /custom_instructions:[^\n]*(note|fullName)/);
   });
 

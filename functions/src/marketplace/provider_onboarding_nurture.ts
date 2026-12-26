@@ -281,7 +281,7 @@ async function runProviderOnboardingNurture(onlyProviderId?: string): Promise<{ 
     }
 
     // Owner 2026-12-09: "Gelen her usta anında aransın" — never the backlog.
-    // 2026-12-24: the owner phones first; the rules hold Elif back for an hour.
+    // 2026-12-26: Elif calls first again (the one-hour wait of 12-24 ended).
     if (createdAtMs >= instantCallFromMs && isWithinOutreachWindow(now)) {
       try {
         manualCalls ??= await loadManualCalls(now);

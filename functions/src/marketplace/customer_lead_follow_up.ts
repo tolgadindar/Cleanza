@@ -7,10 +7,11 @@
  * deleted, followUp.optOut is set, or an earlier call actually reached the
  * customer — then neither the next call nor the "ulaşmaya çalıştık" SMS goes):
  *   0  SMS "talebiniz alındı"                     — right away
- *   1  second team alert (email + push)          — 30 min after the request
- *   2  Elif call #1 (backup caller)              — after the owner's 60 minutes of
- *                                                 09-19 time (lead_head_start.ts),
- *                                                 and only while status is 'new'
+ *   1  (no action: was the owner's 30-minute reminder, dropped 2026-12-26)
+ *   2  Elif call #1                              — the next run, 09-19 only and
+ *                                                 only while status is 'new'
+ *                                                 (owner 2026-12-26: Elif calls
+ *                                                 every lead first)
  *   3  Elif call #2                              — 1 h after call #1, 09-19 only
  *   4  SMS "size ulaşmaya çalıştık"              — 1 h after call #2, 09-19 only
  *  5-14 repeat calls while unreached             — 10:00 and 16:00, Mon-Sat,
@@ -50,7 +51,6 @@ import {
   PRODUCT_WAITLIST_SOURCE,
   sendLeadStillWaitingAlert,
 } from './customer_quick_lead';
-import { elifNotBefore } from './lead_head_start';
 
 const db = () => adminFirestore();
 
@@ -61,7 +61,6 @@ export const DAILY_LIMITS_COLLECTION = 'customer_lead_follow_up_limits';
 export const MINUTE_MS = 60 * 1000;
 export const HOUR_MS = 60 * MINUTE_MS;
 export const DAY_MS = 24 * HOUR_MS;
-export const TEAM_REALERT_DELAY_MS = 30 * MINUTE_MS;
 // Owner rule 2026-12-08: missed first call is retried after 1 hour.
 export const SECOND_CALL_DELAY_MS = HOUR_MS;
 export const FINAL_SMS_DELAY_MS = HOUR_MS;
@@ -233,7 +232,6 @@ export function callNumber(step: number): number {
 export function nextDueAfter(doneStep: number, createdAtMs: number, nowMs: number): number {
   switch (FOLLOW_UP_STEPS[doneStep]) {
     case 'sms_received':
-      return Math.max(nowMs, createdAtMs + TEAM_REALERT_DELAY_MS);
     case 'team_realert':
       return nowMs;
     case 'call_1':
@@ -253,7 +251,9 @@ export function nextDueAfter(doneStep: number, createdAtMs: number, nowMs: numbe
 
 /** Fields written once step `doneStep` has been performed (or given up on). */
 export function advanceFields(doneStep: number, createdAtMs: number, nowMs: number): Record<string, unknown> {
-  const next = doneStep + 1;
+  // 'team_realert' stays in the list so stored step numbers keep their meaning,
+  // but nothing is due there any more: go straight to the first call.
+  const next = FOLLOW_UP_STEPS[doneStep + 1] === 'team_realert' ? doneStep + 2 : doneStep + 1;
   return {
     'followUp.step': next,
     'followUp.lastActionAt': nowMs,
@@ -337,11 +337,6 @@ export function decideStep(lead: Record<string, unknown> | null, nowMs: number):
   if (f.claimStep === f.step) return { kind: 'skip_unknown' };
   if (f.nextActionAt > nowMs) return { kind: 'none' };
   const action = FOLLOW_UP_STEPS[f.step];
-  // The owner phones first; a status other than 'new' has already stopped us above.
-  const createdAtMs = millisOf(lead.createdAt);
-  if (action === 'call_1' && createdAtMs != null && elifNotBefore(createdAtMs) > nowMs) {
-    return { kind: 'defer', until: elifNotBefore(createdAtMs), reason: 'owner_head_start' };
-  }
   if (action === 'call_repeat') {
     if (f.repeatUntil != null && nowMs > f.repeatUntil) return { kind: 'expire_repeats' };
     if (isIstanbulSunday(nowMs) || nextBusinessWindowStart(nowMs) > nowMs) {
@@ -556,12 +551,10 @@ async function performAction(
       return { ok: result.status === 'sent' };
     }
     case 'team_realert':
+      // Only requests already waiting at this step when it was dropped.
+      return { ok: true };
     case 'team_unreached':
-      await sendLeadStillWaitingAlert(
-        leadId,
-        claim.category,
-        claim.action === 'team_unreached' ? 'unreached' : 'still_waiting',
-      );
+      await sendLeadStillWaitingAlert(leadId, claim.category, 'unreached');
       return { ok: true };
     case 'call_1':
     case 'call_2':
