@@ -25,7 +25,8 @@ exports.requestProviderCall = requestProviderCall;
  *     only ASK for a call; the server decides.
  *
  * State on users/{uid}: `outreachCalls` (history with outcomes),
- * `outreachOptOut` (they asked us to stop — permanent).
+ * `outreachOptOut` (they asked us to stop — permanent), `outreachHandedToOwner`
+ * (Elif passed them on to the owner: no more application calls).
  */
 const https_1 = require("firebase-functions/v2/https");
 const crm_workspace_1 = require("../admin/crm_workspace");
@@ -33,6 +34,7 @@ const phone_identity_registry_1 = require("../identity/phone_identity_registry")
 const provider_form_account_1 = require("../identity/provider_form_account");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
 const voice_outbound_satisfaction_call_1 = require("../support/voice_outbound_satisfaction_call");
+const voice_handoff_1 = require("../support/voice_handoff");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const product_order_core_1 = require("./product_order_core");
 const provider_match_helpers_1 = require("./provider_match_helpers");
@@ -102,6 +104,7 @@ function outreachFacts(uid, user, extra) {
         isTestAccount: user.isTestAccount === true || user.isTestData === true,
         optedOut: extra.optedOut === true || user.outreachOptOut === true,
         calledByStaff: extra.calledByStaff === true,
+        handedToOwner: extra.handedToOwner === true || user.outreachHandedToOwner === true,
         hasPhone: Boolean(phoneOf(user)),
         isApproved: isProviderApproved(user),
         isBlocked: isProviderBlocked(user),
@@ -243,6 +246,7 @@ const READ_RESULT_AFTER_MS = 3 * 60000;
 const GIVE_UP_ON_RESULT_MS = 24 * 3600000;
 async function readOutcomes(calls, nowMs) {
     let optOutConversationId = null;
+    let handedToOwner = false;
     const out = [];
     for (const call of calls) {
         if (call.outcome !== null || !call.conversationId || nowMs - call.at < READ_RESULT_AFTER_MS) {
@@ -255,13 +259,15 @@ async function readOutcomes(calls, nowMs) {
         else if (report) {
             if ((0, provider_outreach_policy_1.saysDoNotCall)(report.userLines))
                 optOutConversationId = call.conversationId;
+            if ((0, voice_handoff_1.linesWantOwner)(report.agentLines, report.userLines))
+                handedToOwner = true;
             out.push({ ...call, outcome: report.outcome });
         }
         else {
             out.push(nowMs - call.at > GIVE_UP_ON_RESULT_MS ? { ...call, outcome: 'no_answer' } : call);
         }
     }
-    return { calls: out, optOutConversationId };
+    return { calls: out, optOutConversationId, handedToOwner };
 }
 // ------------------------------------------------------------- the request
 /** One open CRM case per usta telling staff that automation has stopped. */
@@ -339,6 +345,7 @@ async function requestProviderCall(params) {
             listingCount,
             optedOut: read.optOutConversationId !== null,
             calledByStaff: applications.calledByStaff,
+            handedToOwner: read.handedToOwner,
         }));
         if (verdict.call && verdict.firstCall) {
             const claim = firstCallClaimRef(phoneOf(current));
@@ -360,6 +367,8 @@ async function requestProviderCall(params) {
             update.outreachOptOutAt = new Date(nowMs);
             update.outreachOptOutConversationId = read.optOutConversationId;
         }
+        if (read.handedToOwner && current.outreachHandedToOwner !== true)
+            update.outreachHandedToOwner = true;
         if (Object.keys(update).length > 0)
             tx.set(ref, update, { merge: true });
         return { decision: verdict, fresh: current };

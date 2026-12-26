@@ -336,7 +336,7 @@ const DOCUMENT_PRIVACY_INSTRUCTION = `Belge güvenliğini şu cümleyle aynen an
 /**
  * Owner 2026-12-26: Elif calls every ad lead first; the owner talks only to the
  * people who insist. This sentence is how she hands one over, and
- * voice_call_webhook.ts looks for it in the transcript to open the owner's case:
+ * voice_handoff.ts looks for it in the transcript to open the owner's case:
  * change both together.
  */
 export const HANDOFF_SENTENCE = 'Yetkilimiz sizi arayacak.';
