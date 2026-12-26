@@ -346,4 +346,30 @@ const callAccount = () => (0, provider_outreach_1.requestProviderCall)({ provide
         strict_1.default.equal((await callAccount()).called, true);
         strict_1.default.match(spoken[0], /Usta başvurusu takip araması/);
     });
+    (0, node_test_1.it)('an usta Elif handed over to the owner is not rung again', async () => {
+        store.set('users/u1', account());
+        strict_1.default.equal((await callAccount()).called, true);
+        globalThis.fetch = (async (_url, init) => {
+            if (init?.method === 'POST')
+                dialled.push('again');
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    status: 'done',
+                    metadata: { phone_call: { call_result: 'answered' } },
+                    transcript: [
+                        { role: 'user', message: 'Yetkili biriyle görüşeceğim' },
+                        { role: 'agent', message: 'Yetkilimiz sizi arayacak.' },
+                    ],
+                }),
+            };
+        });
+        // Four business days later: past the 3-day pause that follows a real conversation.
+        clock(at('2026-12-15T11:00'));
+        strict_1.default.deepEqual(await callAccount(), { called: false, reason: 'handed_to_owner' });
+        strict_1.default.equal(store.get('users/u1')?.outreachHandedToOwner, true);
+        strict_1.default.deepEqual(await callAccount(), { called: false, reason: 'handed_to_owner' });
+        strict_1.default.deepEqual(dialled, [PHONE]);
+    });
 });

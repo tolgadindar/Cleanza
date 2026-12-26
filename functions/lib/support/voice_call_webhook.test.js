@@ -97,6 +97,7 @@ const turns = (...lines) => lines.map(([role, message]) => ({ role, message }));
     // Alakasız "yetkili" ve "insan" kullanımları.
     strict_1.default.equal((0, voice_call_webhook_1.wantsOwner)(turns(['user', 'Yetkili servis misiniz, arasınlar'], ['user', 'İnsanlar memnun mu?'], ['user', 'Ben yetkiliyim'])), false);
     strict_1.default.equal((0, voice_call_webhook_1.wantsOwner)(turns(['agent', 'Ekibimize ileteceğim.'], ['user', 'Tamam'])), false);
+    strict_1.default.equal((0, voice_call_webhook_1.wantsOwner)(turns(['agent', 'Yetkililerimiz sizi arayacaktır.'])), true);
     strict_1.default.equal((0, voice_call_webhook_1.wantsOwner)(undefined), false);
 });
 (0, node_test_1.default)('reklamdan gelen her arama talimatında devir cümlesi var', () => {
@@ -172,6 +173,12 @@ const leadCall = (conversationId, ...lines) => ({
         strict_1.default.equal(plain.assignedAgentId, null);
         strict_1.default.equal(plain.status, 'new');
         strict_1.default.equal(plain.priority, 'normal');
+        // Satıcı firma araması: "yetkili" dükkânın kendi yetkilisi, sahibe vaka açılmaz.
+        const shop = { ...leadCall('c3', ['user', 'Yetkiliyle görüşün'], ['user', 'Yetkiliyi arayın']) };
+        shop.conversation_initiation_client_data = { dynamic_variables: { case_id: 'shop1' } };
+        store.set('crm_cases/shop1', { tags: ['voice_ai', 'custom_call', 'seller_prospect'], status: 'waiting_for_internal_team' });
+        strict_1.default.equal(await post(shop), 'outbound_call_recorded_and_resolved');
+        strict_1.default.equal(store.has('crm_cases/voice_c3'), false);
     }
     finally {
         console.log = log;

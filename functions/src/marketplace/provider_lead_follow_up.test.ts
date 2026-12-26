@@ -232,7 +232,7 @@ describe('providerLeadFollowUpInstructions', () => {
 
   it('makes no job or earning promise and has the opt-out line', () => {
     const text = providerLeadFollowUpInstructions(true);
-    assert.match(text, /yapay zekâ asistanı/);
+    assert.match(text, /yapay zekâ olduğunu tekrar anlatma/);
     assert.match(text, /sözü verme/);
     assert.match(text, /bir daha aranmayacağını/);
     assert.match(text, /Ustadan üyelik ya da başvuru ücreti alınmadığını söyleyebilirsin\./);

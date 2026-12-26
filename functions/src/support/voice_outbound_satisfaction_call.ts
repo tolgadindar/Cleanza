@@ -1,6 +1,7 @@
 import { defineSecret } from 'firebase-functions/params';
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import { normalizePhoneE164 } from '../identity/phone_verification_core';
+import { customerCallScript } from './customer_call_script';
 
 /**
  * ElevenLabs outbound-call API key (separate from ELEVENLABS_WEBHOOK_SECRET,
@@ -65,7 +66,7 @@ export function isWithinIstanbulBusinessHours(date: Date = new Date()): boolean 
 export function namelessFirstMessage(dynamicVariables: Record<string, string>): string | undefined {
   if (text(dynamicVariables.customer_name)) return undefined;
   const topic = text(dynamicVariables.call_topic);
-  const intro = "Merhaba, ben Elif, Cleanza'nın yapay zekâ asistanıyım.";
+  const intro = "Merhaba, ben Elif, Cleanza'dan AI asistanınızım.";
   return topic
     ? `${intro} ${topic} hakkında bir dakikanızı alabilir miyim?`
     : `${intro} Bir dakikanızı alabilir miyim?`;
@@ -336,7 +337,7 @@ const DOCUMENT_PRIVACY_INSTRUCTION = `Belge güvenliğini şu cümleyle aynen an
 /**
  * Owner 2026-12-26: Elif calls every ad lead first; the owner talks only to the
  * people who insist. This sentence is how she hands one over, and
- * voice_call_webhook.ts looks for it in the transcript to open the owner's case:
+ * voice_handoff.ts looks for it in the transcript to open the owner's case:
  * change both together.
  */
 export const HANDOFF_SENTENCE = 'Yetkilimiz sizi arayacak.';
@@ -735,7 +736,7 @@ export async function triggerProviderLeadFollowUpCall(params: {
  */
 export function providerLeadFollowUpInstructions(smsSent: boolean): string {
   return [
-    "Cleanza'dan arayan yapay zekâ asistanı Elif olduğunu söyle.",
+    'Açılışta kendini tanıttın; kendini ya da yapay zekâ olduğunu tekrar anlatma.',
     "Kişinin Cleanza'ya usta olarak başvurduğunu ve başvurusunun alındığını söyle.",
     smsSent
       ? 'Usta başvurusu için ona bir SMS gönderdiğimizi söyle.'
@@ -924,11 +925,7 @@ export async function fetchCallResult(leadId: string, conversationId: string): P
 
 export function customerLeadFollowUpInstructions(serviceLabel: string): string {
   return [
-    "Cleanza'dan arayan yapay zekâ asistanı olduğunu söyle.",
-    `${serviceLabel} talebinin alındığını bildir.`,
-    'Uygun keşif/görüşme gününü ve işin temel bilgilerini sor.',
-    'Fiyat ve süre sözü verme.',
-    'Aldığın bilgileri ekibimize ileteceğini söyle.',
+    ...customerCallScript(serviceLabel),
     HANDOFF_INSTRUCTION,
     'Kişi böyle bir talep açmadığını söylerse özür dile, bir daha aranmayacağını belirt ve görüşmeyi kibarca bitir.',
   ].join(' ');

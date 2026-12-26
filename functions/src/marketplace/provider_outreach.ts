@@ -8,7 +8,8 @@
  *     only ASK for a call; the server decides.
  *
  * State on users/{uid}: `outreachCalls` (history with outcomes),
- * `outreachOptOut` (they asked us to stop — permanent).
+ * `outreachOptOut` (they asked us to stop — permanent), `outreachHandedToOwner`
+ * (Elif passed them on to the owner: no more application calls).
  */
 import { onRequest } from 'firebase-functions/v2/https';
 import { CRM_AUTOMATION_KEY, nextCaseNumber, safeEqualStrings } from '../admin/crm_workspace';
@@ -23,6 +24,7 @@ import {
   providerOnboardingCallCaseId,
   triggerProviderApplicationFollowUpCall,
 } from '../support/voice_outbound_satisfaction_call';
+import { linesWantOwner } from '../support/voice_handoff';
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import { PRODUCT_SERVICES } from './product_order_core';
 import { providerHasAnyCategory, ProviderUserDoc } from './provider_match_helpers';
@@ -111,7 +113,14 @@ function phoneOf(user: Json): string {
 export function outreachFacts(
   uid: string,
   user: Json,
-  extra: { nowMs: number; calls: OutreachCall[]; listingCount: number; optedOut?: boolean; calledByStaff?: boolean },
+  extra: {
+    nowMs: number;
+    calls: OutreachCall[];
+    listingCount: number;
+    optedOut?: boolean;
+    calledByStaff?: boolean;
+    handedToOwner?: boolean;
+  },
 ): OutreachFacts {
   return {
     nowMs: extra.nowMs,
@@ -119,6 +128,7 @@ export function outreachFacts(
     isTestAccount: user.isTestAccount === true || user.isTestData === true,
     optedOut: extra.optedOut === true || user.outreachOptOut === true,
     calledByStaff: extra.calledByStaff === true,
+    handedToOwner: extra.handedToOwner === true || user.outreachHandedToOwner === true,
     hasPhone: Boolean(phoneOf(user)),
     isApproved: isProviderApproved(user),
     isBlocked: isProviderBlocked(user),
@@ -283,8 +293,9 @@ const GIVE_UP_ON_RESULT_MS = 24 * 3600_000;
 async function readOutcomes(
   calls: OutreachCall[],
   nowMs: number,
-): Promise<{ calls: OutreachCall[]; optOutConversationId: string | null }> {
+): Promise<{ calls: OutreachCall[]; optOutConversationId: string | null; handedToOwner: boolean }> {
   let optOutConversationId: string | null = null;
+  let handedToOwner = false;
   const out: OutreachCall[] = [];
   for (const call of calls) {
     if (call.outcome !== null || !call.conversationId || nowMs - call.at < READ_RESULT_AFTER_MS) {
@@ -295,12 +306,13 @@ async function readOutcomes(
     if (report === 'unreadable') out.push({ ...call, outcome: 'unreadable' });
     else if (report) {
       if (saysDoNotCall(report.userLines)) optOutConversationId = call.conversationId;
+      if (linesWantOwner(report.agentLines, report.userLines)) handedToOwner = true;
       out.push({ ...call, outcome: report.outcome });
     } else {
       out.push(nowMs - call.at > GIVE_UP_ON_RESULT_MS ? { ...call, outcome: 'no_answer' } : call);
     }
   }
-  return { calls: out, optOutConversationId };
+  return { calls: out, optOutConversationId, handedToOwner };
 }
 
 // ------------------------------------------------------------- the request
@@ -394,6 +406,7 @@ export async function requestProviderCall(params: {
         listingCount,
         optedOut: read.optOutConversationId !== null,
         calledByStaff: applications.calledByStaff,
+        handedToOwner: read.handedToOwner,
       }),
     );
     if (verdict.call && verdict.firstCall) {
@@ -414,6 +427,7 @@ export async function requestProviderCall(params: {
       update.outreachOptOutAt = new Date(nowMs);
       update.outreachOptOutConversationId = read.optOutConversationId;
     }
+    if (read.handedToOwner && current.outreachHandedToOwner !== true) update.outreachHandedToOwner = true;
     if (Object.keys(update).length > 0) tx.set(ref, update, { merge: true });
     return { decision: verdict, fresh: current };
   });

@@ -180,8 +180,8 @@ async function loadProviderDocs(nowMs: number, onlyProviderId?: string) {
  * Finds providers stuck between "registered" and "approved" — either still
  * missing the category/city interview, or past that but missing the
  * always-required documents — and:
- *   - phones new sign-ups as the calling rules allow (first after the owner's
- *     head start, then at most three more times; provider_outreach_policy.ts),
+ *   - phones new sign-ups as the calling rules allow (Elif first, then at most
+ *     three more times; provider_outreach_policy.ts),
  *   - sends written reminders on day 1, 3 and 7,
  *   - suspends bidding on day 8 (owner spec, 2026-10-13).
  * `onboardingReminderTiersSent` on the user doc prevents re-sending a reminder;
