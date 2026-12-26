@@ -11,6 +11,7 @@ import { isProductInstallJob } from '../marketplace/product_order_core';
 import { markProductOrderPaid } from '../marketplace/product_orders';
 import { afterProductCheckout } from '../marketplace/product_checkout_return';
 import { systemRefundIyzicoPayment } from './iyzico_reversal';
+import { TRACK_PAGE } from '../marketplace/customer_request_link_core';
 
 const db = () => admin.firestore();
 
@@ -18,13 +19,17 @@ function tokenFrom(req: any): string {
   return typeof req.body?.token === 'string' ? req.body.token.trim() : '';
 }
 
-function page(ok: boolean): string {
-  const back = 'https://www.cleanza.com.tr/';
+/**
+ * Opens the customer's jobs in the web app, where a web payer is still signed
+ * in; the main site has no session. No automatic redirect: someone who paid
+ * from the Android app has no session in this browser and goes back to the app.
+ */
+export function paymentReturnPage(ok: boolean): string {
   const title = ok ? 'Ödeme doğrulandı' : 'Ödeme doğrulanamadı';
   const note = ok ?
-    'Ödemeniz güvenli havuza alındı. Cleanza uygulamasına yönlendiriliyorsunuz.' :
-    'Ödeme tamamlanamadı. Cleanza uygulamasına dönüp tekrar deneyebilirsiniz.';
-  return `<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="4;url=${back}"><body style="font-family:sans-serif;text-align:center;padding:48px 24px"><h1>${title}</h1><p>${note}</p><p><a href="${back}" style="display:inline-block;padding:14px 28px;background:#f59e0b;color:#1f2a1f;border-radius:10px;text-decoration:none;font-weight:700">Cleanza'ya dön</a></p></body></html>`;
+    'Ödemeniz güvenli havuza alındı.' :
+    'Ödeme tamamlanamadı. Talebinizi açıp yeniden deneyebilirsiniz.';
+  return `<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;text-align:center;padding:48px 24px"><h1>${title}</h1><p>${note}</p><p><a href="${TRACK_PAGE}" style="display:inline-block;padding:14px 28px;background:#f59e0b;color:#1f2a1f;border-radius:10px;text-decoration:none;font-weight:700">Talebimi aç</a></p><p>Android uygulamasından ödediyseniz bu sayfayı kapatıp uygulamaya dönün.</p></body></html>`;
 }
 
 export type SettleResult = { ok: boolean; reason: string; state?: string; paymentId?: string; jobId?: string };
@@ -131,7 +136,7 @@ export async function settleIyzicoCheckoutByToken(token: string): Promise<Settle
 export async function verifyIyzicoCallbackHandler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).send('Method Not Allowed');
   const token = tokenFrom(req);
-  if (!token || token.length > 256) return res.status(400).send(page(false));
+  if (!token || token.length > 256) return res.status(400).send(paymentReturnPage(false));
   try {
     const outcome = await settleIyzicoCheckoutByToken(token);
     console.log('IYZICO_CALLBACK_SETTLED', { ok: outcome.ok, reason: outcome.reason, state: outcome.state ?? null, paymentId: outcome.paymentId ?? null });
@@ -140,10 +145,10 @@ export async function verifyIyzicoCallbackHandler(req: any, res: any) {
       return null;
     });
     if (resultPage) return res.redirect(303, resultPage);
-    return res.status(outcome.ok ? 200 : 400).send(page(outcome.ok));
+    return res.status(outcome.ok ? 200 : 400).send(paymentReturnPage(outcome.ok));
   } catch (error) {
     console.error('IYZICO_CALLBACK_REJECTED', { correlationId: req.get?.('x-cloud-trace-context') ?? null, errorType: error instanceof Error ? error.name : 'unknown', message: error instanceof Error ? error.message : String(error) });
-    return res.status(400).send(page(false));
+    return res.status(400).send(paymentReturnPage(false));
   }
 }
 

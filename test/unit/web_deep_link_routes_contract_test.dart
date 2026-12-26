@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cleanza/core/auth/app_mode.dart';
+import 'package:cleanza/core/routing/app_host_context.dart';
 import 'package:cleanza/core/routing/app_routes.dart';
 import 'package:cleanza/core/routing/post_login_route_resolver.dart';
 import 'package:cleanza/models/user_model.dart';
@@ -67,6 +69,29 @@ void main() {
         expect(postLogin, contains('requestedRoute: AppRoutes.jobCreateRoute'));
       },
     );
+
+    test('main site sends customers to one address, never the usta site', () {
+      final customerApp = RegExp(
+        'CUSTOMER_APP_URL = "([^"]+)"',
+      ).firstMatch(siteTs)!.group(1)!;
+      final host = Uri.parse(customerApp).host;
+      expect(AppHostContext.isProviderOnlyHostname(host), isFalse);
+
+      final hosting =
+          jsonDecode(File('firebase.json').readAsStringSync())['hosting']
+              as List;
+      final landing = hosting.firstWhere((h) => h['target'] == 'landing');
+      final redirects = {
+        for (final r in landing['redirects'] as List)
+          r['source']: r['destination'],
+      };
+      // A sign-in is kept per address, so all of these must share one.
+      expect(redirects, {
+        '/t': '$customerApp/t',
+        '/takip': '$customerApp/#/customer-home',
+        '/indir': '$customerApp/indir',
+      });
+    });
 
     test('landing CTAs use canonical deep links', () {
       expect(

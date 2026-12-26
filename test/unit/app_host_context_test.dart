@@ -10,6 +10,14 @@ void main() {
         isTrue,
       );
       expect(
+        AppHostContext.isCustomerOnlyHostname('app.cleanza.com.tr'),
+        isTrue,
+      );
+      expect(
+        AppHostContext.isProviderOnlyHostname('app.cleanza.com.tr'),
+        isFalse,
+      );
+      expect(
         AppHostContext.isCustomerOnlyHostname('fakecleanza.com.tr'),
         isFalse,
       );

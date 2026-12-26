@@ -34,6 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.iyzicoPaymentCallback = void 0;
+exports.paymentReturnPage = paymentReturnPage;
 exports.settleIyzicoCheckoutByToken = settleIyzicoCheckoutByToken;
 exports.verifyIyzicoCallbackHandler = verifyIyzicoCallbackHandler;
 const admin = __importStar(require("firebase-admin"));
@@ -49,17 +50,22 @@ const product_order_core_1 = require("../marketplace/product_order_core");
 const product_orders_1 = require("../marketplace/product_orders");
 const product_checkout_return_1 = require("../marketplace/product_checkout_return");
 const iyzico_reversal_1 = require("./iyzico_reversal");
+const customer_request_link_core_1 = require("../marketplace/customer_request_link_core");
 const db = () => admin.firestore();
 function tokenFrom(req) {
     return typeof req.body?.token === 'string' ? req.body.token.trim() : '';
 }
-function page(ok) {
-    const back = 'https://www.cleanza.com.tr/';
+/**
+ * Opens the customer's jobs in the web app, where a web payer is still signed
+ * in; the main site has no session. No automatic redirect: someone who paid
+ * from the Android app has no session in this browser and goes back to the app.
+ */
+function paymentReturnPage(ok) {
     const title = ok ? 'Ödeme doğrulandı' : 'Ödeme doğrulanamadı';
     const note = ok ?
-        'Ödemeniz güvenli havuza alındı. Cleanza uygulamasına yönlendiriliyorsunuz.' :
-        'Ödeme tamamlanamadı. Cleanza uygulamasına dönüp tekrar deneyebilirsiniz.';
-    return `<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="4;url=${back}"><body style="font-family:sans-serif;text-align:center;padding:48px 24px"><h1>${title}</h1><p>${note}</p><p><a href="${back}" style="display:inline-block;padding:14px 28px;background:#f59e0b;color:#1f2a1f;border-radius:10px;text-decoration:none;font-weight:700">Cleanza'ya dön</a></p></body></html>`;
+        'Ödemeniz güvenli havuza alındı.' :
+        'Ödeme tamamlanamadı. Talebinizi açıp yeniden deneyebilirsiniz.';
+    return `<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;text-align:center;padding:48px 24px"><h1>${title}</h1><p>${note}</p><p><a href="${customer_request_link_core_1.TRACK_PAGE}" style="display:inline-block;padding:14px 28px;background:#f59e0b;color:#1f2a1f;border-radius:10px;text-decoration:none;font-weight:700">Talebimi aç</a></p><p>Android uygulamasından ödediyseniz bu sayfayı kapatıp uygulamaya dönün.</p></body></html>`;
 }
 /**
  * Verifies an iyzico checkout token with iyzico and settles the payment
@@ -160,7 +166,7 @@ async function verifyIyzicoCallbackHandler(req, res) {
         return res.status(405).send('Method Not Allowed');
     const token = tokenFrom(req);
     if (!token || token.length > 256)
-        return res.status(400).send(page(false));
+        return res.status(400).send(paymentReturnPage(false));
     try {
         const outcome = await settleIyzicoCheckoutByToken(token);
         console.log('IYZICO_CALLBACK_SETTLED', { ok: outcome.ok, reason: outcome.reason, state: outcome.state ?? null, paymentId: outcome.paymentId ?? null });
@@ -170,11 +176,11 @@ async function verifyIyzicoCallbackHandler(req, res) {
         });
         if (resultPage)
             return res.redirect(303, resultPage);
-        return res.status(outcome.ok ? 200 : 400).send(page(outcome.ok));
+        return res.status(outcome.ok ? 200 : 400).send(paymentReturnPage(outcome.ok));
     }
     catch (error) {
         console.error('IYZICO_CALLBACK_REJECTED', { correlationId: req.get?.('x-cloud-trace-context') ?? null, errorType: error instanceof Error ? error.name : 'unknown', message: error instanceof Error ? error.message : String(error) });
-        return res.status(400).send(page(false));
+        return res.status(400).send(paymentReturnPage(false));
     }
 }
 exports.iyzicoPaymentCallback = (0, https_1.onRequest)({ cors: false, invoker: 'public', secrets: [iyzico_config_1.IYZICO_API_KEY, iyzico_config_1.IYZICO_SECRET_KEY, ...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS] }, verifyIyzicoCallbackHandler);
