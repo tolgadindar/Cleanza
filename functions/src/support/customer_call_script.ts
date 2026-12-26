@@ -54,6 +54,22 @@ export const CUSTOMER_CALL_TEXTS = {
   close: "Talebinizi aldım. Usta arıyoruz, bulunca fiyatı telefonla ya da WhatsApp'tan bildiririz. Siz onaylamadan ödeme olmaz. İyi günler.",
 } as const;
 
+/**
+ * Replaces the lines above when the request link is switched on
+ * (system_settings/customerRequestLink): the caller gets an SMS link, finishes
+ * the request on the web and follows the offers there. WAITING FOR THE OWNER'S
+ * APPROVAL. customer_request_link_core.ts recognises "SMS ... bağlantı" in what
+ * Elif said, so keep both words in one sentence.
+ */
+export const CUSTOMER_LINK_CALL_TEXTS = {
+  price: 'Fiyatı usta veriyor, ben rakam söyleyemem. Teklif gelince SMS ile haber veririz, uygunsa onaylarsınız.',
+  payment: "Ustayı seçince Cleanza'dan kartla ödüyorsunuz. Ustaya elden para vermeyin.",
+  whereIsRequest: "Birazdan SMS ile bir bağlantı gelecek. Adresinizi yazıp gönderin, talebinizi ve teklifleri orada görürsünüz.",
+  whichUstas: 'İlçenizde bu işi yapan onaylı ustalar görüyor. Telefonunuzu ve açık adresinizi ödemeden önce görmüyorlar.',
+  photo: "Fotoğrafı SMS'teki bağlantıdan eklersiniz.",
+  close: "Birazdan SMS ile bir bağlantı gelecek. Adresinizi yazıp gönderin, ustalar o zaman görür. İyi günler.",
+} as const;
+
 /** Wording rules shared by every script (signs of AI writing + owner, 2026-12-26). */
 export const SPEAKING_RULES = [
   'Açılışta kendini tanıttın; kendini ya da yapay zekâ olduğunu tekrar anlatma.',
@@ -64,8 +80,8 @@ export const SPEAKING_RULES = [
   '"İyi günler" demeden görüşmeyi kapatma.',
 ];
 
-export function customerCallScript(serviceLabel: string): string[] {
-  const t = CUSTOMER_CALL_TEXTS;
+export function customerCallScript(serviceLabel: string, withLink = false): string[] {
+  const t = withLink ? { ...CUSTOMER_CALL_TEXTS, ...CUSTOMER_LINK_CALL_TEXTS } : CUSTOMER_CALL_TEXTS;
   const [first, second] = CUSTOMER_JOB_QUESTIONS[serviceLabel] ?? t.unknownService;
   return [
     `Kişi Cleanza'dan ${serviceLabel} hizmeti istedi. Görüşme iki üç dakika sürebilir.`,

@@ -678,8 +678,10 @@ export async function triggerCustomerLeadFollowUpCall(params: {
   toNumber: string;
   serviceLabel: string;
   attempt: number;
+  /** The request link is switched on: Elif announces the SMS (customer_request_link.ts). */
+  withLink: boolean;
 }): Promise<{ ok: boolean; conversationId?: string }> {
-  const { leadId, toNumber, serviceLabel, attempt } = params;
+  const { leadId, toNumber, serviceLabel, attempt, withLink } = params;
   const result = await placeOutboundCall({
     logContext: { leadId, kind: 'customer_lead_follow_up', attempt },
     toNumber,
@@ -688,7 +690,7 @@ export async function triggerCustomerLeadFollowUpCall(params: {
       call_topic: `${serviceLabel} talebiniz`,
       case_id: `lead_${leadId}`,
       customer_name: '',
-      custom_instructions: customerLeadFollowUpInstructions(serviceLabel),
+      custom_instructions: customerLeadFollowUpInstructions(serviceLabel, withLink),
     },
   });
   return result.ok ? { ok: true, conversationId: result.conversationId } : { ok: false };
@@ -923,9 +925,9 @@ export async function fetchCallResult(leadId: string, conversationId: string): P
   }
 }
 
-export function customerLeadFollowUpInstructions(serviceLabel: string): string {
+export function customerLeadFollowUpInstructions(serviceLabel: string, withLink = false): string {
   return [
-    ...customerCallScript(serviceLabel),
+    ...customerCallScript(serviceLabel, withLink),
     HANDOFF_INSTRUCTION,
     'Kişi böyle bir talep açmadığını söylerse özür dile, bir daha aranmayacağını belirt ve görüşmeyi kibarca bitir.',
   ].join(' ');

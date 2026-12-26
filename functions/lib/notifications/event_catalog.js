@@ -12,7 +12,7 @@ exports.EVENT_COPY = {
         title: 'Yeni teklif aldınız',
         body: 'İş talebinize yeni teklif geldi. Teklifleri inceleyip ustanızı seçin.',
         emailSubject: 'Cleanza Company | Yeni teklif aldınız',
-        smsBody: 'Cleanza: İş talebinize yeni teklif geldi. Uygun ustayı kaçırmadan teklifinizi inceleyin.',
+        smsBody: 'Cleanza: İş talebinize yeni teklif geldi. Teklifi inceleyin: https://cleanza.com.tr/takip',
         actionRoute: '/job_detail',
     },
     offerAccepted: {

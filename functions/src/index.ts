@@ -89,6 +89,7 @@ import { submitProviderOffer } from './marketplace/submit_provider_offer';
 import { submitProviderQuickLead } from './marketplace/provider_quick_lead';
 import { submitCustomerQuickLead } from './marketplace/customer_quick_lead';
 import { customerLeadFollowUpCron } from './marketplace/customer_lead_follow_up';
+import { customerRequestLink, customerRequestLinkCron } from './marketplace/customer_request_link';
 import { updateProviderOffer } from './marketplace/update_provider_offer';
 import { inviteProviderToCleanzaJob } from './marketplace/cleanza_job_invite';
 import {
@@ -328,6 +329,7 @@ import {
 } from './admin/admin_operations';
 
 export { listIncompleteSignups } from './admin/incomplete_signups';
+export { createCustomerAppHandoff, redeemCustomerAppHandoff } from './identity/customer_app_handoff';
 export { createProviderSignupLink, providerSignupLink } from './identity/provider_signup_link';
 export { sendProviderSignupSms, providerSignupSmsCron } from './identity/provider_signup_sms';
 export { firstProductSmsCron } from './marketplace/first_product_sms';
@@ -719,6 +721,8 @@ export {
   submitProviderQuickLead,
   submitCustomerQuickLead,
   customerLeadFollowUpCron,
+  customerRequestLink,
+  customerRequestLinkCron,
   updateProviderOffer,
   inviteProviderToCleanzaJob,
   listProjectDeskQueue,
