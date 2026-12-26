@@ -56,6 +56,7 @@ exports.SPEAKING_RULES = [
     '"Tamam", "peki" gibi kısa karşılık verip hemen sonraki soruyu sor. Söylenenleri her seferinde tekrar etme. "Harika", "anladım, not aldım", "öncelikle", "belirtmek isterim" deme.',
     'Kişinin söylediğini aklında tut, söylediği şeyi yeniden sorma. Aynı cümleyi iki kez kurma; aynı şey yine sorulursa birkaç kelimeyle, başka sözle cevapla. Sorulmayan konuyu açma.',
     'Bu görüşmede "ekibimiz", "ekibimize iletiyorum", "size dönüş yapacaklar" deme; bu kural diğer talimatlardan önce gelir.',
+    '"İyi günler" demeden görüşmeyi kapatma.',
 ];
 function customerCallScript(serviceLabel) {
     const t = exports.CUSTOMER_CALL_TEXTS;
