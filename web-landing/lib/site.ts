@@ -7,10 +7,10 @@ export const SITE_URL = legalCompany.website;
 // visitor there, on ANY path, sees ProviderQuickLeadScreen. Keep it for
 // provider links only.
 export const APP_URL = "https://cleanza-app-35ca2.web.app";
-// Customer-safe neutral host (shows the Müşteri/Usta/Kurumsal picker, not
-// the provider-only screen) — use until app.cleanza.com.tr's custom domain
-// is verified in the Firebase Hosting console, then switch this to
-// https://app.cleanza.com.tr and drop the distinction.
+// The customer web app (hosting site cleanza-d4662). It moves to
+// https://app.cleanza.com.tr once that domain is connected to the SAME site.
+// The redirects /t, /takip and /indir in firebase.json must name the same
+// address: sessions are kept per address (web_deep_link_routes_contract_test).
 export const CUSTOMER_APP_URL = "https://cleanza-d4662.web.app";
 export const GOOGLE_PLAY_URL =
   "https://play.google.com/store/apps/details?id=com.birtakimyazilim.cleanza";
