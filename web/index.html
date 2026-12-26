@@ -75,6 +75,55 @@
   <meta name="facebook-domain-verification" content="2rvb6rpcxj5pakptz4e1360s7ki6t0" />
   <link rel="manifest" href="manifest.json">
 
+  <script id="old-address-move">
+    // cleanza-d4662.web.app is the old address of the customer web app; the
+    // new one is app.cleanza.com.tr, on the same hosting site. Firebase Hosting
+    // cannot redirect a single address of a site, so the page moves itself and
+    // keeps the path, the query and the route. It stays here for the CRM, for
+    // anyone still signed in or with a half-filled request (both are kept per
+    // address), and whenever the new address does not answer.
+    (function () {
+      if (window.location.hostname !== 'cleanza-d4662.web.app') return;
+      var loc = window.location;
+      if (/^(#?\/)?(crm|dev)(\/|\?|$)/.test(loc.hash) || /^\/(crm|dev)(\/|$)/.test(loc.pathname)) return;
+      try {
+        if (localStorage.getItem('flutter.cleanza_job_draft_v1') ||
+            localStorage.getItem('flutter.cleanza_phone_request_token')) return;
+      } catch (_) { return; }
+
+      function signedOut(done) {
+        var missing = false;
+        var request = indexedDB.open('firebaseLocalStorageDb');
+        // No sign-in was ever stored: undo the creation, Firebase makes its own.
+        request.onupgradeneeded = function () { missing = true; request.transaction.abort(); };
+        request.onerror = function (event) { event.preventDefault(); done(missing); };
+        request.onsuccess = function () {
+          var db = request.result;
+          try {
+            var keys = db.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAllKeys();
+            keys.onsuccess = function () {
+              db.close();
+              done(!keys.result.some(function (key) { return String(key).indexOf('firebase:authUser:') === 0; }));
+            };
+            keys.onerror = function () { db.close(); done(false); };
+          } catch (_) { db.close(); done(false); }
+        };
+      }
+
+      try {
+        var started = Date.now();
+        signedOut(function (free) {
+          if (!free) return;
+          var target = 'https://app.cleanza.com.tr';
+          fetch(target + '/version.json', { mode: 'no-cors', cache: 'no-store' }).then(function () {
+            // Never pull the page away from someone who has begun using it.
+            if (Date.now() - started > 3000) return;
+            loc.replace(target + loc.pathname + loc.search + loc.hash);
+          }).catch(function () {});
+        });
+      } catch (_) {}
+    })();
+  </script>
   <script>
     (function () {
       var host = (window.location.hostname || '').toLowerCase();

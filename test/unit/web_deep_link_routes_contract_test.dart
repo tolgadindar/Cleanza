@@ -68,6 +68,22 @@ void main() {
       },
     );
 
+    test('old customer address moves guests only, to the same new address', () {
+      final index = File('web/index.html').readAsStringSync();
+      final customerApp = RegExp(
+        'CUSTOMER_APP_URL = "([^"]+)"',
+      ).firstMatch(siteTs)!.group(1)!;
+      expect(index, contains("var target = '$customerApp';"));
+      expect(
+        index,
+        contains("window.location.hostname !== 'cleanza-d4662.web.app'"),
+      );
+      // CRM, a stored sign-in and a half-filled request keep the visitor there.
+      expect(index, contains('(crm|dev)'));
+      expect(index, contains('firebase:authUser:'));
+      expect(index, contains('flutter.cleanza_job_draft_v1'));
+    });
+
     test('landing CTAs use canonical deep links', () {
       expect(
         siteTs,
