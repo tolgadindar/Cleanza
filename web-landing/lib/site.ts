@@ -7,11 +7,9 @@ export const SITE_URL = legalCompany.website;
 // visitor there, on ANY path, sees ProviderQuickLeadScreen. Keep it for
 // provider links only.
 export const APP_URL = "https://cleanza-app-35ca2.web.app";
-// Customer-safe neutral host (shows the Müşteri/Usta/Kurumsal picker, not
-// the provider-only screen) — use until app.cleanza.com.tr's custom domain
-// is verified in the Firebase Hosting console, then switch this to
-// https://app.cleanza.com.tr and drop the distinction.
-export const CUSTOMER_APP_URL = "https://cleanza-d4662.web.app";
+// The customer web app: a custom domain on hosting site cleanza-d4662 (that
+// web.app address keeps working).
+export const CUSTOMER_APP_URL = "https://app.cleanza.com.tr";
 export const GOOGLE_PLAY_URL =
   "https://play.google.com/store/apps/details?id=com.birtakimyazilim.cleanza";
 
