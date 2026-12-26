@@ -57,6 +57,42 @@ const src = (0, node_fs_1.readFileSync)((0, node_path_1.join)(root, 'src', 'mark
         const out = (0, provider_quick_lead_1.sanitizeAttribution)({ utm_campaign: 'a'.repeat(500) });
         strict_1.default.equal(out?.utm_campaign.length, 80);
     });
+    (0, node_test_1.it)('keeps Google click ids whole or not at all', () => {
+        const gclid = `Cj0KCQiA-${'aB3_'.repeat(30)}`;
+        strict_1.default.deepEqual((0, provider_quick_lead_1.sanitizeAttribution)({ gclid, gbraid: '0AAAAAo_x-1', wbraid: 'CkEKCQ' }), {
+            gclid, gbraid: '0AAAAAo_x-1', wbraid: 'CkEKCQ',
+        });
+        for (const bad of ['', 'a b', '<script>', 'x'.repeat(513), 5]) {
+            strict_1.default.equal((0, provider_quick_lead_1.sanitizeAttribution)({ gclid: bad }), null);
+        }
+    });
+    (0, node_test_1.it)('marks ad consent only next to a click id', () => {
+        strict_1.default.deepEqual((0, provider_quick_lead_1.sanitizeAttribution)({ gclid: 'abc', ad_consent: 'yes' }), { gclid: 'abc', ad_consent: 'yes' });
+        strict_1.default.deepEqual((0, provider_quick_lead_1.sanitizeAttribution)({ gclid: 'abc', ad_consent: 'no' }), { gclid: 'abc' });
+        strict_1.default.deepEqual((0, provider_quick_lead_1.sanitizeAttribution)({ utm_source: 'google', ad_consent: 'yes' }), { utm_source: 'google' });
+    });
+    (0, node_test_1.it)('the ad pages load the Google tag only after consent and report the right conversions', () => {
+        const repo = (0, node_path_1.join)(root, '..');
+        const go = (name) => (0, node_fs_1.readFileSync)((0, node_path_1.join)(repo, 'web', 'go', name), 'utf8').replace(/\r\n/g, '\n');
+        const customer = go('halletsin.html');
+        const provider = go('usta-basvuru.html');
+        const label = /_googleAdsLeadConversionLabel = '([^']+)'/.exec((0, node_fs_1.readFileSync)((0, node_path_1.join)(repo, 'lib', 'services', 'analytics_service.dart'), 'utf8'))[1];
+        strict_1.default.ok(customer.includes(`var ADS_LEAD_LABEL = '${label}';`));
+        for (const page of [customer, provider]) {
+            // Injected by script once, never a <script src> in the markup.
+            strict_1.default.doesNotMatch(page, /<script[^>]+googletagmanager/);
+            strict_1.default.equal(page.split('googletagmanager.com/gtag/js').length, 2);
+            strict_1.default.match(page, /var ADS_ID = 'AW-18548590476';/);
+            strict_1.default.match(page, /window\.gtag\('config', ADS_ID\);/);
+            strict_1.default.match(page, /\['gclid','gbraid','wbraid'\]/);
+        }
+        strict_1.default.match(customer, /if \(stored === 'yes'\) enableMeasurement\(\);/);
+        strict_1.default.match(customer, /if \(!lead\.usta\) \{[^}]*\}\)\);\n {6}track\('conversion', \{ send_to: ADS_LEAD_LABEL, transaction_id: lead\.id \}\);/);
+        strict_1.default.match(provider, /if \(stored === 'yes'\) enableMeasurement\(\);/);
+        strict_1.default.match(provider, /window\.gtag\('event', 'seller_application_submitted', params\)/);
+        // A seller is not a customer conversion.
+        strict_1.default.doesNotMatch(provider, /RqWuCOe|'conversion'/);
+    });
     (0, node_test_1.it)('the team alert has name, phone, a WhatsApp link and the campaign', () => {
         const { subject, body } = (0, provider_quick_lead_1.buildLeadAlertEmail)({
             fullName: 'Ahmet Usta',

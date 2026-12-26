@@ -78,6 +78,12 @@ export function sanitizeExperienceBand(raw: unknown): string | null {
 
 const ATTRIBUTION_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'funnel'] as const;
 const ATTRIBUTION_VALUE_MAX = 80;
+/**
+ * Google Ads click ids, so a paid job can later be uploaded to Google as an
+ * offline sale. Case-sensitive and useless if altered: kept whole or dropped.
+ */
+const CLICK_ID_KEYS = ['gclid', 'gbraid', 'wbraid'] as const;
+const CLICK_ID_PATTERN = /^[A-Za-z0-9_-]{1,512}$/;
 const ALERT_TIMEOUT_MS = 5000;
 
 const ACCOUNT_OUTCOME_NOTES: Record<FormAccountOutcome, string> = {
@@ -99,6 +105,15 @@ export function sanitizeAttribution(raw: unknown): Record<string, string> | null
     if (typeof value !== 'string') continue;
     const cleaned = value.replace(/[^\p{L}\p{N}_\-. ]/gu, '').trim().slice(0, ATTRIBUTION_VALUE_MAX);
     if (cleaned) out[key] = cleaned;
+  }
+  for (const key of CLICK_ID_KEYS) {
+    const value = (raw as Record<string, unknown>)[key];
+    if (typeof value === 'string' && CLICK_ID_PATTERN.test(value)) out[key] = value;
+  }
+  // Only next to a click id: the visitor had already allowed ad measurement
+  // when the form was sent. An upload to Google may use these rows only.
+  if (CLICK_ID_KEYS.some((key) => out[key]) && (raw as Record<string, unknown>).ad_consent === 'yes') {
+    out.ad_consent = 'yes';
   }
   return Object.keys(out).length > 0 ? out : null;
 }

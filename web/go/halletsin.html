@@ -12,8 +12,9 @@
     request lands in the same CRM card. Keep labels in sync with
     JobIntakeConfig.mainCategoryLabels.
     Ad links: /go/halletsin?hizmet=<label>&utm_source=...&utm_campaign=... - the
-    service is preselected and the UTM fields are saved with the request.
-    GA4 + Meta Pixel load only after the visitor accepts analytics cookies.
+    service is preselected; the UTM fields and Google's click ids
+    (gclid/gbraid/wbraid) are saved with the request.
+    GA4, Google Ads + Meta Pixel load only after the visitor accepts analytics cookies.
   -->
   <style>
     *{box-sizing:border-box}html,body{min-height:100%;margin:0}
@@ -149,7 +150,7 @@
     var refHost = '';
     try { refHost = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
     if (q.get('fbclid')) { attribution.utm_source = 'meta'; attribution.utm_medium = 'fbclid_etiketsiz'; }
-    else if (q.get('gclid')) { attribution.utm_source = 'google'; attribution.utm_medium = 'gclid_etiketsiz'; }
+    else if (q.get('gclid') || q.get('gbraid') || q.get('wbraid')) { attribution.utm_source = 'google'; attribution.utm_medium = 'gclid_etiketsiz'; }
     else if (refHost && refHost !== location.hostname) { attribution.utm_source = refHost; attribution.utm_medium = 'referral'; }
   }
   try {
@@ -208,6 +209,18 @@
   }
   function withAttribution(params) {
     UTM_KEYS.forEach(function (k) { if (attribution[k]) params[k] = attribution[k]; });
+    return params;
+  }
+  // Google's click ids go only into the saved request (a paid job can later be
+  // reported to Google), never into browser storage, links or analytics events.
+  // ad_consent marks the rows whose visitor had already allowed ad measurement.
+  function withClickIds(params) {
+    ['gclid','gbraid','wbraid'].forEach(function (k) {
+      var v = q.get(k);
+      if (!v) return;
+      params[k] = v;
+      try { if (window.localStorage.getItem(CONSENT_KEY) === 'yes') params.ad_consent = 'yes'; } catch (e) {}
+    });
     return params;
   }
 
@@ -290,6 +303,9 @@
   // Same ids and the same consent rule as web/index.html. Never sends the phone,
   // name or note: only the service label, the funnel and the campaign fields.
   var GA4_ID = 'G-TX7Y0PRX2K';
+  var ADS_ID = 'AW-18548590476';
+  // The account's "Kişi" action, same label as lib/services/analytics_service.dart.
+  var ADS_LEAD_LABEL = 'AW-18548590476/RqWuCOe_2a8dEIyP1IxF';
   var PIXEL_ID = '2168595740419823';
   var CONSENT_KEY = 'cleanza_halletsin_analytics';
   var analyticsOn = false;
@@ -311,6 +327,7 @@
     document.head.appendChild(s);
     window.gtag('js', new Date());
     window.gtag('config', GA4_ID, { send_page_view: true });
+    window.gtag('config', ADS_ID);
     // Form opened (once per page load). A request is counted separately, below,
     // and only after the server has saved it.
     track('customer_quick_lead_form_view', withAttribution({ funnel: 'halletsin_html', preset_category: presetLabel || '(yok)' }));
@@ -338,6 +355,7 @@
     // An usta who applied through this form is not a customer conversion.
     if (!lead.usta) {
       track('customer_quick_lead_submitted', withAttribution({ category: lead.category, funnel: 'halletsin_html' }));
+      track('conversion', { send_to: ADS_LEAD_LABEL, transaction_id: lead.id });
       if (pixelOn && window.fbq) {
         try {
           window.fbq('trackCustom', 'CustomerLeadSubmitted', { content_name: 'customer_quick_lead', content_category: lead.category }, { eventID: lead.id });
@@ -408,7 +426,7 @@
     if (fullName) data.fullName = fullName;
     if (note) data.note = note;
     if (website) data.website = website;
-    data.attribution = withAttribution({ funnel: 'halletsin_html' });
+    data.attribution = withClickIds(withAttribution({ funnel: 'halletsin_html' }));
     submitting = true;
     btn.disabled = true; btn.textContent = 'Gönderiliyor...';
     var ctrl = window.AbortController ? new AbortController() : null;

@@ -226,8 +226,25 @@
     if (d.indexOf('0') === 0 && d.length === 11) d = d.slice(1);
     return d;
   }
-  // Meta Pixel: same dataset id and same rule as web/index.html - it loads only
-  // after the visitor accepts analytics cookies. No name or phone is sent.
+  // Meta Pixel and Google tag (GA4 + Ads): same ids and same rule as
+  // web/index.html - they load only after the visitor accepts analytics cookies.
+  // No name or phone is sent.
+  var GA4_ID = 'G-TX7Y0PRX2K';
+  var ADS_ID = 'AW-18548590476';
+  var googleOn = false;
+  function initGoogle() {
+    if (googleOn) return;
+    googleOn = true;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { window.dataLayer.push(arguments); };
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA4_ID;
+    document.head.appendChild(s);
+    window.gtag('js', new Date());
+    window.gtag('config', GA4_ID, { send_page_view: true });
+    window.gtag('config', ADS_ID);
+  }
   var PIXEL_ID = '2168595740419823';
   var CONSENT_KEY = 'cleanza_halletsin_analytics';
   var pixelOn = false;
@@ -244,11 +261,18 @@
   var stored = null;
   try { stored = window.localStorage.getItem(CONSENT_KEY); } catch (e) {}
   var answered = stored === 'yes' || stored === 'no';
-  // A saved application Meta has not been told about; waits for permission.
+  // A saved application Google/Meta have not been told about; waits for permission.
   var savedLead = false;
   function reportLead() {
     if (!savedLead || !pixelOn || !window.fbq) return;
     savedLead = false;
+    // A seller application is not the account's "Kişi" (customer) conversion,
+    // so Google gets a GA4 event of its own and no conversion label.
+    if (sellerMode && googleOn) {
+      var params = { funnel: 'satici_html' };
+      ['utm_source','utm_medium','utm_campaign','utm_content'].forEach(function (k) { if (attribution[k]) params[k] = attribution[k]; });
+      try { window.gtag('event', 'seller_application_submitted', params); } catch (_) {}
+    }
     try {
       window.fbq('track', 'Lead', { content_name: sellerMode ? 'seller_application' : 'provider_application', status: 'submitted' });
       sellerStep('lead_istendi');
@@ -257,14 +281,15 @@
       });
     } catch (_) { /* Analytics must not turn a saved application into an error. */ }
   }
-  if (stored === 'yes') initPixel();
+  function enableMeasurement() { initGoogle(); initPixel(); }
+  if (stored === 'yes') enableMeasurement();
   else if (stored !== 'no') consentBar.hidden = false;
   function choose(v) {
     answered = true;
     try { window.localStorage.setItem(CONSENT_KEY, v); } catch (e) {}
     consentBar.hidden = true;
     doneAsk.hidden = true;
-    if (v === 'yes') { initPixel(); reportLead(); }
+    if (v === 'yes') { enableMeasurement(); reportLead(); }
   }
   document.getElementById('done-ask-yes').addEventListener('click', function () { choose('yes'); });
   document.getElementById('done-ask-no').addEventListener('click', function () { choose('no'); });
@@ -307,6 +332,17 @@
     }
     attribution.funnel = sellerMode ? 'satici_html' : 'usta_html';
     data.attribution = attribution;
+    // Seller ads: Google's click ids go only into the saved application, never
+    // into browser storage or analytics events. ad_consent marks the rows whose
+    // visitor had already allowed ad measurement.
+    if (sellerMode) {
+      ['gclid','gbraid','wbraid'].forEach(function (k) {
+        var v = q.get(k);
+        if (!v) return;
+        attribution[k] = v;
+        try { if (window.localStorage.getItem(CONSENT_KEY) === 'yes') attribution.ad_consent = 'yes'; } catch (e) {}
+      });
+    }
     sending = true;
     btn.disabled = true; btn.textContent = 'Gönderiliyor...';
     sellerStep('gonder_basildi');

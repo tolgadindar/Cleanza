@@ -115,6 +115,12 @@ function sanitizeExperienceBand(raw) {
 }
 const ATTRIBUTION_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'funnel'];
 const ATTRIBUTION_VALUE_MAX = 80;
+/**
+ * Google Ads click ids, so a paid job can later be uploaded to Google as an
+ * offline sale. Case-sensitive and useless if altered: kept whole or dropped.
+ */
+const CLICK_ID_KEYS = ['gclid', 'gbraid', 'wbraid'];
+const CLICK_ID_PATTERN = /^[A-Za-z0-9_-]{1,512}$/;
 const ALERT_TIMEOUT_MS = 5000;
 const ACCOUNT_OUTCOME_NOTES = {
     created: 'Hesap: açıldı, onay bekliyor.',
@@ -136,6 +142,16 @@ function sanitizeAttribution(raw) {
         const cleaned = value.replace(/[^\p{L}\p{N}_\-. ]/gu, '').trim().slice(0, ATTRIBUTION_VALUE_MAX);
         if (cleaned)
             out[key] = cleaned;
+    }
+    for (const key of CLICK_ID_KEYS) {
+        const value = raw[key];
+        if (typeof value === 'string' && CLICK_ID_PATTERN.test(value))
+            out[key] = value;
+    }
+    // Only next to a click id: the visitor had already allowed ad measurement
+    // when the form was sent. An upload to Google may use these rows only.
+    if (CLICK_ID_KEYS.some((key) => out[key]) && raw.ad_consent === 'yes') {
+        out.ad_consent = 'yes';
     }
     return Object.keys(out).length > 0 ? out : null;
 }

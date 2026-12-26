@@ -65,6 +65,46 @@ describe('usta ad funnel: provider quick lead', () => {
     assert.equal(out?.utm_campaign.length, 80);
   });
 
+  it('keeps Google click ids whole or not at all', () => {
+    const gclid = `Cj0KCQiA-${'aB3_'.repeat(30)}`;
+    assert.deepEqual(sanitizeAttribution({ gclid, gbraid: '0AAAAAo_x-1', wbraid: 'CkEKCQ' }), {
+      gclid, gbraid: '0AAAAAo_x-1', wbraid: 'CkEKCQ',
+    });
+    for (const bad of ['', 'a b', '<script>', 'x'.repeat(513), 5]) {
+      assert.equal(sanitizeAttribution({ gclid: bad }), null);
+    }
+  });
+
+  it('marks ad consent only next to a click id', () => {
+    assert.deepEqual(sanitizeAttribution({ gclid: 'abc', ad_consent: 'yes' }), { gclid: 'abc', ad_consent: 'yes' });
+    assert.deepEqual(sanitizeAttribution({ gclid: 'abc', ad_consent: 'no' }), { gclid: 'abc' });
+    assert.deepEqual(sanitizeAttribution({ utm_source: 'google', ad_consent: 'yes' }), { utm_source: 'google' });
+  });
+
+  it('the ad pages load the Google tag only after consent and report the right conversions', () => {
+    const repo = join(root, '..');
+    const go = (name: string) => readFileSync(join(repo, 'web', 'go', name), 'utf8').replace(/\r\n/g, '\n');
+    const customer = go('halletsin.html');
+    const provider = go('usta-basvuru.html');
+    const label = /_googleAdsLeadConversionLabel = '([^']+)'/.exec(
+      readFileSync(join(repo, 'lib', 'services', 'analytics_service.dart'), 'utf8'))![1];
+    assert.ok(customer.includes(`var ADS_LEAD_LABEL = '${label}';`));
+    for (const page of [customer, provider]) {
+      // Injected by script once, never a <script src> in the markup.
+      assert.doesNotMatch(page, /<script[^>]+googletagmanager/);
+      assert.equal(page.split('googletagmanager.com/gtag/js').length, 2);
+      assert.match(page, /var ADS_ID = 'AW-18548590476';/);
+      assert.match(page, /window\.gtag\('config', ADS_ID\);/);
+      assert.match(page, /\['gclid','gbraid','wbraid'\]/);
+    }
+    assert.match(customer, /if \(stored === 'yes'\) enableMeasurement\(\);/);
+    assert.match(customer, /if \(!lead\.usta\) \{[^}]*\}\)\);\n {6}track\('conversion', \{ send_to: ADS_LEAD_LABEL, transaction_id: lead\.id \}\);/);
+    assert.match(provider, /if \(stored === 'yes'\) enableMeasurement\(\);/);
+    assert.match(provider, /window\.gtag\('event', 'seller_application_submitted', params\)/);
+    // A seller is not a customer conversion.
+    assert.doesNotMatch(provider, /RqWuCOe|'conversion'/);
+  });
+
   it('the team alert has name, phone, a WhatsApp link and the campaign', () => {
     const { subject, body } = buildLeadAlertEmail({
       fullName: 'Ahmet Usta',
