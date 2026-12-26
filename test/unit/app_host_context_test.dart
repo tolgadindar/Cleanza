@@ -10,14 +10,6 @@ void main() {
         isTrue,
       );
       expect(
-        AppHostContext.isCustomerOnlyHostname('app.cleanza.com.tr'),
-        isTrue,
-      );
-      expect(
-        AppHostContext.isProviderOnlyHostname('app.cleanza.com.tr'),
-        isFalse,
-      );
-      expect(
         AppHostContext.isCustomerOnlyHostname('fakecleanza.com.tr'),
         isFalse,
       );
@@ -34,6 +26,14 @@ void main() {
         ),
         isFalse,
       );
+    });
+
+    test('customer web app addresses keep the full login choice', () {
+      // Ustas and staff also sign in there, on the old and the new address.
+      for (final host in ['cleanza-d4662.web.app', 'app.cleanza.com.tr']) {
+        expect(AppHostContext.isCustomerOnlyHostname(host), isFalse);
+        expect(AppHostContext.isProviderOnlyHostname(host), isFalse);
+      }
     });
 
     test('localhost remains unified development fallback', () {
