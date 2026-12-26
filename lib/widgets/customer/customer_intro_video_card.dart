@@ -11,7 +11,7 @@ class CustomerIntroVideoCard extends StatelessWidget {
 
   /// The customer web host; the same build is mirrored to the other hosts.
   static const String videoUrl =
-      'https://cleanza-d4662.web.app/musteri-tanitim.html';
+      'https://app.cleanza.com.tr/musteri-tanitim.html';
 
   /// Bundled copy of web/videos/musteri-tanitim-poster.jpg.
   static const String posterAsset = 'assets/images/musteri-tanitim-poster.jpg';

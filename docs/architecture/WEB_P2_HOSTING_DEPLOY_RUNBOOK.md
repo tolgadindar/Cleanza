@@ -8,7 +8,7 @@ Worktree: `C:\Cleanza\cleanza_phase2_clean`
 | Hostname | Firebase target | Artifact | Purpose |
 |----------|-----------------|----------|---------|
 | `cleanza.com.tr`, `www.cleanza.com.tr` | `landing` | `web-landing` (Next.js) | Public marketing & legal |
-| `app.cleanza.com.tr` (not connected yet) | `admin` | `build/web` (Flutter) | Customer web app |
+| `app.cleanza.com.tr` | `admin` | `build/web` (Flutter) | Customer web app |
 | `cleanza-app-35ca2.web.app` | `app` | `build/web` (Flutter, same build) | Usta only (`app_host_context.dart`) |
 | `admin.cleanza.com.tr` | `admin` | `build/web` (Flutter, same build) | Staff CRM (`#/crm/*`) |
 

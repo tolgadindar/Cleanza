@@ -22,17 +22,17 @@
       "redirects": [
         {
           "source": "/t",
-          "destination": "https://cleanza-d4662.web.app/t",
+          "destination": "https://app.cleanza.com.tr/t",
           "type": 302
         },
         {
           "source": "/takip",
-          "destination": "https://cleanza-d4662.web.app/#/customer-home",
+          "destination": "https://app.cleanza.com.tr/#/customer-home",
           "type": 302
         },
         {
           "source": "/indir",
-          "destination": "https://cleanza-d4662.web.app/indir",
+          "destination": "https://app.cleanza.com.tr/indir",
           "type": 302
         }
       ],

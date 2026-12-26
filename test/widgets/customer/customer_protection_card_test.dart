@@ -100,7 +100,7 @@ void main() {
       expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
 
       // The card opens the static player page; page, video and poster exist.
-      expect(CustomerIntroVideoCard.videoUrl, 'https://cleanza-d4662.web.app/musteri-tanitim.html');
+      expect(CustomerIntroVideoCard.videoUrl, 'https://app.cleanza.com.tr/musteri-tanitim.html');
       final page = _src('web/musteri-tanitim.html');
       expect(page, contains('src="/videos/musteri-tanitim.mp4"'));
       expect(page, contains('poster="/videos/musteri-tanitim-poster.jpg"'));
