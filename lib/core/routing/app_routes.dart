@@ -45,6 +45,9 @@ class AppRoutes {
   /// web sitesinden derin bağlantı için (2026-11-22). Her zaman herkese
   /// açık: GuestJobStartScreen zaten kendi telefon/OTP doğrulamasını yapar.
   static const String guestJobStartRoute = '/guest-job-start';
+  /// Personal SMS link after Elif's call (web/t.html): PhoneRequestScreen,
+  /// signed in or not.
+  static const String phoneRequestRoute = '/phone-request';
   static const String accessDeniedRoute = '/access-denied';
   static const String accountInactiveRoute = '/account-inactive';
   static const String notFoundRoute = '/not-found';
@@ -84,6 +87,7 @@ class AppRoutes {
     roleSelectionRoute,
     onboardingRoute,
     guestJobStartRoute,
+    phoneRequestRoute,
     corporateEntryRoute,
     ...legalRoutes,
   };

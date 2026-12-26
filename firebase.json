@@ -19,6 +19,23 @@
         "firebase.json",
         "**/.*"
       ],
+      "redirects": [
+        {
+          "source": "/t",
+          "destination": "https://cleanza-d4662.web.app/t",
+          "type": 302
+        },
+        {
+          "source": "/takip",
+          "destination": "https://cleanza-d4662.web.app/#/customer-home",
+          "type": 302
+        },
+        {
+          "source": "/indir",
+          "destination": "https://cleanza-d4662.web.app/indir",
+          "type": 302
+        }
+      ],
       "headers": [
         {
           "source": "/index.html",

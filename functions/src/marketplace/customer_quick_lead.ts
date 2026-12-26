@@ -308,13 +308,24 @@ const FOLLOW_UP_ALERTS = {
     detail:
       'talebinde arama sonucu okunamadı (ElevenLabs API izni). Müşteriye ulaşılıp ulaşılmadığı bilinmiyor; otomatik aramalar durdu.',
   },
+  link_failed: {
+    subject: 'Bağlantı SMS\'i gitmedi, elle arayın',
+    push: 'Bağlantı SMS\'i gitmedi',
+    detail: 'talebinde Elif SMS geleceğini söyledi ama SMS gönderilemedi.',
+  },
+  no_usta: {
+    subject: 'Bu ilçede usta yok',
+    push: 'Bu ilçede usta yok',
+    detail: 'talebi için müşterinin ilçesinde usta bulunamadı. Usta bulursanız müşteriyi arayın.',
+  },
 } as const;
 
 /**
  * Team alerts from the follow-up cron (customer_lead_follow_up.ts), no
  * personal data:
  * `unreached` = the automatic calls ran out, `result_unreadable` = they were
- * stopped because we cannot tell whether the customer was reached.
+ * stopped because we cannot tell whether the customer was reached. From
+ * customer_request_link.ts: `link_failed`, `no_usta`.
  */
 export async function sendLeadStillWaitingAlert(
   leadId: string,

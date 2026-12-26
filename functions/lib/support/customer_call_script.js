@@ -9,7 +9,7 @@
  * new approval. Pure: no I/O.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.SPEAKING_RULES = exports.CUSTOMER_CALL_TEXTS = exports.CUSTOMER_JOB_QUESTIONS = void 0;
+exports.SPEAKING_RULES = exports.CUSTOMER_LINK_CALL_TEXTS = exports.CUSTOMER_CALL_TEXTS = exports.CUSTOMER_JOB_QUESTIONS = void 0;
 exports.customerCallScript = customerCallScript;
 /** Two job questions per service label (HALLETSIN_SERVICE_LABELS). */
 exports.CUSTOMER_JOB_QUESTIONS = {
@@ -55,6 +55,21 @@ exports.CUSTOMER_CALL_TEXTS = {
     anyQuestion: 'Sormak istediğiniz bir şey var mı?',
     close: "Talebinizi aldım. Usta arıyoruz, bulunca fiyatı telefonla ya da WhatsApp'tan bildiririz. Siz onaylamadan ödeme olmaz. İyi günler.",
 };
+/**
+ * Replaces the lines above when the request link is switched on
+ * (system_settings/customerRequestLink): the caller gets an SMS link, finishes
+ * the request on the web and follows the offers there. WAITING FOR THE OWNER'S
+ * APPROVAL. customer_request_link_core.ts recognises "SMS ... bağlantı" in what
+ * Elif said, so keep both words in one sentence.
+ */
+exports.CUSTOMER_LINK_CALL_TEXTS = {
+    price: 'Fiyatı usta veriyor, ben rakam söyleyemem. Teklif gelince SMS ile haber veririz, uygunsa onaylarsınız.',
+    payment: "Ustayı seçince Cleanza'dan kartla ödüyorsunuz. Ustaya elden para vermeyin.",
+    whereIsRequest: "Birazdan SMS ile bir bağlantı gelecek. Adresinizi yazıp gönderin, talebinizi ve teklifleri orada görürsünüz.",
+    whichUstas: 'İlçenizde bu işi yapan onaylı ustalar görüyor. Telefonunuzu ve açık adresinizi ödemeden önce görmüyorlar.',
+    photo: "Fotoğrafı SMS'teki bağlantıdan eklersiniz.",
+    close: "Birazdan SMS ile bir bağlantı gelecek. Adresinizi yazıp gönderin, ustalar o zaman görür. İyi günler.",
+};
 /** Wording rules shared by every script (signs of AI writing + owner, 2026-12-26). */
 exports.SPEAKING_RULES = [
     'Açılışta kendini tanıttın; kendini ya da yapay zekâ olduğunu tekrar anlatma.',
@@ -64,8 +79,8 @@ exports.SPEAKING_RULES = [
     'Bu görüşmede "ekibimiz", "ekibimize iletiyorum", "size dönüş yapacaklar" deme; bu kural diğer talimatlardan önce gelir.',
     '"İyi günler" demeden görüşmeyi kapatma.',
 ];
-function customerCallScript(serviceLabel) {
-    const t = exports.CUSTOMER_CALL_TEXTS;
+function customerCallScript(serviceLabel, withLink = false) {
+    const t = withLink ? { ...exports.CUSTOMER_CALL_TEXTS, ...exports.CUSTOMER_LINK_CALL_TEXTS } : exports.CUSTOMER_CALL_TEXTS;
     const [first, second] = exports.CUSTOMER_JOB_QUESTIONS[serviceLabel] ?? t.unknownService;
     return [
         `Kişi Cleanza'dan ${serviceLabel} hizmeti istedi. Görüşme iki üç dakika sürebilir.`,

@@ -20,6 +20,7 @@ import { adminFirestore } from '../test_accounts/admin_sdk';
 import { DEFAULT_FINANCE_CONFIG } from '../pricing/cleanza_pricing';
 import { assertStaffPermission, loadStaffContext } from '../admin/staff_permissions';
 import { readCustomerIdentityNumber } from '../payments/customer_identity_private';
+import { FIRM_INVOICES_COLLECTION } from './customer_request_link_core';
 
 const db = () => adminFirestore();
 
@@ -74,6 +75,12 @@ export async function listCustomerInvoiceHelperItemsHandler(request: CallableReq
     : [];
   const jobsById = new Map(jobSnaps.map((s) => [s.id, s.data() ?? {}]));
 
+  // Firm details the customer typed on the request page (customer_request_link.ts).
+  const firmSnaps = jobIds.length
+    ? await db().getAll(...jobIds.map((id) => db().collection(FIRM_INVOICES_COLLECTION).doc(id)))
+    : [];
+  const firmsByJob = new Map(firmSnaps.filter((s) => s.exists).map((s) => [s.id, s.data() ?? {}]));
+
   let auditLogged = false;
   const rawItems = await Promise.all(paymentDocs.map(async (d) => {
     const payment = d.data();
@@ -98,8 +105,12 @@ export async function listCustomerInvoiceHelperItemsHandler(request: CallableReq
       }
     }
 
+    const firm = firmsByJob.get(jobId);
     return {
       paymentId: d.id,
+      firm: firm
+        ? { title: text(firm.title), taxOffice: text(firm.taxOffice), taxNumber: text(firm.taxNumber) }
+        : null,
       jobId,
       jobTitle: text(job.title) || text(job.serviceName) || text(job.categoryLabel) || null,
       customerName: text(job.customerName) || text(job.customerPublicName) || null,

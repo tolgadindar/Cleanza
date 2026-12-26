@@ -189,6 +189,7 @@ class _HelperCard extends StatelessWidget {
 
     final customerName = item['customerName']?.toString();
     final customerTckn = item['customerTckn']?.toString();
+    final firm = item['firm'] is Map ? item['firm'] as Map : null;
 
     return Card(
       child: Padding(
@@ -209,6 +210,15 @@ class _HelperCard extends StatelessWidget {
               Text('E-posta: ${item['customerEmail']}'),
             if (item['customerAddress'] != null)
               Text('Adres: ${item['customerAddress']}'),
+            if (firm != null) ...[
+              const Text(
+                'Firma adına fatura istiyor',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              _CopyRow(label: 'Unvan', value: '${firm['title']}'),
+              _CopyRow(label: 'Vergi dairesi', value: '${firm['taxOffice']}'),
+              _CopyRow(label: 'Vergi no', value: '${firm['taxNumber']}'),
+            ],
             if (customerTckn != null && customerTckn.isNotEmpty)
               _CopyRow(label: 'TCKN', value: customerTckn),
             const Divider(height: 24),

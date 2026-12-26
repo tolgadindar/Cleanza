@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#2f3e2e">
+  <title>Cleanza - Talebiniz</title>
+  <!--
+    /t#<token>: the link a customer gets by SMS after Elif's call. It only hands
+    the token to the Flutter app through localStorage (shared_preferences keys
+    start with "flutter." and hold JSON), so the token is never in an address
+    that analytics sees. Screen: lib/features/job_create/phone_request_screen.dart.
+    No analytics or pixel here.
+  -->
+  <style>body{background:#2f3e2e;color:#f7f3e8;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;padding:48px 20px;line-height:1.5}a{color:#f5a20a}</style>
+</head>
+<body>
+  <p id="text" role="status">Talebiniz açılıyor...</p>
+  <p id="help" hidden>Bağlantı eksik kopyalanmış olabilir. SMS'teki bağlantıya yeniden dokunun ya da <a href="https://wa.me/905441995035" rel="noopener">WhatsApp'tan yazın</a>.</p>
+  <script>
+    (function () {
+      // Sessions are kept per address, and customers live on this one.
+      var customerHost = 'cleanza-d4662.web.app';
+      if (location.hostname === 'cleanza-app-35ca2.web.app') {
+        location.replace('https://' + customerHost + '/t' + location.hash);
+        return;
+      }
+      var token = location.hash.slice(1);
+      var ok = /^[A-Za-z0-9_-]{16}$/.test(token);
+      if (ok) {
+        try { localStorage.setItem('flutter.cleanza_phone_request_token', JSON.stringify(token)); } catch (e) { ok = false; }
+      }
+      if (ok) { location.replace('/#/phone-request'); return; }
+      document.getElementById('text').textContent = 'Bu bağlantı çalışmıyor.';
+      document.getElementById('help').hidden = false;
+    })();
+  </script>
+</body>
+</html>

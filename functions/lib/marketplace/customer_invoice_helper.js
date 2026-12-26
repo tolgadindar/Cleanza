@@ -57,6 +57,7 @@ const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const cleanza_pricing_1 = require("../pricing/cleanza_pricing");
 const staff_permissions_1 = require("../admin/staff_permissions");
 const customer_identity_private_1 = require("../payments/customer_identity_private");
+const customer_request_link_core_1 = require("./customer_request_link_core");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const CAPTURED_PAYMENT_STATES = ['paid_held', 'provider_release_approved', 'release_pending', 'release_failed'];
 function text(value) {
@@ -102,6 +103,11 @@ async function listCustomerInvoiceHelperItemsHandler(request) {
         ? await db().getAll(...jobIds.map((id) => db().collection('jobs').doc(id)))
         : [];
     const jobsById = new Map(jobSnaps.map((s) => [s.id, s.data() ?? {}]));
+    // Firm details the customer typed on the request page (customer_request_link.ts).
+    const firmSnaps = jobIds.length
+        ? await db().getAll(...jobIds.map((id) => db().collection(customer_request_link_core_1.FIRM_INVOICES_COLLECTION).doc(id)))
+        : [];
+    const firmsByJob = new Map(firmSnaps.filter((s) => s.exists).map((s) => [s.id, s.data() ?? {}]));
     let auditLogged = false;
     const rawItems = await Promise.all(paymentDocs.map(async (d) => {
         const payment = d.data();
@@ -125,8 +131,12 @@ async function listCustomerInvoiceHelperItemsHandler(request) {
                 auditLogged = true;
             }
         }
+        const firm = firmsByJob.get(jobId);
         return {
             paymentId: d.id,
+            firm: firm
+                ? { title: text(firm.title), taxOffice: text(firm.taxOffice), taxNumber: text(firm.taxNumber) }
+                : null,
             jobId,
             jobTitle: text(job.title) || text(job.serviceName) || text(job.categoryLabel) || null,
             customerName: text(job.customerName) || text(job.customerPublicName) || null,

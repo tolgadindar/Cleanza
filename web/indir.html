@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#2f3e2e">
+  <title>Cleanza uygulamasını indir</title>
+  <!--
+    /indir: download page from the tracking SMS. A customer signed in on this
+    browser gets a Play link that opens the app signed in (one use, one hour:
+    functions/src/identity/customer_app_handoff.ts). Everyone else gets the plain
+    Play page and signs in with an SMS code. The JS SDK version must follow
+    firebase_core_web, as in u.html. No analytics or pixel here.
+  -->
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(145deg,#243324,#344634);color:#f7f3e8;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:20px}
+    main{width:min(100%,480px);margin:0 auto;background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.14);border-radius:24px;padding:24px 18px;text-align:center}
+    [hidden]{display:none!important}
+    img{width:72px;height:72px;object-fit:contain;border-radius:50%;background:#fff;padding:5px}
+    h1{font-size:26px;line-height:1.2;margin:14px 0 0}p{color:rgba(247,243,232,.8);line-height:1.5}
+    a.button{display:block;margin-top:14px;border-radius:16px;padding:16px 18px;font-weight:850;font-size:18px;background:#f5a20a;color:#243324;text-decoration:none}
+    a.secondary{background:none;color:#f7f3e8;border:1px solid rgba(247,243,232,.4);font-size:16px}
+    a[aria-disabled=true]{opacity:.6;pointer-events:none}
+  </style>
+</head>
+<body><main>
+  <img src="/assets/assets/brand/cleanza-master.png" alt="Cleanza">
+  <h1>Cleanza uygulaması</h1>
+  <div id="android">
+    <p id="android-text" role="status">Hazırlanıyor...</p>
+    <a class="button" id="play" href="https://play.google.com/store/apps/details?id=com.birtakimyazilim.cleanza" rel="noopener" aria-disabled="true">Android uygulamasını indir</a>
+  </div>
+  <p id="ios" hidden>iPhone uygulaması henüz yayında değil. Talebinizi ve teklifleri tarayıcıdan takip edebilirsiniz.</p>
+  <a class="button secondary" href="/#/customer-home">Tarayıcıda devam et</a>
+</main>
+<script type="module">
+  const SDK = 'https://www.gstatic.com/firebasejs/11.9.1';
+  const $ = (id) => document.getElementById(id);
+  const SMS_CODE = 'Uygulamayı açınca telefon numaranız ve SMS koduyla giriş yaparsınız.';
+  const isApple = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  async function currentUser(options) {
+    const [{ initializeApp }, authSdk] = await Promise.all([
+      import(SDK + '/firebase-app.js'), import(SDK + '/firebase-auth.js'),
+    ]);
+    const auth = authSdk.initializeAuth(initializeApp(options), {
+      persistence: [authSdk.indexedDBLocalPersistence, authSdk.browserLocalPersistence],
+    });
+    await auth.authStateReady();
+    return auth.currentUser;
+  }
+
+  async function signedInPlayLink() {
+    const response = await fetch('/__/firebase/init.json');
+    if (!response.ok) return null;
+    const options = await response.json();
+    const user = await currentUser(options);
+    if (!user) return null;
+    const answer = await fetch('https://us-central1-' + options.projectId + '.cloudfunctions.net/createCustomerAppHandoff', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await user.getIdToken()) },
+      body: JSON.stringify({ data: {} }),
+    });
+    const { result } = await answer.json();
+    return result && result.signedIn && String(result.playUrl).startsWith('https://play.google.com/') ? result.playUrl : null;
+  }
+
+  async function prepare() {
+    const slow = new Promise((resolve) => setTimeout(() => resolve(null), 8000));
+    const url = await Promise.race([signedInPlayLink().catch(() => null), slow]);
+    if (url) $('play').href = url;
+    // The Play Store hands the code over only on a new install.
+    $('android-text').textContent = url
+      ? 'Uygulamayı buradan indirirseniz hesabınız açık gelir. Bir saat içinde indirin.'
+      : SMS_CODE;
+    $('play').removeAttribute('aria-disabled');
+  }
+
+  if (isApple) { $('android').hidden = true; $('ios').hidden = false; } else prepare();
+</script>
+</body>
+</html>

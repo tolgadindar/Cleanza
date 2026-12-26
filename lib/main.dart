@@ -47,6 +47,7 @@ import 'services/app_version_gate_service.dart';
 import 'services/push_notification_service.dart';
 import 'services/site_presence_service.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'features/job_create/phone_request_screen.dart';
 import 'features/products/screens/product_catalog_screen.dart';
 import 'features/products/screens/customer_product_orders_screen.dart';
 import 'features/products/screens/seller_products_screen.dart';
@@ -328,6 +329,11 @@ class _CleanzaAppState extends State<CleanzaApp> {
       case AppRoutes.guestJobStartRoute:
       case AppRoutes.corporateEntryRoute:
         return _authGuardRoute(normalized);
+      case AppRoutes.phoneRequestRoute:
+        return MaterialPageRoute<void>(
+          settings: RouteSettings(name: normalized),
+          builder: (context) => const PhoneRequestScreen(),
+        );
       case AppRoutes.customerHomeRoute:
       case AppRoutes.providerHomeRoute:
       case AppRoutes.discoveryHomeRoute:
