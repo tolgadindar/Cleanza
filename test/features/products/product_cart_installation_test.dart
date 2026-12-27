@@ -8,8 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Service implements ProductMarketplaceService {
-  _Service({required this.separate});
-  final bool separate;
+  bool separate = true;
 
   @override
   Future<Map<String, dynamic>> quote({
@@ -38,7 +37,7 @@ class _Service implements ProductMarketplaceService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Future<void> _open(WidgetTester tester, {required bool separate}) async {
+Future<void> _open(WidgetTester tester, _Service service) async {
   tester.view.physicalSize = const Size(900, 3000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -63,11 +62,10 @@ Future<void> _open(WidgetTester tester, {required bool separate}) async {
       isTestData: false,
     ))
     ..setDistrict('Bornova');
-  addTearDown(() => cart.clear(notify: false));
   await tester.pumpWidget(ProviderScope(
     overrides: [
       currentUserModelProvider.overrideWith((ref) => Stream.value(UserModel.fromMap({'uid': 'c'}))),
-      productMarketplaceServiceProvider.overrideWithValue(_Service(separate: separate)),
+      productMarketplaceServiceProvider.overrideWithValue(service),
     ],
     child: const MaterialApp(home: Scaffold(body: ProductCartScreen(embedded: true))),
   ));
@@ -77,8 +75,10 @@ Future<void> _open(WidgetTester tester, {required bool separate}) async {
 }
 
 void main() {
-  testWidgets('installation is offered apart, nothing is chosen for the buyer', (tester) async {
-    await _open(tester, separate: true);
+  // One test: the cart is a singleton that its provider disposes at the end.
+  testWidgets('installation is offered apart, or the one price stays as it was', (tester) async {
+    final service = _Service();
+    await _open(tester, service);
     expect(find.text('Montaj hizmeti'), findsOneWidget);
     expect(find.byIcon(Icons.radio_button_checked), findsNothing);
     expect(find.byKey(const Key('product_cart_install_consent')), findsNothing);
@@ -94,10 +94,12 @@ void main() {
     expect(find.byKey(const Key('product_cart_install_consent')), findsNothing);
     expect(find.text(formatTry(1180)), findsOneWidget);
     expect(find.text('Fatura adresi'), findsOneWidget);
-  });
 
-  testWidgets('one price with the installation in it stays as it was', (tester) async {
-    await _open(tester, separate: false);
+    service.separate = false;
+    ProductCart.instance.setDistrict('Buca');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
     expect(find.text('Montaj hizmeti'), findsNothing);
     expect(find.text('1 ürün · montaj dahil'), findsOneWidget);
   });

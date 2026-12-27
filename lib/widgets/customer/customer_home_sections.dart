@@ -215,7 +215,7 @@ class CustomerHomeSections {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'İzmir · montaj dahil fiyat, ödeme montaja kadar güvende',
+                        'İzmir · usta getirip taksın, ödeme montaja kadar güvende',
                         style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
                       ),
                     ],
