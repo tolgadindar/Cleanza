@@ -28,6 +28,7 @@
  *   - only requests created AFTER the feature was switched on (enabledAt);
  *   - one sequence per phone number per 7 days (hashed phone lock);
  *   - daily SMS / call ceilings for the whole form;
+ *   - never for requests marked robotSuspect (lead_robot_signs.ts);
  *   - never for alertSuppressed (flood) requests; honeypot hits are never stored;
  *   - no phone number or name in logs, only the lead id;
  *   - the call prompt carries only the canonical service label, never the
@@ -295,6 +296,9 @@ export function decideEnrollment(params: {
   if (nowMs - createdAt > ENROLL_WINDOW_MS) return { enroll: false, reason: 'too_old', skip: true };
   if ((lead.status ?? 'new') !== 'new') return { enroll: false, reason: 'not_new', skip: true };
   if (lead.alertSuppressed === true) return { enroll: false, reason: 'flood', skip: true };
+  // Looks like Google Play's app check (lead_robot_signs.ts): the number may be
+  // a stranger's, so a person decides in the CRM instead.
+  if (lead.robotSuspect === true) return { enroll: false, reason: 'robot_suspect', skip: true };
   // An usta who used the customer form: no customer SMS / AI call
   // (customer_quick_lead.ts forwards it to the usta list instead).
   if (lead.providerIntent === true) return { enroll: false, reason: 'provider_intent', skip: true };

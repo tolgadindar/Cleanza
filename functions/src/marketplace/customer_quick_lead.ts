@@ -24,6 +24,7 @@ import {
   sanitizeTrades,
 } from './provider_quick_lead';
 import { izmirDistricts } from './product_order_core';
+import { isGoogleNetwork } from './lead_robot_signs';
 
 const db = () => adminFirestore();
 
@@ -198,13 +199,18 @@ async function forwardToProviderLeads(params: {
 export function buildCustomerLeadAlertEmail(params: {
   category: string;
   attribution: Record<string, string> | null;
+  robotSuspect?: boolean;
 }): { subject: string; body: string } {
   const campaign = params.attribution?.utm_campaign ?? 'bilinmiyor';
   const source = params.attribution?.utm_source ?? 'bilinmiyor';
   return {
-    subject: `Yeni müşteri talebi: ${params.category}`,
+    subject: params.robotSuspect
+      ? `Robot olabilir, kontrol edin: ${params.category}`
+      : `Yeni müşteri talebi: ${params.category}`,
     body: [
-      '"Cleanza Halletsin" formundan yeni bir müşteri talebi geldi. İlk aramayı Elif yapar.',
+      params.robotSuspect
+        ? '"Cleanza Halletsin" formundan gelen bu talep Google\'ın uygulama deneyen robotuna benziyor. Otomatik SMS ve Elif araması yapılmaz. Gerçek müşteri olabilir, CRM\'den bakın.'
+        : '"Cleanza Halletsin" formundan yeni bir müşteri talebi geldi. İlk aramayı Elif yapar.',
       '',
       `Hizmet: ${params.category}`,
       `Kaynak: ${source} / kampanya: ${campaign}`,
@@ -369,9 +375,14 @@ export async function submitCustomerQuickLeadHandler(request: CallableRequest) {
     ? productWaitlistNote(await waitlistProductTitle(waitlist.listingId), waitlist.district)
     : sanitizeFreeText(request.data?.note, NOTE_MAX);
 
+  const ip = clientIpFromRequest(request);
+  const robotSuspect = !waitlist && isGoogleNetwork(ip);
+
   const col = db().collection(CUSTOMER_QUICK_LEADS_COLLECTION);
+  // A normal request never disappears into a marked row: it gets its own row
+  // and its own follow-up, even with the same number.
   const open = (await col.where('phone', '==', phone).limit(50).get()).docs.filter(
-    (doc) => doc.data().status === 'new',
+    (doc) => doc.data().status === 'new' && (robotSuspect || doc.data().robotSuspect !== true),
   );
 
   // Double-tap / retry for the same service: keep one row, fill the gaps only.
@@ -395,7 +406,6 @@ export async function submitCustomerQuickLeadHandler(request: CallableRequest) {
   }
 
   const now = Date.now();
-  const ip = clientIpFromRequest(request);
   if (ip) {
     const ipCount = await bumpHourlyCounter(`ip_${hashClientIp(ip)}`, now);
     if (ipCount > IP_LIMIT_PER_HOUR) {
@@ -424,6 +434,7 @@ export async function submitCustomerQuickLeadHandler(request: CallableRequest) {
     ...(attribution ? { attribution } : {}),
     ...(alertsSuppressed ? { alertSuppressed: true } : {}),
     ...(providerIntent ? { providerIntent: true } : {}),
+    ...(robotSuspect ? { robotSuspect: true } : {}),
     createdAt: new Date(now),
   });
 
@@ -441,8 +452,10 @@ export async function submitCustomerQuickLeadHandler(request: CallableRequest) {
     // A waitlist row is not a "call before it cools" request: it waits in the CRM list.
     if (!waitlist) {
       await Promise.all([
-        emailTeam(buildCustomerLeadAlertEmail({ category, attribution })),
-        pushTeam(ref.id, category),
+        emailTeam(buildCustomerLeadAlertEmail({ category, attribution, robotSuspect })),
+        robotSuspect
+          ? pushTeam(ref.id, category, 'Robot olabilir, kontrol edin')
+          : pushTeam(ref.id, category),
       ]);
     }
   }
