@@ -87,6 +87,7 @@ test('yetkiliye devir: Elif cümleyi söylediyse ya da kişi iki kez insan isted
     false,
   );
   assert.equal(wantsOwner(turns(['agent', 'Ekibimize ileteceğim.'], ['user', 'Tamam'])), false);
+  assert.equal(wantsOwner(turns(['agent', 'Yetkililerimiz sizi arayacaktır.'])), true);
   assert.equal(wantsOwner(undefined), false);
 });
 
@@ -170,6 +171,13 @@ test('devredilen arama sahibe atanmış yüksek öncelikli vaka açar', async ()
     assert.equal(plain.assignedAgentId, null);
     assert.equal(plain.status, 'new');
     assert.equal(plain.priority, 'normal');
+
+    // Satıcı firma araması: "yetkili" dükkânın kendi yetkilisi, sahibe vaka açılmaz.
+    const shop = { ...leadCall('c3', ['user', 'Yetkiliyle görüşün'], ['user', 'Yetkiliyi arayın']) };
+    shop.conversation_initiation_client_data = { dynamic_variables: { case_id: 'shop1' } };
+    store.set('crm_cases/shop1', { tags: ['voice_ai', 'custom_call', 'seller_prospect'], status: 'waiting_for_internal_team' });
+    assert.equal(await post(shop), 'outbound_call_recorded_and_resolved');
+    assert.equal(store.has('crm_cases/voice_c3'), false);
   } finally {
     console.log = log;
     console.error = error;

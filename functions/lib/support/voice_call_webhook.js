@@ -20,6 +20,7 @@ const notification_secrets_1 = require("../notifications/notification_secrets");
 const notification_triggers_helpers_1 = require("../notifications/notification_triggers_helpers");
 const push_provider_1 = require("../notifications/push_provider");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const voice_handoff_1 = require("./voice_handoff");
 const voice_outbound_no_answer_1 = require("./voice_outbound_no_answer");
 const voice_outbound_satisfaction_call_1 = require("./voice_outbound_satisfaction_call");
 /**
@@ -113,26 +114,11 @@ function extractOutboundCaseId(payloadData) {
     const fromTopLevel = payloadData.dynamic_variables?.case_id;
     return fromTopLevel ? text(fromTopLevel) : '';
 }
-/** Elif's hand-off sentence (HANDOFF_SENTENCE) as it comes back in a transcript. */
-const HANDOFF_SAID = /yetkilimiz[^.?!]{0,40}arayaca/u;
-/** The caller asking for a person. */
-const ASKS_FOR_PERSON = [
-    /yetkili(?!yim|\s*(servis|satıcı|bayi))\p{L}*[^.?!]{0,30}(görüş|konuş|bağla|aktar|arasın|arayın)/u,
-    /(gerçek (bir )?(insan|kişi|biri)|(?<!\p{L})insan(la|a)?(?!\p{L})|canlı (destek|temsilci)|(?<!\p{L})(temsilci|müdür)\p{L}*)[^.?!]{0,30}(görüş|konuş|bağla|aktar|istiyorum|arasın)/u,
-    /(robot|makine|yapay zek[aâ])\p{L}*[^.?!]{0,30}(konuşmak|görüşmek) istemiyor/u,
-    /başka (biri|birisi)\p{L}*[^.?!]{0,20}(görüş|konuş)/u,
-];
-/**
- * Whether this call has to go on to the owner: Elif said the hand-off sentence,
- * or (in case she did not) the caller asked for a person at least twice.
- * One request alone is left to Elif (owner 2026-12-26: "çok diretirse").
- */
+/** Whether this call has to go on to the owner; the rule is in voice_handoff.ts. */
 function wantsOwner(transcript) {
     const turns = (Array.isArray(transcript) ? transcript : []);
-    const said = (role) => turns.filter((turn) => text(turn?.role) === role).map((turn) => text(turn?.message).toLocaleLowerCase('tr-TR'));
-    if (said('agent').some((line) => HANDOFF_SAID.test(line)))
-        return true;
-    return said('user').filter((line) => ASKS_FOR_PERSON.some((p) => p.test(line))).length >= 2;
+    const said = (role) => turns.filter((turn) => text(turn?.role) === role).map((turn) => text(turn?.message));
+    return (0, voice_handoff_1.linesWantOwner)(said('agent'), said('user'));
 }
 exports.OWNER_CALLBACK_TITLE = 'Sizinle konuşmak isteyen var';
 exports.OWNER_CALLBACK_BODY = 'Elif ile görüşen biri yetkiliyle konuşmak istiyor. Numara ve görüşme CRM vakasında.';
@@ -257,11 +243,16 @@ exports.elevenlabsPostCallWebhook = (0, https_1.onRequest)({ cors: false, invoke
         return;
     }
     const db = (0, admin_sdk_1.adminFirestore)();
-    const toOwner = wantsOwner(data.transcript);
+    let toOwner = wantsOwner(data.transcript);
     if (outboundCaseId) {
         const outboundRef = db.collection('crm_cases').doc(outboundCaseId);
         const outboundSnap = await outboundRef.get();
         if (outboundSnap.exists) {
+            // A cold call to a shop: "yetkiliyle görüşün" there means the shop's own
+            // manager, and seller_prospect_outreach.ts already hands on the warm ones.
+            const tags = outboundSnap.data()?.tags;
+            if (Array.isArray(tags) && tags.includes('seller_prospect'))
+                toOwner = false;
             await outboundRef.set({
                 description: built.description,
                 voiceConversationId: built.conversationId,

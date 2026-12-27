@@ -189,7 +189,7 @@ const completeDocs = {
     });
     (0, node_test_1.it)('makes no job or earning promise and has the opt-out line', () => {
         const text = (0, voice_outbound_satisfaction_call_1.providerLeadFollowUpInstructions)(true);
-        strict_1.default.match(text, /yapay zekâ asistanı/);
+        strict_1.default.match(text, /yapay zekâ olduğunu tekrar anlatma/);
         strict_1.default.match(text, /sözü verme/);
         strict_1.default.match(text, /bir daha aranmayacağını/);
         strict_1.default.match(text, /Ustadan üyelik ya da başvuru ücreti alınmadığını söyleyebilirsin\./);

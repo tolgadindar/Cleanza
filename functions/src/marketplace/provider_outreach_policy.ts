@@ -8,7 +8,8 @@
  *   - Monday-Saturday 10:00-18:30 Istanbul, never on Sunday
  *   - Elif calls first, as soon as the window allows (owner 2026-12-26; ends the
  *     2026-12-24 one-hour wait for the owner)
- *   - an application the owner marked as called gets no automated application call
+ *   - an application the owner marked as called gets no automated application call,
+ *     nor does an usta Elif handed over to the owner (support/voice_handoff.ts)
  *   - at most 1 call per usta per day; the one exception is the application day,
  *     when an unanswered first call gets 1 retry at least 3 hours later
  *   - missing documents: at most 4 calls (application, +3 h, next business day,
@@ -38,6 +39,8 @@ export type OutreachFacts = {
   optedOut: boolean;
   /** Staff marked this person's application as called in the CRM. */
   calledByStaff?: boolean;
+  /** Elif told them "Yetkilimiz sizi arayacak": the owner's turn now. */
+  handedToOwner?: boolean;
   hasPhone: boolean;
   isApproved: boolean;
   isBlocked: boolean;
@@ -119,6 +122,7 @@ export function decideOutreach(reason: OutreachReason, f: OutreachFacts): Outrea
     // A call-back to an approved usta has no approved script yet.
     if (reason === 'geri_arama' && (f.isApproved || !f.onboardingIncomplete)) return skip('script_not_approved');
     if (f.calledByStaff) return skip('called_by_staff');
+    if (f.handedToOwner) return skip('handed_to_owner');
     if (f.isApproved) return skip('already_approved');
     if (!f.onboardingIncomplete) return skip('documents_complete');
     if (f.createdAtMs == null || f.nowMs - f.createdAtMs > ONBOARDING_MAX_AGE_MS) return skip('too_old');

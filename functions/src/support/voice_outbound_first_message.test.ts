@@ -10,7 +10,7 @@ describe('namelessFirstMessage', () => {
   it('drops the name and keeps the topic when the name is empty', () => {
     assert.equal(
       namelessFirstMessage({ customer_name: '', call_topic: 'usta başvurunuz' }),
-      "Merhaba, ben Elif, Cleanza'nın yapay zekâ asistanıyım. usta başvurunuz hakkında bir dakikanızı alabilir miyim?",
+      "Merhaba, ben Elif, Cleanza'dan AI asistanınızım. usta başvurunuz hakkında bir dakikanızı alabilir miyim?",
     );
   });
 
@@ -18,7 +18,7 @@ describe('namelessFirstMessage', () => {
     const message = namelessFirstMessage({ customer_name: '   ', call_topic: ' Boya talebiniz ' });
     assert.equal(
       message,
-      "Merhaba, ben Elif, Cleanza'nın yapay zekâ asistanıyım. Boya talebiniz hakkında bir dakikanızı alabilir miyim?",
+      "Merhaba, ben Elif, Cleanza'dan AI asistanınızım. Boya talebiniz hakkında bir dakikanızı alabilir miyim?",
     );
     assert.ok(!message?.includes('Merhaba ,'));
   });
@@ -26,7 +26,7 @@ describe('namelessFirstMessage', () => {
   it('falls back to a topic-free question when there is no topic either', () => {
     assert.equal(
       namelessFirstMessage({ customer_name: '' }),
-      "Merhaba, ben Elif, Cleanza'nın yapay zekâ asistanıyım. Bir dakikanızı alabilir miyim?",
+      "Merhaba, ben Elif, Cleanza'dan AI asistanınızım. Bir dakikanızı alabilir miyim?",
     );
   });
 });

@@ -1,6 +1,7 @@
 import { defineSecret } from 'firebase-functions/params';
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import { normalizePhoneE164 } from '../identity/phone_verification_core';
+import { customerCallScript } from './customer_call_script';
 
 /**
  * ElevenLabs outbound-call API key (separate from ELEVENLABS_WEBHOOK_SECRET,
@@ -65,7 +66,7 @@ export function isWithinIstanbulBusinessHours(date: Date = new Date()): boolean 
 export function namelessFirstMessage(dynamicVariables: Record<string, string>): string | undefined {
   if (text(dynamicVariables.customer_name)) return undefined;
   const topic = text(dynamicVariables.call_topic);
-  const intro = "Merhaba, ben Elif, Cleanza'nın yapay zekâ asistanıyım.";
+  const intro = "Merhaba, ben Elif, Cleanza'dan AI asistanınızım.";
   return topic
     ? `${intro} ${topic} hakkında bir dakikanızı alabilir miyim?`
     : `${intro} Bir dakikanızı alabilir miyim?`;
@@ -336,7 +337,7 @@ const DOCUMENT_PRIVACY_INSTRUCTION = `Belge güvenliğini şu cümleyle aynen an
 /**
  * Owner 2026-12-26: Elif calls every ad lead first; the owner talks only to the
  * people who insist. This sentence is how she hands one over, and
- * voice_call_webhook.ts looks for it in the transcript to open the owner's case:
+ * voice_handoff.ts looks for it in the transcript to open the owner's case:
  * change both together.
  */
 export const HANDOFF_SENTENCE = 'Yetkilimiz sizi arayacak.';
@@ -372,7 +373,7 @@ export function providerApplicationFollowUpInstructions(params: {
       : '',
     names.length > 0 ? DOCUMENT_PRIVACY_INSTRUCTION : '',
     needsEDevlet ? "İkamet ve adli sicil e-Devlet'ten ücretsiz alınır." : '',
-    'Belgeler yüklenince ekibimiz hızlıca inceler; onaylanınca bölgesindeki işleri görüp teklif verebilir.',
+    'Belgeler yüklenince inceliyoruz; onaylanınca bölgesindeki işleri görüp teklif verebilir.',
     'Ayrıca montajını yapabileceği ürünler satıyorsa (avize, TV askı, korniş, klima, kombi, su arıtma, batarya gibi) onaydan sonra sağ üstteki hesap menüsündeki \'Ürünlerim (Montaj Dahil Satış)\' bölümünden fiyatı ve montaj ücretiyle ekleyebileceğini söyle.',
     'Ustadan üyelik ya da başvuru ücreti alınmadığını söyleyebilirsin.',
     'Belge yüklemede zorlanırsa yardım isteyip istemediğini sor ve not al.',
@@ -735,7 +736,7 @@ export async function triggerProviderLeadFollowUpCall(params: {
  */
 export function providerLeadFollowUpInstructions(smsSent: boolean): string {
   return [
-    "Cleanza'dan arayan yapay zekâ asistanı Elif olduğunu söyle.",
+    'Açılışta kendini tanıttın; kendini ya da yapay zekâ olduğunu tekrar anlatma.',
     "Kişinin Cleanza'ya usta olarak başvurduğunu ve başvurusunun alındığını söyle.",
     smsSent
       ? 'Usta başvurusu için ona bir SMS gönderdiğimizi söyle.'
@@ -746,7 +747,7 @@ export function providerLeadFollowUpInstructions(smsSent: boolean): string {
     DOCUMENT_PRIVACY_INSTRUCTION,
     'Ustadan üyelik ya da başvuru ücreti alınmadığını söyleyebilirsin.',
     'Avize, klima, kombi, beyaz eşya, su arıtma veya batarya gibi ürün satıp satmadığını sor.',
-    'Satıyorsa, onaydan sonra uygulamadaki Ürünlerim bölümünden ürünlerini montaj fiyatıyla ekleyebileceğini ve ekibimizin yüklemede yardım edeceğini söyle.',
+    'Satıyorsa, onaydan sonra uygulamadaki Ürünlerim bölümünden ürünlerini montaj fiyatıyla ekleyebileceğini, isterse yüklemede yardım ettiğimizi söyle.',
     'İş, kazanç, fiyat veya süre sözü verme.',
     HANDOFF_INSTRUCTION,
     'Kişi böyle bir başvuru yapmadığını söylerse özür dile, bir daha aranmayacağını belirt ve görüşmeyi kibarca bitir.',
@@ -924,11 +925,7 @@ export async function fetchCallResult(leadId: string, conversationId: string): P
 
 export function customerLeadFollowUpInstructions(serviceLabel: string): string {
   return [
-    "Cleanza'dan arayan yapay zekâ asistanı olduğunu söyle.",
-    `${serviceLabel} talebinin alındığını bildir.`,
-    'Uygun keşif/görüşme gününü ve işin temel bilgilerini sor.',
-    'Fiyat ve süre sözü verme.',
-    'Aldığın bilgileri ekibimize ileteceğini söyle.',
+    ...customerCallScript(serviceLabel),
     HANDOFF_INSTRUCTION,
     'Kişi böyle bir talep açmadığını söylerse özür dile, bir daha aranmayacağını belirt ve görüşmeyi kibarca bitir.',
   ].join(' ');
