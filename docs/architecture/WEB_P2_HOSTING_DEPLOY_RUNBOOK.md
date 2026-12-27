@@ -8,7 +8,8 @@ Worktree: `C:\Cleanza\cleanza_phase2_clean`
 | Hostname | Firebase target | Artifact | Purpose |
 |----------|-----------------|----------|---------|
 | `cleanza.com.tr`, `www.cleanza.com.tr` | `landing` | `web-landing` (Next.js) | Public marketing & legal |
-| `app.cleanza.com.tr` | `app` | `build/web` (Flutter) | Customer / provider application |
+| `app.cleanza.com.tr` | `admin` | `build/web` (Flutter) | Customer web app |
+| `cleanza-app-35ca2.web.app` | `app` | `build/web` (Flutter, same build) | Usta only (`app_host_context.dart`) |
 | `admin.cleanza.com.tr` | `admin` | `build/web` (Flutter, same build) | Staff CRM (`#/crm/*`) |
 
 **Shared Flutter artifact:** `app` and `admin` deploy the same `build/web` output. Admin hostname bootstraps `#/crm/dashboard` via `web/index.html` and receives `X-Robots-Tag: noindex, nofollow` from hosting headers.
@@ -76,8 +77,16 @@ Connect custom domains to hosting **sites** (`.firebaserc` mapping):
 | Target | Site ID (current) | Custom domain |
 |--------|-------------------|---------------|
 | `landing` | `cleanza-landing` | `cleanza.com.tr`, `www.cleanza.com.tr` |
-| `app` | `cleanza-app-35ca2` | `app.cleanza.com.tr` |
-| `admin` | `cleanza-d4662` | `admin.cleanza.com.tr` |
+| `app` | `cleanza-app-35ca2` | none (usta only) |
+| `admin` | `cleanza-d4662` | `app.cleanza.com.tr` (customers), `admin.cleanza.com.tr` |
+
+Never connect `app.cleanza.com.tr` to `cleanza-app-35ca2`: SMS links and customer
+sessions live on `cleanza-d4662`. Before customers are sent to the new address it
+must be in Firebase Auth authorized domains, the Web OAuth client's JavaScript
+origins, the reCAPTCHA key's domains and, if the browser API key is restricted,
+its website list, and in the live CORS list of the Storage bucket
+(`storage.cors.json`, applied 26 Dec 2026; without it photos may not load there). Then change the address in
+`web-landing/lib/site.ts`.
 
 Create a dedicated admin site in Console if the default project site must remain unused.
 
@@ -94,7 +103,7 @@ After deploy, hard-refresh twice or clear site data if a stale `main.dart.js` is
 
 1. **Three hard refreshes** on each surface — no white screen
 2. **Customer route:** `https://app.cleanza.com.tr/#/customer-home` (after auth)
-3. **Provider route:** `https://app.cleanza.com.tr/#/provider-home`
+3. **Provider route:** `https://cleanza-app-35ca2.web.app/#/provider-home`
 4. **CRM route:** `https://admin.cleanza.com.tr/` → auto `#/crm/dashboard`; staff gate enforced
 5. **Direct-route refresh:** reload on hash routes preserves session
 6. Browser console: no fatal errors on boot

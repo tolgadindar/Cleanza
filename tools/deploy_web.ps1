@@ -54,7 +54,7 @@ if ($LASTEXITCODE -ne 0) { throw 'firebase deploy başarısız.' }
 # Verify every site now serves the bundle we just built.
 $localHash = (Get-FileHash 'build\web\main.dart.js' -Algorithm SHA256).Hash
 # landing (cleanza.com.tr) serves web-landing/out (Next.js), not this bundle - firebase.json; only check build/web sites.
-foreach ($site in 'https://cleanza-d4662.web.app', 'https://cleanza-app-35ca2.web.app') {
+foreach ($site in 'https://app.cleanza.com.tr', 'https://cleanza-d4662.web.app', 'https://cleanza-app-35ca2.web.app') {
   $tmp = New-TemporaryFile
   Invoke-WebRequest "$site/main.dart.js?v=$(Get-Random)" -OutFile $tmp -UseBasicParsing -Headers @{ 'Cache-Control' = 'no-cache' }
   $remote = (Get-FileHash $tmp -Algorithm SHA256).Hash

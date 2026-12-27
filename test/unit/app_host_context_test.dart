@@ -28,6 +28,14 @@ void main() {
       );
     });
 
+    test('customer web app addresses keep the full login choice', () {
+      // Ustas and staff also sign in there, on the old and the new address.
+      for (final host in ['cleanza-d4662.web.app', 'app.cleanza.com.tr']) {
+        expect(AppHostContext.isCustomerOnlyHostname(host), isFalse);
+        expect(AppHostContext.isProviderOnlyHostname(host), isFalse);
+      }
+    });
+
     test('localhost remains unified development fallback', () {
       expect(AppHostContext.isCustomerOnlyHostname('localhost'), isFalse);
       expect(AppHostContext.isProviderOnlyHostname('localhost'), isFalse);

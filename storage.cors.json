@@ -6,7 +6,8 @@
       "https://cleanza-d4662.web.app",
       "https://cleanza-d4662.firebaseapp.com",
       "https://cleanza-app-35ca2.web.app",
-      "https://cleanza-app-35ca2.firebaseapp.com"
+      "https://cleanza-app-35ca2.firebaseapp.com",
+      "https://app.cleanza.com.tr"
     ],
     "method": ["GET", "HEAD", "PUT", "POST", "DELETE", "OPTIONS"],
     "responseHeader": [
