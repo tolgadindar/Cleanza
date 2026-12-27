@@ -228,6 +228,71 @@ function seed() {
         node_assert_1.strict.equal((0, product_order_core_1.orderAttribution)({ fbclid: 1 }), null);
     });
 });
+(0, node_test_1.describe)('installation as a separate, optional service', () => {
+    (0, node_test_1.beforeEach)(() => {
+        seed();
+        store.set('system_settings/productInstallation', { separateSale: true });
+    });
+    const consent = { installation: 'separate', installationConsent: '2026-12-27' };
+    const summary = (job) => store.get(`productOrderPrivate/${job.jobId}/customer/summary`);
+    (0, node_test_1.it)('records the two prices, the fee that is not refunded and the accepted text', async () => {
+        const job = await order({ ...consent, expectedTotal: 1534 });
+        node_assert_1.strict.equal(job.agreedPrice, 1300);
+        node_assert_1.strict.deepEqual(job.productOrder.installation, { mode: 'separate' });
+        const { installation, customerTotal } = summary(job);
+        node_assert_1.strict.equal(customerTotal, 1534);
+        node_assert_1.strict.equal(installation.productTotal, 1180);
+        node_assert_1.strict.equal(installation.installTotal, 354);
+        node_assert_1.strict.equal(installation.installFee, 300);
+        node_assert_1.strict.equal(installation.refundAfterInstall, 1234);
+        node_assert_1.strict.match(installation.consentText, /300,00 TL montaj ücreti geri ödenmez, kalan 1\.234,00 TL iade edilir/);
+        node_assert_1.strict.equal(installation.consentedByUid, 'musteri');
+    });
+    (0, node_test_1.it)('without installation only the product is paid, and the seller sees it in the title', async () => {
+        const job = await order({ installation: 'none', expectedTotal: 1180 });
+        node_assert_1.strict.equal(job.agreedPrice, 1000);
+        node_assert_1.strict.match(String(job.title), /montajsız, elden teslim/);
+        node_assert_1.strict.equal(job.productItems[0].unitInstallFee, 0);
+        node_assert_1.strict.equal(summary(job).customerTotal, 1180);
+    });
+    (0, node_test_1.it)('is refused without the consent, while switched off, for certified work and with no pickup address', async () => {
+        await node_assert_1.strict.rejects(order({ installation: 'separate' }), /onayı eksik/);
+        await node_assert_1.strict.rejects(order({ installation: 'baska' }), /geçersiz/);
+        store.set('productListings/ilan1', { ...store.get('productListings/ilan1'), productType: 'klima' });
+        await node_assert_1.strict.rejects(order({ installation: 'none' }), /Montaj seçenekleri değişti/);
+        seed();
+        await node_assert_1.strict.rejects(order(consent), /Montaj seçenekleri değişti/);
+        store.set('system_settings/productInstallation', { separateSale: true });
+        store.set('providerFinancePrivate/usta1', { ...store.get('providerFinancePrivate/usta1'), verifiedAddress: '' });
+        await node_assert_1.strict.rejects(order(consent), /Montaj seçenekleri değişti|hazır değil/);
+        node_assert_1.strict.equal([...store.keys()].some((path) => path.startsWith('jobs/')), false);
+    });
+    (0, node_test_1.it)('an app that does not know the choice keeps the single price and the old refund rule', async () => {
+        const job = await order({ expectedTotal: 1534 });
+        node_assert_1.strict.equal('installation' in job.productOrder, false);
+        node_assert_1.strict.equal('installation' in summary(job), false);
+    });
+    (0, node_test_1.it)('a retry with another choice is not the same order', async () => {
+        const orderId = 'urun_secim_123456';
+        await order({ ...consent, orderId, expectedTotal: 1534 });
+        await order({ ...consent, orderId, expectedTotal: 1534 });
+        await node_assert_1.strict.rejects(order({ installation: 'none', orderId, expectedTotal: 1534 }), /Sepet değişti/);
+    });
+    (0, node_test_1.it)('a basket at the commission step, where the split would mislead, keeps the single price', () => {
+        const { separateInstallation } = require('./product_installation');
+        const { computeProductOrderQuote } = require('./product_order_core');
+        const line = { listingId: 'a', title: 'a', imageUrl: '', quantity: 1, extraInstallFee: 0 };
+        node_assert_1.strict.equal(separateInstallation(computeProductOrderQuote({ lines: [{ ...line, productPrice: 95000 }], zoneFee: 10000 })), null);
+        node_assert_1.strict.ok(separateInstallation(computeProductOrderQuote({ lines: [{ ...line, productPrice: 50000 }], zoneFee: 1000 })));
+    });
+    (0, node_test_1.it)('the page leaves the choice and the consent to the buyer', () => {
+        const html = (0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '..', '..', '..', 'web', 'go', 'urun.html'), 'utf8');
+        const step = /<div id="install-step" hidden>[\s\S]*?<h2 id="time-title">/.exec(html)?.[0] ?? '';
+        node_assert_1.strict.equal(step.match(/type="radio"/g)?.length, 2);
+        node_assert_1.strict.match(step, /id="install-agree"/);
+        node_assert_1.strict.doesNotMatch(step, /checked/);
+    });
+});
 (0, node_test_1.describe)('the product page sends the same thing the server keeps', () => {
     const html = (0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '..', '..', '..', 'web', 'go', 'urun.html'), 'utf8');
     const source = /function adAttribution\(\) \{[\s\S]*?\n {2}\}/.exec(html)?.[0] ?? '';

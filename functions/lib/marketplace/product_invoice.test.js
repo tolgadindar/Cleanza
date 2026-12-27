@@ -96,7 +96,7 @@ const PDF = Buffer.from('%PDF-1.7 test').toString('base64');
         node_assert_1.strict.match(body('export const upsertProductListing', 'export const setProductListingAvailability'), /assertSellerCanInvoice/);
         node_assert_1.strict.match(body('export const setProductListingAvailability', 'export const setProviderInstallZones'), /assertSellerCanInvoice/);
         node_assert_1.strict.match(body('export const reviewProductListing', ''), /assertSellerCanInvoice/);
-        node_assert_1.strict.match(src('product_orders.ts'), /!canInvoiceBuyer\(finance\)/);
+        node_assert_1.strict.match(src('product_orders.ts'), /!canInvoiceBuyer\(sellerFinance\)/);
         node_assert_1.strict.match(src('product_sales_page.ts'), /canInvoiceBuyer\(finance\)/);
     });
 });

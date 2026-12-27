@@ -25,7 +25,7 @@ const dispute_system_1 = require("./dispute_system");
 const product_buyer_messages_1 = require("./product_buyer_messages");
 const product_order_core_1 = require("./product_order_core");
 const provider_quick_lead_1 = require("./provider_quick_lead");
-const product_seller_terms_1 = require("./product_seller_terms");
+const product_installation_1 = require("./product_installation");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const text = (value) => String(value ?? '').trim();
 const millis = (value) => value?.toMillis?.() ?? 0;
@@ -68,6 +68,11 @@ const PAYMENT_STATE_NOTE = {
     released: 'Para satıcıya aktarılmış: aşağıdaki tutar satıcıdan geri alınacak.',
     none: 'Bekleyen iyzico aktarımı yok.',
     failed: 'DİKKAT: satıcıya aktarım durdurulamadı, elle kontrol edin.',
+};
+const SALE_NOTE = {
+    included: 'Satış şekli: montaj dahil tek fiyat.',
+    separate: 'Satış şekli: montaj ayrı hizmet, müşteri onayladı.',
+    none: 'Satış şekli: montajsız, müşteri ürünü teslim aldı.',
 };
 async function recordProductWithdrawal(uid, jobId, deps = {}) {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(jobId))
@@ -112,6 +117,9 @@ async function recordProductWithdrawal(uid, jobId, deps = {}) {
     const sellerId = text(job.acceptedProviderId);
     const isTestData = job.isTestData === true;
     const logFailure = (step) => (error) => console.error('PRODUCT_WITHDRAWAL_STEP_FAILED', { jobId, step, error: String(error) });
+    const summary = await db().collection('productOrderPrivate').doc(jobId).collection('customer').doc('summary').get();
+    const customerTotal = Number(summary.data()?.customerTotal ?? 0);
+    const settlement = (0, product_installation_1.withdrawalSettlement)(job, customerTotal);
     const applyHold = deps.applyHold ?? dispute_system_1.applyProviderReleaseHoldInternal;
     const payment = await holdUnreleasedPayment(jobId, job, uid, applyHold).catch((error) => {
         logFailure('hold')(error);
@@ -121,7 +129,7 @@ async function recordProductWithdrawal(uid, jobId, deps = {}) {
     if (!isTestData) {
         const toEmail = text((await db().collection('users').doc(uid).get()).data()?.email);
         if (toEmail) {
-            const mail = (0, product_buyer_messages_1.withdrawalReceiptEmail)({ orderNo: jobId, title, noticeAtMs, takeBackByMs });
+            const mail = (0, product_buyer_messages_1.withdrawalReceiptEmail)({ orderNo: jobId, title, noticeAtMs, takeBackByMs, settlement });
             emailed = await sendEmail({ toEmail, ...mail })
                 .then((r) => r.status === 'sent')
                 .catch((error) => {
@@ -130,8 +138,7 @@ async function recordProductWithdrawal(uid, jobId, deps = {}) {
             });
         }
     }
-    const settlement = (0, product_seller_terms_1.withdrawalSettlement)(job);
-    const seller = (0, product_buyer_messages_1.withdrawalSellerText)({ title, takeBackByMs });
+    const seller = (0, product_buyer_messages_1.withdrawalSellerText)({ title, takeBackByMs, settlement });
     await Promise.all([
         (0, notification_engine_1.createNotificationForUser)(uid, 'paymentStatus', {
             title: 'Cayma bildiriminiz alındı',
@@ -161,11 +168,14 @@ async function recordProductWithdrawal(uid, jobId, deps = {}) {
                     `Sipariş no: ${jobId}`,
                     `Bildirim: ${(0, product_buyer_messages_1.trDate)(noticeAtMs)}. Satıcının ürünü geri alma sınırı: ${(0, product_buyer_messages_1.trDate)(takeBackByMs)}.`,
                     PAYMENT_STATE_NOTE[payment],
-                    `Satıcı kusuru yoksa: satıcıda kalan montaj ücreti ${(0, product_buyer_messages_1.trMoney)(settlement.installFeeKept)} (Cleanza karşılar), satıcının geri ödeyeceği ${(0, product_buyer_messages_1.trMoney)(settlement.sellerRepays)}.`,
-                    `Montaj fotoğrafı: ${(0, product_order_core_1.productInstallEvidenceOk)(job) ? 'var, onaydan önce bakın' : 'YOK, montaj ücreti satıcıda kalmaz'}. Ürün ayıplı veya yanlışsa ya da montaj hatalıysa satıcı tutarın tamamını geri öder.`,
-                    'Müşteriye her durumda ödemesinin tamamı iade edilir.',
+                    SALE_NOTE[settlement.mode],
+                    `Müşteri vazgeçtiyse: müşteriye iade ${(0, product_buyer_messages_1.trMoney)(settlement.customerRefund)}, satıcıda kalan montaj ücreti ${(0, product_buyer_messages_1.trMoney)(settlement.installFeeKept)}, satıcının geri ödeyeceği ${(0, product_buyer_messages_1.trMoney)(settlement.sellerRepays)}.`,
+                    settlement.mode === 'separate' && settlement.installFeeKept === 0
+                        ? 'DİKKAT: montaj fotoğrafı yok, montaj ücreti satıcıda kalmaz.'
+                        : '',
+                    `Ürün ayıplı veya yanlışsa ya da montaj hatalıysa müşteriye ödemesinin tamamı (${(0, product_buyer_messages_1.trMoney)(customerTotal)}) iade edilir. İadeden önce montaj fotoğrafına ve müşterinin yazdıklarına bakın.`,
                     'Müşteri iadesi elle yapılır: ürün satıcıya teslim edildikten sonra en geç 14 gün içinde.',
-                ].join('\n'),
+                ].filter(Boolean).join('\n'),
             }))
                 .catch(logFailure('staff_email')),
     ]);

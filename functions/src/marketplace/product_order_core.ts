@@ -688,12 +688,14 @@ export type ProductOrderQuote = {
 export function computeProductOrderQuote(params: {
   lines: QuoteLineInput[];
   zoneFee: number;
+  /** Product only, collected from the seller (see product_installation.ts). */
+  withoutInstallation?: boolean;
   config?: FinanceConfig;
 }): ProductOrderQuote {
   if (params.lines.length === 0 || params.lines.length > MAX_ORDER_LINES) {
     throw new HttpsError('invalid-argument', 'Sepet geçersiz.');
   }
-  if (!(params.zoneFee > 0)) {
+  if (!params.withoutInstallation && !(params.zoneFee > 0)) {
     throw new HttpsError('failed-precondition', 'Satıcı seçilen ilçeye montaj yapmıyor.');
   }
   const lines: QuoteLine[] = params.lines.map((line) => {
@@ -701,11 +703,14 @@ export function computeProductOrderQuote(params: {
     if (!Number.isFinite(quantity) || quantity < 1 || quantity > MAX_LINE_QUANTITY) {
       throw new HttpsError('invalid-argument', `Adet 1–${MAX_LINE_QUANTITY} arasında olmalı.`);
     }
-    const unitProviderAmount = roundMoney(line.productPrice + line.extraInstallFee + params.zoneFee);
+    const unitInstallFee = params.withoutInstallation ? 0 : params.zoneFee;
+    const extraInstallFee = params.withoutInstallation ? 0 : line.extraInstallFee;
+    const unitProviderAmount = roundMoney(line.productPrice + extraInstallFee + unitInstallFee);
     return {
       ...line,
       quantity,
-      unitInstallFee: params.zoneFee,
+      extraInstallFee,
+      unitInstallFee,
       unitProviderAmount,
       lineProviderAmount: roundMoney(unitProviderAmount * quantity),
     };
@@ -714,6 +719,8 @@ export function computeProductOrderQuote(params: {
   const providerAmount = roundMoney(lines.reduce((sum, l) => sum + l.lineProviderAmount, 0));
   const pricing = calculateCleanzaPricing(providerAmount, params.config ?? DEFAULT_FINANCE_CONFIG, {
     itemCount,
+    // Worked out next to every full quote only to split it.
+    quiet: params.withoutInstallation === true,
   });
   return { lines, itemCount, providerAmount, pricing };
 }

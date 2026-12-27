@@ -1,7 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.SELLER_TERMS_REQUIRED_MESSAGE = exports.SELLER_TERMS_ITEMS = exports.SELLER_TERMS_TITLE = exports.SELLER_TERMS_VERSION = exports.INSTALL_FEE_COVER_LIMIT = void 0;
-exports.withdrawalSettlement = withdrawalSettlement;
+exports.SELLER_TERMS_REQUIRED_MESSAGE = exports.SELLER_TERMS_ITEMS = exports.SELLER_TERMS_TITLE = exports.SELLER_TERMS_VERSION = void 0;
 exports.hasAcceptedSellerTerms = hasAcceptedSellerTerms;
 exports.recordSellerTermsAcceptance = recordSellerTermsAcceptance;
 /**
@@ -10,34 +9,17 @@ exports.recordSellerTermsAcceptance = recordSellerTermsAcceptance;
  * kendisi verir; ekip "usta adına" kaydederken onay verilmiş sayılmaz ve ürün
  * satıcı onaylamadan yayına alınmaz. Metin değişirse sürüm de değişir.
  */
-const cleanza_pricing_1 = require("../pricing/cleanza_pricing");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
-/** Cayma halinde satıcıda kalan montaj ücretinin sipariş başına üst sınırı (TL). */
-exports.INSTALL_FEE_COVER_LIMIT = 2000;
 exports.SELLER_TERMS_VERSION = '2026-12-27';
-exports.SELLER_TERMS_TITLE = 'Satıcı şartları: cayma halinde';
+exports.SELLER_TERMS_TITLE = 'Satıcı şartları: montaj ücreti ve cayma';
 exports.SELLER_TERMS_ITEMS = [
-    'Müşteri montajdan sonraki 14 gün içinde cayarsa ödediği tutarın tamamı kendisine iade edilir. Satıcı ürün bedelini geri öder. Montaj ücreti, sipariş başına en çok 2.000 TL olmak üzere satıcıda kalır ve müşteriye bu tutarı Cleanza iade eder. Montaj ücretinin 2.000 TL üstünde kalan kısmını satıcı geri öder. Cleanza hizmet bedelini ve ödeme kuruluşu kesintisini satıcıdan istemez.',
-    'Montaj ücretinin satıcıda kalması için siparişte montaj fotoğrafı bulunması ve Cleanza onayı gerekir. Ürün ayıplı veya yanlışsa ya da montaj hatalıysa satıcı kendisine aktarılan tutarın tamamını geri öder.',
+    'Montajın ayrı hizmet olarak satıldığı siparişte müşteri montajdan sonraki 14 gün içinde cayarsa montaj ücreti satıcıda kalır. Satıcı yalnız ürün bedelini geri öder. Cleanza kendi hizmet bedelini müşteriye iade eder ve satıcıdan istemez.',
+    'Montaj ücretinin satıcıda kalması için siparişte montaj fotoğrafı bulunmalıdır. Ürün ayıplı veya yanlışsa ya da montaj hatalıysa satıcı kendisine aktarılan tutarın tamamını geri öder.',
+    'Klima, kombi ve sigorta grubu ile ayrı montaj seçeneği sunulmayan siparişler montaj dahil tek fiyatla satılır. Bu siparişlerde müşteri cayarsa satıcı kendisine aktarılan tutarın tamamını geri öder ve müşteriye iade edilen Cleanza hizmet bedelini de karşılar.',
+    'Müşteri montaj istemezse ürünü, seçtiği gün ve saatte satıcının sipariş ekranında yazan adresinden kendisi teslim alır. Bu siparişte satıcıya yalnız ürün bedeli ödenir.',
     'Satıcı, cayma bildiriminden itibaren en geç 14 gün içinde, müşteriyle kararlaştırdığı günde ürünü adresinde söküp geri alır. Söküm, taşıma ve iade için müşteriden ücret istemez.',
     'Cleanza, satıcının geri ödeyeceği tutarı sonraki hakedişlerden mahsup edebilir.',
 ];
-/**
- * Cayma hesabı (satıcı kusuru yoksa). Müşteriye iade her durumda tamdır; bu
- * yalnız Cleanza ile satıcı arasındaki paylaşımdır. Fotoğraf ve kusur kontrolünü
- * ekip yapar, tutarlar ekibe öneri olarak gider.
- */
-function withdrawalSettlement(job) {
-    const amount = (value) => {
-        const n = Number(value ?? 0);
-        return Number.isFinite(n) && n > 0 ? n : 0;
-    };
-    const items = Array.isArray(job.productItems) ? job.productItems : [];
-    const installFee = items.reduce((sum, item) => sum + (amount(item.unitInstallFee) + amount(item.unitExtraInstallFee)) * amount(item.quantity), 0);
-    const sellerAmount = amount(job.agreedPrice);
-    const installFeeKept = (0, cleanza_pricing_1.roundMoney)(Math.min(installFee, exports.INSTALL_FEE_COVER_LIMIT, sellerAmount));
-    return { installFeeKept, sellerRepays: (0, cleanza_pricing_1.roundMoney)(sellerAmount - installFeeKept) };
-}
 /** Eski uygulama onay kutusunu göstermez; mesaj ne yapacağını söyler. */
 exports.SELLER_TERMS_REQUIRED_MESSAGE = 'Ürün kaydetmek için satıcı şartlarını onaylayın. Onay kutusunu görmüyorsanız uygulamayı güncelleyin ya da cleanza-app-35ca2.web.app adresinden girin.';
 const db = () => (0, admin_sdk_1.adminFirestore)();

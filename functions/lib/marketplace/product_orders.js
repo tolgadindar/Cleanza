@@ -45,6 +45,7 @@ const legal_company_config_1 = require("../config/legal_company_config");
 const phone_identity_registry_1 = require("../identity/phone_identity_registry");
 const product_install_slots_1 = require("./product_install_slots");
 const product_order_core_1 = require("./product_order_core");
+const product_installation_1 = require("./product_installation");
 const product_order_info_email_1 = require("./product_order_info_email");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const FieldValue = () => (0, admin_sdk_1.adminFieldValue)();
@@ -59,6 +60,10 @@ function smsPlain(value) {
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/–/g, '-');
+}
+/** The visit is an installation, or a handover when the buyer took the product alone. */
+function visitWords(job) {
+    return (0, product_installation_1.installationMode)(job) === 'none' ? { cap: 'Teslim', low: 'teslim' } : { cap: 'Montaj', low: 'montaj' };
 }
 /**
  * A phone push to the seller about one order. The notification engine only
@@ -195,11 +200,26 @@ exports.quoteProductOrder = (0, https_1.onCall)({ enforceAppCheck: true }, async
         district: text(request.data?.district),
     });
     // The seller's legal details, shown before payment.
-    const finance = (await db().collection('providerFinancePrivate').doc(sellerId).get()).data() ?? {};
+    const [financeSnap, separateOn] = await Promise.all([
+        db().collection('providerFinancePrivate').doc(sellerId).get(),
+        (0, product_installation_1.separateInstallationOn)(),
+    ]);
+    const seller = (0, provider_finance_private_1.buyerFacingSeller)(financeSnap.data() ?? {});
+    const separate = separateOn && seller?.address ? (0, product_installation_1.separateInstallation)(quote) : null;
     // Müşteriye yalnız müşteri fiyatları döner — usta tutarı ve oran dönmez.
+    // Tek istisna: ayrı montajda geri ödenmeyen montaj ücreti (installFee).
     return {
         ok: true,
-        seller: (0, provider_finance_private_1.buyerFacingSeller)(finance),
+        seller,
+        installation: separate
+            ? {
+                ...separate,
+                consentVersion: product_installation_1.INSTALL_CONSENT_VERSION,
+                consent: (0, product_installation_1.installConsentText)(separate),
+                defect: product_installation_1.INSTALL_DEFECT_TEXT,
+                pickup: product_installation_1.INSTALL_PICKUP_TEXT,
+            }
+            : null,
         itemCount: quote.itemCount,
         customerTotal: quote.pricing.customerTotal,
         multiItemDiscount: Math.max(0, Math.round((singleRateTotal - quote.pricing.customerTotal) * 100) / 100),
@@ -233,7 +253,8 @@ exports.createProductOrder = (0, https_1.onCall)({ region: callable_regions_1.PR
             const saved = job.productItems;
             if (!Array.isArray(saved) || saved.length !== retry.length ||
                 retry.some((item, i) => saved[i]?.listingId !== item.listingId || saved[i]?.quantity !== item.quantity) ||
-                job.district !== data.district || job.acceptedProviderId !== data.sellerId) {
+                job.district !== data.district || job.acceptedProviderId !== data.sellerId ||
+                (0, product_installation_1.installationMode)(job) !== (text(data.installation) || 'included')) {
                 throw new https_1.HttpsError('failed-precondition', 'Sepet değişti. Lütfen siparişinizi tekrar kontrol edin.');
             }
             const summary = await db().collection('productOrderPrivate').doc(jobId).collection('customer').doc('summary').get();
@@ -265,25 +286,43 @@ exports.createProductOrder = (0, https_1.onCall)({ region: callable_regions_1.PR
     const user = await readCustomer(uid);
     const sandbox = (0, customer_job_create_sandbox_context_1.resolveCustomerJobCreateSandboxContext)(user, uid, data);
     const customerIsTest = user.isTestAccount === true;
-    const { quote, city } = await loadOrderQuote({
+    const { quote: fullQuote, city } = await loadOrderQuote({
         customerIsTest,
         sellerId,
         items: parseItems(data.items),
         district,
     });
+    // What the buyer chose about the installation; an app that does not know the
+    // choice sends nothing and keeps the single "montaj dahil" price.
+    const mode = text(data.installation) || 'included';
+    if (!['included', 'separate', 'none'].includes(mode)) {
+        throw new https_1.HttpsError('invalid-argument', 'Montaj seçimi geçersiz.');
+    }
+    const sellerFinance = (await db().collection('providerFinancePrivate').doc(sellerId).get()).data() ?? {};
+    const separate = mode !== 'included' && (0, provider_finance_private_1.buyerFacingSeller)(sellerFinance)?.address && (await (0, product_installation_1.separateInstallationOn)())
+        ? (0, product_installation_1.separateInstallation)(fullQuote)
+        : null;
+    if (mode !== 'included' && !separate) {
+        throw new https_1.HttpsError('failed-precondition', 'Montaj seçenekleri değişti. Sayfayı yenileyip tekrar seçin.');
+    }
+    if (mode === 'separate' && text(data.installationConsent) !== product_installation_1.INSTALL_CONSENT_VERSION) {
+        throw new https_1.HttpsError('failed-precondition', 'Montaj hizmeti onayı eksik. Sayfayı yenileyip onay kutusunu işaretleyin.');
+    }
+    const quote = mode === 'none' ? (0, product_installation_1.productOnlyQuote)(fullQuote) : fullQuote;
     checkTotal(quote.pricing.customerTotal);
     if (!(await sellerCanSell(sellerId))) {
         throw new https_1.HttpsError('failed-precondition', 'Satıcı şu anda sipariş alamıyor.');
     }
     if (!customerIsTest) {
-        const finance = (await db().collection('providerFinancePrivate').doc(sellerId).get()).data() ?? {};
-        if (!(0, provider_finance_private_1.canInvoiceBuyer)(finance)) {
+        if (!(0, provider_finance_private_1.canInvoiceBuyer)(sellerFinance)) {
             throw new https_1.HttpsError('failed-precondition', 'Satıcının ödeme hesabı henüz hazır değil.');
         }
     }
-    const title = quote.itemCount === 1
-        ? `Takılı ${quote.lines[0].title}`
-        : `${quote.itemCount} ürün takılı montaj`;
+    const title = mode === 'none'
+        ? `${quote.itemCount === 1 ? quote.lines[0].title : `${quote.itemCount} ürün`} (montajsız, elden teslim)`
+        : quote.itemCount === 1
+            ? `Takılı ${quote.lines[0].title}`
+            : `${quote.itemCount} ürün takılı montaj`;
     // Belge kapısı (grandfather modunda etkisiz). Belgeli her tür (sigorta,
     // klima F-gaz, kombi doğalgaz) kendi hizmetiyle ayrı ayrı kapıdan geçer.
     const productTypes = quote.lines.map((l) => l.productType ?? product_order_core_1.DEFAULT_PRODUCT_TYPE);
@@ -316,7 +355,7 @@ exports.createProductOrder = (0, https_1.onCall)({ region: callable_regions_1.PR
         description: quote.lines.map((l) => `${l.quantity} × ${l.title}`).join(', '),
         category: orderService.category,
         serviceId: orderService.serviceId,
-        serviceName: (0, product_order_core_1.productOrderServiceName)(productTypes),
+        serviceName: mode === 'none' ? 'Ürün teslimi (montajsız)' : (0, product_order_core_1.productOrderServiceName)(productTypes),
         city,
         district,
         locationText: `${district}, ${city}`,
@@ -351,6 +390,7 @@ exports.createProductOrder = (0, https_1.onCall)({ region: callable_regions_1.PR
             preferredDate: slot?.label ?? (preferredDate || null),
             ...(slot ? { requestedSlot: { date: slot.date, slotId: slot.slotId, label: slot.label } } : {}),
             ...(fromAdPage ? { source: 'ad_page' } : {}),
+            ...(mode !== 'included' ? { installation: { mode } } : {}),
             createdAt: ts,
         },
         ...(attribution ? { attribution, attributedAt: ts } : {}),
@@ -394,6 +434,22 @@ exports.createProductOrder = (0, https_1.onCall)({ region: callable_regions_1.PR
         customerId: uid,
         customerTotal: quote.pricing.customerTotal,
         itemCount: quote.itemCount,
+        // Exactly what the buyer was told and accepted, with the amounts.
+        ...(mode === 'separate' && separate
+            ? {
+                installation: {
+                    mode,
+                    ...separate,
+                    consentVersion: product_installation_1.INSTALL_CONSENT_VERSION,
+                    consentText: (0, product_installation_1.installConsentText)(separate),
+                    defectText: product_installation_1.INSTALL_DEFECT_TEXT,
+                    consentedAt: ts,
+                    consentedByUid: uid,
+                },
+            }
+            : mode === 'none'
+                ? { installation: { mode, pickupText: product_installation_1.INSTALL_PICKUP_TEXT } }
+                : {}),
         isTestData,
         testRunId,
         createdAt: ts,
@@ -480,7 +536,8 @@ async function notifyProductOrderPaid(jobId) {
     const customerId = text(job.customerId);
     const title = text(job.title) || 'Ürün siparişi';
     const slot = (0, product_install_slots_1.requestedSlotOf)(job);
-    const slotText = slot ? ` Müşterinin istediği montaj zamanı: ${slot.label}.` : '';
+    const visit = visitWords(job);
+    const slotText = slot ? ` Müşterinin istediği ${visit.low} zamanı: ${slot.label}.` : '';
     await Promise.all([
         pushSeller(sellerId, 'Yeni ürün siparişi', `${title}: ödeme alındı. 24 saat içinde onaylayın.`, jobId),
         sellerId
@@ -498,7 +555,7 @@ async function notifyProductOrderPaid(jobId) {
             ? (0, notification_engine_1.createNotificationForUser)(customerId, 'paymentStatus', {
                 title: 'Siparişiniz alındı',
                 body: slot
-                    ? `${title}: ödemeniz alındı. Montaj: ${slot.label}. Usta 24 saat içinde onaylar; onaylamazsa ücretiniz iade edilir.`
+                    ? `${title}: ödemeniz alındı. ${visit.cap}: ${slot.label}. Usta 24 saat içinde onaylar; onaylamazsa ücretiniz iade edilir.`
                     : `${title}: ödemeniz güvenle alındı. Satıcı 24 saat içinde siparişi onaylayacak.`,
                 relatedJobId: jobId,
                 actionRoute: '/my_product_orders',
@@ -506,7 +563,7 @@ async function notifyProductOrderPaid(jobId) {
                 notificationId: `${jobId}_product_paid_customer`,
                 ...(slot
                     ? {
-                        smsOverride: smsPlain(`Cleanza: Siparisiniz alindi. Montaj: ${slot.label}. Usta 24 saat icinde onaylar, onaylamazsa ucretiniz iade edilir.`),
+                        smsOverride: smsPlain(`Cleanza: Siparisiniz alindi. ${visit.cap}: ${slot.label}. Usta 24 saat icinde onaylar, onaylamazsa ucretiniz iade edilir.`),
                     }
                     : {}),
             })
@@ -599,6 +656,7 @@ async function cancelProductOrderWithRefund(params) {
     const customerId = text(job.customerId);
     const sellerId = text(job.acceptedProviderId);
     const title = text(job.title) || 'Ürün siparişi';
+    const pickup = (0, product_installation_1.installationMode)(job) === 'none';
     const refundText = job.isPaid === true ? ' Ödemenizin tamamı iade edildi.' : '';
     await Promise.all([
         // An unpaid order lapsing is not news to anyone.
@@ -606,7 +664,9 @@ async function cancelProductOrderWithRefund(params) {
             ? (0, notification_engine_1.createNotificationForUser)(customerId, 'paymentStatus', {
                 title: 'Siparişiniz iptal edildi',
                 body: `${title}: ${params.sellerWithdrew === true
-                    ? 'usta montaja gelemeyeceğini bildirdi.'
+                    ? pickup
+                        ? 'satıcı ürünü teslim edemeyeceğini bildirdi.'
+                        : 'usta montaja gelemeyeceğini bildirdi.'
                     : params.actor === 'seller'
                         ? 'satıcı siparişi onaylamadı.'
                         : 'satıcı 24 saat içinde onaylamadı.'}${refundText}`,
@@ -614,22 +674,24 @@ async function cancelProductOrderWithRefund(params) {
                 actionRoute: '/my_product_orders',
             }, {
                 smsOverride: params.sellerWithdrew === true
-                    ? 'Cleanza: Usta montaja gelemeyecegini bildirdi, siparisiniz iptal edildi. Odemenizin tamami iade edildi.'
+                    ? pickup
+                        ? 'Cleanza: Satici urunu teslim edemeyecegini bildirdi, siparisiniz iptal edildi. Odemenizin tamami iade edildi.'
+                        : 'Cleanza: Usta montaja gelemeyecegini bildirdi, siparisiniz iptal edildi. Odemenizin tamami iade edildi.'
                     : 'Cleanza: Siparisiniz usta onaylamadigi icin iptal edildi. Odemenizin tamami iade edildi.',
             }).catch(() => null)
             : null,
         sellerId && params.actor !== 'seller' && job.isPaid === true
             ? (0, notification_engine_1.createNotificationForUser)(sellerId, 'paymentStatus', {
                 title: 'Sipariş iptal edildi',
-                body: `${title}: sipariş iptal edildi, montaja gitmeyin.`,
+                body: `${title}: sipariş iptal edildi, ${pickup ? 'ürünü teslim etmeyin' : 'montaja gitmeyin'}.`,
                 relatedJobId: params.jobId,
                 actionRoute: '/provider_product_orders',
             }, 
             // A seller on the way to an install must not learn this from the in-app bell alone.
-            { smsOverride: smsPlain(`Cleanza: Siparis iptal edildi (${title}). Montaja gitmeyin.`) }).catch(() => null)
+            { smsOverride: smsPlain(`Cleanza: Siparis iptal edildi (${title}). ${pickup ? 'Ürünü teslim etmeyin' : 'Montaja gitmeyin'}.`) }).catch(() => null)
             : null,
         sellerId && params.actor !== 'seller' && job.isPaid === true
-            ? pushSeller(sellerId, 'Sipariş iptal edildi', `${title}: sipariş iptal edildi, montaja gitmeyin.`, params.jobId)
+            ? pushSeller(sellerId, 'Sipariş iptal edildi', `${title}: sipariş iptal edildi, ${pickup ? 'ürünü teslim etmeyin' : 'montaja gitmeyin'}.`, params.jobId)
             : null,
     ]);
     if (job.isPaid === true && params.actor !== 'customer') {
@@ -757,17 +819,18 @@ exports.respondProductOrder = (0, https_1.onCall)({ enforceAppCheck: true, secre
         await (0, product_install_slots_1.releaseInstallSlot)(uid, jobId, requested).catch(() => undefined);
     }
     const changed = requested != null && !keepsRequested;
+    const visit = visitWords(job);
     await (0, notification_engine_1.createNotificationForUser)(text(job.customerId), 'paymentStatus', {
-        title: changed ? 'Montaj tarihiniz değişti' : 'Siparişiniz onaylandı',
+        title: changed ? `${visit.cap} tarihiniz değişti` : 'Siparişiniz onaylandı',
         body: changed
-            ? `${text(job.title)}: usta siparişi onayladı ama montaj tarihini değiştirdi. Yeni tarih: ${dateText}. Uygun değilse bizi arayın: ${legal_company_config_1.LegalCompanyConfig.supportPhoneDisplay}`
-            : `${text(job.title)}: montaj ${dateText} için planlandı.`,
+            ? `${text(job.title)}: usta siparişi onayladı ama ${visit.low} tarihini değiştirdi. Yeni tarih: ${dateText}. Uygun değilse bizi arayın: ${legal_company_config_1.LegalCompanyConfig.supportPhoneDisplay}`
+            : `${text(job.title)}: ${visit.low} ${dateText} için planlandı.`,
         relatedJobId: jobId,
         actionRoute: '/my_product_orders',
     }, {
         smsOverride: smsPlain(changed
-            ? `Cleanza: Usta montaj tarihini degistirdi. Yeni tarih: ${dateText}. Uygun degilse arayin: ${legal_company_config_1.LegalCompanyConfig.supportPhoneDisplay}`
-            : `Cleanza: Siparisiniz onaylandi. Montaj: ${dateText}.`),
+            ? `Cleanza: Usta ${visit.low} tarihini degistirdi. Yeni tarih: ${dateText}. Uygun degilse arayin: ${legal_company_config_1.LegalCompanyConfig.supportPhoneDisplay}`
+            : `Cleanza: Siparisiniz onaylandi. ${visit.cap}: ${dateText}.`),
     }).catch(() => null);
     return { ok: true, idempotent: false };
 });
@@ -857,13 +920,13 @@ async function rescheduleAcceptedOrder(uid, jobId, job, scheduledDate) {
         createdAt: ts,
     }).catch(() => undefined);
     await (0, notification_engine_1.createNotificationForUser)(text(job.customerId), 'paymentStatus', {
-        title: 'Montaj tarihiniz değişti',
-        body: `${title}: usta montaj tarihini değiştirdi. Yeni tarih: ${dateText}. Uygun değilse bizi arayın: ${legal_company_config_1.LegalCompanyConfig.supportPhoneDisplay}`,
+        title: `${visitWords(job).cap} tarihiniz değişti`,
+        body: `${title}: usta ${visitWords(job).low} tarihini değiştirdi. Yeni tarih: ${dateText}. Uygun değilse bizi arayın: ${legal_company_config_1.LegalCompanyConfig.supportPhoneDisplay}`,
         relatedJobId: jobId,
         actionRoute: '/my_product_orders',
     }, {
         notificationId: `${jobId}_product_rescheduled_${used}`,
-        smsOverride: smsPlain(`Cleanza: Usta montaj tarihini degistirdi. Yeni tarih: ${dateText}. Uygun degilse arayin: ${legal_company_config_1.LegalCompanyConfig.supportPhoneDisplay}`),
+        smsOverride: smsPlain(`Cleanza: Usta ${visitWords(job).low} tarihini degistirdi. Yeni tarih: ${dateText}. Uygun degilse arayin: ${legal_company_config_1.LegalCompanyConfig.supportPhoneDisplay}`),
     }).catch(() => null);
     return { ok: true, idempotent: false, reschedulesLeft: Math.max(0, product_order_core_1.MAX_SELLER_RESCHEDULES - used) };
 }
@@ -888,6 +951,7 @@ exports.markProductInstalled = (0, https_1.onCall)({ enforceAppCheck: true, secr
         throw new https_1.HttpsError('failed-precondition', 'Önce siparişi onaylayın.');
     }
     const customerId = text(job.customerId);
+    const pickup = (0, product_installation_1.installationMode)(job) === 'none';
     const workflow = (job.workflow ?? {});
     const afterMedia = Array.isArray(workflow.afterMedia) ? [...workflow.afterMedia] : [];
     afterMedia.push({ label: product_order_core_1.PRODUCT_INSTALLED_EVIDENCE_LABEL, url: photoUrl, uploadedBy: uid, uploadedAtMs: Date.now() });
@@ -900,7 +964,7 @@ exports.markProductInstalled = (0, https_1.onCall)({ enforceAppCheck: true, secr
         const otp = await (0, job_otp_delivery_1.generateAndSendJobOtp)({
             scopeId: jobId,
             customerId,
-            message: (code) => `Cleanza: Urununuz takildi. Onay kodunuz: ${code}. Memnunsaniz kodu ustaya verin; sorun varsa uygulamadan bildirin.`,
+            message: (code) => `Cleanza: Urununuz ${pickup ? 'teslim edildi' : 'takildi'}. Onay kodunuz: ${code}. Memnunsaniz kodu ustaya verin; sorun varsa uygulamadan bildirin.`,
         });
         otpState = (0, job_otp_delivery_1.issuedOtpState)(otp);
     }
@@ -931,8 +995,8 @@ exports.markProductInstalled = (0, https_1.onCall)({ enforceAppCheck: true, secr
         }, { merge: true });
     });
     await (0, notification_engine_1.createNotificationForUser)(customerId, 'jobStatusChanged', {
-        title: 'Ürününüz takıldı',
-        body: 'Montaj tamamlandı. Memnunsanız SMS ile gelen kodu ustaya verin; sorun varsa 3 gün içinde bildirin.',
+        title: pickup ? 'Ürününüz teslim edildi' : 'Ürününüz takıldı',
+        body: `${pickup ? 'Teslim' : 'Montaj'} tamamlandı. Memnunsanız SMS ile gelen kodu ustaya verin; sorun varsa 3 gün içinde bildirin.`,
         relatedJobId: jobId,
         actionRoute: '/my_product_orders',
     }).catch(() => null);
@@ -1057,7 +1121,7 @@ async function runAutoConfirmProductOrders(nowMs = Date.now()) {
             else if (action === 'remind_1' || action === 'remind_2') {
                 const daysLeft = action === 'remind_1' ? 2 : 1;
                 await (0, notification_engine_1.createNotificationForUser)(text(job.customerId), 'jobStatusChanged', {
-                    title: 'Montajı onaylar mısınız?',
+                    title: (0, product_installation_1.installationMode)(job) === 'none' ? 'Teslimi onaylar mısınız?' : 'Montajı onaylar mısınız?',
                     body: `${text(job.title)}: memnunsanız kodu ustaya verin, sorun varsa bildirin. ${daysLeft} gün içinde bildirim yoksa sipariş otomatik tamamlanır.`,
                     relatedJobId: doc.id,
                     actionRoute: '/my_product_orders',
@@ -1123,16 +1187,18 @@ async function alertOverdueInstalls(nowMs) {
             await doc.ref.set({ productOrder: { overdueInstallAlerted: true } }, { merge: true });
             const title = text(job.title) || 'Ürün siparişi';
             const sellerId = text(job.acceptedProviderId);
+            const visit = visitWords(job);
+            const pickup = (0, product_installation_1.installationMode)(job) === 'none';
             if (sellerId) {
                 await (0, notification_engine_1.createNotificationForUser)(sellerId, 'paymentStatus', {
-                    title: 'Montaj tamamlandı mı?',
-                    body: `${title}: montaj tarihi geçti. Ürünü taktıysanız fotoğrafını yükleyip siparişi tamamlayın; takamadıysanız bizi arayın: ${legal_company_config_1.LegalCompanyConfig.supportPhoneDisplay}`,
+                    title: `${visit.cap} tamamlandı mı?`,
+                    body: `${title}: ${visit.low} tarihi geçti. Ürünü ${pickup ? 'teslim ettiyseniz' : 'taktıysanız'} fotoğrafını yükleyip siparişi tamamlayın; ${pickup ? 'edemediyseniz' : 'takamadıysanız'} bizi arayın: ${legal_company_config_1.LegalCompanyConfig.supportPhoneDisplay}`,
                     relatedJobId: doc.id,
                     actionRoute: '/provider_product_orders',
                 }, { notificationId: `${doc.id}_product_install_overdue` }).catch(() => null);
-                await pushSeller(sellerId, 'Montaj tamamlandı mı?', `${title}: montaj tarihi geçti. Fotoğrafı yükleyip siparişi tamamlayın.`, doc.id);
+                await pushSeller(sellerId, `${visit.cap} tamamlandı mı?`, `${title}: ${visit.low} tarihi geçti. Fotoğrafı yükleyip siparişi tamamlayın.`, doc.id);
             }
-            await (0, staff_alert_1.notifyStaffOfEvent)('Montaj tarihi geçti, sipariş tamamlanmadı', title, { type: 'product_order', jobId: doc.id }).catch(() => undefined);
+            await (0, staff_alert_1.notifyStaffOfEvent)(`${visit.cap} tarihi geçti, sipariş tamamlanmadı`, title, { type: 'product_order', jobId: doc.id }).catch(() => undefined);
             alerted += 1;
         }
         catch (error) {

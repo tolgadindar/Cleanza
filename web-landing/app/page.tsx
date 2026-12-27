@@ -13,9 +13,9 @@ import { SERVICE_CATEGORIES } from "@/lib/services";
 import { fetchAvizeShowcase } from "@/lib/avize";
 import { APP_LINKS, GOOGLE_PLAY_URL, SITE_URL } from "@/lib/site";
 
-const HOME_TITLE = "İzmir Avize: Montaj Dahil Tek Fiyat";
+const HOME_TITLE = "İzmir Avize: Ürün ve Montaj Fiyatı";
 const HOME_DESCRIPTION =
-  "İzmir'de avize, sarkıt ve plafonyer seç; ürün ve montaj tek fiyatta. Siparişini online ver, usta gelip taksın.";
+  "İzmir'de avize, sarkıt ve plafonyer seç; ürün ve montaj toplam fiyatını gör. Siparişini online ver, usta gelip taksın.";
 
 // Home page only; every other page keeps the layout's defaults.
 export const metadata: Metadata = {

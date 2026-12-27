@@ -17,6 +17,14 @@ import { BuyerFacingSeller, buyerFacingSeller, canInvoiceBuyer } from '../paymen
 import { canonicalProvince } from '../admin/tr_provinces';
 import { listingCondition, MAX_ORDER_LINES, PRODUCT_PILOT_CITY, productCity, productDistricts } from './product_order_core';
 import { loadOrderQuote, sellerCanSell } from './product_orders';
+import {
+  INSTALL_CONSENT_TEXT,
+  INSTALL_CONSENT_VERSION,
+  INSTALL_DEFECT_TEXT,
+  INSTALL_PICKUP_TEXT,
+  separateInstallation,
+  separateInstallationOn,
+} from './product_installation';
 import { installSlotDays, listSellerInstallSlots } from './product_install_slots';
 import {
   installedDistrictTotals,
@@ -98,10 +106,11 @@ async function productPage(listingId: string) {
   // the market-location switch below (staff open a province in the CRM).
   const city = productCity(listing.city);
   const sellerId = text(listing.providerId);
-  const [priceSnap, seller, config] = await Promise.all([
+  const [priceSnap, seller, config, separateOn] = await Promise.all([
     listingRef.collection('private').doc('seller').get(),
     loadSellerSale(sellerId),
     readFinanceConfig(),
+    separateInstallationOn(),
   ]);
   const images = (Array.isArray(listing.images) ? listing.images : []).map(text).filter(Boolean);
   const quoteInput = {
@@ -112,6 +121,8 @@ async function productPage(listingId: string) {
     fees: seller.fees,
     openDistricts: await openDistricts(city, servedDistricts(city, seller.fees)),
     config,
+    // Without installation the buyer collects the product at the seller's address.
+    separate: separateOn && !!seller.identity?.address,
   };
   const districts = installedDistrictTotals(quoteInput);
 
@@ -162,8 +173,24 @@ async function productPage(listingId: string) {
     fromPrice: range ? range.min : null,
     // The dearest district: with no district chosen the page shows the whole range.
     toPrice: range ? range.max : null,
-    districts: districts.map((d, i) => ({
-      ...d, quantityTotals: [d.total, ...batches.map(batch => batch[i].total)],
+    // What the choice "with or without installation" says; absent while it is off.
+    ...(quoteInput.separate
+      ? {
+          installationTexts: {
+            consentVersion: INSTALL_CONSENT_VERSION,
+            consent: INSTALL_CONSENT_TEXT,
+            defect: INSTALL_DEFECT_TEXT,
+            pickup: INSTALL_PICKUP_TEXT,
+          },
+        }
+      : {}),
+    districts: districts.map(({ installation, ...d }, i) => ({
+      ...d,
+      quantityTotals: [d.total, ...batches.map(batch => batch[i].total)],
+      // Per quantity like quantityTotals; null where only the single price is sold.
+      ...(quoteInput.separate
+        ? { installations: [installation ?? null, ...batches.map((batch) => batch[i].installation ?? null)] }
+        : {}),
     })),
     otherDistricts: productDistricts(city).filter((name) => !districts.some((d) => d.name === name)),
     // Every free day of the horizon, grouped: the page opens later weeks on demand.
@@ -321,7 +348,9 @@ async function basket(data: Json) {
     const {quote, city} = await loadOrderQuote({ customerIsTest:false, sellerId:first.sellerId, items, district });
     if (city !== first.city || quote.lines.some(l => l.condition !== 'new' || l.productType !== first.productType)) return unavailable;
     await assertMarketLocationAllowed({city, district, action:'checkout_init', environment:'live'});
+    const separate = (await separateInstallationOn()) && !!(await loadSellerSale(first.sellerId)).identity?.address;
     return { view:'basket', available:true, total:quote.pricing.customerTotal,
+      ...(separate ? { installation: separateInstallation(quote) } : {}),
       lines:quote.lines.map(({listingId, title, quantity}) => ({listingId, title, quantity})) };
   } catch { return unavailable; }
 }

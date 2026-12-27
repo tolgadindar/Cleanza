@@ -161,7 +161,7 @@ class _ProductCatalogScreenState extends ConsumerState<ProductCatalogScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    titleText('İzmir\'in her yerine montaj dahil ürünler'),
+                    titleText('İzmir\'in her yerinde montajlı ürünler'),
                     const SizedBox(height: 4),
                     mutedText(
                       'Fiyatlara ürün, montaj ve hizmet bedeli dahildir. '
@@ -391,9 +391,9 @@ class _ListingCard extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       price != null
-                          ? '${formatTry(price!)} · montaj dahil'
+                          ? '${formatTry(price!)} · ürün + montaj'
                           : district == null
-                          ? 'İlçe seçin, montaj dahil fiyatı görün'
+                          ? 'İlçe seçin, ürün ve montaj fiyatını görün'
                           : 'Bu ilçeye montaj yok',
                       style: TextStyle(
                         color: price != null

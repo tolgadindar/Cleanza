@@ -7,6 +7,7 @@ exports.showcaseEntry = showcaseEntry;
 exports.showcaseBadge = showcaseBadge;
 exports.showcaseScore = showcaseScore;
 exports.showcaseCards = showcaseCards;
+const product_installation_1 = require("./product_installation");
 const product_order_core_1 = require("./product_order_core");
 /**
  * A badge is a claim the buyer trusts, so it needs the numbers behind it.
@@ -53,23 +54,25 @@ function installedDistrictTotals(params) {
         const zoneFee = Number(params.fees[name] ?? 0);
         if (!(zoneFee > 0))
             continue;
+        const quote = (0, product_order_core_1.computeProductOrderQuote)({
+            lines: [{
+                    listingId: params.listingId,
+                    title: text(params.listing.title),
+                    productType: (0, product_order_core_1.listingProductType)(params.listing),
+                    condition: (0, product_order_core_1.listingCondition)(params.listing),
+                    warrantyMonths: null,
+                    imageUrl: images[0] ?? '',
+                    quantity: params.quantity ?? 1,
+                    productPrice: params.productPrice,
+                    extraInstallFee: Number(params.extraInstallFee) || 0,
+                }],
+            zoneFee,
+            config: params.config,
+        });
         totals.push({
             name,
-            total: (0, product_order_core_1.computeProductOrderQuote)({
-                lines: [{
-                        listingId: params.listingId,
-                        title: text(params.listing.title),
-                        productType: (0, product_order_core_1.listingProductType)(params.listing),
-                        condition: (0, product_order_core_1.listingCondition)(params.listing),
-                        warrantyMonths: null,
-                        imageUrl: images[0] ?? '',
-                        quantity: params.quantity ?? 1,
-                        productPrice: params.productPrice,
-                        extraInstallFee: Number(params.extraInstallFee) || 0,
-                    }],
-                zoneFee,
-                config: params.config,
-            }).pricing.customerTotal,
+            total: quote.pricing.customerTotal,
+            ...(params.separate ? { installation: (0, product_installation_1.separateInstallation)(quote, params.config) } : {}),
         });
     }
     return totals;

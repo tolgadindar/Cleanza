@@ -44,6 +44,10 @@ class _ProductCartScreenState extends ConsumerState<ProductCartScreen> {
   bool _quoting = false;
   bool _submitting = false;
   bool _termsAccepted = false;
+
+  /// 'separate' or 'none'; never chosen for the buyer (null = not chosen yet).
+  String? _installChoice;
+  bool _installAccepted = false;
   String _quotedKey = '';
   Timer? _debounce;
   String? _uid;
@@ -65,6 +69,7 @@ class _ProductCartScreenState extends ConsumerState<ProductCartScreen> {
     if (key == _quotedKey) return;
     _quotedKey = key;
     _orderId = const Uuid().v4().replaceAll('-', '');
+    _installAccepted = false;
     _debounce?.cancel();
     if (cart.isEmpty || cart.district == null || _uid == null) {
       _quote = null;
@@ -94,6 +99,71 @@ class _ProductCartScreenState extends ConsumerState<ProductCartScreen> {
         if (mounted) setState(() => _quoting = false);
       }
     });
+  }
+
+  /// Installation sold on its own (server: `quoteProductOrder.installation`);
+  /// null while the basket has one price with the installation in it.
+  Map<dynamic, dynamic>? get _installation => switch (_quote?['installation']) {
+        final Map<dynamic, dynamic> m => m,
+        _ => null,
+      };
+
+  bool get _pickup => _installation != null && _installChoice == 'none';
+
+  double? get _payable =>
+      ((_pickup ? _installation!['productTotal'] : _quote?['customerTotal']) as num?)?.toDouble();
+
+  void _chooseInstallation(String value) => setState(() {
+        _installChoice = value;
+        _installAccepted = false;
+        _termsAccepted = false;
+        // Another choice is another order.
+        _orderId = const Uuid().v4().replaceAll('-', '');
+      });
+
+  Widget _installationOption(String value, String title, String note) {
+    final selected = _installChoice == value;
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        key: Key('product_cart_install_$value'),
+        contentPadding: EdgeInsets.zero,
+        selected: selected,
+        onTap: () => _chooseInstallation(value),
+        leading: Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: AppTheme.accentMustard),
+        title: Text(title, style: TextStyle(color: AppTheme.textCream)),
+        subtitle: mutedText(note),
+      ),
+    );
+  }
+
+  Widget _installationCard(Map<dynamic, dynamic> installation, Object? sellerAddress) {
+    final price = formatTry((installation['installTotal'] as num).toDouble());
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          titleText('Montaj hizmeti'),
+          mutedText('Montaj isteğe bağlıdır ve ürün fiyatından ayrıdır. Birini seçin.'),
+          _installationOption('separate', 'Montaj istiyorum: +$price', 'Usta ürünü getirir ve takar.'),
+          _installationOption('none', 'Montaj istemiyorum', '${installation['pickup']} Adres: ${sellerAddress ?? '—'}'),
+          if (_installChoice == 'separate') ...[
+            Material(
+              type: MaterialType.transparency,
+              child: CheckboxListTile(
+                key: const Key('product_cart_install_consent'),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _installAccepted,
+                onChanged: (v) => setState(() => _installAccepted = v ?? false),
+                title: Text('${installation['consent']}', style: TextStyle(color: AppTheme.textCream)),
+              ),
+            ),
+            mutedText('${installation['defect']}'),
+          ],
+        ],
+      ),
+    );
   }
 
   @override
@@ -157,7 +227,11 @@ class _ProductCartScreenState extends ConsumerState<ProductCartScreen> {
                 ],
                 const SizedBox(height: 16),
                 if (user != null) ...[
-                  titleText('Montaj adresi'),
+                  if (_installation case final installation?) ...[
+                    _installationCard(installation, (_quote?['seller'] as Map?)?['address']),
+                    const SizedBox(height: 16),
+                  ],
+                  titleText(_pickup ? 'Fatura adresi' : 'Montaj adresi'),
                   const SizedBox(height: 8),
                   TextField(
                     controller: _address,
@@ -181,17 +255,23 @@ class _ProductCartScreenState extends ConsumerState<ProductCartScreen> {
                   TextField(
                     controller: _preferred,
                     style: TextStyle(color: AppTheme.textCream),
-                    decoration: const InputDecoration(
-                      labelText: 'Tercih ettiğiniz montaj günü/saati (ör. Cumartesi öğleden sonra)',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: 'Tercih ettiğiniz ${_pickup ? 'teslim alma' : 'montaj'} günü/saati (ör. Cumartesi öğleden sonra)',
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 8),
                   mutedText('Tam adresiniz yalnız ödemeden sonra ve yalnız satıcıya gösterilir. '
                       'Satıcı 24 saat içinde onaylamazsa ödemenizin tamamı iade edilir.'),
                   const SizedBox(height: 8),
-                  mutedText('Montajdan sonra 14 gün içinde gerekçesiz cayabilirsiniz; ödediğiniz tutarın tamamı '
-                      'iade edilir, ürünü satıcı adresinizden alır.'),
+                  mutedText(_installation == null
+                      ? 'Montajdan sonra 14 gün içinde gerekçesiz cayabilirsiniz; ödediğiniz tutarın tamamı '
+                          'iade edilir, ürünü satıcı adresinizden alır.'
+                      : _pickup
+                          ? 'Ürünü teslim aldıktan sonra 14 gün içinde gerekçesiz cayabilirsiniz; ödediğiniz tutarın '
+                              'tamamı iade edilir, ürünü satıcı adresinizden alır.'
+                          : 'Ürünü teslim aldıktan sonra 14 gün içinde gerekçesiz cayabilirsiniz; ürünü satıcı '
+                              'adresinizden alır. Montaj yapıldıysa ustanın montaj ücreti geri ödenmez.'),
                   CheckboxListTile(
                     key: const Key('product_cart_terms_checkbox'),
                     contentPadding: EdgeInsets.zero,
@@ -244,11 +324,15 @@ class _ProductCartScreenState extends ConsumerState<ProductCartScreen> {
           else if (_quoteError != null)
             Text(_quoteError!, style: TextStyle(color: CleanzaColors.error))
           else if (q != null) ...[
-            Text('${q['itemCount']} ürün · montaj dahil', style: TextStyle(color: AppTheme.secondaryGrey)),
+            Text(
+                '${q['itemCount']} ürün · ${_installation == null ? 'montaj dahil' : _pickup ? 'montajsız' : 'ürün '
+                    '${formatTry((_installation!['productTotal'] as num).toDouble())} + isteğe bağlı montaj '
+                    '${formatTry((_installation!['installTotal'] as num).toDouble())}'}',
+                style: TextStyle(color: AppTheme.secondaryGrey)),
             const SizedBox(height: 4),
-            Text(formatTry((q['customerTotal'] as num).toDouble()),
+            Text(formatTry(_payable ?? 0),
                 style: TextStyle(color: AppTheme.accentMustard, fontSize: 26, fontWeight: FontWeight.w900)),
-            if (discount > 0)
+            if (discount > 0 && !_pickup)
               Text('Çoklu ürün indirimi: ${formatTry(discount)}',
                   style: TextStyle(color: CleanzaColors.success, fontWeight: FontWeight.w700)),
           ],
@@ -277,6 +361,15 @@ class _ProductCartScreenState extends ConsumerState<ProductCartScreen> {
       showThemedSnackBar(context, 'Lütfen açık adresinizi yazın.', type: FeedbackType.warning);
       return;
     }
+    final installation = _installation;
+    if (installation != null && _installChoice == null) {
+      showThemedSnackBar(context, 'Montaj isteyip istemediğinizi seçin.', type: FeedbackType.warning);
+      return;
+    }
+    if (installation != null && _installChoice == 'separate' && !_installAccepted) {
+      showThemedSnackBar(context, 'Montaj hizmeti için onay kutusunu işaretleyin.', type: FeedbackType.warning);
+      return;
+    }
     if (!_termsAccepted) {
       showThemedSnackBar(context, 'Sipariş için ön bilgilendirme formunu ve koşulları onaylayın.',
           type: FeedbackType.warning);
@@ -292,9 +385,13 @@ class _ProductCartScreenState extends ConsumerState<ProductCartScreen> {
             addressLine: address,
             addressNote: _note.text.trim(),
             preferredDate: _preferred.text.trim(),
+            installation: installation == null ? null : _installChoice,
+            installationConsent:
+                installation != null && _installChoice == 'separate' ? '${installation['consentVersion']}' : null,
+            expectedTotal: installation == null ? null : _payable,
           );
       final jobId = '${result['jobId']}';
-      final total = (_quote?['customerTotal'] as num?)?.toDouble();
+      final total = _payable;
       final sellerId = cart.sellerId;
       cart.clear();
       if (!mounted) return;

@@ -607,7 +607,7 @@ function computeProductOrderQuote(params) {
     if (params.lines.length === 0 || params.lines.length > exports.MAX_ORDER_LINES) {
         throw new https_1.HttpsError('invalid-argument', 'Sepet geçersiz.');
     }
-    if (!(params.zoneFee > 0)) {
+    if (!params.withoutInstallation && !(params.zoneFee > 0)) {
         throw new https_1.HttpsError('failed-precondition', 'Satıcı seçilen ilçeye montaj yapmıyor.');
     }
     const lines = params.lines.map((line) => {
@@ -615,11 +615,14 @@ function computeProductOrderQuote(params) {
         if (!Number.isFinite(quantity) || quantity < 1 || quantity > exports.MAX_LINE_QUANTITY) {
             throw new https_1.HttpsError('invalid-argument', `Adet 1–${exports.MAX_LINE_QUANTITY} arasında olmalı.`);
         }
-        const unitProviderAmount = (0, cleanza_pricing_1.roundMoney)(line.productPrice + line.extraInstallFee + params.zoneFee);
+        const unitInstallFee = params.withoutInstallation ? 0 : params.zoneFee;
+        const extraInstallFee = params.withoutInstallation ? 0 : line.extraInstallFee;
+        const unitProviderAmount = (0, cleanza_pricing_1.roundMoney)(line.productPrice + extraInstallFee + unitInstallFee);
         return {
             ...line,
             quantity,
-            unitInstallFee: params.zoneFee,
+            extraInstallFee,
+            unitInstallFee,
             unitProviderAmount,
             lineProviderAmount: (0, cleanza_pricing_1.roundMoney)(unitProviderAmount * quantity),
         };
@@ -628,6 +631,8 @@ function computeProductOrderQuote(params) {
     const providerAmount = (0, cleanza_pricing_1.roundMoney)(lines.reduce((sum, l) => sum + l.lineProviderAmount, 0));
     const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(providerAmount, params.config ?? cleanza_pricing_1.DEFAULT_FINANCE_CONFIG, {
         itemCount,
+        // Worked out next to every full quote only to split it.
+        quiet: params.withoutInstallation === true,
     });
     return { lines, itemCount, providerAmount, pricing };
 }

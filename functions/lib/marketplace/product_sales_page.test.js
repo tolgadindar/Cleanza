@@ -136,6 +136,29 @@ function listing(id, over = {}, productPrice = 1000) {
             listing('ilan2', { inStock: false });
             node_assert_1.strict.equal((await call({ ...req, items })).available, false);
         });
+        (0, node_test_1.it)('splits product and installation only when sold apart, per quantity and in the basket', async () => {
+            listing('ilan1');
+            listing('ilan2', {}, 1500);
+            listing('klima1', { productType: 'klima' });
+            const off = await call({ listingId: 'ilan1' });
+            node_assert_1.strict.equal('installationTexts' in off, false);
+            node_assert_1.strict.equal('installations' in off.districts[0], false);
+            store.set('system_settings/productInstallation', { separateSale: true });
+            const answer = await call({ listingId: 'ilan1' });
+            node_assert_1.strict.match(answer.installationTexts.consent, /\{montaj\}.*\{iade\}/);
+            const bornova = answer.districts.find((d) => d.name === 'Bornova');
+            node_assert_1.strict.equal('installation' in bornova, false);
+            node_assert_1.strict.deepEqual(bornova.installations[0], {
+                productTotal: 1180, installTotal: 354, installFee: 300, refundAfterInstall: 1234,
+            });
+            bornova.installations.forEach((p, i) => node_assert_1.strict.equal(Math.round((p.productTotal + p.installTotal) * 100), Math.round(bornova.quantityTotals[i] * 100)));
+            const basket = await call({ view: 'basket', listingId: 'ilan1', district: 'Bornova',
+                items: [{ listingId: 'ilan1', quantity: 1 }, { listingId: 'ilan2', quantity: 1 }] });
+            node_assert_1.strict.equal(basket.installation.installFee, 600);
+            // Certified work is not sold without its installation: one price.
+            const klima = await call({ listingId: 'klima1' });
+            node_assert_1.strict.deepEqual(klima.districts[0].installations, [null, null, null]);
+        });
         (0, node_test_1.it)('quotes two and three new items only, using the checkout pricing tiers', async () => {
             listing('ilan1');
             const answer = await call({ listingId: 'ilan1' });

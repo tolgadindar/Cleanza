@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#2f3e2e">
-  <title>Cleanza - Montaj Dahil Ürün</title>
+  <title>Cleanza - Ürün ve Montaj</title>
   <!--
     Ad landing page for one product: /go/urun?id=<productListings id>&utm_...
     Plain HTML because Meta/Instagram ads open in an in-app browser where
@@ -61,6 +61,11 @@
     .summary{margin-top:22px;padding:14px;border-radius:15px;background:rgba(0,0,0,.22);line-height:1.6;font-size:15px}
     .summary strong{font-size:20px}
     .check{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:14px;line-height:1.45}
+    .options{display:grid;gap:8px;margin-top:10px}
+    .options label{display:flex;gap:10px;align-items:flex-start;margin:0;padding:12px;border:1.5px solid #9daf9f;border-radius:14px;background:#fff;cursor:pointer}
+    .options label:has(input:checked){border-color:#176247;background:#eff8f0}
+    .options input{width:22px;height:22px;flex:0 0 22px;margin:0;accent-color:#176247}
+    .options small{display:block;margin-top:3px;font-weight:400;font-size:14px;line-height:1.4;color:#475c50}
     .check input{width:22px;height:22px;flex:0 0 22px;margin:0}
     a{color:#f5a20a}
     .error{color:#ffb4a8;font-size:14px;margin:12px 0 0;line-height:1.45}
@@ -203,7 +208,7 @@
         <button id="mix" type="button" aria-haspopup="dialog">+ Aynı satıcıdan farklı model ekle</button>
       </div>
       <button type="button" id="start" hidden>Montaj günü seç</button>
-      <div id="quotes" role="group" aria-label="İlçeye göre montaj dahil fiyatlar"></div>
+      <div id="quotes" role="group" aria-label="İlçeye göre ürün ve montaj fiyatları"></div>
       <p class="hint" id="assurance">Ödeme iyzico üzerinden yapılır. Usta 24 saat içinde siparişi onaylamazsa ödemenizin tamamı iade edilir.</p>
     </div>
     <p class="text" id="description"></p>
@@ -215,7 +220,19 @@
     </div>
 
     <form id="order" novalidate hidden>
-      <h2>1. Montaj zamanı</h2>
+      <div id="install-step" hidden>
+        <h2>1. Montaj hizmeti</h2>
+        <p class="hint">Montaj isteğe bağlıdır ve ürün fiyatından ayrıdır. Birini seçin.</p>
+        <div class="options" role="radiogroup" aria-label="Montaj seçimi">
+          <label><input type="radio" name="install" value="separate"><span><strong id="opt-install"></strong><small>Usta ürünü getirir ve takar.</small></span></label>
+          <label><input type="radio" name="install" value="none"><span><strong>Montaj istemiyorum</strong><small id="opt-pickup"></small></span></label>
+        </div>
+        <div class="notice" id="install-consent" hidden>
+          <label class="check"><input type="checkbox" id="install-agree"><span id="install-text"></span></label>
+          <p class="hint" id="install-defect"></p>
+        </div>
+      </div>
+      <h2 id="time-title">1. Montaj zamanı</h2>
       <p class="hint" id="form-district"></p>
       <p class="hint">En yakın uygun zaman seçili geldi. İsterseniz değiştirin.</p>
       <p class="hint" id="busy-note" hidden></p>
@@ -223,13 +240,13 @@
       <button type="button" class="link" id="more-days" hidden>Daha ileri tarih göster</button>
       <div class="chips" id="times" aria-label="Montaj saati"></div>
 
-      <h2>2. Montaj adresi</h2>
+      <h2 id="address-title">2. Montaj adresi</h2>
       <label for="address">Açık adres</label>
       <textarea id="address" maxlength="280" autocomplete="street-address" placeholder="Mahalle, sokak, bina ve daire no"></textarea>
       <label for="note">Adres tarifi (isteğe bağlı)</label>
       <input id="note" type="text" maxlength="300">
 
-      <h2>3. Bilgileriniz</h2>
+      <h2 id="info-title">3. Bilgileriniz</h2>
       <label for="fullName">Ad Soyad</label>
       <input id="fullName" type="text" autocomplete="name" maxlength="80">
       <label for="phone">Cep telefonu</label>
@@ -273,7 +290,7 @@
   <section>
     <h2 id="pick-title">Evini tek seferde yenile</h2>
     <p class="hint" id="pick-area"></p>
-    <p class="hint">Tek adres, tek randevu. Her ürünün montajı toplama dahildir. Ek modelleri çıkarmak için 0 seçin.</p>
+    <p class="hint">Tek adres, tek randevu. Fiyatlar ürün ve montaj toplamıdır. Ek modelleri çıkarmak için 0 seçin.</p>
   </section>
   <div id="models"></div>
   <section>
@@ -413,7 +430,7 @@
   async function showOthers() {
     const run = ++othersRun;
     try {
-      vitrin = vitrin || await import('./urun-vitrin.js?v=20261219');
+      vitrin = vitrin || await import('./urun-vitrin.js?v=20261227');
       const district = $('district').value || rememberedDistrict();
       const data = await vitrin.fetchShowcase(publicCall, { district, listingId, limit: 8 });
       if (run !== othersRun) return;
@@ -595,7 +612,7 @@
           message.textContent = 'En fazla ' + catalog.limit + ' farklı model seçin.';
           return;
         }
-        message.textContent = 'Montaj dahil toplam hesaplanıyor…';
+        message.textContent = 'Toplam hesaplanıyor…';
         try {
           const quote = await publicCall('getProductSalesPage',{...req,items});
           if (ticket !== generation) return;
@@ -607,7 +624,7 @@
             return;
           }
           proposed = {...quote,district:req.district};
-          message.textContent = unitsOf(items)+' adet · Montaj dahil '+tl(quote.total);
+          message.textContent = unitsOf(items)+' adet · Ürün ve montaj '+tl(quote.total);
           apply.disabled = false;
         } catch {
           if (ticket===generation) message.textContent = 'Fiyat doğrulanamadı. Stok ve bağlantıyı kontrol edip tekrar deneyin.';
@@ -648,6 +665,58 @@
     if(measuring && basket) window.gtag('event','add_to_cart',{currency:'TRY',value:basket.total,
       items:basket.lines.map(l=>({item_id:l.listingId,item_name:l.title,quantity:l.quantity}))});
   };
+  // --- Installation as a separate, optional service ---------------------------
+  // The server sends the prices and the texts only while it is sold that way;
+  // without them the page keeps the single price with the installation in it.
+  let installChoice = '';   // '', 'separate' or 'none'; never chosen for the buyer
+  function installPrices(d) {
+    if (!d || !page.installationTexts) return null;
+    if (d.lines) return basket.installation || null;
+    return (d.installations || [])[d.quantity - 1] || null;
+  }
+  // What the buyer pays with the choice made; until then the total with installation.
+  function payable(d) {
+    const p = installPrices(d);
+    return p && installChoice === 'none' ? p.productTotal : d.total;
+  }
+  function installMode(d) {
+    return installPrices(d) ? installChoice : 'included';
+  }
+  function showInstall(d) {
+    const p = installPrices(d);
+    const pickup = !!p && installChoice === 'none';
+    $('install-step').hidden = !p;
+    const from = p ? 2 : 1;
+    $('time-title').textContent = from + (pickup ? '. Teslim alma zamanı' : '. Montaj zamanı');
+    $('address-title').textContent = (from + 1) + (pickup ? '. Fatura adresi' : '. Montaj adresi');
+    $('info-title').textContent = (from + 2) + '. Bilgileriniz';
+    $('withdraw-summary').textContent = !p
+      ? 'Montajdan sonra 14 gün içinde gerekçesiz cayabilirsiniz; ödediğiniz tutarın tamamı iade edilir, ürünü satıcı adresinizden alır.'
+      : pickup
+        ? 'Ürünü teslim aldıktan sonra 14 gün içinde gerekçesiz cayabilirsiniz; ödediğiniz tutarın tamamı iade edilir, ürünü satıcı adresinizden alır.'
+        : 'Ürünü teslim aldıktan sonra 14 gün içinde gerekçesiz cayabilirsiniz; ürünü satıcı adresinizden alır. Montaj yapıldıysa ustanın montaj ücreti geri ödenmez.';
+    if (!p) return;
+    const texts = page.installationTexts;
+    $('opt-install').textContent = 'Montaj istiyorum: +' + tl(p.installTotal);
+    $('opt-pickup').textContent = texts.pickup + (page.seller?.address ? ' Adres: ' + page.seller.address : '');
+    const consent = texts.consent.replace('{montaj}', tl(p.installFee)).replace('{iade}', tl(p.refundAfterInstall));
+    // Another amount is another consent.
+    if ($('install-text').textContent !== consent) $('install-agree').checked = false;
+    $('install-text').textContent = consent;
+    $('install-defect').textContent = texts.defect;
+    $('install-consent').hidden = installChoice !== 'separate';
+  }
+  $('install-agree').addEventListener('change', () => { $('error').textContent = ''; });
+  document.querySelectorAll('input[name=install]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      installChoice = radio.value;
+      $('install-agree').checked = false;
+      $('agree').checked = false;
+      $('error').textContent = '';
+      showPrice();
+    });
+  });
+
   function district() {
     const d = page.districts.find((d) => d.name === $('district').value);
     if (!d) return null;
@@ -664,6 +733,9 @@
     const ready = page.saleReady && slotDays.length > 0;
     const d = ready ? district() : null;
     quantity = d?.quantity || 1;
+    const split = installPrices(d);
+    const pickup = !!split && installChoice === 'none';
+    showInstall(d);
     $('batch').hidden = !d?.quantityTotals;
     $('counts').hidden = !!basket;
     $('picked').textContent = basket ? describe(basket.lines).join('\n') : '';
@@ -678,14 +750,14 @@
           $('counts').children[i].focus({preventScroll:true});
           if (measuring) window.gtag('event','select_quantity',{quantity});
         })));
-      $('batch-note').textContent = quantity + ' adet, her biri için montaj dahil: ' + tl(d.total);
+      $('batch-note').textContent = quantity + (split ? ' adet, ürün ve montaj: ' : ' adet, her biri için montaj dahil: ') + tl(d.total);
     } else if (basket) $('batch-note').textContent = unitsOf(basket.lines)+' adet · Tek randevu · '+tl(basket.total);
     // No district chosen: the whole range, cheapest to dearest district, both
     // from the server (owner, 19 Dec 2026). A server from before sends no
     // `toPrice` and gets the old "X TL'den başlayan".
     const known = !d && page.fromPrice && page.toPrice >= page.fromPrice;
     const range = known && page.toPrice > page.fromPrice;
-    $('price').textContent = d ? tl(d.total)
+    $('price').textContent = d ? tl(payable(d))
       : range ? ''
         : known ? tl(page.fromPrice)
           : page.fromPrice ? tl(page.fromPrice) + "'den" : '';
@@ -704,9 +776,11 @@
     }
     $('bar-price').textContent = $('price').textContent;
     $('price-note').textContent = d
-      ? d.name + ' · ' + (basket ? unitsOf(basket.lines) : quantity) + ' adet, montaj dahil toplam'
+      ? d.name + ' · ' + (basket ? unitsOf(basket.lines) : quantity) + ' adet, ' + (!split ? 'montaj dahil toplam'
+        : 'ürün ' + tl(split.productTotal) + (pickup ? ', montajsız' : ' + isteğe bağlı montaj ' + tl(split.installTotal)))
       : ready && !$('district').value ? 'İlçenizi seçin, net fiyatı görün. Adres gerekmez.'
-      : range ? 'Toplam fiyat montajın yapılacağı ilçeye göre değişir.' : 'Ürün ve montaj dahil toplam fiyat';
+      : range ? 'Toplam fiyat montajın yapılacağı ilçeye göre değişir.' : 'Ürün ve montaj toplam fiyatı';
+    $('included').textContent = !page.installationTexts ? 'Montaj dahil' : pickup ? 'Montajsız' : 'Ürün + montaj';
     $('included').hidden = !ready || !!($('district').value && !d);
     $('price-note').hidden = !page.fromPrice;
     if (!ready) return;
@@ -714,8 +788,8 @@
     $('quotes').hidden = !!$('district').value;
     $('assurance').hidden = unserved || ordering;
     $('quote-note').hidden = !!$('district').value;
-    $('start').textContent = d ? 'Montaj günü seç ve devam et' : 'İlçemi seç ve toplam fiyatı gör';
-    $('bar-start').textContent = d ? 'Montaj günü seç' : 'İlçe seç';
+    $('start').textContent = d ? (split ? 'Devam et' : 'Montaj günü seç ve devam et') : 'İlçemi seç ve toplam fiyatı gör';
+    $('bar-start').textContent = d ? (split ? 'Devam et' : 'Montaj günü seç') : 'İlçe seç';
     $('no-district').hidden = !unserved;
     // No order from a district without install: the one button there is the waitlist's.
     $('start').hidden = unserved || ordering;
@@ -724,7 +798,9 @@
     $('form-district').textContent = d ? 'Montaj ilçesi: ' + d.name + '. Yukarıdan değiştirebilirsiniz.' : '';
     const lines = [
       ...(basket ? describe(basket.lines) : [quantity + ' × ' + page.listing.title]),
-      'Montaj: ' + slot.label,
+      ...(split && installChoice === 'separate' ? ['Ürün: ' + money(split.productTotal), 'Montaj hizmeti: ' + money(split.installTotal)] : []),
+      ...(pickup ? ['Montaj yok, ürünü satıcıdan teslim alacaksınız.'] : []),
+      (pickup ? 'Teslim alma: ' : 'Montaj: ') + slot.label,
       d ? 'İlçe: ' + d.name : unserved ? 'Bu ilçeye henüz montaj yapılmıyor.' : 'İlçe seçince toplam tutar görünür.',
     ];
     $('summary').replaceChildren(...lines.map((text) => {
@@ -734,7 +810,7 @@
     }));
     if (d) {
       const total = document.createElement('strong');
-      total.textContent = 'Toplam: ' + money(d.total);
+      total.textContent = split && !installChoice ? 'Montaj seçimini yapın, toplam burada görünür.' : 'Toplam: ' + money(payable(d));
       $('summary').appendChild(total);
     }
   }
@@ -821,8 +897,13 @@
       phone: digits($('phone').value),
       email: $('email').value.trim(),
     };
+    const chosen = district();
+    form.install = installMode(chosen);
+    form.total = chosen ? payable(chosen) : 0;
     const problems = [
-      ['district', !district(), 'İlçenizi seçin.'],
+      ['district', !chosen, 'İlçenizi seçin.'],
+      ['install-step', !!chosen && form.install === '', 'Montaj isteyip istemediğinizi seçin.'],
+      ['install-agree', form.install === 'separate' && !$('install-agree').checked, 'Montaj hizmeti için onay kutusunu işaretleyin.'],
       ['address', form.address.length < 10, 'Açık adresinizi yazın (mahalle, sokak, bina ve daire no).'],
       ['fullName', form.fullName.split(' ').length < 2, 'Adınızı ve soyadınızı yazın.'],
       ['phone', !/^5\d{9}$/.test(form.phone), 'Cep telefonunuzu 5 ile başlayan 10 hane olarak yazın.'],
@@ -833,7 +914,7 @@
     if (bad) {
       $(bad[0] === 'district' ? 'district-error' : 'error').textContent = bad[2];
       step('form_hatasi');
-      $(bad[0]).focus();
+      (bad[0] === 'install-step' ? document.querySelector('input[name=install]') : $(bad[0])).focus();
       $(bad[0]).scrollIntoView({ block: 'center' });
       return null;
     }
@@ -854,6 +935,8 @@
     $('district').disabled = on;
     $('mix').disabled = on;
     $('agree').disabled = on;
+    $('install-agree').disabled = on;
+    document.querySelectorAll('input[name=install]').forEach((radio) => { radio.disabled = on; });
     for (const button of $('counts').children) button.disabled = on;
     $('submit').disabled = on;
     $('verify').disabled = on;
@@ -1034,7 +1117,7 @@
 
   // The same order key for the same choices, so a retry never creates a second order.
   function orderKey(form) {
-    const wanted = JSON.stringify([listingId, form.phone, form.district, form.address, slot.date, slot.slotId, quantity, district().total,form.lines]);
+    const wanted = JSON.stringify([listingId, form.phone, form.district, form.address, slot.date, slot.slotId, quantity, form.total, form.install, form.lines]);
     const saved = JSON.parse(sessionStorage.getItem('cleanza_urun_order') || 'null');
     if (saved && saved.wanted === wanted) return saved.id;
     const bytes = crypto.getRandomValues(new Uint8Array(12));
@@ -1077,7 +1160,9 @@
         orderId: jobId,
         sellerId: page.listing.sellerId,
         items: chosen.lines ? chosen.lines.map(({listingId,quantity})=>({listingId,quantity})) : [{ listingId, quantity: chosen.quantity }],
-        expectedTotal: chosen.total,
+        expectedTotal: form.total,
+        ...(form.install === 'included' ? {} : { installation: form.install }),
+        ...(form.install === 'separate' ? { installationConsent: page.installationTexts.consentVersion } : {}),
         district: form.district,
         addressLine: form.address,
         addressNote: form.note,
@@ -1086,7 +1171,7 @@
         ...(attribution ? { attribution } : {}),
       });
       step('siparis_olustu');
-      await acceptAgreements(fb, uid, order, form, chosen.total);
+      await acceptAgreements(fb, uid, order, form, form.total);
       const checkout = await fb.call('createIyzicoCheckoutSession', { jobId: order.jobId, offerId: order.offerId });
       if (!checkout.paymentPageUrl) throw new Error('no_payment_page');
       // What the result page shows after iyzico sends the buyer back.
@@ -1095,12 +1180,13 @@
         title: chosen.lines ? describe(chosen.lines).join(', ') : chosen.quantity + ' × ' + page.listing.title,
         lines: chosen.lines,
         quantity: chosen.quantity,
-        total: chosen.total,
+        total: form.total,
+        install: form.install,
         slot: slot.label,
         district: form.district,
       })); } catch (_) { /* A blocked browser store must not block payment. */ }
       step('odeme_sayfasi');
-      trackCheckout(order.jobId, chosen.total);
+      trackCheckout(order.jobId, form.total);
       location.href = checkout.paymentPageUrl;
     } catch (error) {
       // A cancelled order cannot be paid again: the next try gets a new key.
@@ -1114,9 +1200,12 @@
     const placeholderData = {
       'customer.fullName': form.fullName,
       'provider.fullName': page.listing.sellerName || 'Cleanza Satıcısı',
-      'workPackage.title': (form.lines ? describe(form.lines).join(', ') : (form.quantity || 1) + ' × ' + page.listing.title) + ' (montaj dahil)',
+      'workPackage.title': (form.lines ? describe(form.lines).join(', ') : (form.quantity || 1) + ' × ' + page.listing.title) +
+        (form.install === 'none' ? ' (montajsız)' : form.install === 'separate' ? ' ve ayrı montaj hizmeti' : ' (montaj dahil)'),
       'offer.customerTotal': money(total),
-      materialResponsibility: 'Ürün satıcıya aittir, montaj fiyata dahildir.',
+      materialResponsibility: form.install === 'none' ? 'Ürün satıcıya aittir, montaj yoktur.'
+        : form.install === 'separate' ? 'Ürün satıcıya aittir, montaj ayrı fiyatlı ve isteğe bağlı hizmettir.'
+          : 'Ürün satıcıya aittir, montaj fiyata dahildir.',
       estimatedDuration: slot.label,
       contractDate: new Date().toISOString().slice(0, 10),
     };

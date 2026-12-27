@@ -491,9 +491,9 @@ const line = (overrides = {}) => ({
         strict_1.default.match(src, /pushSeller\(sellerId, 'Yeni ürün siparişi'/);
         strict_1.default.match(src, /last \? 'Siparişin onay süresi doluyor' : 'Onay bekleyen siparişiniz var',\s*last \?/);
         strict_1.default.match(src, /pushSeller\(sellerId, 'Sipariş iptal edildi'/);
-        strict_1.default.match(src, /pushSeller\(sellerId, 'Montaj tamamlandı mı\?'/);
+        strict_1.default.match(src, /pushSeller\(sellerId, `\$\{visit\.cap\} tamamlandı mı\?`/);
         // A paid order cancelled by the buyer reaches the seller by SMS too, not only the in-app bell.
-        strict_1.default.match(src, /smsOverride: smsPlain\(`Cleanza: Siparis iptal edildi \(\$\{title\}\)\. Montaja gitmeyin\.`\)/);
+        strict_1.default.match(src, /smsOverride: smsPlain\(`Cleanza: Siparis iptal edildi \(\$\{title\}\)\. \$\{pickup \? 'Ürünü teslim etmeyin' : 'Montaja gitmeyin'\}\.`\)/);
     });
 });
 (0, node_test_1.describe)('usta gözünden: onaydan sonra tarih değiştirme / vazgeçme, adres onayda açılır', () => {
@@ -540,7 +540,7 @@ const line = (overrides = {}) => ({
         strict_1.default.match(fn, /isCancelInProgress\(fresh, Date\.now\(\)\)\s*\? 'stage'\s*: checkSellerReschedule\(/);
         strict_1.default.match(fn, /sellerRescheduleCount: next,/);
         strict_1.default.match(fn, /overdueInstallAlerted: false,/);
-        strict_1.default.match(fn, /smsOverride: smsPlain\(\s*`Cleanza: Usta montaj tarihini degistirdi\. Yeni tarih: \$\{dateText\}\./);
+        strict_1.default.match(fn, /smsOverride: smsPlain\(\s*`Cleanza: Usta \$\{visitWords\(job\)\.low\} tarihini degistirdi\. Yeni tarih: \$\{dateText\}\./);
     });
     (0, node_test_1.it)('usta vazgeçerse: neden zorunlu, müşteriye tam iade ve doğru metin, personele bildirim', () => {
         const src = read('marketplace/product_orders.ts');

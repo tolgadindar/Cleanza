@@ -7,6 +7,7 @@
  * product_sales_page.ts, which also serves the answer.
  */
 import { FinanceConfig } from '../pricing/cleanza_pricing';
+import { InstallationPrices, separateInstallation } from './product_installation';
 import { computeProductOrderQuote, listingCondition, listingProductType, productCity } from './product_order_core';
 
 type Json = Record<string, unknown>;
@@ -85,6 +86,8 @@ function count(value: unknown): number {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
+export type DistrictTotal = { name: string; total: number; installation?: InstallationPrices | null };
+
 /**
  * What one installed piece costs in each district the seller serves and
  * checkout accepts. The price comes from the order quote itself, so a card,
@@ -100,31 +103,35 @@ export function installedDistrictTotals(params: {
   /** Districts where checkout is open. */
   openDistricts: ReadonlySet<string>;
   quantity?: number;
+  /** Also split each total into product and installation, where they are sold apart. */
+  separate?: boolean;
   config?: FinanceConfig;
-}): { name: string; total: number }[] {
+}): DistrictTotal[] {
   if (!(params.productPrice > 0)) return [];
   const images = Array.isArray(params.listing.images) ? params.listing.images.map(text).filter(Boolean) : [];
-  const totals: { name: string; total: number }[] = [];
+  const totals: DistrictTotal[] = [];
   for (const name of params.openDistricts) {
     const zoneFee = Number(params.fees[name] ?? 0);
     if (!(zoneFee > 0)) continue;
+    const quote = computeProductOrderQuote({
+      lines: [{
+        listingId: params.listingId,
+        title: text(params.listing.title),
+        productType: listingProductType(params.listing),
+        condition: listingCondition(params.listing),
+        warrantyMonths: null,
+        imageUrl: images[0] ?? '',
+        quantity: params.quantity ?? 1,
+        productPrice: params.productPrice,
+        extraInstallFee: Number(params.extraInstallFee) || 0,
+      }],
+      zoneFee,
+      config: params.config,
+    });
     totals.push({
       name,
-      total: computeProductOrderQuote({
-        lines: [{
-          listingId: params.listingId,
-          title: text(params.listing.title),
-          productType: listingProductType(params.listing),
-          condition: listingCondition(params.listing),
-          warrantyMonths: null,
-          imageUrl: images[0] ?? '',
-          quantity: params.quantity ?? 1,
-          productPrice: params.productPrice,
-          extraInstallFee: Number(params.extraInstallFee) || 0,
-        }],
-        zoneFee,
-        config: params.config,
-      }).pricing.customerTotal,
+      total: quote.pricing.customerTotal,
+      ...(params.separate ? { installation: separateInstallation(quote, params.config) } : {}),
     });
   }
   return totals;

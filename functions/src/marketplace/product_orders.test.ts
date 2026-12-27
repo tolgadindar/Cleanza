@@ -609,9 +609,9 @@ describe('usta gözünden: müşterinin SMS kodu teslim onayıdır, usta telefon
     assert.match(src, /pushSeller\(sellerId, 'Yeni ürün siparişi'/);
     assert.match(src, /last \? 'Siparişin onay süresi doluyor' : 'Onay bekleyen siparişiniz var',\s*last \?/);
     assert.match(src, /pushSeller\(sellerId, 'Sipariş iptal edildi'/);
-    assert.match(src, /pushSeller\(sellerId, 'Montaj tamamlandı mı\?'/);
+    assert.match(src, /pushSeller\(sellerId, `\$\{visit\.cap\} tamamlandı mı\?`/);
     // A paid order cancelled by the buyer reaches the seller by SMS too, not only the in-app bell.
-    assert.match(src, /smsOverride: smsPlain\(`Cleanza: Siparis iptal edildi \(\$\{title\}\)\. Montaja gitmeyin\.`\)/);
+    assert.match(src, /smsOverride: smsPlain\(`Cleanza: Siparis iptal edildi \(\$\{title\}\)\. \$\{pickup \? 'Ürünü teslim etmeyin' : 'Montaja gitmeyin'\}\.`\)/);
   });
 });
 
@@ -663,7 +663,7 @@ describe('usta gözünden: onaydan sonra tarih değiştirme / vazgeçme, adres o
     assert.match(fn, /isCancelInProgress\(fresh, Date\.now\(\)\)\s*\? 'stage'\s*: checkSellerReschedule\(/);
     assert.match(fn, /sellerRescheduleCount: next,/);
     assert.match(fn, /overdueInstallAlerted: false,/);
-    assert.match(fn, /smsOverride: smsPlain\(\s*`Cleanza: Usta montaj tarihini degistirdi\. Yeni tarih: \$\{dateText\}\./);
+    assert.match(fn, /smsOverride: smsPlain\(\s*`Cleanza: Usta \$\{visitWords\(job\)\.low\} tarihini degistirdi\. Yeni tarih: \$\{dateText\}\./);
   });
 
   it('usta vazgeçerse: neden zorunlu, müşteriye tam iade ve doğru metin, personele bildirim', () => {

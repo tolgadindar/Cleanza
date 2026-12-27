@@ -639,6 +639,16 @@ class ProductOrderView {
     return (label: '${slot['label']}', startAt: start.toLocal());
   }
 
+  /// How the installation was sold (server: `installationMode`): 'separate',
+  /// 'none' (the buyer collects the product) or 'included' in one price.
+  String get installationMode {
+    final installation = (raw['productOrder'] as Map?)?['installation'];
+    final mode = installation is Map ? installation['mode'] : null;
+    return mode == 'separate' || mode == 'none' ? '$mode' : 'included';
+  }
+
+  bool get isPickup => installationMode == 'none';
+
   /// Storage path of the invoice PDF the seller uploaded, if any.
   String? get invoicePath {
     final invoice = (raw['productOrder'] as Map?)?['invoice'];

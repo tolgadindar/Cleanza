@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../config/legal_company_config.dart';
 import '../../../core/errors/safe_user_error.dart';
 import '../../../core/legal/legal_acceptance_matrix.dart';
 import '../../../core/legal/legal_prerequisite_gate.dart';
@@ -211,7 +212,7 @@ class _CustomerProductOrderDetailState extends ConsumerState<CustomerProductOrde
                     if (_installedPhotoUrl(o) != null &&
                         (o.stage == ProductOrderStage.installed || o.stage == ProductOrderStage.completed)) ...[
                       const SizedBox(height: 12),
-                      mutedText('Montaj fotoğrafı'),
+                      mutedText(o.isPickup ? 'Teslim fotoğrafı' : 'Montaj fotoğrafı'),
                       const SizedBox(height: 6),
                       ProductImage(url: _installedPhotoUrl(o), height: 220, radius: 12),
                     ],
@@ -242,12 +243,12 @@ class _CustomerProductOrderDetailState extends ConsumerState<CustomerProductOrde
                     FutureBuilder<double?>(
                       future: _total,
                       builder: (_, t) => Text(
-                        t.data == null ? 'Toplam: —' : 'Toplam (montaj dahil): ${formatTry(t.data!)}',
+                        t.data == null ? 'Toplam: —' : 'Toplam (${o.isPickup ? 'montajsız' : o.installationMode == 'separate' ? 'ürün + montaj' : 'montaj dahil'}): ${formatTry(t.data!)}',
                         style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w800, fontSize: 16),
                       ),
                     ),
                     const SizedBox(height: 4),
-                    mutedText('Montaj ilçesi: ${o.district}'),
+                    mutedText('${o.isPickup ? 'İlçe' : 'Montaj ilçesi'}: ${o.district}'),
                   ],
                 ),
               ),
@@ -276,12 +277,17 @@ class _CustomerProductOrderDetailState extends ConsumerState<CustomerProductOrde
     return null;
   }
 
+  /// What comes back after a change of mind (server: `withdrawalSettlement`).
+  String _refundText(ProductOrderView o) => o.installationMode == 'separate'
+      ? 'Onayladığınız montaj ücreti dışındaki ödemeniz,'
+      : 'Ödemenizin tamamı,';
+
   List<Widget> _stageInfo(ProductOrderView o) {
     if (o.withdrawalNoticeAt case final noticeAt?) {
       return [
         mutedText('Cayma bildiriminiz ${formatDateTimeTr(noticeAt)} tarihinde alındı. Satıcı ürünü en geç '
             '${formatDateTimeTr(takeBackDay(noticeAt)).split(' ').first} gününe kadar sizinle kararlaştırdığı günde '
-            'ücretsiz söküp alır. Ödemenizin tamamı, ürün teslim edildikten sonra en geç 14 gün içinde iade edilir.'),
+            'ücretsiz ${o.isPickup ? '' : 'söküp '}alır. ${_refundText(o)} ürün teslim edildikten sonra en geç 14 gün içinde iade edilir.'),
       ];
     }
     switch (o.stage) {
@@ -294,10 +300,10 @@ class _CustomerProductOrderDetailState extends ConsumerState<CustomerProductOrde
             mutedText('Son onay zamanı: ${formatDateTimeTr(o.sellerDeadlineAt)} — onaylanmazsa ödemenizin tamamı iade edilir.'),
         ];
       case ProductOrderStage.accepted:
-        return [mutedText('Montaj tarihi: ${formatDateTimeTr(o.scheduledAt)}')];
+        return [mutedText('${o.isPickup ? 'Teslim alma' : 'Montaj'} tarihi: ${formatDateTimeTr(o.scheduledAt)}')];
       case ProductOrderStage.installed:
         return [
-          mutedText('Satıcı montajı tamamladı. Her şey yolundaysa önce "Teslimatı onayla"ya basın, '
+          mutedText('${o.isPickup ? 'Satıcı ürünü teslim etti.' : 'Satıcı montajı tamamladı.'} Her şey yolundaysa önce "Teslimatı onayla"ya basın, '
               'sonra telefonunuza SMS ile gelen onay kodunu ustaya verin. 3 gün içinde sorun '
               'bildirmezseniz sipariş kendiliğinden tamamlanır.'),
           if (o.isTestData)
@@ -398,11 +404,13 @@ class _CustomerProductOrderDetailState extends ConsumerState<CustomerProductOrde
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Cayma bildir'),
-        content: const SingleChildScrollView(
+        content: SingleChildScrollView(
           child: Text('Bu siparişten caydığınızı bildireceksiniz. Gerekçe yazmanız gerekmez.\n\n'
-              'Satıcı 14 gün içinde sizinle kararlaştırdığı günde ürünü adresinizden ücretsiz söküp alır. '
-              'Ödemenizin tamamı, ürün satıcıya teslim edildikten sonra en geç 14 gün içinde kartınıza iade '
-              'edilir. Satıcı ürünü bu 14 günde almazsa iade süresi o sürenin sonunda başlar.'),
+              'Satıcı 14 gün içinde sizinle kararlaştırdığı günde ürünü adresinizden ücretsiz ${o.isPickup ? '' : 'söküp '}alır. '
+              '${_refundText(o)} ürün satıcıya teslim edildikten sonra en geç 14 gün içinde kartınıza iade '
+              'edilir. Satıcı ürünü bu 14 günde almazsa iade süresi o sürenin sonunda başlar.'
+              '${o.installationMode == 'separate' ? '\n\nÜrün ayıplı veya yanlışsa ya da montaj hatalıysa ödemenizin tamamı iade edilir. '
+                  'Bu durumda bize yazın: ${LegalCompanyConfig.legalEmail}' : ''}'),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
