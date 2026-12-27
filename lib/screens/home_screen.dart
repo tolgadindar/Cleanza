@@ -2155,15 +2155,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 // _openCategory(initialServiceType: ...) çağrısıyla, hizmet
                 // türü soru adımını atlayıp doğrudan o alt kategoriden iş
                 // açar (bkz. job_intake_wizard_screen.dart initialServiceType).
-                SizedBox(
-                  height: 126,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: services.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 10),
-                    itemBuilder: (context, i) {
-                      final service = services[i];
-                      return CategorySubtitleTile(
+                CategorySubtitleStrip(
+                  tiles: [
+                    for (final service in services)
+                      CategorySubtitleTile(
                         label: service,
                         imageAsset: SubcategoryImageAssets.resolve(
                           name,
@@ -2177,9 +2172,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                             initialServiceType: service,
                           );
                         },
-                      );
-                    },
-                  ),
+                      ),
+                  ],
                 ),
               ],
             ),
