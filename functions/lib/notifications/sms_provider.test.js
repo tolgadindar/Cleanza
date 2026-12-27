@@ -81,4 +81,52 @@ function setEnv(values) {
         strict_1.default.equal(result.status, 'failed');
         strict_1.default.equal(result.errorCode, 'netgsm_network_error');
     });
+    (0, node_test_1.it)('an information text goes to everyone in one request on the normal route, not the OTP route', async () => {
+        setEnv({ SMS_PROVIDER: 'netgsm', SMS_API_KEY: 'user1', SMS_API_SECRET: 'pass1', SMS_SENDER: 'CLEANZA' });
+        const calls = [];
+        globalThis.fetch = (async (input, init) => {
+            calls.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+            return { text: async () => '{"code":"00","jobid":"99"}' };
+        });
+        const result = await (0, sms_provider_1.sendInfoSmsBatch)({ toPhones: ['+905551234567', '+905321112233'], message: 'bilgi' });
+        strict_1.default.deepEqual(result, { status: 'sent', jobId: '99' });
+        strict_1.default.deepEqual(calls, [
+            {
+                url: 'https://api.netgsm.com.tr/sms/rest/v2/send',
+                body: {
+                    msgheader: 'CLEANZA',
+                    messages: [
+                        { msg: 'bilgi', no: '5551234567' },
+                        { msg: 'bilgi', no: '5321112233' },
+                    ],
+                },
+            },
+        ]);
+    });
+    (0, node_test_1.it)('a refusal is told apart from an unclear answer, which may have gone out', async () => {
+        setEnv({ SMS_PROVIDER: 'netgsm', SMS_API_KEY: 'k', SMS_API_SECRET: 's', SMS_SENDER: 'CLEANZA' });
+        const send = () => (0, sms_provider_1.sendInfoSmsBatch)({ toPhones: ['+905551234567'], message: 'x' });
+        globalThis.fetch = (async () => ({ text: async () => '{"code":"30"}' }));
+        strict_1.default.deepEqual([(await send()).status, (await send()).errorCode], ['refused', 'netgsm_30']);
+        globalThis.fetch = (async () => ({ text: async () => '<html>Bad gateway</html>' }));
+        strict_1.default.equal((await send()).status, 'unknown');
+        globalThis.fetch = (async () => {
+            throw new Error('timeout');
+        });
+        strict_1.default.equal((await send()).status, 'unknown');
+    });
+    (0, node_test_1.it)('the access check only reads the sender names', async () => {
+        setEnv({ SMS_PROVIDER: 'netgsm', SMS_API_KEY: 'k', SMS_API_SECRET: 's', SMS_SENDER: 'CLEANZA' });
+        let url = '';
+        let method;
+        globalThis.fetch = (async (input, init) => {
+            url = String(input);
+            method = init?.method;
+            return { text: async () => '{"code":"00","msgheaders":["CLEANZA"]}' };
+        });
+        strict_1.default.deepEqual(await (0, sms_provider_1.checkNetgsmAccess)(), { ok: true, code: '00', senderFound: true });
+        strict_1.default.deepEqual([url, method], ['https://api.netgsm.com.tr/sms/rest/v2/msgheader', undefined]);
+        globalThis.fetch = (async () => ({ text: async () => '{"code":"30"}' }));
+        strict_1.default.deepEqual(await (0, sms_provider_1.checkNetgsmAccess)(), { ok: false, code: '30', senderFound: false });
+    });
 });

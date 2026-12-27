@@ -341,6 +341,7 @@ export { createCustomerAppHandoff, redeemCustomerAppHandoff } from './identity/c
 export { createProviderSignupLink, providerSignupLink } from './identity/provider_signup_link';
 export { sendProviderSignupSms, providerSignupSmsCron } from './identity/provider_signup_sms';
 export { firstProductSmsCron } from './marketplace/first_product_sms';
+export { taxInfoSmsCron } from './marketplace/tax_info_sms';
 export { sellerProspectAutomation, sellerProspectOutreachCron } from './marketplace/seller_prospect_outreach';
 export { getCrmSellerApplications, updateCrmSellerApplication } from './admin/seller_applications';
 export { listSellerProspectQueue, recordSellerProspectOutcome } from './marketplace/seller_prospect_queue';
