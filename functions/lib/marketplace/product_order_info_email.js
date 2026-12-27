@@ -41,6 +41,7 @@ async function sendProductOrderInfoEmail(jobId, deps = {}) {
             installWish: text(order.preferredDate),
             seller: (0, provider_finance_private_1.buyerFacingSeller)((financeSnap.data() ?? {})),
             sellerName: text(job.providerName) || 'Cleanza Satıcısı',
+            installation: (summarySnap.data()?.installation ?? null),
         });
         outcome = (await (deps.sendEmail ?? email_provider_1.sendEmailNotification)({ toEmail, subject, body })).status;
     }

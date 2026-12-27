@@ -70,7 +70,7 @@ describe('who may sell products: only a seller who can invoice', () => {
     assert.match(body('export const upsertProductListing', 'export const setProductListingAvailability'), /assertSellerCanInvoice/);
     assert.match(body('export const setProductListingAvailability', 'export const setProviderInstallZones'), /assertSellerCanInvoice/);
     assert.match(body('export const reviewProductListing', ''), /assertSellerCanInvoice/);
-    assert.match(src('product_orders.ts'), /!canInvoiceBuyer\(finance\)/);
+    assert.match(src('product_orders.ts'), /!canInvoiceBuyer\(sellerFinance\)/);
     assert.match(src('product_sales_page.ts'), /canInvoiceBuyer\(finance\)/);
   });
 });

@@ -83,6 +83,9 @@ class ProductMarketplaceService {
     required String addressLine,
     String? addressNote,
     String? preferredDate,
+    String? installation,
+    String? installationConsent,
+    double? expectedTotal,
   }) =>
       _call('createProductOrder', {
         'orderId': orderId,
@@ -92,6 +95,9 @@ class ProductMarketplaceService {
         'addressLine': addressLine,
         'addressNote': addressNote ?? '',
         'preferredDate': preferredDate ?? '',
+        if (installation != null) 'installation': installation,
+        if (installationConsent != null) 'installationConsent': installationConsent,
+        if (expectedTotal != null) 'expectedTotal': expectedTotal,
       });
 
   Stream<List<ProductOrderView>> watchCustomerOrders(String uid) => _db

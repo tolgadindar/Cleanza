@@ -18,7 +18,7 @@ import { NOTIFICATION_CHANNEL_SECRETS } from '../notifications/notification_secr
 import { sendPushToUser } from '../notifications/push_provider';
 import { notifyStaffOfEvent } from '../notifications/staff_alert';
 import { applyProviderReleaseHoldInternal } from './dispute_system';
-import { trDate, withdrawalReceiptEmail, withdrawalSellerText } from './product_buyer_messages';
+import { trDate, trMoney, withdrawalReceiptEmail, withdrawalSellerText } from './product_buyer_messages';
 import {
   endOfIstanbulDayAfter,
   isCancelInProgress,
@@ -26,6 +26,7 @@ import {
   productOrderStage,
 } from './product_order_core';
 import { resolveLeadAlertRecipient } from './provider_quick_lead';
+import { InstallationMode, withdrawalSettlement } from './product_installation';
 
 type Json = Record<string, unknown>;
 const db = () => adminFirestore();
@@ -75,9 +76,15 @@ async function holdUnreleasedPayment(
 
 const PAYMENT_STATE_NOTE: Record<WithdrawalPaymentState, string> = {
   held: 'Satıcıya aktarım durduruldu (finans beklemesi).',
-  released: 'Para satıcıya aktarılmış: satıcıdan geri alınacak.',
+  released: 'Para satıcıya aktarılmış: aşağıdaki tutar satıcıdan geri alınacak.',
   none: 'Bekleyen iyzico aktarımı yok.',
   failed: 'DİKKAT: satıcıya aktarım durdurulamadı, elle kontrol edin.',
+};
+
+const SALE_NOTE: Record<InstallationMode, string> = {
+  included: 'Satış şekli: montaj dahil tek fiyat.',
+  separate: 'Satış şekli: montaj ayrı hizmet, müşteri onayladı.',
+  none: 'Satış şekli: montajsız, müşteri ürünü teslim aldı.',
 };
 
 export async function recordProductWithdrawal(
@@ -142,6 +149,10 @@ export async function recordProductWithdrawal(
   const logFailure = (step: string) => (error: unknown) =>
     console.error('PRODUCT_WITHDRAWAL_STEP_FAILED', { jobId, step, error: String(error) });
 
+  const summary = await db().collection('productOrderPrivate').doc(jobId).collection('customer').doc('summary').get();
+  const customerTotal = Number(summary.data()?.customerTotal ?? 0);
+  const settlement = withdrawalSettlement(job, customerTotal);
+
   const applyHold = deps.applyHold ?? applyProviderReleaseHoldInternal;
   const payment = await holdUnreleasedPayment(jobId, job, uid, applyHold).catch((error) => {
     logFailure('hold')(error);
@@ -152,7 +163,7 @@ export async function recordProductWithdrawal(
   if (!isTestData) {
     const toEmail = text((await db().collection('users').doc(uid).get()).data()?.email);
     if (toEmail) {
-      const mail = withdrawalReceiptEmail({ orderNo: jobId, title, noticeAtMs, takeBackByMs });
+      const mail = withdrawalReceiptEmail({ orderNo: jobId, title, noticeAtMs, takeBackByMs, settlement });
       emailed = await sendEmail({ toEmail, ...mail })
         .then((r) => r.status === 'sent')
         .catch((error) => {
@@ -162,7 +173,7 @@ export async function recordProductWithdrawal(
     }
   }
 
-  const seller = withdrawalSellerText({ title, takeBackByMs });
+  const seller = withdrawalSellerText({ title, takeBackByMs, settlement });
   await Promise.all([
     createNotificationForUser(
       uid,
@@ -205,8 +216,14 @@ export async function recordProductWithdrawal(
                 `Sipariş no: ${jobId}`,
                 `Bildirim: ${trDate(noticeAtMs)}. Satıcının ürünü geri alma sınırı: ${trDate(takeBackByMs)}.`,
                 PAYMENT_STATE_NOTE[payment],
+                SALE_NOTE[settlement.mode],
+                `Müşteri vazgeçtiyse: müşteriye iade ${trMoney(settlement.customerRefund)}, satıcıda kalan montaj ücreti ${trMoney(settlement.installFeeKept)}, satıcının geri ödeyeceği ${trMoney(settlement.sellerRepays)}.`,
+                settlement.mode === 'separate' && settlement.installFeeKept === 0
+                  ? 'DİKKAT: montaj fotoğrafı yok, montaj ücreti satıcıda kalmaz.'
+                  : '',
+                `Ürün ayıplı veya yanlışsa ya da montaj hatalıysa müşteriye ödemesinin tamamı (${trMoney(customerTotal)}) iade edilir. İadeden önce montaj fotoğrafına ve müşterinin yazdıklarına bakın.`,
                 'Müşteri iadesi elle yapılır: ürün satıcıya teslim edildikten sonra en geç 14 gün içinde.',
-              ].join('\n'),
+              ].filter(Boolean).join('\n'),
             }),
           )
           .catch(logFailure('staff_email')),

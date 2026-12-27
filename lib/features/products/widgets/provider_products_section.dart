@@ -52,7 +52,7 @@ class _ProviderProductsSectionState extends ConsumerState<ProviderProductsSectio
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         titleText('Ürünler (${items.length})'),
-                        mutedText('Montaj dahil satın alın — usta getirip takar'),
+                        mutedText('Ürünü seçin, usta getirip taksın'),
                       ],
                     ),
                   ),

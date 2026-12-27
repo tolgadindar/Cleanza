@@ -58,7 +58,7 @@ export default function AvizeVitrini({ initial }: { initial: AvizeShowcase | nul
             <span className="text-[var(--accent)]">biz getirip takalım.</span>
           </h1>
           <p className="mt-3 text-base text-white/85 sm:mt-4 sm:text-xl">
-            Ürün ve montaj tek fiyatta. Sipariş ver, ödemeni online yap; usta gelip taksın.
+            Ürün ve montaj toplam fiyatını gör. Sipariş ver, ödemeni online yap; usta gelip taksın.
           </p>
         </div>
         <a
@@ -100,7 +100,7 @@ export default function AvizeVitrini({ initial }: { initial: AvizeShowcase | nul
                     {formatPrice(item.price)}
                     {item.priceKind === "from" ? "'den" : ""}
                   </p>
-                  <p className="mt-1 text-sm font-semibold text-[var(--accent)]">Montaj dahil</p>
+                  <p className="mt-1 text-sm font-semibold text-[var(--accent)]">Ürün + montaj</p>
                 </div>
               </a>
             </li>

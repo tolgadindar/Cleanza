@@ -207,7 +207,7 @@ class CustomerHomeSections {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Montaj Dahil Ürünler',
+                        'Ürün ve Montaj',
                         style: TextStyle(
                           color: AppTheme.textCream,
                           fontWeight: FontWeight.w600,
@@ -215,7 +215,7 @@ class CustomerHomeSections {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'İzmir · montaj dahil fiyat, ödeme montaja kadar güvende',
+                        'İzmir · usta getirip taksın, ödeme montaja kadar güvende',
                         style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
                       ),
                     ],

@@ -89,7 +89,7 @@ class _HomeProductsStripState extends ConsumerState<HomeProductsStrip> {
                 ],
               ),
               Text(
-                'Ürünü seçin, usta getirip taksın — montaj dahil.',
+                'Ürünü seçin, usta getirip taksın.',
                 style: TextStyle(
                   fontSize: 13,
                   color: AppTheme.textCream.withValues(alpha: 0.72),

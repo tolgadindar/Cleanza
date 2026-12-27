@@ -99,7 +99,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                       price != null
                           ? formatTry(price)
                           : district == null
-                              ? 'Montaj dahil fiyat için ilçenizi seçin'
+                              ? 'Ürün ve montaj fiyatı için ilçenizi seçin'
                               : 'Satıcı $district ilçesine montaj yapmıyor',
                       style: TextStyle(
                         color: price != null ? AppTheme.accentMustard : AppTheme.secondaryGrey,
@@ -119,7 +119,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     FilledButton.icon(
                       onPressed: canBuy ? () => _addToCart(listing) : null,
                       icon: const Icon(Icons.shopping_cart_checkout),
-                      label: const Text('Montaj dahil satın al'),
+                      label: const Text('Satın al'),
                     ),
                   ],
                 ),

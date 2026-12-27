@@ -54,6 +54,7 @@ const provider_finance_private_1 = require("../payments/provider_finance_private
 const tr_provinces_1 = require("../admin/tr_provinces");
 const product_order_core_1 = require("./product_order_core");
 const product_orders_1 = require("./product_orders");
+const product_installation_1 = require("./product_installation");
 const product_install_slots_1 = require("./product_install_slots");
 const product_showcase_1 = require("./product_showcase");
 const db = () => admin.firestore();
@@ -115,10 +116,11 @@ async function productPage(listingId) {
     // the market-location switch below (staff open a province in the CRM).
     const city = (0, product_order_core_1.productCity)(listing.city);
     const sellerId = text(listing.providerId);
-    const [priceSnap, seller, config] = await Promise.all([
+    const [priceSnap, seller, config, separateOn] = await Promise.all([
         listingRef.collection('private').doc('seller').get(),
         loadSellerSale(sellerId),
         (0, finance_config_1.readFinanceConfig)(),
+        (0, product_installation_1.separateInstallationOn)(),
     ]);
     const images = (Array.isArray(listing.images) ? listing.images : []).map(text).filter(Boolean);
     const quoteInput = {
@@ -129,6 +131,8 @@ async function productPage(listingId) {
         fees: seller.fees,
         openDistricts: await openDistricts(city, servedDistricts(city, seller.fees)),
         config,
+        // Without installation the buyer collects the product at the seller's address.
+        separate: separateOn && !!seller.identity?.address,
     };
     const districts = (0, product_showcase_1.installedDistrictTotals)(quoteInput);
     // The pay button appears only when the money has somewhere to go.
@@ -177,8 +181,24 @@ async function productPage(listingId) {
         fromPrice: range ? range.min : null,
         // The dearest district: with no district chosen the page shows the whole range.
         toPrice: range ? range.max : null,
-        districts: districts.map((d, i) => ({
-            ...d, quantityTotals: [d.total, ...batches.map(batch => batch[i].total)],
+        // What the choice "with or without installation" says; absent while it is off.
+        ...(quoteInput.separate
+            ? {
+                installationTexts: {
+                    consentVersion: product_installation_1.INSTALL_CONSENT_VERSION,
+                    consent: product_installation_1.INSTALL_CONSENT_TEXT,
+                    defect: product_installation_1.INSTALL_DEFECT_TEXT,
+                    pickup: product_installation_1.INSTALL_PICKUP_TEXT,
+                },
+            }
+            : {}),
+        districts: districts.map(({ installation, ...d }, i) => ({
+            ...d,
+            quantityTotals: [d.total, ...batches.map(batch => batch[i].total)],
+            // Per quantity like quantityTotals; null where only the single price is sold.
+            ...(quoteInput.separate
+                ? { installations: [installation ?? null, ...batches.map((batch) => batch[i].installation ?? null)] }
+                : {}),
         })),
         otherDistricts: (0, product_order_core_1.productDistricts)(city).filter((name) => !districts.some((d) => d.name === name)),
         // Every free day of the horizon, grouped: the page opens later weeks on demand.
@@ -329,7 +349,9 @@ async function basket(data) {
         if (city !== first.city || quote.lines.some(l => l.condition !== 'new' || l.productType !== first.productType))
             return unavailable;
         await (0, market_location_management_1.assertMarketLocationAllowed)({ city, district, action: 'checkout_init', environment: 'live' });
+        const separate = (await (0, product_installation_1.separateInstallationOn)()) && !!(await loadSellerSale(first.sellerId)).identity?.address;
         return { view: 'basket', available: true, total: quote.pricing.customerTotal,
+            ...(separate ? { installation: (0, product_installation_1.separateInstallation)(quote) } : {}),
             lines: quote.lines.map(({ listingId, title, quantity }) => ({ listingId, title, quantity })) };
     }
     catch {

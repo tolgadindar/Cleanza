@@ -130,10 +130,10 @@ export function card(item, district, eager = false) {
   body.appendChild(price);
   const notes = [];
   if (item.used) notes.push('2. el');
-  notes.push(inDistrict ? 'Montaj dahil'
+  notes.push(inDistrict ? 'Ürün + montaj'
     : district ? 'Bu ilçeye montaj yok'
-      : range ? 'Montaj dahil · net fiyat için ilçe seçin'
-        : known ? 'Montaj dahil' : 'Montaj dahil, ilçeye göre');
+      : range ? 'Ürün + montaj · net fiyat için ilçe seçin'
+        : known ? 'Ürün + montaj' : 'Ürün + montaj, ilçeye göre');
   body.appendChild(el('div', 'pnote', notes.join(' · ')));
   link.append(frame, body);
   return link;

@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#2f3e2e">
-  <title>Cleanza - Montaj Dahil Ürünler</title>
+  <title>Cleanza - Ürün ve Montaj</title>
   <!--
     All products that can be bought right now: /go/urunler?ilce=<district>&utm_...
     The last card of a carousel ad lands here, and so does the video card
@@ -45,12 +45,12 @@
   </style>
 </head>
 <body><main>
-  <h1 id="title">Montaj dahil ürünler</h1>
-  <p class="sub">Ürün ve montaj tek fiyatta. Usta evinize gelir, takar.</p>
+  <h1 id="title">Montajıyla birlikte ürünler</h1>
+  <p class="sub">Fiyatlar ürün ve montaj toplamıdır. Usta evinize gelir, takar.</p>
 
   <label for="district">İlçeniz (İzmir)</label>
   <select id="district"><option value="">Tüm İzmir</option></select>
-  <p class="hint" id="district-hint">İlçenizi seçin, montaj dahil fiyatı görün.</p>
+  <p class="hint" id="district-hint">İlçenizi seçin, ürün ve montaj fiyatını görün.</p>
 
   <section class="card" id="view-loading"><p class="text">Ürünler yükleniyor...</p></section>
 
@@ -73,7 +73,7 @@
   <div><button type="button" class="no" id="consent-no">Reddet</button><button type="button" id="consent-yes">Kabul et</button></div>
 </div>
 <script type="module">
-  import * as vitrin from './urun-vitrin.js?v=20261219';
+  import * as vitrin from './urun-vitrin.js?v=20261227';
 
   // --- Cookie-free step counter (./adim-sayaci.js) ---------------------------
   const counter = import('./adim-sayaci.js?v=20261219').then((m) => {
@@ -107,8 +107,8 @@
   /** The first page of cards with the video's products on top, the rest under their own heading. */
   function videoFirst(items) {
     const seen = VIDEO_PRODUCTS.map((id) => items.find((item) => item.id === id)).filter(Boolean);
-    $('title').textContent = !seen.length ? 'Montaj dahil ürünler'
-      : fromVideo ? 'Videoda gördüğünüz avizeler' : 'Montaj dahil avizeler';
+    $('title').textContent = !seen.length ? 'Montajıyla birlikte ürünler'
+      : fromVideo ? 'Videoda gördüğünüz avizeler' : 'Montajıyla birlikte avizeler';
     const rest = items.filter((item) => !seen.includes(item));
     const cards = seen.map((item, i) => {
       const link = vitrin.card(item, district, i < FIRST_SCREEN);
@@ -170,8 +170,8 @@
     $('more').hidden = !shown || shown >= data.total || !cards.length;
     $('more').disabled = false;
     $('district-hint').textContent = district
-      ? district + ' için montaj dahil fiyatlar gösteriliyor.'
-      : 'İlçenizi seçin, montaj dahil fiyatı görün.';
+      ? district + ' için ürün ve montaj toplam fiyatları gösteriliyor.'
+      : 'İlçenizi seçin, ürün ve montaj fiyatını görün.';
   }
 
   $('district').addEventListener('change', () => {

@@ -10,11 +10,15 @@ exports.recordSellerTermsAcceptance = recordSellerTermsAcceptance;
  * satıcı onaylamadan yayına alınmaz. Metin değişirse sürüm de değişir.
  */
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
-exports.SELLER_TERMS_VERSION = '2026-12-24';
-exports.SELLER_TERMS_TITLE = 'Satıcı şartları: cayma halinde';
+exports.SELLER_TERMS_VERSION = '2026-12-27';
+exports.SELLER_TERMS_TITLE = 'Satıcı şartları: montaj ücreti ve cayma';
 exports.SELLER_TERMS_ITEMS = [
-    'Müşteri cayarsa satıcı kendisine aktarılan tutarı geri öder ve müşteriye iade edilen Cleanza hizmet bedelini de karşılar. Cleanza bu tutarları sonraki hakedişlerden mahsup edebilir.',
+    'Montajın ayrı hizmet olarak satıldığı siparişte müşteri montajdan sonraki 14 gün içinde cayarsa montaj ücreti satıcıda kalır. Satıcı yalnız ürün bedelini geri öder. Cleanza kendi hizmet bedelini müşteriye iade eder ve satıcıdan istemez.',
+    'Montaj ücretinin satıcıda kalması için siparişte montaj fotoğrafı bulunmalıdır. Ürün ayıplı veya yanlışsa ya da montaj hatalıysa satıcı kendisine aktarılan tutarın tamamını geri öder.',
+    'Klima, kombi ve sigorta grubu ile ayrı montaj seçeneği sunulmayan siparişler montaj dahil tek fiyatla satılır. Bu siparişlerde müşteri cayarsa satıcı kendisine aktarılan tutarın tamamını geri öder ve müşteriye iade edilen Cleanza hizmet bedelini de karşılar.',
+    'Müşteri montaj istemezse ürünü, seçtiği gün ve saatte satıcının sipariş ekranında yazan adresinden kendisi teslim alır. Bu siparişte satıcıya yalnız ürün bedeli ödenir.',
     'Satıcı, cayma bildiriminden itibaren en geç 14 gün içinde, müşteriyle kararlaştırdığı günde ürünü adresinde söküp geri alır. Söküm, taşıma ve iade için müşteriden ücret istemez.',
+    'Cleanza, satıcının geri ödeyeceği tutarı sonraki hakedişlerden mahsup edebilir.',
 ];
 /** Eski uygulama onay kutusunu göstermez; mesaj ne yapacağını söyler. */
 exports.SELLER_TERMS_REQUIRED_MESSAGE = 'Ürün kaydetmek için satıcı şartlarını onaylayın. Onay kutusunu görmüyorsanız uygulamayı güncelleyin ya da cleanza-app-35ca2.web.app adresinden girin.';

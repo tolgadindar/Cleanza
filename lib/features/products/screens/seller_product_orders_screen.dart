@@ -285,7 +285,7 @@ class _SellerProductOrderDetailState extends ConsumerState<SellerProductOrderDet
                     else ...[
                       Text('Size ödenecek toplam: ${formatTry(o.providerAmount)}',
                           style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w800, fontSize: 16)),
-                      mutedText('Montaj dahil. Tutar, müşteri onayından sonra hesabınıza aktarılır.'),
+                      mutedText('${o.isPickup ? 'Montajsız: müşteri ürünü adresinizden teslim alacak.' : 'Montaj dahil.'} Tutar, müşteri onayından sonra hesabınıza aktarılır.'),
                     ],
                     if (o.stage == ProductOrderStage.awaitingSeller ||
                         o.stage == ProductOrderStage.accepted ||
@@ -315,8 +315,8 @@ class _SellerProductOrderDetailState extends ConsumerState<SellerProductOrderDet
           key: const Key('seller_order_withdrawal_notice'),
           child: mutedText('Müşteri ${formatDateTimeTr(noticeAt)} tarihinde cayma bildirdi. '
               '${formatDateTimeTr(takeBackDay(noticeAt)).split(' ').first} gününe kadar müşteriyle gün '
-              'kararlaştırıp ürünü ücretsiz söküp geri alın. Müşteriden ücret istemeyin; aktarılan tutarı '
-              'satıcı şartlarına göre geri ödersiniz. Adresi ve telefonu göremiyorsanız bizi arayın.'),
+              'kararlaştırıp ürünü ücretsiz ${o.isPickup ? '' : 'söküp '}geri alın. Müşteriden ücret istemeyin. '
+              '${o.installationMode == 'separate' ? 'Montaj ücreti sizde kalır, ürün bedelini geri ödersiniz. Ürün ayıplı veya yanlışsa ya da montaj hatalıysa tutarın tamamını geri ödersiniz.' : 'Aktarılan tutarı satıcı şartlarına göre geri ödersiniz.'} Adresi ve telefonu göremiyorsanız bizi arayın.'),
         ),
         const SizedBox(height: 8),
         ..._supportCall(),
@@ -325,7 +325,7 @@ class _SellerProductOrderDetailState extends ConsumerState<SellerProductOrderDet
     switch (o.stage) {
       case ProductOrderStage.awaitingSeller:
         return [
-          FilledButton(onPressed: _busy ? null : () => _accept(o), child: const Text('Onayla ve montaj tarihi seç')),
+          FilledButton(onPressed: _busy ? null : () => _accept(o), child: Text('Onayla ve ${o.isPickup ? 'teslim' : 'montaj'} tarihi seç')),
           const SizedBox(height: 8),
           TextButton(
             onPressed: _busy ? null : () => _reject(o),
@@ -334,20 +334,20 @@ class _SellerProductOrderDetailState extends ConsumerState<SellerProductOrderDet
         ];
       case ProductOrderStage.accepted:
         return [
-          mutedText('Montajı bitirince taktığınız ürünün fotoğrafını çekip yükleyin. '
+          mutedText('${o.isPickup ? 'Müşteri ürünü teslim alınca ürünün' : 'Montajı bitirince taktığınız ürünün'} fotoğrafını çekip yükleyin. '
               'Müşteriye onay kodu SMS ile gider.'),
           const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: _busy ? null : () => _markInstalled(o),
             icon: const Icon(Icons.photo_camera_outlined),
-            label: const Text('Montaj tamamlandı (fotoğraf yükle)'),
+            label: Text('${o.isPickup ? 'Teslim edildi' : 'Montaj tamamlandı'} (fotoğraf yükle)'),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             key: const Key('seller_order_reschedule'),
             onPressed: _busy ? null : () => _reschedule(o),
             icon: const Icon(Icons.event_repeat),
-            label: const Text('Montaj tarihini değiştir'),
+            label: Text('${o.isPickup ? 'Teslim' : 'Montaj'} tarihini değiştir'),
           ),
           TextButton(
             key: const Key('seller_order_withdraw'),

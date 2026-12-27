@@ -89,11 +89,11 @@ describe('landing funnel step counter (/go/halletsin, cookie-free)', () => {
     });
     // "See more" also ends a carousel without a video: same order, neutral title, no video clicks counted.
     assert.deepEqual(run(listed, false), {
-      title: 'Montaj dahil avizeler',
+      title: 'Montajıyla birlikte avizeler',
       order: [ids[0], ids[1], ids[4], 'heading', 'x1', 'x2'],
       counted: 0,
     });
-    assert.deepEqual(run([{ id: 'x1' }]), { title: 'Montaj dahil ürünler', order: ['x1'], counted: 0 });
+    assert.deepEqual(run([{ id: 'x1' }]), { title: 'Montajıyla birlikte ürünler', order: ['x1'], counted: 0 });
 
     const pattern = (name: string) => new RegExp(new RegExp(`const ${name} = /(.+?)/\\.test\\(adLink\\)`).exec(html)?.[1] ?? 'yok');
     const links = ['daha_fazla', 'video', 'video_1', 'videolu', 'urun_3', ''];

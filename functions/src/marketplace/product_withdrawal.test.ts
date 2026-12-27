@@ -56,7 +56,10 @@ function seed(overrides: Record<string, unknown> = {}, orderOverrides: Record<st
     district: 'Konak',
     city: 'İzmir',
     paymentIntentId: 'pay1',
-    productItems: [{ title: 'Avize', quantity: 2 }],
+    agreedPrice: 10000,
+    productItems: [
+      { title: 'Avize', quantity: 2, unitProductPrice: 4500, unitInstallFee: 400, unitExtraInstallFee: 100, lineProviderAmount: 10000 },
+    ],
     productOrder: {
       stage: 'installed',
       createdAt: stamp(INSTALLED - 86_400_000),
@@ -68,7 +71,7 @@ function seed(overrides: Record<string, unknown> = {}, orderOverrides: Record<st
   });
   store.set('payments/pay1', { state: 'paid_held' });
   store.set('users/buyer', { email: 'ayse@example.com' });
-  store.set('productOrderPrivate/o1/customer/summary', { customerTotal: 2124 });
+  store.set('productOrderPrivate/o1/customer/summary', { customerTotal: 11800 });
 }
 
 function mailbox() {
@@ -137,6 +140,11 @@ describe('cayma bildirimi', () => {
       applyHold: async () => assert.fail('hold'),
     });
     assert.match(sent[1].body, /satıcıdan geri alınacak/);
+    // Tek fiyatlı sipariş: 24 Aralık kuralı aynen geçerli, müşteri de satıcı da montajı geri alır/öder.
+    assert.match(sent[1].body, /montaj dahil tek fiyat/);
+    assert.match(sent[1].body, /iade 11\.800,00 TL, satıcıda kalan montaj ücreti 0,00 TL.*geri ödeyeceği 11\.800,00 TL/);
+    assert.match(sent[0].body, /Ödemenizin tamamı/);
+    assert.doesNotMatch(sent[0].body, /montaj ücreti iade edilmez/);
   });
 
   it('ikinci basışta aynı teyit döner, yeni kayıt ve e-posta olmaz', async () => {
@@ -158,6 +166,38 @@ describe('cayma bildirimi', () => {
   });
 });
 
+describe('montaj ayrı hizmet olarak satıldıysa', () => {
+  const nowMs = at('2026-12-03T12:00:00+03:00');
+  const photo = { workflow: { afterMedia: [{ label: 'installed_product', url: 'https://ornek.test/1.jpg' }] } };
+  const declare = async () => {
+    const { sent, sendEmail } = mailbox();
+    await recordProductWithdrawal('buyer', 'o1', { nowMs, sendEmail, applyHold: async () => undefined });
+    return sent;
+  };
+
+  it('montaj ücreti satıcıda kalır, ürün parası ve hizmet bedeli müşteriye döner', async () => {
+    seed(photo, { installation: { mode: 'separate' } });
+    const [buyer, staff] = await declare();
+    assert.match(buyer.body, /10\.800,00 TL, ürün satıcıya teslim edildikten sonra/);
+    assert.match(buyer.body, /1\.000,00 TL montaj ücreti iade edilmez/);
+    assert.match(buyer.body, /ayıplı veya yanlışsa[^\n]*tamamı iade edilir/);
+    assert.match(staff.body, /iade 10\.800,00 TL, satıcıda kalan montaj ücreti 1\.000,00 TL.*geri ödeyeceği 9\.000,00 TL/);
+  });
+
+  it('montaj fotoğrafı yoksa montaj yapılmış sayılmaz, tam iade', async () => {
+    seed({}, { installation: { mode: 'separate' } });
+    const [buyer, staff] = await declare();
+    assert.match(buyer.body, /Ödemenizin tamamı/);
+    assert.match(staff.body, /DİKKAT: montaj fotoğrafı yok/);
+  });
+
+  it('montajsız siparişte tam iade; satıcı aldığı ürün parasını geri öder', () => {
+    const settle = require('./product_installation').withdrawalSettlement;
+    const job = { ...photo, agreedPrice: 9000, productItems: [{ quantity: 2, unitInstallFee: 0 }], productOrder: { installation: { mode: 'none' } } };
+    assert.deepEqual(settle(job, 10620), { mode: 'none', installFeeKept: 0, customerRefund: 10620, sellerRepays: 9000 });
+  });
+});
+
 describe('sipariş sonrası ön bilgi e-postası', () => {
   it('satıcı kimliği, Cleanza kimliği, tutar ve cayma yazılır', async () => {
     seed();
@@ -176,7 +216,8 @@ describe('sipariş sonrası ön bilgi e-postası', () => {
     assert.equal(toEmail, 'ayse@example.com');
     for (const part of [
       '2 adet Avize',
-      '2.124,00 TL',
+      '11.800,00 TL',
+      '(montaj dahil)',
       '1 Aralık, 09:00-12:00',
       'MERSİS:',
       'en çok 30 gün',
@@ -188,6 +229,25 @@ describe('sipariş sonrası ön bilgi e-postası', () => {
       assert.ok(body.includes(part), part);
     }
     assert.equal(writes[0].data.productOrder.infoEmail.status, 'sent');
+  });
+
+  it('ayrı montajda iki fiyatı ve onaylanan metni, montajsızda teslim almayı yazar', async () => {
+    seed();
+    const summary = 'productOrderPrivate/o1/customer/summary';
+    const { sent, sendEmail } = mailbox();
+    store.set(summary, {
+      customerTotal: 11800,
+      installation: { mode: 'separate', productTotal: 10620, installTotal: 1180, consentText: 'ONAY METNİ', defectText: 'AYIP METNİ' },
+    });
+    await sendProductOrderInfoEmail('o1', { sendEmail });
+    for (const part of ['Ürün: 10.620,00 TL', 'ayrıca seçtiniz): 1.180,00 TL', 'ONAY METNİ', 'AYIP METNİ']) {
+      assert.ok(sent[0].body.includes(part), part);
+    }
+    assert.doesNotMatch(sent[0].body, /montaj dahil/);
+    store.set(summary, { customerTotal: 10620, installation: { mode: 'none' } });
+    await sendProductOrderInfoEmail('o1', { sendEmail });
+    assert.match(sent[1].body, /satıcının yukarıdaki adresinden kendiniz teslim alırsınız/);
+    assert.match(sent[1].body, /\(montajsız\)/);
   });
 
   it('e-postası olmayan alıcıda kayda geçer, sandbox siparişinde gönderilmez', async () => {
@@ -219,11 +279,18 @@ describe('satıcı şartları', () => {
       `productSellerTerms/seller/acceptances/${terms.SELLER_TERMS_VERSION}`,
     ]);
     assert.equal(writes[1].data.acceptedByUid, 'seller');
-    assert.equal(writes[1].data.items.length, 2);
+    assert.equal(writes[1].data.items.length, terms.SELLER_TERMS_ITEMS.length);
     store.set('productSellerTerms/seller', { version: 'eski' });
     assert.equal(await terms.hasAcceptedSellerTerms('seller'), false);
     store.set('productSellerTerms/seller', { version: terms.SELLER_TERMS_VERSION });
     assert.equal(await terms.hasAcceptedSellerTerms('seller'), true);
+  });
+
+  it('şartlar hesapla aynı şeyi söyler; montaj ücretini Cleanza karşılamaz', () => {
+    const all = terms.SELLER_TERMS_ITEMS.join(' ');
+    assert.match(all, /montaj ücreti satıcıda kalır\. Satıcı yalnız ürün bedelini geri öder/);
+    assert.match(all, /müşteriden ücret istemez/);
+    assert.doesNotMatch(all, /2\.000/);
   });
 
   const catalog = readFileSync(join(__dirname, '../../src/marketplace/product_catalog.ts'), 'utf8');

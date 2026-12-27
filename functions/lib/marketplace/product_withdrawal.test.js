@@ -47,7 +47,10 @@ function seed(overrides = {}, orderOverrides = {}) {
         district: 'Konak',
         city: 'İzmir',
         paymentIntentId: 'pay1',
-        productItems: [{ title: 'Avize', quantity: 2 }],
+        agreedPrice: 10000,
+        productItems: [
+            { title: 'Avize', quantity: 2, unitProductPrice: 4500, unitInstallFee: 400, unitExtraInstallFee: 100, lineProviderAmount: 10000 },
+        ],
         productOrder: {
             stage: 'installed',
             createdAt: stamp(INSTALLED - 86400000),
@@ -59,7 +62,7 @@ function seed(overrides = {}, orderOverrides = {}) {
     });
     store.set('payments/pay1', { state: 'paid_held' });
     store.set('users/buyer', { email: 'ayse@example.com' });
-    store.set('productOrderPrivate/o1/customer/summary', { customerTotal: 2124 });
+    store.set('productOrderPrivate/o1/customer/summary', { customerTotal: 11800 });
 }
 function mailbox() {
     const sent = [];
@@ -119,6 +122,11 @@ function mailbox() {
             applyHold: async () => node_assert_1.strict.fail('hold'),
         });
         node_assert_1.strict.match(sent[1].body, /satıcıdan geri alınacak/);
+        // Tek fiyatlı sipariş: 24 Aralık kuralı aynen geçerli, müşteri de satıcı da montajı geri alır/öder.
+        node_assert_1.strict.match(sent[1].body, /montaj dahil tek fiyat/);
+        node_assert_1.strict.match(sent[1].body, /iade 11\.800,00 TL, satıcıda kalan montaj ücreti 0,00 TL.*geri ödeyeceği 11\.800,00 TL/);
+        node_assert_1.strict.match(sent[0].body, /Ödemenizin tamamı/);
+        node_assert_1.strict.doesNotMatch(sent[0].body, /montaj ücreti iade edilmez/);
     });
     (0, node_test_1.it)('ikinci basışta aynı teyit döner, yeni kayıt ve e-posta olmaz', async () => {
         seed({}, { withdrawal: { noticeAt: stamp(nowMs) } });
@@ -135,6 +143,34 @@ function mailbox() {
         seed({}, { stage: 'accepted' });
         await node_assert_1.strict.rejects(recordProductWithdrawal('buyer', 'o1', { nowMs }), /Siparişi iptal et/);
         node_assert_1.strict.equal(writes.length, 0);
+    });
+});
+(0, node_test_1.describe)('montaj ayrı hizmet olarak satıldıysa', () => {
+    const nowMs = at('2026-12-03T12:00:00+03:00');
+    const photo = { workflow: { afterMedia: [{ label: 'installed_product', url: 'https://ornek.test/1.jpg' }] } };
+    const declare = async () => {
+        const { sent, sendEmail } = mailbox();
+        await recordProductWithdrawal('buyer', 'o1', { nowMs, sendEmail, applyHold: async () => undefined });
+        return sent;
+    };
+    (0, node_test_1.it)('montaj ücreti satıcıda kalır, ürün parası ve hizmet bedeli müşteriye döner', async () => {
+        seed(photo, { installation: { mode: 'separate' } });
+        const [buyer, staff] = await declare();
+        node_assert_1.strict.match(buyer.body, /10\.800,00 TL, ürün satıcıya teslim edildikten sonra/);
+        node_assert_1.strict.match(buyer.body, /1\.000,00 TL montaj ücreti iade edilmez/);
+        node_assert_1.strict.match(buyer.body, /ayıplı veya yanlışsa[^\n]*tamamı iade edilir/);
+        node_assert_1.strict.match(staff.body, /iade 10\.800,00 TL, satıcıda kalan montaj ücreti 1\.000,00 TL.*geri ödeyeceği 9\.000,00 TL/);
+    });
+    (0, node_test_1.it)('montaj fotoğrafı yoksa montaj yapılmış sayılmaz, tam iade', async () => {
+        seed({}, { installation: { mode: 'separate' } });
+        const [buyer, staff] = await declare();
+        node_assert_1.strict.match(buyer.body, /Ödemenizin tamamı/);
+        node_assert_1.strict.match(staff.body, /DİKKAT: montaj fotoğrafı yok/);
+    });
+    (0, node_test_1.it)('montajsız siparişte tam iade; satıcı aldığı ürün parasını geri öder', () => {
+        const settle = require('./product_installation').withdrawalSettlement;
+        const job = { ...photo, agreedPrice: 9000, productItems: [{ quantity: 2, unitInstallFee: 0 }], productOrder: { installation: { mode: 'none' } } };
+        node_assert_1.strict.deepEqual(settle(job, 10620), { mode: 'none', installFeeKept: 0, customerRefund: 10620, sellerRepays: 9000 });
     });
 });
 (0, node_test_1.describe)('sipariş sonrası ön bilgi e-postası', () => {
@@ -155,7 +191,8 @@ function mailbox() {
         node_assert_1.strict.equal(toEmail, 'ayse@example.com');
         for (const part of [
             '2 adet Avize',
-            '2.124,00 TL',
+            '11.800,00 TL',
+            '(montaj dahil)',
             '1 Aralık, 09:00-12:00',
             'MERSİS:',
             'en çok 30 gün',
@@ -167,6 +204,24 @@ function mailbox() {
             node_assert_1.strict.ok(body.includes(part), part);
         }
         node_assert_1.strict.equal(writes[0].data.productOrder.infoEmail.status, 'sent');
+    });
+    (0, node_test_1.it)('ayrı montajda iki fiyatı ve onaylanan metni, montajsızda teslim almayı yazar', async () => {
+        seed();
+        const summary = 'productOrderPrivate/o1/customer/summary';
+        const { sent, sendEmail } = mailbox();
+        store.set(summary, {
+            customerTotal: 11800,
+            installation: { mode: 'separate', productTotal: 10620, installTotal: 1180, consentText: 'ONAY METNİ', defectText: 'AYIP METNİ' },
+        });
+        await sendProductOrderInfoEmail('o1', { sendEmail });
+        for (const part of ['Ürün: 10.620,00 TL', 'ayrıca seçtiniz): 1.180,00 TL', 'ONAY METNİ', 'AYIP METNİ']) {
+            node_assert_1.strict.ok(sent[0].body.includes(part), part);
+        }
+        node_assert_1.strict.doesNotMatch(sent[0].body, /montaj dahil/);
+        store.set(summary, { customerTotal: 10620, installation: { mode: 'none' } });
+        await sendProductOrderInfoEmail('o1', { sendEmail });
+        node_assert_1.strict.match(sent[1].body, /satıcının yukarıdaki adresinden kendiniz teslim alırsınız/);
+        node_assert_1.strict.match(sent[1].body, /\(montajsız\)/);
     });
     (0, node_test_1.it)('e-postası olmayan alıcıda kayda geçer, sandbox siparişinde gönderilmez', async () => {
         seed();
@@ -192,11 +247,17 @@ function mailbox() {
             `productSellerTerms/seller/acceptances/${terms.SELLER_TERMS_VERSION}`,
         ]);
         node_assert_1.strict.equal(writes[1].data.acceptedByUid, 'seller');
-        node_assert_1.strict.equal(writes[1].data.items.length, 2);
+        node_assert_1.strict.equal(writes[1].data.items.length, terms.SELLER_TERMS_ITEMS.length);
         store.set('productSellerTerms/seller', { version: 'eski' });
         node_assert_1.strict.equal(await terms.hasAcceptedSellerTerms('seller'), false);
         store.set('productSellerTerms/seller', { version: terms.SELLER_TERMS_VERSION });
         node_assert_1.strict.equal(await terms.hasAcceptedSellerTerms('seller'), true);
+    });
+    (0, node_test_1.it)('şartlar hesapla aynı şeyi söyler; montaj ücretini Cleanza karşılamaz', () => {
+        const all = terms.SELLER_TERMS_ITEMS.join(' ');
+        node_assert_1.strict.match(all, /montaj ücreti satıcıda kalır\. Satıcı yalnız ürün bedelini geri öder/);
+        node_assert_1.strict.match(all, /müşteriden ücret istemez/);
+        node_assert_1.strict.doesNotMatch(all, /2\.000/);
     });
     const catalog = (0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '../../src/marketplace/product_catalog.ts'), 'utf8');
     const body = (from, to) => catalog.slice(catalog.indexOf(from), catalog.indexOf(to));
