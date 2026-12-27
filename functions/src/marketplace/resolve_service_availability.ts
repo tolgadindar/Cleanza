@@ -70,7 +70,7 @@ export type ResolveServiceAvailabilityInput = {
   loadApprovedProviders?: () => Promise<ProviderUserDoc[]>;
 };
 
-async function loadApprovedProviders(): Promise<ProviderUserDoc[]> {
+export async function loadApprovedProviders(): Promise<ProviderUserDoc[]> {
   const snap = await adminFirestore()
     .collection('users')
     .where('providerStatus', '==', 'approved')

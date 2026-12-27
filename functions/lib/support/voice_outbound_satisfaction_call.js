@@ -627,7 +627,7 @@ async function triggerProviderApplicationInterviewCall(params) {
  * free text (name/note) — the form is public, so that text is untrusted.
  */
 async function triggerCustomerLeadFollowUpCall(params) {
-    const { leadId, toNumber, serviceLabel, attempt } = params;
+    const { leadId, toNumber, serviceLabel, attempt, withLink } = params;
     const result = await placeOutboundCall({
         logContext: { leadId, kind: 'customer_lead_follow_up', attempt },
         toNumber,
@@ -636,7 +636,7 @@ async function triggerCustomerLeadFollowUpCall(params) {
             call_topic: `${serviceLabel} talebiniz`,
             case_id: `lead_${leadId}`,
             customer_name: '',
-            custom_instructions: customerLeadFollowUpInstructions(serviceLabel),
+            custom_instructions: customerLeadFollowUpInstructions(serviceLabel, withLink),
         },
     });
     return result.ok ? { ok: true, conversationId: result.conversationId } : { ok: false };
@@ -830,9 +830,9 @@ async function fetchCallResult(leadId, conversationId) {
         return 'not_reached';
     }
 }
-function customerLeadFollowUpInstructions(serviceLabel) {
+function customerLeadFollowUpInstructions(serviceLabel, withLink = false) {
     return [
-        ...(0, customer_call_script_1.customerCallScript)(serviceLabel),
+        ...(0, customer_call_script_1.customerCallScript)(serviceLabel, withLink),
         exports.HANDOFF_INSTRUCTION,
         'Kişi böyle bir talep açmadığını söylerse özür dile, bir daha aranmayacağını belirt ve görüşmeyi kibarca bitir.',
     ].join(' ');

@@ -78,6 +78,8 @@ import {
   diagnoseSuperTestRun,
   clearOwnTestAccountFlag,
 } from './test_accounts/super_test_account';
+import { announcesToProviders, providersToAlert } from './marketplace/new_job_alert';
+import { loadApprovedProviders } from './marketplace/resolve_service_availability';
 import { createCustomerJobRequest } from './marketplace/create_customer_job_request';
 import {
   cancelCustomerJob,
@@ -89,6 +91,7 @@ import { submitProviderOffer } from './marketplace/submit_provider_offer';
 import { submitProviderQuickLead } from './marketplace/provider_quick_lead';
 import { submitCustomerQuickLead } from './marketplace/customer_quick_lead';
 import { customerLeadFollowUpCron } from './marketplace/customer_lead_follow_up';
+import { customerRequestLink, customerRequestLinkCron } from './marketplace/customer_request_link';
 import { updateProviderOffer } from './marketplace/update_provider_offer';
 import { inviteProviderToCleanzaJob } from './marketplace/cleanza_job_invite';
 import {
@@ -328,6 +331,7 @@ import {
 } from './admin/admin_operations';
 
 export { listIncompleteSignups } from './admin/incomplete_signups';
+export { createCustomerAppHandoff, redeemCustomerAppHandoff } from './identity/customer_app_handoff';
 export { createProviderSignupLink, providerSignupLink } from './identity/provider_signup_link';
 export { sendProviderSignupSms, providerSignupSmsCron } from './identity/provider_signup_sms';
 export { firstProductSmsCron } from './marketplace/first_product_sms';
@@ -719,6 +723,8 @@ export {
   submitProviderQuickLead,
   submitCustomerQuickLead,
   customerLeadFollowUpCron,
+  customerRequestLink,
+  customerRequestLinkCron,
   updateProviderOffer,
   inviteProviderToCleanzaJob,
   listProjectDeskQueue,
@@ -1120,42 +1126,33 @@ export const onJobCreated = onDocumentCreated(
     return;
   }
 
-  let query: FirebaseFirestore.Query = db
-    .collection('users')
-    .where('userType', '==', 'provider')
-    .where('status', '==', 'active');
+  // Test data never reaches a real person.
+  if (job.isTestData === true) return;
 
-  if (category) {
-    query = query.where('categories', 'array-contains', category);
-  }
-
-  const providers = await query.limit(50).get();
-
-  const notifications: Promise<any>[] = [];
-
-  for (const provDoc of providers.docs) {
-    const provider = provDoc.data();
-    const token = provider.fcmToken;
-    if (!token) continue;
-
-    if (provider.city && city && provider.city !== city) continue;
-
-    notifications.push(
-      sendPushNotification(
-        token,
-        'Yeni İş İlanı',
-        'Size uygun yeni iş var. Detayları inceleyin.',
-        { type: 'new_job', jobId: event.params.jobId }
-      )
+  let told = 0;
+  if (announcesToProviders(job)) {
+    const providers = providersToAlert(job, await loadApprovedProviders());
+    const results = await Promise.all(
+      providers
+        .filter((provider) => typeof provider.fcmToken === 'string' && provider.fcmToken)
+        .map((provider) =>
+          sendPushNotification(
+            provider.fcmToken as string,
+            'Yeni İş İlanı',
+            'Size uygun yeni iş var. Detayları inceleyin.',
+            { type: 'new_job', jobId: event.params.jobId },
+          ),
+        ),
     );
+    told = results.filter(Boolean).length;
+    console.log('NEW_JOB_ALERT', { jobId: event.params.jobId, matched: providers.length, told });
   }
-
-  await Promise.all(notifications);
-  console.log(`Sent ${notifications.length} notifications for new job ${event.params.jobId}`);
 
   await notifyStaffOfEvent(
     'Yeni İş Talebi',
-    `${category || 'Yeni'} kategorisinde bir talep açıldı.`,
+    `${category || 'Yeni'} kategorisinde bir talep açıldı.${
+      announcesToProviders(job) && told === 0 ? ' Hiçbir ustaya bildirim gitmedi, usta bulun.' : ''
+    }`,
     { type: 'new_job', jobId: event.params.jobId },
   ).catch((error) => console.error('notifyStaffOfEvent(new_job) failed', error));
 });

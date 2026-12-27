@@ -203,7 +203,7 @@ class _GuestJobStartScreenState extends State<GuestJobStartScreen> {
         const SizedBox(height: 12),
         Text(
           'Hizmeti seçin, telefonunuzu bırakın. Ustaları biz arayalım, '
-          'fiyatı size biz sunalım. SMS kodu ve üyelik yok.',
+          'fiyatı size biz sunalım. Bu formda SMS kodu yok.',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: AppTheme.textCream.withValues(alpha: 0.8),
@@ -387,7 +387,7 @@ class _GuestJobStartScreenState extends State<GuestJobStartScreen> {
         Icon(Icons.check_circle, color: AppTheme.accentMustard, size: 64),
         const SizedBox(height: 16),
         Text(
-          'Talebiniz alındı, ekibimiz sizi arayacak',
+          'Talebiniz alındı, sizi arayacağız',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: AppTheme.textCream,

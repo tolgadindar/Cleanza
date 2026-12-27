@@ -64,6 +64,7 @@ const sms_provider_1 = require("../notifications/sms_provider");
 const notification_secrets_1 = require("../notifications/notification_secrets");
 const voice_outbound_satisfaction_call_1 = require("../support/voice_outbound_satisfaction_call");
 const customer_quick_lead_1 = require("./customer_quick_lead");
+const customer_request_link_core_1 = require("./customer_request_link_core");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 exports.LEAD_FOLLOW_UP_SETTINGS_DOC = 'leadFollowUp';
 exports.PHONE_LOCKS_COLLECTION = 'customer_lead_follow_up_phones';
@@ -88,7 +89,7 @@ exports.CLAIM_MS = 10 * exports.MINUTE_MS;
 exports.ENROLL_WINDOW_MS = 2 * exports.HOUR_MS;
 exports.DEFAULT_DAILY_SMS_CAP = 40;
 exports.DEFAULT_DAILY_CALL_CAP = 15;
-exports.SMS_RECEIVED = 'Cleanza: Talebiniz alındı, ekibimiz sizi arayacak.';
+exports.SMS_RECEIVED = 'Cleanza: Talebiniz alındı. AI asistanımız Elif sizi arayacak.';
 exports.SMS_TRIED_TO_REACH = 'Cleanza: Talebiniz için size ulaşmaya çalıştık.';
 /** Same 15 labels as the forms (JobIntakeConfig.mainCategoryLabels). */
 exports.HALLETSIN_SERVICE_LABELS = [
@@ -492,6 +493,10 @@ async function endBeforeStep(doc, nowMs) {
     console.log('LEAD_FOLLOW_UP_ENDED', { leadId: doc.id, reason, skipped: decision.action });
     return true;
 }
+async function requestLinkIsOn() {
+    const snap = await db().collection('system_settings').doc(customer_request_link_core_1.REQUEST_LINK_SETTINGS_DOC).get();
+    return (0, customer_request_link_core_1.readRequestLinkSettings)(snap.data()).enabled;
+}
 async function performAction(leadId, claim) {
     switch (claim.action) {
         case 'sms_received':
@@ -516,6 +521,7 @@ async function performAction(leadId, claim) {
                 toNumber: claim.phone,
                 serviceLabel: serviceLabelForCall(claim.category),
                 attempt: callNumber(claim.step),
+                withLink: await requestLinkIsOn(),
             });
     }
 }

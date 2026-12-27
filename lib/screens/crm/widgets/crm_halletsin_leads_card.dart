@@ -24,6 +24,9 @@ const _followUpReasons = {
   'not_new': 'zaten arandı',
   'no_phone': 'telefon yok',
   'finished': 'tamamlandı',
+  'reached': 'Elif görüştü',
+  'result_unreadable': 'arama sonucu okunamadı',
+  'job_created': 'müşteri talebi gönderdi',
 };
 
 /// Shown on a request the server flagged as an usta application.
@@ -49,6 +52,22 @@ String? halletsinFollowUpSummary(Object? raw) {
   };
 }
 
+/// State of the personal SMS link (customer_request_link.ts), written
+/// server-side under `requestLink`; null when there is none.
+String? halletsinRequestLinkSummary(Object? raw) {
+  if (raw is! Map) return null;
+  return switch (raw['state']) {
+    'sent' when raw['openedAt'] != null =>
+      'Bağlantı SMS\'i gitti, müşteri açtı ama göndermedi',
+    'sent' => 'Bağlantı SMS\'i gitti, müşteri henüz açmadı',
+    'used' => 'Müşteri talebi gönderdi, iş açıldı',
+    'expired' => 'Bağlantının süresi doldu, elle arayın',
+    'no_usta' => 'Bu ilçede usta yok, müşteriye yazıldı',
+    'failed' => 'Bağlantı SMS\'i gitmedi, elle arayın',
+    _ => null,
+  };
+}
+
 /// CRM "Müşteriler" tab, top: requests from the SMS-free "Cleanza Halletsin"
 /// customer ad form (submitCustomerQuickLead). Staff calls / WhatsApps, finds
 /// the usta and presents the price. Same interaction pattern as the usta
@@ -67,8 +86,8 @@ class CrmHalletsinLeadsCard extends ConsumerWidget {
       child: CrmSectionCard(
         title: 'Halletsin talepleri',
         subtitle:
-            'Arayın, ustayı bulun, fiyatı sunun. "Arandı" işaretlenmeyen yeni '
-            'talebi 1 saat sonra (09:00-19:00) Elif arar.',
+            'Yeni talebi önce Elif arar (09:00-19:00). "Arandı" işaretlerseniz '
+            'aramayı bırakır.',
         child: leadsAsync.when(
           loading: () => Center(
             child: Padding(
@@ -117,6 +136,8 @@ class CrmHalletsinLeadsCard extends ConsumerWidget {
         ? 'Kaynak: bilinmiyor (organik/doğrudan)'
         : 'Kaynak: $source${campaign.isEmpty ? '' : ' · $campaign'}';
     final followUp = halletsinFollowUpSummary(lead['followUp']);
+    final link = halletsinRequestLinkSummary(lead['requestLink']);
+    final callSummary = (lead['lastCallSummary'] as String?)?.trim() ?? '';
     // Set server-side (customer_quick_lead.ts detectProviderIntent): an usta
     // used the customer form; the row was also copied to the usta list.
     final providerIntent = lead['providerIntent'] == true;
@@ -130,6 +151,8 @@ class CrmHalletsinLeadsCard extends ConsumerWidget {
         if (note.isNotEmpty) 'Not: $note',
         sourceLine,
         if (followUp != null) followUp,
+        if (link != null) link,
+        if (callSummary.isNotEmpty) 'Görüşme: $callSummary',
       ].join('\n'),
       actions: [
         GestureDetector(

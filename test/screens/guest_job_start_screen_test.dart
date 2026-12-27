@@ -155,7 +155,7 @@ void main() {
     expect(service.calls.single['phone'], '5321234567');
     expect(service.calls.single['note'], 'Mutfak');
     expect(
-      find.text('Talebiniz alındı, ekibimiz sizi arayacak'),
+      find.text('Talebiniz alındı, sizi arayacağız'),
       findsOneWidget,
     );
   });

@@ -4,6 +4,7 @@ import { defineSecret } from 'firebase-functions/params';
 import { CallableRequest, HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import { nextCaseNumber, resolveCrmCaseSystemCore, routeCaseQueue } from '../admin/crm_workspace';
 import { assertStaffPermission, loadStaffContext, PROTECTED_SUPER_ADMIN_UID } from '../admin/staff_permissions';
+import { sendRequestLinkAfterCall } from '../marketplace/customer_request_link';
 import { resolveLeadAlertRecipient } from '../marketplace/provider_quick_lead';
 import { sendEmailNotification } from '../notifications/email_provider';
 import { createNotificationForUser } from '../notifications/notification_engine';
@@ -13,7 +14,7 @@ import { sendPushToUser } from '../notifications/push_provider';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { linesWantOwner } from './voice_handoff';
 import { closeUnansweredOutboundCase } from './voice_outbound_no_answer';
-import { satisfactionCaseId } from './voice_outbound_satisfaction_call';
+import { parseCallAnswers, satisfactionCaseId } from './voice_outbound_satisfaction_call';
 
 /**
  * ElevenLabs sesli yapay zeka ajanı (0850 hattı) görüşme bitince "post_call_transcription"
@@ -117,11 +118,19 @@ function extractOutboundCaseId(payloadData: Json): string {
   return fromTopLevel ? text(fromTopLevel) : '';
 }
 
+function linesOf(transcript: unknown, role: 'agent' | 'user'): string[] {
+  const turns = (Array.isArray(transcript) ? transcript : []) as TranscriptTurn[];
+  return turns.filter((turn) => text(turn?.role) === role).map((turn) => text(turn?.message));
+}
+
 /** Whether this call has to go on to the owner; the rule is in voice_handoff.ts. */
 export function wantsOwner(transcript: unknown): boolean {
-  const turns = (Array.isArray(transcript) ? transcript : []) as TranscriptTurn[];
-  const said = (role: string) => turns.filter((turn) => text(turn?.role) === role).map((turn) => text(turn?.message));
-  return linesWantOwner(said('agent'), said('user'));
+  return linesWantOwner(linesOf(transcript, 'agent'), linesOf(transcript, 'user'));
+}
+
+/** The customer request (customer_quick_leads) this call was about, '' for any other call. */
+export function customerLeadIdOf(caseId: string): string {
+  return caseId.startsWith('lead_') ? caseId.slice('lead_'.length) : '';
 }
 
 export const OWNER_CALLBACK_TITLE = 'Sizinle konuşmak isteyen var';
@@ -272,6 +281,36 @@ export const elevenlabsPostCallWebhook = onRequest(
 
     const db = adminFirestore();
     let toOwner = wantsOwner(data.transcript);
+
+    const customerLeadId = customerLeadIdOf(outboundCaseId);
+    if (customerLeadId) {
+      const linkResult = await sendRequestLinkAfterCall({
+        leadId: customerLeadId,
+        conversationId: built.conversationId,
+        agentLines: linesOf(data.transcript, 'agent'),
+        userLines: linesOf(data.transcript, 'user'),
+        answers: parseCallAnswers(data),
+      });
+      if (linkResult !== 'off') {
+        await db
+          .collection('customer_quick_leads')
+          .doc(customerLeadId)
+          .update({
+            lastCallSummary: text((data.analysis as Json | undefined)?.transcript_summary).slice(0, 1500),
+            lastCallRecordingUrl: voiceRecordingUrl(built.conversationId),
+          })
+          .catch((error) =>
+            console.error('LEAD_CALL_SUMMARY_FAILED', error instanceof Error ? error.message : String(error)),
+          );
+      }
+      // The request card has the call now; a second, unlinked case would only be
+      // more to close. Emergencies, complaints and "yetkili" still get theirs.
+      if ((linkResult === 'sent' || linkResult === 'no_usta' || linkResult === 'already_handled') &&
+          !toOwner && built.kind !== 'emergency' && built.kind !== 'complaint') {
+        res.status(200).send('lead_link_handled');
+        return;
+      }
+    }
 
     if (outboundCaseId) {
       const outboundRef = db.collection('crm_cases').doc(outboundCaseId);

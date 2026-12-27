@@ -89,6 +89,10 @@ class JobIntakeWizardScreen extends ConsumerStatefulWidget {
     this.initialAnswers,
     this.initialProviderCount,
     this.startCleanzaManaged = false,
+    this.initialCity,
+    this.initialDistrict,
+    this.initialNeighborhood,
+    this.onPublished,
   });
 
   final String categoryName;
@@ -109,6 +113,15 @@ class JobIntakeWizardScreen extends ConsumerStatefulWidget {
   /// Yoksa (ör. Rehber akışı) güven notu sessizce gizlenir — asla tahmini bir
   /// sayı uydurulmaz.
   final int? initialProviderCount;
+
+  /// Place already known when the form opens (PhoneRequestScreen); names must
+  /// come from LocalityService.
+  final String? initialCity;
+  final String? initialDistrict;
+  final String? initialNeighborhood;
+
+  /// Called once with the job id right after the job is published.
+  final void Function(String jobId)? onPublished;
 
   @override
   ConsumerState<JobIntakeWizardScreen> createState() =>
@@ -193,6 +206,15 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       _state.city = user.city;
       _state.district = user.district;
       _state.fullAddress = user.address;
+    }
+    if ((widget.initialCity ?? '').isNotEmpty) {
+      _state.city = widget.initialCity;
+      _state.district = widget.initialDistrict;
+      _state.neighborhood = widget.initialNeighborhood;
+      // The saved address belongs to another place.
+      if (user != null && user.district != widget.initialDistrict) {
+        _state.fullAddress = null;
+      }
     }
     _logDebug();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -362,6 +384,10 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     if (draft == null || !mounted) return;
 
     _state.applyDraftJson(draft);
+    // The field shows the controller, the job takes the state: keep them equal.
+    if (_state.description.isNotEmpty) {
+      _descriptionController.text = _state.description;
+    }
     // An explicit Halletsin entry wins over what an older draft stored.
     if (widget.startCleanzaManaged) _state.cleanzaManaged = true;
 
@@ -1695,6 +1721,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       AnalyticsService.instance.logJobPublished(
         category: _state.categoryConfig.label,
       );
+      widget.onPublished?.call(result.jobId);
       if (!mounted) return;
       showThemedSnackBar(context, successMessage, type: FeedbackType.success);
       if (!mounted) return;

@@ -4,6 +4,7 @@ exports.backfillVoiceRecordingUrls = exports.elevenlabsPostCallWebhook = exports
 exports.verifyElevenLabsSignature = verifyElevenLabsSignature;
 exports.classifyVoiceCall = classifyVoiceCall;
 exports.wantsOwner = wantsOwner;
+exports.customerLeadIdOf = customerLeadIdOf;
 exports.voiceRecordingUrl = voiceRecordingUrl;
 exports.buildVoiceCase = buildVoiceCase;
 exports.backfillVoiceRecordingUrlsHandler = backfillVoiceRecordingUrlsHandler;
@@ -13,6 +14,7 @@ const params_1 = require("firebase-functions/params");
 const https_1 = require("firebase-functions/v2/https");
 const crm_workspace_1 = require("../admin/crm_workspace");
 const staff_permissions_1 = require("../admin/staff_permissions");
+const customer_request_link_1 = require("../marketplace/customer_request_link");
 const provider_quick_lead_1 = require("../marketplace/provider_quick_lead");
 const email_provider_1 = require("../notifications/email_provider");
 const notification_engine_1 = require("../notifications/notification_engine");
@@ -114,11 +116,17 @@ function extractOutboundCaseId(payloadData) {
     const fromTopLevel = payloadData.dynamic_variables?.case_id;
     return fromTopLevel ? text(fromTopLevel) : '';
 }
+function linesOf(transcript, role) {
+    const turns = (Array.isArray(transcript) ? transcript : []);
+    return turns.filter((turn) => text(turn?.role) === role).map((turn) => text(turn?.message));
+}
 /** Whether this call has to go on to the owner; the rule is in voice_handoff.ts. */
 function wantsOwner(transcript) {
-    const turns = (Array.isArray(transcript) ? transcript : []);
-    const said = (role) => turns.filter((turn) => text(turn?.role) === role).map((turn) => text(turn?.message));
-    return (0, voice_handoff_1.linesWantOwner)(said('agent'), said('user'));
+    return (0, voice_handoff_1.linesWantOwner)(linesOf(transcript, 'agent'), linesOf(transcript, 'user'));
+}
+/** The customer request (customer_quick_leads) this call was about, '' for any other call. */
+function customerLeadIdOf(caseId) {
+    return caseId.startsWith('lead_') ? caseId.slice('lead_'.length) : '';
 }
 exports.OWNER_CALLBACK_TITLE = 'Sizinle konuşmak isteyen var';
 exports.OWNER_CALLBACK_BODY = 'Elif ile görüşen biri yetkiliyle konuşmak istiyor. Numara ve görüşme CRM vakasında.';
@@ -244,6 +252,33 @@ exports.elevenlabsPostCallWebhook = (0, https_1.onRequest)({ cors: false, invoke
     }
     const db = (0, admin_sdk_1.adminFirestore)();
     let toOwner = wantsOwner(data.transcript);
+    const customerLeadId = customerLeadIdOf(outboundCaseId);
+    if (customerLeadId) {
+        const linkResult = await (0, customer_request_link_1.sendRequestLinkAfterCall)({
+            leadId: customerLeadId,
+            conversationId: built.conversationId,
+            agentLines: linesOf(data.transcript, 'agent'),
+            userLines: linesOf(data.transcript, 'user'),
+            answers: (0, voice_outbound_satisfaction_call_1.parseCallAnswers)(data),
+        });
+        if (linkResult !== 'off') {
+            await db
+                .collection('customer_quick_leads')
+                .doc(customerLeadId)
+                .update({
+                lastCallSummary: text(data.analysis?.transcript_summary).slice(0, 1500),
+                lastCallRecordingUrl: voiceRecordingUrl(built.conversationId),
+            })
+                .catch((error) => console.error('LEAD_CALL_SUMMARY_FAILED', error instanceof Error ? error.message : String(error)));
+        }
+        // The request card has the call now; a second, unlinked case would only be
+        // more to close. Emergencies, complaints and "yetkili" still get theirs.
+        if ((linkResult === 'sent' || linkResult === 'no_usta' || linkResult === 'already_handled') &&
+            !toOwner && built.kind !== 'emergency' && built.kind !== 'complaint') {
+            res.status(200).send('lead_link_handled');
+            return;
+        }
+    }
     if (outboundCaseId) {
         const outboundRef = db.collection('crm_cases').doc(outboundCaseId);
         const outboundSnap = await outboundRef.get();

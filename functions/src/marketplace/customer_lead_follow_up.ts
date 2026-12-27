@@ -51,6 +51,7 @@ import {
   PRODUCT_WAITLIST_SOURCE,
   sendLeadStillWaitingAlert,
 } from './customer_quick_lead';
+import { readRequestLinkSettings, REQUEST_LINK_SETTINGS_DOC } from './customer_request_link_core';
 
 const db = () => adminFirestore();
 
@@ -79,7 +80,7 @@ export const ENROLL_WINDOW_MS = 2 * HOUR_MS;
 export const DEFAULT_DAILY_SMS_CAP = 40;
 export const DEFAULT_DAILY_CALL_CAP = 15;
 
-export const SMS_RECEIVED = 'Cleanza: Talebiniz alındı, ekibimiz sizi arayacak.';
+export const SMS_RECEIVED = 'Cleanza: Talebiniz alındı. AI asistanımız Elif sizi arayacak.';
 export const SMS_TRIED_TO_REACH = 'Cleanza: Talebiniz için size ulaşmaya çalıştık.';
 
 /** Same 15 labels as the forms (JobIntakeConfig.mainCategoryLabels). */
@@ -537,6 +538,11 @@ async function endBeforeStep(doc: FirebaseFirestore.QueryDocumentSnapshot, nowMs
   return true;
 }
 
+async function requestLinkIsOn(): Promise<boolean> {
+  const snap = await db().collection('system_settings').doc(REQUEST_LINK_SETTINGS_DOC).get();
+  return readRequestLinkSettings(snap.data()).enabled;
+}
+
 async function performAction(
   leadId: string,
   claim: Extract<Claim, { claimed: true }>,
@@ -564,6 +570,7 @@ async function performAction(
         toNumber: claim.phone,
         serviceLabel: serviceLabelForCall(claim.category),
         attempt: callNumber(claim.step),
+        withLink: await requestLinkIsOn(),
       });
   }
 }

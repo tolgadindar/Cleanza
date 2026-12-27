@@ -16,6 +16,7 @@ import '../theme/app_theme.dart';
 import '../legal/release/legal_release_route_widget.dart';
 import 'app_routes.dart';
 import 'pending_return_route.dart';
+import '../../screens/auth/app_handoff_screen.dart';
 import '../../screens/auth_wrapper.dart';
 import '../../screens/crm/crm_access_denied_panel.dart';
 import '../../screens/guest_job_start_screen.dart';
@@ -189,6 +190,8 @@ class AuthGateScreen extends ConsumerWidget {
         // doğrudan açılır — usta reklamı → hızlı başvuru, müşteri reklamı →
         // misafir ana ekran (kategori → talep). Sadece o oturumda geçerli.
         if (!kIsWeb) {
+          final handoff = InstallReferrerService.sessionHandoffToken;
+          if (handoff != null) return AppHandoffScreen(token: handoff);
           switch (InstallReferrerService.sessionIntent) {
             case InstallIntent.provider:
               return const ProviderQuickLeadScreen();

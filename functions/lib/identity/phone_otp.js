@@ -729,7 +729,8 @@ async function verifyPhoneOtpHandler(request) {
             phoneVerified: true,
             phoneVerificationRequired: false,
             phoneVerifiedAt: admin.firestore.FieldValue.serverTimestamp(),
-            profileCompleted: false,
+            // A member signing in again keeps their finished profile.
+            ...(guestUser ? {} : { profileCompleted: false }),
             guestCreated: true,
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         }, { merge: true }));

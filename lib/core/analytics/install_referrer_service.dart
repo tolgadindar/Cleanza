@@ -11,7 +11,11 @@ enum InstallIntent { none, customer, provider }
 
 /// What the Google Play install referrer said, already parsed.
 class InstallReferrerResult {
-  const InstallReferrerResult({required this.intent, required this.params});
+  const InstallReferrerResult({
+    required this.intent,
+    required this.params,
+    this.handoffToken,
+  });
 
   static const none = InstallReferrerResult(
     intent: InstallIntent.none,
@@ -22,6 +26,10 @@ class InstallReferrerResult {
 
   /// Recognized UTM / click-id params, same keys as the web attribution.
   final Map<String, String> params;
+
+  /// One-time code from web/indir.html that opens the customer's session
+  /// (AppHandoffScreen). Never part of [params], so never in analytics.
+  final String? handoffToken;
 }
 
 /// Android install attribution for ads that go straight to the Play Store
@@ -51,6 +59,12 @@ class InstallReferrerService {
   /// [InstallIntent.none] on every later launch.
   static InstallIntent get sessionIntent => _sessionIntent;
 
+  static String? _sessionHandoffToken;
+  static String? get sessionHandoffToken => _sessionHandoffToken;
+  static void clearHandoffToken() => _sessionHandoffToken = null;
+
+  static final _handoffPattern = RegExp(r'^[A-Za-z0-9_-]{16}$');
+
   /// Pure parsing, kept separate so it is unit-testable without a device.
   ///
   /// `utm_campaign` / `utm_content` containing "usta" asks for the provider
@@ -78,7 +92,12 @@ class InstallReferrerService {
         : (hint.contains('musteri') || hint.contains('müşteri'))
         ? InstallIntent.customer
         : InstallIntent.none;
-    return InstallReferrerResult(intent: intent, params: params);
+    final code = query['cz'] ?? '';
+    return InstallReferrerResult(
+      intent: intent,
+      params: params,
+      handoffToken: _handoffPattern.hasMatch(code) ? code : null,
+    );
   }
 
   /// Call once at startup (Android only). Never throws and never blocks the
@@ -104,6 +123,7 @@ class InstallReferrerService {
           () async => (await PlayInstallReferrer.installReferrer).installReferrer;
       final result = parse(await fetch().timeout(timeout));
       _sessionIntent = result.intent;
+      _sessionHandoffToken = result.handoffToken;
       if (result.params.isNotEmpty) {
         await AttributionCaptureService.storeExternal(
           result.params,

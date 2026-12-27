@@ -29,9 +29,11 @@ import '../core/error/error_handler.dart';
 import '../core/workspace/canonical_workspace.dart';
 import '../models/user_model.dart';
 import '../utils/feedback_utils.dart';
+import '../widgets/auth/phone_verification_sheet.dart';
 import 'provider_quick_signup_screen.dart';
 import 'register_screen.dart';
 import '../features/auth/controller/auth_provider.dart';
+import '../features/auth/controller/firestore_provider.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   /// Login entry workspace: customer | provider | corporate
@@ -434,6 +436,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                   // --- Sosyal Giriş ---
                   buildGoogleSignInButton(enabled: !_isLoading),
+                  // A member who joined with an SMS code has no password.
+                  if (!widget.staffEntry &&
+                      widget.userType == 'customer') ...[
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 48,
+                      child: OutlinedButton.icon(
+                        key: const Key('login_phone_code'),
+                        onPressed: _isLoading ? null : _handlePhoneLogin,
+                        style: socialButtonStyle,
+                        icon: const Icon(Icons.sms_outlined, size: 22),
+                        label: const Text(
+                          'SMS koduyla giriş yap',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                  ],
                   if (!kIsWeb && (Platform.isIOS || Platform.isMacOS)) ...[
                     const SizedBox(height: 16),
                     SizedBox(
@@ -638,6 +658,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         error.toString().replaceFirst('Exception: ', ''),
         type: FeedbackType.error,
       );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  /// Same code and account as in the request form (verifyPhoneOtp); usta and
+  /// staff numbers are refused there.
+  Future<void> _handlePhoneLogin() async {
+    final verified = await PhoneVerificationSheet.show(
+      context,
+      title: 'Telefon numaranızla giriş yapın',
+    );
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (!verified || uid == null || !mounted) return;
+    setState(() => _isLoading = true);
+    try {
+      final userModel = await ref.read(firestoreServiceProvider).getUser(uid);
+      if (!mounted || userModel == null) return;
+      AuthSessionCleanup.beforeUidTransition(ref);
+      await _navigateAfterAuth(userModel, requirePublicLegal: true);
+    } catch (error, stack) {
+      if (mounted) GlobalErrorHandler.handleError(error, stack, context: context);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
