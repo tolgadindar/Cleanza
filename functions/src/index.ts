@@ -271,6 +271,12 @@ import { attachProductInvoice, getProductInvoiceInfo } from './marketplace/produ
 import { listCommissionInvoices, markCommissionInvoice } from './payments/commission_invoices';
 import { getProductSalesPage } from './marketplace/product_sales_page';
 import {
+  getMyFixedPrices,
+  getPublicProviderProfile,
+  setMyFixedPrices,
+  suggestFixedPriceJob,
+} from './marketplace/fixed_price_catalog';
+import {
   setProviderCapabilityStatus,
   listProviderCapabilityRequests,
   setRegulatedWorkGateMode,
@@ -905,6 +911,7 @@ export {
   acknowledgeRegulatedReport,
 };
 export { getProductSalesPage, setProductListingFeatured };
+export { getMyFixedPrices, getPublicProviderProfile, setMyFixedPrices, suggestFixedPriceJob };
 export { getProductInvoiceInfo, attachProductInvoice };
 export { listCommissionInvoices, markCommissionInvoice };
 

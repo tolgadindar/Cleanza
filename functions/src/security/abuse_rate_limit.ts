@@ -115,4 +115,6 @@ export const RATE_LIMITS = {
   submitProviderOffer: { maxAttempts: 30, windowSeconds: 3600 },
   updateProviderOffer: { maxAttempts: 30, windowSeconds: 3600 },
   submitJobReview: { maxAttempts: 10, windowSeconds: 3600 },
+  setMyFixedPrices: { maxAttempts: 40, windowSeconds: 3600 },
+  suggestFixedPriceJob: { maxAttempts: 5, windowSeconds: 86400 },
 } as const;

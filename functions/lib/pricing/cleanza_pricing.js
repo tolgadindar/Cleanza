@@ -143,6 +143,8 @@ function calculateCleanzaPricing(providerAmountRaw, config = exports.DEFAULT_FIN
         currency: config.currency,
         pricingVersion: config.pricingVersion,
     };
+    if (options.quiet)
+        return pricing;
     console.log('PRICING_V2_CALCULATED', {
         providerAmount: pricing.providerAmount,
         platformFeeNet: pricing.platformFeeNet,
