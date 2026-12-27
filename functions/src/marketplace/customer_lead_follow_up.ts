@@ -14,8 +14,9 @@
  *                                                 every lead first)
  *   3  Elif call #2                              — 1 h after call #1, 09-19 only
  *   4  SMS "size ulaşmaya çalıştık"              — 1 h after call #2, 09-19 only
- *  5-14 repeat calls while unreached             — 10:00 and 16:00, Mon-Sat,
- *      for at most 5 business days after step 4 (owner rule 2026-12-08), no SMS
+ *  5-14 repeat calls while unreached             — 10:00 and 16:00, every
+ *      day, for at most 5 days after step 4 (owner rule 2026-12-08; Sundays
+ *      included since 2026-12-27), no SMS
  *  15  team alert "ulaşılamadı, elle arayın"     — then state 'done'
  * So at most 2 SMS + 12 calls per request, enforced by the step counter.
  * If call results cannot be read at all (API key without permission), no
@@ -65,10 +66,10 @@ export const DAY_MS = 24 * HOUR_MS;
 // Owner rule 2026-12-08: missed first call is retried after 1 hour.
 export const SECOND_CALL_DELAY_MS = HOUR_MS;
 export const FINAL_SMS_DELAY_MS = HOUR_MS;
-/** Repeat calls after the last SMS: Istanbul hours, Monday to Saturday. */
+/** Repeat calls after the last SMS: Istanbul hours, every day (owner 2026-12-27). */
 export const REPEAT_CALL_HOURS = [10, 16] as const;
 export const MAX_REPEAT_CALLS = 10;
-export const REPEAT_BUSINESS_DAYS = 5;
+export const REPEAT_DAYS = 5;
 /** A repeat slot this close to the previous step is skipped. */
 export const MIN_REPEAT_GAP_MS = 30 * MINUTE_MS;
 /** Gives the last call's result time to arrive before the team is alerted. */
@@ -190,28 +191,19 @@ function istanbulTime(fromMs: number, dayOffset: number, hour: number): number {
     ISTANBUL_OFFSET_MS;
 }
 
-function isIstanbulSunday(ms: number): boolean {
-  return new Date(ms + ISTANBUL_OFFSET_MS).getUTCDay() === 0;
-}
-
-/** The first Mon-Sat 10:00 or 16:00 Istanbul strictly after `afterMs`. */
+/** The first 10:00 or 16:00 Istanbul strictly after `afterMs`. */
 export function nextRepeatCallSlot(afterMs: number): number {
   for (let day = 0; ; day++) {
     for (const hour of REPEAT_CALL_HOURS) {
       const slot = istanbulTime(afterMs, day, hour);
-      if (slot > afterMs && !isIstanbulSunday(slot)) return slot;
+      if (slot > afterMs) return slot;
     }
   }
 }
 
-/** 19:00 Istanbul on the 5th Mon-Sat day after the day of `fromMs`. */
+/** 19:00 Istanbul on the 5th day after the day of `fromMs`. */
 export function repeatDeadline(fromMs: number): number {
-  let day = 0;
-  for (let counted = 0; counted < REPEAT_BUSINESS_DAYS; ) {
-    day++;
-    if (!isIstanbulSunday(istanbulTime(fromMs, day, 12))) counted++;
-  }
-  return istanbulTime(fromMs, day, 19);
+  return istanbulTime(fromMs, REPEAT_DAYS, 19);
 }
 
 export function needsBusinessHours(action: FollowUpAction): boolean {
@@ -340,7 +332,7 @@ export function decideStep(lead: Record<string, unknown> | null, nowMs: number):
   const action = FOLLOW_UP_STEPS[f.step];
   if (action === 'call_repeat') {
     if (f.repeatUntil != null && nowMs > f.repeatUntil) return { kind: 'expire_repeats' };
-    if (isIstanbulSunday(nowMs) || nextBusinessWindowStart(nowMs) > nowMs) {
+    if (nextBusinessWindowStart(nowMs) > nowMs) {
       return { kind: 'defer', until: nextRepeatCallSlot(nowMs), reason: 'off_hours' };
     }
   } else if (needsBusinessHours(action)) {

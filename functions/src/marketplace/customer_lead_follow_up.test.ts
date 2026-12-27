@@ -273,7 +273,7 @@ describe('Halletsin lead follow-up', () => {
     return { f, ran };
   };
 
-  it('keeps calling at 10:00 and 16:00 Mon-Sat, ten times, then alerts the team', () => {
+  it('keeps calling at 10:00 and 16:00 every day, ten times, then alerts the team', () => {
     // A request already waiting at call #2 on 9 Dec 09:00 carries straight on.
     const { f, ran } = play(active({ step: 3, nextActionAt: ist(9, 9) }));
     const at = (day: number, hour: number) => ['call_repeat', ist(day, hour, 1)];
@@ -283,32 +283,33 @@ describe('Halletsin lead follow-up', () => {
       at(10, 10), at(10, 16),
       at(11, 10), at(11, 16),
       at(12, 10), at(12, 16), // Saturday
-      at(14, 10), at(14, 16), // no Sunday call
-      at(15, 10),
+      at(13, 10), at(13, 16), // Sunday (owner 2026-12-27)
+      at(14, 10),
     ]);
-    assert.deepEqual(ran[ran.length - 1], ['team_unreached', ist(15, 11, 2)]);
+    assert.deepEqual(ran[ran.length - 1], ['team_unreached', ist(14, 11, 2)]);
     assert.equal(f.state, 'done');
     assert.equal(f.step, FOLLOW_UP_STEPS.length);
-    assert.equal(f.repeatUntil, ist(15, 19));
+    assert.equal(f.repeatUntil, ist(14, 19));
   });
 
-  it('stops repeating after five business days even with calls left', () => {
-    assert.equal(repeatDeadline(ist(9, 10)), ist(15, 19));
+  it('stops repeating after five days even with calls left', () => {
+    assert.equal(repeatDeadline(ist(9, 10)), ist(14, 19));
     assert.equal(repeatDeadline(ist(13, 10)), ist(18, 19));
     const f = active({ step: 7, repeatUntil: ist(15, 19), nextActionAt: ist(16, 10) });
     assert.deepEqual(decideStep({ ...freshLead(), followUp: f }, ist(16, 10)), { kind: 'expire_repeats' });
   });
 
-  it('defers a repeat call that falls outside business hours or on Sunday', () => {
+  it('defers a repeat call that falls outside calling hours, Sunday included', () => {
     const due = (now: number) => decideStep({ ...freshLead(), followUp: active({ step: 5, nextActionAt: now }) }, now);
     const deferred = (now: number, until: number) =>
       assert.deepEqual(due(now), { kind: 'defer', until, reason: 'off_hours' });
     deferred(ist(9, 8), ist(9, 10));
     deferred(ist(9, 19, 30), ist(10, 10));
-    deferred(ist(12, 20), ist(14, 10)); // Saturday evening
-    deferred(ist(13, 11), ist(14, 10)); // Sunday
-    // Daily cap reached on a Saturday: next slot is Monday 10:00, not 09:00.
-    assert.equal(nextRepeatCallSlot(nextDayBusinessStart(ist(12, 10))), ist(14, 10));
+    deferred(ist(12, 20), ist(13, 10)); // Saturday evening
+    deferred(ist(13, 20), ist(14, 10)); // Sunday evening
+    assert.equal(due(ist(13, 11)).kind, 'run'); // Sunday inside the hours
+    // Daily cap reached on a Saturday: next slot is Sunday 10:00, not 09:00.
+    assert.equal(nextRepeatCallSlot(nextDayBusinessStart(ist(12, 10))), ist(13, 10));
     assert.equal(nextRepeatCallSlot(ist(9, 15, 59)), ist(9, 16));
     // The team alert is not a call: it may go any time.
     const alert = active({ step: FOLLOW_UP_STEPS.length - 1, nextActionAt: ist(13, 22) });

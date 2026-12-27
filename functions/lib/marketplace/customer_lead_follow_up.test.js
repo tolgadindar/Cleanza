@@ -223,7 +223,7 @@ const active = (over = {}) => ({
         }
         return { f, ran };
     };
-    (0, node_test_1.it)('keeps calling at 10:00 and 16:00 Mon-Sat, ten times, then alerts the team', () => {
+    (0, node_test_1.it)('keeps calling at 10:00 and 16:00 every day, ten times, then alerts the team', () => {
         // A request already waiting at call #2 on 9 Dec 09:00 carries straight on.
         const { f, ran } = play(active({ step: 3, nextActionAt: ist(9, 9) }));
         const at = (day, hour) => ['call_repeat', ist(day, hour, 1)];
@@ -233,29 +233,30 @@ const active = (over = {}) => ({
             at(10, 10), at(10, 16),
             at(11, 10), at(11, 16),
             at(12, 10), at(12, 16), // Saturday
-            at(14, 10), at(14, 16), // no Sunday call
-            at(15, 10),
+            at(13, 10), at(13, 16), // Sunday (owner 2026-12-27)
+            at(14, 10),
         ]);
-        strict_1.default.deepEqual(ran[ran.length - 1], ['team_unreached', ist(15, 11, 2)]);
+        strict_1.default.deepEqual(ran[ran.length - 1], ['team_unreached', ist(14, 11, 2)]);
         strict_1.default.equal(f.state, 'done');
         strict_1.default.equal(f.step, customer_lead_follow_up_1.FOLLOW_UP_STEPS.length);
-        strict_1.default.equal(f.repeatUntil, ist(15, 19));
+        strict_1.default.equal(f.repeatUntil, ist(14, 19));
     });
-    (0, node_test_1.it)('stops repeating after five business days even with calls left', () => {
-        strict_1.default.equal((0, customer_lead_follow_up_1.repeatDeadline)(ist(9, 10)), ist(15, 19));
+    (0, node_test_1.it)('stops repeating after five days even with calls left', () => {
+        strict_1.default.equal((0, customer_lead_follow_up_1.repeatDeadline)(ist(9, 10)), ist(14, 19));
         strict_1.default.equal((0, customer_lead_follow_up_1.repeatDeadline)(ist(13, 10)), ist(18, 19));
         const f = active({ step: 7, repeatUntil: ist(15, 19), nextActionAt: ist(16, 10) });
         strict_1.default.deepEqual((0, customer_lead_follow_up_1.decideStep)({ ...freshLead(), followUp: f }, ist(16, 10)), { kind: 'expire_repeats' });
     });
-    (0, node_test_1.it)('defers a repeat call that falls outside business hours or on Sunday', () => {
+    (0, node_test_1.it)('defers a repeat call that falls outside calling hours, Sunday included', () => {
         const due = (now) => (0, customer_lead_follow_up_1.decideStep)({ ...freshLead(), followUp: active({ step: 5, nextActionAt: now }) }, now);
         const deferred = (now, until) => strict_1.default.deepEqual(due(now), { kind: 'defer', until, reason: 'off_hours' });
         deferred(ist(9, 8), ist(9, 10));
         deferred(ist(9, 19, 30), ist(10, 10));
-        deferred(ist(12, 20), ist(14, 10)); // Saturday evening
-        deferred(ist(13, 11), ist(14, 10)); // Sunday
-        // Daily cap reached on a Saturday: next slot is Monday 10:00, not 09:00.
-        strict_1.default.equal((0, customer_lead_follow_up_1.nextRepeatCallSlot)((0, customer_lead_follow_up_1.nextDayBusinessStart)(ist(12, 10))), ist(14, 10));
+        deferred(ist(12, 20), ist(13, 10)); // Saturday evening
+        deferred(ist(13, 20), ist(14, 10)); // Sunday evening
+        strict_1.default.equal(due(ist(13, 11)).kind, 'run'); // Sunday inside the hours
+        // Daily cap reached on a Saturday: next slot is Sunday 10:00, not 09:00.
+        strict_1.default.equal((0, customer_lead_follow_up_1.nextRepeatCallSlot)((0, customer_lead_follow_up_1.nextDayBusinessStart)(ist(12, 10))), ist(13, 10));
         strict_1.default.equal((0, customer_lead_follow_up_1.nextRepeatCallSlot)(ist(9, 15, 59)), ist(9, 16));
         // The team alert is not a call: it may go any time.
         const alert = active({ step: customer_lead_follow_up_1.FOLLOW_UP_STEPS.length - 1, nextActionAt: ist(13, 22) });

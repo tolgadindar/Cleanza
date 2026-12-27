@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.customerLeadFollowUpCron = exports.FOLLOW_UP_STEPS = exports.HALLETSIN_SERVICE_LABELS = exports.SMS_TRIED_TO_REACH = exports.SMS_RECEIVED = exports.DEFAULT_DAILY_CALL_CAP = exports.DEFAULT_DAILY_SMS_CAP = exports.ENROLL_WINDOW_MS = exports.CLAIM_MS = exports.PHONE_LOCK_MS = exports.UNREACHED_ALERT_DELAY_MS = exports.MIN_REPEAT_GAP_MS = exports.REPEAT_BUSINESS_DAYS = exports.MAX_REPEAT_CALLS = exports.REPEAT_CALL_HOURS = exports.FINAL_SMS_DELAY_MS = exports.SECOND_CALL_DELAY_MS = exports.DAY_MS = exports.HOUR_MS = exports.MINUTE_MS = exports.DAILY_LIMITS_COLLECTION = exports.PHONE_LOCKS_COLLECTION = exports.LEAD_FOLLOW_UP_SETTINGS_DOC = void 0;
+exports.customerLeadFollowUpCron = exports.FOLLOW_UP_STEPS = exports.HALLETSIN_SERVICE_LABELS = exports.SMS_TRIED_TO_REACH = exports.SMS_RECEIVED = exports.DEFAULT_DAILY_CALL_CAP = exports.DEFAULT_DAILY_SMS_CAP = exports.ENROLL_WINDOW_MS = exports.CLAIM_MS = exports.PHONE_LOCK_MS = exports.UNREACHED_ALERT_DELAY_MS = exports.MIN_REPEAT_GAP_MS = exports.REPEAT_DAYS = exports.MAX_REPEAT_CALLS = exports.REPEAT_CALL_HOURS = exports.FINAL_SMS_DELAY_MS = exports.SECOND_CALL_DELAY_MS = exports.DAY_MS = exports.HOUR_MS = exports.MINUTE_MS = exports.DAILY_LIMITS_COLLECTION = exports.PHONE_LOCKS_COLLECTION = exports.LEAD_FOLLOW_UP_SETTINGS_DOC = void 0;
 exports.readSettings = readSettings;
 exports.millisOf = millisOf;
 exports.istanbulDayKey = istanbulDayKey;
@@ -36,8 +36,9 @@ exports.runCustomerLeadFollowUp = runCustomerLeadFollowUp;
  *                                                 every lead first)
  *   3  Elif call #2                              — 1 h after call #1, 09-19 only
  *   4  SMS "size ulaşmaya çalıştık"              — 1 h after call #2, 09-19 only
- *  5-14 repeat calls while unreached             — 10:00 and 16:00, Mon-Sat,
- *      for at most 5 business days after step 4 (owner rule 2026-12-08), no SMS
+ *  5-14 repeat calls while unreached             — 10:00 and 16:00, every
+ *      day, for at most 5 days after step 4 (owner rule 2026-12-08; Sundays
+ *      included since 2026-12-27), no SMS
  *  15  team alert "ulaşılamadı, elle arayın"     — then state 'done'
  * So at most 2 SMS + 12 calls per request, enforced by the step counter.
  * If call results cannot be read at all (API key without permission), no
@@ -75,10 +76,10 @@ exports.DAY_MS = 24 * exports.HOUR_MS;
 // Owner rule 2026-12-08: missed first call is retried after 1 hour.
 exports.SECOND_CALL_DELAY_MS = exports.HOUR_MS;
 exports.FINAL_SMS_DELAY_MS = exports.HOUR_MS;
-/** Repeat calls after the last SMS: Istanbul hours, Monday to Saturday. */
+/** Repeat calls after the last SMS: Istanbul hours, every day (owner 2026-12-27). */
 exports.REPEAT_CALL_HOURS = [10, 16];
 exports.MAX_REPEAT_CALLS = 10;
-exports.REPEAT_BUSINESS_DAYS = 5;
+exports.REPEAT_DAYS = 5;
 /** A repeat slot this close to the previous step is skipped. */
 exports.MIN_REPEAT_GAP_MS = 30 * exports.MINUTE_MS;
 /** Gives the last call's result time to arrive before the team is alerted. */
@@ -154,28 +155,19 @@ function istanbulTime(fromMs, dayOffset, hour) {
     return Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + dayOffset, hour) -
         ISTANBUL_OFFSET_MS;
 }
-function isIstanbulSunday(ms) {
-    return new Date(ms + ISTANBUL_OFFSET_MS).getUTCDay() === 0;
-}
-/** The first Mon-Sat 10:00 or 16:00 Istanbul strictly after `afterMs`. */
+/** The first 10:00 or 16:00 Istanbul strictly after `afterMs`. */
 function nextRepeatCallSlot(afterMs) {
     for (let day = 0;; day++) {
         for (const hour of exports.REPEAT_CALL_HOURS) {
             const slot = istanbulTime(afterMs, day, hour);
-            if (slot > afterMs && !isIstanbulSunday(slot))
+            if (slot > afterMs)
                 return slot;
         }
     }
 }
-/** 19:00 Istanbul on the 5th Mon-Sat day after the day of `fromMs`. */
+/** 19:00 Istanbul on the 5th day after the day of `fromMs`. */
 function repeatDeadline(fromMs) {
-    let day = 0;
-    for (let counted = 0; counted < exports.REPEAT_BUSINESS_DAYS;) {
-        day++;
-        if (!isIstanbulSunday(istanbulTime(fromMs, day, 12)))
-            counted++;
-    }
-    return istanbulTime(fromMs, day, 19);
+    return istanbulTime(fromMs, exports.REPEAT_DAYS, 19);
 }
 function needsBusinessHours(action) {
     return action !== 'sms_received' && action !== 'team_realert' && action !== 'team_unreached';
@@ -295,7 +287,7 @@ function decideStep(lead, nowMs) {
     if (action === 'call_repeat') {
         if (f.repeatUntil != null && nowMs > f.repeatUntil)
             return { kind: 'expire_repeats' };
-        if (isIstanbulSunday(nowMs) || nextBusinessWindowStart(nowMs) > nowMs) {
+        if (nextBusinessWindowStart(nowMs) > nowMs) {
             return { kind: 'defer', until: nextRepeatCallSlot(nowMs), reason: 'off_hours' };
         }
     }
