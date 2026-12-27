@@ -23,13 +23,21 @@ class CategorySubtitleTile extends StatelessWidget {
   final bool highlighted;
   final VoidCallback onTap;
 
+  static const double _width = 96;
+  static const double _maxWidth = 180;
+
   @override
   Widget build(BuildContext context) {
+    // Grows with the system text size so a long word is not split in two.
+    final width = MediaQuery.textScalerOf(
+      context,
+    ).scale(_width).clamp(_width, _maxWidth);
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        width: 96,
+        width: width,
         padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
@@ -72,8 +80,6 @@ class CategorySubtitleTile extends StatelessWidget {
             Text(
               label,
               textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: highlighted
                     ? AppTheme.accentMustard
@@ -84,6 +90,27 @@ class CategorySubtitleTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Horizontally scrolling row of [CategorySubtitleTile]s that is as tall as its
+/// tallest tile. A fixed height cannot work here: the label's height depends on
+/// the theme's line height, the label's length and the system text size.
+class CategorySubtitleStrip extends StatelessWidget {
+  const CategorySubtitleStrip({super.key, required this.tiles});
+
+  final List<CategorySubtitleTile> tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
+        children: tiles,
       ),
     );
   }
