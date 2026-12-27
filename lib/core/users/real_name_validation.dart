@@ -1,33 +1,180 @@
-/// Turkish-friendly real first/last name validation for customer and provider profiles.
+/// How a person's name is written ("Tolga Dindar") and whether it can be a real
+/// first and last name. Mirror of functions/src/identity/person_name.ts; both
+/// are tested with test/fixtures/person_names.json.
+///
+/// Spelling cannot prove who somebody is: only names that clearly are not one
+/// ("P P", "asdf", a single word, digits) are refused.
 class RealNameValidation {
   RealNameValidation._();
 
-  static final _letterPattern = RegExp(
-    r"^[A-Za-zÇçĞğİıÖöŞşÜü'\- ]+$",
-  );
+  static const realNameMessage = 'Lütfen gerçek adınızı girin.';
 
-  static final _gibberishPattern = RegExp(
-    r'^(?:([a-zA-ZçğıöşüÇĞİÖŞÜ])\1{2,}|(?:[bcdfghjklmnpqrstvwxyzBCDFGHJKLMNPQRSTVWXYZ]{4,}))$',
-  );
-
-  static const _commonTurkishNames = {
-    'ahmet', 'mehmet', 'mustafa', 'ali', 'huseyin', 'ibrahim', 'ismail', 'osman',
-    'yusuf', 'murat', 'emre', 'can', 'burak', 'serkan', 'onur', 'tolga', 'deniz',
-    'ayse', 'fatma', 'emine', 'hatice', 'zeynep', 'elif', 'merve', 'seda', 'busra',
-    'esra', 'gul', 'nur', 'selin', 'derya', 'pinar', 'ece', 'yasemin', 'hande',
+  /// Names whose I the vowel rule in [_lowerPlainCapitals] gets wrong.
+  static const _knownSpelling = {
+    'ibrahim': 'ibrahim',
+    'ismail': 'ismail',
+    'ilhan': 'ilhan',
+    'ihsan': 'ihsan',
+    'irfan': 'irfan',
+    'inan': 'inan',
+    'ilyas': 'ilyas',
+    'isa': 'isa',
+    'ishak': 'ishak',
+    'inci': 'inci',
+    'ilker': 'ilker',
+    'ilkay': 'ilkay',
+    'ilknur': 'ilknur',
+    'ipek': 'ipek',
+    'irem': 'irem',
+    'idris': 'idris',
+    'iskender': 'iskender',
+    'izzet': 'izzet',
+    'ince': 'ince',
+    'ali': 'ali',
+    'fatih': 'fatih',
+    'salih': 'salih',
+    'salim': 'salim',
+    'halil': 'halil',
+    'halim': 'halim',
+    'vahit': 'vahit',
+    'cahit': 'cahit',
+    'sait': 'sait',
+    'nadir': 'nadir',
+    'kadir': 'kadir',
+    'bahri': 'bahri',
+    'fahri': 'fahri',
+    'naci': 'naci',
+    'nuri': 'nuri',
+    'suphi': 'suphi',
+    'lutfi': 'lutfi',
+    'galip': 'galip',
+    'talip': 'talip',
+    'yasin': 'yasin',
+    'tahir': 'tahir',
+    'akif': 'akif',
+    'arif': 'arif',
+    'hamit': 'hamit',
+    'hamdi': 'hamdi',
+    'mahir': 'mahir',
+    'sabri': 'sabri',
+    'sakir': 'sakir',
+    'sami': 'sami',
+    'latif': 'latif',
+    'nazif': 'nazif',
+    'kamil': 'kamil',
+    'adil': 'adil',
+    'vasfi': 'vasfi',
+    'tulin': 'tulin',
+    'hanife': 'hanife',
+    'hatice': 'hatice',
+    'habibe': 'habibe',
+    'fadime': 'fadime',
+    'raziye': 'raziye',
+    'safiye': 'safiye',
+    'saniye': 'saniye',
+    'naciye': 'naciye',
+    'gani': 'gani',
+    'baki': 'baki',
+    'cavit': 'cavit',
+    'rasit': 'rasit',
+    'rasim': 'rasim',
+    'sinan': 'sinan',
+    'cihan': 'cihan',
+    'cihat': 'cihat',
+    'bilal': 'bilal',
+    'nihat': 'nihat',
+    'nihal': 'nihal',
+    'ziya': 'ziya',
+    'mithat': 'mithat',
+    'hilal': 'hilal',
+    'didar': 'didar',
+    'dindar': 'dindar',
+    'dilan': 'dilan',
+    'dilara': 'dilara',
+    'mirac': 'mirac',
+    'simay': 'simay',
+    'binali': 'binali',
+    'haci': 'hacı',
+    'yunis': 'yunis',
+    'nusin': 'nusin',
+    'kiraz': 'kiraz',
+    'kiraci': 'kiracı',
+    'yigit': 'yigit',
   };
 
-  static String? validateFirstName(String? value) {
-    final trimmed = value?.trim() ?? '';
-    if (trimmed.isEmpty) return 'Ad zorunludur.';
-    return _validateNamePart(trimmed, fieldLabel: 'Ad');
+  static const _notAName = {
+    'test',
+    'deneme',
+    'demo',
+    'ornek',
+    'asd',
+    'asdf',
+    'asdasd',
+    'qwe',
+    'qwer',
+    'qwerty',
+    'zxc',
+    'zxcv',
+    'abc',
+    'abcd',
+    'isim',
+    'isimsiz',
+    'soyisim',
+    'soyad',
+    'soyadi',
+    'adsoyad',
+    'anonim',
+    'musteri',
+    'kullanici',
+    'kullanicisi',
+    'admin',
+    'user',
+    'null',
+    'none',
+    'undefined',
+    'yok',
+    'bilinmiyor',
+    'google',
+    'cleanza',
+  };
+
+  /// Fine as a surname ("Ahmet Usta"), never a first name.
+  static const _notAFirstName = {'ad', 'adi', 'usta', 'bay', 'bayan'};
+
+  static final _businessWord = RegExp(
+    r'(^|[ .])(ltd|sti|a\.?s|tic|san|insaat|yapi|elektrik|klima|tesisat|mobilya|hizmetleri|hizmet|temizlik|dekorasyon|muhendislik|ticaret|sanayi|limited|sirketi|anonim sirketi|teknik|servis|aydinlatma|market|magazasi|nakliyat|grup|group)(?=$|[ .])',
+  );
+
+  /// "tolga DİNDAR" -> "Tolga Dindar". Firm names, e-mails and anything with
+  /// digits come back unchanged.
+  static String tidy(String raw) {
+    final text = raw.trim();
+    final formattable =
+        text.isNotEmpty &&
+        text.length <= 80 &&
+        RegExp(r"^[\p{L}\p{M}\s.'’‘`´-]+$", unicode: true).hasMatch(text) &&
+        !_businessWord.hasMatch(_plain(text));
+    return formattable ? format(text) : raw;
   }
 
-  static String? validateLastName(String? value) {
-    final trimmed = value?.trim() ?? '';
-    if (trimmed.isEmpty) return 'Soyad zorunludur.';
-    return _validateNamePart(trimmed, fieldLabel: 'Soyad');
+  static String format(String raw) {
+    final text = raw
+        .replaceAll(RegExp('[’‘`´]'), "'")
+        .trim()
+        .replaceAll(RegExp(r'\s+'), ' ');
+    // Someone who typed İ, Ş or Ğ has a Turkish keyboard, so their I is an ı.
+    final turkishKeyboard = RegExp('[İŞĞ]').hasMatch(text);
+    return text.splitMapJoin(
+      RegExp(r"[-'. ]"),
+      onNonMatch: (word) => _formatWord(word, turkishKeyboard),
+    );
   }
+
+  static String? validateFirstName(String? value) =>
+      _validateNamePart(value?.trim() ?? '', emptyMessage: 'Ad zorunludur.');
+
+  static String? validateLastName(String? value) =>
+      _validateNamePart(value?.trim() ?? '', emptyMessage: 'Soyad zorunludur.');
 
   static String? validateProfileName(String? firstName, String? lastName) {
     return validateProfileNames(firstName: firstName, lastName: lastName);
@@ -37,18 +184,55 @@ class RealNameValidation {
     required String? firstName,
     required String? lastName,
   }) {
-    final firstError = validateFirstName(firstName);
-    if (firstError != null) return firstError;
-
-    final lastError = validateLastName(lastName);
-    if (lastError != null) return lastError;
-
-    final first = _normalize(firstName!);
-    final last = _normalize(lastName!);
-    if (first == last) {
+    final partError =
+        validateFirstName(firstName) ?? validateLastName(lastName);
+    if (partError != null) return partError;
+    if (_plain(firstName!.trim()) == _plain(lastName!.trim())) {
       return 'Ad ve soyad aynı olamaz.';
     }
-    return null;
+    return looksReal('$firstName $lastName') ? null : realNameMessage;
+  }
+
+  /// For forms with one "Ad Soyad" field.
+  static String? validateFullName(String? value) {
+    final words = _words(value);
+    if (words.isEmpty) return 'Lütfen adınızı ve soyadınızı yazın.';
+    if (words.length < 2 || words.last.replaceAll('.', '').length < 2) {
+      return 'Lütfen adınızı ve soyadınızı birlikte yazın.';
+    }
+    return looksReal(value)
+        ? null
+        : 'Lütfen gerçek adınızı ve soyadınızı yazın.';
+  }
+
+  /// Whether [value] can be a real first and last name.
+  static bool looksReal(String? value) {
+    final raw = _words(value);
+    final text = raw.join(' ');
+    if (raw.length < 2 ||
+        text.length > 80 ||
+        !RegExp(r"^[\p{L}\p{M} .'’‘`´-]+$", unicode: true).hasMatch(text)) {
+      return false;
+    }
+    final words = [
+      for (final word in raw) _plain(word).replaceAll(RegExp("[.'’‘`´-]"), ''),
+    ];
+    if (words.any(_notAName.contains) || _notAFirstName.contains(words.first)) {
+      return false;
+    }
+    if (words.any(RegExp(r'(.)\1{2,}').hasMatch)) return false;
+    final latin = words.where(RegExp(r'^[a-z]+$').hasMatch);
+    if (latin.any(
+      (w) =>
+          (w.length >= 3 && !RegExp('[aeiouy]').hasMatch(w)) ||
+          RegExp('[bcdfghjklmnpqrstvwxz]{6,}').hasMatch(w),
+    )) {
+      return false;
+    }
+    final full = words.where((w) => w.length >= 2);
+    if (full.length < 2 || words.last.length < 2) return false;
+    if (full.every(RegExp(r'^(.)\1$').hasMatch)) return false;
+    return words.first != words.last;
   }
 
   static bool isProfileComplete({
@@ -57,53 +241,96 @@ class RealNameValidation {
     bool? profileCompleted,
   }) {
     if (profileCompleted == true) return true;
-    return validateProfileNames(firstName: firstName, lastName: lastName) == null;
+    return validateProfileNames(firstName: firstName, lastName: lastName) ==
+        null;
   }
 
-  static String? _validateNamePart(String value, {required String fieldLabel}) {
-    if (value.length < 2) {
-      return fieldLabel == 'Ad' ? 'Ad zorunludur.' : 'Soyad zorunludur.';
-    }
-    if (value.length > 40) {
-      return 'Lütfen gerçek adınızı girin.';
-    }
-    if (!_letterPattern.hasMatch(value)) {
+  static String? _validateNamePart(
+    String value, {
+    required String emptyMessage,
+  }) {
+    if (value.length < 2) return emptyMessage;
+    if (value.length > 40) return realNameMessage;
+    if (!RegExp(r"^[\p{L}\p{M} .'’‘`´-]+$", unicode: true).hasMatch(value)) {
       return 'Ad ve soyad yalnızca harflerden oluşmalıdır.';
-    }
-    if (_looksLikeGibberish(value)) {
-      return 'Lütfen gerçek adınızı girin.';
     }
     return null;
   }
 
-  static bool _looksLikeGibberish(String value) {
-    final normalized = _normalize(value);
-    if (_gibberishPattern.hasMatch(normalized)) return true;
-    if (_commonTurkishNames.contains(normalized)) return false;
+  static List<String> _words(String? value) => (value ?? '')
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
 
-    final vowels = normalized.replaceAll(
-      RegExp(r'[^aeiouöüıAEIOUÖÜİ]'),
-      '',
-    );
-    if (vowels.isEmpty && normalized.length >= 3) return true;
+  static String _lower(String value) =>
+      value.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
 
-    if (normalized.length >= 6 && _consonantRatio(normalized) > 0.85) {
-      return true;
+  static String _upper(String value) =>
+      value.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
+
+  static String _capitalise(String word) =>
+      word.isEmpty ? word : _upper(word.substring(0, 1)) + word.substring(1);
+
+  static String _formatWord(String word, bool turkishKeyboard) {
+    if (word.isEmpty) return word;
+    // "McDonald", "DeLuca": written on purpose.
+    if (RegExp(r'^\p{Lu}\p{Ll}+\p{Lu}\p{Ll}+$', unicode: true).hasMatch(word)) {
+      return word;
     }
-    return false;
+    final upper =
+        word.length > 1 && word == _upper(word) && word != _lower(word);
+    if (upper && word.contains('I')) {
+      return _capitalise(_lowerPlainCapitals(word, turkishKeyboard));
+    }
+    // "Ismail" from a keyboard without İ.
+    if (RegExp(r'^I\p{Ll}+$', unicode: true).hasMatch(word)) {
+      final known = _knownSpelling['i${word.substring(1)}'];
+      if (known != null) return _capitalise(known);
+    }
+    return _capitalise(_lower(word));
   }
 
-  static double _consonantRatio(String value) {
-    final letters = value.replaceAll(RegExp(r'[^a-zA-ZçğıöşüÇĞİÖŞÜ]'), '');
-    if (letters.isEmpty) return 1;
-    final consonants = letters.replaceAll(
-      RegExp(r'[aeiouöüıAEIOUÖÜİ]'),
-      '',
-    ).length;
-    return consonants / letters.length;
+  /// A word in capitals with a plain I: is it "ı" (YILMAZ) or an "i" typed on a
+  /// keyboard without İ (DINDAR)? Known names, then vowel harmony, then the
+  /// usual first syllables.
+  static String _lowerPlainCapitals(String word, bool turkishKeyboard) {
+    final known = _knownSpelling[word.replaceAll('I', 'i').toLowerCase()];
+    if (known != null) return known;
+    var previous = '';
+    final out = StringBuffer();
+    for (var i = 0; i < word.length; i++) {
+      if (word[i] != 'I') {
+        final lower = _lower(word[i]);
+        if ('aeiouöü'.contains(lower)) previous = lower;
+        out.write(lower);
+        continue;
+      }
+      if (previous.isNotEmpty) {
+        previous = 'eiöü'.contains(previous) ? 'i' : 'ı';
+      } else {
+        final next =
+            RegExp('[AEIİOÖUÜ]').stringMatch(word.substring(i + 1)) ?? '';
+        if (next.isNotEmpty && 'EİÖÜ'.contains(next)) {
+          previous = 'i';
+        } else {
+          previous =
+              turkishKeyboard || next == 'I' || RegExp('^[YKÇ]').hasMatch(word)
+              ? 'ı'
+              : 'i';
+        }
+      }
+      out.write(previous);
+    }
+    return out.toString();
   }
 
-  static String _normalize(String value) {
-    return value.trim().toLowerCase();
+  static String _plain(String value) {
+    const from = 'ıçğöşüâîûáàäãéèêëíìïóòôõúùñ';
+    const to = 'icgosuaiuaaaaeeeeiiioooouun';
+    return _lower(value).split('').map((c) {
+      final i = from.indexOf(c);
+      return i < 0 ? c : to[i];
+    }).join();
   }
 }

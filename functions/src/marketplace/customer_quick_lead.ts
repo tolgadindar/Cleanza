@@ -13,6 +13,7 @@ import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { PRODUCT_PAGE_CALLABLE_REGIONS } from '../config/callable_regions';
 import { isValidTurkishMobileE164, normalizePhoneE164 } from '../identity/phone_verification_core';
+import { tidyName } from '../identity/person_name';
 import { sendEmailNotification } from '../notifications/email_provider';
 import { NOTIFICATION_EMAIL_SECRETS } from '../notifications/notification_secrets';
 import { notifyStaffOfEvent } from '../notifications/staff_alert';
@@ -370,7 +371,9 @@ export async function submitCustomerQuickLeadHandler(request: CallableRequest) {
     return { leadId: null, duplicate: false };
   }
 
-  const fullName = sanitizeFreeText(request.data?.fullName, NAME_MAX);
+  // Optional on this form: spelled properly, never a reason to refuse a request.
+  const typedName = sanitizeFreeText(request.data?.fullName, NAME_MAX);
+  const fullName = typedName ? tidyName(typedName) : typedName;
   const note = waitlist
     ? productWaitlistNote(await waitlistProductTitle(waitlist.listingId), waitlist.district)
     : sanitizeFreeText(request.data?.note, NOTE_MAX);

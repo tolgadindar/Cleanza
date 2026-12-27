@@ -11,6 +11,7 @@ import '../core/auth/app_mode.dart';
 import '../core/auth/auth_session_service.dart';
 import '../core/routing/app_host_context.dart';
 import 'auth/complete_profile_screen.dart';
+import 'auth/real_name_gate.dart';
 import '../core/test_accounts/test_account_constants.dart';
 import '../core/workspace/canonical_workspace.dart';
 import '../core/routing/app_routes.dart';
@@ -290,7 +291,7 @@ class AuthWrapper extends ConsumerWidget {
       ),
       requestedRoute: route,
       decision: routedDecision,
-      child: home,
+      child: RealNameGate(user: userModel, child: home),
     );
   }
 }

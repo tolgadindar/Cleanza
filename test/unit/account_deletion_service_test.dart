@@ -29,4 +29,18 @@ void main() {
       );
     });
   });
+
+  group('AccountDeletionService.isConfirmationText', () {
+    test('accepts SİL from Turkish and English keyboards', () {
+      for (final text in ['SİL', 'SIL', 'sil', 'Sil', 'sıl', ' SİL ', 'si\u0307l']) {
+        expect(AccountDeletionService.isConfirmationText(text), isTrue, reason: text);
+      }
+    });
+
+    test('rejects anything else', () {
+      for (final text in ['', ' ', 'SI', 'SILL', 'evet', 'delete', 'S İ L']) {
+        expect(AccountDeletionService.isConfirmationText(text), isFalse, reason: text);
+      }
+    });
+  });
 }

@@ -61,4 +61,18 @@ void main() {
 
     expect(find.text('Çerez tercihleriniz'), findsNothing);
   });
+
+  testWidgets(
+    'iPhone uygulaması çerez ya da reklam ölçümü izni istemez',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(_host());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kullanım ölçümü'), findsOneWidget);
+      expect(find.textContaining('Meta Pixel'), findsNothing);
+      expect(find.textContaining('reklam'), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 }

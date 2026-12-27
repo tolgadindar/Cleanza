@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/legal/release/cookie_preferences_service.dart';
@@ -56,6 +57,9 @@ class _CookieConsentBannerState extends State<CookieConsentBanner> {
       borderRadius: BorderRadius.circular(10),
     );
     const buttonPadding = EdgeInsets.symmetric(vertical: 12);
+    // The iPhone app has no cookies and no Meta Pixel (web only). Asking for ad
+    // cookies there is untrue, and App Review treats it as tracking.
+    final isIosApp = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
     return SafeArea(
       child: Align(
@@ -78,7 +82,7 @@ class _CookieConsentBannerState extends State<CookieConsentBanner> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Çerez tercihleriniz',
+                      isIosApp ? 'Kullanım ölçümü' : 'Çerez tercihleriniz',
                       style: TextStyle(
                         color: AppTheme.textCream,
                         fontWeight: FontWeight.bold,
@@ -87,10 +91,14 @@ class _CookieConsentBannerState extends State<CookieConsentBanner> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Zorunlu çerezler hizmetin çalışması için gereklidir. '
-                      'Kabul ederseniz, performansı ve reklam etkinliğini '
-                      'ölçmek için analitik çerezler (Meta Pixel dahil) de '
-                      'kullanırız. Reddetmek hizmeti kullanmanızı engellemez.',
+                      isIosApp
+                          ? 'Kabul ederseniz uygulamanın nasıl kullanıldığını '
+                                'ölçer, sorunları buna göre düzeltiriz. '
+                                'Reddetmek hizmeti kullanmanızı engellemez.'
+                          : 'Zorunlu çerezler hizmetin çalışması için gereklidir. '
+                                'Kabul ederseniz, performansı ve reklam etkinliğini '
+                                'ölçmek için analitik çerezler (Meta Pixel dahil) de '
+                                'kullanırız. Reddetmek hizmeti kullanmanızı engellemez.',
                       style: TextStyle(
                         color: AppTheme.textCream.withValues(alpha: 0.8),
                         fontSize: 12.5,

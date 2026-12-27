@@ -28,6 +28,7 @@ const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const callable_regions_1 = require("../config/callable_regions");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
+const person_name_1 = require("../identity/person_name");
 const email_provider_1 = require("../notifications/email_provider");
 const notification_secrets_1 = require("../notifications/notification_secrets");
 const staff_alert_1 = require("../notifications/staff_alert");
@@ -328,7 +329,9 @@ async function submitCustomerQuickLeadHandler(request) {
     if (typeof request.data?.website === 'string' && request.data.website.trim()) {
         return { leadId: null, duplicate: false };
     }
-    const fullName = sanitizeFreeText(request.data?.fullName, NAME_MAX);
+    // Optional on this form: spelled properly, never a reason to refuse a request.
+    const typedName = sanitizeFreeText(request.data?.fullName, NAME_MAX);
+    const fullName = typedName ? (0, person_name_1.tidyName)(typedName) : typedName;
     const note = waitlist
         ? productWaitlistNote(await waitlistProductTitle(waitlist.listingId), waitlist.district)
         : sanitizeFreeText(request.data?.note, NOTE_MAX);

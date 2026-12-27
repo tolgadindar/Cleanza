@@ -10,6 +10,7 @@ import '../core/legal/release/legal_release_document.dart';
 import '../core/legal/release/legal_release_registry.dart';
 import '../core/routing/post_auth_navigation.dart';
 import '../core/theme/app_theme.dart';
+import '../core/users/real_name_validation.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/provider_quick_lead_service.dart';
@@ -81,9 +82,10 @@ class _ProviderQuickSignupScreenState
   }
 
   Future<void> _start() async {
-    final name = _nameController.text.trim();
-    if (name.length < 2) {
-      setState(() => _error = 'Lütfen ad soyadınızı yazın.');
+    final name = RealNameValidation.tidy(_nameController.text.trim());
+    final nameError = RealNameValidation.validateFullName(name);
+    if (nameError != null) {
+      setState(() => _error = nameError);
       return;
     }
     final phone = _nationalPhone;

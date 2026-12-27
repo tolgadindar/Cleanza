@@ -3,6 +3,7 @@ import { FieldValue, GeoPoint } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { assertPanelAdmin } from '../test_accounts/panel_admin_auth';
+import { tidyName } from '../identity/person_name';
 import { assertEnvironmentIsolation } from './admin_control_center';
 import { assertStaffPermission, loadStaffContext, PermissionScope } from './staff_permissions';
 import { resolveIzmirDistrictCentroid } from './izmir_district_centroids';
@@ -633,8 +634,8 @@ export async function correctCustomerIdentity(request: CallableRequest): Promise
     if (byEmail.empty) throw new HttpsError('not-found', 'Bu e-postayla kullanıcı bulunamadı.');
     targetId = byEmail.docs[0].id;
   }
-  const firstName = String(body.firstName ?? '').trim();
-  const lastName = String(body.lastName ?? '').trim();
+  const firstName = tidyName(String(body.firstName ?? '').trim());
+  const lastName = tidyName(String(body.lastName ?? '').trim());
   const reason = String(body.reason ?? '').trim();
   if (!targetId || !firstName || !lastName || !reason) throw new HttpsError('invalid-argument', 'Ad, soyad ve gerekçe zorunludur.');
   // Optional — fills the same billing/KYC fields iyzico_checkout.ts's

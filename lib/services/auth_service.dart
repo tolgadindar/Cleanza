@@ -15,6 +15,7 @@ import '../core/firebase/firestore_bootstrap.dart';
 import '../core/test_accounts/test_account_constants.dart';
 import '../core/super_test/strict_super_test_login_write_policy.dart';
 import '../core/trust/trust_validation.dart';
+import '../core/users/real_name_validation.dart';
 import '../models/user_model.dart';
 import 'analytics_service.dart';
 
@@ -76,7 +77,7 @@ class AuthService {
       if (credential.user != null) {
         final safeDisplayName =
             (displayName != null && displayName.trim().isNotEmpty)
-            ? displayName.trim()
+            ? RealNameValidation.tidy(displayName.trim())
             : email.split('@').first; // isim boşsa email'den üret
 
         // Display name güncelle
@@ -424,10 +425,11 @@ class AuthService {
       phoneVerified:
           normalizedPhone != null && firebaseUser.phoneNumber != null,
       phoneVerificationRequired: normalizedPhone == null,
-      displayName:
-          firebaseUser.displayName ??
-          firebaseUser.email?.split('@').first ??
-          'Kullanıcı',
+      displayName: RealNameValidation.tidy(
+        firebaseUser.displayName ??
+            firebaseUser.email?.split('@').first ??
+            'Kullanıcı',
+      ),
       photoUrl: firebaseUser.photoURL,
       userType: userType,
       roles: [userType],
@@ -531,7 +533,7 @@ class AuthService {
                 .trim();
       }
       displayName = displayName?.isNotEmpty == true
-          ? displayName
+          ? RealNameValidation.tidy(displayName!)
           : (firebaseUser.email?.split('@').first ?? 'Kullanıcı');
 
       // Yeni kullanıcı - Firestore'a kaydet
@@ -567,6 +569,26 @@ class AuthService {
       throw _handleAuthException(e);
     } catch (e) {
       throw Exception('Apple ile giriş başarısız: $e');
+    }
+  }
+
+  /// Ends this app's access to the user's Apple account before the Cleanza
+  /// account is deleted; Apple asks for it from apps with Apple sign-in.
+  /// Shows Apple's own sheet, because the revocation needs a fresh code.
+  /// Never blocks the deletion: cancelling or an error only skips this step.
+  Future<void> revokeAppleAccess() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
+    final providers = _auth.currentUser?.providerData ?? const <UserInfo>[];
+    if (!providers.any((info) => info.providerId == 'apple.com')) return;
+    try {
+      final credential = await SignInWithApple.getAppleIDCredential(
+        scopes: const [],
+      );
+      await _auth.revokeTokenWithAuthorizationCode(
+        credential.authorizationCode,
+      );
+    } catch (e) {
+      debugPrint('Apple access was not revoked: $e');
     }
   }
 

@@ -338,6 +338,7 @@ import {
 } from './admin/admin_operations';
 
 export { listIncompleteSignups } from './admin/incomplete_signups';
+export { onUserNameWritten, userNameCleanup } from './admin/user_name_cleanup';
 export { createCustomerAppHandoff, redeemCustomerAppHandoff } from './identity/customer_app_handoff';
 export { createProviderSignupLink, providerSignupLink } from './identity/provider_signup_link';
 export { sendProviderSignupSms, providerSignupSmsCron } from './identity/provider_signup_sms';

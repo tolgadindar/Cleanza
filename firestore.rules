@@ -236,6 +236,99 @@ service cloud.firestore {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(userTestMarkerFields());
     }
 
+    // Approval, trust and staff fields of users/{uid}. Only the server (Admin
+    // SDK) and the staff review rule below may grant them. Without this an usta
+    // could approve, badge or rate their own account, and any signed-in user
+    // could write role: 'admin', which several callables accept as staff.
+    //
+    // First list: no app version writes these, so the owner may not touch them.
+    function userServerOnlyFields() {
+      return [
+        'role', 'isAdmin', 'primaryRole', 'providerRole', 'staffRole', 'staffPermissions',
+        'status', 'reviewStatus', 'approvalStatus', 'isActive', 'isSuspended', 'suspended',
+        'isApprovedProvider', 'providerApproved', 'documentsApproved', 'interviewApproved',
+        'documentsExpired', 'approvedDistricts',
+        'reviewedAt', 'reviewedBy', 'approvedAt', 'approvedByUid', 'approvedByEmail',
+        'rejectedAt', 'rejectedByUid', 'rejectedByEmail', 'rejectionReason',
+        'suspendedAt', 'suspendedByUid', 'suspendedByEmail', 'suspensionReason',
+        'accountClosedAt', 'accountClosedByUid', 'accountClosedReason',
+        'reviewCount', 'ratingAverage', 'completedJobCount', 'trustScore', 'badged',
+        'loyaltyScore', 'commissionTier',
+        'availableNow', 'emergencyAvailable', 'canHandleDiscoveryJobs', 'canHandleEmergencyJobs',
+        'paymentEligible', 'financeProfileEligible', 'invoiceCapable',
+        'assistedBookingEnabled', 'isCleanzaInternalTeam', 'internalTeamProvince'
+      ];
+    }
+
+    // The fields below are part of UserModel.toMap(), so every profile save
+    // (old Android versions included) sends them back unchanged or as null.
+    // map.diff(...).changedKeys() compares them all at once; checking them one
+    // by one runs into the limit of 1000 expressions per request.
+
+    // Rights: the owner may give one up (false), never gain one.
+    function ownerGainsNoFlag(next, affected) {
+      return !next.diff({
+        'isProviderApproved': false, 'canBid': false, 'canReceiveJobs': false,
+        'canSubmitOffers': false, 'canDoDiscovery': false, 'canReceiveEmergencyJobs': false,
+        'canReceiveScheduledJobs': false, 'canProposeDiscovery': false,
+        'canHandleDiscovery': false, 'isDiscoveryProvider': false, 'isDiscoveryOperator': false,
+        'canSubmitDiscoveryOffers': false, 'canSubmitNormalOffers': false,
+        'canPerformImplementationJobs': false, 'isEmergencyProvider': false,
+        'canHandleEmergency': false, 'isBadged': false, 'isVerifiedDiscoveryOperator': false,
+        'trainingCompleted': false
+      }).changedKeys().hasAny(affected);
+    }
+
+    // Earned values: those of `data` (stored or new) that are not null.
+    function earnedValueKeys(data) {
+      return data.diff({
+        'rating': null, 'totalJobs': null, 'performanceScore': null,
+        'averageDiscoveryRating': null, 'completedDiscoveryCount': null,
+        'tier': null, 'badgeLevel': null
+      }).changedKeys();
+    }
+
+    // The owner may only send an application to review (provider_interview_screen).
+    // A suspended or closed account stays so until staff act. A rejected usta may
+    // apply again, unless old approval rights are still on the record: the server reads
+    // isProviderApproved, or canReceiveJobs + canSubmitOffers, as approved once the
+    // status is not 'rejected'.
+    function ownerProviderStatusAllowed(prev, next) {
+      let before = prev.get('providerStatus', null);
+      let after = next.get('providerStatus', null);
+      return after == before
+        || (before in [null, ''] && after in [null, ''])
+        || (after == 'pending_review' && (
+          before in ['pending', 'approved']
+          || (before in [null, ''] && !(prev.get('status', '') in ['rejected', 'suspended', 'closed']))
+          || (before == 'rejected' && prev.get('isProviderApproved', false) in [false, null] && (
+            prev.get('canReceiveJobs', false) in [false, null]
+            || prev.get('canSubmitOffers', false) in [false, null]
+          ))
+        ));
+    }
+
+    function ownerGainsNoRole(prev, next, affected) {
+      return !affected.hasAny(['roles'])
+        || next.get('roles', null) == null
+        || next.roles.toSet()
+          .difference(prev.get('roles', null) is list ? prev.roles.toSet() : [].toSet())
+          .difference(['customer', 'provider', 'corporate'].toSet())
+          .size() == 0;
+    }
+
+    function ownerGrantsNothing(prev, next) {
+      let affected = next.diff(prev).affectedKeys();
+      return !affected.hasAny(userServerOnlyFields())
+        && ownerGainsNoFlag(next, affected)
+        && !earnedValueKeys(next).hasAny(affected)
+        && !earnedValueKeys(prev).hasAny(affected)
+        && ownerProviderStatusAllowed(prev, next)
+        && ownerGainsNoRole(prev, next, affected)
+        && next.get('providerTier', null) in [null, 'applicant', prev.get('providerTier', null)]
+        && next.get('approvedCapabilityCategories', null) in [null, [], prev.get('approvedCapabilityCategories', null)];
+    }
+
     function providerProfileServiceFieldsUnchanged() {
       let prev = resource.data;
       let next = request.resource.data;
@@ -791,13 +884,15 @@ service cloud.firestore {
         || (isSignedIn() && isApprovedProviderDocument(resource.data));
 
       allow create: if isOwner(userId)
-        && !request.resource.data.keys().hasAny(userTestMarkerFields());
+        && !request.resource.data.keys().hasAny(userTestMarkerFields())
+        && ownerGrantsNothing({}, request.resource.data);
 
       allow update: if (
         isOwner(userId)
         && isValidOwnerProfileUpdate(request.resource.data)
         && providerProfileServiceFieldsUnchanged()
         && ownerLeavesTestMarkersUnchanged()
+        && ownerGrantsNothing(resource.data, request.resource.data)
       ) || (
         isStaffReviewer()
         && request.resource.data.diff(resource.data).changedKeys().hasOnly([

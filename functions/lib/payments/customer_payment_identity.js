@@ -39,6 +39,7 @@ const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
 const callable_regions_1 = require("../config/callable_regions");
 const provider_form_account_1 = require("../identity/provider_form_account");
+const person_name_1 = require("../identity/person_name");
 const provider_finance_private_1 = require("./provider_finance_private");
 const customer_identity_private_1 = require("./customer_identity_private");
 const db = () => admin.firestore();
@@ -82,8 +83,15 @@ async function setMyPaymentIdentityHandler(request) {
     const existingParts = String(existing.fullName ?? '').trim().split(/\s+/).filter(Boolean);
     const existingLast = existingParts.length > 1 ? existingParts[existingParts.length - 1] : '';
     const existingFirst = existingParts.length > 1 ? existingParts.slice(0, -1).join(' ') : '';
-    const firstName = pick('firstName', existing.firstName ?? existingFirst, 'Ad zorunludur.');
-    const lastName = pick('lastName', existing.lastName ?? existingLast, 'Soyad zorunludur.');
+    const firstName = (0, person_name_1.tidyName)(pick('firstName', existing.firstName ?? existingFirst, 'Ad zorunludur.'));
+    const lastName = (0, person_name_1.tidyName)(pick('lastName', existing.lastName ?? existingLast, 'Soyad zorunludur.'));
+    // Only a name typed now is checked; one already on file never blocks a payment.
+    const nameChanged = firstName !== (0, person_name_1.tidyName)(String(existing.firstName ?? existingFirst).trim())
+        || lastName !== (0, person_name_1.tidyName)(String(existing.lastName ?? existingLast).trim());
+    if (nameChanged && existing.isTestData !== true && existing.isTestAccount !== true
+        && !(0, person_name_1.looksLikeBusinessName)(`${firstName} ${lastName}`) && (0, person_name_1.personNameProblem)(`${firstName} ${lastName}`)) {
+        throw new https_1.HttpsError('invalid-argument', person_name_1.REAL_NAME_MESSAGE);
+    }
     // A product order is paid without a T.C. kimlik numarası (owner decision,
     // 2026-12-13). The flag only lets this save go through without one: nothing
     // is stored in its place, and a service payment still refuses at checkout.

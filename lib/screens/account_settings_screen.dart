@@ -330,7 +330,7 @@ class AccountSettingsScreen extends ConsumerWidget {
                 subtitle:
                     'Talebiniz alınır; yasal saklama zorunluluğu olmayan verileriniz en geç 30 gün içinde silinir.',
                 iconColor: kRed,
-                onTap: () => _confirmAccountDeletion(context),
+                onTap: () => _confirmAccountDeletion(context, ref),
               ),
             ),
             SizedBox(height: 24.h),
@@ -415,7 +415,10 @@ class AccountSettingsScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _confirmAccountDeletion(BuildContext context) async {
+  Future<void> _confirmAccountDeletion(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
     final controller = TextEditingController();
     final confirmed = await showDialog<bool>(
       context: context,
@@ -457,7 +460,8 @@ class AccountSettingsScreen extends ConsumerWidget {
               child: const Text('Vazgeç'),
             ),
             TextButton(
-              onPressed: controller.text.trim().toUpperCase() == 'SİL'
+              onPressed:
+                  AccountDeletionService.isConfirmationText(controller.text)
                   ? () => Navigator.pop(ctx, true)
                   : null,
               child: const Text('Silme Talebi Oluştur'),
@@ -470,6 +474,8 @@ class AccountSettingsScreen extends ConsumerWidget {
     if (confirmed != true || !context.mounted) return;
 
     try {
+      // Before the request: the server ends every session of this account.
+      await ref.read(authServiceProvider).revokeAppleAccess();
       final result = await AccountDeletionService().requestDeletion();
       await FirebaseAuth.instance.signOut();
       if (!context.mounted) return;

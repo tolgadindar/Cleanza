@@ -65,6 +65,7 @@ const firestore_1 = require("firebase-admin/firestore");
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const panel_admin_auth_1 = require("../test_accounts/panel_admin_auth");
+const person_name_1 = require("../identity/person_name");
 const admin_control_center_1 = require("./admin_control_center");
 const staff_permissions_1 = require("./staff_permissions");
 const izmir_district_centroids_1 = require("./izmir_district_centroids");
@@ -681,8 +682,8 @@ async function correctCustomerIdentity(request) {
             throw new https_1.HttpsError('not-found', 'Bu e-postayla kullanıcı bulunamadı.');
         targetId = byEmail.docs[0].id;
     }
-    const firstName = String(body.firstName ?? '').trim();
-    const lastName = String(body.lastName ?? '').trim();
+    const firstName = (0, person_name_1.tidyName)(String(body.firstName ?? '').trim());
+    const lastName = (0, person_name_1.tidyName)(String(body.lastName ?? '').trim());
     const reason = String(body.reason ?? '').trim();
     if (!targetId || !firstName || !lastName || !reason)
         throw new https_1.HttpsError('invalid-argument', 'Ad, soyad ve gerekçe zorunludur.');

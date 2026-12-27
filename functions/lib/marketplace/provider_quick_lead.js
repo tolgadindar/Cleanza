@@ -65,6 +65,7 @@ const tr_provinces_1 = require("../admin/tr_provinces");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
 const phone_otp_1 = require("../identity/phone_otp");
+const person_name_1 = require("../identity/person_name");
 const provider_form_account_1 = require("../identity/provider_form_account");
 const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const email_provider_1 = require("../notifications/email_provider");
@@ -319,7 +320,7 @@ async function saveSellerCallback(fullName, phone, attribution, city) {
     return result;
 }
 async function submitProviderQuickLeadHandler(request) {
-    const fullName = (0, phone_verification_core_1.text)(request.data?.fullName);
+    const fullName = (0, person_name_1.tidyName)((0, phone_verification_core_1.text)(request.data?.fullName));
     const phone = (0, phone_verification_core_1.normalizePhoneE164)(request.data?.phone);
     if (!fullName || fullName.length > 120) {
         throw new https_1.HttpsError('invalid-argument', 'Lütfen ad soyad girin.');
@@ -334,8 +335,14 @@ async function submitProviderQuickLeadHandler(request) {
             subjectId: callerKey(request), action: 'providerQuickLead',
             maxAttempts: exports.FORM_SUBMITS_PER_HOUR, windowSeconds: 3600,
         });
+        if (!(0, person_name_1.looksLikeBusinessName)(fullName) && (0, person_name_1.personNameProblem)(fullName)) {
+            throw new https_1.HttpsError('invalid-argument', person_name_1.REAL_NAME_MESSAGE);
+        }
         return saveSellerCallback(fullName, phone, attribution, city);
     }
+    // This form opens an account, so it asks for a first and last name.
+    if ((0, person_name_1.personNameProblem)(fullName))
+        throw new https_1.HttpsError('invalid-argument', person_name_1.REAL_NAME_MESSAGE);
     const typedEmail = (0, phone_verification_core_1.text)(request.data?.email);
     const email = (0, provider_form_account_1.normalizeEmail)(typedEmail);
     if (typedEmail && !email) {

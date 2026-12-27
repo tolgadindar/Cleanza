@@ -62,6 +62,7 @@ const sms_provider_1 = require("../notifications/sms_provider");
 const notification_secrets_1 = require("../notifications/notification_secrets");
 const phone_identity_registry_1 = require("./phone_identity_registry");
 const incomplete_signups_1 = require("../admin/incomplete_signups");
+const person_name_1 = require("./person_name");
 const staff_permissions_1 = require("../admin/staff_permissions");
 const provider_match_helpers_1 = require("../marketplace/provider_match_helpers");
 const provider_form_account_1 = require("./provider_form_account");
@@ -401,10 +402,10 @@ async function provisionSeparateBuyerSession(phone, ownerUid, ownerKind) {
     return { ok: true, phone, customToken };
 }
 function sanitizeDisplayName(raw) {
-    return String(raw ?? '')
+    return (0, person_name_1.tidyName)(String(raw ?? '')
         .replace(/[^\p{L}\p{N} .'\-]/gu, '')
         .trim()
-        .slice(0, 80);
+        .slice(0, 80));
 }
 const USE_GOOGLE_MESSAGE = 'Güvenliğiniz için bu sefer "Google ile devam et" ile girin, ardından telefonunuzu bir kez daha doğrulayın.';
 const EMAIL_TAKEN_MESSAGE = 'Bu e-posta adresiyle zaten bir hesap var. Giriş ekranında "Google ile devam et"i kullanın.';
