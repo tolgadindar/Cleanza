@@ -131,6 +131,74 @@ export async function sendSmsNotification(params: {
   return result;
 }
 
+/** Reads Netgsm's reply; the code is the first word when it is not JSON. */
+async function readNetgsmReply(response: Response): Promise<{ code: string; body: Record<string, unknown> }> {
+  const text = (await response.text()).trim();
+  try {
+    const body = JSON.parse(text) as Record<string, unknown>;
+    return { code: String(body.code ?? ''), body };
+  } catch {
+    return { code: text.split(/\s+/)[0] ?? '', body: {} };
+  }
+}
+
+function netgsmHeaders(config: SmsConfig): Record<string, string> {
+  return {
+    Authorization: `Basic ${Buffer.from(`${config.apiKey}:${config.apiSecret}`).toString('base64')}`,
+    'Content-Type': 'application/json',
+  };
+}
+
+function readNetgsmConfig(): SmsConfig | null {
+  const config = readSmsConfig();
+  return config?.provider.toLowerCase() === 'netgsm' ? config : null;
+}
+
+/** Asks Netgsm for the sender names of this login. Sends nothing. */
+export async function checkNetgsmAccess(): Promise<{ ok: boolean; code: string; senderFound: boolean }> {
+  const config = readNetgsmConfig();
+  if (!config) return { ok: false, code: 'config_missing', senderFound: false };
+  try {
+    const { code, body } = await readNetgsmReply(
+      await fetch('https://api.netgsm.com.tr/sms/rest/v2/msgheader', { headers: netgsmHeaders(config) }),
+    );
+    const senders = Array.isArray(body.msgheaders) ? body.msgheaders.map(String) : [];
+    return { ok: code === '00', code: code || 'unknown', senderFound: senders.includes(config.sender) };
+  } catch {
+    return { ok: false, code: 'network_error', senderFound: false };
+  }
+}
+
+/**
+ * One information text to several people in a single request, over Netgsm's
+ * normal SMS route (sendSmsNotification uses the one-time-password route).
+ * 'unknown' = no clear answer came back, so it may have gone out: never retry.
+ */
+export async function sendInfoSmsBatch(params: {
+  toPhones: string[];
+  message: string;
+}): Promise<{ status: 'sent' | 'refused' | 'unknown' | 'config_missing'; errorCode?: string; jobId?: string }> {
+  const config = readNetgsmConfig();
+  if (!config) return { status: 'config_missing' };
+  try {
+    const { code, body } = await readNetgsmReply(
+      await fetch('https://api.netgsm.com.tr/sms/rest/v2/send', {
+        method: 'POST',
+        headers: netgsmHeaders(config),
+        body: JSON.stringify({
+          msgheader: config.sender,
+          messages: params.toPhones.map((phone) => ({ msg: params.message, no: phone.replace(/^\+?90/, '') })),
+        }),
+      }),
+    );
+    const jobId = body.jobid == null ? undefined : String(body.jobid);
+    if (['00', '01', '02'].includes(code)) return { status: 'sent', jobId };
+    return { status: /^\d{2,3}$/.test(code) ? 'refused' : 'unknown', errorCode: `netgsm_${code || 'unknown'}`, jobId };
+  } catch {
+    return { status: 'unknown', errorCode: 'netgsm_network_error' };
+  }
+}
+
 export function isSmsConfigured(): boolean {
   return readSmsConfig() != null;
 }

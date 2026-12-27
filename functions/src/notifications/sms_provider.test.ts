@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { isSmsConfigured, sendSmsNotification } from './sms_provider';
+import { checkNetgsmAccess, isSmsConfigured, sendInfoSmsBatch, sendSmsNotification } from './sms_provider';
 
 const ENV_KEYS = ['SMS_PROVIDER', 'SMS_API_KEY', 'SMS_API_SECRET', 'SMS_SENDER'] as const;
 const originalEnv: Record<string, string | undefined> = {};
@@ -82,5 +82,56 @@ describe('P0: real Netgsm SMS send — registration OTP and notifications depend
     const result = await sendSmsNotification({ toPhone: '+905551234567', message: 'test' });
     assert.equal(result.status, 'failed');
     assert.equal(result.errorCode, 'netgsm_network_error');
+  });
+
+  it('an information text goes to everyone in one request on the normal route, not the OTP route', async () => {
+    setEnv({ SMS_PROVIDER: 'netgsm', SMS_API_KEY: 'user1', SMS_API_SECRET: 'pass1', SMS_SENDER: 'CLEANZA' });
+    const calls: { url: string; body: unknown }[] = [];
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+      calls.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+      return { text: async () => '{"code":"00","jobid":"99"}' } as Response;
+    }) as typeof fetch;
+    const result = await sendInfoSmsBatch({ toPhones: ['+905551234567', '+905321112233'], message: 'bilgi' });
+    assert.deepEqual(result, { status: 'sent', jobId: '99' });
+    assert.deepEqual(calls, [
+      {
+        url: 'https://api.netgsm.com.tr/sms/rest/v2/send',
+        body: {
+          msgheader: 'CLEANZA',
+          messages: [
+            { msg: 'bilgi', no: '5551234567' },
+            { msg: 'bilgi', no: '5321112233' },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('a refusal is told apart from an unclear answer, which may have gone out', async () => {
+    setEnv({ SMS_PROVIDER: 'netgsm', SMS_API_KEY: 'k', SMS_API_SECRET: 's', SMS_SENDER: 'CLEANZA' });
+    const send = () => sendInfoSmsBatch({ toPhones: ['+905551234567'], message: 'x' });
+    globalThis.fetch = (async () => ({ text: async () => '{"code":"30"}' }) as Response) as typeof fetch;
+    assert.deepEqual([(await send()).status, (await send()).errorCode], ['refused', 'netgsm_30']);
+    globalThis.fetch = (async () => ({ text: async () => '<html>Bad gateway</html>' }) as Response) as typeof fetch;
+    assert.equal((await send()).status, 'unknown');
+    globalThis.fetch = (async () => {
+      throw new Error('timeout');
+    }) as typeof fetch;
+    assert.equal((await send()).status, 'unknown');
+  });
+
+  it('the access check only reads the sender names', async () => {
+    setEnv({ SMS_PROVIDER: 'netgsm', SMS_API_KEY: 'k', SMS_API_SECRET: 's', SMS_SENDER: 'CLEANZA' });
+    let url = '';
+    let method: string | undefined;
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+      url = String(input);
+      method = init?.method;
+      return { text: async () => '{"code":"00","msgheaders":["CLEANZA"]}' } as Response;
+    }) as typeof fetch;
+    assert.deepEqual(await checkNetgsmAccess(), { ok: true, code: '00', senderFound: true });
+    assert.deepEqual([url, method], ['https://api.netgsm.com.tr/sms/rest/v2/msgheader', undefined]);
+    globalThis.fetch = (async () => ({ text: async () => '{"code":"30"}' }) as Response) as typeof fetch;
+    assert.deepEqual(await checkNetgsmAccess(), { ok: false, code: '30', senderFound: false });
   });
 });
