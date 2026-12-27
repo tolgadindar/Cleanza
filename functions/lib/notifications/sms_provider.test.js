@@ -95,6 +95,7 @@ function setEnv(values) {
                 url: 'https://api.netgsm.com.tr/sms/rest/v2/send',
                 body: {
                     msgheader: 'CLEANZA',
+                    iysfilter: '0',
                     messages: [
                         { msg: 'bilgi', no: '5551234567' },
                         { msg: 'bilgi', no: '5321112233' },

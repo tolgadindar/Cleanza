@@ -76,7 +76,7 @@ describe('tax and payment details SMS', () => {
   it('is the approved text, word for word', () => {
     assert.equal(
       sms.TAX_INFO_SMS,
-      'Cleanza: Urun satabilmek icin uygulamada Profil > Vergi & Odeme Bilgileri bolumunu doldurun (vergi bilgisi, IBAN). SMS istemiyorsaniz: 08503031235',
+      'Cleanza: Hesabinizda vergi ve odeme bilgisi (IBAN) eksik. Uygulamada Profil > Vergi & Odeme Bilgileri bolumunden tamamlayin. SMS istemezseniz 08503031235',
     );
   });
 
