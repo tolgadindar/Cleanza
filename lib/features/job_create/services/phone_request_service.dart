@@ -1,6 +1,11 @@
+import 'dart:convert';
+
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'job_draft_media_store.dart';
+import 'job_draft_storage_service.dart';
 
 /// What the customer told Elif, ready to fill the request form with.
 class PhoneRequest {
@@ -12,6 +17,7 @@ class PhoneRequest {
     this.neighborhood = '',
     this.problem = '',
     this.when = '',
+    this.requestKey = '',
   });
 
   factory PhoneRequest.fromMap(Map<Object?, Object?> data) {
@@ -24,6 +30,7 @@ class PhoneRequest {
       neighborhood: text('neighborhood'),
       problem: text('problem'),
       when: text('when'),
+      requestKey: text('requestKey'),
     );
   }
 
@@ -37,6 +44,9 @@ class PhoneRequest {
   final String neighborhood;
   final String problem;
   final String when;
+
+  /// The same for the first link and the reminder of one request.
+  final String requestKey;
 
   /// First text of the form's description field; the customer can edit it.
   String get description => [
@@ -95,6 +105,8 @@ class PhoneRequestService {
     : _functionsOverride = functions;
 
   static const tokenKey = 'cleanza_phone_request_token';
+  static const pendingKey = 'cleanza_phone_request_pending';
+  static const draftOwnerKey = 'cleanza_phone_request_draft_owner';
 
   final FirebaseFunctions? _functionsOverride;
   FirebaseFunctions get _functions =>
@@ -112,6 +124,18 @@ class PhoneRequestService {
     await prefs.remove(tokenKey);
   }
 
+  /// The form restores an unfinished draft of the same service. One left from
+  /// another request would replace what was said on the phone, so it goes the
+  /// first time this request is opened; its own draft stays.
+  Future<void> dropOtherDraft(String requestKey) async {
+    if (requestKey.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(draftOwnerKey) == requestKey) return;
+    await JobDraftStorageService.clear();
+    await JobDraftMediaStore.clear();
+    await prefs.setString(draftOwnerKey, requestKey);
+  }
+
   Future<PhoneRequest> open(String token) async {
     final result = await _functions.httpsCallable('customerRequestLink').call({
       'token': token,
@@ -120,27 +144,55 @@ class PhoneRequestService {
   }
 
   /// Ties the published job to the link; the server then sends the tracking
-  /// SMS. Never throws: the job stands either way, and the server's cron finds
-  /// it on its own if this never arrives.
+  /// SMS. Never throws: the job stands either way. Kept on the device until the
+  /// server has it, because the firm's invoice details are nowhere else.
   Future<void> attach({
     required String token,
     required String jobId,
     FirmInvoice? invoice,
   }) async {
+    final call = {
+      'token': token,
+      'action': 'attach',
+      'jobId': jobId,
+      if (invoice != null) 'invoice': invoice.toMap(),
+    };
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(pendingKey, jsonEncode(call));
+    await _sendAttach(call);
+  }
+
+  /// true when this link already became a job on this device. Opening the link
+  /// again must not offer the form a second time; it retries the report.
+  Future<bool> resumeAttach(String token) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(pendingKey);
+    if (raw == null) return false;
+    final call = jsonDecode(raw) as Map<String, dynamic>;
+    if (call['token'] != token) return false;
+    await _sendAttach(call);
+    return true;
+  }
+
+  Future<void> _sendAttach(Map<String, dynamic> call) async {
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
-        await _functions.httpsCallable('customerRequestLink').call({
-          'token': token,
-          'action': 'attach',
-          'jobId': jobId,
-          if (invoice != null) 'invoice': invoice.toMap(),
-        });
+        await sendAttach(call);
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(pendingKey);
         await forgetToken();
         return;
       } catch (e) {
         debugPrint('[PhoneRequest] attach failed: $e');
-        await Future<void>.delayed(Duration(seconds: 2 * (attempt + 1)));
+        await Future<void>.delayed(retryDelay * (attempt + 1));
       }
     }
   }
+
+  @visibleForTesting
+  Duration get retryDelay => const Duration(seconds: 2);
+
+  @visibleForTesting
+  Future<void> sendAttach(Map<String, dynamic> call) =>
+      _functions.httpsCallable('customerRequestLink').call(call);
 }

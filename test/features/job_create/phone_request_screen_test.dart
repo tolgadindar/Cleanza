@@ -2,6 +2,7 @@ import 'package:cleanza/core/locality/locality_service.dart';
 import 'package:cleanza/features/job_create/job_intake_config.dart';
 import 'package:cleanza/features/job_create/job_intake_wizard_screen.dart';
 import 'package:cleanza/features/job_create/phone_request_screen.dart';
+import 'package:cleanza/features/job_create/services/job_draft_storage_service.dart';
 import 'package:cleanza/features/job_create/services/phone_request_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,23 @@ class _FakeService extends PhoneRequestService {
   @override
   Future<PhoneRequest> open(String token) async =>
       request ?? (throw StateError('offline'));
+}
+
+class _FlakyService extends PhoneRequestService {
+  bool online = false;
+  final sent = <Map<String, dynamic>>[];
+
+  @override
+  Duration get retryDelay => Duration.zero;
+
+  @override
+  Future<PhoneRequest> open(String token) async => _request;
+
+  @override
+  Future<void> sendAttach(Map<String, dynamic> call) async {
+    if (!online) throw StateError('offline');
+    sent.add(call);
+  }
 }
 
 class _Pushes extends NavigatorObserver {
@@ -71,6 +89,53 @@ void main() {
     expect(find.textContaining('Cleanza üyeliğiniz'), findsOneWidget);
     expect(find.text('Üyelik koşulları'), findsOneWidget);
     expect(find.text('KVKK Aydınlatma Metni'), findsOneWidget);
+  });
+
+  testWidgets('says that an address and a photo are needed', (tester) async {
+    await pump(tester, _request);
+    expect(find.textContaining('en az 1 fotoğraf eklemeniz gerekir'), findsOneWidget);
+  });
+
+  test('an old draft never replaces what was said on the phone; its own draft stays', () async {
+    final service = PhoneRequestService();
+    Future<void> draft(String text) => JobDraftStorageService.save({
+      'categoryName': 'Su Tesisatı',
+      'description': text,
+      'savedAt': DateTime.now().toIso8601String(),
+    });
+    Future<Object?> stored() async =>
+        (await JobDraftStorageService.peekAny())?['description'];
+    await draft('Geçen haftaki iş');
+    await service.dropOtherDraft('');
+    expect(await stored(), 'Geçen haftaki iş');
+    await service.dropOtherDraft('talep-1');
+    expect(await stored(), isNull);
+    await draft('Telefondaki iş, yarım');
+    await service.dropOtherDraft('talep-1');
+    expect(await stored(), 'Telefondaki iş, yarım');
+    await service.dropOtherDraft('talep-2');
+    expect(await stored(), isNull);
+  });
+
+  testWidgets('a job the server has not heard of is reported again, not opened twice', (tester) async {
+    const token = 'AAAAAAAAAAAAAAAA';
+    final service = _FlakyService();
+    await tester.runAsync(
+      () => service.attach(
+        token: token,
+        jobId: 'J1',
+        invoice: const FirmInvoice(title: 'Örnek Ltd.', taxOffice: 'Bornova', taxNumber: '1234567890'),
+      ),
+    );
+    expect(service.sent, isEmpty);
+    expect(await service.resumeAttach('BBBBBBBBBBBBBBBB'), isFalse);
+    service.online = true;
+    await tester.pumpWidget(MaterialApp(home: PhoneRequestScreen(service: service)));
+    await tester.pumpAndSettle();
+    expect(find.text('Talebimi aç'), findsOneWidget);
+    expect(service.sent.single['jobId'], 'J1');
+    expect((service.sent.single['invoice'] as Map)['taxNumber'], '1234567890');
+    expect(await service.resumeAttach(token), isFalse);
   });
 
   testWidgets('opens the normal form filled in', (tester) async {

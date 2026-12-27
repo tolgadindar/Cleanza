@@ -78,6 +78,7 @@ const core = require('./customer_request_link_core');
 const { customerRequestLinkHandler, runCustomerRequestLinks, sendRequestLinkAfterCall } = require('./customer_request_link');
 const { customerCallScript, CUSTOMER_LINK_CALL_TEXTS } = require('../support/customer_call_script');
 const { izmirDistricts } = require('./product_order_core');
+const { requiresDiscoveryForJob } = require('./discovery_rules');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
 const PHONE = '+905551110001';
@@ -168,6 +169,7 @@ describe('the link itself', () => {
     assert.deepEqual(opened, {
       ok: true,
       status: 'ready',
+      requestKey: core.requestLinkId('request:L1').slice(0, 16),
       service: 'Su Tesisatı',
       city: 'İzmir',
       district: 'Bornova',
@@ -292,6 +294,13 @@ describe('texts and wiring', () => {
     assert.equal(core.linkWasPromised([CUSTOMER_LINK_CALL_TEXTS.close], ['evet']), true);
     for (const text of Object.values(CUSTOMER_LINK_CALL_TEXTS) as string[]) {
       assert.doesNotMatch(text, /ekibimiz|dönüş yap|ücretsiz|harika|hemen/i);
+    }
+  });
+
+  it('a service that needs a site visit first gets no link, and no other service does', () => {
+    for (const [label, categoryId] of Object.entries(core.SERVICE_CATEGORY_IDS)) {
+      const visitFirst = requiresDiscoveryForJob({ categoryId, categoryName: label });
+      assert.equal(/bağlantı/.test(customerCallScript(label, true).join(' ')), !visitFirst, label);
     }
   });
 

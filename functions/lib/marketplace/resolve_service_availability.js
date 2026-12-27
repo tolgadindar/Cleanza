@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MISSING_CATEGORY_MESSAGE = exports.MISSING_LOCATION_MESSAGE = exports.DISCOVERY_UNAVAILABLE_MESSAGE = exports.UNAVAILABLE_MESSAGE = void 0;
+exports.loadApprovedProviders = loadApprovedProviders;
 exports.resolveServiceAvailability = resolveServiceAvailability;
 exports.checkCustomerServiceAvailabilityServer = checkCustomerServiceAvailabilityServer;
 const provider_match_helpers_1 = require("./provider_match_helpers");

@@ -63,9 +63,12 @@ class _PhoneRequestScreenState extends State<PhoneRequestScreen> {
       final token = await _service.readToken();
       if (token == null || token.isEmpty) {
         view = _View.invalid;
+      } else if (await _service.resumeAttach(token)) {
+        view = _View.used;
       } else {
         _token = token;
         final request = await _service.open(token);
+        await _service.dropOtherDraft(request.requestKey);
         await LocalityService.ensureLoaded();
         _request = request;
         _matchPlace(request);
@@ -243,8 +246,8 @@ class _PhoneRequestScreenState extends State<PhoneRequestScreen> {
         _row('Zaman', request.when),
         const SizedBox(height: 8),
         Text(
-          'Sıradaki adımlarda bunları düzeltebilir, açık adresinizi ve '
-          'fotoğraf ekleyebilirsiniz.',
+          'Sıradaki adımlarda açık adresinizi ve en az 1 fotoğraf eklemeniz '
+          'gerekir. Buradaki bilgileri de düzeltebilirsiniz.',
           style: _text(15, alpha: 0.8),
         ),
         const SizedBox(height: 12),

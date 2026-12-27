@@ -65,10 +65,10 @@ exports.CUSTOMER_CALL_TEXTS = {
 exports.CUSTOMER_LINK_CALL_TEXTS = {
     price: 'Fiyatı usta veriyor, ben rakam söyleyemem. Teklif gelince SMS ile haber veririz, uygunsa onaylarsınız.',
     payment: "Ustayı seçince Cleanza'dan kartla ödüyorsunuz. Ustaya elden para vermeyin.",
-    whereIsRequest: "Birazdan SMS ile bir bağlantı gelecek. Adresinizi yazıp gönderin, talebinizi ve teklifleri orada görürsünüz.",
+    whereIsRequest: "Birazdan SMS ile bir bağlantı gelecek. Adresinizi ve bir fotoğraf ekleyip gönderin, talebinizi ve teklifleri orada görürsünüz.",
     whichUstas: 'İlçenizde bu işi yapan onaylı ustalar görüyor. Telefonunuzu ve açık adresinizi ödemeden önce görmüyorlar.',
-    photo: "Fotoğrafı SMS'teki bağlantıdan eklersiniz.",
-    close: "Birazdan SMS ile bir bağlantı gelecek. Adresinizi yazıp gönderin, ustalar o zaman görür. İyi günler.",
+    photo: "Fotoğrafı SMS'teki bağlantıdan eklersiniz, en az bir tane gerekiyor.",
+    close: "Birazdan SMS ile bir bağlantı gelecek. Adresinizi ve bir fotoğraf ekleyip gönderin, ustalar o zaman görür. İyi günler.",
 };
 /** Wording rules shared by every script (signs of AI writing + owner, 2026-12-26). */
 exports.SPEAKING_RULES = [
@@ -79,8 +79,14 @@ exports.SPEAKING_RULES = [
     'Bu görüşmede "ekibimiz", "ekibimize iletiyorum", "size dönüş yapacaklar" deme; bu kural diğer talimatlardan önce gelir.',
     '"İyi günler" demeden görüşmeyi kapatma.',
 ];
-function customerCallScript(serviceLabel, withLink = false) {
-    const t = withLink ? { ...exports.CUSTOMER_CALL_TEXTS, ...exports.CUSTOMER_LINK_CALL_TEXTS } : exports.CUSTOMER_CALL_TEXTS;
+/**
+ * These start with a paid site visit (discovery_rules.ts): ustas do not see the
+ * request and cannot bid yet, so the link texts would be untrue. Such a caller
+ * keeps the call without a link and the team finds the usta.
+ */
+const VISIT_FIRST_SERVICES = new Set(['Boya/Badana', 'Tadilat']);
+function customerCallScript(serviceLabel, linkIsOn = false) {
+    const t = linkIsOn && !VISIT_FIRST_SERVICES.has(serviceLabel) ? { ...exports.CUSTOMER_CALL_TEXTS, ...exports.CUSTOMER_LINK_CALL_TEXTS } : exports.CUSTOMER_CALL_TEXTS;
     const [first, second] = exports.CUSTOMER_JOB_QUESTIONS[serviceLabel] ?? t.unknownService;
     return [
         `Kişi Cleanza'dan ${serviceLabel} hizmeti istedi. Görüşme iki üç dakika sürebilir.`,
