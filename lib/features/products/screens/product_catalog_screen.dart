@@ -84,7 +84,7 @@ class _ProductCatalogScreenState extends ConsumerState<ProductCatalogScreen> {
       appBar: widget.embedded
           ? null
           : CleanzaWorkspaceAppBar(
-              title: 'Montaj Dahil Ürünler',
+              title: 'Ürün ve Montaj',
               actions: [
                 IconButton(
                   tooltip: 'Sepet',

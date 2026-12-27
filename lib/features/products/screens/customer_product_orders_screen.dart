@@ -51,7 +51,7 @@ class MyProductOrdersScreen extends ConsumerWidget {
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(builder: (_) => const ProductCatalogScreen()),
                           ),
-                          child: const Text('Montaj dahil ürünlere göz at'),
+                          child: const Text('Ürünlere göz at'),
                         ),
                       ],
                     ),

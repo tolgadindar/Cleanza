@@ -207,7 +207,7 @@ class CustomerHomeSections {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Montaj Dahil Ürünler',
+                        'Ürün ve Montaj',
                         style: TextStyle(
                           color: AppTheme.textCream,
                           fontWeight: FontWeight.w600,
