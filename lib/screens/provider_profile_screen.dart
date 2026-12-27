@@ -407,8 +407,8 @@ class ProviderProfileScreen extends ConsumerWidget {
             _buildMenuItem(
               context,
               icon: Icons.photo_library_outlined,
-              title: "Öncesi / Sonrası Portfolyom",
-              subtitle: "Müşterilerin göreceği iş fotoğraflarını yönetin",
+              title: "İş Fotoğraflarım",
+              subtitle: "Tek fotoğraf veya öncesi ve sonrası ekleyin",
               color: AppTheme.textCream,
               destination: const ProviderPortfolioScreen(),
             ),
@@ -420,9 +420,9 @@ class ProviderProfileScreen extends ConsumerWidget {
                   context,
                   icon: Icons.visibility_outlined,
                   title: "Müşterinin Gördüğü Profil",
-                  subtitle: "Portfolyo, puan ve yorumlarını ön izle",
+                  subtitle: "Portfolyo, fiyatlar ve yorumları ön izle",
                   color: AppTheme.textCream,
-                  destination: ProProfileScreen(providerId: uid),
+                  destination: ProProfileScreen(providerId: uid, isPreview: true),
                 );
               },
             ),

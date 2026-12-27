@@ -10,6 +10,7 @@ import '../../models/staff_model.dart';
 import '../../models/user_model.dart';
 import '../../utils/feedback_utils.dart';
 import '../admin_provider_review_screen.dart';
+import 'crm_fixed_prices_screen.dart';
 import 'crm_provider_360_screen.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 import 'widgets/crm_lead_tile.dart';
@@ -109,6 +110,19 @@ class CrmProvidersSection extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         children: [
           const CrmSignupSmsCard(),
+          const SizedBox(height: 8),
+          Card(
+            margin: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.sell_outlined),
+              title: const Text('Sabit fiyat girişleri'),
+              subtitle: const Text('Kim fiyat girdi, kim girmedi'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => CrmFixedPricesScreen(staff: staff)),
+              ),
+            ),
+          ),
           const SizedBox(height: 16),
           CrmSectionCard(
             title: 'Hızlı Başvurular (Reklam)',

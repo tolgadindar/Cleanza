@@ -4177,12 +4177,12 @@ class FirestoreService {
     return _firestore
         .collection('reviews')
         .where('providerId', isEqualTo: providerId)
-        .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
-          return snapshot.docs.map((doc) {
-            return ReviewModel.fromMap(doc.data(), doc.id);
-          }).toList();
+          // Sorted here: filter plus orderBy needs an index that firestore.indexes.json lacks.
+          return [
+            for (final doc in snapshot.docs) ReviewModel.fromMap(doc.data(), doc.id),
+          ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
         });
   }
 
@@ -4239,19 +4239,21 @@ class FirestoreService {
     return _firestore
         .collection('portfolios')
         .where('providerId', isEqualTo: providerId)
-        .orderBy('createdAt', descending: true)
         .snapshots()
-        .map(
-          (snapshot) => snapshot.docs.map((doc) {
-            final data = doc.data();
-            return {'id': doc.id, ...data};
-          }).toList(),
-        );
+        .map((snapshot) {
+          // Sorted here: filter plus orderBy needs an index that firestore.indexes.json lacks.
+          DateTime at(Map<String, dynamic> row) =>
+              (row['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+          return [
+            for (final doc in snapshot.docs) {'id': doc.id, ...doc.data()},
+          ]..sort((a, b) => at(b).compareTo(at(a)));
+        });
   }
 
   Future<String> addPortfolioItem({
     required String providerId,
     required String imageUrl,
+    String? beforeImageUrl,
     required String title,
     String? description,
     String? category,
@@ -4260,6 +4262,7 @@ class FirestoreService {
       final docRef = await _firestore.collection('portfolios').add({
         'providerId': providerId,
         'imageUrl': imageUrl,
+        if (beforeImageUrl != null) 'beforeImageUrl': beforeImageUrl,
         'title': title,
         'description': description,
         'category': category,

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/errors/safe_user_error.dart';
 import '../../core/theme/app_theme.dart';
+import '../../screens/pro_profile_screen.dart';
 import '../../utils/feedback_utils.dart';
 import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../auth/controller/auth_provider.dart';
@@ -12,7 +13,6 @@ import '../products/product_marketplace_models.dart' show formatTry;
 import '../products/widgets/product_ui.dart';
 import 'fixed_price_models.dart';
 import 'fixed_price_service.dart';
-import 'public_provider_profile_screen.dart';
 
 String _errorText(Object e) =>
     e is FirebaseFunctionsException ? (e.message ?? 'İşlem tamamlanamadı.') : SafeUserError.messageFor(e);
@@ -192,7 +192,9 @@ class _MyFixedPricesScreenState extends ConsumerState<MyFixedPricesScreen> {
     final uid = ref.read(currentUserModelProvider).valueOrNull?.uid;
     if (uid == null) return;
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => PublicProviderProfileScreen(providerId: uid, isPreview: true)),
+      MaterialPageRoute<void>(
+        builder: (_) => ProProfileScreen(providerId: uid, initialTab: ProProfileTab.prices, isPreview: true),
+      ),
     );
   }
 
