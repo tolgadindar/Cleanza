@@ -334,16 +334,10 @@ class _CategoryCard extends StatelessWidget {
                           color: AppTheme.secondaryGrey.withValues(alpha: 0.2),
                         ),
                         const SizedBox(height: 12),
-                        SizedBox(
-                          height: 104,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: entry.subtitles.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(width: 10),
-                            itemBuilder: (context, i) {
-                              final s = entry.subtitles[i];
-                              return CategorySubtitleTile(
+                        CategorySubtitleStrip(
+                          tiles: [
+                            for (final s in entry.subtitles)
+                              CategorySubtitleTile(
                                 label: s,
                                 imageAsset: SubcategoryImageAssets.resolve(
                                   entry.name,
@@ -351,9 +345,8 @@ class _CategoryCard extends StatelessWidget {
                                 ),
                                 highlighted: matched.contains(s),
                                 onTap: () => onOpen(s),
-                              );
-                            },
-                          ),
+                              ),
+                          ],
                         ),
                         const SizedBox(height: 14),
                         FilledButton.icon(
