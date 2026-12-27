@@ -717,7 +717,7 @@ describe('Test ödemesi: hesabını test hesabı gösteren gerçek iş ödenmiş
   it('kullanıcı kendi profiline test işaretlerini yazamaz (oluştururken de, güncellerken de)', () => {
     const rules = readFileSync(join(__dirname, '..', '..', '..', 'firestore.rules'), 'utf8').replace(/\r\n/g, '\n');
     assert.match(rules, /function userTestMarkerFields\(\) \{\s*return \['isTestAccount', 'isSuperTestAccount', 'isTestData', 'testRunId', 'activeSuperTestRunId'\];/);
-    assert.match(rules, /allow create: if isOwner\(userId\)\s*&& !request\.resource\.data\.keys\(\)\.hasAny\(userTestMarkerFields\(\)\);/);
+    assert.match(rules, /allow create: if isOwner\(userId\)\s*&& !request\.resource\.data\.keys\(\)\.hasAny\(userTestMarkerFields\(\)\)\s*&& ownerGrantsNothing\(\{\}, request\.resource\.data\);/);
     assert.match(rules, /isOwner\(userId\)\s*&& isValidOwnerProfileUpdate\(request\.resource\.data\)\s*&& providerProfileServiceFieldsUnchanged\(\)\s*&& ownerLeavesTestMarkersUnchanged\(\)/);
     assert.match(rules, /function ownerLeavesTestMarkersUnchanged\(\) \{\s*return !request\.resource\.data\.diff\(resource\.data\)\.affectedKeys\(\)\.hasAny\(userTestMarkerFields\(\)\);/);
   });

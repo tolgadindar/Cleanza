@@ -589,7 +589,7 @@ const line = (overrides = {}) => ({
     (0, node_test_1.it)('kullanıcı kendi profiline test işaretlerini yazamaz (oluştururken de, güncellerken de)', () => {
         const rules = (0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '..', '..', '..', 'firestore.rules'), 'utf8').replace(/\r\n/g, '\n');
         strict_1.default.match(rules, /function userTestMarkerFields\(\) \{\s*return \['isTestAccount', 'isSuperTestAccount', 'isTestData', 'testRunId', 'activeSuperTestRunId'\];/);
-        strict_1.default.match(rules, /allow create: if isOwner\(userId\)\s*&& !request\.resource\.data\.keys\(\)\.hasAny\(userTestMarkerFields\(\)\);/);
+        strict_1.default.match(rules, /allow create: if isOwner\(userId\)\s*&& !request\.resource\.data\.keys\(\)\.hasAny\(userTestMarkerFields\(\)\)\s*&& ownerGrantsNothing\(\{\}, request\.resource\.data\);/);
         strict_1.default.match(rules, /isOwner\(userId\)\s*&& isValidOwnerProfileUpdate\(request\.resource\.data\)\s*&& providerProfileServiceFieldsUnchanged\(\)\s*&& ownerLeavesTestMarkersUnchanged\(\)/);
         strict_1.default.match(rules, /function ownerLeavesTestMarkersUnchanged\(\) \{\s*return !request\.resource\.data\.diff\(resource\.data\)\.affectedKeys\(\)\.hasAny\(userTestMarkerFields\(\)\);/);
     });
