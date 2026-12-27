@@ -71,7 +71,7 @@ const saved = () => store.get('system_settings/taxInfoSms');
         accessCode = '00';
     });
     (0, node_test_1.it)('is the approved text, word for word', () => {
-        strict_1.default.equal(sms.TAX_INFO_SMS, 'Cleanza: Urun satabilmek icin uygulamada Profil > Vergi & Odeme Bilgileri bolumunu doldurun (vergi bilgisi, IBAN). SMS istemiyorsaniz: 08503031235');
+        strict_1.default.equal(sms.TAX_INFO_SMS, 'Cleanza: Hesabinizda vergi ve odeme bilgisi (IBAN) eksik. Uygulamada Profil > Vergi & Odeme Bilgileri bolumunden tamamlayin. SMS istemezseniz 08503031235');
     });
     (0, node_test_1.it)('does nothing until switched on, then only counts', async () => {
         usta('u1');
