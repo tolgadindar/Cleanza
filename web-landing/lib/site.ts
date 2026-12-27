@@ -9,6 +9,8 @@ export const SITE_URL = legalCompany.website;
 export const APP_URL = "https://cleanza-app-35ca2.web.app";
 // The customer web app: a custom domain on hosting site cleanza-d4662 (that
 // web.app address keeps working).
+// The redirects /t, /takip and /indir in firebase.json must name the same
+// address: sessions are kept per address (web_deep_link_routes_contract_test).
 export const CUSTOMER_APP_URL = "https://app.cleanza.com.tr";
 export const GOOGLE_PLAY_URL =
   "https://play.google.com/store/apps/details?id=com.birtakimyazilim.cleanza";

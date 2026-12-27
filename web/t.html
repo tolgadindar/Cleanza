@@ -17,10 +17,10 @@
   <p id="help" hidden>Bağlantı eksik kopyalanmış olabilir. SMS'teki bağlantıya yeniden dokunun ya da <a href="https://wa.me/905441995035" rel="noopener">WhatsApp'tan yazın</a>.</p>
   <script>
     (function () {
-      // Sessions are kept per address, and customers live on this one.
-      var customerHost = 'cleanza-d4662.web.app';
+      // Sessions are kept per address and this site is for ustas only. The
+      // short address knows where the customer web app lives (firebase.json).
       if (location.hostname === 'cleanza-app-35ca2.web.app') {
-        location.replace('https://' + customerHost + '/t' + location.hash);
+        location.replace('https://cleanza.com.tr/t' + location.hash);
         return;
       }
       var token = location.hash.slice(1);
