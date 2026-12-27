@@ -1,0 +1,37 @@
+{
+  "format": [
+    ["tolga dindar", "Tolga Dindar"],
+    ["TOLGA DİNDAR", "Tolga Dindar"],
+    ["  tolga   DINDAR ", "Tolga Dindar"],
+    ["ibrahim yıldız", "İbrahim Yıldız"],
+    ["IBRAHIM YILDIZ", "İbrahim Yıldız"],
+    ["ALI YILMAZ", "Ali Yılmaz"],
+    ["IŞIL ÇIKRIK", "Işıl Çıkrık"],
+    ["TOLGA DINDAR", "Tolga Dindar"],
+    ["SINAN KILIC", "Sinan Kılıc"],
+    ["BEYAZIT KARADENIZ", "Beyazıt Karadeniz"],
+    ["HAKKI ÇIRAK", "Hakkı Çırak"],
+    ["CIHAN ŞEN", "Cihan Şen"],
+    ["Ismail Aydın", "İsmail Aydın"],
+    ["ELIF ŞAHİN", "Elif Şahin"],
+    ["EMINE CETIN", "Emine Cetin"],
+    ["ayşe nur demir-kaya", "Ayşe Nur Demir-Kaya"],
+    ["m. ali kaya", "M. Ali Kaya"],
+    ["Ronald McDonald", "Ronald McDonald"],
+    ["o'brien sean", "O'Brien Sean"],
+    ["tOLGA dİNDAR", "Tolga Dindar"],
+    ["josé garcía", "José García"],
+    ["Tolga D.", "Tolga D."],
+    ["", ""]
+  ],
+  "accepted": [
+    "Tolga Dindar", "ayşe nur demir", "Su Ay", "M. Ali Kaya", "Ng Li", "José García", "Hans Schmidt",
+    "Can Öz", "Yusuf Işık", "Ahmet Usta", "Sean O'Brien", "Ayşe Demir-Kaya", "Мария Иванова", "Krystyna Wright"
+  ],
+  "rejected": [
+    "", "P P", "P", "Tolga", "Tolga D", "Tolga D.", "asd asd", "asdf qwer", "sjsjjsjs dkksks", "Test Kullanıcı",
+    "deneme deneme", "Mehmet Mehmet", "aaaa bbbb", "tolga35 dindar", "tolga@gmail.com", "Ad Soyad",
+    "Usta Ahmet", "12345", "Tolgaaaa Dindar", "xx yy", "Google Kullanıcısı", "🙂 🙂"
+  ],
+  "business": ["ABC Yapı Ltd. Şti.", "Yılmaz İnşaat", "Kaya Elektrik Hizmetleri", "Demir Klima"]
+}

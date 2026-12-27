@@ -26,6 +26,7 @@ import {
   separateBuyerUid,
 } from './phone_identity_registry';
 import { isInternalOrTestEmail } from '../admin/incomplete_signups';
+import { tidyName } from './person_name';
 import { PROTECTED_SUPER_ADMIN_UID } from '../admin/staff_permissions';
 import { isApprovedProviderDoc } from '../marketplace/provider_match_helpers';
 import {
@@ -423,10 +424,12 @@ async function provisionSeparateBuyerSession(phone: string, ownerUid: string, ow
 }
 
 export function sanitizeDisplayName(raw: unknown): string {
-  return String(raw ?? '')
-    .replace(/[^\p{L}\p{N} .'\-]/gu, '')
-    .trim()
-    .slice(0, 80);
+  return tidyName(
+    String(raw ?? '')
+      .replace(/[^\p{L}\p{N} .'\-]/gu, '')
+      .trim()
+      .slice(0, 80),
+  );
 }
 
 const USE_GOOGLE_MESSAGE =

@@ -34,6 +34,7 @@ import '../core/routing/app_mode_navigation.dart';
 import '../core/routing/auth_route_guard.dart' show LoginEntryScreen;
 import '../core/routing/staff_routing.dart';
 import '../core/theme/app_theme.dart';
+import '../core/users/real_name_validation.dart';
 import '../widgets/phone_verification_gate.dart';
 import '../utils/feedback_utils.dart';
 import '../config/support_config.dart';
@@ -873,10 +874,14 @@ class ProfileScreenLegacy extends ConsumerWidget {
               child: ElevatedButton(
                 onPressed: () async {
                   try {
-                    if (displayNameController.text.trim().isEmpty) {
+                    final name = RealNameValidation.tidy(
+                      displayNameController.text.trim(),
+                    );
+                    final nameError = RealNameValidation.validateFullName(name);
+                    if (nameError != null && name != user.displayName) {
                       showThemedSnackBar(
                         context,
-                        "Ad Soyad alanı boş bırakılamaz",
+                        nameError,
                         type: FeedbackType.error,
                       );
                       return;
@@ -892,7 +897,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
 
                     final firestoreService = ref.read(firestoreServiceProvider);
                     final updatedUser = user.copyWith(
-                      displayName: displayNameController.text.trim(),
+                      displayName: name,
                       phoneNumber: phoneController.text.trim(),
                       bio: bioController.text.trim().isNotEmpty
                           ? bioController.text.trim()
@@ -903,9 +908,7 @@ class ProfileScreenLegacy extends ConsumerWidget {
 
                     final authUser = FirebaseAuth.instance.currentUser;
                     if (authUser != null) {
-                      await authUser.updateDisplayName(
-                        displayNameController.text.trim(),
-                      );
+                      await authUser.updateDisplayName(name);
                       await authUser.reload();
                     }
 

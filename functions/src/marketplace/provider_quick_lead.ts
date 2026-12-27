@@ -19,6 +19,7 @@ import { canonicalProvince } from '../admin/tr_provinces';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { isValidTurkishMobileE164, normalizePhoneE164, text } from '../identity/phone_verification_core';
 import { sanitizeDisplayName } from '../identity/phone_otp';
+import { looksLikeBusinessName, personNameProblem, REAL_NAME_MESSAGE, tidyName } from '../identity/person_name';
 import {
   FormAccountOutcome,
   normalizeEmail,
@@ -339,7 +340,7 @@ async function saveSellerCallback(
 }
 
 export async function submitProviderQuickLeadHandler(request: CallableRequest) {
-  const fullName = text(request.data?.fullName);
+  const fullName = tidyName(text(request.data?.fullName));
   const phone = normalizePhoneE164(request.data?.phone);
 
   if (!fullName || fullName.length > 120) {
@@ -355,8 +356,13 @@ export async function submitProviderQuickLeadHandler(request: CallableRequest) {
       subjectId: callerKey(request), action: 'providerQuickLead',
       maxAttempts: FORM_SUBMITS_PER_HOUR, windowSeconds: 3600,
     });
+    if (!looksLikeBusinessName(fullName) && personNameProblem(fullName)) {
+      throw new HttpsError('invalid-argument', REAL_NAME_MESSAGE);
+    }
     return saveSellerCallback(fullName, phone, attribution, city);
   }
+  // This form opens an account, so it asks for a first and last name.
+  if (personNameProblem(fullName)) throw new HttpsError('invalid-argument', REAL_NAME_MESSAGE);
   const typedEmail = text(request.data?.email);
   const email = normalizeEmail(typedEmail);
   if (typedEmail && !email) {

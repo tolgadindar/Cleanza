@@ -12,11 +12,11 @@ class PublicDisplayName {
     required String firstName,
     required String lastName,
   }) {
-    final first = _capitalizeWord(firstName.trim());
+    final first = RealNameValidation.format(firstName);
     final last = lastName.trim();
     if (first.isEmpty) return customerFallback;
     if (last.isEmpty) return first;
-    final initial = _capitalizeWord(last[0]);
+    final initial = RealNameValidation.format(last[0]);
     return '$first $initial.';
   }
 
@@ -53,7 +53,7 @@ class PublicDisplayName {
     if (parts.length >= 2) {
       return build(firstName: parts.first, lastName: parts.last);
     }
-    return _capitalizeWord(raw);
+    return RealNameValidation.tidy(raw);
   }
 
   static String fullLegalName(UserModel? user, {String fallback = ''}) {
@@ -79,11 +79,5 @@ class PublicDisplayName {
     final display = (map['displayName'] as String?)?.trim();
     if (display != null && display.isNotEmpty) return display;
     return fallback;
-  }
-
-  static String _capitalizeWord(String value) {
-    if (value.isEmpty) return value;
-    if (value.length == 1) return value.toUpperCase();
-    return value[0].toUpperCase() + value.substring(1).toLowerCase();
   }
 }

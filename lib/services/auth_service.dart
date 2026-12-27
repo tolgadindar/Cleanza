@@ -15,6 +15,7 @@ import '../core/firebase/firestore_bootstrap.dart';
 import '../core/test_accounts/test_account_constants.dart';
 import '../core/super_test/strict_super_test_login_write_policy.dart';
 import '../core/trust/trust_validation.dart';
+import '../core/users/real_name_validation.dart';
 import '../models/user_model.dart';
 import 'analytics_service.dart';
 
@@ -76,7 +77,7 @@ class AuthService {
       if (credential.user != null) {
         final safeDisplayName =
             (displayName != null && displayName.trim().isNotEmpty)
-            ? displayName.trim()
+            ? RealNameValidation.tidy(displayName.trim())
             : email.split('@').first; // isim boşsa email'den üret
 
         // Display name güncelle
@@ -424,10 +425,11 @@ class AuthService {
       phoneVerified:
           normalizedPhone != null && firebaseUser.phoneNumber != null,
       phoneVerificationRequired: normalizedPhone == null,
-      displayName:
-          firebaseUser.displayName ??
-          firebaseUser.email?.split('@').first ??
-          'Kullanıcı',
+      displayName: RealNameValidation.tidy(
+        firebaseUser.displayName ??
+            firebaseUser.email?.split('@').first ??
+            'Kullanıcı',
+      ),
       photoUrl: firebaseUser.photoURL,
       userType: userType,
       roles: [userType],
@@ -531,7 +533,7 @@ class AuthService {
                 .trim();
       }
       displayName = displayName?.isNotEmpty == true
-          ? displayName
+          ? RealNameValidation.tidy(displayName!)
           : (firebaseUser.email?.split('@').first ?? 'Kullanıcı');
 
       // Yeni kullanıcı - Firestore'a kaydet
