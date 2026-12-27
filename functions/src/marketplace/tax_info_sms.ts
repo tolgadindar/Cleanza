@@ -16,8 +16,11 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 
 import { isInternalOrTestEmail } from '../admin/incomplete_signups';
 import { isValidTurkishMobileE164, normalizePhoneE164 } from '../identity/phone_verification_core';
-import { NOTIFICATION_SMS_SECRETS } from '../notifications/notification_secrets';
+import { createNotificationForUser } from '../notifications/notification_engine';
+import { NOTIFICATION_CHANNEL_SECRETS } from '../notifications/notification_secrets';
+import { sendPushToUser } from '../notifications/push_provider';
 import { checkNetgsmAccess, sendInfoSmsBatch } from '../notifications/sms_provider';
+import { isCompleteFinanceProfile } from '../payments/provider_finance_private';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { isWithinSmsHours } from './provider_document_nudge';
 import { isApprovedProviderDoc } from './provider_match_helpers';
@@ -64,7 +67,7 @@ export function taxInfoSmsSkip(user: Json | undefined, finance: Json): TaxInfoSk
   }
   if (!isApprovedProviderDoc({ uid: '', ...user })) return 'not_approved';
   if (user.outreachOptOut === true) return 'opt_out';
-  if (review.startsWith('pending_') || review.startsWith('approved')) return 'already_filled';
+  if (review.startsWith('pending_') || review.startsWith('approved') || isCompleteFinanceProfile(finance)) return 'already_filled';
   return userPhone(user) ? null : 'no_phone';
 }
 
@@ -130,15 +133,92 @@ export async function runTaxInfoSms(nowMs: number) {
   return lastRun;
 }
 
+/**
+ * The same reminder as an in-app notification, push and e-mail, for when the SMS
+ * cannot go out. Own switch, system_settings/taxInfoReminder: { enabled, dryRun,
+ * uids }, same rules: off by default, counts first, claimed once, never repeated.
+ */
+export const TAX_INFO_REMINDER_SETTINGS = 'taxInfoReminder';
+export const TAX_INFO_REMINDER = {
+  title: 'Vergi ve ödeme bilgileriniz eksik',
+  body:
+    'Cleanza hesabınızda vergi ve ödeme bilgisi (IBAN) eksik. Bu bilgiler tamamlanmadan ' +
+    'teklif veremezsiniz. Uygulamada Profil > Vergi & Ödeme Bilgileri bölümünden ekleyebilirsiniz.',
+  actionRoute: '/provider_home',
+  emailSubject: 'Cleanza | Vergi ve ödeme bilgileriniz eksik',
+};
+
+export async function runTaxInfoReminder(nowMs: number) {
+  const ref = db().collection('system_settings').doc(TAX_INFO_REMINDER_SETTINGS);
+  const settings = ((await ref.get()).data() ?? {}) as Json;
+  if (settings.enabled !== true || settings.claimedAt) return null;
+
+  const dryRun = settings.dryRun !== false;
+  const uids = Array.isArray(settings.uids) ? [...new Set(settings.uids.map(String).filter(Boolean))] : [];
+  const listOk = uids.length > 0 && uids.length <= TAX_INFO_MAX_LIST;
+  const targets: string[] = [];
+  for (const uid of listOk ? uids : []) {
+    const user = (await db().collection('users').doc(uid).get()).data() as Json | undefined;
+    const finance = ((await db().collection('providerFinancePrivate').doc(uid).get()).data() ?? {}) as Json;
+    const skip = taxInfoSmsSkip(user, finance);
+    if (!skip || skip === 'no_phone') targets.push(uid);
+  }
+  const lastRun: Json = { at: new Date(nowMs), dryRun, listOk, eligible: targets.length, status: 'counted' };
+  if (dryRun || !listOk) {
+    await ref.update({ lastRun, enabled: false });
+    return lastRun;
+  }
+  if (targets.length === 0 || !isWithinSmsHours(nowMs)) {
+    await ref.update({ lastRun });
+    return lastRun;
+  }
+
+  const claimed = await db().runTransaction(async (tx) => {
+    const now = ((await tx.get(ref)).data() ?? {}) as Json;
+    if (now.enabled !== true || now.dryRun !== false || now.claimedAt) return false;
+    tx.set(ref, { claimedAt: new Date(nowMs), claimedUids: targets }, { merge: true });
+    return true;
+  });
+  if (!claimed) return null;
+
+  let notified = 0;
+  let failed = 0;
+  const push = { sent: 0, no_token: 0, failed: 0 };
+  for (const uid of targets) {
+    try {
+      const { title, body, actionRoute, emailSubject } = TAX_INFO_REMINDER;
+      const id = await createNotificationForUser(
+        uid,
+        'financeProfileIncomplete',
+        { title, body, actionRoute, emailSubject },
+        { notificationId: `${uid}_taxInfoReminder`, channelAllowlist: ['inApp', 'email'] },
+      );
+      // Null = the usta switched these notifications off; then no push either.
+      if (!id) continue;
+      notified += 1;
+      push[(await sendPushToUser(uid, title, body, { type: 'finance' })).status] += 1;
+    } catch (error) {
+      failed += 1;
+      console.error('TAX_INFO_REMINDER_FAILED', { message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  Object.assign(lastRun, { status: 'sent', notified, failed, push });
+  await ref.update({ lastRun, enabled: false });
+  return lastRun;
+}
+
 export const taxInfoSmsCron = onSchedule(
   {
     schedule: 'every 10 minutes',
     timeZone: 'Europe/Istanbul',
     retryCount: 0,
     maxInstances: 1,
-    secrets: [...NOTIFICATION_SMS_SECRETS],
+    timeoutSeconds: 300,
+    secrets: [...NOTIFICATION_CHANNEL_SECRETS],
   },
   async () => {
+    const reminder = await runTaxInfoReminder(Date.now());
+    if (reminder) console.log('TAX_INFO_REMINDER_RUN', reminder);
     const run = await runTaxInfoSms(Date.now());
     if (run) {
       console.log('TAX_INFO_SMS_RUN', {

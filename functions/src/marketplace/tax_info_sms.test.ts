@@ -49,6 +49,23 @@ provider.sendInfoSmsBatch = async (p: { toPhones: string[]; message: string }) =
   sent.push(p);
   return { status: smsStatus, jobId: smsStatus === 'sent' ? '99' : undefined };
 };
+let notified: { uid: string; options: Doc }[] = [];
+let pushed: string[] = [];
+let optedOut = new Set<string>();
+require('../notifications/notification_engine').createNotificationForUser = async (
+  uid: string,
+  _event: string,
+  _payload: Doc,
+  options: Doc,
+) => {
+  if (optedOut.has(uid)) return null;
+  notified.push({ uid, options });
+  return options.notificationId;
+};
+require('../notifications/push_provider').sendPushToUser = async (uid: string) => {
+  pushed.push(uid);
+  return { status: uid === 'u1' ? 'sent' : 'no_token' };
+};
 const sms = require('./tax_info_sms') as typeof import('./tax_info_sms');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
@@ -166,5 +183,47 @@ describe('tax and payment details SMS', () => {
       no_phone: 1,
       no_account: 1,
     });
+  });
+});
+
+describe('the same reminder as app notification and e-mail', () => {
+  const reminder = (value: Doc) => store.set('system_settings/taxInfoReminder', value);
+  beforeEach(() => {
+    store = new Map();
+    sent = [];
+    notified = [];
+    pushed = [];
+    optedOut = new Set();
+    usta('u1');
+    usta('u2');
+    usta('off');
+    usta('filled', {}, { reviewStatus: 'approved_for_invoice' });
+  });
+
+  it('counts first and sends nothing', async () => {
+    reminder({ enabled: true, uids: ['u1', 'u2', 'filled'] });
+    const run = await sms.runTaxInfoReminder(NOON);
+    assert.deepEqual([run?.status, run?.eligible], ['counted', 2]);
+    assert.deepEqual([notified.length, pushed.length], [0, 0]);
+    assert.equal(await sms.runTaxInfoReminder(NOON + 600_000), null);
+  });
+
+  it('goes out once, never as SMS, and respects switched-off notifications', async () => {
+    optedOut.add('off');
+    reminder({ enabled: true, dryRun: false, uids: ['u1', 'u2', 'off', 'filled'] });
+    const run = await sms.runTaxInfoReminder(NOON);
+    assert.deepEqual([run?.notified, run?.push], [2, { sent: 1, no_token: 1, failed: 0 }]);
+    assert.deepEqual(pushed, ['u1', 'u2']);
+    for (const n of notified) assert.deepEqual(n.options.channelAllowlist, ['inApp', 'email']);
+    assert.equal(sent.length, 0);
+    assert.equal(await sms.runTaxInfoReminder(NOON + 600_000), null);
+  });
+
+  it('waits for 09:00-21:00', async () => {
+    reminder({ enabled: true, dryRun: false, uids: ['u1'] });
+    await sms.runTaxInfoReminder(NIGHT);
+    assert.equal(notified.length, 0);
+    await sms.runTaxInfoReminder(NOON);
+    assert.equal(notified.length, 1);
   });
 });
