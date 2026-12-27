@@ -22,7 +22,7 @@ export function trDate(ms: number): string {
   }).format(new Date(ms));
 }
 
-function trMoney(value: number): string {
+export function trMoney(value: number): string {
   return `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)} TL`;
 }
 
@@ -149,6 +149,6 @@ export function withdrawalReceiptEmail(input: {
 export function withdrawalSellerText(input: { title: string; takeBackByMs: number }): { title: string; body: string } {
   return {
     title: 'Müşteri cayma bildirdi',
-    body: `${input.title}: ${trDate(input.takeBackByMs)} gününe kadar müşteriyle gün kararlaştırın ve ürünü ücretsiz söküp geri alın. Aktarılan tutarı satıcı şartlarına göre geri ödersiniz.`,
+    body: `${input.title}: ${trDate(input.takeBackByMs)} gününe kadar müşteriyle gün kararlaştırın ve ürünü ücretsiz söküp geri alın. Montaj ücretinizin sizde kalması ve geri ödeyeceğiniz tutar satıcı şartlarına göre belirlenir; sonucu size bildiririz.`,
   };
 }

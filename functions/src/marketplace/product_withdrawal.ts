@@ -18,14 +18,16 @@ import { NOTIFICATION_CHANNEL_SECRETS } from '../notifications/notification_secr
 import { sendPushToUser } from '../notifications/push_provider';
 import { notifyStaffOfEvent } from '../notifications/staff_alert';
 import { applyProviderReleaseHoldInternal } from './dispute_system';
-import { trDate, withdrawalReceiptEmail, withdrawalSellerText } from './product_buyer_messages';
+import { trDate, trMoney, withdrawalReceiptEmail, withdrawalSellerText } from './product_buyer_messages';
 import {
   endOfIstanbulDayAfter,
   isCancelInProgress,
   isProductInstallJob,
+  productInstallEvidenceOk,
   productOrderStage,
 } from './product_order_core';
 import { resolveLeadAlertRecipient } from './provider_quick_lead';
+import { withdrawalSettlement } from './product_seller_terms';
 
 type Json = Record<string, unknown>;
 const db = () => adminFirestore();
@@ -75,7 +77,7 @@ async function holdUnreleasedPayment(
 
 const PAYMENT_STATE_NOTE: Record<WithdrawalPaymentState, string> = {
   held: 'Satıcıya aktarım durduruldu (finans beklemesi).',
-  released: 'Para satıcıya aktarılmış: satıcıdan geri alınacak.',
+  released: 'Para satıcıya aktarılmış: aşağıdaki tutar satıcıdan geri alınacak.',
   none: 'Bekleyen iyzico aktarımı yok.',
   failed: 'DİKKAT: satıcıya aktarım durdurulamadı, elle kontrol edin.',
 };
@@ -162,6 +164,7 @@ export async function recordProductWithdrawal(
     }
   }
 
+  const settlement = withdrawalSettlement(job);
   const seller = withdrawalSellerText({ title, takeBackByMs });
   await Promise.all([
     createNotificationForUser(
@@ -205,6 +208,9 @@ export async function recordProductWithdrawal(
                 `Sipariş no: ${jobId}`,
                 `Bildirim: ${trDate(noticeAtMs)}. Satıcının ürünü geri alma sınırı: ${trDate(takeBackByMs)}.`,
                 PAYMENT_STATE_NOTE[payment],
+                `Satıcı kusuru yoksa: satıcıda kalan montaj ücreti ${trMoney(settlement.installFeeKept)} (Cleanza karşılar), satıcının geri ödeyeceği ${trMoney(settlement.sellerRepays)}.`,
+                `Montaj fotoğrafı: ${productInstallEvidenceOk(job) ? 'var, onaydan önce bakın' : 'YOK, montaj ücreti satıcıda kalmaz'}. Ürün ayıplı veya yanlışsa ya da montaj hatalıysa satıcı tutarın tamamını geri öder.`,
+                'Müşteriye her durumda ödemesinin tamamı iade edilir.',
                 'Müşteri iadesi elle yapılır: ürün satıcıya teslim edildikten sonra en geç 14 gün içinde.',
               ].join('\n'),
             }),

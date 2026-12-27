@@ -56,7 +56,10 @@ function seed(overrides: Record<string, unknown> = {}, orderOverrides: Record<st
     district: 'Konak',
     city: 'İzmir',
     paymentIntentId: 'pay1',
-    productItems: [{ title: 'Avize', quantity: 2 }],
+    agreedPrice: 10000,
+    productItems: [
+      { title: 'Avize', quantity: 2, unitProductPrice: 4500, unitInstallFee: 400, unitExtraInstallFee: 100, lineProviderAmount: 10000 },
+    ],
     productOrder: {
       stage: 'installed',
       createdAt: stamp(INSTALLED - 86_400_000),
@@ -137,6 +140,9 @@ describe('cayma bildirimi', () => {
       applyHold: async () => assert.fail('hold'),
     });
     assert.match(sent[1].body, /satıcıdan geri alınacak/);
+    assert.match(sent[1].body, /satıcıda kalan montaj ücreti 1\.000,00 TL.*geri ödeyeceği 9\.000,00 TL/);
+    assert.match(sent[1].body, /Montaj fotoğrafı: YOK/);
+    assert.match(sent[1].body, /her durumda ödemesinin tamamı iade edilir/);
   });
 
   it('ikinci basışta aynı teyit döner, yeni kayıt ve e-posta olmaz', async () => {
@@ -219,11 +225,25 @@ describe('satıcı şartları', () => {
       `productSellerTerms/seller/acceptances/${terms.SELLER_TERMS_VERSION}`,
     ]);
     assert.equal(writes[1].data.acceptedByUid, 'seller');
-    assert.equal(writes[1].data.items.length, 2);
+    assert.equal(writes[1].data.items.length, terms.SELLER_TERMS_ITEMS.length);
     store.set('productSellerTerms/seller', { version: 'eski' });
     assert.equal(await terms.hasAcceptedSellerTerms('seller'), false);
     store.set('productSellerTerms/seller', { version: terms.SELLER_TERMS_VERSION });
     assert.equal(await terms.hasAcceptedSellerTerms('seller'), true);
+  });
+
+  it('montaj ücreti üst sınıra kadar satıcıda kalır, sınır metinle aynıdır', () => {
+    const job = (unitInstallFee: number, quantity: number, agreedPrice: number) => ({
+      agreedPrice,
+      productItems: [{ quantity, unitInstallFee, unitExtraInstallFee: 0 }],
+    });
+    assert.deepEqual(terms.withdrawalSettlement(job(500, 1, 5500)), { installFeeKept: 500, sellerRepays: 5000 });
+    assert.deepEqual(terms.withdrawalSettlement(job(900, 3, 12700)), { installFeeKept: 2000, sellerRepays: 10700 });
+    // Eksik kayıt: usta lehine tutar uydurulmaz.
+    assert.deepEqual(terms.withdrawalSettlement({ agreedPrice: 3000 }), { installFeeKept: 0, sellerRepays: 3000 });
+    assert.equal(terms.INSTALL_FEE_COVER_LIMIT, 2000);
+    assert.match(terms.SELLER_TERMS_ITEMS[0], /en çok 2\.000 TL/);
+    assert.match(terms.SELLER_TERMS_ITEMS[2], /müşteriden ücret istemez/);
   });
 
   const catalog = readFileSync(join(__dirname, '../../src/marketplace/product_catalog.ts'), 'utf8');

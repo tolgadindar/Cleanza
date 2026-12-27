@@ -47,7 +47,10 @@ function seed(overrides = {}, orderOverrides = {}) {
         district: 'Konak',
         city: 'İzmir',
         paymentIntentId: 'pay1',
-        productItems: [{ title: 'Avize', quantity: 2 }],
+        agreedPrice: 10000,
+        productItems: [
+            { title: 'Avize', quantity: 2, unitProductPrice: 4500, unitInstallFee: 400, unitExtraInstallFee: 100, lineProviderAmount: 10000 },
+        ],
         productOrder: {
             stage: 'installed',
             createdAt: stamp(INSTALLED - 86400000),
@@ -119,6 +122,9 @@ function mailbox() {
             applyHold: async () => node_assert_1.strict.fail('hold'),
         });
         node_assert_1.strict.match(sent[1].body, /satıcıdan geri alınacak/);
+        node_assert_1.strict.match(sent[1].body, /satıcıda kalan montaj ücreti 1\.000,00 TL.*geri ödeyeceği 9\.000,00 TL/);
+        node_assert_1.strict.match(sent[1].body, /Montaj fotoğrafı: YOK/);
+        node_assert_1.strict.match(sent[1].body, /her durumda ödemesinin tamamı iade edilir/);
     });
     (0, node_test_1.it)('ikinci basışta aynı teyit döner, yeni kayıt ve e-posta olmaz', async () => {
         seed({}, { withdrawal: { noticeAt: stamp(nowMs) } });
@@ -192,11 +198,24 @@ function mailbox() {
             `productSellerTerms/seller/acceptances/${terms.SELLER_TERMS_VERSION}`,
         ]);
         node_assert_1.strict.equal(writes[1].data.acceptedByUid, 'seller');
-        node_assert_1.strict.equal(writes[1].data.items.length, 2);
+        node_assert_1.strict.equal(writes[1].data.items.length, terms.SELLER_TERMS_ITEMS.length);
         store.set('productSellerTerms/seller', { version: 'eski' });
         node_assert_1.strict.equal(await terms.hasAcceptedSellerTerms('seller'), false);
         store.set('productSellerTerms/seller', { version: terms.SELLER_TERMS_VERSION });
         node_assert_1.strict.equal(await terms.hasAcceptedSellerTerms('seller'), true);
+    });
+    (0, node_test_1.it)('montaj ücreti üst sınıra kadar satıcıda kalır, sınır metinle aynıdır', () => {
+        const job = (unitInstallFee, quantity, agreedPrice) => ({
+            agreedPrice,
+            productItems: [{ quantity, unitInstallFee, unitExtraInstallFee: 0 }],
+        });
+        node_assert_1.strict.deepEqual(terms.withdrawalSettlement(job(500, 1, 5500)), { installFeeKept: 500, sellerRepays: 5000 });
+        node_assert_1.strict.deepEqual(terms.withdrawalSettlement(job(900, 3, 12700)), { installFeeKept: 2000, sellerRepays: 10700 });
+        // Eksik kayıt: usta lehine tutar uydurulmaz.
+        node_assert_1.strict.deepEqual(terms.withdrawalSettlement({ agreedPrice: 3000 }), { installFeeKept: 0, sellerRepays: 3000 });
+        node_assert_1.strict.equal(terms.INSTALL_FEE_COVER_LIMIT, 2000);
+        node_assert_1.strict.match(terms.SELLER_TERMS_ITEMS[0], /en çok 2\.000 TL/);
+        node_assert_1.strict.match(terms.SELLER_TERMS_ITEMS[2], /müşteriden ücret istemez/);
     });
     const catalog = (0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '../../src/marketplace/product_catalog.ts'), 'utf8');
     const body = (from, to) => catalog.slice(catalog.indexOf(from), catalog.indexOf(to));

@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUYER_ORDERS_PATH = exports.DISTANCE_SALES_URL = void 0;
 exports.trDate = trDate;
+exports.trMoney = trMoney;
 exports.orderInfoEmail = orderInfoEmail;
 exports.withdrawalReceiptEmail = withdrawalReceiptEmail;
 exports.withdrawalSellerText = withdrawalSellerText;
@@ -131,6 +132,6 @@ function withdrawalReceiptEmail(input) {
 function withdrawalSellerText(input) {
     return {
         title: 'Müşteri cayma bildirdi',
-        body: `${input.title}: ${trDate(input.takeBackByMs)} gününe kadar müşteriyle gün kararlaştırın ve ürünü ücretsiz söküp geri alın. Aktarılan tutarı satıcı şartlarına göre geri ödersiniz.`,
+        body: `${input.title}: ${trDate(input.takeBackByMs)} gününe kadar müşteriyle gün kararlaştırın ve ürünü ücretsiz söküp geri alın. Montaj ücretinizin sizde kalması ve geri ödeyeceğiniz tutar satıcı şartlarına göre belirlenir; sonucu size bildiririz.`,
     };
 }
