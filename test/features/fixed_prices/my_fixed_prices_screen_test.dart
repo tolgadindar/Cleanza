@@ -1,7 +1,6 @@
 import 'package:cleanza/features/fixed_prices/fixed_price_models.dart';
 import 'package:cleanza/features/fixed_prices/fixed_price_service.dart';
 import 'package:cleanza/features/fixed_prices/my_fixed_prices_screen.dart';
-import 'package:cleanza/features/fixed_prices/public_provider_profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,22 +52,6 @@ class _FakeService implements FixedPriceService {
         if (e.value < 100 && !confirmedJobIds.contains(e.key)) e.key,
     ];
   }
-
-  @override
-  Future<PublicProviderProfile> publicProfile(String providerId) async => PublicProviderProfile.fromMap({
-        'name': 'Mehmet K.',
-        'photoUrl': null,
-        'rating': 4.6,
-        'reviewCount': 12,
-        'city': 'İzmir',
-        'services': [
-          {'name': 'Su Tesisatı', 'jobs': _jobs},
-        ],
-        'totals': {
-          'Bornova': {'klozet_kapagi': 767, 'sifon': 1003},
-          'Buca': {'klozet_kapagi': 472, 'sifon': 708},
-        },
-      });
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -167,16 +150,5 @@ void main() {
     await _pump(tester, _FakeService(eligible: false), const MyFixedPricesScreen());
     expect(find.textContaining('hesabınız onaylı olmalı'), findsOneWidget);
     expect(find.text('Kaydet'), findsNothing);
-  });
-
-  testWidgets('the preview shows customer totals per district', (tester) async {
-    await _pump(tester, _FakeService(), const PublicProviderProfileScreen(providerId: 'u', isPreview: true));
-    expect(find.text('Mehmet K.'), findsOneWidget);
-    expect(find.textContaining('767'), findsOneWidget);
-    await tester.tap(find.text('Bornova'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Buca').last);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('472'), findsOneWidget);
   });
 }

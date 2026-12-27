@@ -1,0 +1,190 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../features/fixed_prices/fixed_price_models.dart';
+import '../../features/fixed_prices/fixed_price_service.dart';
+import '../../features/products/product_install_areas.dart';
+import '../../features/products/product_marketplace_models.dart' show formatTry;
+import '../../models/staff_model.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import 'crm_provider_360_screen.dart';
+import 'widgets/crm_dashboard_widgets.dart';
+
+final fixedPriceEntriesProvider = FutureProvider.autoDispose<List<FixedPriceEntry>>(
+  (ref) => ref.watch(fixedPriceServiceProvider).listForStaff(),
+);
+
+/// CRM "Sabit fiyat girişleri": which approved ustas have entered their fixed
+/// prices. Read only; opening an usta leads to Usta 360.
+class CrmFixedPricesScreen extends ConsumerStatefulWidget {
+  const CrmFixedPricesScreen({super.key, required this.staff});
+
+  final StaffModel staff;
+
+  @override
+  ConsumerState<CrmFixedPricesScreen> createState() => _CrmFixedPricesScreenState();
+}
+
+class _CrmFixedPricesScreenState extends ConsumerState<CrmFixedPricesScreen> {
+  static const _allCities = 'Tüm iller';
+  static const _noCity = 'İli yazılmamış';
+
+  /// Prices are collected in İzmir first.
+  String _city = 'İzmir';
+  FixedPriceStatus? _status;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = ref.watch(fixedPriceEntriesProvider);
+    return Scaffold(
+      backgroundColor: AppTheme.backgroundOlive,
+      appBar: const CleanzaWorkspaceAppBar(title: 'Sabit fiyat girişleri'),
+      body: entries.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Padding(
+          padding: const EdgeInsets.all(16),
+          child: CrmQueryErrorCard(
+            queryName: 'Sabit fiyat girişleri',
+            error: error,
+            onRetry: () => ref.invalidate(fixedPriceEntriesProvider),
+          ),
+        ),
+        data: _list,
+      ),
+    );
+  }
+
+  Widget _list(List<FixedPriceEntry> all) {
+    final named = {'İzmir', for (final e in all) if (e.city.isNotEmpty) e.city}.toList()
+      ..sort(ProductInstallAreas.compareTurkish);
+    final cities = [_allCities, ...named, if (all.any((e) => e.city.isEmpty)) _noCity];
+    final city = cities.contains(_city) ? _city : _allCities;
+    final inCity = [
+      for (final e in all)
+        if (city == _allCities || e.city == (city == _noCity ? '' : city)) e,
+    ];
+    final visible = [
+      for (final e in inCity)
+        if (_status == null || e.status == _status) e,
+    ];
+    return RefreshIndicator(
+      color: AppTheme.accentMustard,
+      onRefresh: () => ref.refresh(fixedPriceEntriesProvider.future),
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: visible.isEmpty ? 2 : visible.length + 1,
+        itemBuilder: (context, i) {
+          if (i == 0) return _filters(cities, city, inCity);
+          if (visible.isEmpty) return const CrmEmptyState(message: 'Bu seçimde usta yok.');
+          return _EntryTile(
+            key: ValueKey('fixed-price-${visible[i - 1].providerId}'),
+            entry: visible[i - 1],
+            staff: widget.staff,
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _chip(String label, FixedPriceStatus? status, int count) => ChoiceChip(
+        label: Text('$label ($count)'),
+        labelStyle: Theme.of(context).textTheme.bodyMedium!.copyWith(color: AppTheme.textCream),
+        selected: _status == status,
+        onSelected: (_) => setState(() => _status = status),
+      );
+
+  Widget _filters(List<String> cities, String city, List<FixedPriceEntry> inCity) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Onaylı olup listedeki işlerden en az birini yapan ustalar. '
+              '"Fiyat girdi" için en az bir iş fiyatı ve bir ilçe servis ücreti gerekir.',
+              style: TextStyle(color: AppTheme.secondaryGrey),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: ValueKey('fixed-price-city-$city'),
+              initialValue: city,
+              isExpanded: true,
+              dropdownColor: AppTheme.surfaceOlive,
+              style: Theme.of(context).textTheme.bodyLarge!.copyWith(color: AppTheme.textCream),
+              decoration: const InputDecoration(labelText: 'İl', border: OutlineInputBorder()),
+              items: [for (final c in cities) DropdownMenuItem(value: c, child: Text(c))],
+              onChanged: (c) => setState(() => _city = c ?? city),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _chip('Hepsi', null, inCity.length),
+                for (final status in FixedPriceStatus.values)
+                  _chip(status.label, status, inCity.where((e) => e.status == status).length),
+              ],
+            ),
+          ],
+        ),
+      );
+}
+
+class _EntryTile extends StatelessWidget {
+  const _EntryTile({super.key, required this.entry, required this.staff});
+
+  final FixedPriceEntry entry;
+  final StaffModel staff;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = TextStyle(color: AppTheme.secondaryGrey, height: 1.4);
+    final saved = entry.confirmedAt;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ExpansionTile(
+        shape: const Border(),
+        title: Text(entry.name, style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700)),
+        subtitle: Text('${entry.services.join(', ')}\n${entry.summary}', style: muted),
+        trailing: CrmStatusChip(
+          label: entry.status.label,
+          color: switch (entry.status) {
+            FixedPriceStatus.ready => Colors.green,
+            FixedPriceStatus.partial => Colors.orange,
+            FixedPriceStatus.none => Colors.redAccent,
+          },
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        expandedAlignment: Alignment.topLeft,
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (entry.prices.isNotEmpty || entry.fees.isNotEmpty)
+            Text('Ustaya ödenecek tutarlar:', style: muted),
+          for (final p in entry.prices.entries) Text('${p.key}: ${formatTry(p.value)}', style: muted),
+          if (entry.fees.isNotEmpty)
+            Text(
+              'Servis ücreti: ${[
+                for (final f in entry.fees.entries) '${f.key} ${f.value == 0 ? 'ücretsiz' : formatTry(f.value)}',
+              ].join(', ')}',
+              style: muted,
+            ),
+          if (saved != null)
+            Text('Son kayıt: ${two(saved.day)}.${two(saved.month)}.${saved.year}', style: muted),
+          TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => CrmProvider360Screen(
+                  staff: staff,
+                  providerId: entry.providerId,
+                  initialName: entry.name,
+                ),
+              ),
+            ),
+            child: const Text('Ustayı aç'),
+          ),
+        ],
+      ),
+    );
+  }
+}
