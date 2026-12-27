@@ -80,7 +80,19 @@ void main() {
       );
       // CRM, a stored sign-in and a half-filled request keep the visitor there.
       expect(index, contains('(crm|dev)'));
-      expect(index, contains('firebase:authUser:'));
+      // Persistence.LOCAL keeps the sign-in in localStorage, not in IndexedDB.
+      expect(
+        File('lib/core/auth/auth_persistence.dart').readAsStringSync(),
+        contains('setPersistence(Persistence.LOCAL)'),
+      );
+      expect(
+        index,
+        matches(
+          RegExp(
+            r"Object\.keys\(localStorage\)\.some\([^\n]*'firebase:authUser:'",
+          ),
+        ),
+      );
       expect(index, contains('flutter.cleanza_job_draft_v1'));
     });
 
