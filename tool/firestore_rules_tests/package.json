@@ -1,0 +1,13 @@
+{
+  "name": "cleanza-firestore-rules-tests",
+  "private": true,
+  "description": "Runs firestore.rules on the Firestore emulator. Never touches a real project.",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-cleanza-rules --config ../../firebase.json \"node --test users_owner_write.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "firebase": "^12.0.0",
+    "firebase-tools": "^15.0.0"
+  }
+}
