@@ -25,6 +25,19 @@ class AccountDeletionService {
     );
   }
 
+  /// Whether what was typed confirms the deletion. The dotted İ is not on an
+  /// English keyboard, so "SIL", "sil" and "Sil" count as "SİL" too: account
+  /// deletion must work for everyone (App Store guideline 5.1.1(v)).
+  static bool isConfirmationText(String input) {
+    final folded = input
+        .trim()
+        .replaceAll('İ', 'i')
+        .replaceAll('ı', 'i')
+        .toLowerCase()
+        .replaceAll('\u0307', '');
+    return folded == 'sil';
+  }
+
   static String userMessage(Object error) {
     if (error is FirebaseFunctionsException) {
       if (error.code == 'failed-precondition') {

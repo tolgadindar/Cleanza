@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'ai_chat_consent.dart';
 import 'cleanza_assistant_icon.dart';
 
 enum _ChatAuthor { user, assistant }
@@ -40,6 +41,7 @@ class LlmChatView extends StatefulWidget {
     this.errorReplyText =
         'Bir sorun oldu, tekrar dener misin? Acil ise 0850 303 12 35\'ten ulaşabilirsin.',
     this.onApplyAction,
+    this.requiresAiConsent = false,
   });
 
   /// Assistant's opening message, shown before the user sends anything.
@@ -76,6 +78,11 @@ class LlmChatView extends StatefulWidget {
   /// throws on failure — the chat shows the failure, it doesn't swallow it.
   final Future<void> Function(Map<String, dynamic> action)? onApplyAction;
 
+  /// true for customers and ustas: no message can be typed or sent until they
+  /// agree once that an outside AI answers (see [AiChatConsent]). The CRM
+  /// Rehber leaves it false, its users are staff.
+  final bool requiresAiConsent;
+
   @override
   State<LlmChatView> createState() => _LlmChatViewState();
 }
@@ -89,10 +96,25 @@ class _LlmChatViewState extends State<LlmChatView> {
   String? _conversationId;
   bool _sending = false;
 
+  // null while the stored answer is being read.
+  late bool? _aiConsent = widget.requiresAiConsent ? null : true;
+
   @override
   void initState() {
     super.initState();
+    if (widget.requiresAiConsent) _loadAiConsent();
     _input.addListener(_onInputChanged);
+  }
+
+  Future<void> _loadAiConsent() async {
+    final granted = await AiChatConsent.isGranted();
+    // An answer given while this was loading wins.
+    if (mounted && _aiConsent == null) setState(() => _aiConsent = granted);
+  }
+
+  void _acceptAiConsent() {
+    setState(() => _aiConsent = true);
+    AiChatConsent.grant();
   }
 
   void _onInputChanged() => setState(() {});
@@ -118,7 +140,7 @@ class _LlmChatViewState extends State<LlmChatView> {
 
   Future<void> _send() async {
     final text = _input.text.trim();
-    if (text.isEmpty || _sending) return;
+    if (text.isEmpty || _sending || _aiConsent != true) return;
     _input.clear();
     setState(() {
       _messages.add(_ChatEntry(_ChatAuthor.user, text));
@@ -248,7 +270,10 @@ class _LlmChatViewState extends State<LlmChatView> {
             ),
           ),
         ),
-        _composer(),
+        if (_aiConsent == true)
+          _composer()
+        else if (_aiConsent == false)
+          AiChatConsentCard(onAccept: _acceptAiConsent),
       ],
     );
   }
