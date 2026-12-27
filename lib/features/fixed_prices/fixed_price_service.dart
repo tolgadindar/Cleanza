@@ -41,6 +41,6 @@ class FixedPriceService {
     return [for (final usta in answer['ustas'] as List) FixedPriceEntry.fromMap(usta as Map)];
   }
 
-  Future<PublicProviderProfile> publicProfile(String providerId) async =>
-      PublicProviderProfile.fromMap(await _call('getPublicProviderProfile', {'providerId': providerId}));
+  Future<PublicProviderPrices> publicPrices(String providerId) async =>
+      PublicProviderPrices.fromMap(await _call('getPublicProviderProfile', {'providerId': providerId}));
 }

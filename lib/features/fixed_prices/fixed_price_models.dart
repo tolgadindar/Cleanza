@@ -81,24 +81,11 @@ class MyFixedPrices {
   final bool termsAccepted;
 }
 
-/// What a customer sees of an usta: customer totals only, no phone or surname.
-class PublicProviderProfile {
-  const PublicProviderProfile({
-    required this.name,
-    required this.photoUrl,
-    required this.rating,
-    required this.reviewCount,
-    required this.city,
-    required this.services,
-    required this.totals,
-  });
+/// What a customer sees of an usta's prices: customer totals only.
+class PublicProviderPrices {
+  const PublicProviderPrices({required this.services, required this.totals});
 
-  factory PublicProviderProfile.fromMap(Map<dynamic, dynamic> map) => PublicProviderProfile(
-        name: '${map['name']}',
-        photoUrl: map['photoUrl'] as String?,
-        rating: (map['rating'] as num?)?.toDouble(),
-        reviewCount: (map['reviewCount'] as num).toInt(),
-        city: '${map['city']}',
+  factory PublicProviderPrices.fromMap(Map<dynamic, dynamic> map) => PublicProviderPrices(
         services: _groups(map['services']),
         totals: (map['totals'] as Map).map(
           (district, jobs) => MapEntry(
@@ -108,11 +95,6 @@ class PublicProviderProfile {
         ),
       );
 
-  final String name;
-  final String? photoUrl;
-  final double? rating;
-  final int reviewCount;
-  final String city;
   final List<FixedPriceServiceGroup> services;
 
   /// District -> job id -> total for that job alone, service fee included.
