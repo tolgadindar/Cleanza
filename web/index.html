@@ -89,6 +89,8 @@
       try {
         if (localStorage.getItem('flutter.cleanza_job_draft_v1') ||
             localStorage.getItem('flutter.cleanza_phone_request_token')) return;
+        // The app keeps sign-ins here (Persistence.LOCAL); older ones may still be in IndexedDB.
+        if (Object.keys(localStorage).some(function (key) { return key.indexOf('firebase:authUser:') === 0; })) return;
       } catch (_) { return; }
 
       function signedOut(done) {
