@@ -33,6 +33,8 @@ export type CleanzaPricingResult = {
 };
 
 export type CleanzaPricingOptions = {
+  /** Skips the log lines: a price list works out hundreds of totals per view. */
+  quiet?: boolean;
   isEmergency?: boolean;
   /**
    * Ürün + montaj siparişi (jobKind 'product_install'): aynı satıcıdan toplam
@@ -209,6 +211,8 @@ export function calculateCleanzaPricing(
     currency: config.currency,
     pricingVersion: config.pricingVersion,
   };
+
+  if (options.quiet) return pricing;
 
   console.log('PRICING_V2_CALCULATED', {
     providerAmount: pricing.providerAmount,
