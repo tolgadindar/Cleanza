@@ -119,6 +119,67 @@ class PublicProviderProfile {
   final Map<String, Map<String, num>> totals;
 }
 
+enum FixedPriceStatus {
+  ready('Fiyat girdi'),
+  partial('Eksik'),
+  none('Girmedi');
+
+  const FixedPriceStatus(this.label);
+  final String label;
+}
+
+/// One approved usta in the CRM price list; amounts are what the usta is paid.
+class FixedPriceEntry {
+  const FixedPriceEntry({
+    required this.providerId,
+    required this.name,
+    required this.city,
+    required this.services,
+    required this.status,
+    required this.jobCount,
+    required this.prices,
+    required this.fees,
+    required this.confirmedAt,
+  });
+
+  factory FixedPriceEntry.fromMap(Map<dynamic, dynamic> map) {
+    final confirmedAtMs = map['confirmedAtMs'] as num?;
+    return FixedPriceEntry(
+      providerId: '${map['providerId']}',
+      name: '${map['name']}',
+      city: '${map['city']}',
+      services: [for (final service in map['services'] as List) '$service'],
+      status: FixedPriceStatus.values.byName('${map['status']}'),
+      jobCount: (map['jobCount'] as num).toInt(),
+      prices: {for (final p in map['prices'] as List) '${p['title']}': p['amount'] as num},
+      fees: {for (final f in map['fees'] as List) '${f['district']}': f['amount'] as num},
+      confirmedAt:
+          confirmedAtMs == null ? null : DateTime.fromMillisecondsSinceEpoch(confirmedAtMs.toInt()),
+    );
+  }
+
+  final String providerId;
+  final String name;
+
+  /// Empty when the usta's record names no province.
+  final String city;
+  final List<String> services;
+  final FixedPriceStatus status;
+  final int jobCount;
+  final Map<String, num> prices;
+  final Map<String, num> fees;
+  final DateTime? confirmedAt;
+
+  /// What the usta still has to fill in.
+  String get summary => switch (status) {
+        FixedPriceStatus.ready => '$jobCount işten ${prices.length} fiyat, ${fees.length} ilçe',
+        FixedPriceStatus.partial => prices.isEmpty
+            ? 'Servis ücreti var, iş fiyatı yok'
+            : '${prices.length} iş fiyatı var, ilçe servis ücreti yok',
+        FixedPriceStatus.none => 'Yazabileceği $jobCount iş var',
+      };
+}
+
 /// A typed amount in whole lira; null when it is not one.
 int? parseWholeLira(String raw) {
   final value = parseTlAmount(raw.trim());

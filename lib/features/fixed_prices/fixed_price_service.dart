@@ -35,6 +35,12 @@ class FixedPriceService {
   Future<void> suggestJob(String suggestion) =>
       _call('suggestFixedPriceJob', {'suggestion': suggestion});
 
+  /// Staff only: every approved usta who can set prices.
+  Future<List<FixedPriceEntry>> listForStaff() async {
+    final answer = await _call('listProviderFixedPrices');
+    return [for (final usta in answer['ustas'] as List) FixedPriceEntry.fromMap(usta as Map)];
+  }
+
   Future<PublicProviderProfile> publicProfile(String providerId) async =>
       PublicProviderProfile.fromMap(await _call('getPublicProviderProfile', {'providerId': providerId}));
 }

@@ -7,6 +7,7 @@
  * true; an usta can always look at their own page.
  */
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
+import { assertStaffPermission, loadStaffContext } from '../admin/staff_permissions';
 import { canonicalProvince } from '../admin/tr_provinces';
 import { notifyStaffOfEvent } from '../notifications/staff_alert';
 import { readFinanceConfig } from '../pricing/finance_config';
@@ -16,6 +17,8 @@ import {
   FIXED_PRICE_SERVICES,
   FIXED_PRICE_TERMS,
   FIXED_PRICE_TERMS_VERSION,
+  FixedPriceEntry,
+  fixedPriceEntry,
   fixedPriceJobsFor,
   MAX_JOB_SUGGESTION_LENGTH,
   normalizeFixedPrices,
@@ -166,7 +169,34 @@ export async function getPublicProviderProfileHandler(request: CallableRequest<J
   );
 }
 
+/** CRM: which approved ustas have entered prices and which have not. Read only. */
+export async function listProviderFixedPricesHandler(request: CallableRequest<Json>) {
+  requireUid(request);
+  assertStaffPermission(await loadStaffContext(request), 'providers.read');
+  const users = db().collection('users');
+  const [byType, byFlag, saved] = await Promise.all([
+    users.where('userType', '==', 'provider').get(),
+    users.where('isProvider', '==', true).get(),
+    db().collection('providerFixedPrices').get(),
+  ]);
+  const savedById = new Map(saved.docs.map((doc) => [doc.id, doc.data()]));
+  const userById = new Map([...byType.docs, ...byFlag.docs].map((doc) => [doc.id, doc.data()]));
+  const ustas: FixedPriceEntry[] = [];
+  for (const [uid, user] of userById) {
+    const doc = savedById.get(uid);
+    const entry = fixedPriceEntry(uid, user, doc ? {
+      city: doc.city,
+      prices: amounts(doc.prices),
+      fees: amounts(doc.fees),
+      confirmedAtMs: doc.confirmedAt?.toMillis?.() ?? null,
+    } : null);
+    if (entry) ustas.push(entry);
+  }
+  return { ustas: ustas.sort((a, b) => a.name.localeCompare(b.name, 'tr')) };
+}
+
 export const getMyFixedPrices = onCall({ enforceAppCheck: true }, getMyFixedPricesHandler);
 export const setMyFixedPrices = onCall({ enforceAppCheck: true }, setMyFixedPricesHandler);
 export const suggestFixedPriceJob = onCall({ enforceAppCheck: true }, suggestFixedPriceJobHandler);
 export const getPublicProviderProfile = onCall({ enforceAppCheck: true }, getPublicProviderProfileHandler);
+export const listProviderFixedPrices = onCall({ enforceAppCheck: true }, listProviderFixedPricesHandler);

@@ -273,6 +273,7 @@ import { getProductSalesPage } from './marketplace/product_sales_page';
 import {
   getMyFixedPrices,
   getPublicProviderProfile,
+  listProviderFixedPrices,
   setMyFixedPrices,
   suggestFixedPriceJob,
 } from './marketplace/fixed_price_catalog';
@@ -912,7 +913,13 @@ export {
   acknowledgeRegulatedReport,
 };
 export { getProductSalesPage, setProductListingFeatured };
-export { getMyFixedPrices, getPublicProviderProfile, setMyFixedPrices, suggestFixedPriceJob };
+export {
+  getMyFixedPrices,
+  getPublicProviderProfile,
+  listProviderFixedPrices,
+  setMyFixedPrices,
+  suggestFixedPriceJob,
+};
 export { getProductInvoiceInfo, attachProductInvoice };
 export { listCommissionInvoices, markCommissionInvoice };
 

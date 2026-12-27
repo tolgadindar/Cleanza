@@ -9,6 +9,7 @@ exports.pricesToConfirm = pricesToConfirm;
 exports.fixedPriceCustomerTotal = fixedPriceCustomerTotal;
 exports.publicProviderName = publicProviderName;
 exports.publicProviderProfile = publicProviderProfile;
+exports.fixedPriceEntry = fixedPriceEntry;
 /**
  * Fixed prices ustas set for defined jobs (owner decision 2026-12-27): pure
  * rules, no I/O.
@@ -22,6 +23,7 @@ exports.publicProviderProfile = publicProviderProfile;
  * The app reads this list from the server, so a job is added here only.
  */
 const https_1 = require("firebase-functions/v2/https");
+const tr_provinces_1 = require("../admin/tr_provinces");
 const cleanza_pricing_1 = require("../pricing/cleanza_pricing");
 const product_order_core_1 = require("./product_order_core");
 const provider_match_helpers_1 = require("./provider_match_helpers");
@@ -224,5 +226,33 @@ function publicProviderProfile(providerId, user, saved, config = cleanza_pricing
                 fixedPriceCustomerTotal({ ...saved, jobIds: [job.id], district, config }),
             ])),
         ])),
+    };
+}
+/**
+ * One usta's line in the CRM price list; null for an account that cannot set
+ * prices or is a test account. A price for a service the usta left no longer counts.
+ */
+function fixedPriceEntry(providerId, user, saved) {
+    const jobs = fixedPriceJobsFor(user);
+    if (jobs.length === 0 || user.isTestAccount === true)
+        return null;
+    const prices = jobs
+        .filter((job) => saved?.prices[job.id] !== undefined)
+        .map((job) => ({ title: job.title, amount: saved.prices[job.id] }));
+    const fees = Object.entries(saved?.fees ?? {})
+        .map(([district, amount]) => ({ district, amount }))
+        .sort((a, b) => a.district.localeCompare(b.district, 'tr'));
+    const filled = [prices.length > 0, fees.length > 0].filter(Boolean).length;
+    return {
+        providerId,
+        name: [text(user.firstName), text(user.lastName)].filter(Boolean).join(' ')
+            || text(user.displayName) || text(user.fullName) || text(user.publicDisplayName) || 'İsimsiz usta',
+        city: (0, tr_provinces_1.canonicalProvince)(saved?.city) ?? (0, tr_provinces_1.canonicalProvince)(user.serviceCity) ?? (0, tr_provinces_1.canonicalProvince)(user.city) ?? '',
+        services: [...new Set(jobs.map((job) => exports.FIXED_PRICE_SERVICES[job.serviceId]))],
+        status: filled === 2 ? 'ready' : filled === 1 ? 'partial' : 'none',
+        jobCount: jobs.length,
+        prices,
+        fees,
+        confirmedAtMs: saved?.confirmedAtMs ?? null,
     };
 }

@@ -1,10 +1,11 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getPublicProviderProfile = exports.suggestFixedPriceJob = exports.setMyFixedPrices = exports.getMyFixedPrices = void 0;
+exports.listProviderFixedPrices = exports.getPublicProviderProfile = exports.suggestFixedPriceJob = exports.setMyFixedPrices = exports.getMyFixedPrices = void 0;
 exports.getMyFixedPricesHandler = getMyFixedPricesHandler;
 exports.setMyFixedPricesHandler = setMyFixedPricesHandler;
 exports.suggestFixedPriceJobHandler = suggestFixedPriceJobHandler;
 exports.getPublicProviderProfileHandler = getPublicProviderProfileHandler;
+exports.listProviderFixedPricesHandler = listProviderFixedPricesHandler;
 /**
  * "Fiyatlarım": the usta's fixed prices and district service fees.
  *
@@ -14,6 +15,7 @@ exports.getPublicProviderProfileHandler = getPublicProviderProfileHandler;
  * true; an usta can always look at their own page.
  */
 const https_1 = require("firebase-functions/v2/https");
+const staff_permissions_1 = require("../admin/staff_permissions");
 const tr_provinces_1 = require("../admin/tr_provinces");
 const staff_alert_1 = require("../notifications/staff_alert");
 const finance_config_1 = require("../pricing/finance_config");
@@ -150,7 +152,34 @@ async function getPublicProviderProfileHandler(request) {
         throw notFound();
     return (0, fixed_price_core_1.publicProviderProfile)(providerId, user, { city: (0, product_order_core_1.productCity)(saved.city), prices: amounts(saved.prices), fees: amounts(saved.fees) }, config);
 }
+/** CRM: which approved ustas have entered prices and which have not. Read only. */
+async function listProviderFixedPricesHandler(request) {
+    requireUid(request);
+    (0, staff_permissions_1.assertStaffPermission)(await (0, staff_permissions_1.loadStaffContext)(request), 'providers.read');
+    const users = db().collection('users');
+    const [byType, byFlag, saved] = await Promise.all([
+        users.where('userType', '==', 'provider').get(),
+        users.where('isProvider', '==', true).get(),
+        db().collection('providerFixedPrices').get(),
+    ]);
+    const savedById = new Map(saved.docs.map((doc) => [doc.id, doc.data()]));
+    const userById = new Map([...byType.docs, ...byFlag.docs].map((doc) => [doc.id, doc.data()]));
+    const ustas = [];
+    for (const [uid, user] of userById) {
+        const doc = savedById.get(uid);
+        const entry = (0, fixed_price_core_1.fixedPriceEntry)(uid, user, doc ? {
+            city: doc.city,
+            prices: amounts(doc.prices),
+            fees: amounts(doc.fees),
+            confirmedAtMs: doc.confirmedAt?.toMillis?.() ?? null,
+        } : null);
+        if (entry)
+            ustas.push(entry);
+    }
+    return { ustas: ustas.sort((a, b) => a.name.localeCompare(b.name, 'tr')) };
+}
 exports.getMyFixedPrices = (0, https_1.onCall)({ enforceAppCheck: true }, getMyFixedPricesHandler);
 exports.setMyFixedPrices = (0, https_1.onCall)({ enforceAppCheck: true }, setMyFixedPricesHandler);
 exports.suggestFixedPriceJob = (0, https_1.onCall)({ enforceAppCheck: true }, suggestFixedPriceJobHandler);
 exports.getPublicProviderProfile = (0, https_1.onCall)({ enforceAppCheck: true }, getPublicProviderProfileHandler);
+exports.listProviderFixedPrices = (0, https_1.onCall)({ enforceAppCheck: true }, listProviderFixedPricesHandler);
