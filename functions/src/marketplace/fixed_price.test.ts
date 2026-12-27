@@ -18,9 +18,17 @@ import {
 type Doc = Record<string, unknown>;
 const store = new Map<string, Doc>();
 const ref = (path: string) => ({ path, get: async () => ({ exists: store.has(path), data: () => store.get(path) }) });
+const docsOf = (name: string) =>
+  [...store.entries()]
+    .filter(([path]) => path.startsWith(`${name}/`))
+    .map(([path, data]) => ({ id: path.slice(name.length + 1), data: () => data }));
 const fakeDb = {
   collection: (name: string) => ({
     doc: (id: string) => ref(`${name}/${id}`),
+    get: async () => ({ docs: docsOf(name) }),
+    where: (field: string, _op: string, value: unknown) => ({
+      get: async () => ({ docs: docsOf(name).filter((doc) => doc.data()[field] === value) }),
+    }),
     add: async (data: Doc) => void store.set(`${name}/${store.size}`, data),
   }),
   runTransaction: async (work: (tx: unknown) => Promise<unknown>) =>
@@ -37,9 +45,16 @@ adminSdk.adminFieldValue = () => ({ serverTimestamp: () => 'now' });
 require('../pricing/finance_config').readFinanceConfig = async () => undefined;
 require('../security/abuse_rate_limit').assertUserRateLimit = async () => undefined;
 require('../notifications/staff_alert').notifyStaffOfEvent = async (_t: string, body: string) => void alerts.push(body);
+let staffMay = true;
+const staff = require('../admin/staff_permissions');
+staff.loadStaffContext = async () => ({});
+staff.assertStaffPermission = (_ctx: unknown, scope: string) => {
+  if (!staffMay || scope !== 'providers.read') throw new Error('yetki yok');
+};
 const {
   getMyFixedPricesHandler,
   getPublicProviderProfileHandler,
+  listProviderFixedPricesHandler,
   setMyFixedPricesHandler,
   suggestFixedPriceJobHandler,
 } = require('./fixed_price_catalog') as typeof import('./fixed_price_catalog');
@@ -185,5 +200,28 @@ describe('fixed price callables', () => {
     store.set('users/usta1', { ...plumber, isTestAccount: true });
     await suggestFixedPriceJobHandler(call('usta1', { suggestion: 'Deneme önerisi' }));
     assert.equal(alerts.length, 1);
+  });
+
+  it('lists for staff who entered prices and who did not', async () => {
+    await save();
+    store.set('users/eksik', { ...plumber, userType: 'x', isProvider: true, firstName: 'Ali', city: 'Manisa' });
+    store.set('providerFixedPrices/eksik', { prices: { sifon: 500, avize_takma: 300 }, fees: {} });
+    store.set('users/bos', { ...plumber, firstName: 'Can', city: '' });
+    store.set('users/eskiHizmet', { ...plumber, firstName: 'Deniz' });
+    store.set('providerFixedPrices/eskiHizmet', { city: 'İzmir', prices: { avize_takma: 300 }, fees: {} });
+    store.set('users/test', { ...plumber, isTestAccount: true });
+    store.set('users/bekleyen', { ...plumber, providerStatus: 'pending_review' });
+    store.set('users/musteri', { firstName: 'Müşteri' });
+    const { ustas } = await listProviderFixedPricesHandler(call('ekip'));
+    assert.deepEqual(ustas.map((u) => [u.name, u.city, u.status, u.prices.length, u.fees.length]), [
+      ['Ali Kaya', 'Manisa', 'partial', 1, 0],
+      ['Can Kaya', '', 'none', 0, 0],
+      ['Deniz Kaya', 'İzmir', 'none', 0, 0],
+      ['Mehmet Kaya', 'İzmir', 'ready', 1, 2],
+    ]);
+    assert.ok(!JSON.stringify(ustas).includes('0555'));
+    staffMay = false;
+    await assert.rejects(listProviderFixedPricesHandler(call('usta1')), /yetki yok/);
+    staffMay = true;
   });
 });

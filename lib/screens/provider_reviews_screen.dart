@@ -178,7 +178,11 @@ class ProviderReviewsScreen extends ConsumerWidget {
     // etkilenmez. Yoksa (eski yorum) canlı hesap profiline düş.
     final snapshotName = review.customerName;
     if (snapshotName != null) {
-      return _buildReviewCard(context, review, snapshotName);
+      return _buildReviewCard(
+        context,
+        review,
+        PublicDisplayName.fromLegacyDisplayName(snapshotName),
+      );
     }
     final customerAsync = ref.watch(userByIdProvider(review.customerId));
 

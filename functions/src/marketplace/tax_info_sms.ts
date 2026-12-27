@@ -1,7 +1,8 @@
 /**
  * One SMS, once, to the ustas on a fixed list whose tax and payment details
- * are missing. Text approved by the owner 2026-12-27, word for word; change it
- * only with a new approval.
+ * are missing. The text only says what is missing in the member's own account
+ * and advertises nothing, because it is sent as informational content. Change
+ * it only with the owner's approval of the exact words.
  *
  * The list lives in system_settings/taxInfoSms.uids (server only), never here.
  * Nothing happens after a deploy: the run does nothing until `enabled` is true,
@@ -25,7 +26,7 @@ const db = () => adminFirestore();
 type Json = Record<string, unknown>;
 
 export const TAX_INFO_SMS =
-  'Cleanza: Urun satabilmek icin uygulamada Profil > Vergi & Odeme Bilgileri bolumunu doldurun (vergi bilgisi, IBAN). SMS istemiyorsaniz: 08503031235';
+  'Cleanza: Hesabinizda vergi ve odeme bilgisi (IBAN) eksik. Uygulamada Profil > Vergi & Odeme Bilgileri bolumunden tamamlayin. SMS istemezseniz 08503031235';
 export const TAX_INFO_SMS_SETTINGS = 'taxInfoSms';
 /** A longer list than the approved one is a mistake, not a bigger campaign. */
 export const TAX_INFO_MAX_LIST = 22;

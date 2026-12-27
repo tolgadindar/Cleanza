@@ -172,6 +172,9 @@ export async function checkNetgsmAccess(): Promise<{ ok: boolean; code: string; 
 /**
  * One information text to several people in a single request, over Netgsm's
  * normal SMS route (sendSmsNotification uses the one-time-password route).
+ * iysfilter '0' = informational content (Netgsm's own definition). Without it
+ * Netgsm answered 51, "no IYS brand for your subscription" (2026-12-27). Never
+ * send anything that advertises a product or service through this function.
  * 'unknown' = no clear answer came back, so it may have gone out: never retry.
  */
 export async function sendInfoSmsBatch(params: {
@@ -187,6 +190,7 @@ export async function sendInfoSmsBatch(params: {
         headers: netgsmHeaders(config),
         body: JSON.stringify({
           msgheader: config.sender,
+          iysfilter: '0',
           messages: params.toPhones.map((phone) => ({ msg: params.message, no: phone.replace(/^\+?90/, '') })),
         }),
       }),

@@ -11,6 +11,7 @@
  * The app reads this list from the server, so a job is added here only.
  */
 import { HttpsError } from 'firebase-functions/v2/https';
+import { canonicalProvince } from '../admin/tr_provinces';
 import {
   calculateCleanzaPricing,
   DEFAULT_FINANCE_CONFIG,
@@ -276,5 +277,51 @@ export function publicProviderProfile(
         ])),
       ]),
     ),
+  };
+}
+
+export type FixedPriceEntry = {
+  providerId: string;
+  name: string;
+  /** Empty when the usta's record names no province. */
+  city: string;
+  services: string[];
+  /** ready: has a price and a district; partial: only one of them; none: neither. */
+  status: 'ready' | 'partial' | 'none';
+  jobCount: number;
+  prices: { title: string; amount: number }[];
+  fees: { district: string; amount: number }[];
+  confirmedAtMs: number | null;
+};
+
+/**
+ * One usta's line in the CRM price list; null for an account that cannot set
+ * prices or is a test account. A price for a service the usta left no longer counts.
+ */
+export function fixedPriceEntry(
+  providerId: string,
+  user: Record<string, unknown>,
+  saved: { city?: unknown; prices: Record<string, number>; fees: Record<string, number>; confirmedAtMs: number | null } | null,
+): FixedPriceEntry | null {
+  const jobs = fixedPriceJobsFor(user);
+  if (jobs.length === 0 || user.isTestAccount === true) return null;
+  const prices = jobs
+    .filter((job) => saved?.prices[job.id] !== undefined)
+    .map((job) => ({ title: job.title, amount: saved!.prices[job.id] }));
+  const fees = Object.entries(saved?.fees ?? {})
+    .map(([district, amount]) => ({ district, amount }))
+    .sort((a, b) => a.district.localeCompare(b.district, 'tr'));
+  const filled = [prices.length > 0, fees.length > 0].filter(Boolean).length;
+  return {
+    providerId,
+    name: [text(user.firstName), text(user.lastName)].filter(Boolean).join(' ')
+      || text(user.displayName) || text(user.fullName) || text(user.publicDisplayName) || 'İsimsiz usta',
+    city: canonicalProvince(saved?.city) ?? canonicalProvince(user.serviceCity) ?? canonicalProvince(user.city) ?? '',
+    services: [...new Set(jobs.map((job) => FIXED_PRICE_SERVICES[job.serviceId]))],
+    status: filled === 2 ? 'ready' : filled === 1 ? 'partial' : 'none',
+    jobCount: jobs.length,
+    prices,
+    fees,
+    confirmedAtMs: saved?.confirmedAtMs ?? null,
   };
 }
