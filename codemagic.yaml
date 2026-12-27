@@ -46,6 +46,46 @@ workflows:
       - ios/Podfile.lock
       - /tmp/xcodebuild_logs/*.log
 
+  # Opens the app on a simulated iPhone and keeps screenshots of the first
+  # minute. Needs no Apple membership. Push, Apple sign-in and the camera still
+  # need a real iPhone through TestFlight.
+  ios-simulator:
+    name: iOS simulator first launch
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: 3.44.3
+      xcode: 26.6
+      cocoapods: default
+    scripts:
+      - *install_packages
+      - name: Build for the simulator
+        script: |
+          set -o pipefail
+          mkdir -p /tmp/simulator
+          if ! flutter build ios --simulator --debug --verbose > /tmp/simulator/build.log 2>&1; then
+            grep -nE "error:|Undefined symbol|nonzero exit" /tmp/simulator/build.log | head -40
+            tail -30 /tmp/simulator/build.log
+            exit 1
+          fi
+      - name: Launch and take screenshots
+        script: |
+          set -e
+          app=com.birtakimyazilim.cleanza
+          device=$(xcrun simctl list devices available | grep -E "iPhone" | grep -oE "[0-9A-F-]{36}" | tail -1)
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" build/ios/iphonesimulator/Runner.app
+          xcrun simctl launch --stdout=/tmp/simulator/app.log --stderr=/tmp/simulator/app-errors.log "$device" "$app"
+          for second in 20 40 60; do
+            sleep 20
+            xcrun simctl io "$device" screenshot "/tmp/simulator/launch-$second.png"
+          done
+          # Fails when the app closed itself during that minute.
+          xcrun simctl spawn "$device" launchctl list | grep -q "$app"
+    artifacts:
+      - /tmp/simulator/*
+
   ios-testflight:
     name: iOS TestFlight
     instance_type: mac_mini_m2
