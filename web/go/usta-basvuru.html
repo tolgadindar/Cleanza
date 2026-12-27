@@ -320,6 +320,8 @@
     var email = sellerMode ? '' : document.getElementById('email').value.trim().toLowerCase();
     if (!sellerMode && !trades.length) { error.textContent = 'Lütfen en az bir iş kolu seçin.'; return; }
     if (!fullName) { error.textContent = 'Lütfen ad soyad girin.'; return; }
+    // The server also refuses made-up names and writes the first letters in capitals.
+    if (fullName.split(/\s+/).filter(function (w) { return w.length > 1; }).length < 2) { error.textContent = 'Lütfen adınızı ve soyadınızı birlikte yazın.'; return; }
     if (!/^5\d{9}$/.test(phone)) { error.textContent = 'Telefon numaranızı 5 ile başlayan 10 hane olarak girin.'; return; }
     if (!city) { error.textContent = 'Lütfen bulunduğunuz ili seçin.'; return; }
     if (sellerMode && firmAnswer() !== 'evet') { error.textContent = 'Lütfen firmanız olup olmadığını seçin.'; return; }

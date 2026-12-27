@@ -79,6 +79,8 @@ class _ProfileEditSheetState extends ConsumerState<ProfileEditSheet> {
 
   String? _guessFirstName() {
     final parts = widget.user.displayName?.trim().split(RegExp(r'\s+')) ?? const [];
+    // "Ahmet Can Yılmaz": the middle name belongs to the first name.
+    if (parts.length >= 2) return parts.take(parts.length - 1).join(' ');
     return parts.isNotEmpty ? parts.first : null;
   }
 
@@ -140,8 +142,8 @@ class _ProfileEditSheetState extends ConsumerState<ProfileEditSheet> {
   }
 
   Future<void> _save() async {
-    final firstName = _firstNameController.text.trim();
-    final lastName = _lastNameController.text.trim();
+    final firstName = RealNameValidation.tidy(_firstNameController.text.trim());
+    final lastName = RealNameValidation.tidy(_lastNameController.text.trim());
     final validationError = RealNameValidation.validateProfileNames(
       firstName: firstName,
       lastName: lastName,

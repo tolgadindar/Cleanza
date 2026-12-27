@@ -388,6 +388,15 @@ test('small profile writes of the app', async () => {
   for (const data of writes) await assertSucceeds(setDoc(own(), data, { merge: true }));
 });
 
+test('an approved usta can correct the name; the old names stay on the server', async () => {
+  await seed(APPROVED);
+  const name = { firstName: 'Tolga', lastName: 'Dindar', displayName: 'Tolga Dindar', fullName: 'Tolga Dindar' };
+  await assertSucceeds(
+    setDoc(own(), { ...name, publicDisplayName: 'Tolga D.', profileCompleted: true, updatedAt: serverTimestamp() }, { merge: true }),
+  );
+  await assertFails(setDoc(doc(env.authenticatedContext(UID).firestore(), 'userNameChanges', 'a'), { runId: 'x' }));
+});
+
 test('staff reviewer can still approve', async () => {
   await seed(PENDING);
   await seed({ isActive: true, employmentStatus: 'active', role: 'admin' }, ['staff', 'staff1']);

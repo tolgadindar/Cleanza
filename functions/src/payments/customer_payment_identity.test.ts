@@ -31,8 +31,8 @@ Object.defineProperty(admin, 'firestore', {
 const { setMyPaymentIdentityHandler } = require('./customer_payment_identity') as typeof import('./customer_payment_identity');
 
 const input = {
-  firstName: 'Deneme',
-  lastName: 'Müşteri',
+  firstName: 'Ayşe',
+  lastName: 'Kaya',
   identityNumber: '10000000146',
   verifiedAddress: 'Deneme Mahallesi 1. Sokak No 2',
   city: 'İzmir',
@@ -76,7 +76,7 @@ describe('setMyPaymentIdentity', () => {
   it('a product buyer saves name and address without an identity number, and none is invented', async () => {
     const { identityNumber: _none, ...withoutIdentity } = input;
     await save({ ...withoutIdentity, forProductOrder: true });
-    assert.equal(store.get('users/u1')?.fullName, 'Deneme Müşteri');
+    assert.equal(store.get('users/u1')?.fullName, 'Ayşe Kaya');
     assert.equal(store.get('users/u1')?.verifiedAddress, 'Deneme Mahallesi 1. Sokak No 2');
     assert.equal(store.has('customerPaymentPrivate/u1'), false);
     assert.equal(store.get('users/u1')?.hasPaymentIdentity, undefined);
@@ -129,7 +129,25 @@ describe('setMyPaymentIdentity', () => {
   it('a customer buying a product still saves what was typed', async () => {
     store.set('users/u1', { userType: 'customer', fullName: 'Eski İsim', verifiedAddress: 'Eski Adres Sokak No 1', city: 'İzmir' });
     await save({ ...input, forProductOrder: true });
-    assert.equal(store.get('users/u1')?.fullName, 'Deneme Müşteri');
+    assert.equal(store.get('users/u1')?.fullName, 'Ayşe Kaya');
     assert.equal(store.get('users/u1')?.verifiedAddress, 'Deneme Mahallesi 1. Sokak No 2');
+  });
+});
+
+describe('setMyPaymentIdentity: the name', () => {
+  it('is stored with capital first letters and a made-up one is refused', async () => {
+    store.clear();
+    store.set('users/u1', { userType: 'customer' });
+    await save({ ...input, firstName: 'ayşe nur', lastName: 'KAYA' });
+    assert.equal(store.get('users/u1')?.fullName, 'Ayşe Nur Kaya');
+    await assert.rejects(save({ ...input, firstName: 'asdf', lastName: 'qwer' }), { code: 'invalid-argument' });
+    assert.equal(store.get('users/u1')?.fullName, 'Ayşe Nur Kaya');
+  });
+
+  it('already on file never blocks a payment', async () => {
+    store.clear();
+    store.set('users/u1', { userType: 'customer', firstName: 'P', lastName: 'P' });
+    await save({ ...input, firstName: '', lastName: '' });
+    assert.equal(store.get('users/u1')?.fullName, 'P P');
   });
 });

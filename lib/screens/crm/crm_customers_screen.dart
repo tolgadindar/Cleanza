@@ -9,6 +9,7 @@ import '../../services/admin_operations_service.dart';
 import 'crm_customer_360_screen.dart';
 import 'widgets/crm_halletsin_leads_card.dart';
 import 'widgets/crm_incomplete_signups_card.dart';
+import 'widgets/crm_name_cleanup_card.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 
 class CrmCustomersScreen extends StatefulWidget {
@@ -166,6 +167,7 @@ class _CrmCustomersScreenState extends State<CrmCustomersScreen> {
       children: [
         const CrmHalletsinLeadsCard(),
         const CrmIncompleteSignupsCard(),
+        const CrmNameCleanupCard(),
         Padding(
           padding: const EdgeInsets.all(12),
           child: TextField(

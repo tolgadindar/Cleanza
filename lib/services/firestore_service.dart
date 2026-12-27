@@ -2151,16 +2151,20 @@ class FirestoreService {
       throw Exception(validationError);
     }
 
+    final first = RealNameValidation.tidy(firstName.trim());
+    final last = RealNameValidation.tidy(lastName.trim());
     final publicDisplayName = PublicDisplayName.build(
-      firstName: firstName,
-      lastName: lastName,
+      firstName: first,
+      lastName: last,
     );
-    final displayName = '$firstName $lastName'.trim();
+    final displayName = '$first $last'.trim();
 
     final payload = <String, dynamic>{
-      'firstName': firstName.trim(),
-      'lastName': lastName.trim(),
+      'firstName': first,
+      'lastName': last,
       'displayName': displayName,
+      // CRM, contracts and calls read this one first.
+      'fullName': displayName,
       'publicDisplayName': publicDisplayName,
       'profileCompleted': true,
       'updatedAt': FieldValue.serverTimestamp(),

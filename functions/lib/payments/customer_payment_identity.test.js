@@ -65,8 +65,8 @@ Object.defineProperty(admin, 'firestore', {
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { setMyPaymentIdentityHandler } = require('./customer_payment_identity');
 const input = {
-    firstName: 'Deneme',
-    lastName: 'Müşteri',
+    firstName: 'Ayşe',
+    lastName: 'Kaya',
     identityNumber: '10000000146',
     verifiedAddress: 'Deneme Mahallesi 1. Sokak No 2',
     city: 'İzmir',
@@ -103,7 +103,7 @@ const save = (data) => setMyPaymentIdentityHandler({ auth: { uid: 'u1' }, data }
     (0, node_test_1.it)('a product buyer saves name and address without an identity number, and none is invented', async () => {
         const { identityNumber: _none, ...withoutIdentity } = input;
         await save({ ...withoutIdentity, forProductOrder: true });
-        node_assert_1.strict.equal(store.get('users/u1')?.fullName, 'Deneme Müşteri');
+        node_assert_1.strict.equal(store.get('users/u1')?.fullName, 'Ayşe Kaya');
         node_assert_1.strict.equal(store.get('users/u1')?.verifiedAddress, 'Deneme Mahallesi 1. Sokak No 2');
         node_assert_1.strict.equal(store.has('customerPaymentPrivate/u1'), false);
         node_assert_1.strict.equal(store.get('users/u1')?.hasPaymentIdentity, undefined);
@@ -151,7 +151,23 @@ const save = (data) => setMyPaymentIdentityHandler({ auth: { uid: 'u1' }, data }
     (0, node_test_1.it)('a customer buying a product still saves what was typed', async () => {
         store.set('users/u1', { userType: 'customer', fullName: 'Eski İsim', verifiedAddress: 'Eski Adres Sokak No 1', city: 'İzmir' });
         await save({ ...input, forProductOrder: true });
-        node_assert_1.strict.equal(store.get('users/u1')?.fullName, 'Deneme Müşteri');
+        node_assert_1.strict.equal(store.get('users/u1')?.fullName, 'Ayşe Kaya');
         node_assert_1.strict.equal(store.get('users/u1')?.verifiedAddress, 'Deneme Mahallesi 1. Sokak No 2');
+    });
+});
+(0, node_test_1.describe)('setMyPaymentIdentity: the name', () => {
+    (0, node_test_1.it)('is stored with capital first letters and a made-up one is refused', async () => {
+        store.clear();
+        store.set('users/u1', { userType: 'customer' });
+        await save({ ...input, firstName: 'ayşe nur', lastName: 'KAYA' });
+        node_assert_1.strict.equal(store.get('users/u1')?.fullName, 'Ayşe Nur Kaya');
+        await node_assert_1.strict.rejects(save({ ...input, firstName: 'asdf', lastName: 'qwer' }), { code: 'invalid-argument' });
+        node_assert_1.strict.equal(store.get('users/u1')?.fullName, 'Ayşe Nur Kaya');
+    });
+    (0, node_test_1.it)('already on file never blocks a payment', async () => {
+        store.clear();
+        store.set('users/u1', { userType: 'customer', firstName: 'P', lastName: 'P' });
+        await save({ ...input, firstName: '', lastName: '' });
+        node_assert_1.strict.equal(store.get('users/u1')?.fullName, 'P P');
     });
 });

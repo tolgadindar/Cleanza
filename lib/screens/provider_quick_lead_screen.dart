@@ -15,6 +15,7 @@ import '../core/legal/release/legal_release_registry.dart';
 import '../core/services/provider_onboarding_guide.dart';
 import '../features/job_create/job_intake_config.dart';
 import '../core/theme/app_theme.dart';
+import '../core/users/real_name_validation.dart';
 import '../services/analytics_service.dart';
 import '../services/provider_quick_lead_service.dart';
 import '../utils/feedback_utils.dart';
@@ -88,10 +89,15 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
   }
 
   Future<void> _submit() async {
-    final name = _nameController.text.trim();
+    final name = RealNameValidation.tidy(_nameController.text.trim());
     final phone = _phoneController.text.trim();
     if (name.isEmpty || phone.length < 10) {
       setState(() => _error = 'Ad soyad ve telefon numaranızı eksiksiz girin.');
+      return;
+    }
+    final nameError = RealNameValidation.validateFullName(name);
+    if (nameError != null) {
+      setState(() => _error = nameError);
       return;
     }
     final email = _emailController.text.trim();

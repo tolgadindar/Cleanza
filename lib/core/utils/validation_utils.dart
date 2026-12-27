@@ -34,17 +34,10 @@ class ValidationUtils {
   }
 
   static String? validateName(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'İsim soyisim gerekli.';
-    }
-    final parts = value.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-    if (parts.length < 2) {
-      return 'Lütfen tam isminizi girin.';
-    }
-    return RealNameValidation.validateProfileNames(
-      firstName: parts.first,
-      lastName: parts.last,
-    );
+    final name = value?.trim() ?? '';
+    if (name.isEmpty) return 'İsim soyisim gerekli.';
+    if (!name.contains(RegExp(r'\s'))) return 'Lütfen tam isminizi girin.';
+    return RealNameValidation.validateFullName(name);
   }
 
   static String? validatePhone(String? value) {

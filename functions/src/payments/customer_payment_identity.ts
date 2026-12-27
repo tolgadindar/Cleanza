@@ -2,6 +2,7 @@ import * as admin from 'firebase-admin';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { PRODUCT_PAGE_CALLABLE_REGIONS } from '../config/callable_regions';
 import { isProviderProfile } from '../identity/provider_form_account';
+import { looksLikeBusinessName, personNameProblem, REAL_NAME_MESSAGE, tidyName } from '../identity/person_name';
 import { isValidTurkishIdentityNumber } from './provider_finance_private';
 import { readCustomerIdentityNumber, storeCustomerIdentityNumber } from './customer_identity_private';
 
@@ -47,8 +48,15 @@ export async function setMyPaymentIdentityHandler(
   const existingParts = String(existing.fullName ?? '').trim().split(/\s+/).filter(Boolean);
   const existingLast = existingParts.length > 1 ? existingParts[existingParts.length - 1] : '';
   const existingFirst = existingParts.length > 1 ? existingParts.slice(0, -1).join(' ') : '';
-  const firstName = pick('firstName', existing.firstName ?? existingFirst, 'Ad zorunludur.');
-  const lastName = pick('lastName', existing.lastName ?? existingLast, 'Soyad zorunludur.');
+  const firstName = tidyName(pick('firstName', existing.firstName ?? existingFirst, 'Ad zorunludur.'));
+  const lastName = tidyName(pick('lastName', existing.lastName ?? existingLast, 'Soyad zorunludur.'));
+  // Only a name typed now is checked; one already on file never blocks a payment.
+  const nameChanged = firstName !== tidyName(String(existing.firstName ?? existingFirst).trim())
+    || lastName !== tidyName(String(existing.lastName ?? existingLast).trim());
+  if (nameChanged && existing.isTestData !== true && existing.isTestAccount !== true
+    && !looksLikeBusinessName(`${firstName} ${lastName}`) && personNameProblem(`${firstName} ${lastName}`)) {
+    throw new HttpsError('invalid-argument', REAL_NAME_MESSAGE);
+  }
   // A product order is paid without a T.C. kimlik numarası (owner decision,
   // 2026-12-13). The flag only lets this save go through without one: nothing
   // is stored in its place, and a service payment still refuses at checkout.

@@ -83,6 +83,22 @@ class AdminOperationsService {
         .toList();
   }
 
+  /// CRM "İsim düzeni": preview, apply or undo. Backend: userNameCleanupHandler.
+  Future<Map<String, dynamic>> userNameCleanup(
+    String action, {
+    String? token,
+    String? runId,
+    List<String> skip = const [],
+  }) async {
+    final response = await _functions.httpsCallable('userNameCleanup').call({
+      'action': action,
+      if (token != null) 'token': token,
+      if (runId != null) 'runId': runId,
+      if (skip.isNotEmpty) 'skip': skip,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
   /// CRM "Tüm Kullanıcılar" directory — customers and providers combined,
   /// unmasked contact fields. Backend: listAdminAllUsersHandler.
   Future<List<Map<String, dynamic>>> listAllUsers({
