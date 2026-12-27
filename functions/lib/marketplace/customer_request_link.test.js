@@ -81,6 +81,7 @@ const core = require('./customer_request_link_core');
 const { customerRequestLinkHandler, runCustomerRequestLinks, sendRequestLinkAfterCall } = require('./customer_request_link');
 const { customerCallScript, CUSTOMER_LINK_CALL_TEXTS } = require('../support/customer_call_script');
 const { izmirDistricts } = require('./product_order_core');
+const { requiresDiscoveryForJob } = require('./discovery_rules');
 /* eslint-enable @typescript-eslint/no-var-requires */
 const PHONE = '+905551110001';
 const OTHER_PHONE = '+905551110002';
@@ -162,6 +163,7 @@ const tokenOf = (message) => message.match(/\/t#([A-Za-z0-9_-]{16})$/)?.[1] ?? '
         strict_1.default.deepEqual(opened, {
             ok: true,
             status: 'ready',
+            requestKey: core.requestLinkId('request:L1').slice(0, 16),
             service: 'Su Tesisatı',
             city: 'İzmir',
             district: 'Bornova',
@@ -276,6 +278,12 @@ const tokenOf = (message) => message.match(/\/t#([A-Za-z0-9_-]{16})$/)?.[1] ?? '
         strict_1.default.equal(core.linkWasPromised([CUSTOMER_LINK_CALL_TEXTS.close], ['evet']), true);
         for (const text of Object.values(CUSTOMER_LINK_CALL_TEXTS)) {
             strict_1.default.doesNotMatch(text, /ekibimiz|dönüş yap|ücretsiz|harika|hemen/i);
+        }
+    });
+    (0, node_test_1.it)('a service that needs a site visit first gets no link, and no other service does', () => {
+        for (const [label, categoryId] of Object.entries(core.SERVICE_CATEGORY_IDS)) {
+            const visitFirst = requiresDiscoveryForJob({ categoryId, categoryName: label });
+            strict_1.default.equal(/bağlantı/.test(customerCallScript(label, true).join(' ')), !visitFirst, label);
         }
     });
     (0, node_test_1.it)('reads places carefully: nothing is guessed', () => {

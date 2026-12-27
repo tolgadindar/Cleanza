@@ -204,6 +204,8 @@ async function customerRequestLinkHandler(request) {
         return {
             ok: true,
             status: 'ready',
+            // Same for every link of this request: the page keeps a half-filled form by it.
+            requestKey: (0, customer_request_link_core_1.requestLinkId)(`request:${link.leadId}`).slice(0, 16),
             service: customer_request_link_core_1.SERVICE_CATEGORY_IDS[service] ? service : '',
             city: answers.city ?? '',
             district: answers.district ?? '',

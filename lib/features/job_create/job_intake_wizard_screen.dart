@@ -384,6 +384,10 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     if (draft == null || !mounted) return;
 
     _state.applyDraftJson(draft);
+    // The field shows the controller, the job takes the state: keep them equal.
+    if (_state.description.isNotEmpty) {
+      _descriptionController.text = _state.description;
+    }
     // An explicit Halletsin entry wins over what an older draft stored.
     if (widget.startCleanzaManaged) _state.cleanzaManaged = true;
 

@@ -28,7 +28,7 @@ export const DOWNLOAD_PAGE = 'https://cleanza.com.tr/indir';
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{16}$/;
 
 export const REQUEST_LINK_SMS = {
-  link: (url: string) => `Cleanza: Talebiniz hazır. Adresinizi ekleyip gönderin, ustalar görüp teklif versin: ${url}`,
+  link: (url: string) => `Cleanza: Talebiniz hazır. Adresinizi ve 1 fotoğraf ekleyip gönderin, ustalar teklif versin: ${url}`,
   reminder: (url: string) => `Cleanza: Talebiniz henüz gönderilmedi. Ustaların görmesi için tamamlayın: ${url}`,
   noUsta: () => 'Cleanza: Şu an ilçenizde bu iş için usta bulamadık. Talebiniz kayıtlı.',
   track: () => `Cleanza üyeliğiniz açıldı. Teklifleri takip edin: ${TRACK_PAGE} Android uygulaması: ${DOWNLOAD_PAGE}`,

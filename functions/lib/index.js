@@ -135,6 +135,8 @@ Object.defineProperty(exports, "resetSuperTestRun", { enumerable: true, get: fun
 Object.defineProperty(exports, "cleanupSuperTestData", { enumerable: true, get: function () { return super_test_account_1.cleanupSuperTestData; } });
 Object.defineProperty(exports, "diagnoseSuperTestRun", { enumerable: true, get: function () { return super_test_account_1.diagnoseSuperTestRun; } });
 Object.defineProperty(exports, "clearOwnTestAccountFlag", { enumerable: true, get: function () { return super_test_account_1.clearOwnTestAccountFlag; } });
+const new_job_alert_1 = require("./marketplace/new_job_alert");
+const resolve_service_availability_1 = require("./marketplace/resolve_service_availability");
 const create_customer_job_request_1 = require("./marketplace/create_customer_job_request");
 Object.defineProperty(exports, "createCustomerJobRequest", { enumerable: true, get: function () { return create_customer_job_request_1.createCustomerJobRequest; } });
 const customer_job_cancellation_1 = require("./marketplace/customer_job_cancellation");
@@ -757,27 +759,19 @@ exports.onJobCreated = (0, firestore_1.onDocumentCreated)({ document: 'jobs/{job
         await (0, staff_alert_1.notifyStaffOfEvent)('Cleanza Halletsin Talebi', `${city || ''} ${category || ''}: ustaları arayıp fiyat sunmanız bekleniyor.`.trim(), { type: 'new_job', jobId: event.params.jobId }).catch((error) => console.error('notifyStaffOfEvent(cleanza_managed) failed', error));
         return;
     }
-    let query = db
-        .collection('users')
-        .where('userType', '==', 'provider')
-        .where('status', '==', 'active');
-    if (category) {
-        query = query.where('categories', 'array-contains', category);
+    // Test data never reaches a real person.
+    if (job.isTestData === true)
+        return;
+    let told = 0;
+    if ((0, new_job_alert_1.announcesToProviders)(job)) {
+        const providers = (0, new_job_alert_1.providersToAlert)(job, await (0, resolve_service_availability_1.loadApprovedProviders)());
+        const results = await Promise.all(providers
+            .filter((provider) => typeof provider.fcmToken === 'string' && provider.fcmToken)
+            .map((provider) => sendPushNotification(provider.fcmToken, 'Yeni İş İlanı', 'Size uygun yeni iş var. Detayları inceleyin.', { type: 'new_job', jobId: event.params.jobId })));
+        told = results.filter(Boolean).length;
+        console.log('NEW_JOB_ALERT', { jobId: event.params.jobId, matched: providers.length, told });
     }
-    const providers = await query.limit(50).get();
-    const notifications = [];
-    for (const provDoc of providers.docs) {
-        const provider = provDoc.data();
-        const token = provider.fcmToken;
-        if (!token)
-            continue;
-        if (provider.city && city && provider.city !== city)
-            continue;
-        notifications.push(sendPushNotification(token, 'Yeni İş İlanı', 'Size uygun yeni iş var. Detayları inceleyin.', { type: 'new_job', jobId: event.params.jobId }));
-    }
-    await Promise.all(notifications);
-    console.log(`Sent ${notifications.length} notifications for new job ${event.params.jobId}`);
-    await (0, staff_alert_1.notifyStaffOfEvent)('Yeni İş Talebi', `${category || 'Yeni'} kategorisinde bir talep açıldı.`, { type: 'new_job', jobId: event.params.jobId }).catch((error) => console.error('notifyStaffOfEvent(new_job) failed', error));
+    await (0, staff_alert_1.notifyStaffOfEvent)('Yeni İş Talebi', `${category || 'Yeni'} kategorisinde bir talep açıldı.${(0, new_job_alert_1.announcesToProviders)(job) && told === 0 ? ' Hiçbir ustaya bildirim gitmedi, usta bulun.' : ''}`, { type: 'new_job', jobId: event.params.jobId }).catch((error) => console.error('notifyStaffOfEvent(new_job) failed', error));
 });
 exports.onOfferCreated = (0, firestore_1.onDocumentCreated)({ document: 'offers/{offerId}', secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS] }, async (event) => {
     const offer = event.data?.data();
