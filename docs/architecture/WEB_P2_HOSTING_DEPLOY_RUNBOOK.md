@@ -85,7 +85,7 @@ sessions live on `cleanza-d4662`. Before customers are sent to the new address i
 must be in Firebase Auth authorized domains, the Web OAuth client's JavaScript
 origins, the reCAPTCHA key's domains and, if the browser API key is restricted,
 its website list, and in the live CORS list of the Storage bucket
-(`storage.cors.json`; without it photos do not load there). Then change the address in `firebase.json` (3 redirects) and
+(`storage.cors.json`, applied 26 Dec 2026; without it photos may not load there). Then change the address in `firebase.json` (3 redirects) and
 `web-landing/lib/site.ts` together.
 
 Create a dedicated admin site in Console if the default project site must remain unused.
