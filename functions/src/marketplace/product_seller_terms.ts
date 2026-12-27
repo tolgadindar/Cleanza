@@ -13,7 +13,7 @@ export const INSTALL_FEE_COVER_LIMIT = 2000;
 export const SELLER_TERMS_VERSION = '2026-12-27';
 export const SELLER_TERMS_TITLE = 'Satıcı şartları: cayma halinde';
 export const SELLER_TERMS_ITEMS: readonly string[] = [
-  'Müşteri montajdan sonraki 14 gün içinde cayarsa ödediği tutarın tamamı kendisine iade edilir. Satıcı ürün bedelini geri öder. Montaj ücreti, sipariş başına en çok 2.000 TL olmak üzere satıcıda kalır ve müşteriye bu tutarı Cleanza iade eder. Montaj ücretinin 2.000 TL üstünde kalan kısmını satıcı geri öder. Cleanza hizmet bedelini satıcıdan istemez.',
+  'Müşteri montajdan sonraki 14 gün içinde cayarsa ödediği tutarın tamamı kendisine iade edilir. Satıcı ürün bedelini geri öder. Montaj ücreti, sipariş başına en çok 2.000 TL olmak üzere satıcıda kalır ve müşteriye bu tutarı Cleanza iade eder. Montaj ücretinin 2.000 TL üstünde kalan kısmını satıcı geri öder. Cleanza hizmet bedelini ve ödeme kuruluşu kesintisini satıcıdan istemez.',
   'Montaj ücretinin satıcıda kalması için siparişte montaj fotoğrafı bulunması ve Cleanza onayı gerekir. Ürün ayıplı veya yanlışsa ya da montaj hatalıysa satıcı kendisine aktarılan tutarın tamamını geri öder.',
   'Satıcı, cayma bildiriminden itibaren en geç 14 gün içinde, müşteriyle kararlaştırdığı günde ürünü adresinde söküp geri alır. Söküm, taşıma ve iade için müşteriden ücret istemez.',
   'Cleanza, satıcının geri ödeyeceği tutarı sonraki hakedişlerden mahsup edebilir.',
