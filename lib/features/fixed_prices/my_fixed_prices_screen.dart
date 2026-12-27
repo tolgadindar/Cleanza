@@ -1,0 +1,502 @@
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/errors/safe_user_error.dart';
+import '../../core/theme/app_theme.dart';
+import '../../utils/feedback_utils.dart';
+import '../../widgets/shell/cleanza_workspace_app_bar.dart';
+import '../auth/controller/auth_provider.dart';
+import '../products/product_install_areas.dart';
+import '../products/product_marketplace_models.dart' show formatTry;
+import '../products/widgets/product_ui.dart';
+import 'fixed_price_models.dart';
+import 'fixed_price_service.dart';
+import 'public_provider_profile_screen.dart';
+
+String _errorText(Object e) =>
+    e is FirebaseFunctionsException ? (e.message ?? 'İşlem tamamlanamadı.') : SafeUserError.messageFor(e);
+
+const _numberKeyboard = TextInputType.number;
+
+/// Usta: "Fiyatlarım". One price per defined job and one service fee per
+/// district, both typed as what the usta is paid.
+class MyFixedPricesScreen extends ConsumerStatefulWidget {
+  const MyFixedPricesScreen({super.key});
+
+  @override
+  ConsumerState<MyFixedPricesScreen> createState() => _MyFixedPricesScreenState();
+}
+
+class _MyFixedPricesScreenState extends ConsumerState<MyFixedPricesScreen> {
+  MyFixedPrices? _mine;
+  Map<String, List<String>> _areas = const {};
+  String? _loadError;
+  String _city = '';
+  final Map<String, TextEditingController> _prices = {};
+
+  /// Every province looked at keeps what was typed; only [_city] is saved.
+  final Map<String, Map<String, TextEditingController>> _fees = {};
+  final _bulkFee = TextEditingController();
+  bool _termsAccepted = false;
+  bool _busy = false;
+  bool _dirty = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final c in [..._prices.values, for (final city in _fees.values) ...city.values, _bulkFee]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loadError = null);
+    try {
+      // Both are needed: a list shown without the saved amounts would wipe
+      // them at the next save.
+      final loaded = await Future.wait<Object>([
+        ProductInstallAreas.load(),
+        ref.read(fixedPriceServiceProvider).load(),
+      ]);
+      final areas = loaded[0] as Map<String, List<String>>;
+      final mine = loaded[1] as MyFixedPrices;
+      if (!mounted) return;
+      setState(() {
+        _areas = areas;
+        _city = mine.city;
+        for (final job in mine.services.expand((s) => s.jobs)) {
+          _prices[job.id] = TextEditingController(text: '${mine.prices[job.id] ?? ''}');
+        }
+        _openCity(mine.city, mine.fees);
+        _termsAccepted = mine.termsAccepted;
+        _mine = mine;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _loadError = _errorText(e));
+    }
+  }
+
+  void _openCity(String city, [Map<String, int> saved = const {}]) {
+    _city = city;
+    _fees.putIfAbsent(
+      city,
+      () => {
+        for (final d in [...?_areas[city]]..sort(ProductInstallAreas.compareTurkish))
+          d: TextEditingController(text: '${saved[d] ?? ''}'),
+      },
+    );
+  }
+
+  void _changed(String _) => setState(() => _dirty = true);
+
+  void _warn(String text) => showThemedSnackBar(context, text, type: FeedbackType.warning);
+
+  /// The filled-in fields as whole lira, or null after telling what is wrong.
+  Map<String, int>? _read(Map<String, TextEditingController> fields, String Function(String) label) {
+    final out = <String, int>{};
+    for (final e in fields.entries) {
+      if (e.value.text.trim().isEmpty) continue;
+      final amount = parseWholeLira(e.value.text);
+      if (amount == null) {
+        _warn('${label(e.key)}: tutarı kuruşsuz, rakamla yazın (ör. 400).');
+        return null;
+      }
+      out[e.key] = amount;
+    }
+    return out;
+  }
+
+  String _jobTitle(String id) =>
+      _mine!.services.expand((s) => s.jobs).firstWhere((job) => job.id == id).title;
+
+  Future<void> _save() async {
+    final prices = _read(_prices, _jobTitle);
+    if (prices == null) return;
+    final fees = _read(_fees[_city]!, (d) => d);
+    if (fees == null) return;
+    if (!_termsAccepted) return _warn('Kaydetmek için kuralları onaylayın.');
+
+    setState(() => _busy = true);
+    try {
+      final service = ref.read(fixedPriceServiceProvider);
+      Future<List<String>> send(List<String> confirmed) => service.save(
+            city: _city,
+            prices: prices,
+            fees: fees,
+            acceptedTermsVersion: _mine!.termsVersion,
+            confirmedJobIds: confirmed,
+          );
+      final ask = await send(const []);
+      if (ask.isNotEmpty) {
+        if (!mounted || !await _confirmPrices(ask, prices)) return;
+        await send(ask);
+      }
+      if (!mounted) return;
+      setState(() => _dirty = false);
+      showThemedSnackBar(
+        context,
+        prices.isNotEmpty && fees.isEmpty
+            ? 'Kaydedildi. Fiyatların görünmesi için en az bir ilçeye servis ücreti yazın.'
+            : 'Fiyatlarınız kaydedildi.',
+        type: prices.isNotEmpty && fees.isEmpty ? FeedbackType.warning : FeedbackType.success,
+      );
+    } catch (e) {
+      if (mounted) showThemedSnackBar(context, _errorText(e), type: FeedbackType.error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<bool> _ask({required String title, required String body, required String yes, required String no}) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: AppTheme.surfaceOlive,
+          title: titleText(title),
+          content: SingleChildScrollView(child: mutedText(body)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(no)),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(yes)),
+          ],
+        ),
+      ) ??
+      false;
+
+  Future<bool> _confirmPrices(List<String> ids, Map<String, int> prices) => _ask(
+        title: 'Fiyatlar doğru mu?',
+        body: 'Bu tutarlar alışılmışın dışında görünüyor:\n\n'
+            '${[for (final id in ids) '${_jobTitle(id)}: ${formatTry(prices[id]!)}'].join('\n')}',
+        yes: 'Evet, doğru',
+        no: 'Düzelt',
+      );
+
+  Future<void> _suggestJob() async {
+    final text = await showDialog<String>(context: context, builder: (_) => const _SuggestJobDialog());
+    if (text == null || !mounted) return;
+    try {
+      await ref.read(fixedPriceServiceProvider).suggestJob(text);
+      if (mounted) showThemedSnackBar(context, 'Öneriniz ekibe iletildi.', type: FeedbackType.success);
+    } catch (e) {
+      if (mounted) showThemedSnackBar(context, _errorText(e), type: FeedbackType.error);
+    }
+  }
+
+  void _preview() {
+    final uid = ref.read(currentUserModelProvider).valueOrNull?.uid;
+    if (uid == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => PublicProviderProfileScreen(providerId: uid, isPreview: true)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = _mine;
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final leave = await _ask(
+          title: 'Kaydetmeden çıkılsın mı?',
+          body: 'Yazdığınız değişiklikler kaybolur.',
+          yes: 'Çık',
+          no: 'Geri dön',
+        );
+        if (!leave || !context.mounted) return;
+        setState(() => _dirty = false);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) Navigator.of(context).pop();
+        });
+      },
+      child: Scaffold(
+        backgroundColor: AppTheme.backgroundOlive,
+        appBar: const CleanzaWorkspaceAppBar(title: 'Fiyatlarım'),
+        bottomNavigationBar: mine == null || !mine.eligible
+            ? null
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: FilledButton(
+                    onPressed: _busy ? null : _save,
+                    child: Text(_busy ? 'Kaydediliyor…' : 'Kaydet'),
+                  ),
+                ),
+              ),
+        body: _loadError != null
+            ? _Message(text: _loadError!, action: 'Tekrar dene', onTap: _load)
+            : mine == null
+                ? const Center(child: CircularProgressIndicator())
+                : !mine.eligible
+                    ? const _Message(
+                        text: 'Sabit fiyat yazabilmek için hesabınız onaylı olmalı ve hizmet alanlarınızda '
+                            'su tesisatı, elektrik, boya badana, montaj, klima ya da çilingir bulunmalı.',
+                      )
+                    : _form(mine),
+      ),
+    );
+  }
+
+  Widget _form(MyFixedPrices mine) {
+    final fees = _fees[_city]!;
+    final style = Theme.of(context).textTheme.bodyLarge!.copyWith(color: AppTheme.textCream);
+    // Not a lazy list: a phone form of this size builds at once, and a field
+    // scrolled away keeps its focus.
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          mutedText('Yaptığınız işlere size ödenecek tutarı yazın. Boş bıraktığınız iş listede görünmez. '
+              'İstediğiniz zaman değiştirebilirsiniz.'),
+          for (final service in mine.services) ...[
+            const SizedBox(height: 16),
+            titleText(service.name),
+            for (final job in service.jobs) ...[
+              const SizedBox(height: 8),
+              _JobPriceCard(job: job, controller: _prices[job.id]!, onChanged: _changed),
+            ],
+          ],
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: _suggestJob,
+            icon: const Icon(Icons.add),
+            label: const Text('Yaptığım iş listede yok'),
+          ),
+          const SizedBox(height: 16),
+          titleText('İlçelere göre servis ücreti'),
+          const SizedBox(height: 4),
+          mutedText('Gidiş için size ödenecek tutar. Bir siparişte kaç iş olursa olsun bir kez eklenir. '
+              'Ücretsiz gidiyorsanız 0 yazın, gitmediğiniz ilçeyi boş bırakın.'),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            key: ValueKey('fixed-price-city-$_city'),
+            initialValue: _city,
+            isExpanded: true,
+            dropdownColor: AppTheme.surfaceOlive,
+            style: style,
+            decoration: const InputDecoration(labelText: 'Çalıştığınız il', border: OutlineInputBorder()),
+            items: [for (final name in _areas.keys) DropdownMenuItem(value: name, child: Text(name))],
+            onChanged: _busy
+                ? null
+                : (city) => setState(() {
+                      if (city == null || city == _city) return;
+                      _openCity(city);
+                      _dirty = true;
+                    }),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _bulkFee,
+                  style: style,
+                  keyboardType: _numberKeyboard,
+                  decoration: const InputDecoration(
+                    labelText: 'Boş ilçelere yaz (TL)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: () => setState(() {
+                  if (_bulkFee.text.trim().isEmpty) return;
+                  for (final c in fees.values) {
+                    if (c.text.trim().isEmpty) c.text = _bulkFee.text.trim();
+                  }
+                  _dirty = true;
+                }),
+                child: const Text('Uygula'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          for (final e in fees.entries)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(e.key, style: style),
+                        Text(
+                          switch (parseWholeLira(e.value.text)) {
+                            null => e.value.text.trim().isEmpty ? 'Gitmiyorum' : 'Tutar okunamadı',
+                            0 => 'Ücretsiz gidiyorum',
+                            _ => 'Servis ücreti alıyorum',
+                          },
+                          style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.65), fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _AmountField(key: ValueKey('fee-${e.key}'), controller: e.value, onChanged: _changed),
+                ],
+              ),
+            ),
+          if (!mine.termsAccepted) ...[
+            const SizedBox(height: 8),
+            SectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  titleText('Sabit fiyat kuralları'),
+                  for (final item in mine.terms)
+                    Padding(padding: const EdgeInsets.only(top: 8), child: mutedText('• $item')),
+                  Material(
+                    type: MaterialType.transparency,
+                    child: CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      value: _termsAccepted,
+                      onChanged: (v) => setState(() => _termsAccepted = v ?? false),
+                      title: Text('Okudum, kabul ediyorum', style: style),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _dirty ? null : _preview,
+            icon: const Icon(Icons.visibility_outlined),
+            label: Text(_dirty ? 'Önizleme için önce kaydedin' : 'Müşterinin göreceği sayfa'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _JobPriceCard extends StatelessWidget {
+  const _JobPriceCard({required this.job, required this.controller, required this.onChanged});
+  final FixedPriceJob job;
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = customerTotalFor(parseWholeLira(controller.text));
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  job.title,
+                  style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _AmountField(key: ValueKey('price-${job.id}'), controller: controller, onChanged: onChanged),
+            ],
+          ),
+          const SizedBox(height: 8),
+          mutedText('Dahil: ${job.includes}'),
+          mutedText('Hariç: ${job.excludes}'),
+          if (total != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Müşteri öder: ${formatTry(total)} (servis ücreti ayrıca eklenir)',
+              style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AmountField extends StatelessWidget {
+  const _AmountField({super.key, required this.controller, required this.onChanged});
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 120,
+        child: TextField(
+          controller: controller,
+          onChanged: onChanged,
+          style: TextStyle(color: AppTheme.textCream),
+          keyboardType: _numberKeyboard,
+          decoration: const InputDecoration(isDense: true, suffixText: 'TL', border: OutlineInputBorder()),
+        ),
+      );
+}
+
+class _SuggestJobDialog extends StatefulWidget {
+  const _SuggestJobDialog();
+
+  @override
+  State<_SuggestJobDialog> createState() => _SuggestJobDialogState();
+}
+
+class _SuggestJobDialogState extends State<_SuggestJobDialog> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        backgroundColor: AppTheme.surfaceOlive,
+        title: titleText('Hangi işi ekleyelim?'),
+        content: TextField(
+          controller: _text,
+          autofocus: true,
+          maxLength: 200,
+          maxLines: 3,
+          onChanged: (_) => setState(() {}),
+          style: TextStyle(color: AppTheme.textCream),
+          decoration: const InputDecoration(hintText: 'Ör. duşakabin montajı', border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Vazgeç')),
+          FilledButton(
+            onPressed: _text.text.trim().length < 5 ? null : () => Navigator.pop(context, _text.text.trim()),
+            child: const Text('Gönder'),
+          ),
+        ],
+      );
+}
+
+class _Message extends StatelessWidget {
+  const _Message({required this.text, this.action, this.onTap});
+  final String text;
+  final String? action;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              mutedText(text),
+              if (action != null) ...[
+                const SizedBox(height: 12),
+                FilledButton(onPressed: onTap, child: Text(action!)),
+              ],
+            ],
+          ),
+        ),
+      );
+}

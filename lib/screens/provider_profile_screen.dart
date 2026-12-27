@@ -26,6 +26,7 @@ import 'legal/prohibited_conduct_policy_screen.dart';
 import '../widgets/account/account_mode_switcher.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
+import '../features/fixed_prices/my_fixed_prices_screen.dart';
 import '../core/auth/auth_session_service.dart';
 import '../widgets/profile_edit_sheet.dart';
 import '../core/theme/app_theme.dart';
@@ -394,6 +395,14 @@ class ProviderProfileScreen extends ConsumerWidget {
               subtitle: "Hizmet verdiğiniz bölgeler",
               color: AppTheme.textCream,
               destination: const ProviderWorkAreasScreen(),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.sell_outlined,
+              title: "Fiyatlarım",
+              subtitle: "İş fiyatlarınız ve ilçe servis ücretleriniz",
+              color: AppTheme.textCream,
+              destination: const MyFixedPricesScreen(),
             ),
             _buildMenuItem(
               context,

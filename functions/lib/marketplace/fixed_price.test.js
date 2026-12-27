@@ -1,0 +1,157 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const node_assert_1 = require("node:assert");
+const node_test_1 = require("node:test");
+const fixed_price_core_1 = require("./fixed_price_core");
+const store = new Map();
+const ref = (path) => ({ path, get: async () => ({ exists: store.has(path), data: () => store.get(path) }) });
+const fakeDb = {
+    collection: (name) => ({
+        doc: (id) => ref(`${name}/${id}`),
+        add: async (data) => void store.set(`${name}/${store.size}`, data),
+    }),
+    runTransaction: async (work) => work({
+        get: (r) => r.get(),
+        set: (r, data) => void store.set(r.path, data),
+    }),
+};
+const alerts = [];
+/* eslint-disable @typescript-eslint/no-var-requires */
+const adminSdk = require('../test_accounts/admin_sdk');
+adminSdk.adminFirestore = () => fakeDb;
+adminSdk.adminFieldValue = () => ({ serverTimestamp: () => 'now' });
+require('../pricing/finance_config').readFinanceConfig = async () => undefined;
+require('../security/abuse_rate_limit').assertUserRateLimit = async () => undefined;
+require('../notifications/staff_alert').notifyStaffOfEvent = async (_t, body) => void alerts.push(body);
+const { getMyFixedPricesHandler, getPublicProviderProfileHandler, setMyFixedPricesHandler, suggestFixedPriceJobHandler, } = require('./fixed_price_catalog');
+/* eslint-enable @typescript-eslint/no-var-requires */
+const plumber = {
+    userType: 'provider',
+    providerStatus: 'approved',
+    city: 'İzmir',
+    serviceCategories: ['su_tesisati'],
+    firstName: 'Mehmet',
+    lastName: 'Kaya',
+    phoneNumber: '05550000000',
+    phoneNumberE164: '+905550000000',
+    email: 'gizli@ornek.test',
+    address: 'Gizli Sokak 1',
+    photoUrl: 'https://ornek.test/1.jpg',
+    rating: 4.6,
+    reviewCount: 12,
+};
+const call = (uid, data = {}) => ({ auth: uid ? { uid } : undefined, data });
+const save = (extra = {}, uid = 'usta1') => setMyFixedPricesHandler(call(uid, {
+    city: 'İzmir',
+    prices: { klozet_kapagi: 400 },
+    fees: { Bornova: 250, Buca: 0 },
+    acceptedTermsVersion: fixed_price_core_1.FIXED_PRICE_TERMS_VERSION,
+    ...extra,
+}));
+(0, node_test_1.beforeEach)(() => {
+    store.clear();
+    alerts.length = 0;
+    store.set('users/usta1', { ...plumber });
+});
+(0, node_test_1.describe)('fixed price rules', () => {
+    (0, node_test_1.it)('lists each job once, in a known service, with a scope and a sane check range', () => {
+        node_assert_1.strict.equal(new Set(fixed_price_core_1.FIXED_PRICE_JOBS.map((j) => j.id)).size, fixed_price_core_1.FIXED_PRICE_JOBS.length);
+        for (const job of fixed_price_core_1.FIXED_PRICE_JOBS) {
+            node_assert_1.strict.ok(fixed_price_core_1.FIXED_PRICE_SERVICES[job.serviceId], job.id);
+            node_assert_1.strict.ok(job.includes && job.excludes && job.askBelow < job.askAbove, job.id);
+        }
+    });
+    (0, node_test_1.it)('gives the totals of the approved plan; the service fee is added once', () => {
+        const prices = { klozet_kapagi: 400, sifon: 600 };
+        const total = (jobIds, district) => (0, fixed_price_core_1.fixedPriceCustomerTotal)({ prices, fees: { Bornova: 250, Buca: 0 }, jobIds, district });
+        node_assert_1.strict.equal(total(['klozet_kapagi'], 'Bornova'), 767);
+        node_assert_1.strict.equal(total(['klozet_kapagi', 'sifon'], 'Bornova'), 1475);
+        node_assert_1.strict.equal(total(['klozet_kapagi'], 'Buca'), 472);
+        node_assert_1.strict.equal(total(['klozet_kapagi'], 'Konak'), null, 'not served');
+        node_assert_1.strict.equal(total(['batarya'], 'Bornova'), null, 'no price');
+        node_assert_1.strict.equal(total([], 'Bornova'), null);
+    });
+    (0, node_test_1.it)("opens only the jobs of the usta's own services", () => {
+        node_assert_1.strict.deepEqual([...new Set((0, fixed_price_core_1.fixedPriceJobsFor)(plumber).map((j) => j.serviceId))], ['su_tesisati']);
+        node_assert_1.strict.deepEqual((0, fixed_price_core_1.fixedPriceJobsFor)({ ...plumber, providerStatus: 'suspended' }), []);
+        node_assert_1.strict.deepEqual((0, fixed_price_core_1.fixedPriceJobsFor)({ ...plumber, userType: 'customer' }), []);
+        for (const serviceId of Object.keys(fixed_price_core_1.FIXED_PRICE_SERVICES)) {
+            node_assert_1.strict.ok((0, fixed_price_core_1.fixedPriceJobsFor)({ ...plumber, serviceCategories: [serviceId] }).length > 0, serviceId);
+        }
+    });
+    (0, node_test_1.it)('refuses amounts that are not whole lira in range', () => {
+        const jobs = (0, fixed_price_core_1.fixedPriceJobsFor)(plumber);
+        for (const bad of [0, -5, 10.5, '400', null, true, NaN, Infinity, 500001]) {
+            node_assert_1.strict.throws(() => (0, fixed_price_core_1.normalizeFixedPrices)({ sifon: bad }, jobs), String(bad));
+        }
+        node_assert_1.strict.throws(() => (0, fixed_price_core_1.normalizeFixedPrices)({ avize_takma: 400 }, jobs), /hizmet alanlarınızda yok/);
+        node_assert_1.strict.throws(() => (0, fixed_price_core_1.normalizeFixedPrices)([], jobs));
+        node_assert_1.strict.deepEqual((0, fixed_price_core_1.normalizeServiceFees)({ Buca: 0 }, 'İzmir'), { Buca: 0 });
+        for (const bad of [-1, '', null, 5001])
+            node_assert_1.strict.throws(() => (0, fixed_price_core_1.normalizeServiceFees)({ Buca: bad }, 'İzmir'));
+        node_assert_1.strict.throws(() => (0, fixed_price_core_1.normalizeServiceFees)({ Kadıköy: 100 }, 'İzmir'), /Bilinmeyen ilçe/);
+    });
+    (0, node_test_1.it)('asks about an unusual price once, never about an unchanged one', () => {
+        node_assert_1.strict.deepEqual((0, fixed_price_core_1.pricesToConfirm)({ sifon: 40 }, {}, []), ['sifon']);
+        node_assert_1.strict.deepEqual((0, fixed_price_core_1.pricesToConfirm)({ sifon: 40 }, {}, ['sifon']), []);
+        node_assert_1.strict.deepEqual((0, fixed_price_core_1.pricesToConfirm)({ sifon: 40 }, { sifon: 40 }, []), []);
+        node_assert_1.strict.deepEqual((0, fixed_price_core_1.pricesToConfirm)({ sifon: 400 }, {}, []), []);
+    });
+    (0, node_test_1.it)('shortens the name and never shows a phone or e-mail as one', () => {
+        node_assert_1.strict.equal((0, fixed_price_core_1.publicProviderName)(plumber), 'Mehmet K.');
+        node_assert_1.strict.equal((0, fixed_price_core_1.publicProviderName)({ displayName: 'ışıl ince' }), 'Işıl İ.');
+        node_assert_1.strict.equal((0, fixed_price_core_1.publicProviderName)({ displayName: '05550000000' }), 'Usta');
+        node_assert_1.strict.equal((0, fixed_price_core_1.publicProviderName)({ displayName: 'gizli@ornek.test' }), 'Usta');
+    });
+    (0, node_test_1.it)('publishes customer totals only: no phone, surname, address or usta amount', () => {
+        const profile = (0, fixed_price_core_1.publicProviderProfile)('usta1', plumber, {
+            city: 'İzmir', prices: { klozet_kapagi: 400 }, fees: { Bornova: 250 },
+        });
+        const json = JSON.stringify(profile);
+        for (const secret of ['0555', '+90', 'gizli', 'Gizli', 'Kaya', '400', '250'])
+            node_assert_1.strict.ok(!json.includes(secret), secret);
+        node_assert_1.strict.deepEqual(profile.totals, { Bornova: { klozet_kapagi: 767 } });
+        node_assert_1.strict.equal((0, fixed_price_core_1.publicProviderProfile)('u', { ...plumber, reviewCount: 0 }, { city: '', prices: {}, fees: {} }).rating, null);
+    });
+});
+(0, node_test_1.describe)('fixed price callables', () => {
+    (0, node_test_1.it)('saves, reads back, and a left-out job or district is gone', async () => {
+        node_assert_1.strict.deepEqual(await save(), { ok: true, jobCount: 1, districtCount: 2 });
+        const mine = await getMyFixedPricesHandler(call('usta1'));
+        node_assert_1.strict.deepEqual([mine.prices, mine.fees, mine.terms.accepted], [{ klozet_kapagi: 400 }, { Bornova: 250, Buca: 0 }, true]);
+        await save({ prices: { sifon: 500 }, fees: {}, acceptedTermsVersion: undefined });
+        const later = await getMyFixedPricesHandler(call('usta1'));
+        node_assert_1.strict.deepEqual([later.prices, later.fees], [{ sifon: 500 }, {}]);
+    });
+    (0, node_test_1.it)('writes nothing without the terms, the approval or the confirmation', async () => {
+        await node_assert_1.strict.rejects(save({ acceptedTermsVersion: undefined }), /kurallarını onaylayın/);
+        store.set('users/usta2', { ...plumber, providerStatus: 'pending_review' });
+        await node_assert_1.strict.rejects(save({}, 'usta2'), /onaylı usta hesabı/);
+        await node_assert_1.strict.rejects(setMyFixedPricesHandler(call(null)), /Giriş gerekli/);
+        await node_assert_1.strict.rejects(save({ city: 'Atlantis' }), /İl seçin/);
+        node_assert_1.strict.deepEqual(await save({ prices: { sifon: 40 } }), { ok: false, confirmJobIds: ['sifon'] });
+        node_assert_1.strict.ok(![...store.keys()].some((key) => key.startsWith('providerFixedPrices/')));
+        node_assert_1.strict.equal((await save({ prices: { sifon: 40 }, confirmedJobIds: ['sifon'] })).ok, true);
+    });
+    (0, node_test_1.it)('keeps the page closed to others until the switch is on', async () => {
+        await save();
+        const look = (uid) => getPublicProviderProfileHandler(call(uid, { providerId: 'usta1' }));
+        node_assert_1.strict.equal((await look('usta1')).name, 'Mehmet K.');
+        await node_assert_1.strict.rejects(look('musteri'), /bulunamadı/);
+        await node_assert_1.strict.rejects(look(null), /bulunamadı/);
+        store.set('system_settings/fixedPrices', { customerOpen: true });
+        node_assert_1.strict.equal((await look(null)).totals.Bornova.klozet_kapagi, 767);
+        store.set('users/usta1', { ...plumber, providerStatus: 'suspended' });
+        await node_assert_1.strict.rejects(look('musteri'), /bulunamadı/);
+        store.set('users/usta1', { ...plumber, isTestAccount: true });
+        await node_assert_1.strict.rejects(look('musteri'), /bulunamadı/);
+    });
+    (0, node_test_1.it)('passes a job suggestion to the team, but not one of a test account', async () => {
+        await suggestFixedPriceJobHandler(call('usta1', { suggestion: '  Duş   teknesi montajı ' }));
+        node_assert_1.strict.deepEqual(alerts, ['Duş teknesi montajı']);
+        await node_assert_1.strict.rejects(suggestFixedPriceJobHandler(call('usta1', { suggestion: 'x' })));
+        store.set('users/usta1', { ...plumber, isTestAccount: true });
+        await suggestFixedPriceJobHandler(call('usta1', { suggestion: 'Deneme önerisi' }));
+        node_assert_1.strict.equal(alerts.length, 1);
+    });
+});

@@ -1,0 +1,189 @@
+import { strict as assert } from 'node:assert';
+import { beforeEach, describe, it } from 'node:test';
+
+import {
+  FIXED_PRICE_JOBS,
+  FIXED_PRICE_SERVICES,
+  FIXED_PRICE_TERMS_VERSION,
+  fixedPriceCustomerTotal,
+  fixedPriceJobsFor,
+  normalizeFixedPrices,
+  normalizeServiceFees,
+  pricesToConfirm,
+  publicProviderName,
+  publicProviderProfile,
+} from './fixed_price_core';
+
+// In-memory Firestore: just what the price callables read and write.
+type Doc = Record<string, unknown>;
+const store = new Map<string, Doc>();
+const ref = (path: string) => ({ path, get: async () => ({ exists: store.has(path), data: () => store.get(path) }) });
+const fakeDb = {
+  collection: (name: string) => ({
+    doc: (id: string) => ref(`${name}/${id}`),
+    add: async (data: Doc) => void store.set(`${name}/${store.size}`, data),
+  }),
+  runTransaction: async (work: (tx: unknown) => Promise<unknown>) =>
+    work({
+      get: (r: { get: () => Promise<unknown> }) => r.get(),
+      set: (r: { path: string }, data: Doc) => void store.set(r.path, data),
+    }),
+};
+const alerts: string[] = [];
+/* eslint-disable @typescript-eslint/no-var-requires */
+const adminSdk = require('../test_accounts/admin_sdk');
+adminSdk.adminFirestore = () => fakeDb;
+adminSdk.adminFieldValue = () => ({ serverTimestamp: () => 'now' });
+require('../pricing/finance_config').readFinanceConfig = async () => undefined;
+require('../security/abuse_rate_limit').assertUserRateLimit = async () => undefined;
+require('../notifications/staff_alert').notifyStaffOfEvent = async (_t: string, body: string) => void alerts.push(body);
+const {
+  getMyFixedPricesHandler,
+  getPublicProviderProfileHandler,
+  setMyFixedPricesHandler,
+  suggestFixedPriceJobHandler,
+} = require('./fixed_price_catalog') as typeof import('./fixed_price_catalog');
+/* eslint-enable @typescript-eslint/no-var-requires */
+
+const plumber = {
+  userType: 'provider',
+  providerStatus: 'approved',
+  city: 'İzmir',
+  serviceCategories: ['su_tesisati'],
+  firstName: 'Mehmet',
+  lastName: 'Kaya',
+  phoneNumber: '05550000000',
+  phoneNumberE164: '+905550000000',
+  email: 'gizli@ornek.test',
+  address: 'Gizli Sokak 1',
+  photoUrl: 'https://ornek.test/1.jpg',
+  rating: 4.6,
+  reviewCount: 12,
+};
+const call = (uid: string | null, data: Doc = {}) => ({ auth: uid ? { uid } : undefined, data }) as never;
+const save = (extra: Doc = {}, uid = 'usta1') =>
+  setMyFixedPricesHandler(call(uid, {
+    city: 'İzmir',
+    prices: { klozet_kapagi: 400 },
+    fees: { Bornova: 250, Buca: 0 },
+    acceptedTermsVersion: FIXED_PRICE_TERMS_VERSION,
+    ...extra,
+  }));
+
+beforeEach(() => {
+  store.clear();
+  alerts.length = 0;
+  store.set('users/usta1', { ...plumber });
+});
+
+describe('fixed price rules', () => {
+  it('lists each job once, in a known service, with a scope and a sane check range', () => {
+    assert.equal(new Set(FIXED_PRICE_JOBS.map((j) => j.id)).size, FIXED_PRICE_JOBS.length);
+    for (const job of FIXED_PRICE_JOBS) {
+      assert.ok(FIXED_PRICE_SERVICES[job.serviceId], job.id);
+      assert.ok(job.includes && job.excludes && job.askBelow < job.askAbove, job.id);
+    }
+  });
+
+  it('gives the totals of the approved plan; the service fee is added once', () => {
+    const prices = { klozet_kapagi: 400, sifon: 600 };
+    const total = (jobIds: string[], district: string) =>
+      fixedPriceCustomerTotal({ prices, fees: { Bornova: 250, Buca: 0 }, jobIds, district });
+    assert.equal(total(['klozet_kapagi'], 'Bornova'), 767);
+    assert.equal(total(['klozet_kapagi', 'sifon'], 'Bornova'), 1475);
+    assert.equal(total(['klozet_kapagi'], 'Buca'), 472);
+    assert.equal(total(['klozet_kapagi'], 'Konak'), null, 'not served');
+    assert.equal(total(['batarya'], 'Bornova'), null, 'no price');
+    assert.equal(total([], 'Bornova'), null);
+  });
+
+  it("opens only the jobs of the usta's own services", () => {
+    assert.deepEqual([...new Set(fixedPriceJobsFor(plumber).map((j) => j.serviceId))], ['su_tesisati']);
+    assert.deepEqual(fixedPriceJobsFor({ ...plumber, providerStatus: 'suspended' }), []);
+    assert.deepEqual(fixedPriceJobsFor({ ...plumber, userType: 'customer' }), []);
+    for (const serviceId of Object.keys(FIXED_PRICE_SERVICES)) {
+      assert.ok(fixedPriceJobsFor({ ...plumber, serviceCategories: [serviceId] }).length > 0, serviceId);
+    }
+  });
+
+  it('refuses amounts that are not whole lira in range', () => {
+    const jobs = fixedPriceJobsFor(plumber);
+    for (const bad of [0, -5, 10.5, '400', null, true, NaN, Infinity, 500001]) {
+      assert.throws(() => normalizeFixedPrices({ sifon: bad }, jobs), String(bad));
+    }
+    assert.throws(() => normalizeFixedPrices({ avize_takma: 400 }, jobs), /hizmet alanlarınızda yok/);
+    assert.throws(() => normalizeFixedPrices([], jobs));
+    assert.deepEqual(normalizeServiceFees({ Buca: 0 }, 'İzmir'), { Buca: 0 });
+    for (const bad of [-1, '', null, 5001]) assert.throws(() => normalizeServiceFees({ Buca: bad }, 'İzmir'));
+    assert.throws(() => normalizeServiceFees({ Kadıköy: 100 }, 'İzmir'), /Bilinmeyen ilçe/);
+  });
+
+  it('asks about an unusual price once, never about an unchanged one', () => {
+    assert.deepEqual(pricesToConfirm({ sifon: 40 }, {}, []), ['sifon']);
+    assert.deepEqual(pricesToConfirm({ sifon: 40 }, {}, ['sifon']), []);
+    assert.deepEqual(pricesToConfirm({ sifon: 40 }, { sifon: 40 }, []), []);
+    assert.deepEqual(pricesToConfirm({ sifon: 400 }, {}, []), []);
+  });
+
+  it('shortens the name and never shows a phone or e-mail as one', () => {
+    assert.equal(publicProviderName(plumber), 'Mehmet K.');
+    assert.equal(publicProviderName({ displayName: 'ışıl ince' }), 'Işıl İ.');
+    assert.equal(publicProviderName({ displayName: '05550000000' }), 'Usta');
+    assert.equal(publicProviderName({ displayName: 'gizli@ornek.test' }), 'Usta');
+  });
+
+  it('publishes customer totals only: no phone, surname, address or usta amount', () => {
+    const profile = publicProviderProfile('usta1', plumber, {
+      city: 'İzmir', prices: { klozet_kapagi: 400 }, fees: { Bornova: 250 },
+    });
+    const json = JSON.stringify(profile);
+    for (const secret of ['0555', '+90', 'gizli', 'Gizli', 'Kaya', '400', '250']) assert.ok(!json.includes(secret), secret);
+    assert.deepEqual(profile.totals, { Bornova: { klozet_kapagi: 767 } });
+    assert.equal(publicProviderProfile('u', { ...plumber, reviewCount: 0 }, { city: '', prices: {}, fees: {} }).rating, null);
+  });
+});
+
+describe('fixed price callables', () => {
+  it('saves, reads back, and a left-out job or district is gone', async () => {
+    assert.deepEqual(await save(), { ok: true, jobCount: 1, districtCount: 2 });
+    const mine = await getMyFixedPricesHandler(call('usta1'));
+    assert.deepEqual([mine.prices, mine.fees, mine.terms.accepted], [{ klozet_kapagi: 400 }, { Bornova: 250, Buca: 0 }, true]);
+    await save({ prices: { sifon: 500 }, fees: {}, acceptedTermsVersion: undefined });
+    const later = await getMyFixedPricesHandler(call('usta1'));
+    assert.deepEqual([later.prices, later.fees], [{ sifon: 500 }, {}]);
+  });
+
+  it('writes nothing without the terms, the approval or the confirmation', async () => {
+    await assert.rejects(save({ acceptedTermsVersion: undefined }), /kurallarını onaylayın/);
+    store.set('users/usta2', { ...plumber, providerStatus: 'pending_review' });
+    await assert.rejects(save({}, 'usta2'), /onaylı usta hesabı/);
+    await assert.rejects(setMyFixedPricesHandler(call(null)), /Giriş gerekli/);
+    await assert.rejects(save({ city: 'Atlantis' }), /İl seçin/);
+    assert.deepEqual(await save({ prices: { sifon: 40 } }), { ok: false, confirmJobIds: ['sifon'] });
+    assert.ok(![...store.keys()].some((key) => key.startsWith('providerFixedPrices/')));
+    assert.equal(((await save({ prices: { sifon: 40 }, confirmedJobIds: ['sifon'] })) as Doc).ok, true);
+  });
+
+  it('keeps the page closed to others until the switch is on', async () => {
+    await save();
+    const look = (uid: string | null) => getPublicProviderProfileHandler(call(uid, { providerId: 'usta1' }));
+    assert.equal((await look('usta1')).name, 'Mehmet K.');
+    await assert.rejects(look('musteri'), /bulunamadı/);
+    await assert.rejects(look(null), /bulunamadı/);
+    store.set('system_settings/fixedPrices', { customerOpen: true });
+    assert.equal((await look(null)).totals.Bornova.klozet_kapagi, 767);
+    store.set('users/usta1', { ...plumber, providerStatus: 'suspended' });
+    await assert.rejects(look('musteri'), /bulunamadı/);
+    store.set('users/usta1', { ...plumber, isTestAccount: true });
+    await assert.rejects(look('musteri'), /bulunamadı/);
+  });
+
+  it('passes a job suggestion to the team, but not one of a test account', async () => {
+    await suggestFixedPriceJobHandler(call('usta1', { suggestion: '  Duş   teknesi montajı ' }));
+    assert.deepEqual(alerts, ['Duş teknesi montajı']);
+    await assert.rejects(suggestFixedPriceJobHandler(call('usta1', { suggestion: 'x' })));
+    store.set('users/usta1', { ...plumber, isTestAccount: true });
+    await suggestFixedPriceJobHandler(call('usta1', { suggestion: 'Deneme önerisi' }));
+    assert.equal(alerts.length, 1);
+  });
+});
