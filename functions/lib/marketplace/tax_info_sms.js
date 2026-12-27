@@ -1,9 +1,10 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.taxInfoSmsCron = exports.TAX_INFO_MAX_LIST = exports.TAX_INFO_SMS_SETTINGS = exports.TAX_INFO_SMS = void 0;
+exports.taxInfoSmsCron = exports.TAX_INFO_REMINDER = exports.TAX_INFO_REMINDER_SETTINGS = exports.TAX_INFO_MAX_LIST = exports.TAX_INFO_SMS_SETTINGS = exports.TAX_INFO_SMS = void 0;
 exports.taxInfoSmsSkip = taxInfoSmsSkip;
 exports.planTaxInfoSms = planTaxInfoSms;
 exports.runTaxInfoSms = runTaxInfoSms;
+exports.runTaxInfoReminder = runTaxInfoReminder;
 /**
  * One SMS, once, to the ustas on a fixed list whose tax and payment details
  * are missing. The text only says what is missing in the member's own account
@@ -21,8 +22,11 @@ exports.runTaxInfoSms = runTaxInfoSms;
 const scheduler_1 = require("firebase-functions/v2/scheduler");
 const incomplete_signups_1 = require("../admin/incomplete_signups");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
+const notification_engine_1 = require("../notifications/notification_engine");
 const notification_secrets_1 = require("../notifications/notification_secrets");
+const push_provider_1 = require("../notifications/push_provider");
 const sms_provider_1 = require("../notifications/sms_provider");
+const provider_finance_private_1 = require("../payments/provider_finance_private");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const provider_document_nudge_1 = require("./provider_document_nudge");
 const provider_match_helpers_1 = require("./provider_match_helpers");
@@ -54,7 +58,7 @@ function taxInfoSmsSkip(user, finance) {
         return 'not_approved';
     if (user.outreachOptOut === true)
         return 'opt_out';
-    if (review.startsWith('pending_') || review.startsWith('approved'))
+    if (review.startsWith('pending_') || review.startsWith('approved') || (0, provider_finance_private_1.isCompleteFinanceProfile)(finance))
         return 'already_filled';
     return userPhone(user) ? null : 'no_phone';
 }
@@ -120,13 +124,86 @@ async function runTaxInfoSms(nowMs) {
     await ref.update(dryRun || !access.ok || !listOk ? { lastRun, enabled: false } : { lastRun });
     return lastRun;
 }
+/**
+ * The same reminder as an in-app notification, push and e-mail, for when the SMS
+ * cannot go out. Own switch, system_settings/taxInfoReminder: { enabled, dryRun,
+ * uids }, same rules: off by default, counts first, claimed once, never repeated.
+ */
+exports.TAX_INFO_REMINDER_SETTINGS = 'taxInfoReminder';
+exports.TAX_INFO_REMINDER = {
+    title: 'Vergi ve ödeme bilgileriniz eksik',
+    body: 'Cleanza hesabınızda vergi ve ödeme bilgisi (IBAN) eksik. Bu bilgiler tamamlanmadan ' +
+        'teklif veremezsiniz. Uygulamada Profil > Vergi & Ödeme Bilgileri bölümünden ekleyebilirsiniz.',
+    actionRoute: '/provider_home',
+    emailSubject: 'Cleanza | Vergi ve ödeme bilgileriniz eksik',
+};
+async function runTaxInfoReminder(nowMs) {
+    const ref = db().collection('system_settings').doc(exports.TAX_INFO_REMINDER_SETTINGS);
+    const settings = ((await ref.get()).data() ?? {});
+    if (settings.enabled !== true || settings.claimedAt)
+        return null;
+    const dryRun = settings.dryRun !== false;
+    const uids = Array.isArray(settings.uids) ? [...new Set(settings.uids.map(String).filter(Boolean))] : [];
+    const listOk = uids.length > 0 && uids.length <= exports.TAX_INFO_MAX_LIST;
+    const targets = [];
+    for (const uid of listOk ? uids : []) {
+        const user = (await db().collection('users').doc(uid).get()).data();
+        const finance = ((await db().collection('providerFinancePrivate').doc(uid).get()).data() ?? {});
+        const skip = taxInfoSmsSkip(user, finance);
+        if (!skip || skip === 'no_phone')
+            targets.push(uid);
+    }
+    const lastRun = { at: new Date(nowMs), dryRun, listOk, eligible: targets.length, status: 'counted' };
+    if (dryRun || !listOk) {
+        await ref.update({ lastRun, enabled: false });
+        return lastRun;
+    }
+    if (targets.length === 0 || !(0, provider_document_nudge_1.isWithinSmsHours)(nowMs)) {
+        await ref.update({ lastRun });
+        return lastRun;
+    }
+    const claimed = await db().runTransaction(async (tx) => {
+        const now = ((await tx.get(ref)).data() ?? {});
+        if (now.enabled !== true || now.dryRun !== false || now.claimedAt)
+            return false;
+        tx.set(ref, { claimedAt: new Date(nowMs), claimedUids: targets }, { merge: true });
+        return true;
+    });
+    if (!claimed)
+        return null;
+    let notified = 0;
+    let failed = 0;
+    const push = { sent: 0, no_token: 0, failed: 0 };
+    for (const uid of targets) {
+        try {
+            const { title, body, actionRoute, emailSubject } = exports.TAX_INFO_REMINDER;
+            const id = await (0, notification_engine_1.createNotificationForUser)(uid, 'financeProfileIncomplete', { title, body, actionRoute, emailSubject }, { notificationId: `${uid}_taxInfoReminder`, channelAllowlist: ['inApp', 'email'] });
+            // Null = the usta switched these notifications off; then no push either.
+            if (!id)
+                continue;
+            notified += 1;
+            push[(await (0, push_provider_1.sendPushToUser)(uid, title, body, { type: 'finance' })).status] += 1;
+        }
+        catch (error) {
+            failed += 1;
+            console.error('TAX_INFO_REMINDER_FAILED', { message: error instanceof Error ? error.message : String(error) });
+        }
+    }
+    Object.assign(lastRun, { status: 'sent', notified, failed, push });
+    await ref.update({ lastRun, enabled: false });
+    return lastRun;
+}
 exports.taxInfoSmsCron = (0, scheduler_1.onSchedule)({
     schedule: 'every 10 minutes',
     timeZone: 'Europe/Istanbul',
     retryCount: 0,
     maxInstances: 1,
-    secrets: [...notification_secrets_1.NOTIFICATION_SMS_SECRETS],
+    timeoutSeconds: 300,
+    secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS],
 }, async () => {
+    const reminder = await runTaxInfoReminder(Date.now());
+    if (reminder)
+        console.log('TAX_INFO_REMINDER_RUN', reminder);
     const run = await runTaxInfoSms(Date.now());
     if (run) {
         console.log('TAX_INFO_SMS_RUN', {
