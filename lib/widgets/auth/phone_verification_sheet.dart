@@ -125,7 +125,7 @@ class _PhoneVerificationSheetState
   @override
   void initState() {
     super.initState();
-    if (widget.showGoogleOption) {
+    if (_offersGoogle) {
       unawaited(_initializeGoogleSignIn());
     }
     final digits = (widget.initialPhone ?? '').replaceAll(
@@ -193,6 +193,13 @@ class _PhoneVerificationSheetState
       _error = 'Google ile giriş tamamlanamadı. Lütfen tekrar deneyin.';
     });
   }
+
+  /// App Store guideline 4.8: where Google sign-in is offered, an equivalent
+  /// private login must be offered too. This sheet has none, so on iPhone it
+  /// asks for the phone number only. Apple sign-in stays on the login screens.
+  bool get _offersGoogle =>
+      widget.showGoogleOption &&
+      (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS);
 
   @override
   void dispose() {
@@ -388,7 +395,7 @@ class _PhoneVerificationSheetState
       // several minutes on the intake wizard). Phone stays fully available
       // for users without a Google account — nothing is removed, just
       // reordered.
-      if (widget.showGoogleOption) ...[
+      if (_offersGoogle) ...[
         buildGoogleSignInButton(enabled: !_busy),
         const SizedBox(height: 14),
         Row(

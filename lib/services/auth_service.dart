@@ -570,6 +570,26 @@ class AuthService {
     }
   }
 
+  /// Ends this app's access to the user's Apple account before the Cleanza
+  /// account is deleted; Apple asks for it from apps with Apple sign-in.
+  /// Shows Apple's own sheet, because the revocation needs a fresh code.
+  /// Never blocks the deletion: cancelling or an error only skips this step.
+  Future<void> revokeAppleAccess() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
+    final providers = _auth.currentUser?.providerData ?? const <UserInfo>[];
+    if (!providers.any((info) => info.providerId == 'apple.com')) return;
+    try {
+      final credential = await SignInWithApple.getAppleIDCredential(
+        scopes: const [],
+      );
+      await _auth.revokeTokenWithAuthorizationCode(
+        credential.authorizationCode,
+      );
+    } catch (e) {
+      debugPrint('Apple access was not revoked: $e');
+    }
+  }
+
   Future<bool> _isActiveStaffAccount(String uid) async {
     final authority = await StaffAuthorityService.resolveCurrent();
     return authority?.canAccessCrm == true && authority!.authUser.uid == uid;
