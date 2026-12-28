@@ -418,6 +418,15 @@ async function refused(run) {
             strict_1.default.equal(back.customToken, `token-for-${BUYER}`);
             strict_1.default.equal(staffSide(), before);
         });
+        (0, node_test_1.it)('comes back from an app version that sends no purpose, also only once that account exists', async () => {
+            const before = staffSide();
+            await refused(verify());
+            await verify({ purpose: 'customer_request' });
+            const back = await verify();
+            strict_1.default.equal(back.customToken, `token-for-${BUYER}`);
+            strict_1.default.equal(staffSide(), before);
+            await refused(verify({ purpose: 'baska' }));
+        });
         (0, node_test_1.it)('is still refused without the product-order purpose, and nothing is opened for it', async () => {
             const before = staffSide();
             const { message, details } = await refused(verify());

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/routing/app_mode_navigation.dart';
+import '../../core/routing/app_routes.dart';
+import '../../core/routing/staff_routing.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/workspace/canonical_workspace.dart';
 import '../../features/auth/controller/auth_provider.dart';
@@ -88,6 +90,38 @@ Future<void> showWorkspaceSwitcherSheet(
                   }
                 },
               ),
+            // Staff can go back to the CRM from here.
+            Consumer(
+              builder: (_, sheetRef, __) {
+                final staff = sheetRef
+                    .watch(staffRouteResolutionProvider)
+                    .valueOrNull;
+                if (staff?.canAccessCrm != true) return const SizedBox.shrink();
+                return ListTile(
+                  leading: Icon(
+                    Icons.admin_panel_settings_outlined,
+                    color: AppTheme.accentMustard,
+                  ),
+                  title: Text(
+                    'Yönetim Paneli',
+                    style: TextStyle(
+                      color: AppTheme.textCream,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    Navigator.of(
+                      context,
+                      rootNavigator: true,
+                    ).pushNamedAndRemoveUntil(
+                      AppRoutes.crmDashboardRoute,
+                      (_) => false,
+                    );
+                  },
+                );
+              },
+            ),
             const SizedBox(height: 12),
           ],
         ),

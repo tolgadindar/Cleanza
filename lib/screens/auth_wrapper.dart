@@ -126,7 +126,11 @@ class AuthWrapper extends ConsumerWidget {
     // home. Web is untouched — staff there reach either surface by
     // navigating explicitly to /crm vs the customer/provider domains, which
     // this account's test-persona switching still relies on.
-    if (!kIsWeb) {
+    //
+    // Sign-in still opens the CRM. A side picked afterwards in "Çalışma Alanını
+    // Değiştir" wins: it used to be ignored, so staff could never leave the
+    // CRM on Android. The next app start opens the CRM again.
+    if (!kIsWeb && selectedMode == null) {
       final staffResolutionAsync = ref.watch(staffRouteResolutionProvider);
       if (staffResolutionAsync.isLoading) {
         return const AuthLoadingScaffold();
