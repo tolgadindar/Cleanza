@@ -5,16 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../core/marketplace/customer_job_matcher.dart';
-import '../core/marketplace/emergency_job_ux.dart';
-import '../core/payment/mock_payment_policy.dart';
-import 'emergency_job_waiting_screen.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../widgets/customer/customer_job_listing_card.dart';
-import 'job_detail_screen.dart';
+import '../widgets/customer/open_customer_job.dart';
 import 'job_tracking_screen.dart';
-import 'payment_pending_screen.dart';
 
 class MyJobsScreen extends ConsumerStatefulWidget {
   const MyJobsScreen({super.key});
@@ -113,20 +109,7 @@ class _JobsTab extends ConsumerWidget {
                 final job = filtered[index];
                 return CustomerJobListingCard(
                   job: job,
-                  onOpenDetail: () {
-                    final Widget destination;
-                    if (MockPaymentPolicy.isAwaitingPayment(job)) {
-                      destination = PaymentPendingScreen(jobId: job.id);
-                    } else if (EmergencyJobUx.isActiveEmergencyJob(job)) {
-                      destination = EmergencyJobWaitingScreen(jobId: job.id);
-                    } else {
-                      destination = JobDetailScreen(jobId: job.id);
-                    }
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => destination),
-                    );
-                  },
+                  onOpenDetail: () => openCustomerJob(context, job),
                   onTrack: () {
                     Navigator.push(
                       context,
@@ -191,7 +174,7 @@ class _EmptyJobsState extends StatelessWidget {
             Text(
               expired
                   ? 'Geçmiş iş bulunmuyor'
-                  : 'Son 7 günde aktif iş bulunmuyor',
+                  : 'Açık işiniz bulunmuyor',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: AppTheme.textCream,

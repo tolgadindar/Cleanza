@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 
 /// Müşterinin "İşlerim" sekmesi: üstte "Aktif iş | Proje" seçici, altında
-/// seçilen ekran.
+/// seçilen ekran. Projesi olmayan müşteri seçiciyi görmez.
 class CustomerJobsTab extends StatelessWidget {
   const CustomerJobsTab({
     super.key,
@@ -11,6 +11,7 @@ class CustomerJobsTab extends StatelessWidget {
     required this.onChanged,
     required this.activeJob,
     required this.project,
+    this.hasProject = true,
     this.hideSelector = false,
   });
 
@@ -18,6 +19,10 @@ class CustomerJobsTab extends StatelessWidget {
   final ValueChanged<bool> onChanged;
   final Widget activeJob;
   final Widget project;
+
+  /// Without a project there is nothing to switch to: the customer sees only
+  /// the open jobs.
+  final bool hasProject;
 
   /// A screen pushed inside [activeJob] has its own header; the selector stays
   /// out of its way.
@@ -29,7 +34,7 @@ class CustomerJobsTab extends StatelessWidget {
       children: [
         // Hidden, not removed: removing it would rebuild the Navigator below.
         Visibility(
-          visible: !hideSelector,
+          visible: !hideSelector && (hasProject || showProject),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
             child: SizedBox(
