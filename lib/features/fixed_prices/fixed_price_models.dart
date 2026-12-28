@@ -101,6 +101,39 @@ class PublicProviderPrices {
   final Map<String, Map<String, num>> totals;
 }
 
+/// What the ustas of one district ask for one job, lowest total first.
+class FixedPriceComparison {
+  const FixedPriceComparison({required this.offers, required this.otherDistricts});
+
+  factory FixedPriceComparison.fromMap(Map<dynamic, dynamic> map) => FixedPriceComparison(
+        offers: [for (final offer in map['offers'] as List) FixedPriceOffer.fromMap(offer as Map)],
+        otherDistricts: [for (final district in map['otherDistricts'] as List) '$district'],
+      );
+
+  final List<FixedPriceOffer> offers;
+
+  /// Districts of the same province with a price, when the chosen one has none.
+  final List<String> otherDistricts;
+}
+
+class FixedPriceOffer {
+  const FixedPriceOffer({required this.providerId, required this.name, required this.photoUrl, required this.total});
+
+  factory FixedPriceOffer.fromMap(Map<dynamic, dynamic> map) => FixedPriceOffer(
+        providerId: '${map['providerId']}',
+        name: '${map['name']}',
+        photoUrl: map['photoUrl'] as String?,
+        total: map['total'] as num,
+      );
+
+  final String providerId;
+  final String name;
+  final String? photoUrl;
+
+  /// What the customer pays, everything included.
+  final num total;
+}
+
 enum FixedPriceStatus {
   ready('Fiyat girdi'),
   partial('Eksik'),

@@ -14,9 +14,12 @@ import 'fixed_price_service.dart';
 /// the products the usta sells. The server refuses every customer until fixed
 /// prices are opened; [isPreview] is the usta looking at their own page.
 class ProviderPricesTab extends ConsumerStatefulWidget {
-  const ProviderPricesTab({super.key, required this.providerId, this.isPreview = false});
+  const ProviderPricesTab({super.key, required this.providerId, this.isPreview = false, this.initialDistrict});
   final String providerId;
   final bool isPreview;
+
+  /// The district the customer was comparing prices in.
+  final String? initialDistrict;
 
   @override
   ConsumerState<ProviderPricesTab> createState() => _ProviderPricesTabState();
@@ -24,7 +27,7 @@ class ProviderPricesTab extends ConsumerStatefulWidget {
 
 class _ProviderPricesTabState extends ConsumerState<ProviderPricesTab> with AutomaticKeepAliveClientMixin {
   late Future<PublicProviderPrices> _prices = _load();
-  String? _district;
+  late String? _district = widget.initialDistrict;
 
   Future<PublicProviderPrices> _load() => ref.read(fixedPriceServiceProvider).publicPrices(widget.providerId);
 
@@ -75,7 +78,8 @@ class _ProviderPricesTabState extends ConsumerState<ProviderPricesTab> with Auto
 
   Widget _list(PublicProviderPrices p, String? home) {
     final style = Theme.of(context).textTheme.bodyLarge!.copyWith(color: AppTheme.textCream);
-    final district = _district ?? (p.totals.containsKey(home) ? home! : p.totals.keys.first);
+    final wanted = _district ?? home;
+    final district = p.totals.containsKey(wanted) ? wanted! : p.totals.keys.first;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -271,6 +271,7 @@ import { attachProductInvoice, getProductInvoiceInfo } from './marketplace/produ
 import { listCommissionInvoices, markCommissionInvoice } from './payments/commission_invoices';
 import { getProductSalesPage } from './marketplace/product_sales_page';
 import {
+  getFixedPriceComparison,
   getMyFixedPrices,
   getPublicProviderProfile,
   listProviderFixedPrices,
@@ -915,6 +916,7 @@ export {
 };
 export { getProductSalesPage, setProductListingFeatured };
 export {
+  getFixedPriceComparison,
   getMyFixedPrices,
   getPublicProviderProfile,
   listProviderFixedPrices,

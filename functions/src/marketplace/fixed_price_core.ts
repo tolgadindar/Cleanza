@@ -280,6 +280,57 @@ export function publicProviderProfile(
   };
 }
 
+/** Every job a customer can look up, whether or not an usta has priced it yet. */
+export function fixedPriceCatalog() {
+  return Object.entries(FIXED_PRICE_SERVICES).map(([serviceId, name]) => ({
+    serviceId,
+    name,
+    jobs: FIXED_PRICE_JOBS
+      .filter((job) => job.serviceId === serviceId)
+      .map(({ id, title, includes, excludes }) => ({ id, title, includes, excludes })),
+  }));
+}
+
+export type FixedPriceComparison = {
+  /** Ustas with a price for the job who go to the district, lowest total first. */
+  offers: { providerId: string; name: string; photoUrl: string | null; total: number }[];
+  /** Other districts of the province where the job has a price; only when `offers` is empty. */
+  otherDistricts: string[];
+};
+
+/**
+ * One job in one district across ustas, in customer totals. No average and no
+ * "cheapest" label: the range a customer sees is the first and last offer.
+ */
+export function compareFixedPrices(params: {
+  ustas: readonly {
+    providerId: string;
+    user: Record<string, unknown>;
+    saved: { city: string; prices: Record<string, number>; fees: Record<string, number> };
+  }[];
+  jobId: string;
+  city: string;
+  district: string;
+  config?: FinanceConfig;
+}): FixedPriceComparison {
+  const { ustas, jobId, city, district, config } = params;
+  const priced = ustas
+    .filter(({ user, saved }) => saved.city === city && user.isTestAccount !== true)
+    .map(({ providerId, user, saved }) => ({ saved, profile: publicProviderProfile(providerId, user, saved, config) }))
+    .filter(({ profile }) => profile.services.some((service) => service.jobs.some((job) => job.id === jobId)));
+  const offers = priced
+    .filter(({ profile }) => profile.totals[district] !== undefined)
+    .map(({ profile: { providerId, name, photoUrl, totals } }) => ({
+      providerId, name, photoUrl, total: totals[district][jobId],
+    }))
+    .sort((a, b) => a.total - b.total || a.name.localeCompare(b.name, 'tr'));
+  const others = new Set(priced.flatMap(({ saved }) => Object.keys(saved.fees)));
+  return {
+    offers,
+    otherDistricts: offers.length > 0 ? [] : [...others].sort((a, b) => a.localeCompare(b, 'tr')),
+  };
+}
+
 export type FixedPriceEntry = {
   providerId: string;
   name: string;

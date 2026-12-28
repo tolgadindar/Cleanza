@@ -12,8 +12,13 @@ const fakeDb = {
     collection: (name) => ({
         doc: (id) => ref(`${name}/${id}`),
         get: async () => ({ docs: docsOf(name) }),
-        where: (field, _op, value) => ({
-            get: async () => ({ docs: docsOf(name).filter((doc) => doc.data()[field] === value) }),
+        where: (field, op, value) => ({
+            get: async () => ({
+                docs: docsOf(name).filter(({ data }) => {
+                    const stored = data()[field];
+                    return op === 'array-contains' ? Array.isArray(stored) && stored.includes(value) : stored === value;
+                }),
+            }),
         }),
         add: async (data) => void store.set(`${name}/${store.size}`, data),
     }),
@@ -37,7 +42,7 @@ staff.assertStaffPermission = (_ctx, scope) => {
     if (!staffMay || scope !== 'providers.read')
         throw new Error('yetki yok');
 };
-const { getMyFixedPricesHandler, getPublicProviderProfileHandler, listProviderFixedPricesHandler, setMyFixedPricesHandler, suggestFixedPriceJobHandler, } = require('./fixed_price_catalog');
+const { getFixedPriceComparisonHandler, getMyFixedPricesHandler, getPublicProviderProfileHandler, listProviderFixedPricesHandler, setMyFixedPricesHandler, suggestFixedPriceJobHandler, } = require('./fixed_price_catalog');
 /* eslint-enable @typescript-eslint/no-var-requires */
 const plumber = {
     userType: 'provider',
@@ -159,6 +164,37 @@ const save = (extra = {}, uid = 'usta1') => setMyFixedPricesHandler(call(uid, {
         await node_assert_1.strict.rejects(look('musteri'), /bulunamadı/);
         store.set('users/usta1', { ...plumber, isTestAccount: true });
         await node_assert_1.strict.rejects(look('musteri'), /bulunamadı/);
+    });
+    (0, node_test_1.it)('compares one job across the ustas of a district, once customers may look', async () => {
+        const compare = (data = {}) => getFixedPriceComparisonHandler(call(null, data));
+        const search = { jobId: 'klozet_kapagi', city: 'İzmir', district: 'Bornova' };
+        await save();
+        node_assert_1.strict.deepEqual(await compare(search), { open: false });
+        store.set('system_settings/fixedPrices', { customerOpen: true });
+        const catalog = (await compare());
+        node_assert_1.strict.equal(catalog.services.flatMap((s) => s.jobs).length, fixed_price_core_1.FIXED_PRICE_JOBS.length);
+        const usta = (id, user, prices, fees, extra = {}) => {
+            store.set(`users/${id}`, { ...plumber, ...user });
+            store.set(`providerFixedPrices/${id}`, { city: 'İzmir', prices, fees, jobIds: Object.keys(prices), ...extra });
+        };
+        usta('ucuz', { firstName: 'Ali' }, { klozet_kapagi: 300 }, { Bornova: 0 });
+        usta('baskaIlce', {}, { klozet_kapagi: 100 }, { Konak: 0 });
+        usta('baskaIl', { city: 'Manisa' }, { klozet_kapagi: 100 }, { Bornova: 0 }, { city: 'Manisa' });
+        usta('test', { isTestAccount: true }, { klozet_kapagi: 100 }, { Bornova: 0 });
+        usta('testKaydi', {}, { klozet_kapagi: 100 }, { Bornova: 0 }, { isTestData: true });
+        usta('kapali', { providerStatus: 'suspended' }, { klozet_kapagi: 100 }, { Bornova: 0 });
+        usta('hizmetiBirakti', { serviceCategories: ['elektrik'] }, { klozet_kapagi: 100 }, { Bornova: 0 });
+        const found = (await compare(search));
+        node_assert_1.strict.deepEqual(found.offers.map((o) => [o.providerId, o.name]), [['ucuz', 'Ali K.'], ['usta1', 'Mehmet K.']]);
+        node_assert_1.strict.equal(found.offers[1].total, 767);
+        node_assert_1.strict.deepEqual(found.otherDistricts, []);
+        // Only the customer total leaves the server, never what the usta is paid or their contact details.
+        node_assert_1.strict.deepEqual(Object.keys(found.offers[0]).sort(), ['name', 'photoUrl', 'providerId', 'total']);
+        const none = (await compare({ ...search, district: 'Çeşme' }));
+        node_assert_1.strict.deepEqual(none.offers, []);
+        node_assert_1.strict.ok(none.otherDistricts.includes('Konak') && none.otherDistricts.includes('Bornova'));
+        await node_assert_1.strict.rejects(compare({ ...search, jobId: 'yok' }), /iş seçin/);
+        await node_assert_1.strict.rejects(compare({ ...search, district: 'Kadıköy' }), /ilçe seçin/);
     });
     (0, node_test_1.it)('passes a job suggestion to the team, but not one of a test account', async () => {
         await suggestFixedPriceJobHandler(call('usta1', { suggestion: '  Duş   teknesi montajı ' }));
