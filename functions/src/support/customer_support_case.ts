@@ -6,7 +6,7 @@ import { normalizePhoneE164 } from '../identity/phone_verification_core';
 import { sendEmailNotification } from '../notifications/email_provider';
 import { createNotificationForUser } from '../notifications/notification_engine';
 import { NOTIFICATION_CHANNEL_SECRETS } from '../notifications/notification_secrets';
-import { triggerCustomerSupportCallbackCall } from './voice_outbound_satisfaction_call';
+import { queueSupportCallback } from './customer_support_callback';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 
 type Json = Record<string, unknown>;
@@ -191,29 +191,26 @@ export async function submitCustomerSupportCaseHandler(request: CallableRequest)
   // excluded (no real call, no real SMS) — only real production requests.
   if (environment === 'live') {
     if (preferredCallback) {
-      const toNumber = normalizePhoneE164(phone);
-      if (toNumber) {
-        await triggerCustomerSupportCallbackCall({
-          caseId: crm.caseId,
-          customerId: uid,
-          customerName: displayName,
-          toNumber,
-          subject,
-          categoryLabel: mapped.labelTr,
-        });
-      }
-    } else {
-      await createNotificationForUser(uid, 'customerSupportCaseReceived', {
-        title: 'Destek talebiniz alındı',
-        body: `${mapped.labelTr} konulu talebiniz (${crm.caseNumber}) ekibimize ulaştı, en kısa sürede dönüş yapacağız.`,
-        actionRoute: '/support_case_detail',
-      }).catch((error) =>
-        console.error('CUSTOMER_SUPPORT_ACK_NOTIFICATION_FAILED', {
+      // The request is saved: a queueing problem must not make the customer send it twice.
+      await queueSupportCallback({ caseId: crm.caseId, customerId: uid, category: categoryKey }).catch((error) =>
+        console.error('SUPPORT_CALLBACK_QUEUE_FAILED', {
           caseId: crm.caseId,
           message: error instanceof Error ? error.message : String(error),
         }),
       );
     }
+    await createNotificationForUser(uid, 'customerSupportCaseReceived', {
+      title: 'Destek talebiniz alındı',
+      body: preferredCallback
+        ? `${mapped.labelTr} konulu talebiniz (${crm.caseNumber}) kaydedildi. Sizi 09.00-19.00 arasında 0850'li numaramızdan arayacağız.`
+        : `${mapped.labelTr} konulu talebiniz (${crm.caseNumber}) ekibimize ulaştı, en kısa sürede dönüş yapacağız.`,
+      actionRoute: '/support_case_detail',
+    }).catch((error) =>
+      console.error('CUSTOMER_SUPPORT_ACK_NOTIFICATION_FAILED', {
+        caseId: crm.caseId,
+        message: error instanceof Error ? error.message : String(error),
+      }),
+    );
   }
 
   const crmDeepLink = `https://cleanza.com.tr/crm/cases/${crm.caseId}`;
@@ -298,6 +295,7 @@ const OPEN_CASE_STATUSES = [
 function wasContacted(caseData: Json): boolean {
   return (
     caseData.outboundCallTriggered === true ||
+    Boolean(caseData.callback) ||
     Boolean(caseData.lastManualContactKind) ||
     caseData.source === 'voice_ai'
   );
@@ -358,17 +356,7 @@ export async function processPendingCustomerSupportCasesHandler(request: Callabl
     const toNumber = preferredCallback ? normalizePhoneE164(callbackPhone) : '';
 
     if (preferredCallback && toNumber) {
-      const userSnap = await db().collection('users').doc(customerId).get();
-      const user = (userSnap.data() ?? {}) as Json;
-      const displayName = text(user.publicDisplayName) || text(user.displayName) || 'Müşteri';
-      void triggerCustomerSupportCallbackCall({
-        caseId: crmCase.id,
-        customerId,
-        customerName: displayName,
-        toNumber,
-        subject: text(support.subject),
-        categoryLabel: text(support.categoryLabelTr),
-      });
+      await queueSupportCallback({ caseId: crmCase.id, customerId, category: text(support.category) });
       calledCount += 1;
       processedCaseNumbers.push(text(crmCase.caseNumber) || crmCase.id);
     } else if (preferredCallback) {

@@ -468,6 +468,7 @@ import {
   listCustomerSupportCases,
   processPendingCustomerSupportCases,
 } from './support/customer_support_case';
+import { customerSupportCallbackCron } from './support/customer_support_callback';
 import { backfillVoiceRecordingUrls, elevenlabsPostCallWebhook } from './support/voice_call_webhook';
 import { ELEVENLABS_API_KEY } from './support/voice_outbound_satisfaction_call';
 import {
@@ -739,6 +740,7 @@ export {
   submitProviderQuickLead,
   submitCustomerQuickLead,
   customerLeadFollowUpCron,
+  customerSupportCallbackCron,
   customerRequestLink,
   customerRequestLinkCron,
   updateProviderOffer,
