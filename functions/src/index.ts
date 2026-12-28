@@ -99,10 +99,11 @@ import { customerRequestLink, customerRequestLinkCron } from './marketplace/cust
 import { updateProviderOffer } from './marketplace/update_provider_offer';
 import { inviteProviderToCleanzaJob } from './marketplace/cleanza_job_invite';
 import {
-  closeOpenCleanzaQuotes,
+  CLEANZA_QUOTE_OFFER,
+  closeCleanzaQuotes,
   declineCleanzaQuote,
+  presentCleanzaQuotes,
   requestCleanzaQuotes,
-  selectCleanzaQuote,
   submitCleanzaQuote,
 } from './marketplace/cleanza_quote_requests';
 import {
@@ -755,7 +756,7 @@ export {
   requestCleanzaQuotes,
   submitCleanzaQuote,
   declineCleanzaQuote,
-  selectCleanzaQuote,
+  presentCleanzaQuotes,
   listProjectDeskQueue,
   getProjectDeskCard,
   assignStrategicFieldAdvisor,
@@ -1270,6 +1271,9 @@ export const onOfferCreated = onDocumentCreated(
     return;
   }
 
+  // presentCleanzaQuotes sends one message for the whole list.
+  if (offer.offerType === CLEANZA_QUOTE_OFFER) return;
+
   await notifyOfferReceived({
     customerId,
     jobId,
@@ -1320,9 +1324,9 @@ export const onJobStatusUpdated = onDocumentUpdated(
       );
     }
 
-    // Cancelled, or given to an usta another way: stop asking ustas for a price.
+    // Picked, cancelled or given to an usta another way: no more prices for this job.
     if (after.cleanzaManaged === true && !isDispatchableJob(after)) {
-      await closeOpenCleanzaQuotes(jobId).catch((error) =>
+      await closeCleanzaQuotes(jobId, after).catch((error) =>
         console.error('CLEANZA_QUOTES_CLOSE_FAILED', { jobId, error }),
       );
     }

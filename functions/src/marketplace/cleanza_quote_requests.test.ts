@@ -81,6 +81,7 @@ require('../notifications/notification_engine').createNotificationForUser = asyn
   notices.push({ uid, event, ...content, ...options });
   return 'id';
 };
+require('../notifications/push_provider').sendPushToUser = async () => undefined;
 require('../notifications/staff_alert').notifyStaffOfEvent = async () => undefined;
 const { HttpsError } = require('firebase-functions/v2/https');
 require('./provider_offer_eligibility').assertProviderCanSubmitOffer = async (p: Doc) => {
@@ -89,11 +90,18 @@ require('./provider_offer_eligibility').assertProviderCanSubmitOffer = async (p:
 };
 
 const quotes = require('./cleanza_quote_requests');
+const { offerCustomerTotal } = require('../notifications/offer_received_copy');
 const call = (fn: any, uid: string, data: Doc) => fn.run({ auth: { uid, token: {} }, data: { jobId: 'is1', ...data } });
 const ask = (...providerIds: string[]) => call(quotes.requestCleanzaQuotes, 'personel', { providerIds });
 const price = (uid: string, amount: number, note?: string) => call(quotes.submitCleanzaQuote, uid, { price: amount, note });
-const pick = (providerId: string, expectedPrice: number) =>
-  call(quotes.selectCleanzaQuote, 'personel', { providerId, expectedPrice });
+const present = (...list: [string, number][]) =>
+  call(quotes.presentCleanzaQuotes, 'personel', { quotes: list.map(([providerId, p]) => ({ providerId, price: p })) });
+const offers = () => [...store].filter(([p]) => p.startsWith('offers/')).map(([, d]) => d);
+/** What acceptOfferForJob leaves behind when the customer picks. */
+const customerPicks = async (uid: string) => {
+  store.set('jobs/is1', { ...job(), status: 'payment_pending', providerId: uid, acceptedProviderId: uid });
+  await quotes.closeCleanzaQuotes('is1', job());
+};
 const quote = (uid: string) => store.get(`cleanzaQuotes/is1_${uid}`);
 const job = () => store.get('jobs/is1')!;
 
@@ -112,7 +120,7 @@ describe('prices from several ustas for one Halletsin job', () => {
     });
   });
 
-  it('asks, collects and picks: one accepted offer, one total, the others closed', async () => {
+  it('asks, collects and presents one list; the customer picks and the others hear it', async () => {
     const asked = await ask('usta1', 'usta2', 'usta3');
     assert.deepEqual(asked.results.map((r: Doc) => r.ok), [true, true, true]);
     assert.ok(!JSON.stringify(quote('usta1')).match(/0555|Ayşe|musteri/));
@@ -126,20 +134,32 @@ describe('prices from several ustas for one Halletsin job', () => {
     assert.ok(!quote('usta2')!.note.includes('0532'));
     assert.ok(![...store.keys()].some((k) => k.startsWith('offers/')));
 
-    const result = await pick('usta2', 1000);
-    assert.equal(result.customerTotal, 1180);
-    const offer = store.get(`offers/${result.offerId}`)!;
-    assert.equal(offer.status, 'accepted');
-    assert.equal(offer.price, 1000);
-    assert.equal(job().status, 'payment_pending');
-    assert.equal(job().acceptedOfferId, result.offerId);
-    assert.equal(job().fullAddressHidden, true);
-    assert.equal(store.get('users/usta2')!.activeJobId, 'is1');
-    assert.deepEqual(['usta1', 'usta2', 'usta3'].map((u) => quote(u)!.status), ['not_selected', 'selected', 'not_selected']);
-    assert.equal(notices[notices.length - 1].event, 'offerAccepted');
+    notices.length = 0;
+    const result = await present(['usta1', 1200], ['usta2', 1000]);
+    assert.equal(result.count, 2);
+    assert.deepEqual(offers().map((o) => [o.providerId, o.status, offerCustomerTotal(o, job())]), [
+      ['usta1', 'pending', 1416], ['usta2', 'pending', 1180],
+    ]);
+    assert.ok(offers().every((o) => o.offerType === 'cleanza_quote' && !('providerEmail' in o)));
+    assert.deepEqual([job().status, job().offerCount, job().requiresDiscovery], ['offer_received', 2, false]);
+    // The customer hears once, not once per offer.
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0].uid, 'musteri');
+    assert.match(notices[0].smsOverride, /2 teklif hazır, en düşüğü toplam 1\.180 TL.*is=is1$/);
 
-    await assert.rejects(pick('usta1', 1200), /atanmış/);
-    await assert.rejects(price('usta1', 900), /atanmış/);
+    // A presented price is changed as a normal offer; a late one can still join the list.
+    await assert.rejects(price('usta1', 900), /müşteriye sunuldu/);
+    await price('usta3', 1100);
+    assert.equal((await present(['usta3', 1100])).count, 3);
+    assert.equal(job().offerCount, 3);
+    await assert.rejects(present(['usta3', 1100]), /sunulacak bir fiyatı yok/);
+
+    notices.length = 0;
+    await customerPicks('usta2');
+    assert.deepEqual(['usta1', 'usta2', 'usta3'].map((u) => quote(u)!.status), ['not_selected', 'selected', 'not_selected']);
+    assert.deepEqual(notices.map((n) => n.uid), ['usta1', 'usta3']);
+    await quotes.closeCleanzaQuotes('is1', job());
+    assert.equal(notices.length, 2);
   });
 
   it('keeps five open requests at most and does not ask the same usta twice', async () => {
@@ -168,22 +188,23 @@ describe('prices from several ustas for one Halletsin job', () => {
     await assert.rejects(price('usta2', 1000), /istenmedi/);
     for (const bad of [0, -5, NaN]) await assert.rejects(price('usta1', bad), /Geçerli/);
     await assert.rejects(call(quotes.requestCleanzaQuotes, 'usta1', { providerIds: ['usta1'] }), /permission/);
-    await assert.rejects(call(quotes.selectCleanzaQuote, 'usta1', { providerId: 'usta1', expectedPrice: 1 }), /permission/);
+    await assert.rejects(call(quotes.presentCleanzaQuotes, 'usta1', { quotes: [{ providerId: 'usta1', price: 1 }] }), /permission/);
   });
 
-  it('picks nothing when the price moved, the usta is busy or cannot be paid', async () => {
+  it('presents nothing when the price moved, the usta is busy or cannot be paid', async () => {
     await ask('usta1');
-    await assert.rejects(pick('usta1', 1000), /geçerli bir fiyatı yok/);
+    await assert.rejects(present(['usta1', 1000]), /sunulacak bir fiyatı yok/);
     await price('usta1', 1000);
     await price('usta1', 1300);
-    await assert.rejects(pick('usta1', 1000), /değiştirdi/);
+    await assert.rejects(present(['usta1', 1000]), /değiştirdi/);
     store.set('users/usta1', { activeJobId: 'baska' });
-    await assert.rejects(pick('usta1', 1300), /başka bir işi/);
+    await assert.rejects(present(['usta1', 1300]), /başka bir işi/);
     store.set('users/usta1', {});
     store.set('providerFinancePrivate/usta1', {});
-    await assert.rejects(pick('usta1', 1300), /ödeme hesabı/);
+    await assert.rejects(present(['usta1', 1300]), /ödeme hesabı/);
     assert.equal(job().status, 'waiting_offers');
     assert.equal(quote('usta1')!.status, 'quoted');
+    assert.deepEqual(offers(), []);
   });
 
   it('a cancelled job takes no price and its open requests are closed', async () => {
@@ -191,8 +212,11 @@ describe('prices from several ustas for one Halletsin job', () => {
     await price('usta1', 1000);
     store.set('jobs/is1', { ...job(), status: 'cancelled' });
     await assert.rejects(price('usta2', 900), /artık fiyat almıyor/);
-    await assert.rejects(pick('usta1', 1000), /artık fiyat almıyor/);
-    await quotes.closeOpenCleanzaQuotes('is1');
+    await assert.rejects(present(['usta1', 1000]), /artık fiyat almıyor/);
+    notices.length = 0;
+    await quotes.closeCleanzaQuotes('is1', job());
+    // Only the usta who worked out a price is told.
+    assert.deepEqual(notices.map((n) => [n.uid, n.title]), [['usta1', 'Fiyat verdiğiniz iş iptal edildi']]);
     assert.deepEqual([quote('usta1')!.status, quote('usta2')!.status], ['closed', 'closed']);
   });
 

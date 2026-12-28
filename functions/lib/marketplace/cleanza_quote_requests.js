@@ -1,19 +1,20 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.selectCleanzaQuote = exports.declineCleanzaQuote = exports.submitCleanzaQuote = exports.requestCleanzaQuotes = exports.QUOTE_TEXTS = exports.PROVIDER_QUOTES_ROUTE = exports.MAX_OPEN_QUOTE_REQUESTS = exports.CLEANZA_QUOTES = void 0;
+exports.presentCleanzaQuotes = exports.declineCleanzaQuote = exports.submitCleanzaQuote = exports.requestCleanzaQuotes = exports.CLEANZA_QUOTE_OFFER = exports.QUOTE_TEXTS = exports.PROVIDER_QUOTES_ROUTE = exports.MAX_OPEN_QUOTE_REQUESTS = exports.CLEANZA_QUOTES = void 0;
 exports.quoteJobBlock = quoteJobBlock;
-exports.closeOpenCleanzaQuotes = closeOpenCleanzaQuotes;
+exports.offersReadyCopy = offersReadyCopy;
+exports.closeCleanzaQuotes = closeCleanzaQuotes;
 /**
- * "Cleanza Halletsin": collect prices from several ustas, the team picks one
+ * "Cleanza Halletsin": collect prices from several ustas, the customer picks one
  * (owner decision 2026-12-28).
  *
  * Staff ask up to MAX_OPEN_QUOTE_REQUESTS suitable ustas. Each answers without
  * seeing the open address or the customer's name and phone, and never sees the
  * other prices. The answers live in `cleanzaQuotes/{jobId}_{providerId}`, NOT in
- * `offers`: that collection is readable by every signed-in user, notifies the
- * customer and moves the job's status. Only the picked price becomes an offer,
- * through the same job/offer shape as dispatchJobToInternalTeam, so checkout,
- * closing and payout are unchanged. The customer sees one total.
+ * `offers`: that collection is readable by every signed-in user and belongs to
+ * the customer's list. When staff present the prices they become ordinary
+ * pending offers in one go, with one message to the customer; from there
+ * acceptOfferForJob, checkout, closing and payout are unchanged.
  */
 const https_1 = require("firebase-functions/v2/https");
 const internal_team_dispatch_1 = require("../admin/internal_team_dispatch");
@@ -26,13 +27,16 @@ const event_catalog_1 = require("../notifications/event_catalog");
 const notification_engine_1 = require("../notifications/notification_engine");
 const notification_secrets_1 = require("../notifications/notification_secrets");
 const offer_received_copy_1 = require("../notifications/offer_received_copy");
+const push_provider_1 = require("../notifications/push_provider");
 const staff_alert_1 = require("../notifications/staff_alert");
 const cleanza_pricing_1 = require("../pricing/cleanza_pricing");
 const app_check_policy_1 = require("../security/app_check_policy");
 const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const job_cancelled_statuses_1 = require("./job_cancelled_statuses");
 const project_desk_core_1 = require("./project_desk_core");
 const provider_offer_eligibility_1 = require("./provider_offer_eligibility");
+const submit_provider_offer_1 = require("./submit_provider_offer");
 exports.CLEANZA_QUOTES = 'cleanzaQuotes';
 exports.MAX_OPEN_QUOTE_REQUESTS = 5;
 exports.PROVIDER_QUOTES_ROUTE = '/provider_quotes';
@@ -42,15 +46,28 @@ exports.QUOTE_TEXTS = {
     requestTitle: 'Bir iş için fiyatınızı istiyoruz',
     requestBody: 'İşi inceleyip fiyatınızı yazın. Seçilirseniz size haber veririz.',
     requestSms: `Cleanza: Bir is icin fiyatinizi istiyoruz. Inceleyip fiyatinizi yazin: ${PROVIDER_QUOTES_LINK}`,
-    selectedBody: 'Fiyatınız seçildi. Müşteri ödeme yapınca adres açılır.',
-    selectedSms: 'Cleanza: Fiyatiniz secildi. Musteri odeme yapinca haber verecegiz, once yola cikmayin.',
+    notSelected: {
+        title: 'Bu iş için başka bir teklif seçildi',
+        body: 'Fiyat verdiğiniz için teşekkürler. Uygun bir iş olduğunda yine soracağız.',
+        sms: 'Cleanza: Fiyat verdiginiz is icin baska bir teklif secildi. Tesekkurler, uygun bir iste yine soracagiz.',
+    },
+    jobCancelled: {
+        title: 'Fiyat verdiğiniz iş iptal edildi',
+        body: 'Bu iş için bir şey yapmanız gerekmiyor. Teşekkürler.',
+        sms: 'Cleanza: Fiyat verdiginiz is iptal edildi. Bir sey yapmaniz gerekmiyor, tesekkurler.',
+    },
 };
-/** Statuses that still count against the limit and may still be picked. */
+/** Marks an offer made from a collected price; onOfferCreated sends no message for it. */
+exports.CLEANZA_QUOTE_OFFER = 'cleanza_quote';
+/** The usta can still answer or change the price here. */
 const OPEN_QUOTE_STATUSES = new Set(['requested', 'quoted']);
+/** Counts against the limit; `presented` lives on as a normal offer. */
+const ACTIVE_QUOTE_STATUSES = new Set([...OPEN_QUOTE_STATUSES, 'presented']);
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const text = (value) => String(value ?? '').trim();
+const nameOf = (provider) => text(provider?.publicDisplayName ?? provider?.displayName) || 'Usta';
 const quoteRef = (jobId, providerId) => db().collection(exports.CLEANZA_QUOTES).doc(`${jobId}_${providerId}`);
-/** Why prices cannot be collected (or picked) for this job; null when they can. */
+/** Why prices cannot be collected (or presented) for this job; null when they can. */
 function quoteJobBlock(job) {
     if (job.cleanzaManaged !== true)
         return 'Bu iş "Cleanza Halletsin" işi değil.';
@@ -160,16 +177,16 @@ async function openRequest(input) {
         const job = requireOpenJob(jobSnap.data());
         const previous = existing.data();
         const round = Number(previous?.round ?? 0);
-        if (previous && OPEN_QUOTE_STATUSES.has(text(previous.status)))
+        if (previous && ACTIVE_QUOTE_STATUSES.has(text(previous.status)))
             return round;
-        const open = all.docs.filter((d) => OPEN_QUOTE_STATUSES.has(text(d.data().status))).length;
+        const open = all.docs.filter((d) => ACTIVE_QUOTE_STATUSES.has(text(d.data().status))).length;
         if (open >= exports.MAX_OPEN_QUOTE_REQUESTS) {
             throw new https_1.HttpsError('failed-precondition', `Bir iş için aynı anda en çok ${exports.MAX_OPEN_QUOTE_REQUESTS} ustadan fiyat istenir.`);
         }
         tx.set(ref, {
             jobId,
             providerId,
-            providerName: text(provider.publicDisplayName ?? provider.displayName) || 'Usta',
+            providerName: nameOf(provider),
             status: 'requested',
             round: round + 1,
             jobTitle: text(job.title) || text(job.category),
@@ -193,6 +210,9 @@ async function ownOpenQuote(tx, jobId, uid) {
     const quote = snap.data();
     if (!quote || text(quote.providerId) !== uid) {
         throw new https_1.HttpsError('permission-denied', 'Bu iş için sizden fiyat istenmedi.');
+    }
+    if (quote.status === 'presented') {
+        throw new https_1.HttpsError('failed-precondition', 'Fiyatınız müşteriye sunuldu. Teklifler bölümünden değiştirebilirsiniz.');
     }
     if (!OPEN_QUOTE_STATUSES.has(text(quote.status))) {
         throw new https_1.HttpsError('failed-precondition', 'Bu iş artık fiyat almıyor.');
@@ -254,139 +274,186 @@ exports.declineCleanzaQuote = (0, https_1.onCall)({ region: 'us-central1' }, asy
     });
     return { ok: true, jobId };
 });
-/** Staff pick one price: it becomes the job's accepted offer, the customer pays. */
-exports.selectCleanzaQuote = (0, https_1.onCall)({ region: 'us-central1', secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS] }, async (request) => {
+/**
+ * Staff open the chosen prices to the customer in one go (owner decision
+ * 2026-12-28: the customer picks). Each becomes an ordinary pending offer, so
+ * the customer's offer list and acceptOfferForJob work as for any job.
+ */
+exports.presentCleanzaQuotes = (0, https_1.onCall)({ region: 'us-central1', secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS] }, async (request) => {
     const ctx = await (0, staff_permissions_1.loadStaffContext)(request);
     (0, staff_permissions_1.assertStaffPermission)(ctx, 'emergency.reassign');
     const jobId = text(request.data?.jobId);
-    const providerId = text(request.data?.providerId);
-    const expectedPrice = Number(request.data?.expectedPrice);
-    if (!jobId || !providerId || !Number.isFinite(expectedPrice)) {
-        throw new https_1.HttpsError('invalid-argument', 'jobId, providerId ve expectedPrice gerekli.');
+    const raw = Array.isArray(request.data?.quotes) ? request.data.quotes : [];
+    const chosen = new Map(raw.map((q) => [text(q?.providerId), Number(q?.price)]));
+    if (!jobId || !chosen.size || chosen.size > exports.MAX_OPEN_QUOTE_REQUESTS || chosen.has('')) {
+        throw new https_1.HttpsError('invalid-argument', 'Müşteriye sunulacak fiyatları seçin.');
     }
     const job = await readJob(jobId);
-    const userRef = db().collection('users').doc(providerId);
-    await assertUstaSuitable(providerId, (await userRef.get()).data(), jobId, job);
+    const providerIds = [...chosen.keys()];
+    for (const providerId of providerIds) {
+        const provider = (await db().collection('users').doc(providerId).get()).data();
+        await assertUstaSuitable(providerId, provider, jobId, job).catch((error) => {
+            if (!(error instanceof https_1.HttpsError))
+                throw error;
+            throw new https_1.HttpsError('failed-precondition', `${nameOf(provider)}: ${error.message}`);
+        });
+    }
     const jobRef = db().collection('jobs').doc(jobId);
-    const offerRef = db().collection('offers').doc();
     const now = (0, admin_sdk_1.adminFieldValue)().serverTimestamp();
-    const picked = await db().runTransaction(async (tx) => {
-        const [jobSnap, userSnap, financeSnap, quotes, offers] = await Promise.all([
+    const presented = await db().runTransaction(async (tx) => {
+        const [jobSnap, quotes, offers, users, finances] = await Promise.all([
             tx.get(jobRef),
-            tx.get(userRef),
-            tx.get(db().collection('providerFinancePrivate').doc(providerId)),
             tx.get(db().collection(exports.CLEANZA_QUOTES).where('jobId', '==', jobId)),
             tx.get(db().collection('offers').where('jobId', '==', jobId)),
+            Promise.all(providerIds.map((id) => tx.get(db().collection('users').doc(id)))),
+            Promise.all(providerIds.map((id) => tx.get(db().collection('providerFinancePrivate').doc(id)))),
         ]);
         const fresh = requireOpenJob(jobSnap.data());
-        const provider = (userSnap.data() ?? {});
-        const quote = quotes.docs.find((d) => d.data().providerId === providerId)?.data();
-        if (text(quote?.status) !== 'quoted') {
-            throw new https_1.HttpsError('failed-precondition', 'Bu ustanın geçerli bir fiyatı yok.');
-        }
-        // The usta may have changed the price while staff were looking at the list.
-        if (Number(quote?.price) !== expectedPrice) {
-            throw new https_1.HttpsError('aborted', 'Usta fiyatını değiştirdi. Yeni fiyata bakıp tekrar seçin.');
-        }
-        const activeJobId = text(provider.activeJobId);
-        if (activeJobId && activeJobId !== jobId) {
-            throw new https_1.HttpsError('failed-precondition', 'Ustanın devam eden başka bir işi var.');
-        }
-        // Without an iyzico account the customer could not pay (seen 2026-10-03).
-        if (!text(financeSnap.data()?.subMerchantKey)) {
-            throw new https_1.HttpsError('failed-precondition', 'Ustanın ödeme hesabı hazır değil. Önce IBAN ve vergi bilgisini onaylayın.');
-        }
-        const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(expectedPrice, undefined, {
-            isEmergency: fresh.isEmergency === true,
-        });
-        tx.set(offerRef, {
-            jobId,
-            providerId,
-            customerId: text(fresh.customerId ?? fresh.userId),
-            providerName: text(provider.publicDisplayName ?? provider.displayName) || 'Usta',
-            providerEmail: text(provider.email),
-            price: pricing.providerAmount,
-            note: null,
-            status: 'accepted',
-            offerType: 'cleanza_quote',
-            createdAt: now,
-            updatedAt: now,
-            ...(0, cleanza_pricing_1.pricingFieldsForCustomer)(pricing),
-            ...(provider.isTestAccount === true ? { isTestAccount: true } : {}),
-        });
-        for (const doc of offers.docs)
-            tx.update(doc.ref, { status: 'not_selected', updatedAt: now });
-        for (const doc of quotes.docs) {
-            const mine = doc.data().providerId === providerId;
-            if (!mine && !OPEN_QUOTE_STATUSES.has(text(doc.data().status)))
-                continue;
-            tx.update(doc.ref, {
-                status: mine ? 'selected' : 'not_selected',
-                ...(mine ? { selectedAt: now, selectedByUid: ctx.uid, offerId: offerRef.id } : {}),
+        const customerId = text(fresh.customerId ?? fresh.userId);
+        const totals = offers.docs
+            .map((d) => d.data())
+            .filter((o) => o.status === 'pending')
+            .map((o) => (0, offer_received_copy_1.offerCustomerTotal)(o, fresh))
+            .filter((total) => total != null);
+        const offerIds = [];
+        providerIds.forEach((providerId, index) => {
+            const provider = (users[index].data() ?? {});
+            const name = nameOf(provider);
+            const quoteDoc = quotes.docs.find((d) => d.data().providerId === providerId);
+            const quote = quoteDoc?.data();
+            if (!quoteDoc || text(quote?.status) !== 'quoted') {
+                throw new https_1.HttpsError('failed-precondition', `${name}: sunulacak bir fiyatı yok.`);
+            }
+            // The usta may have changed the price while staff were looking at the list.
+            if (Number(quote?.price) !== chosen.get(providerId)) {
+                throw new https_1.HttpsError('aborted', `${name} fiyatını değiştirdi. Yeni fiyata bakıp tekrar sunun.`);
+            }
+            const activeJobId = text(provider.activeJobId);
+            if (activeJobId && activeJobId !== jobId) {
+                throw new https_1.HttpsError('failed-precondition', `${name}: devam eden başka bir işi var.`);
+            }
+            // Without an iyzico account the customer could not pay (seen 2026-10-03).
+            if (!text(finances[index].data()?.subMerchantKey)) {
+                throw new https_1.HttpsError('failed-precondition', `${name}: ödeme hesabı hazır değil. Önce IBAN ve vergi bilgisini onaylayın.`);
+            }
+            const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(Number(quote?.price), undefined, {
+                isEmergency: fresh.isEmergency === true,
+            });
+            const offerRef = db().collection('offers').doc();
+            offerIds.push(offerRef.id);
+            totals.push(pricing.customerTotal);
+            // No e-mail or phone here: the customer's app reads this document.
+            tx.set(offerRef, {
+                jobId,
+                providerId,
+                customerId,
+                providerName: name,
+                price: pricing.providerAmount,
+                note: quote?.note ?? null,
+                status: 'pending',
+                offerType: exports.CLEANZA_QUOTE_OFFER,
+                createdAt: now,
+                updatedAt: now,
+                ...(0, cleanza_pricing_1.pricingFieldsForCustomer)(pricing),
+                providerEquipped: (0, submit_provider_offer_1.resolveOfferEquipmentMatch)(provider.equipmentCapabilities, fresh),
+                ...(provider.isTestAccount === true ? { isTestAccount: true } : {}),
+            });
+            tx.update(quoteDoc.ref, {
+                status: 'presented',
+                offerId: offerRef.id,
+                presentedAt: now,
+                presentedByUid: ctx.uid,
                 updatedAt: now,
             });
-        }
+        });
         tx.update(jobRef, {
-            providerId,
-            acceptedProviderId: providerId,
-            acceptedOfferId: offerRef.id,
-            selectedOfferId: offerRef.id,
-            status: 'payment_pending',
-            offerStatus: 'accepted',
-            paymentStage: 'cleanzaEscrow',
-            paymentStatus: 'pending',
-            isMockPayment: false,
-            agreedPrice: pricing.providerAmount,
-            visibleToNormalProviders: false,
-            addressLocked: true,
-            fullAddressHidden: true,
-            addressHiddenUntilPayment: true,
+            status: 'offer_received',
+            offerStatus: 'offers_received',
+            offerCount: totals.length,
+            // The prices replace the site visit; the offer list stays hidden with these on.
+            requiresDiscovery: false,
+            discoveryRequired: false,
+            visibleToDiscoveryProviders: false,
+            visibleToDiscoveryOperators: false,
+            discoveryStatus: (0, admin_sdk_1.adminFieldValue)().delete(),
             lastStatusAt: now,
             updatedAt: now,
         });
-        const lock = {
-            activeJobId: jobId,
-            isLockedByActiveJob: true,
-            lockReason: 'offer_accepted_payment_pending',
-            lockedAt: now,
-            updatedAt: now,
-        };
-        tx.set(userRef, lock, { merge: true });
-        tx.set(db().collection('providers').doc(providerId), lock, { merge: true });
-        return { customerTotal: pricing.customerTotal, price: pricing.providerAmount };
+        return { customerId, offerIds, count: totals.length, lowest: Math.min(...totals) };
     });
     await (0, staff_permissions_1.writeStaffAudit)({
-        eventType: 'cleanza_quote_selected',
+        eventType: 'cleanza_quotes_presented',
         targetType: 'job',
         actorUid: ctx.uid,
         jobId,
-        providerId,
-        offerId: offerRef.id,
-        price: picked.price,
+        providerIds,
+        offerIds: presented.offerIds,
         isTestData: job.isTestData === true,
     });
-    const copy = event_catalog_1.EVENT_COPY.offerAccepted;
-    await (0, notification_engine_1.createNotificationForUser)(providerId, 'offerAccepted', {
+    const copy = offersReadyCopy({ jobId, count: presented.count, lowest: presented.lowest });
+    const notified = await (0, notification_engine_1.createNotificationForUser)(presented.customerId, 'offerReceived', {
         title: copy.title,
-        body: exports.QUOTE_TEXTS.selectedBody,
+        body: copy.body,
         relatedJobId: jobId,
-        relatedOfferId: offerRef.id,
-        actionRoute: copy.actionRoute,
+        // Starts the same reminders as any other offer.
+        relatedOfferId: presented.offerIds[0],
+        actionRoute: event_catalog_1.EVENT_COPY.offerReceived.actionRoute,
     }, {
-        notificationId: `${providerId}_offerAccepted_${offerRef.id}`,
-        smsOverride: exports.QUOTE_TEXTS.selectedSms,
-    }).catch((error) => console.error('CLEANZA_QUOTE_SELECTED_NOTIFY_FAILED', { jobId, providerId, error }));
-    return { ok: true, jobId, offerId: offerRef.id, ...picked };
+        notificationId: `${presented.customerId}_offerReceived_${presented.offerIds[0]}`,
+        smsOverride: copy.smsBody,
+    }).catch((error) => {
+        console.error('CLEANZA_QUOTES_PRESENT_NOTIFY_FAILED', { jobId, error });
+        return null;
+    });
+    await (0, push_provider_1.sendPushToUser)(presented.customerId, copy.title, copy.body, { type: 'new_offer', jobId }).catch((error) => console.error('CLEANZA_QUOTES_PRESENT_PUSH_FAILED', { jobId, error }));
+    return { ok: true, jobId, count: presented.count, notified: notified != null };
 });
-/** The job was cancelled or went another way: nobody should still be asked for a price. */
-async function closeOpenCleanzaQuotes(jobId) {
+/** One message for the whole list; `lowest` is what the customer pays. */
+function offersReadyCopy(input) {
+    const amount = (0, offer_received_copy_1.formatTl)(input.lowest);
+    const line = input.count === 1
+        ? `İşiniz için 1 teklif hazır, toplam ${amount} TL`
+        : `İşiniz için ${input.count} teklif hazır, en düşüğü toplam ${amount} TL`;
+    return {
+        title: 'Teklifleriniz hazır',
+        body: `${line}. İnceleyip ustanızı seçin.`,
+        smsBody: `Cleanza: ${line}. İnceleyip ustanızı seçin: ${(0, offer_received_copy_1.customerJobLink)(input.jobId)}`,
+    };
+}
+/**
+ * The job takes no more prices: the customer picked an usta, it went another
+ * way, or it was cancelled. Everyone who gave a price and was not picked hears it.
+ */
+async function closeCleanzaQuotes(jobId, job) {
     const snap = await db().collection(exports.CLEANZA_QUOTES).where('jobId', '==', jobId).get();
-    const open = snap.docs.filter((d) => OPEN_QUOTE_STATUSES.has(text(d.data().status)));
-    if (!open.length)
+    const active = snap.docs.filter((d) => ACTIVE_QUOTE_STATUSES.has(text(d.data().status)));
+    if (!active.length)
         return;
+    const winner = text(job.acceptedProviderId ?? job.providerId);
+    const cancelled = (0, job_cancelled_statuses_1.isCancelledJobStatus)(job.status);
     const batch = db().batch();
-    for (const doc of open) {
-        batch.update(doc.ref, { status: 'closed', updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp() });
+    const losers = [];
+    for (const doc of active) {
+        const quote = doc.data();
+        const providerId = text(quote.providerId);
+        const won = !cancelled && providerId === winner;
+        const priced = quote.status !== 'requested';
+        if (priced && !won)
+            losers.push({ providerId, round: Number(quote.round ?? 1) });
+        batch.update(doc.ref, {
+            status: won ? 'selected' : priced && !cancelled ? 'not_selected' : 'closed',
+            updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
+        });
     }
     await batch.commit();
+    const copy = cancelled ? exports.QUOTE_TEXTS.jobCancelled : exports.QUOTE_TEXTS.notSelected;
+    await Promise.all(losers.map(({ providerId, round }) => (0, notification_engine_1.createNotificationForUser)(providerId, 'jobInvitation', {
+        title: copy.title,
+        body: copy.body,
+        emailSubject: `Cleanza | ${copy.title}`,
+        actionRoute: exports.PROVIDER_QUOTES_ROUTE,
+    }, {
+        notificationId: `${providerId}_cleanzaQuoteClosed_${jobId}_${round}`,
+        smsOverride: copy.sms,
+    }).catch((error) => console.error('CLEANZA_QUOTE_CLOSED_NOTIFY_FAILED', { jobId, providerId, error }))));
 }

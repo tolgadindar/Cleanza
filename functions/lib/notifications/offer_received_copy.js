@@ -41,7 +41,7 @@ function offerReceivedCopy(params) {
     const amount = total == null ? '' : `, toplam ${formatTl(total)} TL`;
     const link = customerJobLink(params.jobId);
     // Priced by Cleanza ("Halletsin"): there is no usta left to choose, only to approve and pay.
-    if (['internal_team_dispatch', 'cleanza_quote'].includes(String(params.offer.offerType ?? ''))) {
+    if (params.offer.offerType === 'internal_team_dispatch') {
         return {
             title: 'Teklifiniz hazır',
             body: `İşiniz için teklif hazır${amount}. Onaylıyorsanız ödeme adımına geçin.`,

@@ -12,14 +12,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Prices from several ustas for one "Cleanza Halletsin" job: the usta answers
-/// without seeing Cleanza's share, staff compare and pick.
+/// without seeing Cleanza's share, staff open the list to the customer.
 class _FakeService extends CleanzaQuoteService {
   _FakeService(this.quotes);
 
   final List<CleanzaQuote> quotes;
   final asked = <String>[];
   final declined = <String>[];
-  CleanzaQuote? selected;
+  List<CleanzaQuote>? presented;
   Map<String, String> problems = const {};
 
   @override
@@ -37,7 +37,10 @@ class _FakeService extends CleanzaQuoteService {
   @override
   Future<void> decline(String jobId) async => declined.add(jobId);
   @override
-  Future<void> select(CleanzaQuote quote) async => selected = quote;
+  Future<bool> present(String jobId, List<CleanzaQuote> quotes) async {
+    presented = quotes;
+    return true;
+  }
 }
 
 CleanzaQuote _quote(String usta, String status, {double? price, String job = 'is1'}) =>
@@ -130,7 +133,7 @@ void main() {
     await pump([_quote('u1', 'requested'), _quote('u1', 'quoted', price: 5)]);
     expect(find.text('1 iş için fiyatınızı bekliyoruz'), findsOneWidget);
     await pump([_quote('u1', 'quoted', price: 5)]);
-    expect(find.text('Verdiğiniz fiyatlar inceleniyor'), findsOneWidget);
+    expect(find.text('Fiyatınızı aldık, sonucu haber vereceğiz'), findsOneWidget);
   });
 
   testWidgets('the usta sees the job, never the customer total', (tester) async {
@@ -158,7 +161,7 @@ void main() {
     expect(find.text('1000'), findsOneWidget);
     expect(find.text('Fiyatı güncelle'), findsOneWidget);
     expect(find.textContaining('1.180'), findsNothing);
-    expect(find.text('Bu iş için başka bir fiyat seçildi.'), findsOneWidget);
+    expect(find.text('Bu iş için başka bir teklif seçildi.'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, 'bin');
     await tester.tap(find.text('Fiyatı güncelle'));
@@ -170,25 +173,30 @@ void main() {
     expect(service.declined, ['is1']);
   });
 
-  testWidgets('staff compare prices and confirm before the customer hears', (
+  testWidgets('staff leave a price out, confirm, then the customer hears', (
     tester,
   ) async {
     final service = use([
       _quote('a', 'quoted', price: 1500),
       _quote('b', 'quoted', price: 1000),
       _quote('c', 'requested'),
+      _quote('d', 'presented', price: 900),
     ]);
     await tester.pumpWidget(
       MaterialApp(home: CrmCleanzaQuotesDialog(job: _job())),
     );
     await tester.pump();
     expect(find.textContaining('müşteri 1.180'), findsOneWidget);
-    await tester.tap(find.text('Seç').first);
+    expect(find.text('Müşteriye sunuldu'), findsOneWidget);
+    await tester.tap(find.text('Usta a'));
+    await tester.pump();
+    await tester.tap(find.text('Müşteriye Sun'));
     await tester.pumpAndSettle();
-    expect(service.selected, isNull);
-    await tester.tap(find.text('Seç ve müşteriye gönder'));
+    expect(service.presented, isNull);
+    await tester.tap(find.text('Sun'));
     await tester.pumpAndSettle();
-    expect(service.selected?.providerId, 'b');
+    expect(service.presented?.map((q) => q.providerId), ['b']);
+    expect(find.text('Fiyatlar müşteriye sunuldu.'), findsOneWidget);
   });
 
   testWidgets('no more than five open requests, refusals are named', (
@@ -197,7 +205,7 @@ void main() {
     final service = use([
       _quote('u1', 'requested'),
       _quote('u2', 'requested'),
-      _quote('u3', 'quoted', price: 10),
+      _quote('u3', 'presented', price: 10),
     ])..problems = {'u5': 'Belge eksik.'};
     await tester.pumpWidget(
       MaterialApp(

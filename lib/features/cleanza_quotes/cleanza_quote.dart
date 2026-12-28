@@ -68,8 +68,14 @@ class CleanzaQuote {
   bool get isWaiting => status == 'requested';
   bool get isQuoted => status == 'quoted';
 
-  /// A price can still be sent, changed or picked.
+  /// In the customer's list as a normal offer.
+  bool get isPresented => status == 'presented';
+
+  /// A price can still be sent or changed on the usta's page.
   bool get isOpen => isWaiting || isQuoted;
+
+  /// Counts against [maxOpen].
+  bool get isActive => isOpen || isPresented;
 
   String get location =>
       [jobDistrict, jobCity].where((s) => s.isNotEmpty).join(', ');
@@ -142,11 +148,16 @@ class CleanzaQuoteService {
   Future<void> decline(String jobId) =>
       _call('declineCleanzaQuote', {'jobId': jobId});
 
-  Future<void> select(CleanzaQuote quote) => _call('selectCleanzaQuote', {
-    'jobId': quote.jobId,
-    'providerId': quote.providerId,
-    'expectedPrice': quote.price,
-  });
+  /// Opens these prices to the customer; false when the message did not go out.
+  Future<bool> present(String jobId, List<CleanzaQuote> quotes) async {
+    final data = await _call('presentCleanzaQuotes', {
+      'jobId': jobId,
+      'quotes': [
+        for (final q in quotes) {'providerId': q.providerId, 'price': q.price},
+      ],
+    });
+    return data['notified'] == true;
+  }
 }
 
 List<CleanzaQuote> sortForProvider(List<CleanzaQuote> quotes) {
@@ -159,7 +170,7 @@ List<CleanzaQuote> sortForProvider(List<CleanzaQuote> quotes) {
 }
 
 List<CleanzaQuote> sortForStaff(List<CleanzaQuote> quotes) {
-  double key(CleanzaQuote q) => q.isQuoted
+  double key(CleanzaQuote q) => q.isQuoted || q.isPresented
       ? q.price ?? 0
       : (q.isWaiting ? double.maxFinite : double.infinity);
   return [...quotes]..sort((a, b) => key(a).compareTo(key(b)));

@@ -77,8 +77,8 @@ class _ProviderQuotesScreenState extends ConsumerState<ProviderQuotesScreen> {
                       children: [
                         mutedText(
                           'İşi inceleyip almak istediğiniz tutarı yazın. '
-                          'Fiyatınız seçilirse size haber veririz. Müşteri '
-                          'ödeme yapınca adres açılır.',
+                          'Müşteri gelen fiyatlardan birini seçer, sonucu '
+                          'size haber veririz. Ödeme yapılınca adres açılır.',
                         ),
                         const SizedBox(height: 12),
                         for (final quote in quotes) ...[
@@ -203,9 +203,13 @@ class _ProviderQuoteCardState extends ConsumerState<ProviderQuoteCard> {
   Widget build(BuildContext context) {
     final quote = widget.quote;
     final statusText = switch (quote.status) {
-      'quoted' => 'Fiyatınız inceleniyor. Seçim yapılana kadar değiştirebilirsiniz.',
-      'selected' => 'Fiyatınız seçildi. İşi "Aktif İş" bölümünde görebilirsiniz.',
-      'not_selected' => 'Bu iş için başka bir fiyat seçildi.',
+      'quoted' =>
+        'Fiyatınızı aldık. Müşteriye sunulana kadar buradan değiştirebilirsiniz.',
+      'presented' =>
+        'Fiyatınız müşteriye sunuldu. "Teklifler" bölümünden değiştirebilirsiniz.',
+      'selected' =>
+        'Müşteri sizi seçti. İşi "Aktif İş" bölümünde görebilirsiniz.',
+      'not_selected' => 'Bu iş için başka bir teklif seçildi.',
       'declined' => 'Bu iş için fiyat vermediniz.',
       'closed' => 'Bu iş kapandı.',
       _ => null,

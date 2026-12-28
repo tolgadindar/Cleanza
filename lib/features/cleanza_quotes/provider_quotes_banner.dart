@@ -16,7 +16,7 @@ class ProviderQuotesBanner extends StatefulWidget {
 
   static String messageFor(int waiting) => waiting > 0
       ? '$waiting iş için fiyatınızı bekliyoruz'
-      : 'Verdiğiniz fiyatlar inceleniyor';
+      : 'Fiyatınızı aldık, sonucu haber vereceğiz';
 
   @override
   State<ProviderQuotesBanner> createState() => _ProviderQuotesBannerState();

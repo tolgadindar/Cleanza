@@ -74,6 +74,7 @@ require('../notifications/notification_engine').createNotificationForUser = asyn
     notices.push({ uid, event, ...content, ...options });
     return 'id';
 };
+require('../notifications/push_provider').sendPushToUser = async () => undefined;
 require('../notifications/staff_alert').notifyStaffOfEvent = async () => undefined;
 const { HttpsError } = require('firebase-functions/v2/https');
 require('./provider_offer_eligibility').assertProviderCanSubmitOffer = async (p) => {
@@ -82,10 +83,17 @@ require('./provider_offer_eligibility').assertProviderCanSubmitOffer = async (p)
         throw new HttpsError('failed-precondition', 'Belge eksik.');
 };
 const quotes = require('./cleanza_quote_requests');
+const { offerCustomerTotal } = require('../notifications/offer_received_copy');
 const call = (fn, uid, data) => fn.run({ auth: { uid, token: {} }, data: { jobId: 'is1', ...data } });
 const ask = (...providerIds) => call(quotes.requestCleanzaQuotes, 'personel', { providerIds });
 const price = (uid, amount, note) => call(quotes.submitCleanzaQuote, uid, { price: amount, note });
-const pick = (providerId, expectedPrice) => call(quotes.selectCleanzaQuote, 'personel', { providerId, expectedPrice });
+const present = (...list) => call(quotes.presentCleanzaQuotes, 'personel', { quotes: list.map(([providerId, p]) => ({ providerId, price: p })) });
+const offers = () => [...store].filter(([p]) => p.startsWith('offers/')).map(([, d]) => d);
+/** What acceptOfferForJob leaves behind when the customer picks. */
+const customerPicks = async (uid) => {
+    store.set('jobs/is1', { ...job(), status: 'payment_pending', providerId: uid, acceptedProviderId: uid });
+    await quotes.closeCleanzaQuotes('is1', job());
+};
 const quote = (uid) => store.get(`cleanzaQuotes/is1_${uid}`);
 const job = () => store.get('jobs/is1');
 (0, node_test_1.describe)('prices from several ustas for one Halletsin job', () => {
@@ -102,7 +110,7 @@ const job = () => store.get('jobs/is1');
             district: 'Konak', customerName: 'Ayşe Yılmaz', customerPhone: '+905550000000',
         });
     });
-    (0, node_test_1.it)('asks, collects and picks: one accepted offer, one total, the others closed', async () => {
+    (0, node_test_1.it)('asks, collects and presents one list; the customer picks and the others hear it', async () => {
         const asked = await ask('usta1', 'usta2', 'usta3');
         strict_1.default.deepEqual(asked.results.map((r) => r.ok), [true, true, true]);
         strict_1.default.ok(!JSON.stringify(quote('usta1')).match(/0555|Ayşe|musteri/));
@@ -114,19 +122,30 @@ const job = () => store.get('jobs/is1');
         strict_1.default.equal(quote('usta2').customerTotal, 1180);
         strict_1.default.ok(!quote('usta2').note.includes('0532'));
         strict_1.default.ok(![...store.keys()].some((k) => k.startsWith('offers/')));
-        const result = await pick('usta2', 1000);
-        strict_1.default.equal(result.customerTotal, 1180);
-        const offer = store.get(`offers/${result.offerId}`);
-        strict_1.default.equal(offer.status, 'accepted');
-        strict_1.default.equal(offer.price, 1000);
-        strict_1.default.equal(job().status, 'payment_pending');
-        strict_1.default.equal(job().acceptedOfferId, result.offerId);
-        strict_1.default.equal(job().fullAddressHidden, true);
-        strict_1.default.equal(store.get('users/usta2').activeJobId, 'is1');
+        notices.length = 0;
+        const result = await present(['usta1', 1200], ['usta2', 1000]);
+        strict_1.default.equal(result.count, 2);
+        strict_1.default.deepEqual(offers().map((o) => [o.providerId, o.status, offerCustomerTotal(o, job())]), [
+            ['usta1', 'pending', 1416], ['usta2', 'pending', 1180],
+        ]);
+        strict_1.default.ok(offers().every((o) => o.offerType === 'cleanza_quote' && !('providerEmail' in o)));
+        strict_1.default.deepEqual([job().status, job().offerCount, job().requiresDiscovery], ['offer_received', 2, false]);
+        // The customer hears once, not once per offer.
+        strict_1.default.equal(notices.length, 1);
+        strict_1.default.equal(notices[0].uid, 'musteri');
+        strict_1.default.match(notices[0].smsOverride, /2 teklif hazır, en düşüğü toplam 1\.180 TL.*is=is1$/);
+        // A presented price is changed as a normal offer; a late one can still join the list.
+        await strict_1.default.rejects(price('usta1', 900), /müşteriye sunuldu/);
+        await price('usta3', 1100);
+        strict_1.default.equal((await present(['usta3', 1100])).count, 3);
+        strict_1.default.equal(job().offerCount, 3);
+        await strict_1.default.rejects(present(['usta3', 1100]), /sunulacak bir fiyatı yok/);
+        notices.length = 0;
+        await customerPicks('usta2');
         strict_1.default.deepEqual(['usta1', 'usta2', 'usta3'].map((u) => quote(u).status), ['not_selected', 'selected', 'not_selected']);
-        strict_1.default.equal(notices[notices.length - 1].event, 'offerAccepted');
-        await strict_1.default.rejects(pick('usta1', 1200), /atanmış/);
-        await strict_1.default.rejects(price('usta1', 900), /atanmış/);
+        strict_1.default.deepEqual(notices.map((n) => n.uid), ['usta1', 'usta3']);
+        await quotes.closeCleanzaQuotes('is1', job());
+        strict_1.default.equal(notices.length, 2);
     });
     (0, node_test_1.it)('keeps five open requests at most and does not ask the same usta twice', async () => {
         await ask('usta1', 'usta2', 'usta3', 'usta4');
@@ -152,29 +171,33 @@ const job = () => store.get('jobs/is1');
         for (const bad of [0, -5, NaN])
             await strict_1.default.rejects(price('usta1', bad), /Geçerli/);
         await strict_1.default.rejects(call(quotes.requestCleanzaQuotes, 'usta1', { providerIds: ['usta1'] }), /permission/);
-        await strict_1.default.rejects(call(quotes.selectCleanzaQuote, 'usta1', { providerId: 'usta1', expectedPrice: 1 }), /permission/);
+        await strict_1.default.rejects(call(quotes.presentCleanzaQuotes, 'usta1', { quotes: [{ providerId: 'usta1', price: 1 }] }), /permission/);
     });
-    (0, node_test_1.it)('picks nothing when the price moved, the usta is busy or cannot be paid', async () => {
+    (0, node_test_1.it)('presents nothing when the price moved, the usta is busy or cannot be paid', async () => {
         await ask('usta1');
-        await strict_1.default.rejects(pick('usta1', 1000), /geçerli bir fiyatı yok/);
+        await strict_1.default.rejects(present(['usta1', 1000]), /sunulacak bir fiyatı yok/);
         await price('usta1', 1000);
         await price('usta1', 1300);
-        await strict_1.default.rejects(pick('usta1', 1000), /değiştirdi/);
+        await strict_1.default.rejects(present(['usta1', 1000]), /değiştirdi/);
         store.set('users/usta1', { activeJobId: 'baska' });
-        await strict_1.default.rejects(pick('usta1', 1300), /başka bir işi/);
+        await strict_1.default.rejects(present(['usta1', 1300]), /başka bir işi/);
         store.set('users/usta1', {});
         store.set('providerFinancePrivate/usta1', {});
-        await strict_1.default.rejects(pick('usta1', 1300), /ödeme hesabı/);
+        await strict_1.default.rejects(present(['usta1', 1300]), /ödeme hesabı/);
         strict_1.default.equal(job().status, 'waiting_offers');
         strict_1.default.equal(quote('usta1').status, 'quoted');
+        strict_1.default.deepEqual(offers(), []);
     });
     (0, node_test_1.it)('a cancelled job takes no price and its open requests are closed', async () => {
         await ask('usta1', 'usta2');
         await price('usta1', 1000);
         store.set('jobs/is1', { ...job(), status: 'cancelled' });
         await strict_1.default.rejects(price('usta2', 900), /artık fiyat almıyor/);
-        await strict_1.default.rejects(pick('usta1', 1000), /artık fiyat almıyor/);
-        await quotes.closeOpenCleanzaQuotes('is1');
+        await strict_1.default.rejects(present(['usta1', 1000]), /artık fiyat almıyor/);
+        notices.length = 0;
+        await quotes.closeCleanzaQuotes('is1', job());
+        // Only the usta who worked out a price is told.
+        strict_1.default.deepEqual(notices.map((n) => [n.uid, n.title]), [['usta1', 'Fiyat verdiğiniz iş iptal edildi']]);
         strict_1.default.deepEqual([quote('usta1').status, quote('usta2').status], ['closed', 'closed']);
     });
     (0, node_test_1.it)('ordinary, corporate, invited and paid jobs are left alone', async () => {

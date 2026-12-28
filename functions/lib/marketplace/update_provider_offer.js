@@ -14,6 +14,7 @@ exports.updateProviderOfferHandler = updateProviderOfferHandler;
  */
 const firestore_1 = require("firebase-admin/firestore");
 const https_1 = require("firebase-functions/v2/https");
+const ai_core_1 = require("../ai/ai_core");
 const cleanza_pricing_1 = require("../pricing/cleanza_pricing");
 const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const app_check_policy_1 = require("../security/app_check_policy");
@@ -33,7 +34,8 @@ async function updateProviderOfferHandler(request) {
     });
     const offerId = (0, phone_verification_core_1.text)(request.data?.offerId);
     const newPrice = Number(request.data?.price ?? request.data?.newPrice);
-    const note = (0, phone_verification_core_1.text)(request.data?.note) || null;
+    // The customer reads the note: no phone, e-mail or IBAN in it.
+    const note = (0, ai_core_1.redactSensitiveFragments)((0, phone_verification_core_1.text)(request.data?.note)).text || null;
     if (!offerId)
         throw new https_1.HttpsError('invalid-argument', 'Teklif kimliği gerekli.');
     if (!Number.isFinite(newPrice) || newPrice <= 0) {

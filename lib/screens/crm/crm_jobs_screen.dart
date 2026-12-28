@@ -301,13 +301,13 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
     }
   }
 
-  /// Fiyat isteme, gelen fiyatlar ve seçim (cleanza_quote_requests.ts).
+  /// Fiyat isteme, gelen fiyatlar ve müşteriye sunma (cleanza_quote_requests.ts).
   Future<void> _collectQuotes(JobCard job) async {
-    final picked = await showDialog<bool>(
+    final presented = await showDialog<bool>(
       context: context,
       builder: (_) => CrmCleanzaQuotesDialog(job: job),
     );
-    if (picked == true && mounted) _refresh();
+    if (presented == true && mounted) _refresh();
   }
 
   /// Cleanza Ekibi'ne (bkz. crm_internal_team_screen.dart) manuel fiyatla
@@ -865,7 +865,7 @@ class _JobRow extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   !job.cleanzaOperationalJob
-                      ? 'CLEANZA HALLETSİN — ustalardan fiyat toplayın, birini seçin'
+                      ? 'CLEANZA HALLETSİN — ustalardan fiyat toplayıp müşteriye sunun'
                       : job.invitedProviderId == null
                       ? 'CLEANZA İŞİ — henüz usta davet edilmedi'
                       : 'CLEANZA İŞİ — usta davet edildi',

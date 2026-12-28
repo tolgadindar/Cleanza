@@ -8,8 +8,8 @@ import '../../screens/crm/widgets/crm_cleanza_invite.dart';
 import '../products/product_marketplace_models.dart' show formatTry;
 import 'cleanza_quote.dart';
 
-/// Staff side of cleanza_quote_requests.ts: ask ustas, compare, pick one.
-/// Pops with true once a price is picked.
+/// Staff side of cleanza_quote_requests.ts: ask ustas, compare, open the
+/// prices to the customer. Pops with true when prices were presented.
 class CrmCleanzaQuotesDialog extends StatefulWidget {
   const CrmCleanzaQuotesDialog({
     super.key,
@@ -27,6 +27,10 @@ class CrmCleanzaQuotesDialog extends StatefulWidget {
 class _CrmCleanzaQuotesDialogState extends State<CrmCleanzaQuotesDialog> {
   late final _quotes = CleanzaQuoteService.instance.watchForJob(widget.job.id);
   bool _busy = false;
+  bool _changed = false;
+
+  /// Prices staff left out of the customer's list.
+  final Set<String> _left = {};
 
   /// Shown inside the dialog: a snack bar would sit behind it.
   String? _message;
@@ -53,7 +57,7 @@ class _CrmCleanzaQuotesDialogState extends State<CrmCleanzaQuotesDialog> {
   }
 
   Future<void> _ask(List<CleanzaQuote> quotes) => _run(() async {
-    final open = {for (final q in quotes) if (q.isOpen) q.providerId};
+    final open = {for (final q in quotes) if (q.isActive) q.providerId};
     final candidates = [
       for (final c in await widget.loadCandidates())
         if (!open.contains(c.provider.uid)) c,
@@ -85,17 +89,15 @@ class _CrmCleanzaQuotesDialogState extends State<CrmCleanzaQuotesDialog> {
           ].join('\n');
   });
 
-  Future<void> _pick(CleanzaQuote quote) async {
+  Future<void> _present(List<CleanzaQuote> chosen) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Bu fiyatı seç'),
+        title: const Text('Müşteriye Sun'),
         content: Text(
-          '${quote.providerName}\n'
-          'Ustanın alacağı: ${formatTry(quote.price!)}\n'
-          'Müşterinin ödeyeceği: ${formatTry(quote.customerTotal ?? 0)}\n\n'
-          'Müşteriye teklif SMS ile gider, usta bu işe ayrılır. '
-          'Diğer fiyatlar kapanır.',
+          '${[for (final q in chosen) '${q.providerName}: ${formatTry(q.customerTotal ?? 0)}'].join('\n')}\n\n'
+          'Müşteri bu ustaları ve hizmet bedeli dahil tutarları liste halinde '
+          'görür, birini kendisi seçer. Müşteriye tek bir SMS gider.',
         ),
         actions: [
           TextButton(
@@ -104,16 +106,21 @@ class _CrmCleanzaQuotesDialogState extends State<CrmCleanzaQuotesDialog> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Seç ve müşteriye gönder'),
+            child: const Text('Sun'),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
     await _run(() async {
-      await CleanzaQuoteService.instance.select(quote);
-      if (mounted) Navigator.pop(context, true);
-      return null;
+      final notified = await CleanzaQuoteService.instance.present(
+        widget.job.id,
+        chosen,
+      );
+      _changed = true;
+      return notified
+          ? 'Fiyatlar müşteriye sunuldu.'
+          : 'Fiyatlar müşterinin listesinde ama haber gitmedi. Müşteriyi arayın.';
     });
   }
 
@@ -123,7 +130,11 @@ class _CrmCleanzaQuotesDialogState extends State<CrmCleanzaQuotesDialog> {
       stream: _quotes,
       builder: (context, snap) {
         final quotes = snap.data ?? const <CleanzaQuote>[];
-        final open = quotes.where((q) => q.isOpen).length;
+        final active = quotes.where((q) => q.isActive).length;
+        final chosen = [
+          for (final q in quotes)
+            if (q.isQuoted && !_left.contains(q.providerId)) q,
+        ];
         return AlertDialog(
           title: const Text('Ustalardan Fiyat Topla'),
           content: SizedBox(
@@ -170,14 +181,21 @@ class _CrmCleanzaQuotesDialogState extends State<CrmCleanzaQuotesDialog> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(context, _changed),
               child: const Text('Kapat'),
             ),
-            FilledButton(
-              onPressed: _busy || !snap.hasData || open >= CleanzaQuote.maxOpen
+            TextButton(
+              onPressed:
+                  _busy || !snap.hasData || active >= CleanzaQuote.maxOpen
                   ? null
                   : () => _ask(quotes),
               child: const Text('Usta Ekle'),
+            ),
+            FilledButton(
+              onPressed: _busy || chosen.isEmpty
+                  ? null
+                  : () => _present(chosen),
+              child: const Text('Müşteriye Sun'),
             ),
           ],
         );
@@ -187,28 +205,46 @@ class _CrmCleanzaQuotesDialogState extends State<CrmCleanzaQuotesDialog> {
 
   Widget _row(CleanzaQuote quote) {
     final note = quote.note ?? '';
-    return ListTile(
+    final status = switch (quote.status) {
+      'requested' => 'Fiyat bekleniyor',
+      'quoted' => null,
+      'presented' => 'Müşteriye sunuldu',
+      'declined' => 'Bu işi yapamayacağını bildirdi',
+      'selected' => 'Müşteri seçti',
+      'not_selected' => 'Seçilmedi',
+      _ => 'Kapandı',
+    };
+    final title = Text(quote.providerName);
+    final subtitle = Text(
+      [
+        // Once presented the usta may change it as a normal offer: the live
+        // amount is on the job's offer list, not here.
+        if (quote.isQuoted)
+          'Usta ${formatTry(quote.price!)}, müşteri '
+              '${formatTry(quote.customerTotal ?? 0)}',
+        if (quote.isQuoted && note.isNotEmpty) note,
+        if (status != null) status,
+      ].join('\n'),
+    );
+    if (!quote.isQuoted) {
+      return ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: title,
+        subtitle: subtitle,
+      );
+    }
+    return CheckboxListTile(
       contentPadding: EdgeInsets.zero,
-      title: Text(quote.providerName),
-      subtitle: Text(
-        quote.isQuoted
-            ? 'Usta ${formatTry(quote.price!)}, müşteri '
-                  '${formatTry(quote.customerTotal ?? 0)}'
-                  '${note.isEmpty ? '' : '\n$note'}'
-            : switch (quote.status) {
-                'requested' => 'Fiyat bekleniyor',
-                'declined' => 'Bu işi yapamayacağını bildirdi',
-                'selected' => 'Seçildi',
-                'not_selected' => 'Seçilmedi',
-                _ => 'Kapandı',
-              },
-      ),
-      trailing: quote.isQuoted
-          ? OutlinedButton(
-              onPressed: _busy ? null : () => _pick(quote),
-              child: const Text('Seç'),
-            )
-          : null,
+      value: !_left.contains(quote.providerId),
+      onChanged: _busy
+          ? null
+          : (on) => setState(
+              () => on == true
+                  ? _left.remove(quote.providerId)
+                  : _left.add(quote.providerId),
+            ),
+      title: title,
+      subtitle: subtitle,
     );
   }
 }
