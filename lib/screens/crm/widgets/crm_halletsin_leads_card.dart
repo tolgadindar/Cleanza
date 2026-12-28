@@ -17,6 +17,7 @@ const _followUpReasons = {
   'opt_out': 'vazgeçti',
   'disabled': 'özellik kapalı',
   'provider_intent': 'usta başvurusu',
+  'robot_suspect': 'robot olabilir',
   'phone_recent': 'aynı numara son 7 günde takip edildi',
   'flood': 'yoğunluk anında geldi',
   'before_enabled': 'özellik açılmadan önce geldi',
@@ -32,6 +33,11 @@ const _followUpReasons = {
 /// Shown on a request the server flagged as an usta application.
 const halletsinProviderIntentLine =
     'USTA BAŞVURUSU (müşteri değil) · Ustalar > Hızlı Başvurular\'a da eklendi';
+
+/// Shown on a request the server marked as a possible Google Play app check
+/// (lead_robot_signs.ts): no automatic SMS or call was made.
+const halletsinRobotSuspectLine =
+    'ROBOT OLABİLİR · Otomatik SMS ve arama yapılmadı, gerçekse elle arayın';
 
 /// One-line state of the automatic follow-up (customer_lead_follow_up.ts),
 /// written server-side under `followUp`; null when there is none.
@@ -147,6 +153,7 @@ class CrmHalletsinLeadsCard extends ConsumerWidget {
       title: name.isEmpty ? category : '$category · $name',
       subtitle: [
         if (providerIntent) halletsinProviderIntentLine,
+        if (lead['robotSuspect'] == true) halletsinRobotSuspectLine,
         phone,
         if (note.isNotEmpty) 'Not: $note',
         sourceLine,

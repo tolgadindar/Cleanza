@@ -59,6 +59,8 @@ const active = (over = {}) => ({
         };
         strict_1.default.equal(reason(freshLead({ alertSuppressed: true })), 'flood');
         strict_1.default.equal(reason(freshLead({ providerIntent: true })), 'provider_intent');
+        strict_1.default.equal(reason(freshLead({ robotSuspect: true })), 'robot_suspect');
+        strict_1.default.equal(reason(freshLead({ robotSuspect: false })), 'enroll');
         // The product page's waitlist asked for no call: no SMS, no AI call (19 Dec).
         strict_1.default.equal(reason(freshLead({ source: 'urun_bekleme' })), 'product_waitlist');
         strict_1.default.equal(reason(freshLead({ source: 'baska' })), 'enroll');
