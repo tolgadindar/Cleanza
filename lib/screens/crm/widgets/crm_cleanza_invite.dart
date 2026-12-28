@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/marketplace/job_visibility_service.dart';
@@ -79,16 +80,37 @@ class CrmInviteCandidate {
   String get city => (provider.serviceCity ?? provider.city ?? '').trim();
 }
 
-/// Single-usta picker. Pops with the chosen uid, or null when cancelled.
+Future<List<CrmInviteCandidate>> loadCrmInviteCandidates() async {
+  final snap = await FirebaseFirestore.instance
+      .collection('users')
+      .where('providerStatus', isEqualTo: 'approved')
+      .get();
+  return [
+    for (final d in snap.docs) CrmInviteCandidate.fromUserDoc(d.id, d.data()),
+  ];
+}
+
+/// Usta picker. Pops with the chosen uids, or null when cancelled.
 class CrmInviteProviderDialog extends StatefulWidget {
   const CrmInviteProviderDialog({
     super.key,
     required this.job,
     required this.candidates,
+    this.maxSelected = 1,
+    this.title = 'Ustayı Davet Et',
+    this.description =
+        'Bu işi yalnızca seçtiğiniz usta görür ve teklif verebilir.',
+    this.confirmLabel = 'Davet Et',
   });
 
   final JobCard job;
   final List<CrmInviteCandidate> candidates;
+
+  /// With 1, tapping another usta replaces the choice.
+  final int maxSelected;
+  final String title;
+  final String description;
+  final String confirmLabel;
 
   @override
   State<CrmInviteProviderDialog> createState() =>
@@ -97,7 +119,22 @@ class CrmInviteProviderDialog extends StatefulWidget {
 
 class _CrmInviteProviderDialogState extends State<CrmInviteProviderDialog> {
   String _query = '';
-  String? _selectedId;
+  final Set<String> _selected = {};
+
+  bool get _single => widget.maxSelected == 1;
+
+  void _toggle(String uid) {
+    setState(() {
+      if (_single) {
+        _selected
+          ..clear()
+          ..add(uid);
+      } else if (!_selected.remove(uid) &&
+          _selected.length < widget.maxSelected) {
+        _selected.add(uid);
+      }
+    });
+  }
 
   /// Same city as the job first, then by name.
   List<CrmInviteCandidate> get _sorted {
@@ -121,15 +158,17 @@ class _CrmInviteProviderDialogState extends State<CrmInviteProviderDialog> {
   @override
   Widget build(BuildContext context) {
     final items = _sorted;
-    final selected = widget.candidates
-        .where((c) => c.provider.uid == _selectedId)
-        .firstOrNull;
+    final selected = _single
+        ? widget.candidates
+              .where((c) => _selected.contains(c.provider.uid))
+              .firstOrNull
+        : null;
     final warning = selected == null
         ? null
         : inviteVisibilityWarning(selected.provider, widget.job);
 
     return AlertDialog(
-      title: const Text('Ustayı Davet Et'),
+      title: Text(widget.title),
       content: SizedBox(
         width: 420,
         height: 420,
@@ -139,7 +178,7 @@ class _CrmInviteProviderDialogState extends State<CrmInviteProviderDialog> {
             Text('${widget.job.title} — ${widget.job.city ?? ''}'),
             const SizedBox(height: 4),
             Text(
-              'Bu işi yalnızca seçtiğiniz usta görür ve teklif verebilir.',
+              widget.description,
               style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
             ),
             TextField(
@@ -154,14 +193,17 @@ class _CrmInviteProviderDialogState extends State<CrmInviteProviderDialog> {
                       itemBuilder: (context, index) {
                         final candidate = items[index];
                         final uid = candidate.provider.uid;
-                        final picked = uid == _selectedId;
+                        final picked = _selected.contains(uid);
                         return ListTile(
                           dense: true,
                           selected: picked,
                           leading: Icon(
-                            picked
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_off,
+                            switch ((_single, picked)) {
+                              (true, true) => Icons.radio_button_checked,
+                              (true, false) => Icons.radio_button_off,
+                              (false, true) => Icons.check_box,
+                              (false, false) => Icons.check_box_outline_blank,
+                            },
                           ),
                           title: Text(candidate.name),
                           subtitle: Text(
@@ -171,7 +213,7 @@ class _CrmInviteProviderDialogState extends State<CrmInviteProviderDialog> {
                                 'şu an davetli',
                             ].join(' · '),
                           ),
-                          onTap: () => setState(() => _selectedId = uid),
+                          onTap: () => _toggle(uid),
                         );
                       },
                     ),
@@ -190,10 +232,14 @@ class _CrmInviteProviderDialogState extends State<CrmInviteProviderDialog> {
           child: const Text('Vazgeç'),
         ),
         FilledButton(
-          onPressed: _selectedId == null
+          onPressed: _selected.isEmpty
               ? null
-              : () => Navigator.pop(context, _selectedId),
-          child: const Text('Davet Et'),
+              : () => Navigator.pop(context, _selected.toList()),
+          child: Text(
+            _single
+                ? widget.confirmLabel
+                : '${widget.confirmLabel} (${_selected.length}/${widget.maxSelected})',
+          ),
         ),
       ],
     );

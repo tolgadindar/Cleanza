@@ -99,6 +99,13 @@ import { customerRequestLink, customerRequestLinkCron } from './marketplace/cust
 import { updateProviderOffer } from './marketplace/update_provider_offer';
 import { inviteProviderToCleanzaJob } from './marketplace/cleanza_job_invite';
 import {
+  closeOpenCleanzaQuotes,
+  declineCleanzaQuote,
+  requestCleanzaQuotes,
+  selectCleanzaQuote,
+  submitCleanzaQuote,
+} from './marketplace/cleanza_quote_requests';
+import {
   assignStrategicFieldAdvisor,
   decideProjectDeskCase,
   getCustomerProjectDeskStatus,
@@ -294,7 +301,7 @@ import {
   setVerificationDocumentStatus,
   adminReleaseProviderActiveJobLock,
 } from './admin/provider_capability_admin';
-import { dispatchJobToInternalTeam, reassignInternalTeamJob, setInternalTeamMembership, updateInternalTeamOfferPrice } from './admin/internal_team_dispatch';
+import { dispatchJobToInternalTeam, isDispatchableJob, reassignInternalTeamJob, setInternalTeamMembership, updateInternalTeamOfferPrice } from './admin/internal_team_dispatch';
 import { purgeTestAccounts } from './test_accounts/purge_test_accounts';
 import { listTeamPayoutOverview, markTeamPayoutSharePaid, setTeamPayoutShares } from './admin/team_payout_shares';
 import { systemHealthMonitor } from './admin/system_health_monitor';
@@ -745,6 +752,10 @@ export {
   customerRequestLinkCron,
   updateProviderOffer,
   inviteProviderToCleanzaJob,
+  requestCleanzaQuotes,
+  submitCleanzaQuote,
+  declineCleanzaQuote,
+  selectCleanzaQuote,
   listProjectDeskQueue,
   getProjectDeskCard,
   assignStrategicFieldAdvisor,
@@ -1306,6 +1317,13 @@ export const onJobStatusUpdated = onDocumentUpdated(
         onlyIfJobId: jobId,
       }).catch((error) =>
         console.error('CUSTOMER_ACTIVE_JOB_CLEAR_FAILED', { jobId, error }),
+      );
+    }
+
+    // Cancelled, or given to an usta another way: stop asking ustas for a price.
+    if (after.cleanzaManaged === true && !isDispatchableJob(after)) {
+      await closeOpenCleanzaQuotes(jobId).catch((error) =>
+        console.error('CLEANZA_QUOTES_CLOSE_FAILED', { jobId, error }),
       );
     }
 

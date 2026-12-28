@@ -14,6 +14,8 @@ import '../../models/job_card.dart';
 import 'crm_dashboard_data.dart';
 import 'crm_job_detail_screen.dart';
 import 'crm_section.dart';
+import '../../features/cleanza_quotes/cleanza_quote.dart';
+import '../../features/cleanza_quotes/crm_cleanza_quotes_dialog.dart';
 import 'widgets/crm_cleanza_invite.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 
@@ -241,6 +243,7 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
               _updateInternalTeamPrice(tabJobs[index]),
           onReassignInternalTeam: () => _reassignInternalTeam(tabJobs[index]),
           onInviteProvider: () => _inviteProvider(tabJobs[index]),
+          onCollectQuotes: () => _collectQuotes(tabJobs[index]),
         ),
       ),
     );
@@ -251,14 +254,7 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
   Future<void> _inviteProvider(JobCard job) async {
     List<CrmInviteCandidate> candidates;
     try {
-      final snap = await FirebaseFirestore.instance
-          .collection('users')
-          .where('providerStatus', isEqualTo: 'approved')
-          .get();
-      candidates = [
-        for (final d in snap.docs)
-          CrmInviteCandidate.fromUserDoc(d.id, d.data()),
-      ];
+      candidates = await loadCrmInviteCandidates();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -268,12 +264,13 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
     }
 
     if (!mounted) return;
-    final providerId = await showDialog<String>(
+    final picked = await showDialog<List<String>>(
       context: context,
       builder: (_) =>
           CrmInviteProviderDialog(job: job, candidates: candidates),
     );
-    if (providerId == null) return;
+    if (picked == null) return;
+    final providerId = picked.single;
 
     try {
       final result = await FirebaseFunctions.instanceFor(region: 'us-central1')
@@ -302,6 +299,15 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
         context,
       ).showSnackBar(SnackBar(content: Text('Usta davet edilemedi: $e')));
     }
+  }
+
+  /// Fiyat isteme, gelen fiyatlar ve seçim (cleanza_quote_requests.ts).
+  Future<void> _collectQuotes(JobCard job) async {
+    final picked = await showDialog<bool>(
+      context: context,
+      builder: (_) => CrmCleanzaQuotesDialog(job: job),
+    );
+    if (picked == true && mounted) _refresh();
   }
 
   /// Cleanza Ekibi'ne (bkz. crm_internal_team_screen.dart) manuel fiyatla
@@ -705,6 +711,7 @@ class _JobRow extends StatelessWidget {
     required this.onUpdateInternalTeamPrice,
     required this.onReassignInternalTeam,
     required this.onInviteProvider,
+    required this.onCollectQuotes,
   });
 
   final JobCard job;
@@ -713,6 +720,7 @@ class _JobRow extends StatelessWidget {
   final VoidCallback onUpdateInternalTeamPrice;
   final VoidCallback onReassignInternalTeam;
   final VoidCallback onInviteProvider;
+  final VoidCallback onCollectQuotes;
 
   @override
   Widget build(BuildContext context) {
@@ -857,7 +865,7 @@ class _JobRow extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   !job.cleanzaOperationalJob
-                      ? 'CLEANZA HALLETSİN — ustaları arayıp fiyat sunun'
+                      ? 'CLEANZA HALLETSİN — ustalardan fiyat toplayın, birini seçin'
                       : job.invitedProviderId == null
                       ? 'CLEANZA İŞİ — henüz usta davet edilmedi'
                       : 'CLEANZA İŞİ — usta davet edildi',
@@ -880,6 +888,23 @@ class _JobRow extends StatelessWidget {
                           ? 'Ustayı Davet Et'
                           : 'Davetli Ustayı Değiştir',
                     ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.accentMustard,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ),
+              ],
+              if (canCollectQuotesForJob(job)) ...[
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: onCollectQuotes,
+                    icon: const Icon(Icons.request_quote_outlined, size: 16),
+                    label: const Text('Ustalardan Fiyat Topla'),
                     style: TextButton.styleFrom(
                       foregroundColor: AppTheme.accentMustard,
                       padding: EdgeInsets.zero,
