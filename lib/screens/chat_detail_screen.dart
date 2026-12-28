@@ -10,6 +10,7 @@ import '../features/auth/controller/auth_provider.dart';
 import '../models/message_model.dart';
 import '../core/users/public_display_name.dart';
 import '../models/job_card.dart';
+import '../core/pricing/tl_amount.dart';
 import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
 import '../core/conduct/contextual_conduct_warning_banner.dart';
@@ -349,6 +350,16 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                         return;
                       }
 
+                      final budget = parseTlAmount(budgetController.text);
+                      if (budget == null) {
+                        showThemedSnackBar(
+                          context,
+                          'Geçerli bir fiyat giriniz',
+                          type: FeedbackType.warning,
+                        );
+                        return;
+                      }
+
                       Navigator.pop(context); // Dialogu kapat
 
                       // 1. İş oluştur
@@ -376,8 +387,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                           createdAt: DateTime.now(), // Required field
                           location: "Kayıtlı Adres", // Required field
                           budgetMin:
-                              double.tryParse(budgetController.text) ??
-                              0, // Using budgetMin as 'price'
+                              budget, // Using budgetMin as 'price'
                           // Removed incorrect fields: urgent, priority (uses default), status (uses default)
                         );
 

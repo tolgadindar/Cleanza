@@ -6,6 +6,7 @@ import '../../core/conduct/contextual_conduct_warning_banner.dart';
 import '../../core/conduct/contextual_warning_catalog.dart';
 import '../../core/marketplace/job_status_mapper.dart';
 import '../../core/orchestration/corporate_current_action.dart';
+import '../../core/pricing/tl_amount.dart';
 import '../../core/services/master_category_catalog.dart';
 import '../../core/services/periodic_maintenance_catalog.dart';
 import '../../services/corporate_recurring_service.dart';
@@ -286,12 +287,16 @@ class _CorporateRequestsBodyState extends State<CorporateRequestsBody> {
       setState(() => _message = 'Önce bir hizmet lokasyonu seçin/oluşturun.');
       return;
     }
+    final amount = parseTlAmount(_amountCtrl.text);
+    if (amount == null && _amountCtrl.text.trim().isNotEmpty) {
+      setState(() => _message = 'Geçerli bir tutar girin.');
+      return;
+    }
     setState(() {
       _busy = true;
       _message = null;
     });
     try {
-      final amount = double.tryParse(_amountCtrl.text.trim());
       // No actorKey/actingRole override: the server resolves the caller's
       // REAL organizationMembers role for this org (see resolveOrgMembership
       // in organization_membership.ts). A hardcoded override here would

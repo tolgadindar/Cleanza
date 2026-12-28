@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/crm/crm_permission_guard.dart';
+import '../../core/pricing/tl_amount.dart';
 import '../../models/staff_model.dart';
 import '../../services/dispute_service.dart';
 
@@ -169,8 +170,14 @@ class _CrmDisputesWorkspaceScreenState
       ),
     );
     if (result == null) return;
-    final amountTl = double.tryParse(result['amount'] ?? '');
-    if (amountTl == null || amountTl <= 0) return;
+    final amountTl = parseTlAmount(result['amount'] ?? '');
+    if (amountTl == null || amountTl <= 0) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Geçerli bir tutar girmelisiniz.')),
+      );
+      return;
+    }
     await _service.requestDisputeRefund({
       'disputeId': disputeId,
       'amountMinor': (amountTl * 100).round(),

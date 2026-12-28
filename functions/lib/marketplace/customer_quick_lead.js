@@ -34,6 +34,7 @@ const notification_secrets_1 = require("../notifications/notification_secrets");
 const staff_alert_1 = require("../notifications/staff_alert");
 const provider_quick_lead_1 = require("./provider_quick_lead");
 const product_order_core_1 = require("./product_order_core");
+const lead_robot_signs_1 = require("./lead_robot_signs");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 exports.CUSTOMER_QUICK_LEADS_COLLECTION = 'customer_quick_leads';
 /** Open ('new') requests one phone may hold before further ones are ignored. */
@@ -188,9 +189,13 @@ function buildCustomerLeadAlertEmail(params) {
     const campaign = params.attribution?.utm_campaign ?? 'bilinmiyor';
     const source = params.attribution?.utm_source ?? 'bilinmiyor';
     return {
-        subject: `Yeni müşteri talebi: ${params.category}`,
+        subject: params.robotSuspect
+            ? `Robot olabilir, kontrol edin: ${params.category}`
+            : `Yeni müşteri talebi: ${params.category}`,
         body: [
-            '"Cleanza Halletsin" formundan yeni bir müşteri talebi geldi. İlk aramayı Elif yapar.',
+            params.robotSuspect
+                ? '"Cleanza Halletsin" formundan gelen bu talep Google\'ın uygulama deneyen robotuna benziyor. Otomatik SMS ve Elif araması yapılmaz. Gerçek müşteri olabilir, CRM\'den bakın.'
+                : '"Cleanza Halletsin" formundan yeni bir müşteri talebi geldi. İlk aramayı Elif yapar.',
             '',
             `Hizmet: ${params.category}`,
             `Kaynak: ${source} / kampanya: ${campaign}`,
@@ -330,8 +335,12 @@ async function submitCustomerQuickLeadHandler(request) {
     const note = waitlist
         ? productWaitlistNote(await waitlistProductTitle(waitlist.listingId), waitlist.district)
         : sanitizeFreeText(request.data?.note, NOTE_MAX);
+    const ip = clientIpFromRequest(request);
+    const robotSuspect = !waitlist && (0, lead_robot_signs_1.isGoogleNetwork)(ip);
     const col = db().collection(exports.CUSTOMER_QUICK_LEADS_COLLECTION);
-    const open = (await col.where('phone', '==', phone).limit(50).get()).docs.filter((doc) => doc.data().status === 'new');
+    // A normal request never disappears into a marked row: it gets its own row
+    // and its own follow-up, even with the same number.
+    const open = (await col.where('phone', '==', phone).limit(50).get()).docs.filter((doc) => doc.data().status === 'new' && (robotSuspect || doc.data().robotSuspect !== true));
     // Double-tap / retry for the same service: keep one row, fill the gaps only.
     // On the waitlist the same product in the same district is one row.
     const same = open.find((doc) => doc.data().category === category &&
@@ -352,7 +361,6 @@ async function submitCustomerQuickLeadHandler(request) {
         return { leadId: open[0].id, duplicate: true };
     }
     const now = Date.now();
-    const ip = clientIpFromRequest(request);
     if (ip) {
         const ipCount = await bumpHourlyCounter(`ip_${hashClientIp(ip)}`, now);
         if (ipCount > exports.IP_LIMIT_PER_HOUR) {
@@ -377,6 +385,7 @@ async function submitCustomerQuickLeadHandler(request) {
         ...(attribution ? { attribution } : {}),
         ...(alertsSuppressed ? { alertSuppressed: true } : {}),
         ...(providerIntent ? { providerIntent: true } : {}),
+        ...(robotSuspect ? { robotSuspect: true } : {}),
         createdAt: new Date(now),
     });
     if (providerIntent) {
@@ -394,8 +403,10 @@ async function submitCustomerQuickLeadHandler(request) {
         // A waitlist row is not a "call before it cools" request: it waits in the CRM list.
         if (!waitlist) {
             await Promise.all([
-                emailTeam(buildCustomerLeadAlertEmail({ category, attribution })),
-                pushTeam(ref.id, category),
+                emailTeam(buildCustomerLeadAlertEmail({ category, attribution, robotSuspect })),
+                robotSuspect
+                    ? pushTeam(ref.id, category, 'Robot olabilir, kontrol edin')
+                    : pushTeam(ref.id, category),
             ]);
         }
     }
