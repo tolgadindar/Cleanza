@@ -44,6 +44,13 @@ export function isSeparateBuyerUid(uid: string): boolean {
   return /^sb_[0-9a-f]{25}$/.test(uid);
 }
 
+/** The usta or staff account behind a separate customer account, from the server-only record; '' for anyone else. */
+export async function separateBuyerOwnerUid(uid: string): Promise<string> {
+  if (!isSeparateBuyerUid(uid)) return '';
+  const link = await db().collection(SEPARATE_BUYER_ACCOUNTS_COLLECTION).doc(uid).get();
+  return text(link.data()?.ownerUid);
+}
+
 /**
  * Whether the account a phone claim names has really proven the number. A
  * claim written after an SMS code carries `proven`. Older claims do not, and

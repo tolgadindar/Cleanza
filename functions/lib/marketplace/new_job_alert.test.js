@@ -31,6 +31,10 @@ const job = (over = {}) => ({
 });
 const told = (j, providers) => (0, new_job_alert_1.providersToAlert)(j, providers).map((p) => p.uid);
 (0, node_test_1.describe)('new job alert', () => {
+    (0, node_test_1.it)('leaves out the usta who asked for the job from a separate customer account', () => {
+        const all = [usta('uygun'), usta('kendisi')];
+        strict_1.default.deepEqual((0, new_job_alert_1.providersToAlert)(job(), all, 'kendisi').map((p) => p.uid), ['uygun']);
+    });
     (0, node_test_1.it)('tells approved ustas of the same service and city, and nobody else', () => {
         const all = [
             usta('uygun'),

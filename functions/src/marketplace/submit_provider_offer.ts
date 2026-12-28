@@ -8,6 +8,7 @@ import { calculateCleanzaPricing, pricingFieldsForCustomer } from '../pricing/cl
 import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
 import { observeAppCheckToken } from '../security/app_check_policy';
 import { adminFirestore } from '../test_accounts/admin_sdk';
+import { separateBuyerOwnerUid } from '../identity/phone_identity_registry';
 import { assertProviderCanSubmitOffer as assertPhoneVerifiedForOffer, text } from '../identity/phone_verification_core';
 import { resolveServiceConfigOrFallback } from '../services/service_catalog';
 import { isProjectDeskMarketplaceBlocked } from './project_desk_core';
@@ -85,6 +86,9 @@ export async function submitProviderOfferHandler(request: CallableRequest) {
   const provider = providerSnap.data() ?? {};
   const customerId = text(job.customerId ?? job.userId);
   if (!customerId) throw new HttpsError('failed-precondition', 'İş müşteri bilgisi eksik.');
+  if ((await separateBuyerOwnerUid(customerId)) === providerId) {
+    throw new HttpsError('failed-precondition', 'Kendi işinize teklif veremezsiniz.');
+  }
 
   // Category / service-area / badge-trust / regulated-credential gate —
   // see provider_offer_eligibility.ts for what this covers and why it

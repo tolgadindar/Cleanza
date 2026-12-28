@@ -22,7 +22,7 @@ import {
   assertCustomerCanPublishJob,
   loadTrustedPhoneState,
 } from '../identity/phone_verification_core';
-import { claimVerifiedPhoneIdentity } from '../identity/phone_identity_registry';
+import { claimVerifiedPhoneIdentity, isSeparateBuyerUid } from '../identity/phone_identity_registry';
 import { assertUserRateLimit } from '../security/abuse_rate_limit';
 import { observeAppCheckToken } from '../security/app_check_policy';
 import {
@@ -391,7 +391,8 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
     (request.auth?.token?.phone_number as string | undefined) ?? undefined,
   );
   let phoneVerified = phoneState.phoneVerified;
-  if (phoneVerified && phoneState.phoneNumberE164) {
+  // A separate customer account shares its number with the usta or staff account that holds the claim.
+  if (phoneVerified && phoneState.phoneNumberE164 && !isSeparateBuyerUid(uid)) {
     try {
       await claimVerifiedPhoneIdentity({
         uid,

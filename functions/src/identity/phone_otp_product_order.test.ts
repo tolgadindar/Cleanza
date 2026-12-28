@@ -121,7 +121,7 @@ require('../security/abuse_rate_limit').assertUserRateLimit = async () => undefi
 
 const { evaluateProductOrderPhoneAccount, evaluateProviderPhoneAccount, isPrivilegedAccount, verifyPhoneOtpHandler } =
   require('./phone_otp') as typeof import('./phone_otp');
-const { claimVerifiedPhoneHandler, isPhoneClaimProven, isSeparateBuyerUid, separateBuyerUid } =
+const { claimVerifiedPhoneHandler, isPhoneClaimProven, isSeparateBuyerUid, separateBuyerOwnerUid, separateBuyerUid } =
   require('./phone_identity_registry') as typeof import('./phone_identity_registry');
 const { PROTECTED_SUPER_ADMIN_UID } = require('../admin/staff_permissions') as typeof import('../admin/staff_permissions');
 /* eslint-enable @typescript-eslint/no-var-requires */
@@ -438,6 +438,26 @@ describe('the product page: which account one SMS code opens', () => {
       assert.equal(store.get(`users/${BUYER}`)?.fullName, 'Formdaki Ad');
     });
 
+    it('asks for a service in the job form from that same customer account', async () => {
+      const before = staffSide();
+      const result = await verify({ purpose: 'customer_request' });
+      assert.equal(result.customToken, `token-for-${BUYER}`);
+      assert.equal(staffSide(), before);
+      assert.equal(await separateBuyerOwnerUid(BUYER), 'personel1');
+      assert.equal(await separateBuyerOwnerUid('personel1'), '');
+    });
+
+    it('comes back by phone at the customer sign-in only once that account exists', async () => {
+      const before = staffSide();
+      const { details } = await refused(verify({ purpose: 'customer_login' }));
+      assert.deepEqual(details, { reasonCode: 'guest_phone_non_customer_account' });
+      assert.equal(createdAuthUsers.length, 0);
+      await verify({ purpose: 'customer_request' });
+      const back = await verify({ purpose: 'customer_login' });
+      assert.equal(back.customToken, `token-for-${BUYER}`);
+      assert.equal(staffSide(), before);
+    });
+
     it('is still refused without the product-order purpose, and nothing is opened for it', async () => {
       const before = staffSide();
       const { message, details } = await refused(verify());
@@ -530,6 +550,11 @@ describe('the product page: which account one SMS code opens', () => {
       assert.deepEqual(details, { reasonCode: 'guest_phone_non_customer_account' });
       assert.equal(ustaSide(), before);
       assert.equal(createdAuthUsers.length, 0);
+    });
+
+    it('asks for a service at home from that customer account; the usta account stays shut', async () => {
+      const result = await verify({ purpose: 'customer_request' });
+      assert.match(result.customToken, /^token-for-sb_[0-9a-f]{25}$/);
     });
 
     it('whose sign-in is disabled gets no buyer account', async () => {

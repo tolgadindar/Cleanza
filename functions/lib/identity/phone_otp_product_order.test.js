@@ -120,7 +120,7 @@ Object.defineProperty(adminModule, 'auth', { get: () => fakeAuth, configurable: 
 require('../test_accounts/admin_sdk').adminFirestore = () => fakeDb;
 require('../security/abuse_rate_limit').assertUserRateLimit = async () => undefined;
 const { evaluateProductOrderPhoneAccount, evaluateProviderPhoneAccount, isPrivilegedAccount, verifyPhoneOtpHandler } = require('./phone_otp');
-const { claimVerifiedPhoneHandler, isPhoneClaimProven, isSeparateBuyerUid, separateBuyerUid } = require('./phone_identity_registry');
+const { claimVerifiedPhoneHandler, isPhoneClaimProven, isSeparateBuyerUid, separateBuyerOwnerUid, separateBuyerUid } = require('./phone_identity_registry');
 const { PROTECTED_SUPER_ADMIN_UID } = require('../admin/staff_permissions');
 /* eslint-enable @typescript-eslint/no-var-requires */
 /** The code was just sent to PHONE. */
@@ -400,6 +400,24 @@ async function refused(run) {
             strict_1.default.equal(createdAuthUsers.length, 1);
             strict_1.default.equal(store.get(`users/${BUYER}`)?.fullName, 'Formdaki Ad');
         });
+        (0, node_test_1.it)('asks for a service in the job form from that same customer account', async () => {
+            const before = staffSide();
+            const result = await verify({ purpose: 'customer_request' });
+            strict_1.default.equal(result.customToken, `token-for-${BUYER}`);
+            strict_1.default.equal(staffSide(), before);
+            strict_1.default.equal(await separateBuyerOwnerUid(BUYER), 'personel1');
+            strict_1.default.equal(await separateBuyerOwnerUid('personel1'), '');
+        });
+        (0, node_test_1.it)('comes back by phone at the customer sign-in only once that account exists', async () => {
+            const before = staffSide();
+            const { details } = await refused(verify({ purpose: 'customer_login' }));
+            strict_1.default.deepEqual(details, { reasonCode: 'guest_phone_non_customer_account' });
+            strict_1.default.equal(createdAuthUsers.length, 0);
+            await verify({ purpose: 'customer_request' });
+            const back = await verify({ purpose: 'customer_login' });
+            strict_1.default.equal(back.customToken, `token-for-${BUYER}`);
+            strict_1.default.equal(staffSide(), before);
+        });
         (0, node_test_1.it)('is still refused without the product-order purpose, and nothing is opened for it', async () => {
             const before = staffSide();
             const { message, details } = await refused(verify());
@@ -484,6 +502,10 @@ async function refused(run) {
             strict_1.default.deepEqual(details, { reasonCode: 'guest_phone_non_customer_account' });
             strict_1.default.equal(ustaSide(), before);
             strict_1.default.equal(createdAuthUsers.length, 0);
+        });
+        (0, node_test_1.it)('asks for a service at home from that customer account; the usta account stays shut', async () => {
+            const result = await verify({ purpose: 'customer_request' });
+            strict_1.default.match(result.customToken, /^token-for-sb_[0-9a-f]{25}$/);
         });
         (0, node_test_1.it)('whose sign-in is disabled gets no buyer account', async () => {
             authUsers.set('usta1', { ...ustaAuth(), disabled: true });

@@ -56,6 +56,7 @@ import 'widgets/intake_question_field.dart';
 import 'widgets/cleanza_handling_choice.dart';
 import 'widgets/intake_summary_row.dart';
 import '../../screens/customer/customer_price_research_detail_screen.dart';
+import '../../services/phone_otp_service.dart';
 import '../../services/price_research_service.dart';
 import '../../services/analytics_service.dart';
 import 'services/job_draft_media_store.dart';
@@ -1405,6 +1406,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         subtitle:
             'Girdiğiniz bilgiler korunuyor, doğrulamadan hemen sonra devam edersiniz.',
         showGoogleOption: true,
+        purpose: PhoneOtpService.customerRequestPurpose,
       );
       authUser = FirebaseAuth.instance.currentUser;
       if (!verified || authUser == null) {

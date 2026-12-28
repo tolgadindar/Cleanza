@@ -7,6 +7,7 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.repairStuckDiscoveryJobs = exports.advanceDiscoveryWorkflow = exports.selectDiscoveryOperator = exports.submitDiscoveryOperatorRequest = void 0;
+const phone_identity_registry_1 = require("../identity/phone_identity_registry");
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const discovery_pricing_1 = require("./discovery_pricing");
@@ -106,7 +107,9 @@ exports.submitDiscoveryOperatorRequest = (0, https_1.onCall)(async (request) => 
         userRunId === jobTestRunId &&
         customerActorKey === 'supertest:customer' &&
         parseTruthy(job.visibleToDiscoveryOperators);
-    if (String(job.customerId ?? '') === uid && !superTestSameUidAllowed) {
+    const jobCustomerId = String(job.customerId ?? '');
+    if ((jobCustomerId === uid || (await (0, phone_identity_registry_1.separateBuyerOwnerUid)(jobCustomerId)) === uid) &&
+        !superTestSameUidAllowed) {
         throw new https_1.HttpsError('permission-denied', 'Kendi işinize kabul isteği gönderemezsiniz');
     }
     const operatorCity = String(op.city ?? '').trim();

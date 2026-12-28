@@ -233,6 +233,10 @@ export function evaluateGuestCustomerPhoneAccount(
 
 /** What the product page (/go/urun) sends with the code, so usta and staff can buy there too. */
 export const PRODUCT_ORDER_PURPOSE = 'product_order';
+/** The job form (job_intake_wizard_screen.dart): usta and staff can ask for a service too. */
+export const CUSTOMER_REQUEST_PURPOSE = 'customer_request';
+/** Customer sign-in by phone (login_screen.dart): reaches a separate customer account that exists, never opens one. */
+export const CUSTOMER_LOGIN_PURPOSE = 'customer_login';
 
 export type ProductOrderPhoneAccount =
   | { open: 'guest' }
@@ -240,7 +244,8 @@ export type ProductOrderPhoneAccount =
   | { open: 'none' };
 
 /**
- * Whose session one SMS code opens for an order on the product page. `purpose`
+ * Whose session one SMS code opens for an order on the product page or a job
+ * request (CUSTOMER_REQUEST_PURPOSE). `purpose`
  * comes from the client, so it must never open more than SMS alone already
  * does:
  *  - a new phone or a customer: the guest flow, unchanged;
@@ -773,7 +778,15 @@ export async function verifyPhoneOtpHandler(request: CallableRequest) {
     const guestUser = guestUserSnap.exists ? (guestUserSnap.data() as Record<string, unknown>) : undefined;
     const guestDecision = evaluateGuestCustomerPhoneAccount(guestUser, guestIsStaff);
     if (!guestDecision.allowed) {
-      if (request.data?.purpose === PRODUCT_ORDER_PURPOSE) {
+      const purpose = request.data?.purpose;
+      const mayOpenSeparateAccount =
+        purpose === PRODUCT_ORDER_PURPOSE ||
+        purpose === CUSTOMER_REQUEST_PURPOSE ||
+        (purpose === CUSTOMER_LOGIN_PURPOSE &&
+          (await guestStep('BUYER_LOOKUP', () =>
+            db().collection(SEPARATE_BUYER_ACCOUNTS_COLLECTION).doc(separateBuyerUid(phone, guestUid)).get(),
+          )).exists);
+      if (mayOpenSeparateAccount) {
         const buyer = evaluateProductOrderPhoneAccount(guestUser, guestIsStaff);
         if (buyer.open === 'separate_buyer') {
           return provisionSeparateBuyerSession(phone, guestUid, buyer.ownerKind);

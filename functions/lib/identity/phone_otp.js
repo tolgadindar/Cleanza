@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.verifyPhoneOtp = exports.sendPhoneOtp = exports.PRODUCT_ORDER_PURPOSE = exports.PHONE_OTP_VERIFIED_TTL_MS = exports.PHONE_OTP_VERIFIED_COLLECTION = void 0;
+exports.verifyPhoneOtp = exports.sendPhoneOtp = exports.CUSTOMER_LOGIN_PURPOSE = exports.CUSTOMER_REQUEST_PURPOSE = exports.PRODUCT_ORDER_PURPOSE = exports.PHONE_OTP_VERIFIED_TTL_MS = exports.PHONE_OTP_VERIFIED_COLLECTION = void 0;
 exports.sendPhoneOtpHandler = sendPhoneOtpHandler;
 exports.evaluateProviderPhoneAccount = evaluateProviderPhoneAccount;
 exports.isPrivilegedAccount = isPrivilegedAccount;
@@ -243,8 +243,13 @@ function evaluateGuestCustomerPhoneAccount(userData, isStaff) {
 }
 /** What the product page (/go/urun) sends with the code, so usta and staff can buy there too. */
 exports.PRODUCT_ORDER_PURPOSE = 'product_order';
+/** The job form (job_intake_wizard_screen.dart): usta and staff can ask for a service too. */
+exports.CUSTOMER_REQUEST_PURPOSE = 'customer_request';
+/** Customer sign-in by phone (login_screen.dart): reaches a separate customer account that exists, never opens one. */
+exports.CUSTOMER_LOGIN_PURPOSE = 'customer_login';
 /**
- * Whose session one SMS code opens for an order on the product page. `purpose`
+ * Whose session one SMS code opens for an order on the product page or a job
+ * request (CUSTOMER_REQUEST_PURPOSE). `purpose`
  * comes from the client, so it must never open more than SMS alone already
  * does:
  *  - a new phone or a customer: the guest flow, unchanged;
@@ -703,7 +708,12 @@ async function verifyPhoneOtpHandler(request) {
         const guestUser = guestUserSnap.exists ? guestUserSnap.data() : undefined;
         const guestDecision = evaluateGuestCustomerPhoneAccount(guestUser, guestIsStaff);
         if (!guestDecision.allowed) {
-            if (request.data?.purpose === exports.PRODUCT_ORDER_PURPOSE) {
+            const purpose = request.data?.purpose;
+            const mayOpenSeparateAccount = purpose === exports.PRODUCT_ORDER_PURPOSE ||
+                purpose === exports.CUSTOMER_REQUEST_PURPOSE ||
+                (purpose === exports.CUSTOMER_LOGIN_PURPOSE &&
+                    (await guestStep('BUYER_LOOKUP', () => db().collection(phone_identity_registry_1.SEPARATE_BUYER_ACCOUNTS_COLLECTION).doc((0, phone_identity_registry_1.separateBuyerUid)(phone, guestUid)).get())).exists);
+            if (mayOpenSeparateAccount) {
                 const buyer = evaluateProductOrderPhoneAccount(guestUser, guestIsStaff);
                 if (buyer.open === 'separate_buyer') {
                     return provisionSeparateBuyerSession(phone, guestUid, buyer.ownerKind);
