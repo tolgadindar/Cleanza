@@ -299,6 +299,7 @@ class CrmPermissionGuard {
       'payments' => canViewPayments(staff),
       'customerInvoiceHelper' => canViewAccounting(staff),
       'commissionInvoices' => canViewAccounting(staff),
+      'institutionJobs' => canViewAccounting(staff),
       'securityAudit' => canViewAuditLogs(staff),
       'legalManagement' =>
         staff.isAdminRole ||

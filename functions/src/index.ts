@@ -270,6 +270,7 @@ import {
 } from './marketplace/product_catalog';
 import { attachProductInvoice, getProductInvoiceInfo } from './marketplace/product_invoice';
 import { listCommissionInvoices, markCommissionInvoice } from './payments/commission_invoices';
+import { institutionJobReminders, institutionJobs } from './marketplace/institution_jobs';
 import { getProductSalesPage } from './marketplace/product_sales_page';
 import {
   getFixedPriceComparison,
@@ -926,6 +927,7 @@ export {
 };
 export { getProductInvoiceInfo, attachProductInvoice };
 export { listCommissionInvoices, markCommissionInvoice };
+export { institutionJobReminders, institutionJobs };
 
 admin.initializeApp();
 const db = admin.firestore();

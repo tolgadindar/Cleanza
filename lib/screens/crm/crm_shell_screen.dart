@@ -51,6 +51,7 @@ import 'crm_disputes_workspace_screen.dart';
 import 'crm_expense_voucher_reviews_screen.dart';
 import 'crm_invoices_screen.dart';
 import 'crm_commission_invoices_screen.dart';
+import 'crm_institution_jobs_screen.dart';
 import 'crm_customer_invoice_helper_screen.dart';
 import 'crm_pricing_growth_screen.dart';
 import 'crm_conversion_analysis_screen.dart';
@@ -285,6 +286,8 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
         CrmSection.customerInvoiceHelper,
       if (CrmPermissionGuard.canViewAccounting(widget.staff))
         CrmSection.commissionInvoices,
+      if (CrmPermissionGuard.canViewAccounting(widget.staff))
+        CrmSection.institutionJobs,
       if (CrmPermissionGuard.canViewAuditLogs(widget.staff))
         CrmSection.securityAudit,
       if (widget.staff.isProtectedSuperAdmin || widget.staff.isAdminRole)
@@ -590,6 +593,9 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       staff: widget.staff,
     ),
     CrmSection.commissionInvoices => CrmCommissionInvoicesScreen(
+      staff: widget.staff,
+    ),
+    CrmSection.institutionJobs => CrmInstitutionJobsScreen(
       staff: widget.staff,
     ),
     CrmSection.securityAudit => const CrmPlaceholderSection(
