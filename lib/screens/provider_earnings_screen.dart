@@ -11,6 +11,7 @@ import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../core/auth/dashboard_access.dart';
 import '../core/pricing/provider_settlement_schedule.dart';
+import '../core/pricing/tl_amount.dart';
 import '../core/theme/app_theme.dart';
 import '../services/provider_finance_service.dart';
 import 'tax_settings_screen.dart';
@@ -861,8 +862,7 @@ class _WithdrawalRequestScreenState
   }
 
   Future<void> _submitRequest() async {
-    final amountText = _amountController.text.trim().replaceAll(',', '.');
-    final amount = double.tryParse(amountText);
+    final amount = parseTlAmount(_amountController.text);
 
     if (amount == null || amount <= 0) {
       showThemedSnackBar(

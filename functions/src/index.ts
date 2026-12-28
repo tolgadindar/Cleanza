@@ -40,6 +40,7 @@ import {
   notifyPaymentStatus,
   notifyProviderApplicationStatus,
 } from './notifications/notification_triggers_helpers';
+import { offerReceivedCopy } from './notifications/offer_received_copy';
 import {
   createInAppNotification,
   dispatchNotification,
@@ -1255,15 +1256,19 @@ export const onOfferCreated = onDocumentCreated(
     customerId,
     jobId,
     offerId: event.params.offerId,
+    offer,
+    job: jobData,
   }).catch((error) => console.error('notifyOfferReceived failed', error));
 
   const token = await getUserFcmToken(customerId);
   if (!token) return;
 
+  // offer.price is the usta's own amount; the customer must see what they pay.
+  const copy = offerReceivedCopy({ jobId, offer, job: jobData });
   await sendPushNotification(
     token,
-    'Yeni Teklif Aldınız! 💰',
-    `${offer.providerName || 'Bir usta'} iş ilanınıza ₺${offer.price} teklif verdi.`,
+    copy.title,
+    copy.body,
     { type: 'new_offer', offerId: event.params.offerId, jobId: offer.jobId }
   );
 });

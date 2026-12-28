@@ -32,6 +32,7 @@ import '../widgets/customer/customer_appointment_card.dart';
 import '../widgets/customer/customer_job_review_section.dart';
 import '../widgets/customer/customer_job_status_panel.dart';
 import '../widgets/customer/customer_job_timeline.dart';
+import '../widgets/customer/customer_offer_total_display.dart';
 import '../widgets/customer/customer_team_project_section.dart';
 import '../widgets/customer/incoming_provider_offer_card.dart';
 import '../widgets/customer/provider_star_rating.dart';
@@ -121,6 +122,14 @@ class JobDetailScreen extends ConsumerWidget {
         job.paymentStatus == PaymentStatus.odemeAlindi ||
         job.paymentStatus == PaymentStatus.mockPaid ||
         job.paymentStatus == PaymentStatus.isTamamlandi;
+    final awaitingPayment = MockPaymentPolicy.isAwaitingPayment(job);
+    final amountToPay = awaitingPayment
+        ? CustomerOfferPricing.acceptedTotal(
+            acceptedOfferId: job.acceptedOfferId,
+            agreedPrice: job.agreedPrice,
+            offers: ref.watch(jobOffersProvider(job.id)).valueOrNull,
+          )
+        : null;
     final locationText = JobAddressPrivacy.providerLocationLabel(
       job,
       viewerUid: ref.watch(currentUserModelProvider).value?.uid,
@@ -160,6 +169,16 @@ class JobDetailScreen extends ConsumerWidget {
                 color: AppTheme.textCream,
               ),
             ),
+            // The price and the way to pay come first: this is what the
+            // "Teklifiniz hazır" SMS brings the customer here for.
+            if (awaitingPayment) ...[
+              SizedBox(height: 14.h),
+              if (amountToPay != null) ...[
+                CustomerOfferTotalDisplay(customerTotal: amountToPay),
+                SizedBox(height: 10.h),
+              ],
+              _paymentScreenButton(context, job),
+            ],
             SizedBox(height: 14.h),
             Container(
               padding: EdgeInsets.all(12.w),
@@ -195,7 +214,10 @@ class JobDetailScreen extends ConsumerWidget {
               runSpacing: 8,
               children: [
                 _detailChip(Icons.category, job.category),
-                _detailChip(Icons.attach_money, job.budgetText),
+                // While payment is pending the total is in the card above;
+                // budgetText would show the usta's own amount next to it.
+                if (!awaitingPayment)
+                  _detailChip(Icons.attach_money, job.budgetText),
                 JobStatusChip(job: job),
                 if (JobKind.isEmergency(job))
                   _detailChip(
@@ -310,34 +332,6 @@ class JobDetailScreen extends ConsumerWidget {
               _buildSectionTitle('İş kanıtları'),
               SizedBox(height: 10.h),
               JobWorkflowMediaGallery(job: job),
-            ],
-            if (MockPaymentPolicy.isAwaitingPayment(job)) ...[
-              SizedBox(height: 12.h),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    debugPrint(
-                      'PAYMENT_FLOW_ROUTE_TO_PAYMENT_PENDING jobId=${job.id}',
-                    );
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => PaymentPendingScreen(jobId: job.id),
-                      ),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.accentMustard,
-                    foregroundColor: AppTheme.primaryOlive,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  child: const Text(
-                    'Ödeme Ekranına Git',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
             ],
 
             SizedBox(height: 16.h),
@@ -477,6 +471,32 @@ class JobDetailScreen extends ConsumerWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _paymentScreenButton(BuildContext context, JobCard job) {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton(
+        onPressed: () {
+          debugPrint('PAYMENT_FLOW_ROUTE_TO_PAYMENT_PENDING jobId=${job.id}');
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => PaymentPendingScreen(jobId: job.id),
+            ),
+          );
+        },
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppTheme.accentMustard,
+          foregroundColor: AppTheme.primaryOlive,
+          padding: const EdgeInsets.symmetric(vertical: 14),
+        ),
+        child: const Text(
+          'Ödeme Ekranına Git',
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
     );
@@ -1856,7 +1876,20 @@ class _MockPaymentSectionState extends ConsumerState<_MockPaymentSection> {
                                     widget.job.acceptedProviderId ?? 'Usta',
                                 'workPackage.title': widget.job.title,
                                 'offer.customerTotal':
-                                    (widget.job.agreedPrice ?? 0)
+                                    (CustomerOfferPricing.acceptedTotal(
+                                              acceptedOfferId:
+                                                  widget.job.acceptedOfferId,
+                                              agreedPrice:
+                                                  widget.job.agreedPrice,
+                                              offers: ref
+                                                  .read(
+                                                    jobOffersProvider(
+                                                      widget.job.id,
+                                                    ),
+                                                  )
+                                                  .valueOrNull,
+                                            ) ??
+                                            0)
                                         .toStringAsFixed(2),
                                 'materialResponsibility': 'Müşteri',
                                 'estimatedDuration': '—',

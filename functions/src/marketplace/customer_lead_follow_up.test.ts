@@ -93,6 +93,8 @@ describe('Halletsin lead follow-up', () => {
     };
     assert.equal(reason(freshLead({ alertSuppressed: true })), 'flood');
     assert.equal(reason(freshLead({ providerIntent: true })), 'provider_intent');
+    assert.equal(reason(freshLead({ robotSuspect: true })), 'robot_suspect');
+    assert.equal(reason(freshLead({ robotSuspect: false })), 'enroll');
     // The product page's waitlist asked for no call: no SMS, no AI call (19 Dec).
     assert.equal(reason(freshLead({ source: 'urun_bekleme' })), 'product_waitlist');
     assert.equal(reason(freshLead({ source: 'baska' })), 'enroll');

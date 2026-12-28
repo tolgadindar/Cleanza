@@ -43,6 +43,7 @@ import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
 import '../core/legal/legal_acceptance_matrix.dart';
 import '../core/legal/workspace_legal_activation_gate.dart';
+import '../core/routing/app_routes_browser.dart';
 import '../core/shell/adaptive_workspace_shell.dart';
 import '../core/shell/shell_navigation.dart';
 import '../core/shell/workspace_destinations.dart';
@@ -77,6 +78,7 @@ import '../widgets/customer/customer_jobs_tab.dart';
 import '../features/products/widgets/home_products_strip.dart';
 import 'customer_active_flow_screen.dart';
 import 'customer_project_screen.dart';
+import 'job_detail_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({
@@ -151,6 +153,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         _startedNested = true;
         _openNested(widget.openNestedOnStart!);
       }
+      _openJobFromLink();
       unawaited(
         checkWorkspaceLegalGate(
           ref: ref,
@@ -160,6 +163,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         ),
       );
     });
+  }
+
+  /// "Teklifiniz hazır" SMS link (`#/customer-home?is=<jobId>`, written by
+  /// functions/src/notifications/offer_received_copy.ts) opens that job. A
+  /// guest keeps the parameter until the sign-in brings them back here.
+  void _openJobFromLink() {
+    if (!mounted || FirebaseAuth.instance.currentUser == null) return;
+    final jobId = takeStartupQueryParam('is')?.trim() ?? '';
+    if (!RegExp(r'^[A-Za-z0-9_-]{1,64}$').hasMatch(jobId)) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => JobDetailScreen(jobId: jobId)),
+    );
   }
 
   Future<void> _restoreGuestLocation() async {

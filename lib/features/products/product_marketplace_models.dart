@@ -1,5 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../core/pricing/tl_amount.dart';
+
+export '../../core/pricing/tl_amount.dart';
+
 /// Ürün + Montaj pazaryeri (Faz A) — istemci modelleri.
 ///
 /// Fiyat kuralı: müşteri ekranları yalnız müşteri fiyatını (komisyon + KDV
@@ -769,23 +773,6 @@ String formatDateTimeTr(DateTime? value) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(l.day)}.${two(l.month)}.${l.year} ${two(l.hour)}:${two(l.minute)}';
 }
-
-/// An amount typed the Turkish way: "1500", "1.500", "1.500,00", "1500,5".
-/// One dot followed by one or two digits is read as decimals ("1500.5").
-/// Null when the text is not clearly one amount.
-double? parseTlAmount(String raw) {
-  var s = raw.replaceAll(RegExp(r'\s|₺|TL', caseSensitive: false), '');
-  if (RegExp(r'^\d{1,3}(\.\d{3})+(,\d{1,2})?$').hasMatch(s)) {
-    s = s.replaceAll('.', '');
-  } else if (!RegExp(r'^\d+([.,]\d{1,2})?$').hasMatch(s)) {
-    return null;
-  }
-  return double.tryParse(s.replaceAll(',', '.'));
-}
-
-/// A stored amount back into an input field.
-String tlInputText(num value) =>
-    value % 1 == 0 ? value.toInt().toString() : value.toString().replaceAll('.', ',');
 
 /// First problem with the product form, in the order the fields appear on
 /// screen; null when the server will accept it. Mirrors

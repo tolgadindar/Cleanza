@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/errors/safe_user_error.dart';
+import '../../core/pricing/tl_amount.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/job_card.dart';
 import '../../services/change_order_service.dart';
@@ -85,7 +86,15 @@ class ProposeChangeOrderButton extends StatelessWidget {
                         );
                         return;
                       }
-                      final extra = double.tryParse(priceController.text.trim());
+                      final extra = parseTlAmount(priceController.text);
+                      if (extra == null && priceController.text.trim().isNotEmpty) {
+                        showThemedSnackBar(
+                          dialogContext,
+                          'Geçerli bir ücret giriniz.',
+                          type: FeedbackType.error,
+                        );
+                        return;
+                      }
                       setState(() => busy = true);
                       try {
                         final basePrice = job.agreedPrice ?? 0;

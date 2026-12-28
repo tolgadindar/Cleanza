@@ -156,7 +156,10 @@ export const updateInternalTeamOfferPrice = onCall(
       }
 
       oldAmount = Number(offer.price ?? 0);
-      const pricing = calculateCleanzaPricing(manualPrice);
+      // Same urgent-job fee as the checkout, so the offer shows what is charged.
+      const pricing = calculateCleanzaPricing(manualPrice, undefined, {
+        isEmergency: job.isEmergency === true,
+      });
       newAmount = pricing.providerAmount;
       const publicFields = pricingFieldsForCustomer(pricing);
 
@@ -231,7 +234,9 @@ export const dispatchJobToInternalTeam = onCall(
       );
     }
 
-    const pricing = calculateCleanzaPricing(manualPrice);
+    const pricing = calculateCleanzaPricing(manualPrice, undefined, {
+      isEmergency: job.isEmergency === true,
+    });
     const publicFields = pricingFieldsForCustomer(pricing);
     const FieldValue = adminFieldValue();
 
