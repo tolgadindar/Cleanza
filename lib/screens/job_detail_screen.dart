@@ -123,7 +123,8 @@ class JobDetailScreen extends ConsumerWidget {
         job.paymentStatus == PaymentStatus.mockPaid ||
         job.paymentStatus == PaymentStatus.isTamamlandi;
     final awaitingPayment = MockPaymentPolicy.isAwaitingPayment(job);
-    final amountToPay = awaitingPayment
+    // agreedPrice is the usta's share; the customer only ever sees the total.
+    final customerTotal = job.agreedPrice != null
         ? CustomerOfferPricing.acceptedTotal(
             acceptedOfferId: job.acceptedOfferId,
             agreedPrice: job.agreedPrice,
@@ -173,8 +174,8 @@ class JobDetailScreen extends ConsumerWidget {
             // "Teklifiniz hazır" SMS brings the customer here for.
             if (awaitingPayment) ...[
               SizedBox(height: 14.h),
-              if (amountToPay != null) ...[
-                CustomerOfferTotalDisplay(customerTotal: amountToPay),
+              if (customerTotal != null) ...[
+                CustomerOfferTotalDisplay(customerTotal: customerTotal),
                 SizedBox(height: 10.h),
               ],
               _paymentScreenButton(context, job),
@@ -215,9 +216,14 @@ class JobDetailScreen extends ConsumerWidget {
               children: [
                 _detailChip(Icons.category, job.category),
                 // While payment is pending the total is in the card above;
-                // budgetText would show the usta's own amount next to it.
+                // a second amount next to it would only confuse.
                 if (!awaitingPayment)
-                  _detailChip(Icons.attach_money, job.budgetText),
+                  _detailChip(
+                    Icons.attach_money,
+                    customerTotal != null
+                        ? '₺${customerTotal.toStringAsFixed(2)}'
+                        : job.budgetText,
+                  ),
                 JobStatusChip(job: job),
                 if (JobKind.isEmergency(job))
                   _detailChip(
@@ -389,8 +395,8 @@ class JobDetailScreen extends ConsumerWidget {
   /// provider ve customer_active_flow_screen.dart ile aynı karar.
   Widget _buildQualityOtpAction(BuildContext context, WidgetRef ref, JobCard job) {
     final st = JobStatusMapper.normalize(job.firestoreStatus);
+    // otp_pending: the banner of the action bar below carries the code text.
     if (st != JobStatusValue.workCompleted &&
-        st != JobStatusValue.otpPending &&
         st != JobStatusValue.correctionResubmitted) {
       return const SizedBox.shrink();
     }
@@ -653,7 +659,7 @@ class JobDetailScreen extends ConsumerWidget {
     final badgeColor = _paymentColor(job.paymentStage);
     final text = CustomerJobStatusBanner.paymentStageLabel(job.paymentStage);
     final desc = switch (job.paymentStage) {
-      PaymentStage.cleanzaEscrow => PaymentMessages.checkoutPreparing,
+      PaymentStage.cleanzaEscrow => PaymentMessages.heldUntilApproval,
       PaymentStage.inProgress => '${PaymentMessages.received}. İş sürüyor.',
       PaymentStage.releaseable =>
         'İş tamamlandı. Onay vererek ödemeyi serbest bırakabilirsiniz.',
@@ -1512,6 +1518,9 @@ class _DiscoveryFixedPaymentSectionState
 
   @override
   Widget build(BuildContext context) {
+    if (!DiscoveryFlowService.isDiscoveryJob(widget.job)) {
+      return const SizedBox.shrink();
+    }
     final selectedOp = widget.job.selectedDiscoveryOperatorId?.trim();
     if (selectedOp == null || selectedOp.isEmpty) {
       return Container(

@@ -666,6 +666,15 @@ class JobStatusMapper {
     if (status == JobStatusValue.disputed) {
       return customerTimelineSteps.indexOf(JobStatusValue.workStarted);
     }
+    // Paid, usta not on the way yet: without this the customer's timeline
+    // jumped back to "Ustalardan teklif bekleniyor" right after the payment.
+    if (status == JobStatusValue.paymentReceived) {
+      return customerTimelineSteps.indexOf(JobStatusValue.offerAccepted);
+    }
+    if (status == JobStatusValue.correctionRequired ||
+        status == JobStatusValue.correctionResubmitted) {
+      return customerTimelineSteps.indexOf(JobStatusValue.workCompleted);
+    }
     final index = customerTimelineSteps.indexOf(status);
     if (index >= 0) return index;
     if (status == JobStatusValue.cancelled ||

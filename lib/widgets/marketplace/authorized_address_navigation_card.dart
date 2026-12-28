@@ -64,7 +64,7 @@ class AuthorizedAddressNavigationCard extends StatelessWidget {
           _row('Mahalle', neighborhood),
           const SizedBox(height: 6),
           Text(
-            AddressVisibilityPolicy.providerLockedAddressText,
+            AddressVisibilityPolicy.providerLockedAddressCardText(job),
             style: TextStyle(
               color: AppTheme.textCream.withValues(alpha: 0.7),
               fontSize: 12,

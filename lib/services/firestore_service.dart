@@ -3878,9 +3878,14 @@ class FirestoreService {
   /// jobs use the fixed 123456 code and have nothing to resend).
   Future<void> resendJobOtp({required String jobId}) async {
     try {
-      await FirebaseFunctions.instance.httpsCallable('resendJobOtp').call({
-        'jobId': jobId,
-      });
+      final result = await FirebaseFunctions.instance
+          .httpsCallable('resendJobOtp')
+          .call({'jobId': jobId});
+      // The function answers ok even when the SMS itself could not go out.
+      final data = result.data;
+      if (data is Map && data['sendStatus'] != 'sent') {
+        throw Exception('Kod gönderilemedi.');
+      }
     } on FirebaseFunctionsException catch (error) {
       throw Exception(error.message ?? 'Kod gönderilemedi.');
     }
