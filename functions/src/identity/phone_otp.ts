@@ -782,7 +782,8 @@ export async function verifyPhoneOtpHandler(request: CallableRequest) {
       const mayOpenSeparateAccount =
         purpose === PRODUCT_ORDER_PURPOSE ||
         purpose === CUSTOMER_REQUEST_PURPOSE ||
-        (purpose === CUSTOMER_LOGIN_PURPOSE &&
+        // Android 1.0.15 and older send no purpose at the customer sign-in.
+        ((purpose === undefined || purpose === null || purpose === CUSTOMER_LOGIN_PURPOSE) &&
           (await guestStep('BUYER_LOOKUP', () =>
             db().collection(SEPARATE_BUYER_ACCOUNTS_COLLECTION).doc(separateBuyerUid(phone, guestUid)).get(),
           )).exists);
