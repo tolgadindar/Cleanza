@@ -70,7 +70,13 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
 
   double _fallbackTotal(JobCard job) => job.isProductInstallOrder
       ? (_productOrderTotal ?? widget.customerTotal ?? 0)
-      : (widget.customerTotal ?? job.agreedPrice ?? 0);
+      : (widget.customerTotal ??
+            CustomerOfferPricing.acceptedTotal(
+              acceptedOfferId: job.acceptedOfferId ?? widget.acceptedOfferId,
+              agreedPrice: job.agreedPrice,
+              offers: ref.read(jobOffersProvider(job.id)).valueOrNull,
+            ) ??
+            0);
 
   @override
   void initState() {

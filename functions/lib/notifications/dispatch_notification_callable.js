@@ -39,6 +39,7 @@ const https_1 = require("firebase-functions/v2/https");
 const event_catalog_1 = require("./event_catalog");
 const email_provider_1 = require("./email_provider");
 const notification_engine_1 = require("./notification_engine");
+const notification_triggers_helpers_1 = require("./notification_triggers_helpers");
 const notification_secrets_1 = require("./notification_secrets");
 const callableOptions = { secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS] };
 const db = () => admin.firestore();
@@ -80,15 +81,16 @@ exports.dispatchNotification = (0, https_1.onCall)(callableOptions, async (reque
             const customerId = offer.customerId ?? (await resolveCustomerId(resolvedJobId));
             if (!customerId)
                 throw new https_1.HttpsError('not-found', 'Müşteri bulunamadı');
-            const copy = event_catalog_1.EVENT_COPY.offerReceived;
+            // Same sender as onOfferCreated: whichever runs first writes the one notification.
             const notificationId = `${customerId}_offerReceived_${offerId}`;
-            const createdId = await (0, notification_engine_1.createNotificationForUser)(customerId, 'offerReceived', {
-                title: copy.title,
-                body: copy.body,
-                relatedJobId: resolvedJobId,
-                relatedOfferId: offerId,
-                actionRoute: copy.actionRoute,
-            }, { notificationId });
+            const jobSnap = await db().collection('jobs').doc(resolvedJobId).get();
+            const createdId = await (0, notification_triggers_helpers_1.notifyOfferReceived)({
+                customerId,
+                jobId: resolvedJobId,
+                offerId,
+                offer,
+                job: jobSnap.data(),
+            });
             return { notificationId: createdId ?? notificationId, targetUserId: customerId };
         }
         case 'offerAccepted': {
