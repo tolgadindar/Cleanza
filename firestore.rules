@@ -2302,6 +2302,16 @@ service cloud.firestore {
       }
     }
 
+    // Prices collected for a "Cleanza Halletsin" job (cleanza_quote_requests.ts):
+    // an usta reads only their own request, never another usta's price.
+    match /cleanzaQuotes/{quoteId} {
+      allow read: if isSignedIn() && (
+        isActiveStaff()
+        || resource.data.providerId == request.auth.uid
+      );
+      allow create, update, delete: if false;
+    }
+
     match /productOrderPrivate/{jobId} {
       // Komisyon / usta tutarı / Cleanza net kırılımı: yalnız staff.
       allow read: if isActiveStaff();

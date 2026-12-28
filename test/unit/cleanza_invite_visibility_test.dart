@@ -172,13 +172,13 @@ void main() {
     });
 
     testWidgets('dialog returns the picked usta', (tester) async {
-      String? picked;
+      List<String>? picked;
       await tester.pumpWidget(
         MaterialApp(
           home: Builder(
             builder: (context) => TextButton(
               onPressed: () async {
-                picked = await showDialog<String>(
+                picked = await showDialog<List<String>>(
                   context: context,
                   builder: (_) => CrmInviteProviderDialog(
                     job: _job(),
@@ -202,12 +202,14 @@ void main() {
         tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
       );
+      await tester.tap(find.text('Ali Usta'));
+      await tester.pump();
       await tester.tap(find.text('Veli Usta'));
       await tester.pump();
       await tester.tap(find.text('Davet Et'));
       await tester.pumpAndSettle();
 
-      expect(picked, 'usta-2');
+      expect(picked, ['usta-2']);
     });
   });
 }

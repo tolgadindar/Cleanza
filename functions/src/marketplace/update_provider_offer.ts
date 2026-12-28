@@ -10,6 +10,7 @@
  */
 import { FieldValue } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
+import { redactSensitiveFragments } from '../ai/ai_core';
 import {
   calculateCleanzaPricing,
   pricingFieldsForCustomer,
@@ -37,7 +38,8 @@ export async function updateProviderOfferHandler(request: CallableRequest) {
 
   const offerId = text(request.data?.offerId);
   const newPrice = Number(request.data?.price ?? request.data?.newPrice);
-  const note = text(request.data?.note) || null;
+  // The customer reads the note: no phone, e-mail or IBAN in it.
+  const note = redactSensitiveFragments(text(request.data?.note)).text || null;
   if (!offerId) throw new HttpsError('invalid-argument', 'Teklif kimliği gerekli.');
   if (!Number.isFinite(newPrice) || newPrice <= 0) {
     throw new HttpsError('invalid-argument', 'Geçerli bir teklif tutarı girin.');

@@ -123,6 +123,10 @@ class JobDetailScreen extends ConsumerWidget {
         job.paymentStatus == PaymentStatus.mockPaid ||
         job.paymentStatus == PaymentStatus.isTamamlandi;
     final awaitingPayment = MockPaymentPolicy.isAwaitingPayment(job);
+    // The customer came to choose: the offers go to the top of the page.
+    final choosingOffer =
+        job.offerCount > 0 &&
+        JobStatusMapper.resolveStatus(job) == JobStatusValue.offerReceived;
     // agreedPrice is the usta's share; the customer only ever sees the total.
     final customerTotal = job.agreedPrice != null
         ? CustomerOfferPricing.acceptedTotal(
@@ -179,6 +183,10 @@ class JobDetailScreen extends ConsumerWidget {
                 SizedBox(height: 10.h),
               ],
               _paymentScreenButton(context, job),
+            ],
+            if (choosingOffer) ...[
+              SizedBox(height: 14.h),
+              _buildOffersSection(context, ref, job),
             ],
             SizedBox(height: 14.h),
             Container(
@@ -378,8 +386,10 @@ class JobDetailScreen extends ConsumerWidget {
               CustomerWorkPlanApprovalSection(parentJob: job),
             ],
 
-            SizedBox(height: 28.h),
-            _buildOffersSection(context, ref, job),
+            if (!choosingOffer) ...[
+              SizedBox(height: 28.h),
+              _buildOffersSection(context, ref, job),
+            ],
           ],
         ),
       ),
@@ -1332,6 +1342,13 @@ class _CustomerOffersSectionState
                 final bEquipped = b['providerEquipped'] == true;
                 if (aEquipped != bEquipped) {
                   return aEquipped ? -1 : 1;
+                }
+                // "Cleanza Halletsin": prices arrive together, cheapest first.
+                if (widget.job.cleanzaManaged) {
+                  return CustomerOfferPricing.fromOfferMap(a).customerTotal
+                      .compareTo(
+                        CustomerOfferPricing.fromOfferMap(b).customerTotal,
+                      );
                 }
                 return 0;
               });

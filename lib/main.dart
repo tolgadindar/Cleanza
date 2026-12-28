@@ -48,6 +48,8 @@ import 'services/app_version_gate_service.dart';
 import 'services/push_notification_service.dart';
 import 'services/site_presence_service.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'features/cleanza_quotes/cleanza_quote.dart';
+import 'features/cleanza_quotes/provider_quotes_screen.dart';
 import 'features/job_create/phone_request_screen.dart';
 import 'features/products/screens/product_catalog_screen.dart';
 import 'features/products/screens/customer_product_orders_screen.dart';
@@ -382,6 +384,11 @@ class _CleanzaAppState extends State<CleanzaApp> {
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (context) => const SellerProductOrdersScreen(),
+        );
+      case CleanzaQuote.providerRoute:
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => const ProviderQuotesScreen(),
         );
       case '/job_detail':
         final jobId = settings.arguments as String;

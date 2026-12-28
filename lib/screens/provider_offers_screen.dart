@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../features/auth/controller/firestore_provider.dart';
+import '../features/cleanza_quotes/provider_quotes_banner.dart';
 import '../models/job_card.dart';
 import '../core/jobs/job_display_formatter.dart';
 import '../core/auth/dashboard_access.dart';
@@ -43,6 +44,10 @@ class _ProviderOffersBody extends ConsumerWidget {
         children: [
           if (routeState.decision == ProviderHomeRouteDecision.missingActiveJob)
             ProviderHomeRoutingDebugPanel(routeState: routeState),
+          ProviderQuotesBanner(
+            uid: providerUid,
+            margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          ),
           Expanded(
             child: offersAsync.when(
               data: (offers) {
