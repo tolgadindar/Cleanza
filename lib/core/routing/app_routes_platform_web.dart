@@ -51,6 +51,9 @@ String? takeStartupQueryParamImpl(String key) {
   return value;
 }
 
+/// Aynı parametre, silinmeden.
+String? peekStartupQueryParamImpl(String key) => _startupQuery[key];
+
 String? readBrowserQueryParamImpl(String key) {
   final hash = html.window.location.hash.trim();
   final queryStart = hash.indexOf('?');

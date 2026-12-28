@@ -43,7 +43,7 @@ import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
 import '../core/legal/legal_acceptance_matrix.dart';
 import '../core/legal/workspace_legal_activation_gate.dart';
-import '../core/routing/app_routes_browser.dart';
+import '../core/routing/customer_job_link.dart';
 import '../core/shell/adaptive_workspace_shell.dart';
 import '../core/shell/shell_navigation.dart';
 import '../core/shell/workspace_destinations.dart';
@@ -170,8 +170,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   /// guest keeps the parameter until the sign-in brings them back here.
   void _openJobFromLink() {
     if (!mounted || FirebaseAuth.instance.currentUser == null) return;
-    final jobId = takeStartupQueryParam('is')?.trim() ?? '';
-    if (!RegExp(r'^[A-Za-z0-9_-]{1,64}$').hasMatch(jobId)) return;
+    // Built under the login screen as soon as the sign-in succeeds; that login
+    // then replaces it with a new home, which is the one to open the job.
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    final jobId = CustomerJobLink.take();
+    if (jobId == null) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => JobDetailScreen(jobId: jobId)),
     );
