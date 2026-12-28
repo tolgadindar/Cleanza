@@ -449,29 +449,25 @@ async function recordProviderOnboardingCall(params) {
     }
 }
 /**
- * Owner decision 2026-10-13: a customer who ticks "geri arama istiyorum" on a
- * support request used to just sit in the queue until a staff member noticed
- * and called manually — the same gap the 2026-10-12 red-team audit flagged
- * for every other voice-AI path. Same shared `placeOutboundCall` + same
- * case/activity logging pattern as the two triggers above, so the call shows
- * up as "Arandı (yapay zeka)" in the CRM case list without any staff action.
- * Never throws — the CRM case (already created by submitCustomerSupportCase)
- * is the human safety net if the AI can't place the call.
+ * The call for a customer who ticked "geri aranmak istiyorum"; when and how
+ * often is decided in customer_support_callback.ts. Nothing the customer typed
+ * (subject, name) reaches the agent: only the fixed category does. Never throws.
  */
 async function triggerCustomerSupportCallbackCall(params) {
-    const { caseId, customerId, customerName, toNumber, subject, categoryLabel } = params;
+    const { caseId, customerId, toNumber, category } = params;
     const result = await placeOutboundCall({
         logContext: { caseId, customerId, kind: 'customer_support_callback' },
         toNumber,
         dynamicVariables: {
-            call_purpose: 'customer_support_callback',
-            call_topic: subject.slice(0, 200) || categoryLabel,
-            customer_name: customerName,
-            support_category: categoryLabel,
+            call_purpose: 'custom',
+            call_topic: 'Destek talebiniz',
+            case_id: caseId,
+            customer_name: '',
+            custom_instructions: (0, customer_call_script_1.supportCallScript)(category, exports.HANDOFF_SENTENCE).join(' '),
         },
     });
     if (!result.ok)
-        return;
+        return result;
     try {
         const db = (0, admin_sdk_1.adminFirestore)();
         await db.collection('crm_cases').doc(caseId).set({
@@ -499,6 +495,7 @@ async function triggerCustomerSupportCallbackCall(params) {
             message: error instanceof Error ? error.message : String(error),
         });
     }
+    return result;
 }
 /**
  * Owner request 2026-10-13: discovered live that `createProviderApplicationCase`

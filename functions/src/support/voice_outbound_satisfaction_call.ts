@@ -1,7 +1,7 @@
 import { defineSecret } from 'firebase-functions/params';
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import { normalizePhoneE164 } from '../identity/phone_verification_core';
-import { customerCallScript } from './customer_call_script';
+import { customerCallScript, supportCallScript } from './customer_call_script';
 
 /**
  * ElevenLabs outbound-call API key (separate from ELEVENLABS_WEBHOOK_SECRET,
@@ -458,35 +458,29 @@ async function recordProviderOnboardingCall(params: {
 }
 
 /**
- * Owner decision 2026-10-13: a customer who ticks "geri arama istiyorum" on a
- * support request used to just sit in the queue until a staff member noticed
- * and called manually — the same gap the 2026-10-12 red-team audit flagged
- * for every other voice-AI path. Same shared `placeOutboundCall` + same
- * case/activity logging pattern as the two triggers above, so the call shows
- * up as "Arandı (yapay zeka)" in the CRM case list without any staff action.
- * Never throws — the CRM case (already created by submitCustomerSupportCase)
- * is the human safety net if the AI can't place the call.
+ * The call for a customer who ticked "geri aranmak istiyorum"; when and how
+ * often is decided in customer_support_callback.ts. Nothing the customer typed
+ * (subject, name) reaches the agent: only the fixed category does. Never throws.
  */
 export async function triggerCustomerSupportCallbackCall(params: {
   caseId: string;
   customerId: string;
-  customerName: string;
   toNumber: string;
-  subject: string;
-  categoryLabel: string;
-}): Promise<void> {
-  const { caseId, customerId, customerName, toNumber, subject, categoryLabel } = params;
+  category: string;
+}): Promise<{ ok: true; conversationId: string } | { ok: false }> {
+  const { caseId, customerId, toNumber, category } = params;
   const result = await placeOutboundCall({
     logContext: { caseId, customerId, kind: 'customer_support_callback' },
     toNumber,
     dynamicVariables: {
-      call_purpose: 'customer_support_callback',
-      call_topic: subject.slice(0, 200) || categoryLabel,
-      customer_name: customerName,
-      support_category: categoryLabel,
+      call_purpose: 'custom',
+      call_topic: 'Destek talebiniz',
+      case_id: caseId,
+      customer_name: '',
+      custom_instructions: supportCallScript(category, HANDOFF_SENTENCE).join(' '),
     },
   });
-  if (!result.ok) return;
+  if (!result.ok) return result;
 
   try {
     const db = adminFirestore();
@@ -517,6 +511,7 @@ export async function triggerCustomerSupportCallbackCall(params: {
       message: error instanceof Error ? error.message : String(error),
     });
   }
+  return result;
 }
 
 /**

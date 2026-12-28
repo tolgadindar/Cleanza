@@ -246,7 +246,7 @@ class _CrmTestToolsBodyState extends ConsumerState<_CrmTestToolsBody> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${data['scanned'] ?? 0} tarandı — ${data['calledCount'] ?? 0} arandı, '
+            '${data['scanned'] ?? 0} tarandı — ${data['calledCount'] ?? 0} Elif aramasına alındı, '
             '${data['messagedCount'] ?? 0} mesaj/bildirim gönderildi.',
           ),
           backgroundColor: AppTheme.accentMustard,

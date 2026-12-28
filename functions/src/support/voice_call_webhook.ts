@@ -209,6 +209,51 @@ export function buildVoiceCase(payloadData: Json): {
   };
 }
 
+/**
+ * The call Elif made for a support request (customer_support_callback.ts). The
+ * customer's own text stays on the case and the case stays open: she only
+ * collected details, the answer is still owed. False for a repeated webhook.
+ */
+async function recordSupportCallback(
+  caseId: string,
+  built: ReturnType<typeof buildVoiceCase>,
+  toOwner: boolean,
+): Promise<boolean> {
+  const db = adminFirestore();
+  const ref = db.collection('crm_cases').doc(caseId);
+  const isNew = await db.runTransaction(async (tx) => {
+    const current = ((await tx.get(ref)).data() ?? {}) as Json;
+    if (text(current.voiceConversationId) === built.conversationId) return false;
+    tx.set(
+      ref,
+      {
+        description: `${text(current.description)}\n\n--- Elif ile görüşme ---\n${built.description}`,
+        voiceConversationId: built.conversationId,
+        recordingUrl: voiceRecordingUrl(built.conversationId),
+        ...(toOwner ? { callback: { ownerAlerted: true } } : {}),
+        outboundCallCompletedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+    return true;
+  });
+  if (!isNew) return false;
+  if (toOwner) await alertOwner(caseId, built.conversationId);
+  if (built.kind === 'emergency') await alertEmergency(built.conversationId);
+  return true;
+}
+
+async function alertEmergency(conversationId: string): Promise<void> {
+  await notifyStaffAlert({
+    dedupeKey: `voice_emergency_${conversationId}`,
+    title: 'ACİL: Telefon araması',
+    body: 'Sesli yapay zeka hattına acil durum içeren bir arama geldi. Detay ve arayan numara CRM vakasında.',
+  }).catch((error) =>
+    console.error('VOICE_EMERGENCY_ALERT_FAILED', error instanceof Error ? error.message : String(error)),
+  );
+}
+
 /** The failure event carries no dynamic variables, only the conversation id. */
 async function caseIdForConversation(conversationId: string): Promise<string> {
   if (!conversationId) return '';
@@ -319,6 +364,11 @@ export const elevenlabsPostCallWebhook = onRequest(
         // A cold call to a shop: "yetkiliyle görüşün" there means the shop's own
         // manager, and seller_prospect_outreach.ts already hands on the warm ones.
         const tags = outboundSnap.data()?.tags;
+        if (Array.isArray(tags) && tags.includes('customer_support')) {
+          const recorded = await recordSupportCallback(outboundCaseId, built, toOwner);
+          res.status(200).send(recorded ? 'support_callback_recorded' : 'duplicate');
+          return;
+        }
         if (Array.isArray(tags) && tags.includes('seller_prospect')) toOwner = false;
         await outboundRef.set(
           {
@@ -437,15 +487,7 @@ export const elevenlabsPostCallWebhook = onRequest(
     }
 
     if (toOwner) await alertOwner(ref.id, built.conversationId);
-    if (built.kind === 'emergency') {
-      await notifyStaffAlert({
-        dedupeKey: `voice_emergency_${built.conversationId}`,
-        title: 'ACİL: Telefon araması',
-        body: 'Sesli yapay zeka hattına acil durum içeren bir arama geldi. Detay ve arayan numara CRM vakasında.',
-      }).catch((error) =>
-        console.error('VOICE_EMERGENCY_ALERT_FAILED', error instanceof Error ? error.message : String(error)),
-      );
-    }
+    if (built.kind === 'emergency') await alertEmergency(built.conversationId);
     res.status(200).send('ok');
   },
 );
