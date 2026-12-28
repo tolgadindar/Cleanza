@@ -11,3 +11,7 @@ String? readBrowserQueryParam(String key) =>
 /// Açılış adresindeki derin bağlantı parametresini bir kez verir (web).
 String? takeStartupQueryParam(String key) =>
     platform.takeStartupQueryParamImpl(key);
+
+/// Aynı parametreyi silmeden okur.
+String? peekStartupQueryParam(String key) =>
+    platform.peekStartupQueryParamImpl(key);

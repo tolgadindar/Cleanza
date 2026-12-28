@@ -42,11 +42,15 @@ class LoginScreen extends ConsumerStatefulWidget {
   final bool staffEntry;
   final bool preferDiscoveryOperator;
 
+  /// Opens the SMS code sheet right away (the offer link).
+  final bool startWithPhoneCode;
+
   const LoginScreen({
     super.key,
     required this.userType,
     this.staffEntry = false,
     this.preferDiscoveryOperator = false,
+    this.startWithPhoneCode = false,
   });
 
   @override
@@ -70,6 +74,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.initState();
     _loadLoginPreferences();
     unawaited(_initializeGoogleSignIn());
+    if (widget.startWithPhoneCode) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_handlePhoneLogin());
+      });
+    }
   }
 
   Future<void> _initializeGoogleSignIn() async {

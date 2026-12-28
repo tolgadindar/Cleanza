@@ -15,8 +15,10 @@ import '../constants/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../legal/release/legal_release_route_widget.dart';
 import 'app_routes.dart';
+import 'customer_job_link.dart';
 import 'pending_return_route.dart';
 import '../../screens/auth/app_handoff_screen.dart';
+import '../../screens/auth/customer_job_link_gate.dart';
 import '../../screens/auth_wrapper.dart';
 import '../../screens/crm/crm_access_denied_panel.dart';
 import '../../screens/guest_job_start_screen.dart';
@@ -86,6 +88,15 @@ class AuthGateScreen extends ConsumerWidget {
         return CrmStaffLoginEntryScreen(requestedRoute: normalized);
       }
 
+      if (normalized == AppRoutes.customerHomeRoute &&
+          CustomerJobLink.pending != null) {
+        AuthRouteGuard.log(
+          requestedRoute: normalized,
+          decision: 'job-link-login',
+        );
+        return const CustomerJobLinkLoginScreen();
+      }
+
       if (AppRoutes.isProtectedRoute(normalized)) {
         AuthRouteGuard.log(
           requestedRoute: normalized,
@@ -119,7 +130,13 @@ class AuthGateScreen extends ConsumerWidget {
       return LegalReleaseRouteWidget(route: normalized);
     }
 
-    return AuthenticatedRouteResolver(requestedRoute: normalized);
+    final resolver = AuthenticatedRouteResolver(requestedRoute: normalized);
+    if (AppRoutes.isCrmRoute(normalized)) return resolver;
+    return CustomerJobLinkGate(
+      uid: authUser.uid,
+      accountLabel: authUser.email ?? authUser.phoneNumber,
+      child: resolver,
+    );
   }
 
   /// The single "which logged-out account-entry screen" decision, shared by
