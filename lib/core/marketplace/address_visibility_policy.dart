@@ -9,6 +9,9 @@ class AddressVisibilityPolicy {
   static const providerLockedAddressText =
       'Adres, ödeme tamamlandıktan sonra açılır.';
 
+  static const providerClosedAddressText =
+      'İş kapandığı için açık adres artık gösterilmez.';
+
   static const providerLockedPhoneText =
       'Telefon, ödeme tamamlandıktan sonra açılır.';
 
@@ -168,9 +171,11 @@ class AddressVisibilityPolicy {
   static String providerLocationChipLabel(JobCard job) =>
       approximateLocationText(job);
 
-  /// Locked address card headline before offer acceptance.
+  /// Why the full address is hidden: not paid yet, or the job is closed.
   static String providerLockedAddressCardText(JobCard job) =>
-      providerLockedAddressText;
+      JobStatusMapper.isTerminal(job.firestoreStatus, job: job)
+      ? providerClosedAddressText
+      : providerLockedAddressText;
 
   static String fullAddressForAcceptedProvider(JobCard job) =>
       _resolveFullAddress(job);

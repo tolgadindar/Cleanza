@@ -112,6 +112,19 @@ void main() {
     }
   });
 
+  test('a closed job does not say the address opens after the payment', () {
+    expect(
+      AddressVisibilityPolicy.providerLockedAddressCardText(_job('completed')),
+      AddressVisibilityPolicy.providerClosedAddressText,
+    );
+    expect(
+      AddressVisibilityPolicy.providerLockedAddressCardText(
+        _job('payment_pending', paymentStatus: 'pending'),
+      ),
+      AddressVisibilityPolicy.providerLockedAddressText,
+    );
+  });
+
   testWidgets('a paid job shows what the customer paid, not the usta share', (
     tester,
   ) async {
