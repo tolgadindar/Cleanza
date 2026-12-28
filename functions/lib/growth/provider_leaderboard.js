@@ -257,10 +257,13 @@ exports.settleLeaderboardRebatesCron = (0, scheduler_1.onSchedule)({ schedule: '
     const dueSnap = await db()
         .collection('provider_rewards')
         .where('rebateStatus', '==', 'active')
-        .where('rebateExpiresAt', '<=', now)
         .get();
     for (const doc of dueSnap.docs) {
         const reward = doc.data();
+        // Checked here, not in the query: that needs a composite index.
+        const dueAt = reward.rebateExpiresAt;
+        if (!dueAt?.toDate || dueAt.toDate() > now)
+            continue;
         const providerId = String(reward.providerId ?? '').trim();
         const rebateStartAt = reward.rebateStartAt?.toDate();
         const rebateExpiresAt = reward.rebateExpiresAt;

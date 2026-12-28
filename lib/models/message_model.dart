@@ -53,5 +53,19 @@ class MessageModel {
     final sortedIds = [userId1, userId2]..sort();
     return '${sortedIds[0]}_${sortedIds[1]}';
   }
+
+  /// The other person of a chat, when a notification carries the chat id
+  /// (`uidA_uidB`) instead of a user id. A plain user id comes back as it is.
+  /// Not split on `_`: a user id can hold one itself.
+  static String otherUserOf(String chatOrUserId, String? myUid) {
+    if (myUid == null || myUid.isEmpty) return chatOrUserId;
+    if (chatOrUserId.startsWith('${myUid}_')) {
+      return chatOrUserId.substring(myUid.length + 1);
+    }
+    if (chatOrUserId.endsWith('_$myUid')) {
+      return chatOrUserId.substring(0, chatOrUserId.length - myUid.length - 1);
+    }
+    return chatOrUserId;
+  }
 }
 

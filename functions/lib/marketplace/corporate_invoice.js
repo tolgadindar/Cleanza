@@ -14,6 +14,7 @@ exports.getCorporateJobInvoiceDataHandler = getCorporateJobInvoiceDataHandler;
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const cleanza_pricing_1 = require("../pricing/cleanza_pricing");
+const job_invoice_1 = require("./job_invoice");
 const organization_membership_1 = require("./organization_membership");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const CAPTURED_PAYMENT_STATES = new Set([
@@ -58,13 +59,11 @@ async function getCorporateJobInvoiceDataHandler(request) {
         .collection('payments')
         .where('jobId', '==', jobId)
         .where('organizationId', '==', organizationId)
-        .orderBy('updatedAt', 'desc')
-        .limit(1)
         .get();
     if (paymentQuery.empty) {
         throw new https_1.HttpsError('failed-precondition', 'Bu iş için ödeme kaydı bulunamadı.');
     }
-    const payment = paymentQuery.docs[0].data();
+    const payment = (0, job_invoice_1.newestPayment)(paymentQuery.docs).data();
     const state = text(payment.state);
     if (!CAPTURED_PAYMENT_STATES.has(state)) {
         throw new https_1.HttpsError('failed-precondition', 'Bu iş için henüz tahsil edilmiş bir ödeme yok.');

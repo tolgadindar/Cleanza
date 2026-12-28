@@ -4071,14 +4071,28 @@ class FirestoreService {
         });
   }
 
+  static List<QueryDocumentSnapshot<Map<String, dynamic>>> _newestFirst(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+    String field,
+  ) {
+    int at(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+      final value = doc.data()[field];
+      return value is Timestamp ? value.millisecondsSinceEpoch : 0;
+    }
+
+    return [...docs]..sort((a, b) => at(b).compareTo(at(a)));
+  }
+
   Stream<List<Map<String, dynamic>>> getUserChats(String userId) {
     return _firestore
         .collection('chats')
         .where('participants', arrayContains: userId)
-        .orderBy('lastMessageTime', descending: true)
         .snapshots()
         .map((snapshot) {
-          return snapshot.docs.map((doc) {
+          // Sorted here: a server-side order needs a composite index that
+          // firestore.indexes.json does not have.
+          final docs = _newestFirst(snapshot.docs, 'lastMessageTime');
+          return docs.map((doc) {
             final data = doc.data();
             final participants = (data['participants'] as List<dynamic>? ?? [])
                 .cast<String>();
@@ -4211,10 +4225,9 @@ class FirestoreService {
     return _firestore
         .collection('reviews')
         .where('jobId', isEqualTo: jobId)
-        .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
-          return snapshot.docs.map((doc) {
+          return _newestFirst(snapshot.docs, 'createdAt').map((doc) {
             return ReviewModel.fromMap(doc.data(), doc.id);
           }).toList();
         });
@@ -4355,10 +4368,9 @@ class FirestoreService {
     return _firestore
         .collection('withdrawal_requests')
         .where('providerId', isEqualTo: providerId)
-        .orderBy('createdAt', descending: true)
         .snapshots()
         .map(
-          (snapshot) => snapshot.docs.map((doc) {
+          (snapshot) => _newestFirst(snapshot.docs, 'createdAt').map((doc) {
             final data = doc.data();
             return {'id': doc.id, ...data};
           }).toList(),

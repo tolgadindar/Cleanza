@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createIyzicoCheckoutSession = void 0;
+exports.createIyzicoCheckoutSession = exports.SETTLED_PAYMENT_STATES = void 0;
 exports.createIyzicoCheckoutSessionHandler = createIyzicoCheckoutSessionHandler;
 const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
@@ -55,9 +55,20 @@ const customer_identity_private_1 = require("./customer_identity_private");
 const notification_triggers_helpers_1 = require("../notifications/notification_triggers_helpers");
 const product_order_core_1 = require("../marketplace/product_order_core");
 const product_install_slots_1 = require("../marketplace/product_install_slots");
+const job_cancelled_statuses_1 = require("../marketplace/job_cancelled_statuses");
+const notification_secrets_1 = require("../notifications/notification_secrets");
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const Iyzipay = require('iyzipay');
 const db = () => admin.firestore();
+/** States in which the customer's money is held or already passed on. */
+exports.SETTLED_PAYMENT_STATES = new Set([
+    'paid_held',
+    'fraud_review',
+    'release_pending',
+    'release_failed',
+    'provider_release_approved',
+    'refund_pending',
+]);
 /**
  * P1: corporate jobs are approved against job.estimatedAmount, but the real
  * spend is only known once an offer is actually paid — re-validate the FINAL
@@ -140,6 +151,9 @@ async function createIyzicoCheckoutSessionHandler(request) {
         throw new https_1.HttpsError('not-found', 'Ödeme kapsamı bulunamadı.');
     const job = jobSnap.data() ?? {};
     const user = userSnap.data() ?? {};
+    if ((0, job_cancelled_statuses_1.isCancelledJobStatus)(job.status)) {
+        throw new https_1.HttpsError('failed-precondition', 'Bu talep iptal edildiği için ödeme alınamaz.');
+    }
     // Ürün + montaj siparişi: teklif kaydı yok (acceptedOfferId = product_<jobId>);
     // usta tutarı ve adet sunucuya özel productOrderPrivate/{jobId}'den okunur.
     const productOrder = (0, product_order_core_1.isProductInstallJob)(job);
@@ -303,6 +317,10 @@ async function createIyzicoCheckoutSessionHandler(request) {
     const privateRef = db().collection('paymentPrivate').doc(paymentId);
     const existing = await paymentRef.get();
     const existingPrivate = await privateRef.get();
+    // Money already taken for this offer: a second page would charge the card twice.
+    if (existing.exists && exports.SETTLED_PAYMENT_STATES.has(String(existing.data()?.state))) {
+        throw new https_1.HttpsError('failed-precondition', 'Bu iş için ödeme zaten alındı.');
+    }
     const expiresAt = existingPrivate.data()?.checkoutExpiresAt?.toMillis?.() ?? 0;
     if (existing.exists && ['awaiting_customer_payment', 'verification_pending'].includes(String(existing.data()?.state)) && expiresAt > Date.now()) {
         return {
@@ -340,7 +358,7 @@ async function createIyzicoCheckoutSessionHandler(request) {
         const data = current.data() ?? {};
         const activeLease = data.state === 'initialization_pending' &&
             Number(data.initializationLeaseUntil?.toMillis?.() ?? 0) > Date.now();
-        if (activeLease)
+        if (activeLease || exports.SETTLED_PAYMENT_STATES.has(String(data.state)))
             return false;
         transaction.set(paymentRef, {
             paymentIntentId: paymentId,
@@ -414,4 +432,4 @@ async function createIyzicoCheckoutSessionHandler(request) {
     await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: 'payment_initialized', correlationId: conversationId, environment: paymentEnvironment, isTestData: job.isTestData === true, testRunId: testRunId || null, createdAt: now });
     return { paymentIntentId: paymentId, paymentPageUrl: result.paymentPageUrl, expiresAt: checkoutExpiresAt, state: 'awaiting_customer_payment', idempotent: false };
 }
-exports.createIyzicoCheckoutSession = (0, https_1.onCall)({ region: callable_regions_1.PRODUCT_PAGE_CALLABLE_REGIONS, secrets: [iyzico_config_1.IYZICO_API_KEY, iyzico_config_1.IYZICO_SECRET_KEY], enforceAppCheck: true }, createIyzicoCheckoutSessionHandler);
+exports.createIyzicoCheckoutSession = (0, https_1.onCall)({ region: callable_regions_1.PRODUCT_PAGE_CALLABLE_REGIONS, secrets: [iyzico_config_1.IYZICO_API_KEY, iyzico_config_1.IYZICO_SECRET_KEY, ...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS], enforceAppCheck: true }, createIyzicoCheckoutSessionHandler);

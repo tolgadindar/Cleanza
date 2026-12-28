@@ -32,19 +32,19 @@ void main() {
   });
 
   test(
-    'customer web CTA reaches the web app instead of looping to landing',
+    'customer web CTA reaches the request form instead of looping to landing',
     () {
       expect(
         customerEntry,
         contains(
-          "https://cleanza-app-35ca2.web.app/?'+p.toString()+'#/customer-home",
+          "document.getElementById('web').href='/go/halletsin.html?'+p.toString()",
         ),
       );
       expect(
         customerEntry,
         isNot(contains("document.getElementById('web').href='/?'")),
       );
-      expect(customerEntry, contains('Web uygulamasında talep oluştur'));
+      expect(customerEntry, contains('Talep bırak, biz arayalım'));
     },
   );
 }

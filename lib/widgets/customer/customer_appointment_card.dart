@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../screens/customer/customer_support_request_screen.dart';
 
 class CustomerAppointmentCard extends StatelessWidget {
   const CustomerAppointmentCard({super.key, required this.appointment});
@@ -75,7 +76,15 @@ class CustomerAppointmentCard extends StatelessWidget {
             if (canReschedule) ...[
               const SizedBox(height: 12),
               OutlinedButton(
-                onPressed: () {},
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CustomerSupportRequestScreen(
+                      relatedJobId: appointment['jobId']?.toString(),
+                      initialCategory: 'job_request',
+                      initialSubject: 'Randevu değişikliği',
+                    ),
+                  ),
+                ),
                 child: const Text('Yeniden planla'),
               ),
             ],

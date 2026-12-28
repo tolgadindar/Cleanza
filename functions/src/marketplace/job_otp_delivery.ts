@@ -114,6 +114,11 @@ export async function resolveCustomerPhone(customerId: string): Promise<string |
   return trimmed && trimmed.length > 0 ? trimmed : null;
 }
 
+/** The usta types the code (owner decision 2026-10-07), so the customer is told to hand it over. */
+export function jobOtpSms(code: string): string {
+  return `Cleanza is onay kodunuz: ${code}. Isi kapatmak icin bu kodu ustaniza soyleyin.`;
+}
+
 export type JobOtpSendOutcome = {
   codeHash: string;
   sendStatus: 'sent' | 'failed' | 'config_missing' | 'no_phone';

@@ -1,6 +1,8 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { PROTECTED_SUPER_ADMIN_UID } from '../admin/staff_permissions';
+import { createAccountDeletionCase } from '../admin/crm_workspace';
+import { notifyStaffAlert } from '../notifications/notification_triggers_helpers';
 import { adminAuth, adminFirestore } from '../test_accounts/admin_sdk';
 
 const db = () => adminFirestore();
@@ -70,6 +72,19 @@ export async function requestAccountDeletionHandler(request: CallableRequest) {
   );
   await batch.commit();
   await adminAuth().revokeRefreshTokens(uid);
+
+  // Nothing deletes the account by itself: a person has to, within the promised days.
+  const warn = (error: unknown) =>
+    console.error('ACCOUNT_DELETION_STAFF_NOTICE_FAILED', {
+      uid,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  await createAccountDeletionCase(uid, ACCOUNT_DELETION_PROCESSING_DAYS).catch(warn);
+  await notifyStaffAlert({
+    dedupeKey: `account_deletion_${uid}`,
+    title: 'Hesap silme talebi geldi',
+    body: `Bir kullanıcı hesabının silinmesini istedi. En geç ${ACCOUNT_DELETION_PROCESSING_DAYS} gün içinde tamamlanmalı; ayrıntı CRM destek kaydında.`,
+  }).catch(warn);
 
   return {
     ok: true,

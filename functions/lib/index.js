@@ -117,6 +117,9 @@ Object.defineProperty(exports, "repairAllUserNotificationSettings", { enumerable
 const notification_secrets_1 = require("./notifications/notification_secrets");
 const staff_alert_1 = require("./notifications/staff_alert");
 const push_provider_1 = require("./notifications/push_provider");
+const job_status_notice_1 = require("./notifications/job_status_notice");
+const job_cancelled_statuses_1 = require("./marketplace/job_cancelled_statuses");
+const provider_job_lock_1 = require("./marketplace/provider_job_lock");
 const offer_admin_financials_1 = require("./pricing/offer_admin_financials");
 const seed_test_accounts_callable_1 = require("./test_accounts/seed_test_accounts_callable");
 Object.defineProperty(exports, "seedSimpleTestAccounts", { enumerable: true, get: function () { return seed_test_accounts_callable_1.seedSimpleTestAccounts; } });
@@ -740,7 +743,7 @@ async function sendPushNotification(token, title, body, data) {
             },
             apns: {
                 payload: {
-                    aps: { sound: 'default', badge: 1 },
+                    aps: { sound: 'default' },
                 },
             },
         });
@@ -879,32 +882,42 @@ exports.onJobStatusUpdated = (0, firestore_1.onDocumentUpdated)({ document: 'job
                 onlyIfJobId: jobId,
             }).catch((error) => console.error('CUSTOMER_ACTIVE_JOB_CLEAR_FAILED', { jobId, error }));
         }
+        // Whoever ended the job (customer, staff, a clean-up run), its usta is free again.
+        if (providerId && (0, job_cancelled_statuses_1.isCancelledJobStatus)(newStatus) && !(0, job_cancelled_statuses_1.isCancelledJobStatus)(before.status)) {
+            await (0, provider_job_lock_1.releaseProviderFromJob)(String(providerId), jobId).catch((error) => console.error('PROVIDER_JOB_LOCK_RELEASE_FAILED', { jobId, error }));
+        }
         if (normalizedStatus === 'completed' && String(before.status ?? '').trim().toLowerCase() !== 'completed') {
             await (0, crm_workspace_1.createCustomerSatisfactionCase)(jobId, after).catch((error) => console.error('createCustomerSatisfactionCase failed', { jobId, error }));
         }
         // Provider clicked "İşi Bitirdim": arm the OTP gate server-side so the
         // test code and audit timestamps are authoritative (not client-forgeable).
         if (newStatus === 'otp_pending' && before.status !== 'otp_pending') {
-            const isMock = after.isMockPayment === true ||
-                String(after.paymentStatus ?? '') === 'mock_paid' ||
-                String(after.paymentProvider ?? '') === 'mock';
-            const existingWorkflow = after.workflow ?? {};
-            const serverTs = admin.firestore.FieldValue.serverTimestamp();
-            const workflowPayload = {
-                ...existingWorkflow,
-                otpRequired: true,
-                otpConfirmed: false,
-                otpPendingAt: existingWorkflow.otpPendingAt ?? serverTs,
-                providerCompletedAt: existingWorkflow.providerCompletedAt ?? serverTs,
-            };
-            if (isMock) {
-                workflowPayload.testOtp = existingWorkflow.testOtp ?? '123456';
-            }
-            await event.data?.after.ref
-                .set({
-                workflow: workflowPayload,
-                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-            }, { merge: true })
+            const jobRef = event.data.after.ref;
+            // Re-read in a transaction: this event can arrive after the usta has
+            // already typed the code, and re-arming a closed job would undo the
+            // confirmation that releases the usta's money.
+            await db
+                .runTransaction(async (tx) => {
+                const current = (await tx.get(jobRef)).data() ?? {};
+                if (current.status !== 'otp_pending')
+                    return;
+                const existingWorkflow = current.workflow ?? {};
+                const isMock = current.isMockPayment === true ||
+                    String(current.paymentStatus ?? '') === 'mock_paid' ||
+                    String(current.paymentProvider ?? '') === 'mock';
+                const serverTs = admin.firestore.FieldValue.serverTimestamp();
+                tx.set(jobRef, {
+                    workflow: {
+                        ...existingWorkflow,
+                        otpRequired: true,
+                        otpConfirmed: false,
+                        otpPendingAt: existingWorkflow.otpPendingAt ?? serverTs,
+                        providerCompletedAt: existingWorkflow.providerCompletedAt ?? serverTs,
+                        ...(isMock ? { testOtp: existingWorkflow.testOtp ?? '123456' } : {}),
+                    },
+                    updatedAt: serverTs,
+                }, { merge: true });
+            })
                 .catch((error) => console.error('OTP_STATE_ARM_FAILED', { jobId, error }));
         }
         // Generic jobStatusChanged spam suppressed — dedicated events handle key transitions.
@@ -917,40 +930,7 @@ exports.onJobStatusUpdated = (0, firestore_1.onDocumentUpdated)({ document: 'job
                 offerId: after.acceptedOfferId,
             }).catch((error) => console.error('notifyOfferAccepted failed', error));
         }
-        if (customerId && ['inProgress', 'completed'].includes(newStatus)) {
-            const token = await getUserFcmToken(customerId);
-            if (token) {
-                const messages = {
-                    inProgress: { title: 'İş Başladı! 🚀', body: 'Ustanız işe başladı.' },
-                    completed: { title: 'İş Tamamlandı! ✅', body: 'İşiniz başarıyla tamamlandı.' },
-                };
-                const msg = messages[newStatus];
-                if (msg) {
-                    await sendPushNotification(token, msg.title, msg.body, {
-                        type: 'job_status',
-                        jobId: event.params.jobId,
-                        status: newStatus,
-                    });
-                }
-            }
-        }
-        if (providerId && ['accepted', 'cancelled'].includes(newStatus)) {
-            const token = await getUserFcmToken(providerId);
-            if (token) {
-                const messages = {
-                    accepted: { title: 'Teklifiniz Kabul Edildi! 🎉', body: 'Müşteri teklifinizi kabul etti.' },
-                    cancelled: { title: 'İş İptal Edildi ❌', body: 'Müşteri işi iptal etti.' },
-                };
-                const msg = messages[newStatus];
-                if (msg) {
-                    await sendPushNotification(token, msg.title, msg.body, {
-                        type: 'job_status',
-                        jobId: event.params.jobId,
-                        status: newStatus,
-                    });
-                }
-            }
-        }
+        await (0, job_status_notice_1.notifyJobStatusStep)({ jobId, before, after }).catch((error) => console.error('notifyJobStatusStep failed', { jobId, error }));
     }
 });
 exports.onMessageCreated = (0, firestore_1.onDocumentCreated)({ document: 'messages/{messageId}', secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS] }, async (event) => {

@@ -41,6 +41,7 @@ const https_1 = require("firebase-functions/v2/https");
 const iyzico_client_1 = require("./iyzico_client");
 const iyzico_config_1 = require("./iyzico_config");
 const phase12_domain_1 = require("./phase12_domain");
+const job_cancelled_statuses_1 = require("../marketplace/job_cancelled_statuses");
 const provider_finance_private_1 = require("./provider_finance_private");
 const db = () => admin.firestore();
 /**
@@ -111,6 +112,11 @@ async function reverseIyzicoPaymentHandler(request) {
         if (String(job.jobKind ?? '') === 'product_install') {
             throw new https_1.HttpsError('failed-precondition', 'Ürün siparişi iadesi sipariş iptali üzerinden yapılır.');
         }
+        // Hizmet işi: iş sürerken veya bittikten sonra müşteri parayı kendi başına
+        // geri çekemez; iptal talebini ekip inceler. Yalnız iptal edilmiş işte iade.
+        if (!(0, job_cancelled_statuses_1.isCancelledJobStatus)(job.status)) {
+            throw new https_1.HttpsError('failed-precondition', 'Ödemesi alınmış iş için iptal talebi oluşturun; ekibimiz inceleyip iadeyi yapar.');
+        }
     }
     return executeIyzicoReversal({ id, ref, payment, operation: operation });
 }
@@ -141,6 +147,11 @@ async function systemRefundIyzicoPayment(paymentIntentId, reason) {
     }
     catch (_) {
         const fresh = (await ref.get()).data() ?? {};
+        // A parallel call may have reversed it meanwhile; a second refund would fail
+        // at iyzico and put the record back to paid_held.
+        if (fresh.state === 'cancelled' || fresh.state === 'refunded') {
+            return { ok: true, state: String(fresh.state), idempotent: true };
+        }
         return executeIyzicoReversal({ id, ref, payment: fresh, operation: 'refund', reason });
     }
 }

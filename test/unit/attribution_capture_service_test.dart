@@ -16,13 +16,9 @@ void main() {
       expect(result, isNull);
     });
 
-    // Both capture and read are deliberately web-only (kIsWeb-gated) — attribution
-    // only exists via a landing URL's query string, which is a web concept (see
-    // the class doc). In flutter_test's VM target kIsWeb is false, so read()
-    // returns null even with data in storage; that is the intended behavior,
-    // not a gap. The storage round-trip itself is exercised live in the
-    // browser (see session verification notes), not here.
-    test('read is a no-op off the web even if storage has stale data', () async {
+    // Off the web the record comes from the Play install referrer
+    // (storeExternal), so read() returns what is stored on Android too.
+    test('read returns the stored record off the web too', () async {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         'cleanza_attribution_v1',
@@ -30,7 +26,8 @@ void main() {
       );
 
       final result = await AttributionCaptureService.read();
-      expect(result, isNull);
+      expect(result?['utm_source'], 'google');
+      expect(result?['funnel'], 'customer');
     });
 
     // --- Consent gate (Hukuk 2026-12-04): no device storage before opt-in ---

@@ -51,10 +51,10 @@ import '../core/marketplace/customer_job_matcher.dart';
 import '../core/marketplace/discovery_flow_constants.dart';
 import '../core/pricing/discovery_pricing.dart';
 import '../core/errors/safe_user_error.dart';
-import '../core/orchestration/current_action_facade.dart';
 import '../core/orchestration/current_action_resolver.dart';
 import '../core/orchestration/current_action_result.dart';
 import 'contract_screen.dart';
+import 'customer/customer_support_request_screen.dart';
 import 'customer_quality_review_screen.dart';
 import 'payment_pending_screen.dart';
 import '../features/products/screens/customer_product_orders_screen.dart';
@@ -232,6 +232,7 @@ class JobDetailScreen extends ConsumerWidget {
             SizedBox(height: 10.h),
             CustomerAppointmentCard(
               appointment: {
+                'jobId': job.id,
                 'appointmentDate': job.scheduledDate?.toIso8601String(),
                 'providerAssigned':
                     job.acceptedProviderId != null &&
@@ -1637,18 +1638,17 @@ class _DiscoveryFixedPaymentSectionState
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _submitting ? null : () => _showInfo(context),
+                onPressed: _submitting
+                    ? null
+                    : () => _askTeamForDiscoveryPayment(context),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.accentMustard,
                   foregroundColor: AppTheme.primaryOlive,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                child: Text(
-                  CurrentActionFacade.customerDiscoveryPay(
-                    workspace: 'customer',
-                    jobId: widget.job.id,
-                  ).primaryLabelTr,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                child: const Text(
+                  'Keşif ödemesi için bize yazın',
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ),
@@ -1705,11 +1705,18 @@ class _DiscoveryFixedPaymentSectionState
     );
   }
 
-  void _showInfo(BuildContext context) {
-    showThemedSnackBar(
-      context,
-      'Gerçek ödeme entegrasyonu yakında. Test için alttaki butonu kullanın.',
-      type: FeedbackType.info,
+  /// The site-visit fee cannot be paid in the app yet: createIyzicoCheckoutSession
+  /// only knows accepted offers. The team takes it from here.
+  void _askTeamForDiscoveryPayment(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CustomerSupportRequestScreen(
+          relatedJobId: widget.job.id,
+          testRunId: widget.job.testRunId,
+          initialCategory: 'payment',
+          initialSubject: 'Keşif bedeli ödemesi',
+        ),
+      ),
     );
   }
 

@@ -3,6 +3,7 @@ import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import { CUSTOMER_JOB_TERMINAL_STATUSES } from './customer_open_jobs_policy';
 import { releaseCustomerActiveFlow } from './customer_active_flow';
+import { releaseProviderFromJob } from './provider_job_lock';
 
 const db = () => adminFirestore();
 
@@ -103,11 +104,33 @@ async function writeCancellationTaskLog(params: {
     });
 }
 
-async function closePendingOffers(jobId: string): Promise<void> {
+/**
+ * Writes the new status only if nobody (usta, staff, a payment that just
+ * arrived) moved the job since it was read; otherwise the customer retries.
+ */
+async function updateJobIfUnchanged(
+  jobRef: FirebaseFirestore.DocumentReference,
+  expectedStatus: string,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  await db().runTransaction(async (tx) => {
+    const fresh = await tx.get(jobRef);
+    if (normalizeStatus(fresh.data()?.status) !== expectedStatus) {
+      throw new HttpsError(
+        'aborted',
+        'İşin durumu az önce değişti. Sayfayı yenileyip tekrar deneyin.',
+      );
+    }
+    tx.update(jobRef, patch);
+  });
+}
+
+/** Also the accepted offer: the usta must not keep seeing a won job. */
+async function closeOpenOffers(jobId: string): Promise<void> {
   const snap = await db()
     .collection('offers')
     .where('jobId', '==', jobId)
-    .where('status', '==', 'pending')
+    .where('status', 'in', ['pending', 'accepted'])
     .get();
   if (snap.empty) return;
   const batch = db().batch();
@@ -164,7 +187,7 @@ export async function cancelCustomerJobHandler(request: CallableRequest) {
         'Bu aşamada iptal talebi oluşturulamaz.',
       );
     }
-    await jobRef.update({
+    await updateJobIfUnchanged(jobRef, previousStatus, {
       status: 'customer_cancel_requested',
       updatedAt: adminFieldValue().serverTimestamp(),
       lastStatusAt: adminFieldValue().serverTimestamp(),
@@ -200,7 +223,7 @@ export async function cancelCustomerJobHandler(request: CallableRequest) {
     );
   }
 
-  await jobRef.update({
+  await updateJobIfUnchanged(jobRef, previousStatus, {
     status: 'cancelled',
     offerStatus: 'closed',
     cancelledAt: adminFieldValue().serverTimestamp(),
@@ -213,8 +236,13 @@ export async function cancelCustomerJobHandler(request: CallableRequest) {
     ...(cancellationReasonCode ? { cancellationReasonCode } : {}),
   });
 
-  await closePendingOffers(jobId).catch((error) => {
+  await closeOpenOffers(jobId).catch((error) => {
     console.error('CUSTOMER_JOB_CANCEL_OFFER_CLEANUP_FAILED', { jobId, error });
+  });
+
+  const providerId = String(job.acceptedProviderId ?? job.providerId ?? '').trim();
+  await releaseProviderFromJob(providerId, jobId).catch((error) => {
+    console.error('CUSTOMER_JOB_CANCEL_PROVIDER_RELEASE_FAILED', { jobId, error });
   });
 
   await releaseCustomerActiveFlow(customerId, { onlyIfJobId: jobId });

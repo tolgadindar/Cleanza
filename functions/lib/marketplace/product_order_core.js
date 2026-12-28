@@ -761,9 +761,15 @@ function autoConfirmClockStartMs(installedAtMs, scheduledAtMs) {
  * a buyer who ordered on the static product page has no app, so the seller's
  * code entry used to fail every time and the order waited three days.
  * Not for a buyer confirming in the app themself, and not for test codes.
+ *
+ * A service job is the same once the customer has approved the work in the app
+ * (`customerApprovedWork`): no screen of that flow asks for a second written
+ * acceptance, so requiring one left every service job open.
  */
 function smsCodeIsDeliveryAcceptance(params) {
-    return params.isProductOrder && params.actorIsProvider && !params.actorIsCustomer && params.matchedSmsCode;
+    if (!params.actorIsProvider || params.actorIsCustomer || !params.matchedSmsCode)
+        return false;
+    return params.isProductOrder || params.customerApprovedWork === true;
 }
 /**
  * 3 gün sessizlik kuralı (yalnız product_install): 1. ve 2. gün hatırlatma,

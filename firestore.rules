@@ -1090,9 +1090,11 @@ service cloud.firestore {
       // part of the query's where() clause and Firestore rejects the whole
       // query if the rule can't be proven from its filters. chatId is always
       // "<sortedUid1>_<sortedUid2>" (see MessageModel.generateChatId), so
-      // splitting it recovers both participants without a schema change.
+      // its start and end name both participants without a schema change. Not
+      // split('_'): the uid of a separate buyer account (sb_…) holds a "_".
       allow read: if isSignedIn() && (
-        request.auth.uid in resource.data.chatId.split('_') ||
+        resource.data.chatId.matches(request.auth.uid + '_.*') ||
+        resource.data.chatId.matches('.*_' + request.auth.uid) ||
         resource.data.senderId == request.auth.uid ||
         resource.data.receiverId == request.auth.uid
       );
@@ -1413,7 +1415,7 @@ service cloud.firestore {
     match /presence/{sessionId} {
       allow read: if isActiveStaff();
       allow create, update: if request.resource.data.keys().hasOnly(['lastSeen', 'platform', 'expiresAt'])
-        && request.resource.data.platform in ['web', 'android']
+        && request.resource.data.platform in ['web', 'android', 'ios']
         && request.resource.data.lastSeen == request.time;
       allow delete: if false;
     }

@@ -14,6 +14,7 @@ import '../models/user_model.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../models/staff_model.dart';
 import '../services/account_deletion_service.dart';
+import '../services/push_notification_service.dart';
 import '../widgets/phone_verification_gate.dart';
 import '../widgets/profile_edit_sheet.dart';
 import 'appearance_settings_screen.dart';
@@ -477,6 +478,7 @@ class AccountSettingsScreen extends ConsumerWidget {
       // Before the request: the server ends every session of this account.
       await ref.read(authServiceProvider).revokeAppleAccess();
       final result = await AccountDeletionService().requestDeletion();
+      await PushNotificationService.instance.detachFromUser();
       await FirebaseAuth.instance.signOut();
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

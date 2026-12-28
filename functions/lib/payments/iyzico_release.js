@@ -36,6 +36,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.adminReleaseJobPayout = exports.approveIyzicoProviderRelease = void 0;
 exports.approveIyzicoProviderReleaseHandler = approveIyzicoProviderReleaseHandler;
 exports.autoReleaseIyzicoPaymentForJob = autoReleaseIyzicoPaymentForJob;
+exports.releasePayoutBeforeReply = releasePayoutBeforeReply;
 const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
 const iyzico_client_1 = require("./iyzico_client");
@@ -227,6 +228,23 @@ async function autoReleaseIyzicoPaymentForJob(jobId) {
             code: error?.code,
         });
     }
+}
+const PAYOUT_WAIT_MS = 20000;
+/**
+ * For the callables that close a job. They must declare the iyzico secrets and
+ * wait for this: work left running after the reply gets no CPU. A slow iyzico
+ * holds the reply for 20 seconds at most; the payout is then retried by staff
+ * in the CRM "Hakedişler" tab like any other failure.
+ */
+async function releasePayoutBeforeReply(jobId) {
+    let timer;
+    await Promise.race([
+        autoReleaseIyzicoPaymentForJob(jobId),
+        new Promise((resolve) => {
+            timer = setTimeout(resolve, PAYOUT_WAIT_MS);
+        }),
+    ]);
+    clearTimeout(timer);
 }
 exports.approveIyzicoProviderRelease = (0, https_1.onCall)({ secrets: [iyzico_config_1.IYZICO_API_KEY, iyzico_config_1.IYZICO_SECRET_KEY], enforceAppCheck: true }, approveIyzicoProviderReleaseHandler);
 /**

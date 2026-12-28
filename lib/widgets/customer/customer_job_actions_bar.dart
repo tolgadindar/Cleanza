@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/errors/safe_user_error.dart';
 import '../../core/marketplace/customer_cancellation_policy.dart';
 import '../../core/marketplace/job_action_policy.dart';
 import '../../core/marketplace/job_status_mapper.dart';
@@ -12,6 +13,7 @@ import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/job_card.dart';
+import '../../screens/customer/customer_support_request_screen.dart';
 import '../../utils/feedback_utils.dart';
 import 'customer_job_cancel_sheet.dart';
 
@@ -60,7 +62,10 @@ class _CustomerJobActionsBarState extends ConsumerState<CustomerJobActionsBar> {
           widget.job,
           actorUid: actorUid,
         );
-    final awaitingOtp = JobActionPolicy.isAwaitingProviderOtp(widget.job);
+    // Only once the code has been sent: while the finished work still waits
+    // for the customer's approval there is no code to talk about.
+    final awaitingOtp =
+        JobActionPolicy.resolveStatus(widget.job) == JobStatusValue.otpPending;
     final showTestOtp =
         awaitingOtp &&
         (MockPaymentPolicy.isLocalhostOrDebug() ||
@@ -86,6 +91,15 @@ class _CustomerJobActionsBarState extends ConsumerState<CustomerJobActionsBar> {
                 ? '${JobActionPolicy.awaitingProviderOtpBody}\n\nTest onay kodu: ${MockPaymentCompletionPolicy.testOtpCode}'
                 : JobActionPolicy.awaitingProviderOtpBody,
           ),
+          if (!showTestOtp)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('customer_resend_job_code'),
+                onPressed: _processing ? null : _resendCode,
+                child: const Text('Kod gelmedi, tekrar gönder'),
+              ),
+            ),
           const SizedBox(height: 12),
         ],
         if (showBanner) ...[
@@ -103,6 +117,30 @@ class _CustomerJobActionsBarState extends ConsumerState<CustomerJobActionsBar> {
         ),
       ],
     );
+  }
+
+  Future<void> _resendCode() async {
+    setState(() => _processing = true);
+    try {
+      await ref
+          .read(firestoreServiceProvider)
+          .resendJobOtp(jobId: widget.job.id);
+      if (!mounted) return;
+      showThemedSnackBar(
+        context,
+        'Kod telefonunuza tekrar gönderildi.',
+        type: FeedbackType.success,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showThemedSnackBar(
+        context,
+        SafeUserError.messageFor(e, fallback: 'Kod gönderilemedi. Bir dakika sonra tekrar deneyin.'),
+        type: FeedbackType.error,
+      );
+    } finally {
+      if (mounted) setState(() => _processing = false);
+    }
   }
 
   Widget _buildActionButton(
@@ -151,13 +189,16 @@ class _CustomerJobActionsBarState extends ConsumerState<CustomerJobActionsBar> {
         );
       case JobCustomerAction.createComplaint:
         return OutlinedButton(
-          onPressed: () {
-            showThemedSnackBar(
-              context,
-              JobActionPolicy.completedNoCancelBody,
-              type: FeedbackType.info,
-            );
-          },
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => CustomerSupportRequestScreen(
+                relatedJobId: widget.job.id,
+                testRunId: widget.job.testRunId,
+                initialCategory: 'complaint',
+                initialSubject: 'Tamamlanan işle ilgili şikâyet',
+              ),
+            ),
+          ),
           style: OutlinedButton.styleFrom(
             foregroundColor: AppTheme.accentMustard,
             side: BorderSide(

@@ -8,7 +8,7 @@ import '../services/dispute_service.dart';
 import '../utils/feedback_utils.dart';
 
 /// Customer decision point once a provider marks a job "İşi Bitirdim"
-/// (work_completed). The job cannot reach OTP confirmation until the
+/// (work_completed). The job cannot reach the code step until the
 /// customer either approves quality here (-> otp_pending) or requests a
 /// correction (-> correction_required). Canonical owner of
 /// approveJobQualityReview / requestJobCorrection on the client — see
@@ -35,7 +35,7 @@ class _CustomerQualityReviewScreenState
       if (!mounted) return;
       showThemedSnackBar(
         context,
-        'Kalite onaylandı. Şimdi tamamlama kodunu (OTP) girebilirsiniz.',
+        'İşi onayladınız. Telefonunuza gelen 6 haneli kodu ustanıza söyleyin.',
         type: FeedbackType.success,
       );
       Navigator.of(context).pop(true);
@@ -130,8 +130,9 @@ class _CustomerQualityReviewScreenState
           const SizedBox(height: 8),
           Text(
             'İşi kontrol edin. Her şey yolundaysa onaylayın; bir sorun varsa '
-            'düzeltme isteyebilirsiniz. Onayladıktan sonra ustanın verdiği '
-            'tamamlama kodunu (OTP) girerek işi kapatabilirsiniz.',
+            'düzeltme isteyebilirsiniz. Onayladığınızda telefonunuza SMS ile '
+            '6 haneli bir kod gelir. Kodu ustanıza söyleyin; usta girince '
+            'iş kapanır.',
             style: TextStyle(
               color: AppTheme.textCream.withValues(alpha: 0.85),
               height: 1.4,

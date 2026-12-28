@@ -233,9 +233,6 @@ class _PaymentPendingScreenState extends ConsumerState<PaymentPendingScreen> {
           ),
           SizedBox(height: 20.h),
           _infoTile('Durum', JobStatusMapper.turkishLabelForJob(job)),
-          _infoTile('Ödeme durumu', job.paymentStatus.name),
-          if (offerId != null && !job.isProductInstallOrder)
-            _infoTile('Kabul edilen teklif', offerId),
           if (customerTotal != null && customerTotal > 0)
             _infoTile('Müşteri toplam', '₺${customerTotal.toStringAsFixed(2)}'),
           SizedBox(height: 12.h),

@@ -9,6 +9,7 @@ exports.otpStateRef = otpStateRef;
 exports.issuedOtpState = issuedOtpState;
 exports.verifyStoredOtp = verifyStoredOtp;
 exports.resolveCustomerPhone = resolveCustomerPhone;
+exports.jobOtpSms = jobOtpSms;
 exports.generateAndSendJobOtp = generateAndSendJobOtp;
 /**
  * Shared real-SMS OTP delivery for job completion and team milestone
@@ -100,6 +101,10 @@ async function resolveCustomerPhone(customerId) {
         null;
     const trimmed = phone?.trim();
     return trimmed && trimmed.length > 0 ? trimmed : null;
+}
+/** The usta types the code (owner decision 2026-10-07), so the customer is told to hand it over. */
+function jobOtpSms(code) {
+    return `Cleanza is onay kodunuz: ${code}. Isi kapatmak icin bu kodu ustaniza soyleyin.`;
 }
 /**
  * Generates a fresh code, sends it via SMS, and returns only the hash to

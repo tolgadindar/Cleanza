@@ -16,7 +16,9 @@ import {
   revokeOperationalAddressAccess,
 } from '../marketplace/phase10_closure';
 import { verifyStoredOtp } from '../marketplace/job_otp_delivery';
-import { autoReleaseIyzicoPaymentForJob } from './iyzico_release';
+import { releasePayoutBeforeReply } from './iyzico_release';
+import { IYZICO_API_KEY, IYZICO_SECRET_KEY } from './iyzico_config';
+import { NOTIFICATION_CHANNEL_SECRETS } from '../notifications/notification_secrets';
 import { isProductInstallJob, smsCodeIsDeliveryAcceptance } from '../marketplace/product_order_core';
 import { recordProductOrderCompletion } from '../marketplace/product_orders';
 
@@ -57,7 +59,11 @@ async function readProviderLock(
  * Enforces evidence, review, correction, incident, attempt limits,
  * single final delivery, and address revocation.
  */
-export const confirmJobOtp = onCall(async (request: CallableRequest) => {
+export const confirmJobOtp = onCall(
+  // iyzico keys: the usta's money is released here. Without them the release
+  // fails and the payment stays held.
+  { secrets: [IYZICO_API_KEY, IYZICO_SECRET_KEY, ...NOTIFICATION_CHANNEL_SECRETS] },
+  async (request: CallableRequest) => {
   const uid = request.auth?.uid;
   if (!uid) {
     throw new HttpsError('unauthenticated', 'Giriş gerekli');
@@ -192,6 +198,9 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
 
   const acceptedBySmsCode = smsCodeIsDeliveryAcceptance({
     isProductOrder: productOrder,
+    // The customer's own approval step in the app (approveJobQualityReview),
+    // read from the server-only review record.
+    customerApprovedWork: gateCtx.customerReviewRecorded,
     actorIsProvider,
     actorIsCustomer,
     matchedSmsCode: otpMatchesHash,
@@ -239,7 +248,9 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
       completedAt: ts,
       finalDeliveryId: delivery.finalDeliveryId,
       // How the buyer approved the delivery, kept for a later dispute.
-      ...(acceptedBySmsCode ? { deliveryAcceptedVia: 'sms_code_given_to_seller' } : {}),
+      ...(acceptedBySmsCode
+        ? { deliveryAcceptedVia: productOrder ? 'sms_code_given_to_seller' : 'customer_approval_and_sms_code' }
+        : {}),
     },
   };
   if (mock) {
@@ -279,7 +290,8 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
   // başarısız olursa ödeme paid_held'de kalır, CRM Hakedişler sekmesinde
   // görünür ve orada çözülür.
   if (!mock) {
-    void autoReleaseIyzicoPaymentForJob(jobId);
+    // Awaited: work left running after the response may never finish.
+    await releasePayoutBeforeReply(jobId);
   }
 
   await Promise.all([
@@ -364,4 +376,5 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
     payoutStatus: mock ? 'mock_completed' : null,
     unlockedChildIds,
   };
-});
+},
+);

@@ -126,7 +126,7 @@ void main() {
       expect(r.labelTr, 'Başladım');
     });
 
-    test('customer OTP after work completed', () {
+    test('customer waits while the usta types the code', () {
       final r = CurrentActionResolver.resolve(
         CurrentActionResolveContext(
           actorKey: 'supertest:customer',
@@ -135,8 +135,8 @@ void main() {
           job: _directJob(status: JobStatusValue.otpPending),
         ),
       );
-      expect(r.currentPrimaryActionKey, CurrentActionKeys.enterOtp);
-      expect(r.isExecutable, isTrue);
+      expect(r.currentPrimaryActionKey, CurrentActionKeys.waitForProvider);
+      expect(r.isExecutable, isFalse);
     });
   });
 }

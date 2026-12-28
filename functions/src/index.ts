@@ -59,6 +59,9 @@ import { repairAllUserNotificationSettings } from './notifications/repair_notifi
 import { NOTIFICATION_CHANNEL_SECRETS } from './notifications/notification_secrets';
 import { notifyStaffOfEvent } from './notifications/staff_alert';
 import { sendPushToUser } from './notifications/push_provider';
+import { notifyJobStatusStep } from './notifications/job_status_notice';
+import { isCancelledJobStatus } from './marketplace/job_cancelled_statuses';
+import { releaseProviderFromJob } from './marketplace/provider_job_lock';
 import { createOfferAdminFinancials } from './pricing/offer_admin_financials';
 import {
   seedSimpleTestAccounts,
@@ -1102,7 +1105,7 @@ async function sendPushNotification(
       },
       apns: {
         payload: {
-          aps: { sound: 'default', badge: 1 },
+          aps: { sound: 'default' },
         },
       },
     });
@@ -1304,6 +1307,13 @@ export const onJobStatusUpdated = onDocumentUpdated(
       );
     }
 
+    // Whoever ended the job (customer, staff, a clean-up run), its usta is free again.
+    if (providerId && isCancelledJobStatus(newStatus) && !isCancelledJobStatus(before.status)) {
+      await releaseProviderFromJob(String(providerId), jobId).catch((error) =>
+        console.error('PROVIDER_JOB_LOCK_RELEASE_FAILED', { jobId, error }),
+      );
+    }
+
     if (normalizedStatus === 'completed' && String(before.status ?? '').trim().toLowerCase() !== 'completed') {
       await createCustomerSatisfactionCase(jobId, after).catch((error) =>
         console.error('createCustomerSatisfactionCase failed', { jobId, error }),
@@ -1313,31 +1323,37 @@ export const onJobStatusUpdated = onDocumentUpdated(
     // Provider clicked "İşi Bitirdim": arm the OTP gate server-side so the
     // test code and audit timestamps are authoritative (not client-forgeable).
     if (newStatus === 'otp_pending' && before.status !== 'otp_pending') {
-      const isMock =
-        after.isMockPayment === true ||
-        String(after.paymentStatus ?? '') === 'mock_paid' ||
-        String(after.paymentProvider ?? '') === 'mock';
-      const existingWorkflow =
-        (after.workflow as Record<string, unknown> | undefined) ?? {};
-      const serverTs = admin.firestore.FieldValue.serverTimestamp();
-      const workflowPayload: Record<string, unknown> = {
-        ...existingWorkflow,
-        otpRequired: true,
-        otpConfirmed: false,
-        otpPendingAt: existingWorkflow.otpPendingAt ?? serverTs,
-        providerCompletedAt: existingWorkflow.providerCompletedAt ?? serverTs,
-      };
-      if (isMock) {
-        workflowPayload.testOtp = existingWorkflow.testOtp ?? '123456';
-      }
-      await event.data?.after.ref
-        .set(
-          {
-            workflow: workflowPayload,
-            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-          },
-          { merge: true },
-        )
+      const jobRef = event.data!.after.ref;
+      // Re-read in a transaction: this event can arrive after the usta has
+      // already typed the code, and re-arming a closed job would undo the
+      // confirmation that releases the usta's money.
+      await db
+        .runTransaction(async (tx) => {
+          const current = (await tx.get(jobRef)).data() ?? {};
+          if (current.status !== 'otp_pending') return;
+          const existingWorkflow =
+            (current.workflow as Record<string, unknown> | undefined) ?? {};
+          const isMock =
+            current.isMockPayment === true ||
+            String(current.paymentStatus ?? '') === 'mock_paid' ||
+            String(current.paymentProvider ?? '') === 'mock';
+          const serverTs = admin.firestore.FieldValue.serverTimestamp();
+          tx.set(
+            jobRef,
+            {
+              workflow: {
+                ...existingWorkflow,
+                otpRequired: true,
+                otpConfirmed: false,
+                otpPendingAt: existingWorkflow.otpPendingAt ?? serverTs,
+                providerCompletedAt: existingWorkflow.providerCompletedAt ?? serverTs,
+                ...(isMock ? { testOtp: existingWorkflow.testOtp ?? '123456' } : {}),
+              },
+              updatedAt: serverTs,
+            },
+            { merge: true },
+          );
+        })
         .catch((error) => console.error('OTP_STATE_ARM_FAILED', { jobId, error }));
     }
 
@@ -1355,41 +1371,9 @@ export const onJobStatusUpdated = onDocumentUpdated(
       }).catch((error) => console.error('notifyOfferAccepted failed', error));
     }
 
-  if (customerId && ['inProgress', 'completed'].includes(newStatus)) {
-    const token = await getUserFcmToken(customerId);
-    if (token) {
-      const messages: Record<string, { title: string; body: string }> = {
-        inProgress: { title: 'İş Başladı! 🚀', body: 'Ustanız işe başladı.' },
-        completed: { title: 'İş Tamamlandı! ✅', body: 'İşiniz başarıyla tamamlandı.' },
-      };
-      const msg = messages[newStatus];
-      if (msg) {
-        await sendPushNotification(token, msg.title, msg.body, {
-          type: 'job_status',
-          jobId: event.params.jobId,
-          status: newStatus,
-        });
-      }
-    }
-  }
-
-    if (providerId && ['accepted', 'cancelled'].includes(newStatus)) {
-      const token = await getUserFcmToken(providerId);
-      if (token) {
-        const messages: Record<string, { title: string; body: string }> = {
-          accepted: { title: 'Teklifiniz Kabul Edildi! 🎉', body: 'Müşteri teklifinizi kabul etti.' },
-          cancelled: { title: 'İş İptal Edildi ❌', body: 'Müşteri işi iptal etti.' },
-        };
-        const msg = messages[newStatus];
-        if (msg) {
-          await sendPushNotification(token, msg.title, msg.body, {
-            type: 'job_status',
-            jobId: event.params.jobId,
-            status: newStatus,
-          });
-        }
-      }
-    }
+    await notifyJobStatusStep({ jobId, before, after }).catch((error) =>
+      console.error('notifyJobStatusStep failed', { jobId, error }),
+    );
   }
 });
 

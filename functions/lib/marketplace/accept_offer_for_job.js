@@ -37,11 +37,12 @@ exports.acceptOfferForJob = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const notification_triggers_helpers_1 = require("../notifications/notification_triggers_helpers");
+const notification_secrets_1 = require("../notifications/notification_secrets");
 const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
 const organization_membership_1 = require("./organization_membership");
 const regulated_credentials_1 = require("./regulated_credentials");
 const db = () => (0, admin_sdk_1.adminFirestore)();
-exports.acceptOfferForJob = (0, https_1.onCall)(async (request) => {
+exports.acceptOfferForJob = (0, https_1.onCall)({ secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS] }, async (request) => {
     const uid = request.auth?.uid;
     if (!uid) {
         throw new https_1.HttpsError('unauthenticated', 'Giriş gerekli');

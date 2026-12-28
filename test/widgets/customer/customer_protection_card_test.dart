@@ -132,7 +132,11 @@ void main() {
       expect(scenes, isNot(contains('Kliinza')));
       // The app really has the extra-work proposal the video describes.
       expect(_src('lib/widgets/customer/change_order_banner.dart'), contains('Usta ek iş öneriyor'));
-    });
+    },
+        // The video source lives on the office PC, not in the repository.
+        skip: File('tool/social_media/musteri_tanitim_video/engine.html').existsSync()
+            ? false
+            : 'video source is not in the repository');
 
     test('ana sayfada sıra: üstte güven işareti, katalogdan sonra koruma kartı, en altta şirket', () {
       final home = _src('lib/screens/home_screen.dart');

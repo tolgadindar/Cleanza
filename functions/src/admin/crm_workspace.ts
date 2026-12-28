@@ -925,6 +925,51 @@ export async function createCorporateOnboardingCase(
 }
 
 /**
+ * A customer asked to cancel a job that is already paid. Nothing moves until a
+ * person decides, so it must land in the CRM queue, not only in a log.
+ * Called from onJobStatusUpdated (index.ts).
+ */
+export async function createCancellationRequestCase(jobId: string, job: Json): Promise<void> {
+  const title = text(job.title) || text(job.category) || 'İş';
+  const reason = text(job.cancelReason);
+  await createSystemCase({
+    caseType: 'cancellation',
+    environment: job.isTestData === true ? 'sandbox' : 'live',
+    testRunId: text(job.testRunId),
+    customerId: text(job.customerId ?? job.userId) || null,
+    providerId: text(job.acceptedProviderId ?? job.providerId) || null,
+    jobId,
+    subject: `Ödemesi alınmış işte iptal talebi: ${title}`,
+    description: [
+      `İş: ${title}`,
+      reason ? `Müşterinin nedeni: ${reason}` : null,
+      `Talepten önceki durum: ${text(job.previousStatus) || 'bilinmiyor'}`,
+      'Müşteriyi ve ustayı arayın; iade gerekiyorsa iyzico panelinden yapın.',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    tags: ['cancellation', 'refund'],
+    source: `cancel_request_auto:${jobId}`,
+  });
+}
+
+/** An account deletion must be finished within the promised days, so it needs an owner. */
+export async function createAccountDeletionCase(uid: string, processingDays: number): Promise<void> {
+  await createSystemCase({
+    caseType: 'customer_request',
+    environment: 'live',
+    testRunId: '',
+    customerId: uid,
+    subject: 'Hesap silme talebi',
+    description:
+      `Hesap: ${uid}\nEn geç ${processingDays} gün içinde silinmeli. ` +
+      'Fatura, ödeme ve uyuşmazlık kayıtları yasal süre boyunca saklanır.',
+    tags: ['account_deletion'],
+    source: `account_deletion_auto:${uid}`,
+  });
+}
+
+/**
  * Auto-creates a customer satisfaction-call case the moment a job reaches
  * 'completed', so a call-center agent follows up — previously a completed
  * job produced no outbound customer-satisfaction action for staff.
