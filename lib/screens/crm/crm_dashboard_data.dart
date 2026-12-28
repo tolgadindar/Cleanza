@@ -184,18 +184,22 @@ List<UserModel> filterProviders(
 }
 
 bool isTestJob(JobCard job) {
-  // isMockPayment/mock-provider catches jobs that went through the internal
-  // mock payment stub, but misses legacy QA fixtures (pre-dating
-  // create_customer_job_request.ts always stamping isTestData) that used
-  // real iyzico sandbox mode instead — those only carry the isTestData
-  // marker, or predate the marker entirely. Every job created through the
-  // live flow always has isTestData explicitly true or false, so a missing
-  // value here only ever means an old pre-convention test fixture.
+  // Only an explicit isTestData:true (or a mock payment) is a test job:
+  // createCustomerJobRequest leaves the field out on real customer jobs, so
+  // treating "missing" as test hid every one of them from the staff list.
+  // Same rule as FirestoreService.mergeOpenJobDocs.
   return job.isMockPayment ||
       job.paymentProvider == 'mock' ||
       job.paymentStatus == PaymentStatus.mockPaid ||
-      job.isTestData != false;
+      job.isTestData == true;
 }
+
+/// Whether a Cleanza Ekibi account may be offered a job in the CRM. Mirrors the
+/// check in functions/src/admin/internal_team_dispatch.ts, so staff never pick
+/// (or get preselected) an account the server refuses.
+bool canReceiveTeamJob(Map<String, dynamic> user) =>
+    user['isCleanzaInternalTeam'] == true &&
+    user['providerStatus'] == 'approved';
 
 List<JobCard> excludeTestJobs(List<JobCard> jobs, {required bool showTestData}) {
   if (showTestData) return jobs;
