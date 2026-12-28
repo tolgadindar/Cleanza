@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/crm/crm_permission_guard.dart';
+import '../../core/pricing/tl_amount.dart';
 import '../../core/shell/workspace_destinations.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/staff_model.dart';
@@ -97,8 +98,7 @@ class _CrmTeamPayoutsScreenState extends State<CrmTeamPayoutsScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           int minorOf(TextEditingController c) =>
-              ((double.tryParse(c.text.replaceAll(',', '.')) ?? 0) * 100)
-                  .round();
+              ((parseTlAmount(c.text) ?? 0) * 100).round();
           final used = rows.fold<int>(0, (sum, r) => sum + minorOf(r.amount));
           final remainder = total - used;
           return AlertDialog(

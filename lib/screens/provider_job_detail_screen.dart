@@ -59,6 +59,7 @@ import '../services/payment_verification_service.dart';
 import '../services/provider_payment_release_service.dart';
 import '../core/marketplace/discovery_flow_constants.dart';
 import '../core/pricing/discovery_pricing.dart';
+import '../core/pricing/tl_amount.dart';
 import '../widgets/provider/job_media_thumbnail.dart';
 import 'provider_discovery_active_screen.dart';
 import 'contract_screen.dart';
@@ -413,7 +414,7 @@ class _ProviderJobDetailScreenState
       return;
     }
 
-    final price = double.tryParse(priceText);
+    final price = parseTlAmount(priceText);
     if (price == null || price <= 0) {
       showThemedSnackBar(
         context,
@@ -527,7 +528,7 @@ class _ProviderJobDetailScreenState
     if (currentUser == null) return;
 
     final priceText = _priceController.text.trim();
-    final price = double.tryParse(priceText);
+    final price = parseTlAmount(priceText);
     if (price == null || price <= 0) {
       showThemedSnackBar(
         context,
@@ -2722,7 +2723,7 @@ class _ProviderJobDetailScreenState
           ),
           ElevatedButton(
             onPressed: () async {
-              final price = double.tryParse(priceController.text.trim());
+              final price = parseTlAmount(priceController.text);
               if (price == null || price <= 0) {
                 showThemedSnackBar(
                   context,
