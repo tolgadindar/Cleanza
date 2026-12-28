@@ -3,6 +3,7 @@ import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https
 import { callIyzico, createIyzicoClient } from './iyzico_client';
 import { assertIyzicoConfigured, assertIyzicoEnvironmentForRecord, IYZICO_API_KEY, IYZICO_SECRET_KEY, readIyzicoConfig } from './iyzico_config';
 import { assertReversalAllowed, minorToMoney } from './phase12_domain';
+import { isCancelledJobStatus } from '../marketplace/job_cancelled_statuses';
 import { assertLiveFinanceOwnership, assertPrivateFinanceIsolation } from './provider_finance_private';
 
 const db = () => admin.firestore();
@@ -77,6 +78,14 @@ export async function reverseIyzicoPaymentHandler(request: CallableRequest<{paym
     const job = (await db().collection('jobs').doc(jobId).get()).data() ?? {};
     if (String(job.jobKind ?? '') === 'product_install') {
       throw new HttpsError('failed-precondition', 'Ürün siparişi iadesi sipariş iptali üzerinden yapılır.');
+    }
+    // Hizmet işi: iş sürerken veya bittikten sonra müşteri parayı kendi başına
+    // geri çekemez; iptal talebini ekip inceler. Yalnız iptal edilmiş işte iade.
+    if (!isCancelledJobStatus(job.status)) {
+      throw new HttpsError(
+        'failed-precondition',
+        'Ödemesi alınmış iş için iptal talebi oluşturun; ekibimiz inceleyip iadeyi yapar.',
+      );
     }
   }
   return executeIyzicoReversal({id, ref, payment, operation: operation as ReversalOperation});

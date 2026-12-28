@@ -763,7 +763,9 @@ function autoConfirmClockStartMs(installedAtMs, scheduledAtMs) {
  * Not for a buyer confirming in the app themself, and not for test codes.
  */
 function smsCodeIsDeliveryAcceptance(params) {
-    return params.isProductOrder && params.actorIsProvider && !params.actorIsCustomer && params.matchedSmsCode;
+    if (!params.actorIsProvider || params.actorIsCustomer || !params.matchedSmsCode)
+        return false;
+    return params.isProductOrder || params.customerApprovedWork === true;
 }
 /**
  * 3 gün sessizlik kuralı (yalnız product_install): 1. ve 2. gün hatırlatma,

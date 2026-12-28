@@ -6,6 +6,8 @@ exports.requestAccountDeletionHandler = requestAccountDeletionHandler;
 const firestore_1 = require("firebase-admin/firestore");
 const https_1 = require("firebase-functions/v2/https");
 const staff_permissions_1 = require("../admin/staff_permissions");
+const crm_workspace_1 = require("../admin/crm_workspace");
+const notification_triggers_helpers_1 = require("../notifications/notification_triggers_helpers");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 exports.ACCOUNT_DELETION_PROCESSING_DAYS = 30;
@@ -52,6 +54,17 @@ async function requestAccountDeletionHandler(request) {
     }, { merge: true });
     await batch.commit();
     await (0, admin_sdk_1.adminAuth)().revokeRefreshTokens(uid);
+    // Nothing deletes the account by itself: a person has to, within the promised days.
+    const warn = (error) => console.error('ACCOUNT_DELETION_STAFF_NOTICE_FAILED', {
+        uid,
+        message: error instanceof Error ? error.message : String(error),
+    });
+    await (0, crm_workspace_1.createAccountDeletionCase)(uid, exports.ACCOUNT_DELETION_PROCESSING_DAYS).catch(warn);
+    await (0, notification_triggers_helpers_1.notifyStaffAlert)({
+        dedupeKey: `account_deletion_${uid}`,
+        title: 'Hesap silme talebi geldi',
+        body: `Bir kullanıcı hesabının silinmesini istedi. En geç ${exports.ACCOUNT_DELETION_PROCESSING_DAYS} gün içinde tamamlanmalı; ayrıntı CRM destek kaydında.`,
+    }).catch(warn);
     return {
         ok: true,
         status: 'pending',

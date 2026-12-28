@@ -74,9 +74,9 @@ export const EVENT_COPY: Record<NotificationEventKey, EventCopy> = {
   },
   completionReminder: {
     title: 'İşiniz onayınızı bekliyor',
-    body: 'Ustanız işi tamamladı. Onay kodunu girerek işi kapatabilirsiniz.',
+    body: 'Ustanız işi bitirdiğini bildirdi. İşi kontrol edip uygulamadan onaylayın.',
     emailSubject: 'Cleanza Company | İşiniz onayınızı bekliyor',
-    smsBody: 'Cleanza: İşiniz tamamlandı, onay kodunu girerek kapatmayı unutmayın.',
+    smsBody: 'Cleanza: Ustanız işi bitirdiğini bildirdi. Kontrol edip onaylayın: https://cleanza.com.tr/takip',
     actionRoute: '/job_detail',
   },
   reviewRequest: {
@@ -214,16 +214,16 @@ export const REMINDER_COPY = {
   workCompleted_step1: {
     eventKey: 'completionReminder' as NotificationEventKey,
     title: 'İşiniz onayınızı bekliyor',
-    body: 'Ustanız işi tamamladı. Onay kodunu girerek işi kapatabilirsiniz.',
-    smsBody: 'Cleanza: İşiniz tamamlandı, onay kodunu girerek kapatmayı unutmayın.',
+    body: 'Ustanız işi bitirdiğini bildirdi. İşi kontrol edip uygulamadan onaylayın.',
+    smsBody: 'Cleanza: Ustanız işi bitirdiğini bildirdi. Kontrol edip onaylayın: https://cleanza.com.tr/takip',
     step: 1,
     delayMinutes: 60,
   },
   workCompleted_step2: {
     eventKey: 'completionReminder' as NotificationEventKey,
     title: 'İş onayınız hâlâ bekleniyor',
-    body: 'İşiniz tamamlandı olarak işaretlendi. Onay kodunu girerek süreci kapatabilirsiniz.',
-    smsBody: 'Cleanza: İşiniz hâlâ onayınızı bekliyor. Onay kodunu girmeyi unutmayın.',
+    body: 'Ustanız işi bitirdiğini bildirdi ama henüz onaylamadınız. Bir sorun varsa düzeltme isteyebilirsiniz.',
+    smsBody: 'Cleanza: İşiniz hâlâ onayınızı bekliyor. Kontrol edip onaylayın veya düzeltme isteyin: https://cleanza.com.tr/takip',
     step: 2,
     delayMinutes: 24 * 60,
   },

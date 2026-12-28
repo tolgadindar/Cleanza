@@ -116,7 +116,8 @@ exports.processNotificationReminders = (0, scheduler_1.onSchedule)({
                 body: data.body,
                 relatedJobId,
                 relatedOfferId,
-                actionRoute: '/job_detail',
+                // The usta's own reminders open the usta's job screen.
+                actionRoute: eventKey === 'workProgressReminder' ? '/provider_job_detail' : '/job_detail',
             }, {
                 smsOverride: data.smsBody,
                 reminderGroupId: data.reminderGroupId,

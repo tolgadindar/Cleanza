@@ -882,8 +882,10 @@ export function smsCodeIsDeliveryAcceptance(params: {
   actorIsProvider: boolean;
   actorIsCustomer: boolean;
   matchedSmsCode: boolean;
+  customerApprovedWork?: boolean;
 }): boolean {
-  return params.isProductOrder && params.actorIsProvider && !params.actorIsCustomer && params.matchedSmsCode;
+  if (!params.actorIsProvider || params.actorIsCustomer || !params.matchedSmsCode) return false;
+  return params.isProductOrder || params.customerApprovedWork === true;
 }
 
 export type AutoConfirmAction = 'none' | 'remind_1' | 'remind_2' | 'complete';

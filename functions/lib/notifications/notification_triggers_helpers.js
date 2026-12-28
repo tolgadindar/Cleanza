@@ -43,6 +43,7 @@ exports.notifyPaymentStatus = notifyPaymentStatus;
 exports.notifyFinanceProfileIncomplete = notifyFinanceProfileIncomplete;
 exports.notifyStaffAlert = notifyStaffAlert;
 exports.notifyPaymentReceived = notifyPaymentReceived;
+exports.notifyLatePaymentRefund = notifyLatePaymentRefund;
 exports.notifyProviderCompanyNudge = notifyProviderCompanyNudge;
 const notification_engine_1 = require("./notification_engine");
 const event_catalog_1 = require("./event_catalog");
@@ -74,6 +75,9 @@ async function notifyOfferAccepted(params) {
         relatedJobId: params.jobId,
         relatedOfferId: params.offerId,
         actionRoute: copy.actionRoute,
+    }, {
+        // Sent when the customer accepts; the payment that follows must not send it again.
+        notificationId: `${params.providerId}_offerAccepted_${params.offerId || params.jobId}`,
     });
 }
 async function notifyJobStatusChanged(params) {
@@ -212,6 +216,31 @@ async function notifyPaymentReceived(params) {
         }))));
         await (0, staff_alert_1.notifyStaffOfEvent)('Yeni ödeme alındı', `${title} • ${amountText}`, { jobId, type: 'payment_received' });
     });
+}
+/**
+ * iyzico confirmed a payment for a job the customer had already cancelled.
+ * Staff always hear about it; when the automatic refund failed they must do it
+ * by hand, so the text says so.
+ */
+async function notifyLatePaymentRefund(params) {
+    const { paymentId, jobId, customerId, refunded } = params;
+    await notifyStaffAlert({
+        dedupeKey: `late_payment_${paymentId}_${refunded ? 'refunded' : 'failed'}`,
+        title: refunded ? 'İptal edilen işe ödeme geldi, iade edildi' : 'ACİL: iptal edilen işin ödemesi iade edilemedi',
+        body: refunded
+            ? `İş ${jobId} iptal edilmişti; ödeme otomatik iade edildi. Yapmanız gereken bir şey yok.`
+            : `İş ${jobId} iptal edilmişti ama ödeme geldi ve otomatik iade olmadı. iyzico panelinden iade edin (ödeme ${paymentId}).`,
+    });
+    if (!refunded || !customerId)
+        return;
+    await (0, notification_engine_1.createNotificationForUser)(customerId, 'paymentStatus', {
+        title: 'Ödemeniz iade edildi',
+        body: 'İptal ettiğiniz iş için alınan ödeme iade edildi. Tutarın kartınıza yansıma süresi bankanıza bağlıdır.',
+        emailSubject: 'Cleanza Company | Ödemeniz iade edildi',
+        relatedJobId: jobId,
+        relatedPaymentId: paymentId,
+        actionRoute: '/job_detail',
+    }, { notificationId: `${paymentId}_late_refund_customer`, channelAllowlist: ['inApp', 'email'] });
 }
 /**
  * Gentle, in-app-only nudge for ustas paid through gider pusulası to consider

@@ -5,12 +5,13 @@ import { createIyzicoClient } from './iyzico_client';
 import { applyPaidJobSideEffects, linkVerifiedPaymentToJob, verifyCheckoutToken } from './payment_helpers';
 import { mapVerifiedState, validateRetrievedPayment } from './phase12_domain';
 import { NOTIFICATION_CHANNEL_SECRETS } from '../notifications/notification_secrets';
-import { notifyPaymentReceived } from '../notifications/notification_triggers_helpers';
+import { notifyLatePaymentRefund, notifyPaymentReceived } from '../notifications/notification_triggers_helpers';
 import { applyChangeOrderPaymentSideEffects } from '../marketplace/phase10_closure';
 import { isProductInstallJob } from '../marketplace/product_order_core';
 import { markProductOrderPaid } from '../marketplace/product_orders';
 import { afterProductCheckout } from '../marketplace/product_checkout_return';
 import { systemRefundIyzicoPayment } from './iyzico_reversal';
+import { isLatePaymentForCancelledJob } from '../marketplace/job_cancelled_statuses';
 import { TRACK_PAGE } from '../marketplace/customer_request_link_core';
 
 const db = () => admin.firestore();
@@ -22,15 +23,22 @@ function tokenFrom(req: any): string {
 /**
  * Opens the customer's jobs in the web app, where a web payer is still signed
  * in; the main site has no session. No automatic redirect: someone who paid
- * from the Android app has no session in this browser and goes back to the app.
+ * from the phone app has no session in this browser and goes back to the app.
  */
-export function paymentReturnPage(ok: boolean): string {
+export function paymentReturnPage(ok: boolean, reason?: string): string {
   const title = ok ? 'Ödeme doğrulandı' : 'Ödeme doğrulanamadı';
   const note = ok ?
     'Ödemeniz güvenli havuza alındı.' :
-    'Ödeme tamamlanamadı. Talebinizi açıp yeniden deneyebilirsiniz.';
-  return `<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;text-align:center;padding:48px 24px"><h1>${title}</h1><p>${note}</p><p><a href="${TRACK_PAGE}" style="display:inline-block;padding:14px 28px;background:#f59e0b;color:#1f2a1f;border-radius:10px;text-decoration:none;font-weight:700">Talebimi aç</a></p><p>Android uygulamasından ödediyseniz bu sayfayı kapatıp uygulamaya dönün.</p></body></html>`;
+    reason === LATE_PAYMENT_REFUNDED ?
+      'Bu talep iptal edildiği için ödemeniz iade edildi. Tutarın kartınıza yansıma süresi bankanıza bağlıdır.' :
+      reason === LATE_PAYMENT_REFUND_FAILED ?
+        'Bu talep iptal edilmişti. Ödemenizin iadesini ekibimiz yapacak, yeniden ödeme yapmayın.' :
+        'Ödeme tamamlanamadı. Talebinizi açıp yeniden deneyebilirsiniz.';
+  return `<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;text-align:center;padding:48px 24px"><h1>${title}</h1><p>${note}</p><p><a href="${TRACK_PAGE}" style="display:inline-block;padding:14px 28px;background:#f59e0b;color:#1f2a1f;border-radius:10px;text-decoration:none;font-weight:700">Talebimi aç</a></p><p>Uygulamadan ödediyseniz bu sayfayı kapatıp uygulamaya dönün.</p></body></html>`;
 }
+
+const LATE_PAYMENT_REFUNDED = 'cancelled_job_refunded';
+const LATE_PAYMENT_REFUND_FAILED = 'cancelled_job_refund_failed';
 
 export type SettleResult = { ok: boolean; reason: string; state?: string; paymentId?: string; jobId?: string };
 
@@ -91,6 +99,29 @@ export async function settleIyzicoCheckoutByToken(token: string): Promise<Settle
     await linkVerifiedPaymentToJob({ jobId: String(intent.jobId), paymentIntentId: paymentId, paymentState: 'paid_held' });
     return false;
   };
+  // The customer cancelled while the iyzico page was still open: the money goes
+  // back in full and the cancelled job stays cancelled.
+  const refundIfJobCancelled = async (): Promise<SettleResult | null> => {
+    if (intent.paymentType === 'change_order') return null;
+    const jobId = String(intent.jobId);
+    const job = (await db().collection('jobs').doc(jobId).get()).data();
+    if (!isLatePaymentForCancelledJob(job) || isProductInstallJob(job ?? {})) return null;
+    const refunded = await systemRefundIyzicoPayment(paymentId, 'late_payment_for_cancelled_job')
+      .then((result) => result.ok)
+      .catch((error) => {
+        console.error('LATE_PAYMENT_REFUND_FAILED', { paymentId, message: error instanceof Error ? error.message : String(error) });
+        return false;
+      });
+    await notifyLatePaymentRefund({ paymentId, jobId, customerId: String(intent.customerId ?? ''), refunded })
+      .catch((error) => console.error('LATE_PAYMENT_NOTIFY_FAILED', { paymentId, message: error instanceof Error ? error.message : String(error) }));
+    return {
+      ok: false,
+      reason: refunded ? LATE_PAYMENT_REFUNDED : LATE_PAYMENT_REFUND_FAILED,
+      state: refunded ? 'refunded' : 'paid_held',
+      paymentId,
+      jobId,
+    };
+  };
   const notifyPaid = async () => {
     const paidJob = (await db().collection('jobs').doc(String(intent.jobId)).get()).data() ?? {};
     await notifyPaymentReceived({
@@ -106,6 +137,8 @@ export async function settleIyzicoCheckoutByToken(token: string): Promise<Settle
   if (intent.state === 'paid_held' || intent.state === 'provider_release_approved') {
     await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: 'callback_replay_ignored', environment: paymentEnvironment, createdAt: admin.firestore.FieldValue.serverTimestamp() });
     if (intent.state === 'paid_held') {
+      const late = await refundIfJobCancelled();
+      if (late) return late;
       if (!(await applyJobSideEffects())) await notifyPaid();
     }
     return { ok: true, reason: 'already_settled', state: String(intent.state), paymentId, jobId: String(intent.jobId) };
@@ -128,6 +161,8 @@ export async function settleIyzicoCheckoutByToken(token: string): Promise<Settle
   await secretDoc.ref.update({ tokenConsumedAt: now, updatedAt: now });
   await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: state === 'paid_held' ? 'payment_verified' : state === 'fraud_review' ? 'fraud_review' : 'payment_failed', environment: paymentEnvironment, createdAt: now });
   if (state === 'paid_held') {
+    const late = await refundIfJobCancelled();
+    if (late) return late;
     if (!(await applyJobSideEffects())) await notifyPaid();
   }
   return { ok: state === 'paid_held', reason: state === 'paid_held' ? 'settled' : `state_${state}`, state, paymentId, jobId: String(intent.jobId) };
@@ -145,7 +180,7 @@ export async function verifyIyzicoCallbackHandler(req: any, res: any) {
       return null;
     });
     if (resultPage) return res.redirect(303, resultPage);
-    return res.status(outcome.ok ? 200 : 400).send(paymentReturnPage(outcome.ok));
+    return res.status(outcome.ok ? 200 : 400).send(paymentReturnPage(outcome.ok, outcome.reason));
   } catch (error) {
     console.error('IYZICO_CALLBACK_REJECTED', { correlationId: req.get?.('x-cloud-trace-context') ?? null, errorType: error instanceof Error ? error.name : 'unknown', message: error instanceof Error ? error.message : String(error) });
     return res.status(400).send(paymentReturnPage(false));

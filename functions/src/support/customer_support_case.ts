@@ -5,6 +5,7 @@ import { assertStaffPermission, loadStaffContext } from '../admin/staff_permissi
 import { normalizePhoneE164 } from '../identity/phone_verification_core';
 import { sendEmailNotification } from '../notifications/email_provider';
 import { createNotificationForUser } from '../notifications/notification_engine';
+import { NOTIFICATION_CHANNEL_SECRETS } from '../notifications/notification_secrets';
 import { triggerCustomerSupportCallbackCall } from './voice_outbound_satisfaction_call';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 
@@ -192,7 +193,7 @@ export async function submitCustomerSupportCaseHandler(request: CallableRequest)
     if (preferredCallback) {
       const toNumber = normalizePhoneE164(phone);
       if (toNumber) {
-        void triggerCustomerSupportCallbackCall({
+        await triggerCustomerSupportCallbackCall({
           caseId: crm.caseId,
           customerId: uid,
           customerName: displayName,
@@ -202,7 +203,7 @@ export async function submitCustomerSupportCaseHandler(request: CallableRequest)
         });
       }
     } else {
-      void createNotificationForUser(uid, 'customerSupportCaseReceived', {
+      await createNotificationForUser(uid, 'customerSupportCaseReceived', {
         title: 'Destek talebiniz alındı',
         body: `${mapped.labelTr} konulu talebiniz (${crm.caseNumber}) ekibimize ulaştı, en kısa sürede dönüş yapacağız.`,
         actionRoute: '/support_case_detail',
@@ -413,7 +414,7 @@ export async function processPendingCustomerSupportCasesHandler(request: Callabl
 }
 
 export const submitCustomerSupportCase = onCall(
-  { region: 'us-central1' },
+  { region: 'us-central1', secrets: [...NOTIFICATION_CHANNEL_SECRETS] },
   submitCustomerSupportCaseHandler,
 );
 export const listCustomerSupportCases = onCall(

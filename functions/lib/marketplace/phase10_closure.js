@@ -24,6 +24,7 @@ Object.defineProperty(exports, "effectiveOtpAttempts", { enumerable: true, get: 
 Object.defineProperty(exports, "MAX_OTP_ATTEMPTS", { enumerable: true, get: function () { return job_otp_delivery_1.MAX_OTP_ATTEMPTS; } });
 Object.defineProperty(exports, "OTP_ATTEMPT_WINDOW_MS", { enumerable: true, get: function () { return job_otp_delivery_1.OTP_ATTEMPT_WINDOW_MS; } });
 const notification_secrets_1 = require("../notifications/notification_secrets");
+const iyzico_config_1 = require("../payments/iyzico_config");
 const iyzico_release_1 = require("../payments/iyzico_release");
 const notification_engine_1 = require("../notifications/notification_engine");
 const db = () => (0, admin_sdk_1.adminFirestore)();
@@ -280,6 +281,8 @@ async function loadOtpGateContext(jobId, job) {
         openCorrectionCount: correctionsSnap.size,
         blockingIncidentOpen: incidentsSnap.size,
         reviewApproved,
+        // The customer pressed "İşi Onaylıyorum" (server-written record only).
+        customerReviewRecorded: !reviewsSnap.empty,
         hasFinalDelivery: !deliverySnap.empty,
         existingFinalDeliveryId: deliverySnap.empty ? null : deliverySnap.docs[0].id,
     };
@@ -536,7 +539,7 @@ exports.approveJobQualityReview = (0, https_1.onCall)({ secrets: [...notificatio
         const otp = await (0, job_otp_delivery_1.generateAndSendJobOtp)({
             scopeId: jobId,
             customerId,
-            message: (code) => `Cleanza is onay kodunuz: ${code}. Isi tamamlamak icin bu kodu girin.`,
+            message: job_otp_delivery_1.jobOtpSms,
         });
         await (0, job_otp_delivery_1.otpStateRef)(jobRef).set((0, job_otp_delivery_1.issuedOtpState)(otp), { merge: true });
     }
@@ -597,7 +600,7 @@ exports.resendJobOtp = (0, https_1.onCall)({ secrets: [...notification_secrets_1
     const otp = await (0, job_otp_delivery_1.generateAndSendJobOtp)({
         scopeId: jobId,
         customerId,
-        message: (code) => `Cleanza is onay kodunuz: ${code}. Isi tamamlamak icin bu kodu girin.`,
+        message: job_otp_delivery_1.jobOtpSms,
     });
     await (0, job_otp_delivery_1.otpStateRef)(jobRef).set((0, job_otp_delivery_1.issuedOtpState)(otp), { merge: true });
     await jobRef.set({ workflow: { otpCodeHash: (0, admin_sdk_1.adminFieldValue)().delete() }, updatedAt: ts }, { merge: true });
@@ -626,8 +629,7 @@ exports.requestJobCorrection = (0, https_1.onCall)(async (request) => {
     }
     const status = String(job.status ?? '');
     const activeExisting = String(job.activeCorrectionId ?? '').trim();
-    if ((status === 'correction_required' || status === 'correction_resubmitted') &&
-        activeExisting) {
+    if (status === 'correction_required' && activeExisting) {
         return {
             ok: true,
             correctionId: activeExisting,
@@ -644,12 +646,12 @@ exports.requestJobCorrection = (0, https_1.onCall)(async (request) => {
         .collection(JOB_CORRECTIONS)
         .where('jobId', '==', jobId)
         .where('status', 'in', ['open', 'resubmitted', 'in_progress'])
-        .limit(1)
         .get();
-    if (!open.empty) {
+    const stillOpen = open.docs.find((d) => String(d.data().status) !== 'resubmitted');
+    if (stillOpen) {
         return {
             ok: true,
-            correctionId: open.docs[0].id,
+            correctionId: stillOpen.id,
             idempotent: true,
             status: 'correction_required',
         };
@@ -669,6 +671,11 @@ exports.requestJobCorrection = (0, https_1.onCall)(async (request) => {
     }
     const correctionId = `jcorr_${(0, crypto_1.randomBytes)(8).toString('hex')}`;
     const ts = (0, admin_sdk_1.adminFieldValue)().serverTimestamp();
+    // The usta's fix did not satisfy the customer: that round ends and a new one
+    // starts. It used to be answered "already open", so the usta never heard.
+    for (const doc of open.docs) {
+        await doc.ref.set({ status: 'closed', closedAt: ts, closedBy: uid, closedReason: 'new_correction_requested' }, { merge: true });
+    }
     await db().collection(JOB_CORRECTIONS).doc(correctionId).set({
         correctionId,
         jobId,
@@ -778,7 +785,7 @@ exports.submitJobCorrection = (0, https_1.onCall)(async (request) => {
  * confirmJobOtp (createFinalDeliveryRecord, revokeOperationalAddressAccess)
  * rather than a second parallel closure workflow.
  */
-exports.adminForceCompleteJob = (0, https_1.onCall)(async (request) => {
+exports.adminForceCompleteJob = (0, https_1.onCall)({ secrets: [iyzico_config_1.IYZICO_API_KEY, iyzico_config_1.IYZICO_SECRET_KEY, ...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS] }, async (request) => {
     const ctx = await (0, staff_permissions_1.loadStaffContext)(request);
     (0, staff_permissions_1.assertStaffPermission)(ctx, 'jobs.force_closure');
     const actorUid = request.auth.uid;
@@ -889,7 +896,7 @@ exports.adminForceCompleteJob = (0, https_1.onCall)(async (request) => {
     // bırakılır — bkz. confirm_job_otp.ts'teki aynı not (owner kararı,
     // 2026-10-07). autoReleaseIyzicoPaymentForJob zaten mock işleri kendi
     // içinde atlıyor, asla bu kapanışı bloklamaz.
-    void (0, iyzico_release_1.autoReleaseIyzicoPaymentForJob)(jobId);
+    await (0, iyzico_release_1.autoReleaseIyzicoPaymentForJob)(jobId);
     await db()
         .collection('adminAuditEvents')
         .add({

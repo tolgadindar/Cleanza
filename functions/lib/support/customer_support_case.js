@@ -11,6 +11,7 @@ const staff_permissions_1 = require("../admin/staff_permissions");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
 const email_provider_1 = require("../notifications/email_provider");
 const notification_engine_1 = require("../notifications/notification_engine");
+const notification_secrets_1 = require("../notifications/notification_secrets");
 const voice_outbound_satisfaction_call_1 = require("./voice_outbound_satisfaction_call");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const SUPPORT_INBOX = 'info@cleanza.com.tr';
@@ -173,7 +174,7 @@ async function submitCustomerSupportCaseHandler(request) {
         if (preferredCallback) {
             const toNumber = (0, phone_verification_core_1.normalizePhoneE164)(phone);
             if (toNumber) {
-                void (0, voice_outbound_satisfaction_call_1.triggerCustomerSupportCallbackCall)({
+                await (0, voice_outbound_satisfaction_call_1.triggerCustomerSupportCallbackCall)({
                     caseId: crm.caseId,
                     customerId: uid,
                     customerName: displayName,
@@ -184,7 +185,7 @@ async function submitCustomerSupportCaseHandler(request) {
             }
         }
         else {
-            void (0, notification_engine_1.createNotificationForUser)(uid, 'customerSupportCaseReceived', {
+            await (0, notification_engine_1.createNotificationForUser)(uid, 'customerSupportCaseReceived', {
                 title: 'Destek talebiniz alındı',
                 body: `${mapped.labelTr} konulu talebiniz (${crm.caseNumber}) ekibimize ulaştı, en kısa sürede dönüş yapacağız.`,
                 actionRoute: '/support_case_detail',
@@ -372,6 +373,6 @@ async function processPendingCustomerSupportCasesHandler(request) {
         processedCaseNumbers,
     };
 }
-exports.submitCustomerSupportCase = (0, https_1.onCall)({ region: 'us-central1' }, submitCustomerSupportCaseHandler);
+exports.submitCustomerSupportCase = (0, https_1.onCall)({ region: 'us-central1', secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS] }, submitCustomerSupportCaseHandler);
 exports.listCustomerSupportCases = (0, https_1.onCall)({ region: 'us-central1' }, listCustomerSupportCasesHandler);
 exports.processPendingCustomerSupportCases = (0, https_1.onCall)({ region: 'us-central1' }, processPendingCustomerSupportCasesHandler);

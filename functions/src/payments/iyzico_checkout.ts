@@ -18,6 +18,8 @@ import { checkoutIdentityNumber, readCustomerIdentityNumber } from './customer_i
 import { notifyFinanceProfileIncomplete } from '../notifications/notification_triggers_helpers';
 import { isProductInstallJob, productOrderOfferId, productOrderStage } from '../marketplace/product_order_core';
 import { holdInstallSlot, requestedSlotOf } from '../marketplace/product_install_slots';
+import { isCancelledJobStatus } from '../marketplace/job_cancelled_statuses';
+import { NOTIFICATION_CHANNEL_SECRETS } from '../notifications/notification_secrets';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const Iyzipay = require('iyzipay');
@@ -30,6 +32,16 @@ type CheckoutRequest = {
   actingRole?: string;
 };
 const db = () => admin.firestore();
+
+/** States in which the customer's money is held or already passed on. */
+export const SETTLED_PAYMENT_STATES: ReadonlySet<string> = new Set([
+  'paid_held',
+  'fraud_review',
+  'release_pending',
+  'release_failed',
+  'provider_release_approved',
+  'refund_pending',
+]);
 
 /**
  * P1: corporate jobs are approved against job.estimatedAmount, but the real
@@ -123,6 +135,9 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
   if (!jobSnap.exists) throw new HttpsError('not-found', 'Ödeme kapsamı bulunamadı.');
   const job = jobSnap.data() ?? {};
   const user = userSnap.data() ?? {};
+  if (isCancelledJobStatus(job.status)) {
+    throw new HttpsError('failed-precondition', 'Bu talep iptal edildiği için ödeme alınamaz.');
+  }
   // Ürün + montaj siparişi: teklif kaydı yok (acceptedOfferId = product_<jobId>);
   // usta tutarı ve adet sunucuya özel productOrderPrivate/{jobId}'den okunur.
   const productOrder = isProductInstallJob(job);
@@ -289,6 +304,10 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
   const privateRef = db().collection('paymentPrivate').doc(paymentId);
   const existing = await paymentRef.get();
   const existingPrivate = await privateRef.get();
+  // Money already taken for this offer: a second page would charge the card twice.
+  if (existing.exists && SETTLED_PAYMENT_STATES.has(String(existing.data()?.state))) {
+    throw new HttpsError('failed-precondition', 'Bu iş için ödeme zaten alındı.');
+  }
   const expiresAt = existingPrivate.data()?.checkoutExpiresAt?.toMillis?.() ?? 0;
   if (existing.exists && ['awaiting_customer_payment', 'verification_pending'].includes(String(existing.data()?.state)) && expiresAt > Date.now()) {
     return {
@@ -335,7 +354,7 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
     const data = current.data() ?? {};
     const activeLease = data.state === 'initialization_pending' &&
       Number(data.initializationLeaseUntil?.toMillis?.() ?? 0) > Date.now();
-    if (activeLease) return false;
+    if (activeLease || SETTLED_PAYMENT_STATES.has(String(data.state))) return false;
     transaction.set(paymentRef, {
       paymentIntentId: paymentId,
       customerId: uid,
@@ -412,6 +431,6 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
 }
 
 export const createIyzicoCheckoutSession = onCall(
-  { region: PRODUCT_PAGE_CALLABLE_REGIONS, secrets: [IYZICO_API_KEY, IYZICO_SECRET_KEY], enforceAppCheck: true },
+  { region: PRODUCT_PAGE_CALLABLE_REGIONS, secrets: [IYZICO_API_KEY, IYZICO_SECRET_KEY, ...NOTIFICATION_CHANNEL_SECRETS], enforceAppCheck: true },
   createIyzicoCheckoutSessionHandler,
 );

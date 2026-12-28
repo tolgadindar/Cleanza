@@ -7,6 +7,7 @@ const https_1 = require("firebase-functions/v2/https");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const customer_open_jobs_policy_1 = require("./customer_open_jobs_policy");
 const customer_active_flow_1 = require("./customer_active_flow");
+const provider_job_lock_1 = require("./provider_job_lock");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const CUSTOMER_CANCELLABLE = new Set([
     'waiting_offers',
@@ -91,11 +92,25 @@ async function writeCancellationTaskLog(params) {
         console.error('CUSTOMER_JOB_CANCEL_TASKLOG_FAILED', { jobId: params.jobId, error });
     });
 }
-async function closePendingOffers(jobId) {
+/**
+ * Writes the new status only if nobody (usta, staff, a payment that just
+ * arrived) moved the job since it was read; otherwise the customer retries.
+ */
+async function updateJobIfUnchanged(jobRef, expectedStatus, patch) {
+    await db().runTransaction(async (tx) => {
+        const fresh = await tx.get(jobRef);
+        if (normalizeStatus(fresh.data()?.status) !== expectedStatus) {
+            throw new https_1.HttpsError('aborted', 'İşin durumu az önce değişti. Sayfayı yenileyip tekrar deneyin.');
+        }
+        tx.update(jobRef, patch);
+    });
+}
+/** Also the accepted offer: the usta must not keep seeing a won job. */
+async function closeOpenOffers(jobId) {
     const snap = await db()
         .collection('offers')
         .where('jobId', '==', jobId)
-        .where('status', '==', 'pending')
+        .where('status', 'in', ['pending', 'accepted'])
         .get();
     if (snap.empty)
         return;
@@ -144,7 +159,7 @@ async function cancelCustomerJobHandler(request) {
         if (!CUSTOMER_CANCEL_REVIEW.has(previousStatus)) {
             throw new https_1.HttpsError('failed-precondition', 'Bu aşamada iptal talebi oluşturulamaz.');
         }
-        await jobRef.update({
+        await updateJobIfUnchanged(jobRef, previousStatus, {
             status: 'customer_cancel_requested',
             updatedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
             lastStatusAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
@@ -172,7 +187,7 @@ async function cancelCustomerJobHandler(request) {
         }
         throw new https_1.HttpsError('failed-precondition', 'Bu iş şu anda iptal edilemez.');
     }
-    await jobRef.update({
+    await updateJobIfUnchanged(jobRef, previousStatus, {
         status: 'cancelled',
         offerStatus: 'closed',
         cancelledAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(),
@@ -184,8 +199,12 @@ async function cancelCustomerJobHandler(request) {
         ...(cancelReason ? { cancelReason, cancellationReasonText: cancelReason } : {}),
         ...(cancellationReasonCode ? { cancellationReasonCode } : {}),
     });
-    await closePendingOffers(jobId).catch((error) => {
+    await closeOpenOffers(jobId).catch((error) => {
         console.error('CUSTOMER_JOB_CANCEL_OFFER_CLEANUP_FAILED', { jobId, error });
+    });
+    const providerId = String(job.acceptedProviderId ?? job.providerId ?? '').trim();
+    await (0, provider_job_lock_1.releaseProviderFromJob)(providerId, jobId).catch((error) => {
+        console.error('CUSTOMER_JOB_CANCEL_PROVIDER_RELEASE_FAILED', { jobId, error });
     });
     await (0, customer_active_flow_1.releaseCustomerActiveFlow)(customerId, { onlyIfJobId: jobId });
     console.log('CUSTOMER_ACTIVE_JOB_CLEARED', { jobId, customerId });

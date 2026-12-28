@@ -2,6 +2,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import { notifyOfferAccepted } from '../notifications/notification_triggers_helpers';
+import { NOTIFICATION_CHANNEL_SECRETS } from '../notifications/notification_secrets';
 import {
   assertLegalRequirements,
   LegalProtectedAction,
@@ -21,7 +22,9 @@ import {
 
 const db = () => adminFirestore();
 
-export const acceptOfferForJob = onCall(async (request) => {
+export const acceptOfferForJob = onCall(
+  { secrets: [...NOTIFICATION_CHANNEL_SECRETS] },
+  async (request) => {
   const uid = request.auth?.uid;
   if (!uid) {
     throw new HttpsError('unauthenticated', 'Giriş gerekli');
@@ -266,4 +269,5 @@ export const acceptOfferForJob = onCall(async (request) => {
     acceptedOfferId: offerId,
     acceptedProviderId: providerId,
   };
-});
+},
+);

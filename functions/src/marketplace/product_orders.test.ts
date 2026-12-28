@@ -592,11 +592,12 @@ describe('usta gözünden: müşterinin SMS kodu teslim onayıdır, usta telefon
     assert.equal(smsCodeIsDeliveryAcceptance({ ...base, matchedSmsCode: false }), false);
   });
 
-  it('confirmJobOtp: yalnız SMS koduyla eşleşen ürün siparişinde sözleşme şartı atlanır ve kayda yazılır', () => {
+  it('confirmJobOtp: SMS koduyla eşleşen ürün siparişinde sözleşme şartı atlanır ve kayda yazılır', () => {
     const src = read('payments/confirm_job_otp.ts');
     assert.match(src, /matchedSmsCode: otpMatchesHash,/);
     assert.match(src, /if \(customerId && !acceptedBySmsCode\) \{\s*await assertLegalRequirements\(/);
-    assert.match(src, /acceptedBySmsCode \? \{ deliveryAcceptedVia: 'sms_code_given_to_seller' \} : \{\}/);
+    assert.match(src, /\.\.\.\(acceptedBySmsCode\s*\?/);
+    assert.match(src, /'sms_code_given_to_seller'/);
     // The wrong-code branch still comes first: a wrong code never reaches the waiver.
     assert.ok(src.indexOf("throw new HttpsError('invalid-argument', 'Onay kodu hatalı.')") < src.indexOf('const acceptedBySmsCode'));
     // The buyer's SMS says what handing the code over means.
