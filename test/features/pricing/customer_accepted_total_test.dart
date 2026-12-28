@@ -48,8 +48,12 @@ void main() {
     final server = File(
       'functions/src/notifications/offer_received_copy.ts',
     ).readAsStringSync();
+    final link = File(
+      'lib/core/routing/customer_job_link.dart',
+    ).readAsStringSync();
     final home = File('lib/screens/home_screen.dart').readAsStringSync();
     expect(server, contains('/#/customer-home?is='));
-    expect(home, contains("takeStartupQueryParam('is')"));
+    expect(link, contains("_param = 'is'"));
+    expect(home, contains('CustomerJobLink.take()'));
   });
 }
