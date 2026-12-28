@@ -27,7 +27,6 @@ import '../widgets/customer/category_subtitle_tile.dart';
 import 'customer/cleanza_rehber_chat_screen.dart';
 // Acil Usta Ekranı importu
 import 'emergency_screen.dart';
-import 'emergency_job_waiting_screen.dart';
 // Profil Ekranı importu
 import 'profile_screen.dart';
 // Usta Profil Detayı
@@ -39,7 +38,6 @@ import 'login_screen.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../models/user_model.dart';
-import '../models/job_card.dart';
 import '../utils/turkish_cities.dart'; // Türkiye'nin 81 ili
 import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
@@ -51,8 +49,7 @@ import '../core/shell/workspace_destinations.dart';
 import '../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../core/users/public_display_name.dart';
 import '../utils/feedback_utils.dart';
-import '../core/marketplace/emergency_job_ux.dart';
-import '../core/marketplace/job_status_mapper.dart';
+import '../core/marketplace/customer_open_jobs.dart';
 import '../core/marketplace/customer_review_prompt_policy.dart';
 import '../core/search/category_catalog_search.dart';
 import '../core/search/customer_home_search.dart';
@@ -63,14 +60,16 @@ import '../services/customer_integrity_service.dart';
 import '../core/marketplace/category_availability_service.dart';
 import '../core/presentation/category_image_assets.dart';
 import '../features/customer/category_availability_provider.dart';
+import '../features/customer/customer_open_jobs_provider.dart';
 import '../widgets/customer/customer_home_sections.dart';
 import '../widgets/customer/customer_intro_video_card.dart';
 import '../widgets/customer/customer_job_review_section.dart';
+import '../widgets/customer/customer_open_jobs_card.dart';
 import '../widgets/customer/customer_protection_card.dart';
+import '../widgets/customer/open_customer_job.dart';
 import '../widgets/support/company_facts_card.dart';
 import '../widgets/support/support_call_chip.dart';
 import '../widgets/notification_bell_button.dart';
-import '../features/products/pending_payment_target.dart';
 import '../features/products/screens/product_catalog_screen.dart';
 import '../features/products/screens/product_cart_screen.dart';
 import '../features/products/product_marketplace_service.dart';
@@ -227,6 +226,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   void _openProductsTab() {
     final idx = _destinations.indexWhere((d) => d.id == 'products');
+    if (idx >= 0) _onItemTapped(idx);
+  }
+
+  void _openJobsTab() {
+    _showProject = false;
+    final idx = _destinations.indexWhere((d) => d.id == 'active_job');
     if (idx >= 0) _onItemTapped(idx);
   }
 
@@ -450,6 +455,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       case 'active_job':
         return CustomerJobsTab(
           showProject: _showProject,
+          hasProject: ref.watch(
+            customerOpenJobsProvider.select(
+              (jobs) => jobs.any((o) => CustomerOpenJobs.isProject(o.job)),
+            ),
+          ),
           onChanged: (v) => setState(() => _showProject = v),
           hideSelector: _activeJobEmbeddedPushed,
           activeJob: Navigator(
@@ -489,9 +499,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final cartCount = ref.watch(productCartProvider.select((c) => c.itemCount));
+    final waitingJobCount = ref.watch(
+      customerOpenJobsProvider.select(
+        (jobs) => jobs.where((job) => job.needsAction).length,
+      ),
+    );
+    final uid = ref.watch(currentUserProvider).valueOrNull?.uid ?? '';
+    final unreadCount = ref.watch(
+      unreadMessagesBySenderProvider(uid).select(
+        (counts) =>
+            (counts.valueOrNull ?? const {}).values.fold(0, (a, b) => a + b),
+      ),
+    );
+    final badges = {
+      'active_job': waitingJobCount,
+      'messages': unreadCount,
+      'cart': cartCount,
+    };
     final destinations = [
-      for (final d in _destinations)
-        d.id == 'cart' ? d.withBadge(cartCount) : d,
+      for (final d in _destinations) d.withBadge(badges[d.id] ?? 0),
     ];
     final safeIndex = _selectedIndex.clamp(0, destinations.length - 1);
 
@@ -537,26 +563,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   // --- ANA SAYFA İÇERİĞİ ---
-  // --- ANA SAYFA İÇERİĞİ ---
-  // Kaç iş "ödeme bekliyor" durumunda — sadece ödeme bannerını dinler, ana
-  // içerik ağacının tamamı iş güncellemelerinde yeniden çizilmesin diye
-  // ayrı bir Consumer içinde hesaplanır (bkz. pending-payment banner).
-  List<JobCard> _pendingPaymentJobs(WidgetRef ref) {
-    final currentUser = FirebaseAuth.instance.currentUser;
-    if (currentUser == null) return const [];
-    final jobsAsync = ref.watch(customerJobsProvider(currentUser.uid));
-    return jobsAsync.when(
-      data: (jobs) => jobs.where((job) {
-        final status = JobStatusMapper.normalize(job.firestoreStatus);
-        return status == JobStatusValue.paymentPending &&
-            (job.paymentStatus == PaymentStatus.pending ||
-                job.paymentStatus == PaymentStatus.odemeAlinmadi);
-      }).toList(),
-      loading: () => const [],
-      error: (_, __) => const [],
-    );
-  }
-
   Widget _buildHomeContent(WidgetRef ref) {
     final isSearching = _searchKeyword.trim().length >= 2;
     final usesBottomBar =
@@ -584,6 +590,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Açık işi olan müşteri önce işini görür; işi yoksa kart çıkmaz.
+            // Ayrı Consumer: iş güncellemesi ana sayfanın tamamını çizmesin.
+            if (!isSearching)
+              Consumer(
+                builder: (context, ref, _) => CustomerOpenJobsCard(
+                  jobs: ref.watch(customerOpenJobsProvider),
+                  onOpen: (job) => openCustomerJob(context, job),
+                  onSeeAll: _openJobsTab,
+                ),
+              ),
             // 30 gün avize odağı (sahibin isteği, 18 Ara 2026): ana sayfaya
             // giren herkes önce avizeleri görür. Ürün yoksa şerit gizlenir.
             if (!isSearching)
@@ -653,104 +669,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                               height: 1.35,
                             ),
                           ),
-                        ),
-
-                        Consumer(
-                          builder: (context, ref, _) {
-                            final pendingPaymentJobs = _pendingPaymentJobs(ref);
-                            final pendingPaymentCount =
-                                pendingPaymentJobs.length;
-                            if (pendingPaymentCount <= 0) {
-                              return const SizedBox.shrink();
-                            }
-                            return Padding(
-                              padding: EdgeInsets.only(top: 16.h),
-                              child: InkWell(
-                                key: const Key('home_pending_payment_banner'),
-                                // Ürün siparişleri "İşlerim"de listelenmez;
-                                // hepsi ürün siparişiyse sipariş listesine git.
-                                onTap: () {
-                                  if (pendingPaymentTargetFor(
-                                        pendingPaymentJobs,
-                                      ) ==
-                                      PendingPaymentTarget.productOrders) {
-                                    Navigator.of(
-                                      context,
-                                    ).pushNamed('/my_product_orders');
-                                  } else {
-                                    _showProject = false;
-                                    _onItemTapped(1); // İşlerim sekmesine git
-                                  }
-                                },
-                                child: Container(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 12,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors
-                                        .red
-                                        .shade400, // Dikkat çekici renk
-                                    borderRadius: BorderRadius.circular(12),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.red.withOpacity(0.3),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 4),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.all(8),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withOpacity(0.2),
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: const Icon(
-                                          Icons.payment,
-                                          color: Colors.white,
-                                          size: 20,
-                                        ),
-                                      ),
-                                      SizedBox(width: 12.w),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            const Text(
-                                              "Ödeme Bekleyen İşiniz Var",
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 14,
-                                              ),
-                                            ),
-                                            Text(
-                                              "$pendingPaymentCount adet iş ödeme onayı bekliyor.",
-                                              style: TextStyle(
-                                                color: Colors.white.withOpacity(
-                                                  0.9,
-                                                ),
-                                                fontSize: 12,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const Icon(
-                                        Icons.arrow_forward_ios,
-                                        color: Colors.white,
-                                        size: 16,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
                         ),
 
                         SizedBox(height: heroSearchGap),
@@ -849,8 +767,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               _buildMoreInfoLink(),
               SizedBox(height: 20.h),
               _buildEmergencyCard(),
-              SizedBox(height: 16.h),
-              _buildActiveEmergencyRequests(ref),
               SizedBox(height: 24.h),
               _buildPendingReviewCard(ref),
               CustomerHomeSections.priceResearchEntry(
@@ -1810,42 +1726,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               ),
             ),
           ),
-        );
-      },
-    );
-  }
-
-  Widget _buildActiveEmergencyRequests(WidgetRef ref) {
-    final currentUser = FirebaseAuth.instance.currentUser;
-    if (currentUser == null) return const SizedBox.shrink();
-
-    // Ayrı Consumer: aktif iş güncellemeleri yalnızca bu bölümü yeniden
-    // çizsin, ana sayfanın tamamını değil.
-    return Consumer(
-      builder: (context, ref, _) {
-        final jobsAsync = ref.watch(customerJobsProvider(currentUser.uid));
-        return jobsAsync.when(
-          data: (jobs) {
-            final activeEmergency = jobs
-                .where(EmergencyJobUx.isActiveEmergencyJob)
-                .toList();
-            if (activeEmergency.isEmpty) return const SizedBox.shrink();
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final job in activeEmergency) ...[
-                  _ActiveEmergencyHomeCard(
-                    jobId: job.id,
-                    category: job.category,
-                  ),
-                  SizedBox(height: 12.h),
-                ],
-              ],
-            );
-          },
-          loading: () => const SizedBox.shrink(),
-          error: (_, __) => const SizedBox.shrink(),
         );
       },
     );
@@ -3596,95 +3476,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 }
 
-class _ActiveEmergencyHomeCard extends StatelessWidget {
-  const _ActiveEmergencyHomeCard({required this.jobId, required this.category});
-
-  final String jobId;
-  final String category;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => EmergencyJobWaitingScreen(jobId: jobId),
-            ),
-          );
-        },
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          width: double.infinity,
-          padding: EdgeInsets.all(16.w),
-          decoration: BoxDecoration(
-            color: AppTheme.surfaceOlive,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: AppTheme.accentMustard.withValues(alpha: 0.55),
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: EdgeInsets.all(10.w),
-                decoration: BoxDecoration(
-                  color: AppTheme.accentMustard.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.flash_on_rounded,
-                  color: AppTheme.accentMustard,
-                ),
-              ),
-              SizedBox(width: 12.w),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      EmergencyJobUx.waitingTitle,
-                      style: TextStyle(
-                        color: AppTheme.textCream,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                      ),
-                    ),
-                    SizedBox(height: 4.h),
-                    Text(
-                      category,
-                      style: TextStyle(
-                        color: AppTheme.textCream.withValues(alpha: 0.75),
-                        fontSize: 13,
-                      ),
-                    ),
-                    SizedBox(height: 6.h),
-                    Text(
-                      EmergencyJobUx.waitingStatusLabel,
-                      style: TextStyle(
-                        color: AppTheme.accentMustard,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.arrow_forward_ios_rounded,
-                color: AppTheme.textCream.withValues(alpha: 0.65),
-                size: 16,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class CampaignDetailScreen extends StatelessWidget {
   const CampaignDetailScreen({super.key});
 
@@ -3836,6 +3627,9 @@ class ChatListScreen extends ConsumerWidget {
     }
 
     final chatsAsync = ref.watch(userChatsProvider(currentUser.uid));
+    final unreadBySender =
+        ref.watch(unreadMessagesBySenderProvider(currentUser.uid)).valueOrNull ??
+        const <String, int>{};
 
     final colorScheme = Theme.of(context).colorScheme;
     // embedded (no own Scaffold/AppBar): this screen is always rendered as
@@ -3895,8 +3689,6 @@ class ChatListScreen extends ConsumerWidget {
               );
               final lastMessage = chat['lastMessage'] as String? ?? '';
               final lastMessageTime = chat['lastMessageTime'] as Timestamp?;
-              final lastMessageSenderId =
-                  chat['lastMessageSenderId'] as String?;
               final jobId = chat['jobId'] as String?;
 
               // Diğer kullanıcının bilgilerini çek
@@ -3910,7 +3702,7 @@ class ChatListScreen extends ConsumerWidget {
                         ? PublicDisplayName.providerFallback
                         : PublicDisplayName.customerFallback,
                   );
-                  final isUnread = lastMessageSenderId != currentUser.uid;
+                  final isUnread = (unreadBySender[otherUserId] ?? 0) > 0;
 
                   String timeText = '';
                   if (lastMessageTime != null) {

@@ -4139,6 +4139,23 @@ class FirestoreService {
         .map((snapshot) => snapshot.docs.length);
   }
 
+  /// Unread messages of [userId], counted per sender.
+  Stream<Map<String, int>> watchUnreadMessagesBySender(String userId) {
+    return _firestore
+        .collection('messages')
+        .where('receiverId', isEqualTo: userId)
+        .where('isRead', isEqualTo: false)
+        .snapshots()
+        .map((snapshot) {
+          final counts = <String, int>{};
+          for (final doc in snapshot.docs) {
+            final sender = doc.data()['senderId']?.toString() ?? '';
+            counts[sender] = (counts[sender] ?? 0) + 1;
+          }
+          return counts;
+        });
+  }
+
   /// Sunucu tarafı doğrulama gerektirir (müşteri gerçekten bu işin sahibi
   /// mi, iş tamamlanmış mı, iş başına tek yorum) — bkz.
   /// functions/src/marketplace/job_reviews.ts (submitJobReview). Client

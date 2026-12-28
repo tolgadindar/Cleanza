@@ -328,6 +328,14 @@ final unreadMessageCountProvider = StreamProvider.family<int, String>((
   return firestoreService.getUnreadMessageCount(userId);
 });
 
+/// Unread messages per sender: the Mesajlar badge and the dot on each chat.
+final unreadMessagesBySenderProvider =
+    StreamProvider.family<Map<String, int>, String>((ref, userId) {
+      if (userId.isEmpty) return const Stream.empty();
+      final firestoreService = ref.watch(firestoreServiceProvider);
+      return firestoreService.watchUnreadMessagesBySender(userId);
+    });
+
 // ==================== REVIEWS (YORUMLAR) PROVIDERS ====================
 
 // Provider Reviews Provider - Usta için yorumlar

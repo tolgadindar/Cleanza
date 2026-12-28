@@ -51,6 +51,7 @@ Always-loaded summary. This file is canonical-paths-and-ownership only — no ex
 | Media upload | `lib/features/job_create/services/job_media_upload_service.dart`; backend validation `discovery_media_validation.ts` |
 | Job creation | `functions/src/marketplace/create_customer_job_request.ts` (`createCustomerJobRequest`) — idempotent on `jobId`, never bypass with a direct client write |
 | Lifecycle status mapping | `functions/src/marketplace/customer_open_jobs_policy.ts` (`CUSTOMER_JOB_TERMINAL_STATUSES`) |
+| Customer's open jobs (home card, İşlerim tab, tab badges) | `lib/core/marketplace/customer_open_jobs.dart` (what is open, what waits for the customer, status line, button), provider `lib/features/customer/customer_open_jobs_provider.dart`, card `lib/widgets/customer/customer_open_jobs_card.dart`, target screen `lib/widgets/customer/open_customer_job.dart`. The list comes from the customer's jobs, never from `users.activeCustomerJobId` alone; the 7-day window (`customer_job_matcher.dart`) closes only unanswered listings. Badges: İşlerim = jobs waiting for the customer, Mesajlar = unread messages (`unreadMessagesBySenderProvider`) |
 | Customer cancellation | Backend `customer_job_cancellation.ts` (`cancelCustomerJob`); client `customer_cancellation_policy.dart` |
 | Active-flow reconciliation | `customer_job_cancellation.ts` (`reconcileCustomerActiveFlow`), `customer_active_flow.ts` (`releaseCustomerActiveFlow`) |
 | Provider eligibility | `functions/src/marketplace/provider_eligibility.ts` (verify exact filename), `regulated_credentials.ts` |

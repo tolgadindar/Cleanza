@@ -3,7 +3,9 @@ import '../../models/job_card.dart';
 import 'job_list_sorting.dart';
 import 'job_status_mapper.dart';
 
-/// Customer-side job listing window and filters (7-day active vs expired/history).
+/// Customer-side job filters (active vs history). The 7-day window only closes
+/// a listing nobody answered; a job with an offer, a payment or an usta stays
+/// active until it ends.
 class CustomerJobMatcher {
   CustomerJobMatcher._();
 
@@ -24,12 +26,23 @@ class CustomerJobMatcher {
 
   static bool isHistoryJob(JobCard job, {DateTime? now}) {
     if (JobStatusMapper.isTerminal(job.firestoreStatus, job: job)) return true;
-    return isExpired(job, now: now);
+    return _isUnansweredListing(job) && isExpired(job, now: now);
   }
 
-  static bool isActiveJob(JobCard job, {DateTime? now}) {
-    if (isHistoryJob(job, now: now)) return false;
-    return isWithinActiveWindow(job, now: now);
+  static bool isActiveJob(JobCard job, {DateTime? now}) =>
+      !isHistoryJob(job, now: now);
+
+  static bool _isUnansweredListing(JobCard job) {
+    // Cleanza arranges the usta itself: the ad window does not apply.
+    if (job.cleanzaManaged || job.offerCount > 0) return false;
+    const unanswered = {
+      JobStatusValue.draft,
+      JobStatusValue.pendingPhoneVerification,
+      JobStatusValue.waitingOffers,
+      JobStatusValue.readyForOffers,
+      JobStatusValue.offerWaiting,
+    };
+    return unanswered.contains(JobStatusMapper.resolveStatus(job));
   }
 
   static List<JobCard> filterActiveJobs(List<JobCard> jobs, {DateTime? now}) {
