@@ -1,7 +1,14 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../core/notifications/push_target.dart';
 
 /// Firebase Cloud Messaging (FCM) + local push display.
 class PushNotificationService {
@@ -16,6 +23,7 @@ class PushNotificationService {
   PushNotificationService._();
 
   String? _initializedForUid;
+  StreamSubscription<String>? _tokenRefreshSub;
 
   Future<void> initialize() async {
     const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -55,7 +63,6 @@ class PushNotificationService {
   }
 
   void _onNotificationTapped(NotificationResponse response) {
-    debugPrint('Notification tapped: ${response.payload}');
     if (response.payload != null) {
       handlePayload(response.payload!);
     }
@@ -74,15 +81,24 @@ class PushNotificationService {
       );
 
       if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-        final token = await _messaging.getToken();
-        debugPrint('FCM Token: $token');
-        return token;
+        await _waitForApnsToken();
+        return await _messaging.getToken();
       }
       debugPrint('Notification izni verilmedi');
       return null;
     } catch (e) {
       debugPrint('FCM token alma hatası: $e');
       return null;
+    }
+  }
+
+  /// On an iPhone getToken() fails until Apple has handed over its own token,
+  /// which can take a few seconds after the permission question.
+  Future<void> _waitForApnsToken() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
+    for (var i = 0; i < 10; i++) {
+      if (await _messaging.getAPNSToken() != null) return;
+      await Future<void>.delayed(const Duration(seconds: 1));
     }
   }
 
@@ -101,15 +117,47 @@ class PushNotificationService {
     if (_initializedForUid == userId) return;
     _initializedForUid = userId;
 
+    // One listener for the account that is signed in now. It starts before
+    // getToken(): a token that arrives late is delivered here.
+    await _tokenRefreshSub?.cancel();
+    _tokenRefreshSub = _messaging.onTokenRefresh.listen((newToken) {
+      if (FirebaseAuth.instance.currentUser?.uid == userId) {
+        unawaited(saveTokenToFirestore(userId, newToken));
+      }
+    });
+
     final token = await getToken();
+    if (_initializedForUid != userId) return;
     if (token != null) {
       await saveTokenToFirestore(userId, token);
+    } else {
+      // Asked again at the next sign-in event instead of never.
+      _initializedForUid = null;
     }
+  }
 
-    _messaging.onTokenRefresh.listen((newToken) async {
-      debugPrint('FCM Token yenilendi: $newToken');
-      await saveTokenToFirestore(userId, newToken);
-    });
+  /// Before sign-out: this phone stops receiving the notifications of the
+  /// account that is leaving. Never blocks or fails the sign-out.
+  Future<void> detachFromUser() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    _initializedForUid = null;
+    await _tokenRefreshSub?.cancel();
+    _tokenRefreshSub = null;
+    if (kIsWeb || uid == null) return;
+    try {
+      await _firestore
+          .collection('users')
+          .doc(uid)
+          .update({'fcmToken': FieldValue.delete()})
+          .timeout(const Duration(seconds: 3));
+    } catch (e) {
+      debugPrint('Push token could not be cleared from the account: $e');
+    }
+    try {
+      await _messaging.deleteToken().timeout(const Duration(seconds: 3));
+    } catch (e) {
+      debugPrint('Push token could not be deleted: $e');
+    }
   }
 
   static Future<void> backgroundMessageHandler(RemoteMessage message) async {
@@ -121,7 +169,7 @@ class PushNotificationService {
       _showLocalNotification(
         title: message.notification?.title ?? 'Bildirim',
         body: message.notification?.body ?? '',
-        payload: message.data.toString(),
+        payload: jsonEncode(message.data),
       );
     });
   }
@@ -166,50 +214,68 @@ class PushNotificationService {
   }
 
   void _handleDeepLink(RemoteMessage message) {
-    final data = message.data;
-    if (data.containsKey('jobId')) {
-      _navigateToJobDetail(data['jobId']!);
-    } else if (data.containsKey('chatId')) {
-      _navigateToChatDetail(data['chatId']!);
-    } else if (broadcastTapRoutes.contains(data['route'])) {
-      // CRM Toplu Mesaj tap target — same allowlist as the backend
-      // (BROADCAST_ACTION_ROUTES in broadcast_campaign.ts).
-      navigatorKey.currentState?.pushNamed(data['route']!);
-    }
+    unawaited(_open(message.data));
   }
-
-  /// Pages a broadcast push may open; mirrors BROADCAST_ACTION_ROUTES in
-  /// functions/src/notifications/broadcast_campaign.ts.
-  static const Set<String> broadcastTapRoutes = {
-    '/provider_products',
-    '/products',
-  };
 
   Future<void> handleInitialMessage() async {
     final initialMessage = await _messaging.getInitialMessage();
-    if (initialMessage != null) {
-      _handleDeepLink(initialMessage);
-    }
+    if (initialMessage != null) _handleDeepLink(initialMessage);
   }
 
   void handlePayload(String payload) {
     try {
-      if (payload.contains('jobId')) {
-        final jobIdMatch = RegExp(r'jobId: ([^,}]+)').firstMatch(payload);
-        if (jobIdMatch != null) {
-          _navigateToJobDetail(jobIdMatch.group(1)!);
-        }
-      }
+      final data = jsonDecode(payload);
+      if (data is Map<String, dynamic>) unawaited(_open(data));
     } catch (e) {
       debugPrint('Payload parse hatası: $e');
     }
   }
 
-  void _navigateToJobDetail(String jobId) {
-    navigatorKey.currentState?.pushNamed('/job_detail', arguments: jobId);
+  Future<void> _open(Map<String, dynamic> data) async {
+    final target = pushTargetOf(data);
+    if (target == null) return;
+    // A tap that starts the app arrives before the first page and before the
+    // session is restored.
+    for (var i = 0; i < 40; i++) {
+      if (navigatorKey.currentState != null &&
+          FirebaseAuth.instance.currentUser != null) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    final route = target.route == '/job_detail'
+        ? await _jobRoute(uid, target.argument!)
+        : target.route;
+    await navigatorKey.currentState?.pushNamed(
+      route,
+      arguments: target.argument,
+    );
   }
 
-  void _navigateToChatDetail(String chatId) {
-    navigatorKey.currentState?.pushNamed('/chat_detail', arguments: chatId);
+  Future<String> _jobRoute(String uid, String jobId) async {
+    Future<String?> field(String collection, String id, String name) async {
+      try {
+        final doc = await _firestore
+            .collection(collection)
+            .doc(id)
+            .get()
+            .timeout(const Duration(seconds: 5));
+        return doc.data()?[name]?.toString();
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final values = await Future.wait([
+      field('jobs', jobId, 'customerId'),
+      field('users', uid, 'userType'),
+    ]);
+    return jobRouteForViewer(
+      viewerUid: uid,
+      jobCustomerId: values[0],
+      viewerUserType: values[1],
+    );
   }
 }

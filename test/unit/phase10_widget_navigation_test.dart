@@ -70,7 +70,9 @@ void main() {
           job: _job(status: JobStatusValue.otpPending),
         ),
       );
-      expect(eligible.currentPrimaryActionKey, CurrentActionKeys.enterOtp);
+      // The usta types the code; the customer reads it out (2026-10-07).
+      expect(eligible.currentPrimaryActionKey, CurrentActionKeys.waitForProvider);
+      expect(eligible.descriptionTr, contains('ustanıza söyleyin'));
     });
 
     test('open correction shows submitCorrection to provider only', () {

@@ -57,7 +57,7 @@ async function sendPushToUser(userId, title, body, data) {
                 notification: { sound: 'default', channelId: 'default' },
             },
             apns: {
-                payload: { aps: { sound: 'default', badge: 1 } },
+                payload: { aps: { sound: 'default' } },
             },
         });
         return { status: 'sent' };

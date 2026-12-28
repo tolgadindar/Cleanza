@@ -73,7 +73,7 @@ void main() {
       expect(r.currentPrimaryActionKey, isNot(CurrentActionKeys.enterOtp));
     });
 
-    test('otp_pending → enter OTP', () {
+    test('otp_pending → customer waits, the usta types the code', () {
       final r = CurrentActionResolver.resolve(
         CurrentActionResolveContext(
           actorKey: 'supertest:customer',
@@ -82,7 +82,7 @@ void main() {
           job: _job(status: JobStatusValue.otpPending),
         ),
       );
-      expect(r.currentPrimaryActionKey, CurrentActionKeys.enterOtp);
+      expect(r.currentPrimaryActionKey, CurrentActionKeys.waitForProvider);
     });
 
     test('correction_required → provider submit correction', () {

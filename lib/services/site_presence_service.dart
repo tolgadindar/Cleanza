@@ -45,7 +45,11 @@ class SitePresenceService {
     try {
       await FirebaseFirestore.instance.collection('presence').doc(_sessionId).set({
         'lastSeen': FieldValue.serverTimestamp(),
-        'platform': kIsWeb ? 'web' : 'android',
+        'platform': kIsWeb
+            ? 'web'
+            : defaultTargetPlatform == TargetPlatform.iOS
+            ? 'ios'
+            : 'android',
         // Long-term hygiene only (Firestore TTL policy on this field) — the
         // live count query filters on `lastSeen` recency, not this.
         'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(days: 1))),

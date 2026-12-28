@@ -11,10 +11,14 @@ class CustomerSupportRequestScreen extends StatefulWidget {
     super.key,
     this.relatedJobId,
     this.testRunId,
+    this.initialCategory = 'other',
+    this.initialSubject = '',
   });
 
   final String? relatedJobId;
   final String? testRunId;
+  final String initialCategory;
+  final String initialSubject;
 
   @override
   State<CustomerSupportRequestScreen> createState() =>
@@ -24,9 +28,9 @@ class CustomerSupportRequestScreen extends StatefulWidget {
 class _CustomerSupportRequestScreenState
     extends State<CustomerSupportRequestScreen> {
   final _service = CustomerSupportService();
-  final _subject = TextEditingController();
+  late final _subject = TextEditingController(text: widget.initialSubject);
   final _description = TextEditingController();
-  String _category = 'other';
+  late String _category = widget.initialCategory;
   bool _preferredCallback = false;
   bool _submitting = false;
   String? _message;

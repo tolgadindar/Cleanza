@@ -44,6 +44,7 @@ class AuthSessionService {
           print('[AuthSession] Google disconnect (ignored): $e');
         }
       }
+      await PushNotificationService.instance.detachFromUser();
       await GoogleSignInLifecycle.instance.signOut();
       await FirebaseAuth.instance.signOut();
 

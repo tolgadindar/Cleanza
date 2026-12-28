@@ -5,24 +5,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/marketplace/customer_active_flow.dart';
 import '../core/marketplace/customer_job_lifecycle.dart';
-import '../core/marketplace/customer_job_matcher.dart';
-import '../core/marketplace/emergency_job_ux.dart';
+import '../core/marketplace/customer_open_jobs.dart';
 import '../core/marketplace/job_status_mapper.dart';
 import '../core/marketplace/project_orchestration.dart';
 import '../core/marketplace/workplan_child_ordering.dart';
 import '../core/errors/safe_user_error.dart';
 import '../core/orchestration/current_action_resolver.dart';
 import '../core/orchestration/current_action_result.dart';
-import '../core/payment/mock_payment_policy.dart';
 import '../core/shell/shell_navigation.dart';
 import '../core/theme/app_theme.dart';
 import '../core/time/job_timestamp_formatter.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
+import '../features/customer/customer_open_jobs_provider.dart';
 import '../models/job_card.dart';
 import '../services/discovery_flow_service.dart';
 import '../widgets/customer/customer_execution_model_section.dart';
-import '../widgets/customer/customer_job_listing_card.dart';
+import '../widgets/customer/customer_open_jobs_card.dart';
+import '../widgets/customer/open_customer_job.dart';
 import '../widgets/customer/provider_no_show_section.dart';
 import '../widgets/messaging/platform_chat_entry_button.dart';
 import '../widgets/customer/customer_universal_cancel_section.dart';
@@ -42,7 +42,6 @@ import 'customer_child_offers_screen.dart';
 import 'customer_project_screen.dart';
 import 'customer_quality_review_screen.dart';
 import 'customer_workplan_screen.dart';
-import 'emergency_job_waiting_screen.dart';
 import 'job_detail_screen.dart';
 import 'my_jobs_screen.dart';
 import 'payment_pending_screen.dart';
@@ -79,26 +78,28 @@ class CustomerActiveFlowScreen extends ConsumerWidget {
         ),
       ),
       data: (user) {
-        // When the customer has more than one non-terminal job, the single
-        // "activeCustomerJobId" pointer only ever names the most recently
-        // touched one — the others would otherwise silently disappear from
-        // this tab. Show a stacked list instead; an explicit overrideJobId
-        // (e.g. opened from a notification for a specific job) still wins.
+        // The "activeCustomerJobId" pointer names only the job created last, and
+        // it is cleared when that one ends, so the customer's own job list
+        // decides what is open. An explicit overrideJobId still wins.
         final wantsSpecificJob =
             overrideJobId != null && overrideJobId!.trim().isNotEmpty;
+        String? onlyOpenJobId;
         if (!wantsSpecificJob && user != null) {
-          final jobsAsync = ref.watch(customerJobsProvider(user.uid));
-          final activeJobs = jobsAsync.valueOrNull == null
-              ? null
-              : CustomerJobMatcher.filterActiveJobs(jobsAsync.valueOrNull!);
-          if (activeJobs != null && activeJobs.length > 1) {
-            return _wrap(context, _MultiActiveJobsBody(jobs: activeJobs));
+          final openJobs = ref.watch(customerOpenJobsProvider);
+          // Only a project needs the step-by-step body below; for a plain job
+          // it kept saying "Bekleyin" while an offer or a payment was waiting.
+          final onlyProject =
+              openJobs.length == 1 &&
+              CustomerOpenJobs.isProject(openJobs.first.job);
+          if (openJobs.isNotEmpty && !onlyProject) {
+            return _wrap(context, _OpenJobsBody(jobs: openJobs));
           }
+          if (onlyProject) onlyOpenJobId = openJobs.first.job.id;
         }
         String? jobId = overrideJobId?.trim();
         jobId = (jobId != null && jobId.isNotEmpty)
             ? jobId
-            : CustomerActiveFlow.activeJobId(user);
+            : onlyOpenJobId ?? CustomerActiveFlow.activeJobId(user);
         if ((jobId == null || jobId.isEmpty) &&
             SuperTestGate.isEligibleUser(user)) {
           jobId =
@@ -107,26 +108,30 @@ class CustomerActiveFlowScreen extends ConsumerWidget {
               ref.watch(superTestParentJobIdProvider);
         }
         final hasFlow =
-            (CustomerActiveFlow.hasActiveFlow(user) ||
-                (SuperTestGate.isEligibleUser(user) &&
-                    jobId != null &&
-                    jobId.isNotEmpty)) &&
             jobId != null &&
-            jobId.isNotEmpty;
+            jobId.isNotEmpty &&
+            (wantsSpecificJob ||
+                onlyOpenJobId != null ||
+                CustomerActiveFlow.hasActiveFlow(user) ||
+                SuperTestGate.isEligibleUser(user));
         if (!hasFlow) {
+          final jobsAsync = user == null
+              ? null
+              : ref.watch(customerJobsProvider(user.uid));
           return _wrap(
             context,
-            Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Şu an devam eden bir işiniz yok.\n'
-                  'Yeni iş oluşturmak için Ana Sayfa’dan kategori seçin.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppTheme.textCream, height: 1.45),
-                ),
-              ),
-            ),
+            jobsAsync != null && jobsAsync.isLoading && !jobsAsync.hasValue
+                ? Center(
+                    child: CircularProgressIndicator(
+                      color: AppTheme.accentMustard,
+                    ),
+                  )
+                : _NoOpenJobBody(
+                    message: jobsAsync != null && jobsAsync.hasError
+                        ? 'İşleriniz şu an yüklenemedi. Lütfen birazdan tekrar deneyin.'
+                        : 'Şu an açık bir işiniz yok.\n'
+                              'Yeni iş oluşturmak için Ana Sayfa’dan kategori seçin.',
+                  ),
           );
         }
         final jobAsync = ref.watch(jobByIdProvider(jobId));
@@ -189,55 +194,64 @@ class CustomerActiveFlowScreen extends ConsumerWidget {
   }
 }
 
-/// Stacked card list shown when the customer has more than one active job —
-/// reuses the same card/navigation the "İşlerim" tab (MyJobsScreen) uses, so
-/// the two screens stay visually and behaviorally consistent.
-class _MultiActiveJobsBody extends StatelessWidget {
-  const _MultiActiveJobsBody({required this.jobs});
+class _NoOpenJobBody extends StatelessWidget {
+  const _NoOpenJobBody({required this.message});
 
-  final List<JobCard> jobs;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppTheme.textCream, height: 1.45),
+            ),
+            const SizedBox(height: 8),
+            const _JobHistoryLink(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _JobHistoryLink extends StatelessWidget {
+  const _JobHistoryLink();
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const MyJobsScreen())),
+      style: TextButton.styleFrom(foregroundColor: AppTheme.accentMustard),
+      child: const Text('Geçmiş işlerim'),
+    );
+  }
+}
+
+/// Every open job with its own button, those waiting for the customer first.
+class _OpenJobsBody extends StatelessWidget {
+  const _OpenJobsBody({required this.jobs});
+
+  final List<CustomerOpenJob> jobs;
 
   @override
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
       children: [
-        Text(
-          'Aktif İşlerim',
-          style: TextStyle(
-            color: AppTheme.textCream,
-            fontSize: 24,
-            fontWeight: FontWeight.w800,
-          ),
+        CustomerOpenJobsCard(
+          jobs: jobs,
+          onOpen: (job) => openCustomerJob(context, job),
         ),
-        const SizedBox(height: 4),
-        Text(
-          '${jobs.length} aktif işiniz var. Devam etmek için birini seçin.',
-          style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.7)),
-        ),
-        const SizedBox(height: 16),
-        ...jobs.map(
-          (job) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: CustomerJobListingCard(
-              job: job,
-              onOpenDetail: () {
-                final Widget destination;
-                if (MockPaymentPolicy.isAwaitingPayment(job)) {
-                  destination = PaymentPendingScreen(jobId: job.id);
-                } else if (EmergencyJobUx.isActiveEmergencyJob(job)) {
-                  destination = EmergencyJobWaitingScreen(jobId: job.id);
-                } else {
-                  destination = JobDetailScreen(jobId: job.id);
-                }
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => destination),
-                );
-              },
-            ),
-          ),
-        ),
+        const _JobHistoryLink(),
       ],
     );
   }

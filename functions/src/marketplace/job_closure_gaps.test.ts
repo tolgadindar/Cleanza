@@ -8,6 +8,7 @@ import { paymentReturnPage } from '../payments/iyzico_callback';
 import { SETTLED_PAYMENT_STATES } from '../payments/iyzico_checkout';
 import * as allFunctions from '../index';
 import { isCancelledJobStatus, isLatePaymentForCancelledJob } from './job_cancelled_statuses';
+import { newestPayment } from './job_invoice';
 import { jobOtpSms } from './job_otp_delivery';
 import { smsCodeIsDeliveryAcceptance } from './product_order_core';
 
@@ -143,4 +144,13 @@ describe('each step of a job is told to the other side', () => {
     assert.deepEqual(step('waiting_offers', 'payment_pending', { jobKind: 'product_install', offerStatus: 'accepted' }), []);
     assert.ok(!step('payment_pending', 'cancelled', { jobKind: 'product_install' })[0].inApp);
   });
+});
+
+it('the invoice uses the newest payment record of the job', () => {
+  const doc = (id: string, ms?: number) => ({
+    id,
+    data: () => (ms === undefined ? {} : { updatedAt: { toMillis: () => ms } }) as FirebaseFirestore.DocumentData,
+  });
+  assert.equal(newestPayment([doc('old', 1), doc('new', 5), doc('none')]).id, 'new');
+  assert.equal(newestPayment([doc('only')]).id, 'only');
 });

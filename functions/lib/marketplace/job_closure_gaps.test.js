@@ -45,6 +45,7 @@ const iyzico_callback_1 = require("../payments/iyzico_callback");
 const iyzico_checkout_1 = require("../payments/iyzico_checkout");
 const allFunctions = __importStar(require("../index"));
 const job_cancelled_statuses_1 = require("./job_cancelled_statuses");
+const job_invoice_1 = require("./job_invoice");
 const job_otp_delivery_1 = require("./job_otp_delivery");
 const product_order_core_1 = require("./product_order_core");
 const read = (path) => (0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '..', '..', 'src', path), 'utf8');
@@ -161,4 +162,12 @@ function boundSecrets(name) {
         strict_1.default.deepEqual(step('waiting_offers', 'payment_pending', { jobKind: 'product_install', offerStatus: 'accepted' }), []);
         strict_1.default.ok(!step('payment_pending', 'cancelled', { jobKind: 'product_install' })[0].inApp);
     });
+});
+(0, node_test_1.it)('the invoice uses the newest payment record of the job', () => {
+    const doc = (id, ms) => ({
+        id,
+        data: () => (ms === undefined ? {} : { updatedAt: { toMillis: () => ms } }),
+    });
+    strict_1.default.equal((0, job_invoice_1.newestPayment)([doc('old', 1), doc('new', 5), doc('none')]).id, 'new');
+    strict_1.default.equal((0, job_invoice_1.newestPayment)([doc('only')]).id, 'only');
 });

@@ -142,7 +142,8 @@ class WorkspaceDestination {
   /// Bottom-bar text for screens too narrow for [label]; page titles keep [label].
   final String? shortLabel;
 
-  /// Count shown on the icon (cart); hidden when zero.
+  /// Count shown on the icon (cart, waiting jobs, unread messages); hidden
+  /// when zero.
   final int badgeCount;
 
   WorkspaceDestination withBadge(int count) => WorkspaceDestination(
@@ -155,7 +156,12 @@ class WorkspaceDestination {
   );
 
   Widget _badged(IconData data) => badgeCount > 0
-      ? Badge(label: Text('$badgeCount'), child: Icon(data))
+      ? Badge(
+          backgroundColor: const Color(0xFFD32F2F),
+          textColor: Colors.white,
+          label: Text(badgeCount > 99 ? '99+' : '$badgeCount'),
+          child: Icon(data),
+        )
       : Icon(data);
 
   NavigationDestination toNavDestination({String? text}) =>

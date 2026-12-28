@@ -278,10 +278,12 @@ export const settleLeaderboardRebatesCron = onSchedule(
     const dueSnap = await db()
       .collection('provider_rewards')
       .where('rebateStatus', '==', 'active')
-      .where('rebateExpiresAt', '<=', now)
       .get();
     for (const doc of dueSnap.docs) {
       const reward = doc.data();
+      // Checked here, not in the query: that needs a composite index.
+      const dueAt = reward.rebateExpiresAt as FirebaseFirestore.Timestamp | undefined;
+      if (!dueAt?.toDate || dueAt.toDate() > now) continue;
       const providerId = String(reward.providerId ?? '').trim();
       const rebateStartAt = (reward.rebateStartAt as FirebaseFirestore.Timestamp | undefined)?.toDate();
       const rebateExpiresAt = (reward.rebateExpiresAt as FirebaseFirestore.Timestamp | Date | undefined) as

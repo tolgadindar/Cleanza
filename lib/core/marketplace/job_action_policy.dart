@@ -67,9 +67,10 @@ class JobActionPolicy {
       'İşi tamamladığınızda süreç kapanır ve geçmişe taşınır.';
   static const completeDialogConfirm = 'Evet, Tamamla';
 
-  static const awaitingProviderOtpTitle = 'Onay kodu bekleniyor';
+  static const awaitingProviderOtpTitle = 'Kodu ustanıza söyleyin';
   static const awaitingProviderOtpBody =
-      'Usta işi tamamladı. Onay kodu bekleniyor.';
+      'Telefonunuza SMS ile 6 haneli bir kod geldi. İşten memnunsanız kodu '
+      'ustanıza söyleyin; usta girince iş kapanır.';
 
   static const inProgressBlockedTitle = 'İptal talebi oluşturabilirsiniz';
   static const inProgressBlockedBody =

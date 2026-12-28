@@ -93,8 +93,10 @@ void main() {
   test('only the seller_prospects.work scope (or a super_admin) opens the section', () {
     expect(CrmPermissionGuard.canWorkSellerProspects(_caller), isTrue);
     expect(CrmPermissionGuard.sectionAllowed(_caller, CrmSection.sellerProspects.name), isTrue);
-    // The new role sees nothing else in the CRM.
-    for (final section in CrmSection.values.where((s) => s != CrmSection.sellerProspects)) {
+    // The role sees the two seller pages and nothing else in the CRM.
+    const sellerPages = {CrmSection.sellerProspects, CrmSection.sellerApplications};
+    expect(CrmPermissionGuard.sectionAllowed(_caller, CrmSection.sellerApplications.name), isTrue);
+    for (final section in CrmSection.values.where((s) => !sellerPages.contains(s))) {
       expect(CrmPermissionGuard.sectionAllowed(_caller, section.name), isFalse, reason: section.name);
     }
     final support = _staff('customer_support_agent', scopes: {'crm.access': true, 'cases.read': true});

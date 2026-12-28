@@ -32,6 +32,16 @@ function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+/**
+ * A job has one or two payment records, so the newest is picked here: ordering
+ * in the query needs a composite index that firestore.indexes.json never had.
+ */
+export function newestPayment<T extends { data(): FirebaseFirestore.DocumentData }>(docs: T[]): T {
+  const at = (doc: T) =>
+    (doc.data().updatedAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+  return docs.reduce((newest, doc) => (at(doc) > at(newest) ? doc : newest));
+}
+
 export async function getJobInvoiceRecordHandler(request: CallableRequest) {
   const uid = text(request.auth?.uid);
   if (!uid) throw new HttpsError('unauthenticated', 'Giriş gerekli.');
@@ -61,13 +71,11 @@ export async function getJobInvoiceRecordHandler(request: CallableRequest) {
   const paymentQuery = await db()
     .collection('payments')
     .where('jobId', '==', jobId)
-    .orderBy('updatedAt', 'desc')
-    .limit(1)
     .get();
   if (paymentQuery.empty) {
     throw new HttpsError('failed-precondition', 'Bu iş için ödeme kaydı bulunamadı.');
   }
-  const payment = paymentQuery.docs[0].data() as Record<string, unknown>;
+  const payment = newestPayment(paymentQuery.docs).data() as Record<string, unknown>;
   const state = text(payment.state);
   if (!CAPTURED_PAYMENT_STATES.has(state)) {
     throw new HttpsError('failed-precondition', 'Bu iş için henüz tahsil edilmiş bir ödeme yok.');

@@ -876,6 +876,10 @@ export function autoConfirmClockStartMs(installedAtMs: number, scheduledAtMs: nu
  * a buyer who ordered on the static product page has no app, so the seller's
  * code entry used to fail every time and the order waited three days.
  * Not for a buyer confirming in the app themself, and not for test codes.
+ *
+ * A service job is the same once the customer has approved the work in the app
+ * (`customerApprovedWork`): no screen of that flow asks for a second written
+ * acceptance, so requiring one left every service job open.
  */
 export function smsCodeIsDeliveryAcceptance(params: {
   isProductOrder: boolean;

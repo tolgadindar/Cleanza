@@ -18,6 +18,7 @@ import '../core/trust/trust_validation.dart';
 import '../core/users/real_name_validation.dart';
 import '../models/user_model.dart';
 import 'analytics_service.dart';
+import 'push_notification_service.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -194,6 +195,7 @@ class AuthService {
   // Çıkış yap
   Future<void> signOut() async {
     try {
+      await PushNotificationService.instance.detachFromUser();
       await GoogleSignInLifecycle.instance.signOut();
       await _auth.signOut();
     } catch (e) {

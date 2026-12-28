@@ -38,6 +38,7 @@ import 'firebase_options.dart';
 import 'l10n/app_localizations.dart';
 import 'screens/app_startup_router.dart';
 import 'screens/crm/crm_access_denied_panel.dart';
+import 'models/message_model.dart';
 import 'screens/chat_detail_screen.dart';
 import 'screens/force_update_screen.dart';
 import 'screens/job_detail_screen.dart';
@@ -421,7 +422,11 @@ class _CleanzaAppState extends State<CleanzaApp> {
         }
         return _defaultStartupRoute(settings);
       case '/chat_detail':
-        final receiverId = settings.arguments as String;
+        if (settings.arguments is! String) return _defaultStartupRoute(settings);
+        final receiverId = MessageModel.otherUserOf(
+          settings.arguments as String,
+          FirebaseAuth.instance.currentUser?.uid,
+        );
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (context) => ChatDetailScreen(receiverId: receiverId),

@@ -475,11 +475,12 @@ const line = (overrides = {}) => ({
         strict_1.default.equal((0, product_order_core_1.smsCodeIsDeliveryAcceptance)({ ...base, actorIsProvider: false }), false);
         strict_1.default.equal((0, product_order_core_1.smsCodeIsDeliveryAcceptance)({ ...base, matchedSmsCode: false }), false);
     });
-    (0, node_test_1.it)('confirmJobOtp: yalnız SMS koduyla eşleşen ürün siparişinde sözleşme şartı atlanır ve kayda yazılır', () => {
+    (0, node_test_1.it)('confirmJobOtp: SMS koduyla eşleşen ürün siparişinde sözleşme şartı atlanır ve kayda yazılır', () => {
         const src = read('payments/confirm_job_otp.ts');
         strict_1.default.match(src, /matchedSmsCode: otpMatchesHash,/);
         strict_1.default.match(src, /if \(customerId && !acceptedBySmsCode\) \{\s*await assertLegalRequirements\(/);
-        strict_1.default.match(src, /acceptedBySmsCode \? \{ deliveryAcceptedVia: 'sms_code_given_to_seller' \} : \{\}/);
+        strict_1.default.match(src, /\.\.\.\(acceptedBySmsCode\s*\?/);
+        strict_1.default.match(src, /'sms_code_given_to_seller'/);
         // The wrong-code branch still comes first: a wrong code never reaches the waiver.
         strict_1.default.ok(src.indexOf("throw new HttpsError('invalid-argument', 'Onay kodu hatalı.')") < src.indexOf('const acceptedBySmsCode'));
         // The buyer's SMS says what handing the code over means.

@@ -703,8 +703,10 @@ class CurrentActionResolver {
           ctx,
           actionKey: CurrentActionKeys.waitForProvider,
           stateKey: st,
-          label: 'Onay kodu bekleniyor',
-          description: 'Usta işi tamamladı. Onay kodu bekleniyor.',
+          label: 'Kodu ustanıza söyleyin',
+          description:
+              'Telefonunuza SMS ile gelen 6 haneli kodu ustanıza söyleyin; '
+              'usta girince iş kapanır.',
         );
       case JobStatusValue.executionModelSelectionPending:
         return _exec(

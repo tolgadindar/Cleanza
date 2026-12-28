@@ -5,7 +5,7 @@ import '../../core/marketplace/customer_cancellation_policy.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../../models/job_card.dart';
-import '../../utils/feedback_utils.dart';
+import '../../screens/customer/customer_support_request_screen.dart';
 import 'customer_job_actions_bar.dart';
 
 /// Universal customer cancellation placement for Aktif İşim and İş Detayı.
@@ -42,10 +42,15 @@ class CustomerUniversalCancelSection extends ConsumerWidget {
         if (decision.visible &&
             decision.mode == CustomerCancellationMode.contactSupport) ...[
           _SupportEscalationCard(
-            onTap: () => showThemedSnackBar(
-              context,
-              'İptal için destek ekibimizle iletişime geçin.',
-              type: FeedbackType.info,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => CustomerSupportRequestScreen(
+                  relatedJobId: job.id,
+                  testRunId: job.testRunId,
+                  initialCategory: 'cancellation',
+                  initialSubject: 'İptal talebi',
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 12),

@@ -11,6 +11,7 @@ import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https
 
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { DEFAULT_FINANCE_CONFIG } from '../pricing/cleanza_pricing';
+import { newestPayment } from './job_invoice';
 import { membershipCanFinance, resolveOrgMembership } from './organization_membership';
 
 const db = () => adminFirestore();
@@ -69,13 +70,11 @@ export async function getCorporateJobInvoiceDataHandler(
     .collection('payments')
     .where('jobId', '==', jobId)
     .where('organizationId', '==', organizationId)
-    .orderBy('updatedAt', 'desc')
-    .limit(1)
     .get();
   if (paymentQuery.empty) {
     throw new HttpsError('failed-precondition', 'Bu iş için ödeme kaydı bulunamadı.');
   }
-  const payment = paymentQuery.docs[0].data() as Record<string, unknown>;
+  const payment = newestPayment(paymentQuery.docs).data() as Record<string, unknown>;
   const state = text(payment.state);
   if (!CAPTURED_PAYMENT_STATES.has(state)) {
     throw new HttpsError(

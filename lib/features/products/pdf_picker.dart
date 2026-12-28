@@ -1,4 +1,4 @@
-/// Picks a PDF from the device. Web only for now: Android needs a file picker
+/// Picks a file, a PDF unless `accept` says otherwise. Web only for now: Android needs a file picker
 /// package the app does not ship.
 library;
 
