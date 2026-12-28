@@ -7,9 +7,9 @@ const canPickPdf = true;
 
 /// Completes with null if nothing was chosen. A cancelled dialog never
 /// completes, so callers must not show a spinner while waiting.
-Future<Uint8List?> pickPdf() {
+Future<Uint8List?> pickPdf({String accept = 'application/pdf'}) {
   final done = Completer<Uint8List?>();
-  final input = html.FileUploadInputElement()..accept = 'application/pdf';
+  final input = html.FileUploadInputElement()..accept = accept;
   input.onChange.first.then((_) {
     final files = input.files;
     if (files == null || files.isEmpty) {
