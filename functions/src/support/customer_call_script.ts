@@ -119,7 +119,7 @@ export function customerCallScript(serviceLabel: string, linkIsOn = false): stri
  * What Elif says to a customer who ticked "Geri aranmak istiyorum" on a support
  * request (customer_support_callback.ts). She collects details and promises
  * nothing: refunds, cancellations and complaints are the owner's to decide.
- * WAITING FOR THE OWNER'S APPROVAL of the exact words.
+ * Words approved by the owner 2026-12-28; change them only with a new approval.
  */
 export const SUPPORT_CALL_QUESTIONS: Record<string, readonly [string, string]> = {
   job_request: ['Talebinizle ilgili ne oldu?', 'Neyin değişmesini istiyorsunuz?'],
