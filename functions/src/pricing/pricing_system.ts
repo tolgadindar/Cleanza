@@ -108,6 +108,7 @@ async function loadObservationsForSegment(params: {
   return snap.docs
     .map((d) => ({ id: d.id, ...(d.data() as Json) } as Json))
     .filter((row) => {
+      if (params.environment === 'live' && row.isTestData === true) return false;
       const city = text(row.city).toLocaleLowerCase('tr-TR');
       if (params.tier === 'national') return true;
       if (city !== normCity) return false;
@@ -263,7 +264,8 @@ async function buildEstimateResponse(request: CallableRequest, ctx?: { environme
   const category = text(request.data?.category);
   const city = text(request.data?.city);
   if (!category || !city) throw new HttpsError('invalid-argument', 'Kategori ve şehir gerekli.');
-  const environment = requestEnvironment(request, ctx?.environment);
+  // Apps up to 1.0.15 label every customer request 'sandbox'; only a test run is one.
+  const environment = ctx || text(request.data?.testRunId) ? requestEnvironment(request, ctx?.environment) : 'live';
   const testRunId = text(request.data?.testRunId) || ctx?.testRunId;
   const subcategory = text(request.data?.subcategory) || undefined;
   const district = text(request.data?.district) || undefined;

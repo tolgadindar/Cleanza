@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/marketplace/provider_permission_resolver.dart';
-import '../core/marketplace/provider_rating_resolver.dart';
 import '../core/services/service_catalog.dart';
 import '../core/theme/app_theme.dart';
 import '../core/users/contact_text.dart';
@@ -10,6 +9,7 @@ import '../core/users/public_display_name.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../features/fixed_prices/provider_prices_tab.dart';
 import '../features/products/widgets/product_ui.dart';
+import '../features/provider_profile/provider_review_summary.dart';
 import '../features/provider_profile/portfolio_item.dart';
 import '../features/provider_profile/portfolio_photos.dart';
 import '../models/review_model.dart';
@@ -35,10 +35,14 @@ class ProProfileScreen extends ConsumerWidget {
     required this.providerId,
     this.initialTab = ProProfileTab.portfolio,
     this.isPreview = false,
+    this.pricesDistrict,
   });
 
   final String providerId;
   final ProProfileTab initialTab;
+
+  /// The district the prices tab opens on; the customer's own when null.
+  final String? pricesDistrict;
 
   /// The usta looking at their own page.
   final bool isPreview;
@@ -92,7 +96,11 @@ class ProProfileScreen extends ConsumerWidget {
                         children: [
                           _PhotosTab(providerId: providerId, pairs: false),
                           _PhotosTab(providerId: providerId, pairs: true),
-                          ProviderPricesTab(providerId: providerId, isPreview: isPreview),
+                          ProviderPricesTab(
+                            providerId: providerId,
+                            isPreview: isPreview,
+                            initialDistrict: pricesDistrict,
+                          ),
                           _ReviewsTab(providerId: providerId),
                         ],
                       ),
@@ -124,14 +132,12 @@ class _Unavailable extends StatelessWidget {
 String _serviceName(String raw) =>
     ServiceCatalog.byServiceId(raw)?.serviceName ?? ServiceCatalog.resolve(serviceName: raw)?.serviceName ?? raw;
 
-class _Header extends ConsumerWidget {
+class _Header extends StatelessWidget {
   const _Header({required this.provider});
   final UserModel provider;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Averaged from the reviews themselves: only the server can write those.
-    final reviews = ref.watch(providerReviewsProvider(provider.uid)).valueOrNull;
+  Widget build(BuildContext context) {
     final photoUrl = provider.photoUrl;
     final city = provider.serviceCity ?? provider.city ?? '';
     final bio = ContactText.hide(provider.bio?.trim() ?? '');
@@ -160,16 +166,7 @@ class _Header extends ConsumerWidget {
                       style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w800, fontSize: 20),
                     ),
                     const SizedBox(height: 4),
-                    if (reviews != null)
-                      Row(
-                        children: [
-                          if (reviews.isNotEmpty) ...[
-                            const Icon(Icons.star_rounded, color: Colors.amber, size: 20),
-                            const SizedBox(width: 4),
-                          ],
-                          Expanded(child: mutedText(_ratingText(reviews))),
-                        ],
-                      ),
+                    ProviderReviewSummary(providerId: provider.uid),
                     if (city.isNotEmpty) mutedText(city),
                     if (ProviderPermissionResolver.isBadged(provider))
                       Row(
@@ -219,12 +216,6 @@ class _Header extends ConsumerWidget {
         ],
       ),
     );
-  }
-
-  static String _ratingText(List<ReviewModel> reviews) {
-    if (reviews.isEmpty) return 'Yeni usta, henüz yorum yok';
-    final average = reviews.fold<int>(0, (sum, r) => sum + r.rating) / reviews.length;
-    return '${ProviderRatingResolver.formatScore(average)} puan · ${reviews.length} yorum';
   }
 }
 

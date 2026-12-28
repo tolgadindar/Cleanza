@@ -41,6 +41,24 @@ class FixedPriceService {
     return [for (final usta in answer['ustas'] as List) FixedPriceEntry.fromMap(usta as Map)];
   }
 
+  /// The jobs a customer can compare; null while prices are closed to customers.
+  Future<List<FixedPriceServiceGroup>?> comparableJobs() async {
+    final answer = await _call('getFixedPriceComparison');
+    if (answer['open'] != true) return null;
+    return [for (final service in answer['services'] as List) FixedPriceServiceGroup.fromMap(service as Map)];
+  }
+
+  Future<FixedPriceComparison> compare({
+    required String jobId,
+    required String city,
+    required String district,
+  }) async {
+    final answer = await _call('getFixedPriceComparison', {'jobId': jobId, 'city': city, 'district': district});
+    // Closed again while the page was open: nothing to show, not an error.
+    if (answer['open'] != true) return const FixedPriceComparison(offers: [], otherDistricts: []);
+    return FixedPriceComparison.fromMap(answer);
+  }
+
   Future<PublicProviderPrices> publicPrices(String providerId) async =>
       PublicProviderPrices.fromMap(await _call('getPublicProviderProfile', {'providerId': providerId}));
 }

@@ -14,11 +14,14 @@ import { readFinanceConfig } from '../pricing/finance_config';
 import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import {
+  compareFixedPrices,
   FIXED_PRICE_SERVICES,
   FIXED_PRICE_TERMS,
   FIXED_PRICE_TERMS_VERSION,
   FixedPriceEntry,
+  fixedPriceCatalog,
   fixedPriceEntry,
+  fixedPriceJob,
   fixedPriceJobsFor,
   MAX_JOB_SUGGESTION_LENGTH,
   normalizeFixedPrices,
@@ -26,7 +29,7 @@ import {
   pricesToConfirm,
   publicProviderProfile,
 } from './fixed_price_core';
-import { productCity } from './product_order_core';
+import { productCity, productDistricts } from './product_order_core';
 
 type Json = Record<string, unknown>;
 const db = () => adminFirestore();
@@ -148,15 +151,16 @@ export async function suggestFixedPriceJobHandler(request: CallableRequest<Json>
   return { ok: true };
 }
 
+async function customersMayLook(): Promise<boolean> {
+  return (await db().collection('system_settings').doc('fixedPrices').get()).data()?.customerOpen === true;
+}
+
 export async function getPublicProviderProfileHandler(request: CallableRequest<Json>) {
   const providerId = text(request.data?.providerId);
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(providerId)) throw new HttpsError('invalid-argument', 'Usta bilgisi gerekli.');
   const own = request.auth?.uid === providerId;
   const notFound = () => new HttpsError('not-found', 'Usta profili bulunamadı.');
-  if (!own) {
-    const settings = (await db().collection('system_settings').doc('fixedPrices').get()).data() ?? {};
-    if (settings.customerOpen !== true) throw notFound();
-  }
+  if (!own && !(await customersMayLook())) throw notFound();
   const [user, snap, config] = await Promise.all([loadUser(providerId), priceRef(providerId).get(), readFinanceConfig()]);
   const saved = snap.data();
   // A test usta's page is only ever their own.
@@ -167,6 +171,34 @@ export async function getPublicProviderProfileHandler(request: CallableRequest<J
     { city: productCity(saved.city), prices: amounts(saved.prices), fees: amounts(saved.fees) },
     config,
   );
+}
+
+/**
+ * "Fiyat Araştırması": what the ustas of a district ask for one job. Without a
+ * job it answers with the job list. `open: false` tells the app to keep its
+ * older estimate form.
+ */
+export async function getFixedPriceComparisonHandler(request: CallableRequest<Json>) {
+  if (!(await customersMayLook())) return { open: false as const };
+  const jobId = text(request.data?.jobId);
+  if (!jobId) return { open: true as const, services: fixedPriceCatalog() };
+  const city = canonicalProvince(request.data?.city);
+  const district = text(request.data?.district);
+  if (!fixedPriceJob(jobId)) throw new HttpsError('invalid-argument', 'Listeden bir iş seçin.');
+  if (!city || !productDistricts(city).includes(district)) {
+    throw new HttpsError('invalid-argument', 'İl ve ilçe seçin.');
+  }
+  const snap = await db().collection('providerFixedPrices').where('jobIds', 'array-contains', jobId).get();
+  const saved = snap.docs.filter((doc) => doc.data().isTestData !== true && canonicalProvince(doc.data().city) === city);
+  const [config, ustas] = await Promise.all([
+    readFinanceConfig(),
+    Promise.all(saved.map(async (doc) => ({
+      providerId: doc.id,
+      user: await loadUser(doc.id),
+      saved: { city, prices: amounts(doc.data().prices), fees: amounts(doc.data().fees) },
+    }))),
+  ]);
+  return { open: true as const, ...compareFixedPrices({ ustas, jobId, city, district, config }) };
 }
 
 /** CRM: which approved ustas have entered prices and which have not. Read only. */
@@ -199,4 +231,5 @@ export const getMyFixedPrices = onCall({ enforceAppCheck: true }, getMyFixedPric
 export const setMyFixedPrices = onCall({ enforceAppCheck: true }, setMyFixedPricesHandler);
 export const suggestFixedPriceJob = onCall({ enforceAppCheck: true }, suggestFixedPriceJobHandler);
 export const getPublicProviderProfile = onCall({ enforceAppCheck: true }, getPublicProviderProfileHandler);
+export const getFixedPriceComparison = onCall({ enforceAppCheck: true }, getFixedPriceComparisonHandler);
 export const listProviderFixedPrices = onCall({ enforceAppCheck: true }, listProviderFixedPricesHandler);
