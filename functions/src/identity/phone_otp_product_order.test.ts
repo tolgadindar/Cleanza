@@ -458,6 +458,16 @@ describe('the product page: which account one SMS code opens', () => {
       assert.equal(staffSide(), before);
     });
 
+    it('comes back from an app version that sends no purpose, also only once that account exists', async () => {
+      const before = staffSide();
+      await refused(verify());
+      await verify({ purpose: 'customer_request' });
+      const back = await verify();
+      assert.equal(back.customToken, `token-for-${BUYER}`);
+      assert.equal(staffSide(), before);
+      await refused(verify({ purpose: 'baska' }));
+    });
+
     it('is still refused without the product-order purpose, and nothing is opened for it', async () => {
       const before = staffSide();
       const { message, details } = await refused(verify());

@@ -99,14 +99,34 @@ reminders.scheduleJobCompletedReminders = async () => undefined;
 require('../legal/legal_acceptance_assert').assertLegalRequirements = async () => {
     throw new Error('written acceptance asked for');
 };
+const lateRefunds = [];
+require('../notifications/notification_triggers_helpers').notifyLatePaymentRefund = async (p) => void lateRefunds.push(p.refunded);
 const released = [];
+const iyzicoCalls = [];
 require('./iyzico_client').createIyzicoClient = () => ({
     checkoutForm: {
-        retrieve: (_, done) => done(null, {
-            status: 'success', paymentStatus: 'SUCCESS', fraudStatus: 1, conversationId: 'conv', basketId: 'basket',
-            currency: 'TRY', price: '1180.00', paidPrice: '1180.00', paymentId: 'iyz1',
-            itemTransactions: [{ itemId: 'pay1', subMerchantPrice: '1000.00', paymentTransactionId: 'tx1' }],
-        }),
+        retrieve: (_, done) => {
+            iyzicoCalls.push('retrieve');
+            done(null, {
+                status: 'success', paymentStatus: 'SUCCESS', fraudStatus: 1, conversationId: 'conv', basketId: 'basket',
+                currency: 'TRY', price: '1180.00', paidPrice: '1180.00', paymentId: 'iyz1',
+                itemTransactions: [{ itemId: 'pay1', subMerchantPrice: '1000.00', paymentTransactionId: 'tx1' }],
+            });
+        },
+    },
+    // iyzico reverses a payment once and refuses the second time.
+    cancel: {
+        create: (_, done) => {
+            const again = iyzicoCalls.includes('cancel');
+            iyzicoCalls.push('cancel');
+            done(null, { status: again ? 'failure' : 'success' });
+        },
+    },
+    refund: {
+        create: (_, done) => {
+            iyzicoCalls.push('refund');
+            done(null, { status: 'failure' });
+        },
     },
     approval: {
         create: (r, done) => {
@@ -150,7 +170,7 @@ async function payAndFinishWork() {
 (0, node_test_1.describe)('from the payment to the payout of a Halletsin job', () => {
     (0, node_test_1.beforeEach)(() => {
         store.clear();
-        sms.length = notices.length = released.length = 0;
+        sms.length = notices.length = released.length = lateRefunds.length = iyzicoCalls.length = 0;
         store.set('users/musteri', { phoneNumberE164: '+905550000000' });
         store.set('users/usta', { activeJobId: 'job1', isLockedByActiveJob: true });
         store.set('providers/usta', { activeJobId: 'job1', isLockedByActiveJob: true });
@@ -212,6 +232,43 @@ async function payAndFinishWork() {
         strict_1.default.equal(job().status, 'completed');
         strict_1.default.deepEqual(released, []);
         strict_1.default.equal(store.get('payments/pay1').state, 'paid_held');
+    });
+    (0, node_test_1.it)('a refunded late payment stays refunded when the result page is opened again', async () => {
+        giveSecretsOf(iyzicoPaymentCallback);
+        store.set('jobs/job1', { ...job(), status: 'cancelled' });
+        const first = await settleIyzicoCheckoutByToken('token');
+        strict_1.default.equal(first.reason, 'cancelled_job_refunded');
+        strict_1.default.equal(store.get('payments/pay1').state, 'cancelled');
+        const again = await settleIyzicoCheckoutByToken('token');
+        strict_1.default.equal(again.ok, false);
+        strict_1.default.equal(again.reason, 'cancelled_job_refunded');
+        strict_1.default.equal(store.get('payments/pay1').state, 'cancelled');
+        strict_1.default.deepEqual(iyzicoCalls, ['retrieve', 'cancel']);
+        strict_1.default.deepEqual(lateRefunds, [true]);
+        strict_1.default.equal(job().status, 'cancelled');
+    });
+    (0, node_test_1.it)('two calls at the same moment never bring a refunded payment back', async () => {
+        giveSecretsOf(iyzicoPaymentCallback);
+        store.set('jobs/job1', { ...job(), status: 'cancelled' });
+        await Promise.all([settleIyzicoCheckoutByToken('token'), settleIyzicoCheckoutByToken('token')]);
+        strict_1.default.equal(store.get('payments/pay1').state, 'cancelled');
+        strict_1.default.ok(!lateRefunds.includes(false));
+    });
+    (0, node_test_1.it)('a replay never writes over a refund or a payout', async () => {
+        giveSecretsOf(iyzicoPaymentCallback);
+        for (const [state, ok] of [
+            ['refunded', false], ['refund_pending', false],
+            ['release_pending', true], ['release_failed', true], ['provider_release_approved', true],
+        ]) {
+            store.set('payments/pay1', { ...store.get('payments/pay1'), state });
+            const result = await settleIyzicoCheckoutByToken('token');
+            strict_1.default.equal(result.ok, ok, state);
+            strict_1.default.equal(result.state, state);
+            strict_1.default.equal(store.get('payments/pay1').state, state);
+        }
+        strict_1.default.deepEqual(iyzicoCalls, []);
+        strict_1.default.deepEqual(notices, []);
+        strict_1.default.equal(job().status, 'payment_pending');
     });
     (0, node_test_1.it)('every function that closes a job can reach iyzico for the payout', () => {
         for (const fn of [confirmJobOtp, closure.adminForceCompleteJob]) {
