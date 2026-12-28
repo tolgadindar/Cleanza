@@ -16,7 +16,8 @@ import {
   revokeOperationalAddressAccess,
 } from '../marketplace/phase10_closure';
 import { verifyStoredOtp } from '../marketplace/job_otp_delivery';
-import { autoReleaseIyzicoPaymentForJob } from './iyzico_release';
+import { IYZICO_API_KEY, IYZICO_SECRET_KEY } from './iyzico_config';
+import { releasePayoutBeforeReply } from './iyzico_release';
 import { isProductInstallJob, smsCodeIsDeliveryAcceptance } from '../marketplace/product_order_core';
 import { recordProductOrderCompletion } from '../marketplace/product_orders';
 
@@ -57,7 +58,7 @@ async function readProviderLock(
  * Enforces evidence, review, correction, incident, attempt limits,
  * single final delivery, and address revocation.
  */
-export const confirmJobOtp = onCall(async (request: CallableRequest) => {
+export const confirmJobOtp = onCall({ secrets: [IYZICO_API_KEY, IYZICO_SECRET_KEY] }, async (request: CallableRequest) => {
   const uid = request.auth?.uid;
   if (!uid) {
     throw new HttpsError('unauthenticated', 'Giriş gerekli');
@@ -279,7 +280,7 @@ export const confirmJobOtp = onCall(async (request: CallableRequest) => {
   // başarısız olursa ödeme paid_held'de kalır, CRM Hakedişler sekmesinde
   // görünür ve orada çözülür.
   if (!mock) {
-    void autoReleaseIyzicoPaymentForJob(jobId);
+    await releasePayoutBeforeReply(jobId);
   }
 
   await Promise.all([

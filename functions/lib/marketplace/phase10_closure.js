@@ -24,6 +24,7 @@ Object.defineProperty(exports, "effectiveOtpAttempts", { enumerable: true, get: 
 Object.defineProperty(exports, "MAX_OTP_ATTEMPTS", { enumerable: true, get: function () { return job_otp_delivery_1.MAX_OTP_ATTEMPTS; } });
 Object.defineProperty(exports, "OTP_ATTEMPT_WINDOW_MS", { enumerable: true, get: function () { return job_otp_delivery_1.OTP_ATTEMPT_WINDOW_MS; } });
 const notification_secrets_1 = require("../notifications/notification_secrets");
+const iyzico_config_1 = require("../payments/iyzico_config");
 const iyzico_release_1 = require("../payments/iyzico_release");
 const notification_engine_1 = require("../notifications/notification_engine");
 const db = () => (0, admin_sdk_1.adminFirestore)();
@@ -778,7 +779,7 @@ exports.submitJobCorrection = (0, https_1.onCall)(async (request) => {
  * confirmJobOtp (createFinalDeliveryRecord, revokeOperationalAddressAccess)
  * rather than a second parallel closure workflow.
  */
-exports.adminForceCompleteJob = (0, https_1.onCall)(async (request) => {
+exports.adminForceCompleteJob = (0, https_1.onCall)({ secrets: [iyzico_config_1.IYZICO_API_KEY, iyzico_config_1.IYZICO_SECRET_KEY] }, async (request) => {
     const ctx = await (0, staff_permissions_1.loadStaffContext)(request);
     (0, staff_permissions_1.assertStaffPermission)(ctx, 'jobs.force_closure');
     const actorUid = request.auth.uid;
@@ -887,9 +888,9 @@ exports.adminForceCompleteJob = (0, https_1.onCall)(async (request) => {
     }
     // Staff'ın zorunlu kapattığı gerçek işlerde de hakediş otomatik serbest
     // bırakılır — bkz. confirm_job_otp.ts'teki aynı not (owner kararı,
-    // 2026-10-07). autoReleaseIyzicoPaymentForJob zaten mock işleri kendi
+    // 2026-10-07). releasePayoutBeforeReply mock işleri kendi
     // içinde atlıyor, asla bu kapanışı bloklamaz.
-    void (0, iyzico_release_1.autoReleaseIyzicoPaymentForJob)(jobId);
+    await (0, iyzico_release_1.releasePayoutBeforeReply)(jobId);
     await db()
         .collection('adminAuditEvents')
         .add({

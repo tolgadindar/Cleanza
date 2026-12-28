@@ -19,7 +19,8 @@ import {
   otpStateRef,
 } from './job_otp_delivery';
 import { NOTIFICATION_SMS_SECRETS } from '../notifications/notification_secrets';
-import { autoReleaseIyzicoPaymentForJob } from '../payments/iyzico_release';
+import { IYZICO_API_KEY, IYZICO_SECRET_KEY } from '../payments/iyzico_config';
+import { releasePayoutBeforeReply } from '../payments/iyzico_release';
 import { createNotificationForUser } from '../notifications/notification_engine';
 
 const db = () => adminFirestore();
@@ -982,7 +983,7 @@ export const submitJobCorrection = onCall(async (request) => {
  * confirmJobOtp (createFinalDeliveryRecord, revokeOperationalAddressAccess)
  * rather than a second parallel closure workflow.
  */
-export const adminForceCompleteJob = onCall(async (request) => {
+export const adminForceCompleteJob = onCall({ secrets: [IYZICO_API_KEY, IYZICO_SECRET_KEY] }, async (request) => {
   const ctx = await loadStaffContext(request);
   assertStaffPermission(ctx, 'jobs.force_closure');
   const actorUid = request.auth!.uid;
@@ -1132,9 +1133,9 @@ export const adminForceCompleteJob = onCall(async (request) => {
 
   // Staff'ın zorunlu kapattığı gerçek işlerde de hakediş otomatik serbest
   // bırakılır — bkz. confirm_job_otp.ts'teki aynı not (owner kararı,
-  // 2026-10-07). autoReleaseIyzicoPaymentForJob zaten mock işleri kendi
+  // 2026-10-07). releasePayoutBeforeReply mock işleri kendi
   // içinde atlıyor, asla bu kapanışı bloklamaz.
-  void autoReleaseIyzicoPaymentForJob(jobId);
+  await releasePayoutBeforeReply(jobId);
 
   await db()
     .collection('adminAuditEvents')

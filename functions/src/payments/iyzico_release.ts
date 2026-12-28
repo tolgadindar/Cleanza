@@ -217,6 +217,25 @@ export async function autoReleaseIyzicoPaymentForJob(jobId: string): Promise<voi
   }
 }
 
+const PAYOUT_WAIT_MS = 20_000;
+
+/**
+ * For the callables that close a job. They must declare the iyzico secrets and
+ * wait for this: work left running after the reply gets no CPU. A slow iyzico
+ * holds the reply for 20 seconds at most; the payout is then retried by staff
+ * in the CRM "Hakedişler" tab like any other failure.
+ */
+export async function releasePayoutBeforeReply(jobId: string): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([
+    autoReleaseIyzicoPaymentForJob(jobId),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, PAYOUT_WAIT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
 export const approveIyzicoProviderRelease = onCall(
   { secrets: [IYZICO_API_KEY, IYZICO_SECRET_KEY], enforceAppCheck: true },
   approveIyzicoProviderReleaseHandler,
