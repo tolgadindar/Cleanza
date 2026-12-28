@@ -314,6 +314,7 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
           .where('isCleanzaInternalTeam', isEqualTo: true)
           .get();
       members = snap.docs
+          .where((d) => canReceiveTeamJob(d.data()))
           .map(
             (d) => {
               'id': d.id,
@@ -489,7 +490,7 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
           .get();
       members = [
         for (final d in snap.docs)
-          if (d.id != job.providerId)
+          if (d.id != job.providerId && canReceiveTeamJob(d.data()))
             {
               'id': d.id,
               'name': PublicDisplayName.fullLegalNameFromMap(
