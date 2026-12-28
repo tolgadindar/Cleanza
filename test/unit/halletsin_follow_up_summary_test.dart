@@ -34,5 +34,9 @@ void main() {
       halletsinFollowUpSummary({'state': 'skipped', 'reason': 'phone_recent'}),
       'Otomatik takip yok (aynı numara son 7 günde takip edildi)',
     );
+    expect(
+      halletsinFollowUpSummary({'state': 'skipped', 'reason': 'robot_suspect'}),
+      'Otomatik takip yok (robot olabilir)',
+    );
   });
 }
