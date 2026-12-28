@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/pricing/cleanza_pricing.dart';
 import '../../core/services/service_catalog_id_resolver.dart';
+import '../../core/pricing/tl_amount.dart';
 import '../../core/super_test/super_test_persona_service.dart';
 import '../../core/teams/team_constants.dart';
 import '../../core/teams/team_offer_breakdown_builder.dart';
@@ -535,7 +536,7 @@ class _OfferRowState {
   bool includedInAnother = false;
   String? includedInId;
 
-  double get price => double.tryParse(priceCtrl.text.replaceAll(',', '.')) ?? 0;
+  double get price => parseTlAmount(priceCtrl.text) ?? 0;
 
   void dispose() {
     priceCtrl.dispose();

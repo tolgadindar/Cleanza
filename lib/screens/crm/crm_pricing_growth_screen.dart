@@ -4,6 +4,7 @@ import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../../core/shell/workspace_destinations.dart';
 
 import '../../core/crm/crm_permission_guard.dart';
+import '../../core/pricing/tl_amount.dart';
 import '../../models/staff_model.dart';
 import '../../services/pricing_service.dart';
 
@@ -171,7 +172,10 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
     if (result != true) return;
     final name = nameController.text.trim();
     if (name.isEmpty) return;
-    final budgetTl = double.tryParse(budgetController.text.trim()) ?? 0;
+    final budgetTl = budgetController.text.trim().isEmpty
+        ? 0.0
+        : parseTlAmount(budgetController.text);
+    if (budgetTl == null) return _showInvalidAmount();
     final discount = double.tryParse(discountController.text.trim()) ?? 0;
     try {
       await _service.createCampaign({
@@ -189,6 +193,13 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
         ).showSnackBar(SnackBar(content: Text('Kampanya oluşturulamadı: $e')));
       }
     }
+  }
+
+  void _showInvalidAmount() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Geçerli bir tutar girmelisiniz.')),
+    );
   }
 
   Future<void> _approveCampaign(String campaignId) async {
@@ -311,10 +322,11 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
       ),
     );
     if (result != true) return;
-    final customerTl = double.tryParse(customerController.text.trim()) ?? 0;
-    final providerTl = double.tryParse(providerController.text.trim()) ?? 0;
+    final customerTl = parseTlAmount(customerController.text) ?? 0;
+    final providerTl = parseTlAmount(providerController.text) ?? 0;
     final reason = reasonController.text.trim();
-    if (customerTl <= 0 || providerTl <= 0 || reason.isEmpty) return;
+    if (customerTl <= 0 || providerTl <= 0) return _showInvalidAmount();
+    if (reason.isEmpty) return;
     try {
       await _service.approveFixedPricePilot(
         candidateId: candidateId,
@@ -406,7 +418,10 @@ class _CrmPricingGrowthScreenState extends State<CrmPricingGrowthScreen> {
       ),
     );
     if (result != true) return;
-    final budgetTl = double.tryParse(budgetController.text.trim()) ?? 0;
+    final budgetTl = budgetController.text.trim().isEmpty
+        ? 0.0
+        : parseTlAmount(budgetController.text);
+    if (budgetTl == null) return _showInvalidAmount();
     final reason = reasonController.text.trim();
     if (reason.isEmpty) return;
     try {

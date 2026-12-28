@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/marketplace/job_status_mapper.dart';
 import '../../core/pricing/cleanza_pricing.dart';
+import '../../core/pricing/tl_amount.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/users/public_display_name.dart';
 import '../../core/time/turkish_relative_time.dart';
@@ -403,9 +404,7 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
               const SizedBox(height: 8),
               Builder(
                 builder: (context) {
-                  final parsed = double.tryParse(
-                    priceController.text.trim().replaceAll(',', '.'),
-                  );
+                  final parsed = parseTlAmount(priceController.text);
                   if (parsed == null || parsed <= 0) {
                     return Text(
                       'Müşteri toplam tutarı burada görünecek.',
@@ -444,9 +443,7 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
     );
 
     if (confirmed != true || selectedId == null) return;
-    final price = double.tryParse(
-      priceController.text.trim().replaceAll(',', '.'),
-    );
+    final price = parseTlAmount(priceController.text);
     if (price == null || price <= 0) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -600,7 +597,7 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
   Future<void> _updateInternalTeamPrice(JobCard job) async {
     if (!mounted) return;
     final priceController = TextEditingController(
-      text: job.agreedPrice?.toStringAsFixed(0) ?? '',
+      text: job.agreedPrice == null ? '' : tlInputText(job.agreedPrice!),
     );
 
     final confirmed = await showDialog<bool>(
@@ -628,9 +625,7 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
               const SizedBox(height: 8),
               Builder(
                 builder: (context) {
-                  final parsed = double.tryParse(
-                    priceController.text.trim().replaceAll(',', '.'),
-                  );
+                  final parsed = parseTlAmount(priceController.text);
                   if (parsed == null || parsed <= 0) {
                     return Text(
                       'Müşteri toplam tutarı burada görünecek.',
@@ -669,9 +664,7 @@ class _CrmJobsScreenState extends ConsumerState<CrmJobsScreen>
     );
 
     if (confirmed != true) return;
-    final price = double.tryParse(
-      priceController.text.trim().replaceAll(',', '.'),
-    );
+    final price = parseTlAmount(priceController.text);
     if (price == null || price <= 0) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
