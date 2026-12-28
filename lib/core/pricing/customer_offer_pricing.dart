@@ -20,12 +20,35 @@ class CustomerOfferPricing {
         (pricingMap is Map ? _readDouble(pricingMap['providerAmount']) : null) ??
         _readDouble(offer['price']);
     if (providerAmount != null && providerAmount > 0) {
+      // The server leaves customerTotal off the shared offer but keeps the
+      // urgent-job fee, which the checkout charges on top.
       return CustomerOfferPricing(
-        customerTotal: CleanzaPricing.calculate(providerAmount).customerTotal,
+        customerTotal: CleanzaPricing.roundMoney(
+          CleanzaPricing.calculate(providerAmount).customerTotal +
+              (_readDouble(offer['emergencySurchargeNet']) ?? 0) +
+              (_readDouble(offer['emergencySurchargeVat']) ?? 0),
+        ),
       );
     }
 
     return const CustomerOfferPricing(customerTotal: 0);
+  }
+
+  /// What the customer pays for the accepted offer of a job. `agreedPrice` on
+  /// the job is the usta's own amount, never show it to the customer as is.
+  static double? acceptedTotal({
+    required String? acceptedOfferId,
+    required double? agreedPrice,
+    List<Map<String, dynamic>>? offers,
+  }) {
+    for (final offer in offers ?? const <Map<String, dynamic>>[]) {
+      if (acceptedOfferId != null && offer['id'] == acceptedOfferId) {
+        final total = CustomerOfferPricing.fromOfferMap(offer).customerTotal;
+        if (total > 0) return total;
+      }
+    }
+    if (agreedPrice == null || agreedPrice <= 0) return null;
+    return CleanzaPricing.calculate(agreedPrice).customerTotal;
   }
 
   static double? _readDouble(dynamic value) {

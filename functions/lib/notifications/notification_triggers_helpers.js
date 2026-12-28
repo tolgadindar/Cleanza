@@ -46,6 +46,7 @@ exports.notifyPaymentReceived = notifyPaymentReceived;
 exports.notifyProviderCompanyNudge = notifyProviderCompanyNudge;
 const notification_engine_1 = require("./notification_engine");
 const event_catalog_1 = require("./event_catalog");
+const offer_received_copy_1 = require("./offer_received_copy");
 const admin = __importStar(require("firebase-admin"));
 const staff_alert_1 = require("./staff_alert");
 /** Customer job-created notifications are suppressed (noise reduction). */
@@ -53,15 +54,16 @@ async function notifyJobCreated(params) {
     console.log('NOTIFY_JOB_CREATED_SUPPRESSED', params);
 }
 async function notifyOfferReceived(params) {
-    const copy = event_catalog_1.EVENT_COPY.offerReceived;
-    await (0, notification_engine_1.createNotificationForUser)(params.customerId, 'offerReceived', {
+    const copy = (0, offer_received_copy_1.offerReceivedCopy)(params);
+    return (0, notification_engine_1.createNotificationForUser)(params.customerId, 'offerReceived', {
         title: copy.title,
         body: copy.body,
         relatedJobId: params.jobId,
         relatedOfferId: params.offerId,
-        actionRoute: copy.actionRoute,
+        actionRoute: event_catalog_1.EVENT_COPY.offerReceived.actionRoute,
     }, {
         notificationId: `${params.customerId}_offerReceived_${params.offerId}`,
+        smsOverride: copy.smsBody,
     });
 }
 async function notifyOfferAccepted(params) {

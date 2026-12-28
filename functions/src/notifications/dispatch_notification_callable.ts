@@ -6,6 +6,7 @@ import {
   cancelReminders,
   createNotificationForUser,
 } from './notification_engine';
+import { notifyOfferReceived } from './notification_triggers_helpers';
 import { NOTIFICATION_CHANNEL_SECRETS } from './notification_secrets';
 import { NotificationEventKey } from './notification_types';
 
@@ -53,15 +54,16 @@ export const dispatchNotification = onCall(callableOptions, async (request) => {
         (offer.customerId as string | undefined) ?? (await resolveCustomerId(resolvedJobId));
       if (!customerId) throw new HttpsError('not-found', 'Müşteri bulunamadı');
 
-      const copy = EVENT_COPY.offerReceived;
+      // Same sender as onOfferCreated: whichever runs first writes the one notification.
       const notificationId = `${customerId}_offerReceived_${offerId}`;
-      const createdId = await createNotificationForUser(customerId, 'offerReceived', {
-        title: copy.title,
-        body: copy.body,
-        relatedJobId: resolvedJobId,
-        relatedOfferId: offerId,
-        actionRoute: copy.actionRoute,
-      }, { notificationId });
+      const jobSnap = await db().collection('jobs').doc(resolvedJobId).get();
+      const createdId = await notifyOfferReceived({
+        customerId,
+        jobId: resolvedJobId,
+        offerId,
+        offer,
+        job: jobSnap.data(),
+      });
       return { notificationId: createdId ?? notificationId, targetUserId: customerId };
     }
 

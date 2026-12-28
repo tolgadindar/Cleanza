@@ -2,6 +2,7 @@ import {
   createNotificationForUser,
 } from './notification_engine';
 import { EVENT_COPY } from './event_catalog';
+import { offerReceivedCopy } from './offer_received_copy';
 import { NotificationEventKey } from './notification_types';
 import * as admin from 'firebase-admin';
 import { getNotifiableStaffUids, notifyStaffOfEvent } from './staff_alert';
@@ -18,16 +19,19 @@ export async function notifyOfferReceived(params: {
   customerId: string;
   jobId: string;
   offerId: string;
-}) {
-  const copy = EVENT_COPY.offerReceived;
-  await createNotificationForUser(params.customerId, 'offerReceived', {
+  offer: Record<string, unknown>;
+  job: Record<string, unknown> | null | undefined;
+}): Promise<string | null> {
+  const copy = offerReceivedCopy(params);
+  return createNotificationForUser(params.customerId, 'offerReceived', {
     title: copy.title,
     body: copy.body,
     relatedJobId: params.jobId,
     relatedOfferId: params.offerId,
-    actionRoute: copy.actionRoute,
+    actionRoute: EVENT_COPY.offerReceived.actionRoute,
   }, {
     notificationId: `${params.customerId}_offerReceived_${params.offerId}`,
+    smsOverride: copy.smsBody,
   });
 }
 
