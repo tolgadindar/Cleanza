@@ -26,7 +26,12 @@ export function announcesToProviders(job: Json): boolean {
 }
 
 /** Ustas (discovery operators for a job that needs a site visit first) to tell about this job. */
-export function providersToAlert(job: Json, providers: ProviderUserDoc[]): ProviderUserDoc[] {
+export function providersToAlert(
+  job: Json,
+  providers: ProviderUserDoc[],
+  /** The usta behind the customer's separate account: not told about their own job. */
+  customerOwnerUid = '',
+): ProviderUserDoc[] {
   if (!announcesToProviders(job)) return [];
   const discovery = job.requiresDiscovery === true;
   const location = {
@@ -38,6 +43,7 @@ export function providersToAlert(job: Json, providers: ProviderUserDoc[]): Provi
     (provider) =>
       provider.isTestAccount !== true &&
       provider.uid !== job.customerId &&
+      provider.uid !== customerOwnerUid &&
       (discovery ? isEligibleDiscoveryProvider(provider) : isEligibleNormalProvider(provider)) &&
       (discovery || providerServesCategory(provider, job)) &&
       providerHasServiceAreaConfigured(provider) &&

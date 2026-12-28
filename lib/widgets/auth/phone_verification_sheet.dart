@@ -35,6 +35,7 @@ class PhoneVerificationSheet extends ConsumerStatefulWidget {
     this.initialPhone,
     this.autoSend = false,
     this.allowAccountSwitch = false,
+    this.purpose,
   });
 
   final String title;
@@ -42,6 +43,9 @@ class PhoneVerificationSheet extends ConsumerStatefulWidget {
 
   /// See [PhoneOtpService.verifyOtp].
   final bool allowAccountSwitch;
+
+  /// See [PhoneOtpService.verifyOtp].
+  final String? purpose;
 
   /// 'provider' = usta quick sign-up (backend opens an usta account for the
   /// verified phone). Null = the customer guest behavior, unchanged.
@@ -77,6 +81,7 @@ class PhoneVerificationSheet extends ConsumerStatefulWidget {
     String? initialPhone,
     bool autoSend = false,
     bool allowAccountSwitch = false,
+    String? purpose,
   }) async {
     final result = await showModalBottomSheet<bool>(
       context: context,
@@ -92,6 +97,7 @@ class PhoneVerificationSheet extends ConsumerStatefulWidget {
         initialPhone: initialPhone,
         autoSend: autoSend,
         allowAccountSwitch: allowAccountSwitch,
+        purpose: purpose,
       ),
     );
     return result ?? false;
@@ -284,6 +290,7 @@ class _PhoneVerificationSheetState
         displayName: widget.displayName,
         email: widget.email,
         allowAccountSwitch: widget.allowAccountSwitch,
+        purpose: widget.purpose,
       );
       if (!mounted) return;
       if (switched) {

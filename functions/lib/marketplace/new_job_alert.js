@@ -20,7 +20,9 @@ function announcesToProviders(job) {
     return !NOT_OPEN_YET.has(String(job.status ?? ''));
 }
 /** Ustas (discovery operators for a job that needs a site visit first) to tell about this job. */
-function providersToAlert(job, providers) {
+function providersToAlert(job, providers, 
+/** The usta behind the customer's separate account: not told about their own job. */
+customerOwnerUid = '') {
     if (!announcesToProviders(job))
         return [];
     const discovery = job.requiresDiscovery === true;
@@ -31,6 +33,7 @@ function providersToAlert(job, providers) {
     };
     return providers.filter((provider) => provider.isTestAccount !== true &&
         provider.uid !== job.customerId &&
+        provider.uid !== customerOwnerUid &&
         (discovery ? (0, provider_match_helpers_1.isEligibleDiscoveryProvider)(provider) : (0, provider_match_helpers_1.isEligibleNormalProvider)(provider)) &&
         (discovery || (0, provider_match_helpers_1.providerServesCategory)(provider, job)) &&
         (0, provider_match_helpers_1.providerHasServiceAreaConfigured)(provider) &&

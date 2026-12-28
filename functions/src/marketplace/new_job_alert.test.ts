@@ -29,6 +29,11 @@ const job = (over: Record<string, unknown> = {}) => ({
 const told = (j: Record<string, unknown>, providers: ProviderUserDoc[]) => providersToAlert(j, providers).map((p) => p.uid);
 
 describe('new job alert', () => {
+  it('leaves out the usta who asked for the job from a separate customer account', () => {
+    const all = [usta('uygun'), usta('kendisi')];
+    assert.deepEqual(providersToAlert(job(), all, 'kendisi').map((p) => p.uid), ['uygun']);
+  });
+
   it('tells approved ustas of the same service and city, and nobody else', () => {
     const all = [
       usta('uygun'),

@@ -29,6 +29,7 @@ import '../core/error/error_handler.dart';
 import '../core/workspace/canonical_workspace.dart';
 import '../models/user_model.dart';
 import '../utils/feedback_utils.dart';
+import '../services/phone_otp_service.dart';
 import '../widgets/auth/phone_verification_sheet.dart';
 import 'provider_quick_signup_screen.dart';
 import 'register_screen.dart';
@@ -664,11 +665,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   /// Same code and account as in the request form (verifyPhoneOtp); usta and
-  /// staff numbers are refused there.
+  /// staff numbers are refused there, unless they already have a separate
+  /// customer account (opened by a request or a product order).
   Future<void> _handlePhoneLogin() async {
     final verified = await PhoneVerificationSheet.show(
       context,
       title: 'Telefon numaranızla giriş yapın',
+      purpose: _workspace == CanonicalWorkspace.provider
+          ? null
+          : PhoneOtpService.customerLoginPurpose,
     );
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (!verified || uid == null || !mounted) return;

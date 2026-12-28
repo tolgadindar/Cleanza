@@ -5,6 +5,7 @@
  * ödeme → otomatik atama → saha keşif görevi.
  */
 
+import { separateBuyerOwnerUid } from '../identity/phone_identity_registry';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
@@ -128,7 +129,11 @@ export const submitDiscoveryOperatorRequest = onCall(async (request) => {
     customerActorKey === 'supertest:customer' &&
     parseTruthy(job.visibleToDiscoveryOperators);
 
-  if (String(job.customerId ?? '') === uid && !superTestSameUidAllowed) {
+  const jobCustomerId = String(job.customerId ?? '');
+  if (
+    (jobCustomerId === uid || (await separateBuyerOwnerUid(jobCustomerId)) === uid) &&
+    !superTestSameUidAllowed
+  ) {
     throw new HttpsError('permission-denied', 'Kendi işinize kabul isteği gönderemezsiniz');
   }
 

@@ -13,6 +13,7 @@ const cleanza_pricing_1 = require("../pricing/cleanza_pricing");
 const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const app_check_policy_1 = require("../security/app_check_policy");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const phone_identity_registry_1 = require("../identity/phone_identity_registry");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
 const service_catalog_1 = require("../services/service_catalog");
 const project_desk_core_1 = require("./project_desk_core");
@@ -77,6 +78,9 @@ async function submitProviderOfferHandler(request) {
     const customerId = (0, phone_verification_core_1.text)(job.customerId ?? job.userId);
     if (!customerId)
         throw new https_1.HttpsError('failed-precondition', 'İş müşteri bilgisi eksik.');
+    if ((await (0, phone_identity_registry_1.separateBuyerOwnerUid)(customerId)) === providerId) {
+        throw new https_1.HttpsError('failed-precondition', 'Kendi işinize teklif veremezsiniz.');
+    }
     // Category / service-area / badge-trust / regulated-credential gate —
     // see provider_offer_eligibility.ts for what this covers and why it
     // exists (previously enforced only client-side).

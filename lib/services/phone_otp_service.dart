@@ -69,6 +69,10 @@ class PhoneOtpService {
 
   final FirebaseFunctions _functions;
 
+  /// Same values as in functions/src/identity/phone_otp.ts.
+  static const customerRequestPurpose = 'customer_request';
+  static const customerLoginPurpose = 'customer_login';
+
   Future<void> sendOtp(String phoneE164) async {
     await _functions.httpsCallable('sendPhoneOtp').call({'phone': phoneE164});
   }
@@ -88,6 +92,10 @@ class PhoneOtpService {
   /// the account that already owns this phone, instead of keeping a second
   /// one. Returns true when that happened. Pass it only where the new account
   /// has nothing of its own yet.
+  ///
+  /// [purpose] lets the number of an usta or staff member open a separate
+  /// customer account instead of being refused: [customerRequestPurpose] in
+  /// the job form, [customerLoginPurpose] to come back to that account.
   Future<bool> verifyOtp({
     required String phoneE164,
     required String code,
@@ -95,12 +103,14 @@ class PhoneOtpService {
     String? displayName,
     String? email,
     bool allowAccountSwitch = false,
+    String? purpose,
   }) async {
     final result = await _functions.httpsCallable('verifyPhoneOtp').call({
       'phone': phoneE164,
       'code': code,
       if (allowAccountSwitch) 'allowAccountSwitch': true,
       if (role != null) 'role': role,
+      if (purpose != null) 'purpose': purpose,
       if (displayName != null && displayName.trim().isNotEmpty)
         'displayName': displayName.trim(),
       if (email != null && email.trim().isNotEmpty) 'email': email.trim(),

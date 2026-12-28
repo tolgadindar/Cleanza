@@ -108,6 +108,7 @@ import { searchMarketplaceProviders } from './marketplace/marketplace_search';
 import {
   claimVerifiedPhone,
   auditPhoneIdentityConflicts,
+  separateBuyerOwnerUid,
 } from './identity/phone_identity_registry';
 import { sendPhoneOtp, verifyPhoneOtp } from './identity/phone_otp';
 import {
@@ -1149,7 +1150,11 @@ export const onJobCreated = onDocumentCreated(
 
   let told = 0;
   if (announcesToProviders(job)) {
-    const providers = providersToAlert(job, await loadApprovedProviders());
+    const providers = providersToAlert(
+      job,
+      await loadApprovedProviders(),
+      await separateBuyerOwnerUid(String(job.customerId ?? '')),
+    );
     const results = await Promise.all(
       providers
         .filter((provider) => typeof provider.fcmToken === 'string' && provider.fcmToken)

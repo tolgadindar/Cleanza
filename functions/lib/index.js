@@ -776,7 +776,7 @@ exports.onJobCreated = (0, firestore_1.onDocumentCreated)({ document: 'jobs/{job
         return;
     let told = 0;
     if ((0, new_job_alert_1.announcesToProviders)(job)) {
-        const providers = (0, new_job_alert_1.providersToAlert)(job, await (0, resolve_service_availability_1.loadApprovedProviders)());
+        const providers = (0, new_job_alert_1.providersToAlert)(job, await (0, resolve_service_availability_1.loadApprovedProviders)(), await (0, phone_identity_registry_1.separateBuyerOwnerUid)(String(job.customerId ?? '')));
         const results = await Promise.all(providers
             .filter((provider) => typeof provider.fcmToken === 'string' && provider.fcmToken)
             .map((provider) => sendPushNotification(provider.fcmToken, 'Yeni İş İlanı', 'Size uygun yeni iş var. Detayları inceleyin.', { type: 'new_job', jobId: event.params.jobId })));

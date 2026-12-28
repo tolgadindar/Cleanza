@@ -394,7 +394,8 @@ async function handleCreateCustomerJobRequest(request) {
     const clientRequiresDiscovery = input.requiresDiscovery === true;
     const phoneState = await (0, phone_verification_core_1.loadTrustedPhoneState)(uid, request.auth?.token?.phone_number ?? undefined);
     let phoneVerified = phoneState.phoneVerified;
-    if (phoneVerified && phoneState.phoneNumberE164) {
+    // A separate customer account shares its number with the usta or staff account that holds the claim.
+    if (phoneVerified && phoneState.phoneNumberE164 && !(0, phone_identity_registry_1.isSeparateBuyerUid)(uid)) {
         try {
             await (0, phone_identity_registry_1.claimVerifiedPhoneIdentity)({
                 uid,

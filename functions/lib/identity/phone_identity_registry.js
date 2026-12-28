@@ -4,6 +4,7 @@ exports.auditPhoneIdentityConflicts = exports.claimVerifiedPhone = exports.SEPAR
 exports.phoneIdentityKey = phoneIdentityKey;
 exports.separateBuyerUid = separateBuyerUid;
 exports.isSeparateBuyerUid = isSeparateBuyerUid;
+exports.separateBuyerOwnerUid = separateBuyerOwnerUid;
 exports.isPhoneClaimProven = isPhoneClaimProven;
 exports.claimVerifiedPhoneIdentity = claimVerifiedPhoneIdentity;
 exports.releasePhoneIdentityClaim = releasePhoneIdentityClaim;
@@ -47,6 +48,13 @@ function separateBuyerUid(phoneE164, ownerUid) {
  */
 function isSeparateBuyerUid(uid) {
     return /^sb_[0-9a-f]{25}$/.test(uid);
+}
+/** The usta or staff account behind a separate customer account, from the server-only record; '' for anyone else. */
+async function separateBuyerOwnerUid(uid) {
+    if (!isSeparateBuyerUid(uid))
+        return '';
+    const link = await db().collection(exports.SEPARATE_BUYER_ACCOUNTS_COLLECTION).doc(uid).get();
+    return (0, phone_verification_core_1.text)(link.data()?.ownerUid);
 }
 /**
  * Whether the account a phone claim names has really proven the number. A
