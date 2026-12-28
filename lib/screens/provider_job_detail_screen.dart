@@ -1287,7 +1287,7 @@ class _ProviderJobDetailScreenState
                       ),
                     )
                   : const Text(
-                      'OTP Onayla',
+                      'Kodu Onayla',
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
             ),
@@ -2196,6 +2196,10 @@ class _ProviderJobDetailScreenState
     JobCard job,
   ) {
     final acceptedId = JobAddressPrivacy.acceptedProviderId(job);
+    // The usta already has this job: "you cannot bid" would only confuse.
+    if (provider != null && acceptedId == provider.uid) {
+      return const SizedBox.shrink();
+    }
     if (acceptedId != null &&
         provider != null &&
         acceptedId != provider.uid &&

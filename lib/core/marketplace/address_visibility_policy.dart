@@ -22,8 +22,13 @@ class AddressVisibilityPolicy {
     JobStatusValue.paymentReceived,
     JobStatusValue.offerAccepted,
     JobStatusValue.providerOnTheWay,
+    // At the door and on a return visit the usta still needs the address and
+    // the phone; firestore.rules keeps them open until the job closes.
+    JobStatusValue.providerArrived,
     JobStatusValue.workStarted,
     JobStatusValue.workCompleted,
+    JobStatusValue.correctionRequired,
+    JobStatusValue.correctionResubmitted,
     JobStatusValue.otpPending,
     // Phase 10: completed / cancelled must NOT unlock operational address.
   };

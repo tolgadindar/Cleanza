@@ -510,7 +510,7 @@ class _ActiveJobBody extends ConsumerWidget {
     switch (st) {
       case JobStatusValue.workCompleted:
       case JobStatusValue.correctionResubmitted:
-        return (now: now, need: 'Kaliteyi onaylayın', next: 'Onay kodu ustanıza gönderilecek');
+        return (now: now, need: 'Kaliteyi onaylayın', next: 'Telefonunuza SMS ile onay kodu gelecek');
       case JobStatusValue.otpPending:
         return (now: now, need: 'Ustanıza SMS\'teki kodu söyleyin', next: 'Usta kodu girince iş kapanır');
       default:

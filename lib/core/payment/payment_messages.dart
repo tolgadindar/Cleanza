@@ -41,6 +41,9 @@ class PaymentMessages {
 
   static const cancelled = 'Ödeme iptal edildi.';
 
+  static const heldUntilApproval =
+      'Ödemeniz, iş bitip siz onaylayana kadar güvenli kasada tutulur.';
+
   static const checkoutPreparing = 'Ödeme altyapısı hazırlanıyor.';
 
   static const secureCheckoutInfo =
