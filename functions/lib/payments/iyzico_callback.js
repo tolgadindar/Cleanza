@@ -35,6 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.iyzicoPaymentCallback = void 0;
 exports.paymentReturnPage = paymentReturnPage;
+exports.settledPaymentOutcome = settledPaymentOutcome;
 exports.settleIyzicoCheckoutByToken = settleIyzicoCheckoutByToken;
 exports.verifyIyzicoCallbackHandler = verifyIyzicoCallbackHandler;
 const admin = __importStar(require("firebase-admin"));
@@ -67,13 +68,34 @@ function paymentReturnPage(ok, reason) {
         'Ödemeniz güvenli havuza alındı.' :
         reason === LATE_PAYMENT_REFUNDED ?
             'Bu talep iptal edildiği için ödemeniz iade edildi. Tutarın kartınıza yansıma süresi bankanıza bağlıdır.' :
-            reason === LATE_PAYMENT_REFUND_FAILED ?
+            reason === LATE_PAYMENT_REFUND_FAILED || reason === REFUND_IN_PROGRESS ?
                 'Bu talep iptal edilmişti. Ödemenizin iadesini ekibimiz yapacak, yeniden ödeme yapmayın.' :
                 'Ödeme tamamlanamadı. Talebinizi açıp yeniden deneyebilirsiniz.';
     return `<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;text-align:center;padding:48px 24px"><h1>${title}</h1><p>${note}</p><p><a href="${customer_request_link_core_1.TRACK_PAGE}" style="display:inline-block;padding:14px 28px;background:#f59e0b;color:#1f2a1f;border-radius:10px;text-decoration:none;font-weight:700">Talebimi aç</a></p><p>Uygulamadan ödediyseniz bu sayfayı kapatıp uygulamaya dönün.</p></body></html>`;
 }
 const LATE_PAYMENT_REFUNDED = 'cancelled_job_refunded';
 const LATE_PAYMENT_REFUND_FAILED = 'cancelled_job_refund_failed';
+const REFUND_IN_PROGRESS = 'refund_in_progress';
+/**
+ * The answer for a payment that has moved past `paid_held` (refunded, or on its
+ * way to the usta). iyzico keeps reporting such a checkout as SUCCESS, so asking
+ * again would write `paid_held` over the refund or the payout. Null = still open.
+ */
+function settledPaymentOutcome(state) {
+    switch (String(state ?? '')) {
+        case 'cancelled':
+        case 'refunded':
+            return { ok: false, reason: LATE_PAYMENT_REFUNDED };
+        case 'refund_pending':
+            return { ok: false, reason: REFUND_IN_PROGRESS };
+        case 'release_pending':
+        case 'release_failed':
+        case 'provider_release_approved':
+            return { ok: true, reason: 'already_settled' };
+        default:
+            return null;
+    }
+}
 /**
  * Verifies an iyzico checkout token with iyzico and settles the payment
  * (payment state, job side effects, notifications). Idempotent: the iyzico
@@ -163,22 +185,23 @@ async function settleIyzicoCheckoutByToken(token) {
             jobTitle: String(paidJob.title ?? ''),
         });
     };
-    if (intent.state === 'paid_held' || intent.state === 'provider_release_approved') {
+    const settled = settledPaymentOutcome(intent.state);
+    if (settled || intent.state === 'paid_held') {
         await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: 'callback_replay_ignored', environment: paymentEnvironment, createdAt: admin.firestore.FieldValue.serverTimestamp() });
-        if (intent.state === 'paid_held') {
-            const late = await refundIfJobCancelled();
-            if (late)
-                return late;
-            if (!(await applyJobSideEffects()))
-                await notifyPaid();
-        }
+        if (settled)
+            return { ...settled, state: String(intent.state), paymentId, jobId: String(intent.jobId) };
+        const late = await refundIfJobCancelled();
+        if (late)
+            return late;
+        if (!(await applyJobSideEffects()))
+            await notifyPaid();
         return { ok: true, reason: 'already_settled', state: String(intent.state), paymentId, jobId: String(intent.jobId) };
     }
     const result = await (0, payment_helpers_1.verifyCheckoutToken)({ client: (0, iyzico_client_1.createIyzicoClient)(config), token, conversationId: String(secret.conversationId) });
     const sanitized = (0, phase12_domain_1.validateRetrievedPayment)(intent, secret, result);
     const state = (0, phase12_domain_1.mapVerifiedState)(result);
     const now = admin.firestore.FieldValue.serverTimestamp();
-    await intentRef.update({
+    const verified = {
         state,
         iyzicoPaymentId: sanitized.iyzicoPaymentId,
         paymentTransactionId: sanitized.paymentTransactionId,
@@ -187,7 +210,19 @@ async function settleIyzicoCheckoutByToken(token) {
         safeCardMetadata: { cardType: sanitized.cardType, cardAssociation: sanitized.cardAssociation, lastFourDigits: sanitized.lastFourDigits },
         verifiedAt: now,
         updatedAt: now,
+    };
+    // Two calls can ask iyzico at the same time: the slower one must not write
+    // over a refund or payout the faster one has already made.
+    const movedOn = await db().runTransaction(async (tx) => {
+        const current = (await tx.get(intentRef)).data()?.state;
+        const outcome = settledPaymentOutcome(current);
+        if (outcome)
+            return { ...outcome, state: String(current) };
+        tx.update(intentRef, verified);
+        return null;
     });
+    if (movedOn)
+        return { ...movedOn, paymentId, jobId: String(intent.jobId) };
     await secretDoc.ref.update({ tokenConsumedAt: now, updatedAt: now });
     await db().collection('paymentAuditEvents').add({ paymentIntentId: paymentId, eventType: state === 'paid_held' ? 'payment_verified' : state === 'fraud_review' ? 'fraud_review' : 'payment_failed', environment: paymentEnvironment, createdAt: now });
     if (state === 'paid_held') {

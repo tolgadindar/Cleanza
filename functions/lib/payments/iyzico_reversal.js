@@ -147,6 +147,11 @@ async function systemRefundIyzicoPayment(paymentIntentId, reason) {
     }
     catch (_) {
         const fresh = (await ref.get()).data() ?? {};
+        // A parallel call may have reversed it meanwhile; a second refund would fail
+        // at iyzico and put the record back to paid_held.
+        if (fresh.state === 'cancelled' || fresh.state === 'refunded') {
+            return { ok: true, state: String(fresh.state), idempotent: true };
+        }
         return executeIyzicoReversal({ id, ref, payment: fresh, operation: 'refund', reason });
     }
 }
