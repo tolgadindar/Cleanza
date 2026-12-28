@@ -73,7 +73,7 @@ function boundSecrets(name) {
     }
     (0, node_test_1.it)('the payout is awaited, not left running after the response', () => {
         for (const path of ['payments/confirm_job_otp.ts', 'marketplace/phase10_closure.ts']) {
-            strict_1.default.match(read(path), /await autoReleaseIyzicoPaymentForJob\(jobId\)/);
+            strict_1.default.match(read(path), /await releasePayoutBeforeReply\(jobId\)/);
             strict_1.default.doesNotMatch(read(path), /void autoReleaseIyzicoPaymentForJob/);
         }
     });

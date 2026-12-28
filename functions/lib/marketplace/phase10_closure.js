@@ -894,9 +894,9 @@ exports.adminForceCompleteJob = (0, https_1.onCall)({ secrets: [iyzico_config_1.
     }
     // Staff'ın zorunlu kapattığı gerçek işlerde de hakediş otomatik serbest
     // bırakılır — bkz. confirm_job_otp.ts'teki aynı not (owner kararı,
-    // 2026-10-07). autoReleaseIyzicoPaymentForJob zaten mock işleri kendi
+    // 2026-10-07). releasePayoutBeforeReply mock işleri kendi
     // içinde atlıyor, asla bu kapanışı bloklamaz.
-    await (0, iyzico_release_1.autoReleaseIyzicoPaymentForJob)(jobId);
+    await (0, iyzico_release_1.releasePayoutBeforeReply)(jobId);
     await db()
         .collection('adminAuditEvents')
         .add({

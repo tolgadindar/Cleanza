@@ -39,7 +39,7 @@ describe('functions that move money or send SMS can read their keys', () => {
 
   it('the payout is awaited, not left running after the response', () => {
     for (const path of ['payments/confirm_job_otp.ts', 'marketplace/phase10_closure.ts']) {
-      assert.match(read(path), /await autoReleaseIyzicoPaymentForJob\(jobId\)/);
+      assert.match(read(path), /await releasePayoutBeforeReply\(jobId\)/);
       assert.doesNotMatch(read(path), /void autoReleaseIyzicoPaymentForJob/);
     }
   });

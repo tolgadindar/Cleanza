@@ -233,7 +233,7 @@ exports.confirmJobOtp = (0, https_1.onCall)(
     // görünür ve orada çözülür.
     if (!mock) {
         // Awaited: work left running after the response may never finish.
-        await (0, iyzico_release_1.autoReleaseIyzicoPaymentForJob)(jobId);
+        await (0, iyzico_release_1.releasePayoutBeforeReply)(jobId);
     }
     await Promise.all([
         customerId

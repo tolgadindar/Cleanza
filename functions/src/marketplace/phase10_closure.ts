@@ -21,7 +21,7 @@ import {
 } from './job_otp_delivery';
 import { NOTIFICATION_CHANNEL_SECRETS, NOTIFICATION_SMS_SECRETS } from '../notifications/notification_secrets';
 import { IYZICO_API_KEY, IYZICO_SECRET_KEY } from '../payments/iyzico_config';
-import { autoReleaseIyzicoPaymentForJob } from '../payments/iyzico_release';
+import { releasePayoutBeforeReply } from '../payments/iyzico_release';
 import { createNotificationForUser } from '../notifications/notification_engine';
 
 const db = () => adminFirestore();
@@ -1143,9 +1143,9 @@ export const adminForceCompleteJob = onCall(
 
   // Staff'ın zorunlu kapattığı gerçek işlerde de hakediş otomatik serbest
   // bırakılır — bkz. confirm_job_otp.ts'teki aynı not (owner kararı,
-  // 2026-10-07). autoReleaseIyzicoPaymentForJob zaten mock işleri kendi
+  // 2026-10-07). releasePayoutBeforeReply mock işleri kendi
   // içinde atlıyor, asla bu kapanışı bloklamaz.
-  await autoReleaseIyzicoPaymentForJob(jobId);
+  await releasePayoutBeforeReply(jobId);
 
   await db()
     .collection('adminAuditEvents')

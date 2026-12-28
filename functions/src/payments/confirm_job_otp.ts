@@ -16,7 +16,7 @@ import {
   revokeOperationalAddressAccess,
 } from '../marketplace/phase10_closure';
 import { verifyStoredOtp } from '../marketplace/job_otp_delivery';
-import { autoReleaseIyzicoPaymentForJob } from './iyzico_release';
+import { releasePayoutBeforeReply } from './iyzico_release';
 import { IYZICO_API_KEY, IYZICO_SECRET_KEY } from './iyzico_config';
 import { NOTIFICATION_CHANNEL_SECRETS } from '../notifications/notification_secrets';
 import { isProductInstallJob, smsCodeIsDeliveryAcceptance } from '../marketplace/product_order_core';
@@ -291,7 +291,7 @@ export const confirmJobOtp = onCall(
   // görünür ve orada çözülür.
   if (!mock) {
     // Awaited: work left running after the response may never finish.
-    await autoReleaseIyzicoPaymentForJob(jobId);
+    await releasePayoutBeforeReply(jobId);
   }
 
   await Promise.all([
