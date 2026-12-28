@@ -132,7 +132,10 @@ exports.updateInternalTeamOfferPrice = (0, https_1.onCall)({ region: 'us-central
             throw new https_1.HttpsError('failed-precondition', 'Bu teklif Cleanza Ekibi yönlendirmesi değil.');
         }
         oldAmount = Number(offer.price ?? 0);
-        const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(manualPrice);
+        // Same urgent-job fee as the checkout, so the offer shows what is charged.
+        const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(manualPrice, undefined, {
+            isEmergency: job.isEmergency === true,
+        });
         newAmount = pricing.providerAmount;
         const publicFields = (0, cleanza_pricing_1.pricingFieldsForCustomer)(pricing);
         tx.update(offerRef, {
@@ -194,7 +197,9 @@ exports.dispatchJobToInternalTeam = (0, https_1.onCall)({ region: 'us-central1' 
     if (!isDispatchableJob(job)) {
         throw new https_1.HttpsError('failed-precondition', `Bu iş artık yönlendirilemez (durum: ${currentStatus || 'bilinmiyor'}).`);
     }
-    const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(manualPrice);
+    const pricing = (0, cleanza_pricing_1.calculateCleanzaPricing)(manualPrice, undefined, {
+        isEmergency: job.isEmergency === true,
+    });
     const publicFields = (0, cleanza_pricing_1.pricingFieldsForCustomer)(pricing);
     const FieldValue = (0, admin_sdk_1.adminFieldValue)();
     const offerRef = db().collection('offers').doc();

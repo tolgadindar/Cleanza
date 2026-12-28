@@ -84,6 +84,7 @@ Object.defineProperty(exports, "getExpenseVoucherPrintDocument", { enumerable: t
 Object.defineProperty(exports, "listMyExpenseVouchers", { enumerable: true, get: function () { return expense_voucher_1.listMyExpenseVouchers; } });
 Object.defineProperty(exports, "listPayoutDocuments", { enumerable: true, get: function () { return expense_voucher_1.listPayoutDocuments; } });
 const notification_triggers_helpers_1 = require("./notifications/notification_triggers_helpers");
+const offer_received_copy_1 = require("./notifications/offer_received_copy");
 const dispatch_notification_callable_1 = require("./notifications/dispatch_notification_callable");
 Object.defineProperty(exports, "createInAppNotification", { enumerable: true, get: function () { return dispatch_notification_callable_1.createInAppNotification; } });
 Object.defineProperty(exports, "dispatchNotification", { enumerable: true, get: function () { return dispatch_notification_callable_1.dispatchNotification; } });
@@ -850,11 +851,15 @@ exports.onOfferCreated = (0, firestore_1.onDocumentCreated)({ document: 'offers/
         customerId,
         jobId,
         offerId: event.params.offerId,
+        offer,
+        job: jobData,
     }).catch((error) => console.error('notifyOfferReceived failed', error));
     const token = await getUserFcmToken(customerId);
     if (!token)
         return;
-    await sendPushNotification(token, 'Yeni Teklif Aldınız! 💰', `${offer.providerName || 'Bir usta'} iş ilanınıza ₺${offer.price} teklif verdi.`, { type: 'new_offer', offerId: event.params.offerId, jobId: offer.jobId });
+    // offer.price is the usta's own amount; the customer must see what they pay.
+    const copy = (0, offer_received_copy_1.offerReceivedCopy)({ jobId, offer, job: jobData });
+    await sendPushNotification(token, copy.title, copy.body, { type: 'new_offer', offerId: event.params.offerId, jobId: offer.jobId });
 });
 exports.onJobStatusUpdated = (0, firestore_1.onDocumentUpdated)({ document: 'jobs/{jobId}', secrets: [...notification_secrets_1.NOTIFICATION_CHANNEL_SECRETS, voice_outbound_satisfaction_call_1.ELEVENLABS_API_KEY] }, async (event) => {
     const before = event.data?.before.data();
