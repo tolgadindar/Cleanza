@@ -22,6 +22,17 @@ class ProviderStarRating extends StatelessWidget {
     final filledStars = rating.average.round().clamp(0, 5);
     final label = sublabel ?? rating.sublabel;
 
+    // No reviews, no stars: a full score nobody gave would mislead the customer.
+    if (rating.isNewProvider) {
+      return Text(
+        label ?? 'Yeni usta',
+        style: TextStyle(
+          color: AppTheme.textCream.withValues(alpha: 0.65),
+          fontSize: 12,
+        ),
+      );
+    }
+
     return Row(
       children: [
         ...List.generate(5, (index) {
