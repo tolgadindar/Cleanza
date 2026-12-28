@@ -155,7 +155,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Bu iş başka bir hesabınızda'), findsOneWidget);
+    expect(find.text('Bu iş başka bir hesapta'), findsOneWidget);
     expect(find.textContaining('usta@example.com'), findsOneWidget);
     expect(find.text('NORMAL EKRAN'), findsNothing);
 
@@ -204,7 +204,7 @@ void main() {
     await tester.tap(find.byKey(const Key('job_link_primary')));
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsNothing);
-    expect(find.text('Bu iş başka bir hesabınızda'), findsOneWidget);
+    expect(find.text('Bu iş başka bir hesapta'), findsOneWidget);
   });
 
   testWidgets('both screens fit a small phone with large text', (tester) async {

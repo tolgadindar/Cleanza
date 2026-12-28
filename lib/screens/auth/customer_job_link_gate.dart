@@ -120,7 +120,7 @@ class _CustomerJobLinkGateState extends ConsumerState<CustomerJobLinkGate> {
     }
     final label = widget.accountLabel?.trim() ?? '';
     return _JobLinkMessage(
-      title: 'Bu iş başka bir hesabınızda',
+      title: 'Bu iş başka bir hesapta',
       body:
           '${label.isEmpty ? '' : 'Şu an açık olan hesap: $label\n\n'}'
           'Talebi açarken kullandığınız telefon numarasıyla girin. Bu '
