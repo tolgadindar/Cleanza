@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth_provider.dart';
 import '../../../core/auth/dashboard_access.dart';
+import '../../../core/crm/crm_permission_guard.dart';
 import '../../../models/staff_model.dart';
 import '../../../core/crm/crm_staff_environment.dart';
 import '../../../services/admin_operations_service.dart';
@@ -133,6 +134,20 @@ final pendingProviderApplicationsProvider = StreamProvider<List<UserModel>>((
   final firestoreService = ref.watch(firestoreServiceProvider);
   return firestoreService.getPendingProviderApplications();
 });
+
+/// Ustas with documents waiting for review (Gelen Kutusu, menu badge, Kontrol
+/// Paneli card). Same people the "Usta Belge Onayı" screen lists as pending.
+final pendingProviderDocumentsProvider =
+    StreamProvider<List<Map<String, dynamic>>>((ref) {
+      final staff = ref.watch(currentStaffProvider).valueOrNull;
+      if (staff == null ||
+          !CrmPermissionGuard.canReviewProviderCapabilities(staff)) {
+        return const Stream.empty();
+      }
+      return ref
+          .watch(firestoreServiceProvider)
+          .getProvidersWithPendingDocuments();
+    });
 
 final providerQuickLeadsProvider = StreamProvider<List<Map<String, dynamic>>>((
   ref,

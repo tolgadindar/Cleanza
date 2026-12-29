@@ -45,6 +45,7 @@ import '../core/auth/provider_phone_verification_resolver.dart';
 import 'notification_dispatch_service.dart';
 import 'analytics_service.dart';
 import 'notification_reminder_service.dart';
+import '../core/services/provider_document_status.dart';
 import '../core/users/public_display_name.dart';
 import '../core/users/real_name_validation.dart';
 import '../core/trust/trust_validation.dart';
@@ -2786,6 +2787,24 @@ class FirestoreService {
               return bTime.compareTo(aTime);
             });
         });
+  }
+
+  /// Usta accounts with at least one uploaded document staff have not reviewed
+  /// yet (`verificationDocuments.{type}.status == 'pending'`), whatever the
+  /// account status is: an approved usta uploads documents too.
+  Stream<List<Map<String, dynamic>>> getProvidersWithPendingDocuments() {
+    Filter pending(String type) =>
+        Filter('verificationDocuments.$type.status', isEqualTo: 'pending');
+    return _firestore
+        .collection('users')
+        // One flat OR (Filter.or takes 2 to 30 filters as separate arguments).
+        .where(Function.apply(Filter.or, ProviderDocumentType.all.map(pending).toList()) as Filter)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => {...doc.data(), 'uid': doc.id})
+              .toList(),
+        );
   }
 
   /// Anonymous ad-click "name + phone" leads — see

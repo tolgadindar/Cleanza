@@ -9,6 +9,7 @@ import '../../features/products/product_marketplace_models.dart';
 import '../../features/products/product_marketplace_service.dart';
 import '../../models/staff_model.dart';
 import '../../services/crm_workspace_service.dart';
+import '../../services/provider_finance_service.dart';
 import 'crm_inbox.dart';
 import 'crm_section.dart';
 import 'widgets/crm_dashboard_widgets.dart';
@@ -35,6 +36,7 @@ class _CrmInboxScreenState extends ConsumerState<CrmInboxScreen> {
   final _workspace = CrmWorkspaceService();
   Stream<List<ProductOrderView>>? _orders;
   Future<List<Map<String, dynamic>>>? _cases;
+  Future<List<Map<String, dynamic>>>? _finance;
 
   bool _can(CrmSection section) =>
       CrmPermissionGuard.sectionAllowed(widget.staff, section.name);
@@ -46,6 +48,13 @@ class _CrmInboxScreenState extends ConsumerState<CrmInboxScreen> {
       _orders = ProductMarketplaceService.instance.watchProductOrdersForStaff();
     }
     _loadCases();
+    _loadFinance();
+  }
+
+  void _loadFinance() {
+    // The review screen needs both: its menu entry and its list.
+    if (!CrmPermissionGuard.canReviewProviderFinance(widget.staff)) return;
+    _finance = ProviderFinanceService().listPendingReviews();
   }
 
   void _loadCases() {
@@ -94,6 +103,13 @@ class _CrmInboxScreenState extends ConsumerState<CrmInboxScreen> {
         crmInboxProviderApplications,
       );
     }
+    if (CrmPermissionGuard.canReviewProviderCapabilities(widget.staff)) {
+      take(
+        ref.watch(pendingProviderDocumentsProvider),
+        'Usta belgeleri',
+        crmInboxProviderDocuments,
+      );
+    }
     if (_can(CrmSection.jobs)) {
       take(ref.watch(adminLiveJobsProvider), 'İş talepleri', crmInboxJobs);
     }
@@ -101,37 +117,55 @@ class _CrmInboxScreenState extends ConsumerState<CrmInboxScreen> {
     return StreamBuilder<List<ProductOrderView>>(
       stream: _orders,
       builder: (context, orders) => FutureBuilder<List<Map<String, dynamic>>>(
-        future: _cases,
-        builder: (context, cases) {
-          final all = [...items];
-          final failedNow = [...failed];
-          var loadingNow = loading;
-          if (_orders != null) {
-            if (orders.hasError) {
-              failedNow.add('Ürün siparişleri');
-            } else if (orders.hasData) {
-              all.addAll(crmInboxProductOrders(orders.data!));
-            } else {
-              loadingNow = true;
-            }
-          }
-          if (_cases != null) {
-            if (cases.hasError) {
-              failedNow.add('Destek kayıtları');
-            } else if (cases.connectionState == ConnectionState.done) {
-              all.addAll(crmInboxCases(cases.data ?? const []));
-            } else {
-              loadingNow = true;
-            }
-          }
-          return CrmInboxList(
-            items: crmInboxSorted(all),
-            loading: loadingNow,
-            failedSources: failedNow,
-            onOpen: (item) => widget.onOpenSection(item.kind.section),
-            onRefresh: () => setState(_loadCases),
-          );
-        },
+        future: _finance,
+        builder: (context, finance) =>
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: _cases,
+              builder: (context, cases) {
+                final all = [...items];
+                final failedNow = [...failed];
+                var loadingNow = loading;
+                if (_orders != null) {
+                  if (orders.hasError) {
+                    failedNow.add('Ürün siparişleri');
+                  } else if (orders.hasData) {
+                    all.addAll(crmInboxProductOrders(orders.data!));
+                  } else {
+                    loadingNow = true;
+                  }
+                }
+                if (_cases != null) {
+                  if (cases.hasError) {
+                    failedNow.add('Destek kayıtları');
+                  } else if (cases.connectionState == ConnectionState.done) {
+                    all.addAll(crmInboxCases(cases.data ?? const []));
+                  } else {
+                    loadingNow = true;
+                  }
+                }
+                if (_finance != null) {
+                  if (finance.hasError) {
+                    failedNow.add('Usta ödeme bilgileri');
+                  } else if (finance.connectionState == ConnectionState.done) {
+                    all.addAll(
+                      crmInboxProviderFinance(finance.data ?? const []),
+                    );
+                  } else {
+                    loadingNow = true;
+                  }
+                }
+                return CrmInboxList(
+                  items: crmInboxSorted(all),
+                  loading: loadingNow,
+                  failedSources: failedNow,
+                  onOpen: (item) => widget.onOpenSection(item.kind.section),
+                  onRefresh: () => setState(() {
+                    _loadCases();
+                    _loadFinance();
+                  }),
+                );
+              },
+            ),
       ),
     );
   }
@@ -303,6 +337,8 @@ IconData _kindIcon(CrmInboxKind kind) => switch (kind) {
   CrmInboxKind.productOrder => Icons.shopping_bag_outlined,
   CrmInboxKind.providerLead => Icons.handyman_outlined,
   CrmInboxKind.providerApplication => Icons.verified_user_outlined,
+  CrmInboxKind.providerDocument => Icons.description_outlined,
+  CrmInboxKind.providerFinance => Icons.account_balance_outlined,
   CrmInboxKind.phoneCall => Icons.phone_in_talk_outlined,
   CrmInboxKind.supportCase => Icons.support_agent_outlined,
 };

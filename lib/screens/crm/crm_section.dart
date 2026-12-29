@@ -279,6 +279,12 @@ extension CrmSectionX on CrmSection {
   static const halletsinNewLeadsKey = 'halletsinNewLeads';
   static const providerQuickLeadsNewKey = 'providerQuickLeadsNew';
 
+  /// From `pendingProviderDocumentsProvider`, also filled client-side.
+  static const providerDocumentsPendingKey = 'providerDocumentsPending';
+
+  /// From `getAgentCrmDashboard`: IBAN/tax details waiting for review.
+  static const providerFinancePendingKey = 'providerFinancePending';
+
   /// Quick leads (Halletsin or usta) not yet called: status 'new' or missing.
   static int newQuickLeadCount(List<Map<String, dynamic>>? leads) {
     if (leads == null) return 0;
@@ -294,6 +300,8 @@ extension CrmSectionX on CrmSection {
     final key = switch (section) {
       CrmSection.customers => halletsinNewLeadsKey,
       CrmSection.providers => providerQuickLeadsNewKey,
+      CrmSection.providerCapabilityReview => providerDocumentsPendingKey,
+      CrmSection.expenseVouchers => providerFinancePendingKey,
       CrmSection.myQueue => 'assignedCases',
       CrmSection.emergencyDispatch => 'emergencyCases',
       CrmSection.supportCases => 'openCases',

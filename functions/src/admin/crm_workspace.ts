@@ -29,6 +29,7 @@ import {
   StaffContext,
   writeStaffAudit,
 } from './staff_permissions';
+import { PENDING_FINANCE_REVIEW_STATUSES } from '../payments/provider_finance_private';
 
 type Json = Record<string, unknown>;
 type Environment = 'sandbox' | 'live';
@@ -503,6 +504,10 @@ export async function getAgentCrmDashboardHandler(request: CallableRequest) {
   const todaySignups = todaySignupsSnap.docs
     .map((d) => d.data() as Json)
     .filter((data) => matchesEnvironmentScope(data, isTest));
+  const pendingFinance = await db().collection('providerFinancePrivate')
+    .where('reviewStatus', 'in', [...PENDING_FINANCE_REVIEW_STATUSES])
+    .select('isTestData')
+    .get();
 
   return {
     assignedCases: mine.filter((d) => isOpen(text(d.data().status))).length,
@@ -525,6 +530,8 @@ export async function getAgentCrmDashboardHandler(request: CallableRequest) {
     myQueueCount: mine.length,
     newCustomersToday: todaySignups.filter((d) => isCustomerUser(d)).length,
     newProvidersToday: todaySignups.filter((d) => isAnyProviderUser(d)).length,
+    // Menu badge and card: ustas whose IBAN/tax details wait for a decision.
+    providerFinancePending: pendingFinance.docs.filter((d) => matchesEnvironmentScope(d.data() as Json, isTest)).length,
     environment,
     testRunId,
   };

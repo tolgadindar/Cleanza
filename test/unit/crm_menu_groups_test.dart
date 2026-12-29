@@ -34,6 +34,8 @@ void main() {
       const everyBadge = {
         'halletsinNewLeads': 1,
         'providerQuickLeadsNew': 1,
+        'providerDocumentsPending': 1,
+        'providerFinancePending': 1,
         'assignedCases': 1,
         'emergencyCases': 1,
         'openCases': 1,

@@ -52,6 +52,7 @@ const admin_control_center_1 = require("./admin_control_center");
 const notification_engine_1 = require("../notifications/notification_engine");
 const admin_operations_1 = require("./admin_operations");
 const staff_permissions_1 = require("./staff_permissions");
+const provider_finance_private_1 = require("../payments/provider_finance_private");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const MAX_PAGE = 50;
 // Red team 2026-12-13 ("rozet görünüyor, tıklayınca ulaşamıyoruz"): the menu
@@ -483,6 +484,10 @@ async function getAgentCrmDashboardHandler(request) {
     const todaySignups = todaySignupsSnap.docs
         .map((d) => d.data())
         .filter((data) => (0, admin_operations_1.matchesEnvironmentScope)(data, isTest));
+    const pendingFinance = await db().collection('providerFinancePrivate')
+        .where('reviewStatus', 'in', [...provider_finance_private_1.PENDING_FINANCE_REVIEW_STATUSES])
+        .select('isTestData')
+        .get();
     return {
         assignedCases: mine.filter((d) => isOpen(text(d.data().status))).length,
         urgentCases: countBy((d) => isOpen(text(d.status)) && ['urgent', 'critical'].includes(text(d.priority))),
@@ -505,6 +510,8 @@ async function getAgentCrmDashboardHandler(request) {
         myQueueCount: mine.length,
         newCustomersToday: todaySignups.filter((d) => (0, admin_operations_1.isCustomerUser)(d)).length,
         newProvidersToday: todaySignups.filter((d) => (0, admin_operations_1.isAnyProviderUser)(d)).length,
+        // Menu badge and card: ustas whose IBAN/tax details wait for a decision.
+        providerFinancePending: pendingFinance.docs.filter((d) => (0, admin_operations_1.matchesEnvironmentScope)(d.data(), isTest)).length,
         environment,
         testRunId,
     };

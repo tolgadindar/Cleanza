@@ -1,4 +1,6 @@
 import '../../core/firestore/firestore_timestamp.dart';
+import '../../core/services/provider_document_status.dart';
+import '../../core/users/public_display_name.dart';
 import '../../features/products/product_marketplace_models.dart';
 import '../../models/job_card.dart';
 import '../../models/user_model.dart';
@@ -15,6 +17,8 @@ enum CrmInboxKind {
   productOrder,
   providerLead,
   providerApplication,
+  providerDocument,
+  providerFinance,
   phoneCall,
   supportCase,
 }
@@ -37,6 +41,8 @@ extension CrmInboxKindX on CrmInboxKind {
     CrmInboxKind.productOrder => 'Ürün siparişi',
     CrmInboxKind.providerLead => 'Usta başvurusu',
     CrmInboxKind.providerApplication => 'Usta onay bekliyor',
+    CrmInboxKind.providerDocument => 'Usta belgesi',
+    CrmInboxKind.providerFinance => 'Usta ödeme bilgisi',
     CrmInboxKind.phoneCall => 'Telefon',
     CrmInboxKind.supportCase => 'Destek kaydı',
   };
@@ -46,7 +52,9 @@ extension CrmInboxKindX on CrmInboxKind {
     CrmInboxKind.job ||
     CrmInboxKind.productOrder => CrmInboxGroup.customer,
     CrmInboxKind.providerLead ||
-    CrmInboxKind.providerApplication => CrmInboxGroup.provider,
+    CrmInboxKind.providerApplication ||
+    CrmInboxKind.providerDocument ||
+    CrmInboxKind.providerFinance => CrmInboxGroup.provider,
     CrmInboxKind.phoneCall => CrmInboxGroup.phone,
     CrmInboxKind.supportCase => CrmInboxGroup.support,
   };
@@ -59,6 +67,8 @@ extension CrmInboxKindX on CrmInboxKind {
     CrmInboxKind.productOrder => CrmSection.products,
     CrmInboxKind.providerLead ||
     CrmInboxKind.providerApplication => CrmSection.providers,
+    CrmInboxKind.providerDocument => CrmSection.providerCapabilityReview,
+    CrmInboxKind.providerFinance => CrmSection.expenseVouchers,
     CrmInboxKind.phoneCall ||
     CrmInboxKind.supportCase => CrmSection.supportCases,
   };
@@ -147,6 +157,69 @@ List<CrmInboxItem> crmInboxProviderApplications(List<UserModel> pending) => [
     ),
 ];
 
+/// Ustas who uploaded documents nobody has reviewed yet: one row per usta, dated
+/// by the latest upload. Test and closed accounts are left out.
+List<CrmInboxItem> crmInboxProviderDocuments(List<Map<String, dynamic>> users) {
+  final items = <CrmInboxItem>[];
+  for (final user in users) {
+    if (user['isTestData'] == true ||
+        user['isTestAccount'] == true ||
+        user['providerStatus'] == 'closed') {
+      continue;
+    }
+    final docs = user['verificationDocuments'];
+    if (docs is! Map) continue;
+    final labels = <String>[];
+    DateTime? latest;
+    for (final MapEntry(:key, :value) in docs.entries) {
+      if (value is! Map || value['status'] != 'pending') continue;
+      labels.add(ProviderDocumentType.label('$key'));
+      final at = firestoreTimestampToDate(value['uploadedAt']);
+      if (at != null && (latest == null || at.isAfter(latest))) latest = at;
+    }
+    if (labels.isEmpty) continue;
+    labels.sort();
+    items.add(
+      CrmInboxItem(
+        kind: CrmInboxKind.providerDocument,
+        id: _text(user['uid']),
+        title: PublicDisplayName.fullLegalNameFromMap(
+          user,
+          fallback: 'İsimsiz usta',
+        ),
+        detail: 'Onay bekliyor: ${labels.join(', ')}',
+        phone: _text(user['phoneNumber']),
+        createdAt: latest,
+      ),
+    );
+  }
+  return items;
+}
+
+/// Ustas whose IBAN and tax/identity details wait for the accounting review
+/// (`listProviderFinanceReviews`).
+List<CrmInboxItem> crmInboxProviderFinance(
+  List<Map<String, dynamic>> reviews,
+) => [
+  for (final review in reviews)
+    if (review['isTestData'] != true)
+      CrmInboxItem(
+        kind: CrmInboxKind.providerFinance,
+        id: _text(review['providerId']),
+        title: _text(review['providerName']).isEmpty
+            ? 'İsimsiz usta'
+            : _text(review['providerName']),
+        detail: [
+          review['legalStatus'] == 'PERSONAL_NON_TAXPAYER'
+              ? 'IBAN ve kimlik bilgisini girdi, onay bekliyor'
+              : 'IBAN ve vergi bilgisini girdi, onay bekliyor',
+          if (review['ibanValid'] == false) 'IBAN geçersiz',
+        ].join(' · '),
+        phone: _text(review['phoneNumber']),
+        createdAt: firestoreTimestampToDate(review['submittedAt']),
+      ),
+];
+
 /// Customer job requests still waiting for an offer. Product orders are jobs
 /// too, but they arrive through [crmInboxProductOrders]; test jobs are left out.
 List<CrmInboxItem> crmInboxJobs(List<JobCard> jobs) => [
@@ -193,7 +266,9 @@ List<CrmInboxItem> crmInboxProductOrders(
       CrmInboxItem(
         kind: CrmInboxKind.productOrder,
         id: order.jobId,
-        title: order.title.trim().isEmpty ? 'Ürün siparişi' : order.title.trim(),
+        title: order.title.trim().isEmpty
+            ? 'Ürün siparişi'
+            : order.title.trim(),
         detail: [
           order.stage == ProductOrderStage.awaitingSeller
               ? 'Ödendi, satıcı onayı bekliyor'

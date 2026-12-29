@@ -58,6 +58,7 @@ import { customerOnboardingNurtureCron, adminRunCustomerOnboardingNurture } from
 import { repairAllUserNotificationSettings } from './notifications/repair_notification_settings_callable';
 import { NOTIFICATION_CHANNEL_SECRETS } from './notifications/notification_secrets';
 import { notifyStaffOfEvent } from './notifications/staff_alert';
+import { notifyStaffOfProviderDocuments } from './notifications/provider_submission_alert';
 import { sendPushToUser } from './notifications/push_provider';
 import { notifyJobStatusStep } from './notifications/job_status_notice';
 import { isCancelledJobStatus } from './marketplace/job_cancelled_statuses';
@@ -1460,6 +1461,8 @@ export const onUserProviderStatusUpdated = onDocumentUpdated(
   const before = event.data?.before.data();
   const after = event.data?.after.data();
   if (!before || !after) return;
+
+  await notifyStaffOfProviderDocuments(event.params.userId, before, after);
 
   if (before.providerStatus === after.providerStatus) return;
 

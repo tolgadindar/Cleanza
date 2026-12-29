@@ -2,13 +2,14 @@ import * as admin from 'firebase-admin';
 import {CallableRequest, HttpsError, onCall} from 'firebase-functions/v2/https';
 import {
   FINANCE_REVIEW_STATUSES, holderNameMatch, ibanBankName, isApprovedFinanceProfile, isCompleteFinanceProfile,
-  isValidTurkishIban, isValidTurkishIdentityNumber, LEGAL_STATUSES, maskedFinanceProfile, normalizeIban, ProviderLegalStatus,
+  PENDING_FINANCE_REVIEW_STATUSES, isValidTurkishIban, isValidTurkishIdentityNumber, LEGAL_STATUSES, maskedFinanceProfile, normalizeIban, ProviderLegalStatus,
 } from './provider_finance_private';
 import {assertStaffPermission, loadStaffContext} from '../admin/staff_permissions';
 import {IYZICO_API_KEY, IYZICO_SECRET_KEY} from './iyzico_config';
 import {notifyProviderCompanyNudge} from '../notifications/notification_triggers_helpers';
 import {createNotificationForUser} from '../notifications/notification_engine';
 import {NOTIFICATION_EMAIL_SECRETS} from '../notifications/notification_secrets';
+import {notifyStaffOfProviderFinance, startsFinanceReview} from '../notifications/provider_submission_alert';
 import {ensureIyzicoSubMerchantForUid} from './iyzico_submerchant';
 
 const db = () => admin.firestore();
@@ -38,7 +39,7 @@ export async function listProviderFinanceReviewsHandler(request: CallableRequest
   requireAuth(request);
   await assertAccounting(request);
   const snapshot = await db().collection('providerFinancePrivate')
-    .where('reviewStatus', 'in', ['pending_accounting_review', 'pending_document_review'])
+    .where('reviewStatus', 'in', [...PENDING_FINANCE_REVIEW_STATUSES])
     .limit(100)
     .get();
   const reviews = await Promise.all(snapshot.docs.map(async (doc) => {
@@ -60,6 +61,7 @@ export async function listProviderFinanceReviewsHandler(request: CallableRequest
       verifiedAddress: String(data.verifiedAddress ?? ''),
       phoneNumber: String(data.phoneNumber ?? ''),
       submittedAt: data.updatedAt ?? null,
+      isTestData: data.isTestData === true || user.isTestData === true || user.isTestAccount === true,
     };
   }));
   return {ok: true, reviews};
@@ -152,6 +154,10 @@ export async function saveProviderFinanceProfileHandler(request: CallableRequest
   update.holderNameMatch = holderNameMatch({...merged, ...update}, user);
   update.updatedAt = admin.firestore.FieldValue.serverTimestamp();
   await ref.set(update, {merge: true});
+  if (update.isTestData !== true && user.isTestAccount !== true &&
+      startsFinanceReview(current.reviewStatus, update.reviewStatus)) {
+    await notifyStaffOfProviderFinance(uid, user);
+  }
   return {ok: true, profile: maskedFinanceProfile({...merged, ...update})};
 }
 

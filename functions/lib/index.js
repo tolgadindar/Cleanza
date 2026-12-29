@@ -116,6 +116,7 @@ const repair_notification_settings_callable_1 = require("./notifications/repair_
 Object.defineProperty(exports, "repairAllUserNotificationSettings", { enumerable: true, get: function () { return repair_notification_settings_callable_1.repairAllUserNotificationSettings; } });
 const notification_secrets_1 = require("./notifications/notification_secrets");
 const staff_alert_1 = require("./notifications/staff_alert");
+const provider_submission_alert_1 = require("./notifications/provider_submission_alert");
 const push_provider_1 = require("./notifications/push_provider");
 const job_status_notice_1 = require("./notifications/job_status_notice");
 const job_cancelled_statuses_1 = require("./marketplace/job_cancelled_statuses");
@@ -980,6 +981,7 @@ exports.onUserProviderStatusUpdated = (0, firestore_1.onDocumentUpdated)({ docum
     const after = event.data?.after.data();
     if (!before || !after)
         return;
+    await (0, provider_submission_alert_1.notifyStaffOfProviderDocuments)(event.params.userId, before, after);
     if (before.providerStatus === after.providerStatus)
         return;
     await (0, notification_triggers_helpers_1.notifyProviderApplicationStatus)({
