@@ -29,7 +29,6 @@ import '../core/payment/mock_payment_policy.dart';
 import '../core/marketplace/provider_job_detail_ux.dart';
 import '../core/marketplace/provider_job_matcher.dart';
 import '../core/marketplace/provider_offer_eligibility.dart';
-import '../core/marketplace/provider_permission_resolver.dart';
 import '../core/marketplace/category_marketplace_rules.dart';
 import '../core/super_test/super_test_eligible_child.dart';
 import '../core/super_test/super_test_gate.dart';
@@ -93,7 +92,6 @@ class _ProviderJobDetailScreenState
   bool _isEditingOwnOffer = false;
   bool _isStageUpdating = false;
   bool _isReleaseRequesting = false;
-  bool _isRequestingDiscovery = false;
   bool? _discoveryOperatorRequestSent;
   bool _discoveryOperatorRequestChecked = false;
   bool _discoveryOperatorRequestSubmitting = false;
@@ -682,9 +680,6 @@ class _ProviderJobDetailScreenState
         eligibility?.allowed == true &&
         (job.isOpenForOffers ||
             ProviderJobDetailUx.showsProviderOfferPanel(job, provider));
-    final canProposeDiscovery =
-        provider != null &&
-        ProviderPermissionResolver.canProposeDiscovery(provider);
     final isEmergency = JobKind.isEmergency(job);
     final showOfferPanel = ProviderJobDetailUx.showsProviderOfferPanel(
       job,
@@ -749,7 +744,6 @@ class _ProviderJobDetailScreenState
                           ref,
                           job,
                           providerId: provider?.uid,
-                          canProposeDiscovery: canProposeDiscovery,
                           enabled: canSubmitOffer,
                           blockedMessage: canSubmitOffer
                               ? null
@@ -1407,7 +1401,6 @@ class _ProviderJobDetailScreenState
     WidgetRef ref,
     JobCard job, {
     String? providerId,
-    required bool canProposeDiscovery,
     required bool enabled,
     String? blockedMessage,
   }) {
@@ -1840,58 +1833,6 @@ class _ProviderJobDetailScreenState
                     ),
                   );
                 }),
-              ],
-              if (canProposeDiscovery && enabled) ...[
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: _isRequestingDiscovery
-                      ? null
-                      : () {
-                          final currentUser = FirebaseAuth.instance.currentUser;
-                          if (currentUser == null) {
-                            showThemedSnackBar(
-                              context,
-                              'Giriş yapmalısınız',
-                              type: FeedbackType.error,
-                            );
-                            return;
-                          }
-                          final provider = ref
-                              .read(currentUserModelProvider)
-                              .value;
-                          if (provider == null ||
-                              !ProviderPermissionResolver.canProposeDiscovery(
-                                provider,
-                              )) {
-                            showThemedSnackBar(
-                              context,
-                              'Bu işlem yalnızca keşif yetkisi olan ustalar tarafından yapılabilir.',
-                              type: FeedbackType.warning,
-                            );
-                            return;
-                          }
-                          _showDiscoveryFeeDialog(
-                            job.id,
-                            job.customerId,
-                            currentUser.uid,
-                          );
-                        },
-                  icon: Icon(
-                    Icons.map_outlined,
-                    color: AppTheme.accentMustard,
-                    size: 18,
-                  ),
-                  label: Text(
-                    'Fiziki Keşif Öner',
-                    style: TextStyle(color: AppTheme.accentMustard),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(
-                      color: AppTheme.accentMustard.withValues(alpha: 0.5),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
-                ),
               ],
             ],
           ),
@@ -2654,125 +2595,6 @@ class _ProviderJobDetailScreenState
         title: 'Müşteri Kartı',
         showPhone: true,
         showNavigationActions: true,
-      ),
-    );
-  }
-
-  Future<void> _showDiscoveryFeeDialog(
-    String jobId,
-    String customerId,
-    String providerId,
-  ) async {
-    final provider = ref.read(currentUserModelProvider).value;
-    if (provider == null ||
-        !ProviderPermissionResolver.canProposeDiscovery(provider)) {
-      if (mounted) {
-        showThemedSnackBar(
-          context,
-          'Bu işlem yalnızca keşif yetkisi olan ustalar tarafından yapılabilir.',
-          type: FeedbackType.warning,
-        );
-      }
-      return;
-    }
-
-    final priceController = TextEditingController();
-
-    await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.surfaceOlive,
-        title: Text(
-          "Fiziki Keşif Öner",
-          style: TextStyle(color: AppTheme.textCream),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              "Bu iş için yerinde keşif yapmak istiyorsanız, keşif bedelini giriniz.",
-              style: TextStyle(color: AppTheme.textCream.withOpacity(0.9)),
-            ),
-            SizedBox(height: 16.h),
-            TextField(
-              controller: priceController,
-              keyboardType: TextInputType.number,
-              style: TextStyle(color: AppTheme.textCream),
-              decoration: InputDecoration(
-                labelText: "Keşif Bedeli (TL)",
-                suffixText: "TL",
-                labelStyle: TextStyle(
-                  color: AppTheme.textCream.withOpacity(0.7),
-                ),
-                suffixStyle: TextStyle(color: AppTheme.textCream),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(
-                    color: AppTheme.textCream.withOpacity(0.3),
-                  ),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: AppTheme.accentMustard),
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(
-              "İptal",
-              style: TextStyle(color: AppTheme.textCream.withOpacity(0.7)),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final price = parseTlAmount(priceController.text);
-              if (price == null || price <= 0) {
-                showThemedSnackBar(
-                  context,
-                  'Lütfen geçerli bir fiyat giriniz.',
-                  type: FeedbackType.warning,
-                );
-                return;
-              }
-              Navigator.pop(context);
-
-              setState(() => _isRequestingDiscovery = true);
-              try {
-                await ref
-                    .read(firestoreServiceProvider)
-                    .requestPhysicalDiscovery(
-                      jobId: jobId,
-                      customerId: customerId,
-                      providerId: providerId,
-                      price: price,
-                    );
-                if (mounted) {
-                  showThemedSnackBar(
-                    context,
-                    "Fiziki keşif talebi iletildi.",
-                    type: FeedbackType.info,
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  showThemedSnackBar(
-                    context,
-                    "Hata: $e",
-                    type: FeedbackType.error,
-                  );
-                }
-              } finally {
-                if (mounted) setState(() => _isRequestingDiscovery = false);
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.accentMustard,
-            ),
-            child: Text("Öner", style: TextStyle(color: AppTheme.primaryOlive)),
-          ),
-        ],
       ),
     );
   }

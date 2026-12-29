@@ -206,6 +206,10 @@ async function runFor(fromMs, minutes) {
         strict_1.default.deepEqual(stats?.skipped, { script_not_approved: 1 });
         strict_1.default.equal(dialed.length, 0);
     });
+    (0, node_test_1.it)('takes the iron door and railing firms the office sends', async () => {
+        const result = await o.importProspects([row(1, { kategori: 'demir_dograma' })], FRI_10 - DAY);
+        strict_1.default.equal(prospect(phoneOf(1)).category, 'demir_dograma', JSON.stringify(result));
+    });
     (0, node_test_1.it)('without a dailyCap setting it still rings ten different firms a day at most', async () => {
         await o.importProspects(Array.from({ length: 16 }, (_, n) => row(n)), FRI_10 - DAY);
         enable();
@@ -213,8 +217,8 @@ async function runFor(fromMs, minutes) {
         strict_1.default.equal(dialed.length, 10);
         strict_1.default.equal(new Set(dialed.map((d) => d.toNumber)).size, 10);
         strict_1.default.equal(store.get('seller_prospect_outreach_days/2026-12-11')?.calls, 10);
-        // Mixed: the first ten calls cover all ten categories.
-        strict_1.default.equal(CATEGORIES.length, 10);
+        // Mixed: the first ten calls are ten different categories.
+        strict_1.default.equal(CATEGORIES.length, 11);
         strict_1.default.equal(new Set(dialed.slice(0, 10).map((d) => prospect(d.toNumber).category)).size, 10);
         // The firm's name is said in the opening only, never in the instructions.
         strict_1.default.match(dialed[0].firstMessage, /Firma 0 ile mi görüşüyorum\?/);

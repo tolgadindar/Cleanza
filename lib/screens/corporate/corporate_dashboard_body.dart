@@ -302,7 +302,7 @@ class _CorporateRequestsBodyState extends State<CorporateRequestsBody> {
       // in organization_membership.ts). A hardcoded override here would
       // misattribute the action once an org has more than one real member
       // (see inviteOrganizationMember).
-      final jobId = await _service.createCorporateRequest(
+      await _service.createCorporateRequest(
         organizationId: widget.organizationId,
         serviceLocationId: loc,
         categoryId: _categoryId,
@@ -310,7 +310,7 @@ class _CorporateRequestsBodyState extends State<CorporateRequestsBody> {
         title: _titleCtrl.text.trim().isEmpty ? null : _titleCtrl.text.trim(),
         estimatedAmount: amount,
       );
-      setState(() => _message = 'Talep oluşturuldu: $jobId');
+      setState(() => _message = 'Talep oluşturuldu.');
     } catch (e) {
       setState(() => _message = SafeUserError.messageFor(e));
     } finally {
@@ -400,11 +400,6 @@ class _CorporateRequestsBodyState extends State<CorporateRequestsBody> {
           ),
         ),
         if (_message != null) ...[const SizedBox(height: 12), Text(_message!)],
-        const SizedBox(height: 24),
-        Text(
-          'Akış: ${CorporateRequestFlow.steps.join(' → ')}',
-          style: theme.textTheme.bodySmall,
-        ),
       ],
     );
   }

@@ -2495,37 +2495,6 @@ class FirestoreService {
     }
   }
 
-  Future<void> requestPhysicalDiscovery({
-    required String jobId,
-    required String customerId,
-    required String providerId,
-    required double price,
-  }) async {
-    final batch = _firestore.batch();
-    final jobRef = _firestore.collection('jobs').doc(jobId);
-    batch.update(jobRef, {
-      'physicalDiscoveryRequested': true,
-      'physicalDiscoveryPrice': price,
-      'updatedAt': DateTime.now(),
-    });
-
-    final notifRef = _firestore.collection('notifications').doc();
-    batch.set(notifRef, {
-      'userId': customerId,
-      'title': 'Fiziki keşif önerisi',
-      'body':
-          'Usta bu iş için ${price.toStringAsFixed(0)} TL bedelle fiziki keşif öneriyor.',
-      'jobId': jobId,
-      'providerId': providerId,
-      'type': 'physical_discovery',
-      'discoveryPrice': price,
-      'isRead': false,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-
-    await batch.commit();
-  }
-
   Future<void> releasePayment(String jobId) async {
     final job = await getJobById(jobId);
     if (job == null) {

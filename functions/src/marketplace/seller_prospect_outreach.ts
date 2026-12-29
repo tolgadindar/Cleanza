@@ -93,6 +93,7 @@ export const SPOKEN_CATEGORIES: Record<string, string> = {
   kilit: 'kilit',
   montaj: 'TV askısı, korniş ve stor',
   kapi_dolap: 'kapı ve dolap',
+  demir_dograma: 'demir doğrama',
   mobilya: 'mobilya',
   ev_esyasi: 'ev eşyası',
 };
@@ -159,6 +160,9 @@ export const SELLER_PROSPECT_CATEGORIES: Record<string, string> = {
   kilit: 'Kilit',
   montaj: 'Montaj',
   kapi_dolap: 'Kapı / dolap',
+  // Iron doors and railings: the office collects these firms since 2026-12-21,
+  // and the import refused every row while the category was missing here.
+  demir_dograma: 'Demir doğrama',
   mobilya: 'Mobilya',
   ev_esyasi: 'Ev eşyası',
 };

@@ -222,6 +222,10 @@ describe('seller prospects', () => {
     assert.equal(dialed.length, 0);
   });
 
+  it('takes the iron door and railing firms the office sends', async () => {
+    const result = await o.importProspects([row(1, { kategori: 'demir_dograma' })], FRI_10 - DAY);
+    assert.equal(prospect(phoneOf(1)).category, 'demir_dograma', JSON.stringify(result));
+  });
   it('without a dailyCap setting it still rings ten different firms a day at most', async () => {
     await o.importProspects(Array.from({ length: 16 }, (_, n) => row(n)), FRI_10 - DAY);
     enable();
@@ -229,8 +233,8 @@ describe('seller prospects', () => {
     assert.equal(dialed.length, 10);
     assert.equal(new Set(dialed.map((d) => d.toNumber)).size, 10);
     assert.equal(store.get('seller_prospect_outreach_days/2026-12-11')?.calls, 10);
-    // Mixed: the first ten calls cover all ten categories.
-    assert.equal(CATEGORIES.length, 10);
+    // Mixed: the first ten calls are ten different categories.
+    assert.equal(CATEGORIES.length, 11);
     assert.equal(new Set(dialed.slice(0, 10).map((d) => prospect(d.toNumber).category)).size, 10);
     // The firm's name is said in the opening only, never in the instructions.
     assert.match(dialed[0].firstMessage, /Firma 0 ile mi görüşüyorum\?/);
