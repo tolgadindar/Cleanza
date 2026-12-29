@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import * as admin from 'firebase-admin';
+
 import { __createCustomerJobRequestTestHelpers } from './create_customer_job_request';
 
-const { isCustomerUser } = __createCustomerJobRequestTestHelpers;
+const { isCustomerUser, removeUndefinedDeep } = __createCustomerJobRequestTestHelpers;
 
 describe('isCustomerUser', () => {
   it('accepts a real customer profile via userType/isCustomer/roles', () => {
@@ -67,4 +69,20 @@ describe('isCustomerUser', () => {
       false,
     );
   });
+});
+
+it('removeUndefinedDeep keeps server timestamps, so the job gets a real createdAt', () => {
+  const createdAt = admin.firestore.FieldValue.serverTimestamp();
+  const scheduledDate = admin.firestore.Timestamp.fromMillis(0);
+  const cleaned = removeUndefinedDeep({
+    createdAt,
+    scheduledDate,
+    title: 'Raf',
+    note: undefined,
+    media: [{ url: 'a', width: null }, undefined],
+  }) as Record<string, unknown>;
+  assert.equal(cleaned.createdAt, createdAt);
+  assert.equal(cleaned.scheduledDate, scheduledDate);
+  assert.deepEqual(cleaned.media, [{ url: 'a' }]);
+  assert.equal('note' in cleaned, false);
 });

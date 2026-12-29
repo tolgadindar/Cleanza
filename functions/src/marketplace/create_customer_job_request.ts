@@ -1,5 +1,4 @@
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
-import * as admin from 'firebase-admin';
 
 import { adminFieldValue, adminFirestore, adminTimestamp } from '../test_accounts/admin_sdk';
 import { assertLegalRequirements, LegalProtectedAction } from '../legal/legal_acceptance_assert';
@@ -155,8 +154,11 @@ function removeUndefinedDeep(value: unknown): unknown {
       .map((item) => removeUndefinedDeep(item))
       .filter((item) => item !== undefined);
   }
-  if (value instanceof admin.firestore.Timestamp) return value;
   if (typeof value === 'object') {
+    // Firestore's own values (Timestamp, serverTimestamp()) must pass untouched:
+    // copying one field by field saved createdAt as an empty map.
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) return value;
     const obj = value as Record<string, unknown>;
     const next: Record<string, unknown> = {};
     for (const [key, nested] of Object.entries(obj)) {
@@ -784,4 +786,4 @@ export const createCustomerJobRequest = onCall(
   },
 );
 
-export const __createCustomerJobRequestTestHelpers = { isCustomerUser };
+export const __createCustomerJobRequestTestHelpers = { isCustomerUser, removeUndefinedDeep };
