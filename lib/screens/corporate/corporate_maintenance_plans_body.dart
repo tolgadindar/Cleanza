@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/corporate/recurrence_schedule.dart';
+import '../../core/services/master_category_catalog.dart';
 import '../../core/services/periodic_maintenance_catalog.dart';
 import '../../models/corporate_maintenance_plan.dart';
 import '../../services/corporate_recurring_service.dart';
@@ -58,7 +59,6 @@ class _CorporateMaintenancePlansBodyState
   PeriodicMaintenancePlanConfig? _preview;
   bool _busy = false;
   String? _message;
-  String? _lastOccurrenceId;
 
   void _rebuildPreview() {
     final id = _planTypeId;
@@ -97,7 +97,7 @@ class _CorporateMaintenancePlansBodyState
       _message = null;
     });
     try {
-      final planId = await _service.createPlan(
+      await _service.createPlan(
         organizationId: orgId,
         serviceLocationIds: [loc],
         planTypeId: planType,
@@ -110,7 +110,7 @@ class _CorporateMaintenancePlansBodyState
           planType,
         )?.displayNameTr,
       );
-      setState(() => _message = 'Plan oluşturuldu: $planId');
+      setState(() => _message = 'Plan oluşturuldu.');
     } catch (e) {
       setState(() => _message = SafeUserError.messageFor(e));
     } finally {
@@ -128,13 +128,11 @@ class _CorporateMaintenancePlansBodyState
         planId: planId,
         force: true,
       );
-      final occId = result['occurrenceId']?.toString();
       final already = result['alreadyExisted'] == true;
       setState(() {
-        _lastOccurrenceId = occId;
         _message = already
-            ? 'Mevcut kayıt (idempotent): $occId'
-            : 'Ziyaret oluşturuldu: $occId · proje=${result['projectId']}';
+            ? 'Bu ziyaret zaten oluşturulmuş.'
+            : 'Ziyaret oluşturuldu.';
       });
     } catch (e) {
       setState(() => _message = SafeUserError.messageFor(e));
@@ -246,7 +244,7 @@ class _CorporateMaintenancePlansBodyState
               ),
               title: Text(wp.displayNameTr),
               subtitle: Text(
-                'Kategori: ${wp.categoryId}'
+                'Kategori: ${MasterCategoryCatalog.byId(wp.categoryId)?.displayNameTr ?? 'Hizmet'}'
                 '${wp.requiredSpecialistCapability != null ? ' · uzman yetkisi gerekir' : ''}',
               ),
             ),
@@ -322,14 +320,9 @@ class _CorporateMaintenancePlansBodyState
           ),
         ],
         if (_message != null) ...[const SizedBox(height: 12), Text(_message!)],
-        if (_lastOccurrenceId != null)
-          Text(
-            'Son ziyaret: $_lastOccurrenceId',
-            style: theme.textTheme.bodySmall,
-          ),
         const SizedBox(height: 8),
         Text(
-          'Otomatik usta ataması kapalı. Mock ödeme yalnızca test ortamında.',
+          'Otomatik usta ataması kapalı.',
           style: theme.textTheme.bodySmall,
         ),
       ],

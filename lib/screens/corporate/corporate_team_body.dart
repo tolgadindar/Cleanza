@@ -215,7 +215,7 @@ class _CorporateTeamBodyState extends State<CorporateTeamBody> {
                   return Card(
                     child: ListTile(
                       leading: CorporateIconThumb(icon: _roleIcon(m.role), size: 40),
-                      title: Text(m.displayName?.isNotEmpty == true ? m.displayName! : m.userId),
+                      title: Text(m.displayName?.trim().isNotEmpty == true ? m.displayName! : 'Adı girilmemiş üye'),
                       subtitle: Text(OrganizationRoles.labelTr(m.role)),
                     ),
                   );

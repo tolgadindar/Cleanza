@@ -52,21 +52,3 @@ class CorporateRequestTypes {
     }
   }
 }
-
-/// Ordered corporate request flow steps.
-class CorporateRequestFlow {
-  CorporateRequestFlow._();
-
-  static const steps = [
-    'organization',
-    'branch_site_facility',
-    'service_location',
-    'category',
-    'request_scope',
-    'budget_approval',
-    'offer_or_discovery',
-    'canonical_project',
-    'execution',
-    'report_history',
-  ];
-}
