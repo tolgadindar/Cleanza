@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const node_assert_1 = require("node:assert");
 const node_test_1 = require("node:test");
 const fixed_price_core_1 = require("./fixed_price_core");
+const fixed_price_jobs_1 = require("./fixed_price_jobs");
 const store = new Map();
 const ref = (path) => ({ path, get: async () => ({ exists: store.has(path), data: () => store.get(path) }) });
 const docsOf = (name) => [...store.entries()]
@@ -74,10 +75,17 @@ const save = (extra = {}, uid = 'usta1') => setMyFixedPricesHandler(call(uid, {
 });
 (0, node_test_1.describe)('fixed price rules', () => {
     (0, node_test_1.it)('lists each job once, in a known service, with a scope and a sane check range', () => {
-        node_assert_1.strict.equal(new Set(fixed_price_core_1.FIXED_PRICE_JOBS.map((j) => j.id)).size, fixed_price_core_1.FIXED_PRICE_JOBS.length);
-        for (const job of fixed_price_core_1.FIXED_PRICE_JOBS) {
-            node_assert_1.strict.ok(fixed_price_core_1.FIXED_PRICE_SERVICES[job.serviceId], job.id);
+        node_assert_1.strict.equal(new Set(fixed_price_jobs_1.FIXED_PRICE_JOBS.map((j) => j.id)).size, fixed_price_jobs_1.FIXED_PRICE_JOBS.length);
+        for (const job of fixed_price_jobs_1.FIXED_PRICE_JOBS) {
+            node_assert_1.strict.ok(fixed_price_jobs_1.FIXED_PRICE_SERVICES[job.serviceId], job.id);
             node_assert_1.strict.ok(job.includes && job.excludes && job.askBelow < job.askAbove, job.id);
+        }
+        // Ustas' saved prices are keyed by these ids (live since 2026-12-27).
+        for (const id of ['klozet_kapagi', 'batarya', 'sifon', 'klozet_ic_takim', 'basit_gider_acma', 'avize_takma',
+            'priz_anahtar', 'spot_degisimi', 'boya_oda_iscilik', 'boya_oda_malzemeli', 'boya_1_1_iscilik', 'boya_1_1_malzemeli',
+            'boya_2_1_iscilik', 'boya_2_1_malzemeli', 'boya_3_1_iscilik', 'boya_3_1_malzemeli', 'tv_askisi', 'kornis',
+            'stor_perde', 'raf', 'gardirop_kurulum', 'klima_bakim', 'kapi_acma_gunduz', 'barel_degisimi']) {
+            node_assert_1.strict.ok(fixed_price_jobs_1.FIXED_PRICE_JOBS.some((job) => job.id === id), id);
         }
     });
     (0, node_test_1.it)('gives the totals of the approved plan; the service fee is added once', () => {
@@ -94,9 +102,18 @@ const save = (extra = {}, uid = 'usta1') => setMyFixedPricesHandler(call(uid, {
         node_assert_1.strict.deepEqual([...new Set((0, fixed_price_core_1.fixedPriceJobsFor)(plumber).map((j) => j.serviceId))], ['su_tesisati']);
         node_assert_1.strict.deepEqual((0, fixed_price_core_1.fixedPriceJobsFor)({ ...plumber, providerStatus: 'suspended' }), []);
         node_assert_1.strict.deepEqual((0, fixed_price_core_1.fixedPriceJobsFor)({ ...plumber, userType: 'customer' }), []);
-        for (const serviceId of Object.keys(fixed_price_core_1.FIXED_PRICE_SERVICES)) {
+        for (const serviceId of Object.keys(fixed_price_jobs_1.FIXED_PRICE_SERVICES)) {
             node_assert_1.strict.ok((0, fixed_price_core_1.fixedPriceJobsFor)({ ...plumber, serviceCategories: [serviceId] }).length > 0, serviceId);
         }
+        // The names an usta picks in the app (JobIntakeConfig.mainCategoryLabels).
+        const picked = ['Temizlik', 'Su Tesisatı', 'Elektrik', 'Boya/Badana', 'Montaj', 'Tadilat', 'Beyaz Eşya',
+            'Kombi ve Klima', 'Peyzaj', 'Kapı/Pencere', 'Periyodik Bakım', 'Çilingir', 'Su Arıtma'];
+        const reached = picked.map((name) => {
+            const services = new Set((0, fixed_price_core_1.fixedPriceJobsFor)({ ...plumber, serviceCategories: [name] }).map((j) => j.serviceId));
+            node_assert_1.strict.equal(services.size, 1, name);
+            return [...services][0];
+        });
+        node_assert_1.strict.deepEqual(reached.sort(), Object.keys(fixed_price_jobs_1.FIXED_PRICE_SERVICES).sort());
     });
     (0, node_test_1.it)('refuses amounts that are not whole lira in range', () => {
         const jobs = (0, fixed_price_core_1.fixedPriceJobsFor)(plumber);
@@ -172,7 +189,7 @@ const save = (extra = {}, uid = 'usta1') => setMyFixedPricesHandler(call(uid, {
         node_assert_1.strict.deepEqual(await compare(search), { open: false });
         store.set('system_settings/fixedPrices', { customerOpen: true });
         const catalog = (await compare());
-        node_assert_1.strict.equal(catalog.services.flatMap((s) => s.jobs).length, fixed_price_core_1.FIXED_PRICE_JOBS.length);
+        node_assert_1.strict.equal(catalog.services.flatMap((s) => s.jobs).length, fixed_price_jobs_1.FIXED_PRICE_JOBS.length);
         const usta = (id, user, prices, fees, extra = {}) => {
             store.set(`users/${id}`, { ...plumber, ...user });
             store.set(`providerFixedPrices/${id}`, { city: 'İzmir', prices, fees, jobIds: Object.keys(prices), ...extra });

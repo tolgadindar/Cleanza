@@ -154,8 +154,11 @@ void main() {
 
   test('every service with fixed prices opens its own request form', () {
     final generic = JobIntakeConfig.resolveCategory('olmayan hizmet').id;
-    // FIXED_PRICE_SERVICES in functions/src/marketplace/fixed_price_core.ts
-    for (final name in ['Su Tesisatı', 'Elektrik', 'Boya Badana', 'Montaj', 'Klima', 'Çilingir']) {
+    // FIXED_PRICE_SERVICES in functions/src/marketplace/fixed_price_jobs.ts
+    for (final name in [
+      'Temizlik', 'Su Tesisatı', 'Elektrik', 'Boya Badana', 'Montaj', 'Tadilat', 'Beyaz Eşya', //
+      'Kombi ve Klima', 'Peyzaj', 'Kapı / Pencere', 'Çilingir', 'Su Arıtma', 'Periyodik Bakım',
+    ]) {
       expect(JobIntakeConfig.resolveCategory(name).id, isNot(generic), reason: name);
     }
   });

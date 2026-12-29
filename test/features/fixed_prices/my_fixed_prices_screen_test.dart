@@ -11,7 +11,8 @@ const _jobs = [
 ];
 
 class _FakeService implements FixedPriceService {
-  _FakeService({this.eligible = true, this.failLoad = false, this.accepted = false});
+  _FakeService({this.eligible = true, this.failLoad = false, this.accepted = false, this.secondService = false});
+  final bool secondService;
   final bool eligible;
   bool failLoad;
   final bool accepted;
@@ -26,9 +27,17 @@ class _FakeService implements FixedPriceService {
       'services': eligible
           ? [
               {'serviceId': 'su_tesisati', 'name': 'Su Tesisatı', 'jobs': _jobs},
+              if (secondService)
+                {
+                  'serviceId': 'montaj',
+                  'name': 'Montaj',
+                  'jobs': [
+                    {'id': 'raf', 'title': 'Raf montajı', 'includes': 'Montaj.', 'excludes': 'Raf.'},
+                  ],
+                },
             ]
           : const [],
-      'prices': {'sifon': 600},
+      'prices': {'sifon': 600, if (secondService) 'raf': 300},
       'fees': {'Buca': 0},
       'terms': {
         'version': 'v1',
@@ -115,6 +124,21 @@ void main() {
       'fees': {'Bornova': 250, 'Buca': 0},
       'confirmed': <String>[],
     });
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('with several services a closed one keeps its price when saved', (tester) async {
+    final service = _FakeService(accepted: true, secondService: true);
+    await _pump(tester, service, const MyFixedPricesScreen());
+    expect(find.text('Raf montajı'), findsNothing);
+    expect(find.text('1 işten 1 tanesine fiyat yazdınız'), findsOneWidget);
+    await tester.enterText(_field('price-klozet_kapagi'), '400');
+    await tester.tap(find.text('Kaydet'));
+    await tester.pump();
+    expect(service.saves.single['prices'], {'klozet_kapagi': 400, 'sifon': 600, 'raf': 300});
+    await tester.tap(find.text('Montaj'));
+    await tester.pumpAndSettle();
+    expect(find.text('Raf montajı'), findsOneWidget);
     await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
