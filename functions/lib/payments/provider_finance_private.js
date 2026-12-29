@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PRODUCT_TAX_PLATE_MESSAGE = exports.FINANCE_REVIEW_STATUSES = exports.LEGAL_STATUSES = exports.PRIVATE_FINANCE_FIELDS = void 0;
+exports.PRODUCT_TAX_PLATE_MESSAGE = exports.PENDING_FINANCE_REVIEW_STATUSES = exports.FINANCE_REVIEW_STATUSES = exports.LEGAL_STATUSES = exports.PRIVATE_FINANCE_FIELDS = void 0;
 exports.requiredFinanceFields = requiredFinanceFields;
 exports.isCompleteFinanceProfile = isCompleteFinanceProfile;
 exports.isApprovedFinanceProfile = isApprovedFinanceProfile;
@@ -35,6 +35,8 @@ exports.FINANCE_REVIEW_STATUSES = [
     'approved_for_expense_voucher', 'tax_registration_required', 'rejected',
     'suspended',
 ];
+/** Complete profiles that wait for a staff decision. */
+exports.PENDING_FINANCE_REVIEW_STATUSES = ['pending_accounting_review', 'pending_document_review'];
 function requiredFinanceFields(type) {
     if (type === 'LIMITED_OR_JOINT_STOCK_COMPANY')
         return [

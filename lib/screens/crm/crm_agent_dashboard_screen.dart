@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/staff_model.dart';
 import '../../services/crm_workspace_service.dart';
+import 'crm_inbox.dart';
 import 'crm_section.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 import 'widgets/live_visitors_card.dart';
@@ -67,7 +68,15 @@ class _CrmAgentDashboardScreenState extends State<CrmAgentDashboardScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              CrmNewLeadsRow(onOpenSection: widget.onOpenSection),
+              CrmNewLeadsRow(
+                onOpenSection: widget.onOpenSection,
+                staff: widget.staff,
+                pendingFinance: switch (data[CrmSectionX
+                    .providerFinancePendingKey]) {
+                  final num n => n.toInt(),
+                  _ => null,
+                },
+              ),
               const SizedBox(height: 16),
               const LiveVisitorsCard(),
               const SizedBox(height: 16),
@@ -194,7 +203,18 @@ class _KpiCard extends StatelessWidget {
 /// same providers as the CRM cards (Müşteriler > "Halletsin talepleri",
 /// Ustalar > hızlı başvurular); tapping opens that section.
 class CrmNewLeadsRow extends ConsumerWidget {
-  const CrmNewLeadsRow({super.key, this.onOpenSection});
+  const CrmNewLeadsRow({
+    super.key,
+    this.onOpenSection,
+    this.staff,
+    this.pendingFinance,
+  });
+
+  /// Decides whether the two review cards are drawn; null hides them.
+  final StaffModel? staff;
+
+  /// Null when the server did not send the counter: no card, never a false 0.
+  final int? pendingFinance;
 
   final void Function(CrmSection section)? onOpenSection;
 
@@ -207,6 +227,8 @@ class CrmNewLeadsRow extends ConsumerWidget {
       ref.watch(providerQuickLeadsProvider).valueOrNull,
     );
     final open = onOpenSection;
+    final staff = this.staff;
+    final finance = pendingFinance;
     return Wrap(
       spacing: 12,
       runSpacing: 12,
@@ -223,6 +245,30 @@ class CrmNewLeadsRow extends ConsumerWidget {
           count: usta,
           onTap: open == null ? null : () => open(CrmSection.providers),
         ),
+        if (staff != null &&
+            CrmPermissionGuard.canReviewProviderCapabilities(staff))
+          _LeadCountCard(
+            key: const Key('crm_pending_provider_documents'),
+            label: 'Belgesi onay bekleyen usta',
+            count: crmInboxProviderDocuments(
+              ref.watch(pendingProviderDocumentsProvider).valueOrNull ??
+                  const [],
+            ).length,
+            onTap: open == null
+                ? null
+                : () => open(CrmSection.providerCapabilityReview),
+          ),
+        if (staff != null &&
+            finance != null &&
+            CrmPermissionGuard.canReviewProviderFinance(staff))
+          _LeadCountCard(
+            key: const Key('crm_pending_provider_finance'),
+            label: 'IBAN/vergi onayı bekleyen usta',
+            count: finance,
+            onTap: open == null
+                ? null
+                : () => open(CrmSection.expenseVouchers),
+          ),
       ],
     );
   }

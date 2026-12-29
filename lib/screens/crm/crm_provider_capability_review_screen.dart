@@ -11,6 +11,7 @@ import '../../core/services/service_catalog.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/users/public_display_name.dart';
 import '../../models/staff_model.dart';
+import '../../services/firestore_service.dart';
 import '../../features/products/widgets/crm_product_listing_review_card.dart';
 
 /// One provider's merged review state — account approval, category-specific
@@ -197,6 +198,14 @@ class _CrmProviderCapabilityReviewScreenState
       final byProvider = <String, Map<String, dynamic>>{};
       for (final doc in usersSnap.docs) {
         byProvider[doc.id] = doc.data();
+      }
+      // The page above is cut at 200 in no useful order; everyone with a
+      // waiting document (what Gelen Kutusu lists) must be here regardless.
+      final waiting = await FirestoreService()
+          .getProvidersWithPendingDocuments()
+          .first;
+      for (final user in waiting) {
+        byProvider['${user['uid']}'] = user;
       }
       for (final item in capabilityItems) {
         final id = '${item['providerId']}';

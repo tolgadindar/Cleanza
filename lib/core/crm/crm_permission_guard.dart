@@ -78,6 +78,11 @@ class CrmPermissionGuard {
   static bool canManagePayouts(StaffModel staff) =>
       _has(staff, 'vouchers.manage') || staff.isAdminRole;
 
+  /// "Usta Ödeme/Vergi Profilleri": the menu entry asks for vouchers.manage,
+  /// the list itself for accounting.review.
+  static bool canReviewProviderFinance(StaffModel staff) =>
+      staff.canAccessCrm && canManagePayouts(staff) && canViewAccounting(staff);
+
   static bool canViewProviderMap(StaffModel staff) =>
       _has(staff, 'provider_map.read') || staff.isAdminRole;
 

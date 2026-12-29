@@ -19,6 +19,18 @@ class ProviderDocumentType {
     criminalRecord,
   ];
 
+  /// Every document type an usta can upload from "Belgelerim": the general
+  /// ones plus the regulated-category ones from the service catalog.
+  static final List<String> all = {
+    ...alwaysRequired,
+    companyInfo,
+    for (final service in ServiceCatalog.all) ...[
+      ...service.requiredProviderDocuments,
+      for (final sub in service.regulatedSubcategories)
+        ...sub.requiredProviderDocuments,
+    ],
+  }.toList();
+
   static const Map<String, String> _labels = {
     identity: 'Kimlik Belgesi',
     residenceAddress: 'İkamet Adresi Belgesi',

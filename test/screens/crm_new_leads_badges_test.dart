@@ -1,4 +1,5 @@
 import 'package:cleanza/features/auth/controller/firestore_provider.dart';
+import 'package:cleanza/models/staff_model.dart';
 import 'package:cleanza/screens/crm/crm_agent_dashboard_screen.dart';
 import 'package:cleanza/screens/crm/crm_section.dart';
 import 'package:flutter/material.dart';
@@ -67,5 +68,75 @@ void main() {
     await tester.tap(halletsinCard);
     await tester.tap(ustaCard);
     expect(opened, [CrmSection.customers, CrmSection.providers]);
+  });
+
+  testWidgets('document and IBAN cards show for staff who review them', (
+    tester,
+  ) async {
+    final opened = <CrmSection>[];
+    Widget row(StaffModel? staff, int? finance) => ProviderScope(
+      key: UniqueKey(),
+      overrides: [
+        customerQuickLeadsProvider.overrideWith((ref) => Stream.value([])),
+        providerQuickLeadsProvider.overrideWith((ref) => Stream.value([])),
+        pendingProviderDocumentsProvider.overrideWith(
+          (ref) => Stream.value([
+            {
+              'uid': 'u1',
+              'verificationDocuments': {
+                'identity_document': {'status': 'pending'},
+              },
+            },
+          ]),
+        ),
+      ],
+      child: MaterialApp(
+        home: Scaffold(
+          body: CrmNewLeadsRow(
+            onOpenSection: opened.add,
+            staff: staff,
+            pendingFinance: finance,
+          ),
+        ),
+      ),
+    );
+    final documents = find.byKey(const Key('crm_pending_provider_documents'));
+    final finance = find.byKey(const Key('crm_pending_provider_finance'));
+    StaffModel staff(String role) => StaffModel(
+      uid: 's',
+      email: 's@example.com',
+      displayName: 'S',
+      role: role,
+      isActive: true,
+      permissions: StaffPermissions.fromMap(const {'crm.access': true}),
+    );
+
+    await tester.pumpWidget(row(staff('admin'), 3));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: documents, matching: find.text('1')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: finance, matching: find.text('3')),
+      findsOneWidget,
+    );
+    await tester.tap(documents);
+    await tester.tap(finance);
+    expect(opened, [
+      CrmSection.providerCapabilityReview,
+      CrmSection.expenseVouchers,
+    ]);
+
+    // An older server sends no finance counter: no card instead of a false 0.
+    await tester.pumpWidget(row(staff('admin'), null));
+    await tester.pumpAndSettle();
+    expect(documents, findsOneWidget);
+    expect(finance, findsNothing);
+
+    await tester.pumpWidget(row(staff('support'), 3));
+    await tester.pumpAndSettle();
+    expect(documents, findsNothing);
+    expect(finance, findsNothing);
   });
 }

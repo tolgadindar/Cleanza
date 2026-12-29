@@ -21,6 +21,9 @@ export const FINANCE_REVIEW_STATUSES = [
   'suspended',
 ] as const;
 
+/** Complete profiles that wait for a staff decision. */
+export const PENDING_FINANCE_REVIEW_STATUSES = ['pending_accounting_review', 'pending_document_review'] as const;
+
 export function requiredFinanceFields(type: ProviderLegalStatus): string[] {
   if (type === 'LIMITED_OR_JOINT_STOCK_COMPANY') return [
     'legalCompanyTitle', 'taxOffice', 'taxNumber', 'iban', 'verifiedAddress',

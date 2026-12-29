@@ -23,6 +23,7 @@ import 'crm_custom_ai_call_screen.dart';
 import 'crm_all_users_screen.dart';
 import 'crm_customers_screen.dart';
 import 'crm_jobs_screen.dart';
+import 'crm_inbox.dart';
 import 'crm_inbox_screen.dart';
 import 'crm_my_queue_screen.dart';
 import 'crm_placeholder_section.dart';
@@ -338,6 +339,9 @@ class _CrmShellBodyState extends ConsumerState<_CrmShellBody> {
       CrmSectionX.providerQuickLeadsNewKey: CrmSectionX.newQuickLeadCount(
         ref.watch(providerQuickLeadsProvider).valueOrNull,
       ),
+      CrmSectionX.providerDocumentsPendingKey: crmInboxProviderDocuments(
+        ref.watch(pendingProviderDocumentsProvider).valueOrNull ?? const [],
+      ).length,
     };
     final visibleSections = _visibleSections;
     if (visibleSections.isNotEmpty && !visibleSections.contains(_section)) {

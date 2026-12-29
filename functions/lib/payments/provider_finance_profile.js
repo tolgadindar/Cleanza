@@ -50,6 +50,7 @@ const iyzico_config_1 = require("./iyzico_config");
 const notification_triggers_helpers_1 = require("../notifications/notification_triggers_helpers");
 const notification_engine_1 = require("../notifications/notification_engine");
 const notification_secrets_1 = require("../notifications/notification_secrets");
+const provider_submission_alert_1 = require("../notifications/provider_submission_alert");
 const iyzico_submerchant_1 = require("./iyzico_submerchant");
 const db = () => admin.firestore();
 const OWNER_FIELDS = new Set([
@@ -75,7 +76,7 @@ async function listProviderFinanceReviewsHandler(request) {
     requireAuth(request);
     await assertAccounting(request);
     const snapshot = await db().collection('providerFinancePrivate')
-        .where('reviewStatus', 'in', ['pending_accounting_review', 'pending_document_review'])
+        .where('reviewStatus', 'in', [...provider_finance_private_1.PENDING_FINANCE_REVIEW_STATUSES])
         .limit(100)
         .get();
     const reviews = await Promise.all(snapshot.docs.map(async (doc) => {
@@ -97,6 +98,7 @@ async function listProviderFinanceReviewsHandler(request) {
             verifiedAddress: String(data.verifiedAddress ?? ''),
             phoneNumber: String(data.phoneNumber ?? ''),
             submittedAt: data.updatedAt ?? null,
+            isTestData: data.isTestData === true || user.isTestData === true || user.isTestAccount === true,
         };
     }));
     return { ok: true, reviews };
@@ -184,6 +186,10 @@ async function saveProviderFinanceProfileHandler(request) {
     update.holderNameMatch = (0, provider_finance_private_1.holderNameMatch)({ ...merged, ...update }, user);
     update.updatedAt = admin.firestore.FieldValue.serverTimestamp();
     await ref.set(update, { merge: true });
+    if (update.isTestData !== true && user.isTestAccount !== true &&
+        (0, provider_submission_alert_1.startsFinanceReview)(current.reviewStatus, update.reviewStatus)) {
+        await (0, provider_submission_alert_1.notifyStaffOfProviderFinance)(uid, user);
+    }
     return { ok: true, profile: (0, provider_finance_private_1.maskedFinanceProfile)({ ...merged, ...update }) };
 }
 async function reviewProviderFinanceProfileHandler(request) {
