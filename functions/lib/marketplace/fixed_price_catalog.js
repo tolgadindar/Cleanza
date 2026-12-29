@@ -23,6 +23,7 @@ const finance_config_1 = require("../pricing/finance_config");
 const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const fixed_price_core_1 = require("./fixed_price_core");
+const fixed_price_jobs_1 = require("./fixed_price_jobs");
 const product_order_core_1 = require("./product_order_core");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const priceRef = (uid) => db().collection('providerFixedPrices').doc(uid);
@@ -51,7 +52,7 @@ async function getMyFixedPricesHandler(request) {
     return {
         eligible: jobs.length > 0,
         city,
-        services: Object.entries(fixed_price_core_1.FIXED_PRICE_SERVICES)
+        services: Object.entries(fixed_price_jobs_1.FIXED_PRICE_SERVICES)
             .map(([serviceId, name]) => ({ serviceId, name, jobs: jobs.filter((job) => job.serviceId === serviceId) }))
             .filter((service) => service.jobs.length > 0),
         prices: amounts(saved.prices),

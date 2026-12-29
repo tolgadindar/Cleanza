@@ -238,12 +238,20 @@ class _MyFixedPricesScreenState extends ConsumerState<MyFixedPricesScreen> {
                 : !mine.eligible
                     ? const _Message(
                         text: 'Sabit fiyat yazabilmek için hesabınız onaylı olmalı ve hizmet alanlarınızda '
-                            'su tesisatı, elektrik, boya badana, montaj, klima ya da çilingir bulunmalı.',
+                            'sabit fiyat yazılabilen bir hizmet bulunmalı.',
                       )
                     : _form(mine),
       ),
     );
   }
+
+  List<Widget> _jobCards(FixedPriceServiceGroup service) => [
+        for (final job in service.jobs)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: _JobPriceCard(job: job, controller: _prices[job.id]!, onChanged: _changed),
+          ),
+      ];
 
   Widget _form(MyFixedPrices mine) {
     final fees = _fees[_city]!;
@@ -259,11 +267,28 @@ class _MyFixedPricesScreenState extends ConsumerState<MyFixedPricesScreen> {
               'İstediğiniz zaman değiştirebilirsiniz.'),
           for (final service in mine.services) ...[
             const SizedBox(height: 16),
-            titleText(service.name),
-            for (final job in service.jobs) ...[
-              const SizedBox(height: 8),
-              _JobPriceCard(job: job, controller: _prices[job.id]!, onChanged: _changed),
-            ],
+            if (mine.services.length == 1) ...[
+              titleText(service.name),
+              ..._jobCards(service),
+            ] else
+              Material(
+                type: MaterialType.transparency,
+                child: ExpansionTile(
+                  // Not a PageStorageKey: the text fields inside would restore its bool.
+                  key: ValueKey('fixed-price-${service.name}'),
+                  // Closed groups keep their amounts: Kaydet reads all of them.
+                  maintainState: true,
+                  initiallyExpanded: service == mine.services.first,
+                  tilePadding: EdgeInsets.zero,
+                  shape: const Border(),
+                  iconColor: AppTheme.accentMustard,
+                  collapsedIconColor: AppTheme.accentMustard,
+                  title: titleText(service.name),
+                  subtitle: mutedText('${service.jobs.length} işten '
+                      '${service.jobs.where((j) => _prices[j.id]!.text.trim().isNotEmpty).length} tanesine fiyat yazdınız'),
+                  children: _jobCards(service),
+                ),
+              ),
           ],
           const SizedBox(height: 8),
           TextButton.icon(

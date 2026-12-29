@@ -2,8 +2,6 @@ import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
 import {
-  FIXED_PRICE_JOBS,
-  FIXED_PRICE_SERVICES,
   FIXED_PRICE_TERMS_VERSION,
   fixedPriceCustomerTotal,
   fixedPriceJobsFor,
@@ -13,6 +11,7 @@ import {
   publicProviderName,
   publicProviderProfile,
 } from './fixed_price_core';
+import { FIXED_PRICE_JOBS, FIXED_PRICE_SERVICES } from './fixed_price_jobs';
 
 // In-memory Firestore: just what the price callables read and write.
 type Doc = Record<string, unknown>;
@@ -104,6 +103,13 @@ describe('fixed price rules', () => {
       assert.ok(FIXED_PRICE_SERVICES[job.serviceId], job.id);
       assert.ok(job.includes && job.excludes && job.askBelow < job.askAbove, job.id);
     }
+    // Ustas' saved prices are keyed by these ids (live since 2026-12-27).
+    for (const id of ['klozet_kapagi', 'batarya', 'sifon', 'klozet_ic_takim', 'basit_gider_acma', 'avize_takma',
+      'priz_anahtar', 'spot_degisimi', 'boya_oda_iscilik', 'boya_oda_malzemeli', 'boya_1_1_iscilik', 'boya_1_1_malzemeli',
+      'boya_2_1_iscilik', 'boya_2_1_malzemeli', 'boya_3_1_iscilik', 'boya_3_1_malzemeli', 'tv_askisi', 'kornis',
+      'stor_perde', 'raf', 'gardirop_kurulum', 'klima_bakim', 'kapi_acma_gunduz', 'barel_degisimi']) {
+      assert.ok(FIXED_PRICE_JOBS.some((job) => job.id === id), id);
+    }
   });
 
   it('gives the totals of the approved plan; the service fee is added once', () => {
@@ -125,6 +131,15 @@ describe('fixed price rules', () => {
     for (const serviceId of Object.keys(FIXED_PRICE_SERVICES)) {
       assert.ok(fixedPriceJobsFor({ ...plumber, serviceCategories: [serviceId] }).length > 0, serviceId);
     }
+    // The names an usta picks in the app (JobIntakeConfig.mainCategoryLabels).
+    const picked = ['Temizlik', 'Su Tesisatı', 'Elektrik', 'Boya/Badana', 'Montaj', 'Tadilat', 'Beyaz Eşya',
+      'Kombi ve Klima', 'Peyzaj', 'Kapı/Pencere', 'Periyodik Bakım', 'Çilingir', 'Su Arıtma'];
+    const reached = picked.map((name) => {
+      const services = new Set(fixedPriceJobsFor({ ...plumber, serviceCategories: [name] }).map((j) => j.serviceId));
+      assert.equal(services.size, 1, name);
+      return [...services][0];
+    });
+    assert.deepEqual(reached.sort(), Object.keys(FIXED_PRICE_SERVICES).sort());
   });
 
   it('refuses amounts that are not whole lira in range', () => {

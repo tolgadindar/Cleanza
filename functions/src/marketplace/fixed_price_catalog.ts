@@ -15,7 +15,6 @@ import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import {
   compareFixedPrices,
-  FIXED_PRICE_SERVICES,
   FIXED_PRICE_TERMS,
   FIXED_PRICE_TERMS_VERSION,
   FixedPriceEntry,
@@ -29,6 +28,7 @@ import {
   pricesToConfirm,
   publicProviderProfile,
 } from './fixed_price_core';
+import { FIXED_PRICE_SERVICES } from './fixed_price_jobs';
 import { productCity, productDistricts } from './product_order_core';
 
 type Json = Record<string, unknown>;

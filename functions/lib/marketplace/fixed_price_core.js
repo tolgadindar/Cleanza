@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.FIXED_PRICE_JOBS = exports.FIXED_PRICE_SERVICES = exports.FIXED_PRICE_TERMS = exports.FIXED_PRICE_TERMS_VERSION = exports.MAX_JOB_SUGGESTION_LENGTH = exports.MAX_SERVICE_FEE = exports.MAX_FIXED_PRICE = void 0;
+exports.FIXED_PRICE_TERMS = exports.FIXED_PRICE_TERMS_VERSION = exports.MAX_JOB_SUGGESTION_LENGTH = exports.MAX_SERVICE_FEE = exports.MAX_FIXED_PRICE = void 0;
 exports.fixedPriceJob = fixedPriceJob;
 exports.fixedPriceJobsFor = fixedPriceJobsFor;
 exports.normalizeFixedPrices = normalizeFixedPrices;
@@ -22,11 +22,12 @@ exports.fixedPriceEntry = fixedPriceEntry;
  * alone. The service fee of a district is added once per order, however many
  * jobs the order holds (unlike `providerInstallZones`, which is per product).
  *
- * The app reads this list from the server, so a job is added here only.
+ * The jobs and their scopes are in fixed_price_jobs.ts.
  */
 const https_1 = require("firebase-functions/v2/https");
 const tr_provinces_1 = require("../admin/tr_provinces");
 const cleanza_pricing_1 = require("../pricing/cleanza_pricing");
+const fixed_price_jobs_1 = require("./fixed_price_jobs");
 const product_order_core_1 = require("./product_order_core");
 const provider_match_helpers_1 = require("./provider_match_helpers");
 exports.MAX_FIXED_PRICE = 500000;
@@ -42,72 +43,7 @@ exports.FIXED_PRICE_TERMS = [
     'Kısa adım, fotoğrafım, puanım, hizmet verdiğim ilçeler ve fiyatlarım müşterilere gösterilebilir. Telefonum ve soyadım gösterilmez.',
     'İş anlatılandan farklı çıkar ve müşteri vazgeçerse, yerinde çektiğim fotoğrafı Cleanza onaylarsa yalnız servis ücreti bana kalır.',
 ];
-exports.FIXED_PRICE_SERVICES = {
-    su_tesisati: 'Su Tesisatı',
-    elektrik: 'Elektrik',
-    boya_badana: 'Boya Badana',
-    montaj: 'Montaj',
-    klima: 'Klima',
-    cilingir: 'Çilingir',
-};
-const PAINT_LABOUR = 'Duvar ve tavana iki kat boya, küçük çatlak tamiri, zemin ve eşya örtme. Boş ya da eşyası toplanmış ev.';
-const PAINT_EXCLUDES = 'Rutubet, alçı, kapı ve pencere boyası.';
-function paintJobs(id, home, below, above) {
-    return [
-        {
-            id: `boya_${id}_iscilik`,
-            serviceId: 'boya_badana',
-            title: `${home} boya, yalnız işçilik`,
-            includes: PAINT_LABOUR,
-            excludes: `Boya ve malzeme müşteriden. ${PAINT_EXCLUDES}`,
-            askBelow: below,
-            askAbove: above,
-        },
-        {
-            id: `boya_${id}_malzemeli`,
-            serviceId: 'boya_badana',
-            title: `${home} boya, malzeme dahil`,
-            includes: `${PAINT_LABOUR} Silikonlu iç cephe boyası ve sarf malzemesi.`,
-            excludes: PAINT_EXCLUDES,
-            askBelow: Math.round(below * 1.3),
-            askAbove: above * 2,
-        },
-    ];
-}
-const small = (id, serviceId, title, includes, excludes) => ({ id, serviceId, title, includes, excludes, askBelow: 100, askAbove: 10000 });
-/** No job here may need a licence: gas, F-gas, electrical panel and pest control stay out. */
-exports.FIXED_PRICE_JOBS = [
-    small('klozet_kapagi', 'su_tesisati', 'Klozet kapağı değişimi', 'Eski kapağın sökülmesi, yeni kapağın takılması.', 'Kapağın kendisi.'),
-    small('batarya', 'su_tesisati', 'Batarya değişimi', 'Lavabo, eviye ya da banyo bataryasının sökülmesi, yenisinin takılması, sızdırma kontrolü.', 'Batarya, ankastre batarya, duvar içi boru işi.'),
-    small('sifon', 'su_tesisati', 'Sifon değişimi', 'Lavabo ya da eviye sifonunun değişimi, sızdırma kontrolü.', 'Sifonun kendisi.'),
-    small('klozet_ic_takim', 'su_tesisati', 'Klozet iç takım değişimi', 'Görünür rezervuarın iç takımının değişimi, su ayarı.', 'İç takımın kendisi, gömme rezervuar.'),
-    small('basit_gider_acma', 'su_tesisati', 'Basit gider açma', 'Tek lavabo, eviye ya da duş giderinin el aletiyle açılması.', 'Ana hat, kırma ve kameralı işlem.'),
-    small('avize_takma', 'elektrik', 'Avize takma', 'Hazır tavan bağlantısına bir avizenin takılması ve denenmesi.', 'Avize, yeni kablo çekme, 3 metreden yüksek tavan.'),
-    small('priz_anahtar', 'elektrik', 'Priz veya anahtar değişimi', 'Bir priz ya da anahtarın aynı yerde değişimi.', 'Priz ya da anahtarın kendisi, yeni hat çekme.'),
-    small('spot_degisimi', 'elektrik', 'Spot değişimi', 'Bir spotun aynı yerde değişimi ve denenmesi.', 'Spotun kendisi, yeni delik ve kablo.'),
-    {
-        id: 'boya_oda_iscilik', serviceId: 'boya_badana', title: 'Tek oda boya, yalnız işçilik',
-        includes: `20 m² tabana kadar bir oda. ${PAINT_LABOUR}`, excludes: `Boya ve malzeme müşteriden. ${PAINT_EXCLUDES}`,
-        askBelow: 1000, askAbove: 30000,
-    },
-    {
-        id: 'boya_oda_malzemeli', serviceId: 'boya_badana', title: 'Tek oda boya, malzeme dahil',
-        includes: `20 m² tabana kadar bir oda. ${PAINT_LABOUR} Silikonlu iç cephe boyası ve sarf malzemesi.`, excludes: PAINT_EXCLUDES,
-        askBelow: 1300, askAbove: 60000,
-    },
-    ...paintJobs('1_1', '1+1 ev (net 60 m²’ye kadar)', 3000, 60000),
-    ...paintJobs('2_1', '2+1 ev (net 90 m²’ye kadar)', 4000, 90000),
-    ...paintJobs('3_1', '3+1 ev (net 120 m²’ye kadar)', 5000, 120000),
-    small('tv_askisi', 'montaj', 'TV duvara asma', '65 inçe kadar TV askısının duvara, TV’nin askıya takılması.', 'Askı aparatı, kablo gizleme, alçıpan duvar güçlendirme.'),
-    small('kornis', 'montaj', 'Korniş takma', 'Bir pencereye 3 metreye kadar korniş takılması.', 'Kornişin kendisi, perde dikimi.'),
-    small('stor_perde', 'montaj', 'Stor perde takma', 'Bir pencereye hazır stor ya da zebra perdenin takılması.', 'Perdenin kendisi.'),
-    small('raf', 'montaj', 'Raf takma', 'Bir duvar rafının takılması.', 'Rafın kendisi.'),
-    small('gardirop_kurulum', 'montaj', 'Gardırop kurulumu', 'Kutulu, en fazla 3 kapılı bir gardırobun kurulması ve duvara sabitlenmesi.', 'Gardırop, taşıma, eski dolabın sökülmesi.'),
-    small('klima_bakim', 'klima', 'Duvar tipi klima bakımı', 'Bir duvar tipi klimanın iç ve dış ünite temizliği, filtre ve gider kontrolü.', 'Gaz dolumu, parça, sepetli ya da iskeleli erişim.'),
-    small('kapi_acma_gunduz', 'cilingir', 'Gündüz kapı açma', '08.00 ile 19.00 arasında kilitli kalmamış, çekilmiş bir daire kapısının açılması.', 'Kilitlenmiş kapı, kasa, yeni kilit. Usta kapıda kimlik ve oturma bilgisi ister.'),
-    small('barel_degisimi', 'cilingir', 'Barel değişimi', 'Standart bir barelin sökülmesi, yenisinin takılması.', 'Barelin kendisi, çelik kapı kilit gövdesi.'),
-];
-const JOB_BY_ID = new Map(exports.FIXED_PRICE_JOBS.map((job) => [job.id, job]));
+const JOB_BY_ID = new Map(fixed_price_jobs_1.FIXED_PRICE_JOBS.map((job) => [job.id, job]));
 function fixedPriceJob(id) {
     return JOB_BY_ID.get(id);
 }
@@ -116,7 +52,7 @@ function fixedPriceJobsFor(user) {
     const provider = { ...user, uid: '' };
     if (!(0, product_order_core_1.isProviderUserDoc)(user) || !(0, provider_match_helpers_1.isApprovedProviderDoc)(provider))
         return [];
-    return exports.FIXED_PRICE_JOBS.filter((job) => (0, provider_match_helpers_1.providerHasAnyCategory)(provider, [job.serviceId]));
+    return fixed_price_jobs_1.FIXED_PRICE_JOBS.filter((job) => (0, provider_match_helpers_1.providerHasAnyCategory)(provider, [job.serviceId]));
 }
 function wholeLira(value, label, min, max) {
     // Number(null), Number('') and Number(true) are numbers; a price is not.
@@ -212,7 +148,7 @@ function publicProviderProfile(providerId, user, saved, config = cleanza_pricing
         rating: reviewCount > 0 && rating > 0 && rating <= 5 ? rating : null,
         reviewCount,
         city: saved.city,
-        services: Object.entries(exports.FIXED_PRICE_SERVICES)
+        services: Object.entries(fixed_price_jobs_1.FIXED_PRICE_SERVICES)
             .map(([serviceId, name]) => ({
             serviceId,
             name,
@@ -232,10 +168,10 @@ function publicProviderProfile(providerId, user, saved, config = cleanza_pricing
 }
 /** Every job a customer can look up, whether or not an usta has priced it yet. */
 function fixedPriceCatalog() {
-    return Object.entries(exports.FIXED_PRICE_SERVICES).map(([serviceId, name]) => ({
+    return Object.entries(fixed_price_jobs_1.FIXED_PRICE_SERVICES).map(([serviceId, name]) => ({
         serviceId,
         name,
-        jobs: exports.FIXED_PRICE_JOBS
+        jobs: fixed_price_jobs_1.FIXED_PRICE_JOBS
             .filter((job) => job.serviceId === serviceId)
             .map(({ id, title, includes, excludes }) => ({ id, title, includes, excludes })),
     }));
@@ -282,7 +218,7 @@ function fixedPriceEntry(providerId, user, saved) {
         name: [text(user.firstName), text(user.lastName)].filter(Boolean).join(' ')
             || text(user.displayName) || text(user.fullName) || text(user.publicDisplayName) || 'İsimsiz usta',
         city: (0, tr_provinces_1.canonicalProvince)(saved?.city) ?? (0, tr_provinces_1.canonicalProvince)(user.serviceCity) ?? (0, tr_provinces_1.canonicalProvince)(user.city) ?? '',
-        services: [...new Set(jobs.map((job) => exports.FIXED_PRICE_SERVICES[job.serviceId]))],
+        services: [...new Set(jobs.map((job) => fixed_price_jobs_1.FIXED_PRICE_SERVICES[job.serviceId]))],
         status: filled === 2 ? 'ready' : filled === 1 ? 'partial' : 'none',
         jobCount: jobs.length,
         prices,
