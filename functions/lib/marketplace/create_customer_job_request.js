@@ -37,7 +37,6 @@ exports.__createCustomerJobRequestTestHelpers = exports.createCustomerJobRequest
 exports.cleanzaManagedJobPatch = cleanzaManagedJobPatch;
 exports.handleCreateCustomerJobRequest = handleCreateCustomerJobRequest;
 const https_1 = require("firebase-functions/v2/https");
-const admin = __importStar(require("firebase-admin"));
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
 const discovery_rules_1 = require("./discovery_rules");
@@ -180,9 +179,12 @@ function removeUndefinedDeep(value) {
             .map((item) => removeUndefinedDeep(item))
             .filter((item) => item !== undefined);
     }
-    if (value instanceof admin.firestore.Timestamp)
-        return value;
     if (typeof value === 'object') {
+        // Firestore's own values (Timestamp, serverTimestamp()) must pass untouched:
+        // copying one field by field saved createdAt as an empty map.
+        const proto = Object.getPrototypeOf(value);
+        if (proto !== Object.prototype && proto !== null)
+            return value;
         const obj = value;
         const next = {};
         for (const [key, nested] of Object.entries(obj)) {
@@ -747,4 +749,4 @@ exports.createCustomerJobRequest = (0, https_1.onCall)({ region: 'us-central1' }
         });
     }
 });
-exports.__createCustomerJobRequestTestHelpers = { isCustomerUser };
+exports.__createCustomerJobRequestTestHelpers = { isCustomerUser, removeUndefinedDeep };
