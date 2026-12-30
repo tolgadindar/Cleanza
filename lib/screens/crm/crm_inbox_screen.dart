@@ -10,7 +10,9 @@ import '../../features/products/product_marketplace_service.dart';
 import '../../models/staff_model.dart';
 import '../../services/crm_workspace_service.dart';
 import '../../services/provider_finance_service.dart';
+import '../../features/provider_area/provider_service_area.dart';
 import 'crm_inbox.dart';
+import 'crm_provider_360_screen.dart';
 import 'crm_section.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 
@@ -37,6 +39,7 @@ class _CrmInboxScreenState extends ConsumerState<CrmInboxScreen> {
   Stream<List<ProductOrderView>>? _orders;
   Future<List<Map<String, dynamic>>>? _cases;
   Future<List<Map<String, dynamic>>>? _finance;
+  AsyncValue<List<ServiceAreaRequestRow>>? _areas;
 
   bool _can(CrmSection section) =>
       CrmPermissionGuard.sectionAllowed(widget.staff, section.name);
@@ -49,12 +52,39 @@ class _CrmInboxScreenState extends ConsumerState<CrmInboxScreen> {
     }
     _loadCases();
     _loadFinance();
+    _loadAreas();
+  }
+
+  Future<void> _loadAreas() async {
+    if (!CrmPermissionGuard.canReviewProviderCapabilities(widget.staff)) return;
+    _areas = const AsyncValue.loading();
+    final rows = await AsyncValue.guard(
+      ref.read(providerServiceAreaServiceProvider).openRequests,
+    );
+    if (mounted) setState(() => _areas = rows);
   }
 
   void _loadFinance() {
     // The review screen needs both: its menu entry and its list.
     if (!CrmPermissionGuard.canReviewProviderFinance(widget.staff)) return;
     _finance = ProviderFinanceService().listPendingReviews();
+  }
+
+  Future<void> _open(CrmInboxItem item) async {
+    if (item.kind != CrmInboxKind.providerArea) {
+      return widget.onOpenSection(item.kind.section);
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CrmProvider360Screen(
+          staff: widget.staff,
+          providerId: item.id,
+          initialName: item.title,
+        ),
+      ),
+    );
+    // A decided request leaves the list.
+    if (mounted) await _loadAreas();
   }
 
   void _loadCases() {
@@ -115,6 +145,9 @@ class _CrmInboxScreenState extends ConsumerState<CrmInboxScreen> {
         crmInboxProviderDocuments,
       );
     }
+    if (_areas case final areas?) {
+      take(areas, 'İl değişikliği talepleri', crmInboxAreaRequests);
+    }
     if (_can(CrmSection.jobs)) {
       take(ref.watch(adminLiveJobsProvider), 'İş talepleri', crmInboxJobs);
     }
@@ -163,10 +196,11 @@ class _CrmInboxScreenState extends ConsumerState<CrmInboxScreen> {
                   items: crmInboxSorted(all),
                   loading: loadingNow,
                   failedSources: failedNow,
-                  onOpen: (item) => widget.onOpenSection(item.kind.section),
+                  onOpen: _open,
                   onRefresh: () => setState(() {
                     _loadCases();
                     _loadFinance();
+                    _loadAreas();
                   }),
                 );
               },
@@ -345,6 +379,7 @@ IconData _kindIcon(CrmInboxKind kind) => switch (kind) {
   CrmInboxKind.providerUnfinished => Icons.hourglass_empty_outlined,
   CrmInboxKind.providerDocument => Icons.description_outlined,
   CrmInboxKind.providerFinance => Icons.account_balance_outlined,
+  CrmInboxKind.providerArea => Icons.edit_location_alt_outlined,
   CrmInboxKind.phoneCall => Icons.phone_in_talk_outlined,
   CrmInboxKind.supportCase => Icons.support_agent_outlined,
 };

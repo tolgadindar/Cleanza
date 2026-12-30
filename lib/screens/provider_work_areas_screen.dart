@@ -1,3 +1,4 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import '../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../core/shell/workspace_destinations.dart';
@@ -7,7 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
-import '../core/utils/safe_dropdown.dart';
+import '../core/errors/safe_user_error.dart';
+import '../features/provider_area/provider_service_area.dart';
 import '../utils/feedback_utils.dart';
 import '../utils/turkish_cities.dart';
 import 'address_screen.dart';
@@ -22,12 +24,44 @@ class ProviderWorkAreasScreen extends ConsumerStatefulWidget {
 
 class _ProviderWorkAreasScreenState
     extends ConsumerState<ProviderWorkAreasScreen> {
-  static const int _maxDistricts = 5;
-
   Set<String> _selectedDistricts = {};
   String? _serviceCity;
   bool _initialized = false;
   bool _isSaving = false;
+  ServiceAreaRequest? _request;
+
+  /// The open request of an approved usta. When it cannot be read the page
+  /// still works; saving again tells the state.
+  Future<void> _loadRequest() async {
+    try {
+      final request = await ref
+          .read(providerServiceAreaServiceProvider)
+          .openRequest();
+      if (mounted) setState(() => _request = request);
+    } catch (e) {
+      debugPrint('[WorkAreas] request not read: $e');
+    }
+  }
+
+  Future<void> _withdraw() async {
+    setState(() => _isSaving = true);
+    try {
+      await ref.read(providerServiceAreaServiceProvider).withdraw();
+      if (mounted) setState(() => _request = null);
+    } catch (e) {
+      if (mounted) _showError(e);
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  void _showError(Object e) => showThemedSnackBar(
+    context,
+    e is FirebaseFunctionsException
+        ? (e.message ?? SafeUserError.generalActionFailure)
+        : SafeUserError.messageFor(e),
+    type: FeedbackType.error,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -57,10 +91,19 @@ class _ProviderWorkAreasScreenState
           if (!_initialized) {
             _initialized = true;
             _serviceCity = TurkishCities.normalizeCity(user.serviceCity);
-            _selectedDistricts = (user.serviceDistricts ?? const <String>[])
-                .toSet();
+            _selectedDistricts = knownDistricts(
+              _serviceCity,
+              user.serviceDistricts,
+            );
+            if (user.isApprovedProvider) _loadRequest();
           }
           final serviceCity = _serviceCity;
+          final savedCity = TurkishCities.normalizeCity(user.serviceCity);
+          final needsTeam =
+              user.isApprovedProvider &&
+              savedCity != null &&
+              serviceCity != savedCity;
+          final request = _request;
 
           return SingleChildScrollView(
             padding: EdgeInsets.all(24.w),
@@ -196,77 +239,36 @@ class _ProviderWorkAreasScreenState
                     color: colorScheme.onBackground,
                   ),
                 ),
-                SizedBox(height: 4.h),
-                SafeDropdownButtonFormField(
-                  name: 'provider-work-areas-service-city',
-                  value: serviceCity,
-                  normalizeAsCity: true,
-                  decoration: const InputDecoration(labelText: 'Hizmet ili'),
-                  items: TurkishCities.providerCityChoices(user.serviceCity),
-                  onChanged: (value) {
-                    if (value == null || value == _serviceCity) return;
-                    setState(() {
-                      _serviceCity = value;
-                      // Districts belong to the old province.
-                      _selectedDistricts = {};
-                    });
-                  },
-                ),
-                SizedBox(height: 12.h),
-                Text(
-                  "Hizmet verebileceğin en fazla $_maxDistricts ilçeyi seç.",
-                  style: TextStyle(
-                    color: colorScheme.onBackground.withOpacity(0.75),
-                    fontSize: 13,
+                if (request != null) ...[
+                  SizedBox(height: 8.h),
+                  _RequestCard(
+                    request: request,
+                    onWithdraw: _isSaving ? null : _withdraw,
                   ),
+                ],
+                SizedBox(height: 4.h),
+                ServiceAreaPicker(
+                  city: serviceCity,
+                  districts: _selectedDistricts,
+                  savedCity: user.serviceCity,
+                  onChanged: (city, districts) => setState(() {
+                    _serviceCity = city;
+                    _selectedDistricts = districts;
+                  }),
                 ),
-                SizedBox(height: 12.h),
-
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: TurkishCities.districtsForCity(serviceCity).map((
-                    district,
-                  ) {
-                    final selected = _selectedDistricts.contains(district);
-                    final atLimit =
-                        _selectedDistricts.length >= _maxDistricts &&
-                        !selected;
-                    return ChoiceChip(
-                      label: Text(district),
-                      selected: selected,
-                      onSelected: atLimit
-                          ? null
-                          : (value) {
-                              setState(() {
-                                if (value) {
-                                  _selectedDistricts.add(district);
-                                } else {
-                                  _selectedDistricts.remove(district);
-                                }
-                              });
-                            },
-                      selectedColor: AppTheme.accentMustard,
-                      disabledColor: AppTheme.surfaceOlive.withOpacity(0.6),
-                      labelStyle: TextStyle(
-                        color: atLimit
-                            ? AppTheme.secondaryGrey
-                            : (selected
-                                  ? AppTheme.backgroundOlive
-                                  : colorScheme.onSurface),
-                        fontWeight: FontWeight.w600,
-                      ),
-                      backgroundColor: AppTheme.surfaceOlive,
-                      side: BorderSide(
-                        color: selected
-                            ? AppTheme.accentMustard
-                            : AppTheme.secondaryGrey.withOpacity(
-                                atLimit ? 0.2 : 0.4,
-                              ),
-                      ),
-                    );
-                  }).toList(),
-                ),
+                if (needsTeam) ...[
+                  SizedBox(height: 12.h),
+                  Text(
+                    'İl değişikliğini ekibimiz onaylar. Onaya kadar $savedCity '
+                    'ilinde çalışmaya devam edersin. Onaylanınca $savedCity için '
+                    'yazdığın servis ücretleri kalkar, verdiğin teklifler ve '
+                    'aldığın işler aynen sürer.',
+                    style: TextStyle(
+                      color: colorScheme.onBackground.withOpacity(0.75),
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
                 SizedBox(height: 20.h),
                 SizedBox(
                   width: double.infinity,
@@ -294,7 +296,7 @@ class _ProviderWorkAreasScreenState
                             ),
                           )
                         : Text(
-                            "Kaydet (${_selectedDistricts.length} seçili)",
+                            "${needsTeam ? 'Onaya gönder' : 'Kaydet'} (${_selectedDistricts.length} seçili)",
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
@@ -333,11 +335,26 @@ class _ProviderWorkAreasScreenState
 
     setState(() => _isSaving = true);
     try {
-      final firestoreService = ref.read(firestoreServiceProvider);
       final user = ref.read(currentUserModelProvider).value;
       if (user == null) throw Exception("Kullanıcı bulunamadı");
 
       final districts = _selectedDistricts.toList();
+      if (user.isApprovedProvider) {
+        // After approval only the server writes the area (firestore.rules).
+        final result = await ref
+            .read(providerServiceAreaServiceProvider)
+            .save(serviceCity, districts);
+        if (!mounted) return;
+        setState(() => _request = result.request);
+        showThemedSnackBar(
+          context,
+          result.saved
+              ? '${districts.length} çalışma bölgesi kaydedildi!'
+              : 'Talebin ekibimize iletildi. Onaylanınca bildirim alırsın.',
+          type: FeedbackType.success,
+        );
+        return;
+      }
       final serviceAreas = districts.map((d) => '$serviceCity/$d').toList();
 
       final updatedUser = user.copyWith(
@@ -352,7 +369,7 @@ class _ProviderWorkAreasScreenState
         updatedAt: DateTime.now(),
       );
 
-      await firestoreService.updateUser(updatedUser);
+      await ref.read(firestoreServiceProvider).updateUser(updatedUser);
       ref.invalidate(currentUserModelProvider);
 
       if (mounted) {
@@ -363,19 +380,45 @@ class _ProviderWorkAreasScreenState
         );
       }
     } catch (e) {
-      if (mounted) {
-        // firestore.rules: after approval only the team changes the area.
-        showThemedSnackBar(
-          context,
-          '$e'.contains('permission-denied')
-              ? 'Onaylı hesapta hizmet bölgesi buradan değişmiyor. '
-                    'Değişiklik için destek ekibimize yazın.'
-              : 'Hata: $e',
-          type: FeedbackType.error,
-        );
-      }
+      if (mounted) _showError(e);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
   }
+}
+
+class _RequestCard extends StatelessWidget {
+  const _RequestCard({required this.request, required this.onWithdraw});
+
+  final ServiceAreaRequest request;
+  final VoidCallback? onWithdraw;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const Key('service-area-request'),
+    width: double.infinity,
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: AppTheme.surfaceOlive,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: AppTheme.accentMustard),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Onay bekleyen il değişikliği: ${request.city} '
+          '(${request.districts.join(', ')})',
+          style: TextStyle(
+            color: AppTheme.textCream,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        TextButton(
+          onPressed: onWithdraw,
+          child: const Text('Talebimi geri al'),
+        ),
+      ],
+    ),
+  );
 }

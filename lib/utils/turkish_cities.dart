@@ -36,7 +36,7 @@ class TurkishCities {
     "Afyonkarahisar": ["Merkez", "Sandıklı", "Dinar", "Bolvadin", "Sinanpaşa", "Emirdağ", "Çay", "Şuhut", "Başmakçı", "Bayat", "Dazkırı", "Evciler", "Hocalar", "İhsaniye", "İscehisar", "Kızılören", "Sultandağı"],
     "Ağrı": ["Merkez", "Patnos", "Doğubayazıt", "Diyadin", "Eleşkirt", "Hamur", "Tutak", "Taşlıçay"],
     "Amasya": ["Merkez", "Merzifon", "Suluova", "Taşova", "Gümüşhacıköy", "Hamamözü", "Göynücek"],
-    "Ankara": ["Çankaya", "Keçiören", "Yenimahalle", "Mamak", "Etimesgut", "Sincan", "Altındağ", "Pursaklar", "Gölbaşı", "Polatlı", "Akyurt", "Beypazarı", "Çamlıdere", "Çubuk", "Elmadağ", "Güdül", "Haymana", "Kalecik", "Kızılcahamam", "Nallıhan", "Şereflikoçhisar", "Ayaş", "Bala", "Evren", "Kazan"],
+    "Ankara": ["Çankaya", "Keçiören", "Yenimahalle", "Mamak", "Etimesgut", "Sincan", "Altındağ", "Pursaklar", "Gölbaşı", "Polatlı", "Akyurt", "Beypazarı", "Çamlıdere", "Çubuk", "Elmadağ", "Güdül", "Haymana", "Kalecik", "Kızılcahamam", "Nallıhan", "Şereflikoçhisar", "Ayaş", "Bala", "Evren", "Kahramankazan"],
     "Antalya": ["Muratpaşa", "Kepez", "Konyaaltı", "Alanya", "Manavgat", "Serik", "Kumluca", "Kaş", "Elmalı", "Finike", "Gazipaşa", "Gündoğmuş", "İbradı", "Kemer", "Akseki", "Aksu", "Döşemealtı", "Demre"],
     "Artvin": ["Merkez", "Hopa", "Arhavi", "Yusufeli", "Şavşat", "Borçka", "Ardanuç", "Murgul"],
     "Aydın": ["Efeler", "Nazilli", "Söke", "Kuşadası", "Didim", "İncirliova", "Çine", "Germencik", "Bozdoğan", "Karpuzlu", "Koçarlı", "Köşk", "Kuyucak", "Sultanhisar", "Yenipazar"],
@@ -170,6 +170,22 @@ class TurkishCities {
     return null;
   }
 
+  /// Districts whose official name changed: accounts and older app versions
+  /// still carry the old one. Same list: RENAMED_DISTRICTS in
+  /// functions/src/admin/tr_provinces.ts.
+  static const Map<String, Map<String, String>> renamedDistricts = {
+    'Ankara': {'Kazan': 'Kahramankazan'},
+  };
+
+  static String currentDistrictName(String city, String district) {
+    final folded = foldForCompare(district);
+    for (final MapEntry(:key, :value)
+        in (renamedDistricts[city] ?? const <String, String>{}).entries) {
+      if (foldForCompare(key) == folded) return value;
+    }
+    return district;
+  }
+
   static String? normalizeDistrict(String? city, String? raw) {
     final canonicalCity = normalizeCity(city);
     if (canonicalCity == null || raw == null || raw.trim().isEmpty) return null;
@@ -178,7 +194,7 @@ class TurkishCities {
     final trimmed = raw.trim();
     if (districts.contains(trimmed)) return trimmed;
 
-    final folded = foldForCompare(trimmed);
+    final folded = foldForCompare(currentDistrictName(canonicalCity, trimmed));
     for (final district in districts) {
       if (foldForCompare(district) == folded) {
         if (district != trimmed) {

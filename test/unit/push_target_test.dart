@@ -43,6 +43,10 @@ void main() {
       expect(pushTargetOf(signup('customer')), isNull);
       expect(pushTargetOf(signup('provider', ' ')), isNull);
       expect(pushTargetOf({'type': 'welcome', 'userId': 'u1', 'userType': 'provider'}), isNull);
+      expect(
+        pushTargetOf({'type': 'provider_area_request', 'userId': 'u1'}),
+        const PushTarget('/crm/provider', 'u1'),
+      );
       final main = _src('lib/main.dart');
       final route = main.indexOf('case AppRoutes.crmProviderRoute:');
       expect(route, greaterThan(0));

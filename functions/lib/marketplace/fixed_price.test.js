@@ -160,6 +160,19 @@ const save = (extra = {}, uid = 'usta1') => setMyFixedPricesHandler(call(uid, {
         const later = await getMyFixedPricesHandler(call('usta1'));
         node_assert_1.strict.deepEqual([later.prices, later.fees], [{ sifon: 500 }, {}]);
     });
+    (0, node_test_1.it)('keeps service fees in the province the usta works in', async () => {
+        await node_assert_1.strict.rejects(save({ city: 'Ankara', fees: { Çankaya: 100 } }), /hizmet verdiğiniz il \(İzmir\)/);
+        await save();
+        // Moved to Ankara: the fees of İzmir are not shown as fees of Ankara, the prices stay.
+        store.set('users/usta1', { ...plumber, serviceCity: 'Ankara' });
+        const mine = await getMyFixedPricesHandler(call('usta1'));
+        node_assert_1.strict.deepEqual([mine.city, mine.prices, mine.fees], ['Ankara', { klozet_kapagi: 400 }, {}]);
+        // An app from before the renaming still sends "Kazan".
+        await save({ city: 'Ankara', fees: { Kazan: 100 } });
+        node_assert_1.strict.deepEqual((await getMyFixedPricesHandler(call('usta1'))).fees, { Kahramankazan: 100 });
+        store.set('providerFixedPrices/usta1', { city: 'Ankara', prices: {}, fees: { Kazan: 50 } });
+        node_assert_1.strict.deepEqual((await getMyFixedPricesHandler(call('usta1'))).fees, { Kahramankazan: 50 });
+    });
     (0, node_test_1.it)('writes nothing without the terms, the approval or the confirmation', async () => {
         await node_assert_1.strict.rejects(save({ acceptedTermsVersion: undefined }), /kurallarını onaylayın/);
         store.set('users/usta2', { ...plumber, providerStatus: 'pending_review' });

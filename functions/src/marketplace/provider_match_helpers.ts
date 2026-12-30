@@ -128,6 +128,11 @@ function parseLocationString(raw: string): LocationParts {
   return {};
 }
 
+/** The province an usta works in. */
+export function servedProvince(provider: Record<string, unknown>): string | null {
+  return canonicalProvince(provider.serviceCity ?? provider.city);
+}
+
 export function getProviderServiceAreas(provider: ProviderUserDoc): ServiceArea[] {
   const areas: ServiceArea[] = [];
   const seen = new Set<string>();

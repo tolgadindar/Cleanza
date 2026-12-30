@@ -31,13 +31,12 @@ class MyFixedPricesScreen extends ConsumerStatefulWidget {
 
 class _MyFixedPricesScreenState extends ConsumerState<MyFixedPricesScreen> {
   MyFixedPrices? _mine;
-  Map<String, List<String>> _areas = const {};
   String? _loadError;
   String _city = '';
   final Map<String, TextEditingController> _prices = {};
 
-  /// Every province looked at keeps what was typed; only [_city] is saved.
-  final Map<String, Map<String, TextEditingController>> _fees = {};
+  /// One field per district of [_city], the province the usta works in.
+  final Map<String, TextEditingController> _fees = {};
   final _bulkFee = TextEditingController();
   bool _termsAccepted = false;
   bool _busy = false;
@@ -51,7 +50,7 @@ class _MyFixedPricesScreenState extends ConsumerState<MyFixedPricesScreen> {
 
   @override
   void dispose() {
-    for (final c in [..._prices.values, for (final city in _fees.values) ...city.values, _bulkFee]) {
+    for (final c in [..._prices.values, ..._fees.values, _bulkFee]) {
       c.dispose();
     }
     super.dispose();
@@ -70,29 +69,19 @@ class _MyFixedPricesScreenState extends ConsumerState<MyFixedPricesScreen> {
       final mine = loaded[1] as MyFixedPrices;
       if (!mounted) return;
       setState(() {
-        _areas = areas;
         _city = mine.city;
         for (final job in mine.services.expand((s) => s.jobs)) {
           _prices[job.id] = TextEditingController(text: '${mine.prices[job.id] ?? ''}');
         }
-        _openCity(mine.city, mine.fees);
+        for (final d in [...?areas[mine.city]]..sort(ProductInstallAreas.compareTurkish)) {
+          _fees[d] = TextEditingController(text: '${mine.fees[d] ?? ''}');
+        }
         _termsAccepted = mine.termsAccepted;
         _mine = mine;
       });
     } catch (e) {
       if (mounted) setState(() => _loadError = _errorText(e));
     }
-  }
-
-  void _openCity(String city, [Map<String, int> saved = const {}]) {
-    _city = city;
-    _fees.putIfAbsent(
-      city,
-      () => {
-        for (final d in [...?_areas[city]]..sort(ProductInstallAreas.compareTurkish))
-          d: TextEditingController(text: '${saved[d] ?? ''}'),
-      },
-    );
   }
 
   void _changed(String _) => setState(() => _dirty = true);
@@ -120,7 +109,7 @@ class _MyFixedPricesScreenState extends ConsumerState<MyFixedPricesScreen> {
   Future<void> _save() async {
     final prices = _read(_prices, _jobTitle);
     if (prices == null) return;
-    final fees = _read(_fees[_city]!, (d) => d);
+    final fees = _read(_fees, (d) => d);
     if (fees == null) return;
     if (!_termsAccepted) return _warn('Kaydetmek için kuralları onaylayın.');
 
@@ -256,7 +245,7 @@ class _MyFixedPricesScreenState extends ConsumerState<MyFixedPricesScreen> {
       ];
 
   Widget _form(MyFixedPrices mine) {
-    final fees = _fees[_city]!;
+    final fees = _fees;
     final style = Theme.of(context).textTheme.bodyLarge!.copyWith(color: AppTheme.textCream);
     // Not a lazy list: a phone form of this size builds at once, and a field
     // scrolled away keeps its focus.
@@ -304,22 +293,7 @@ class _MyFixedPricesScreenState extends ConsumerState<MyFixedPricesScreen> {
           mutedText('Gidiş için size ödenecek tutar. Bir siparişte kaç iş olursa olsun bir kez eklenir. '
               'Ücretsiz gidiyorsanız 0 yazın, gitmediğiniz ilçeyi boş bırakın.'),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            key: ValueKey('fixed-price-city-$_city'),
-            initialValue: _city,
-            isExpanded: true,
-            dropdownColor: AppTheme.surfaceOlive,
-            style: style,
-            decoration: const InputDecoration(labelText: 'Çalıştığınız il', border: OutlineInputBorder()),
-            items: [for (final name in _areas.keys) DropdownMenuItem(value: name, child: Text(name))],
-            onChanged: _busy
-                ? null
-                : (city) => setState(() {
-                      if (city == null || city == _city) return;
-                      _openCity(city);
-                      _dirty = true;
-                    }),
-          ),
+          mutedText('Hizmet iliniz: $_city. İlinizi Çalışma Bölgeleri ekranından değiştirebilirsiniz.'),
           const SizedBox(height: 12),
           Row(
             children: [

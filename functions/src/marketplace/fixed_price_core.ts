@@ -11,7 +11,7 @@
  * The jobs and their scopes are in fixed_price_jobs.ts.
  */
 import { HttpsError } from 'firebase-functions/v2/https';
-import { canonicalProvince } from '../admin/tr_provinces';
+import { canonicalDistrict, canonicalProvince } from '../admin/tr_provinces';
 import {
   calculateCleanzaPricing,
   DEFAULT_FINANCE_CONFIG,
@@ -81,7 +81,8 @@ export function normalizeFixedPrices(raw: unknown, allowed: readonly FixedPriceJ
 export function normalizeServiceFees(raw: unknown, city: string): Record<string, number> {
   const allowed = new Set(productDistricts(city));
   const out: Record<string, number> = {};
-  for (const [district, fee] of Object.entries(plainObject(raw, 'Servis ücretleri geçersiz.'))) {
+  for (const [typed, fee] of Object.entries(plainObject(raw, 'Servis ücretleri geçersiz.'))) {
+    const district = canonicalDistrict(city, typed) ?? typed;
     if (!allowed.has(district)) throw new HttpsError('invalid-argument', `Bilinmeyen ilçe: ${district}`);
     out[district] = wholeLira(fee, `${district} servis ücreti`, 0, MAX_SERVICE_FEE);
   }

@@ -85,7 +85,8 @@ function normalizeFixedPrices(raw, allowed) {
 function normalizeServiceFees(raw, city) {
     const allowed = new Set((0, product_order_core_1.productDistricts)(city));
     const out = {};
-    for (const [district, fee] of Object.entries(plainObject(raw, 'Servis ücretleri geçersiz.'))) {
+    for (const [typed, fee] of Object.entries(plainObject(raw, 'Servis ücretleri geçersiz.'))) {
+        const district = (0, tr_provinces_1.canonicalDistrict)(city, typed) ?? typed;
         if (!allowed.has(district))
             throw new https_1.HttpsError('invalid-argument', `Bilinmeyen ilçe: ${district}`);
         out[district] = wholeLira(fee, `${district} servis ücreti`, 0, exports.MAX_SERVICE_FEE);

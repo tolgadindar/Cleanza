@@ -1508,6 +1508,10 @@ class _ProviderInterviewScreenState
         serviceNeighborhoods: neighborhoods,
         serviceAreas: serviceAreas,
         city: _serviceCity,
+        // "Konak" must not stay next to a new province.
+        district:
+            TurkishCities.normalizeDistrict(_serviceCity, widget.user.district) ??
+            _selectedDistricts.first,
         acceptsEmergencyJobs: _acceptsEmergencyJobs,
         acceptsDiscoveryJobs: _acceptsDiscoveryJobs,
         acceptsScheduledJobs: _acceptsScheduledJobs,

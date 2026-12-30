@@ -1,8 +1,9 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.TR_PROVINCES_DISTRICTS = void 0;
+exports.RENAMED_DISTRICTS = exports.TR_PROVINCES_DISTRICTS = void 0;
 exports.allProvinceNames = allProvinceNames;
 exports.canonicalProvince = canonicalProvince;
+exports.canonicalDistrict = canonicalDistrict;
 const node_fs_1 = require("node:fs");
 const node_path_1 = require("node:path");
 /**
@@ -21,4 +22,20 @@ function canonicalProvince(raw) {
     if (typeof raw !== 'string')
         return null;
     return PROVINCE_BY_FOLDED.get(fold(raw)) ?? null;
+}
+/**
+ * Districts whose official name changed: accounts, saved fees and older app
+ * versions still carry the old one. Same list: TurkishCities.renamedDistricts.
+ */
+exports.RENAMED_DISTRICTS = {
+    Ankara: { Kazan: 'Kahramankazan' },
+};
+/** The district of that province as the list spells it today, or null when it has none by that name. */
+function canonicalDistrict(province, raw) {
+    const city = canonicalProvince(province);
+    if (!city || typeof raw !== 'string')
+        return null;
+    const wanted = fold(raw);
+    const renamed = Object.entries(exports.RENAMED_DISTRICTS[city] ?? {}).find(([old]) => fold(old) === wanted)?.[1];
+    return renamed ?? exports.TR_PROVINCES_DISTRICTS[city].find((name) => fold(name) === wanted) ?? null;
 }

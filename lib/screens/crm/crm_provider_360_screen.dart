@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../../core/shell/workspace_destinations.dart';
 
+import '../../core/crm/crm_permission_guard.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/products/screens/seller_products_screen.dart';
 import '../../models/staff_model.dart';
 import '../../services/crm_workspace_service.dart';
 import 'widgets/crm_dashboard_widgets.dart';
 import 'widgets/crm_provider_account_actions.dart';
+import 'widgets/crm_provider_area_card.dart';
 
 class CrmProvider360Screen extends StatefulWidget {
   const CrmProvider360Screen({
@@ -92,6 +94,19 @@ class _CrmProvider360ScreenState extends State<CrmProvider360Screen> {
               _row('Kategori', data['primaryCategory']),
               _row('Şehir', data['serviceCity']),
               _row('İlçeler', districts),
+              if (CrmPermissionGuard.canReviewProviderCapabilities(
+                widget.staff,
+              ))
+                CrmProviderAreaCard(
+                  providerId: widget.providerId,
+                  city: data['serviceCity']?.toString(),
+                  districts: [
+                    for (final d in data['serviceDistricts'] as List? ?? [])
+                      '$d',
+                  ],
+                  approved: data['approvalStatus'] == 'approved',
+                  onChanged: _reload,
+                ),
               _row('Seviye', data['providerTier']),
               _row('Puan', data['rating']),
               _row(

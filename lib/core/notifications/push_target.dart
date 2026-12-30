@@ -44,6 +44,9 @@ PushTarget? pushTargetOf(Map<String, dynamic> data) {
   if (chatId.isNotEmpty) return PushTarget('/chat_detail', chatId);
   // "Yeni Üye Kaydı" goes to staff only; the page itself checks staff access.
   final userId = read('userId');
+  if (read('type') == 'provider_area_request' && userId.isNotEmpty) {
+    return PushTarget(AppRoutes.crmProviderRoute, userId);
+  }
   if (read('type') == 'new_signup' &&
       read('userType') == 'provider' &&
       userId.isNotEmpty) {
